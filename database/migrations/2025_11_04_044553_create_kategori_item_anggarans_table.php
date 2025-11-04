@@ -12,7 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('kategori_item_anggaran', function (Blueprint $table) {
-            $table->string('kode_kategori_item_anggaran')->primary();
+            $table->id();
+            $table->string('kode_kategori_item_anggaran')->unique();
             $table->string('nama_kategori_item_anggaran')->unique();
             $table->string('keterangan')->nullable();
             $table->timestamps();

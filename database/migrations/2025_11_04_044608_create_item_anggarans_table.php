@@ -12,13 +12,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('item_anggaran', function (Blueprint $table) {
-            // $table->id();
-            $table->string('kode_item_anggaran')->primary();
-            $table->string('kode_kategori_item_anggaran')->nullable();
+            $table->id();
+            $table->string('kode_item_anggaran');
             $table->string('nama_item_anggaran')->nullable();
             $table->string('besaran')->nullable();
             $table->string('satuan')->nullable();
             $table->string('keterangan')->nullable();
+            $table->string('kode_kategori_item_anggaran')->nullable();
+            $table->unsignedBigInteger('kategori_item_anggaran_id')->nullable();
             $table->timestamps();
         });
     }
