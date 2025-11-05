@@ -57,4 +57,9 @@ class EditBidang extends EditRecord
     //         RenumberBidangCodeUtils::renumberBidangCodes($oldOrgRecord);
     //     }
     // }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
 }
