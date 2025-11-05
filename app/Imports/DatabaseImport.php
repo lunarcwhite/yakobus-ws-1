@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Imports;
+
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+
+class DatabaseImport implements WithMultipleSheets
+{
+    public function sheets(): array
+    {
+        return [
+            'kategori_item_anggaran' => new KategoriItemAnggaranImport,
+            'item_anggaran' => new ItemAnggaranImport,
+            'organization' => new OrganizationImport,
+            'tahun_pelajaran' => new TahunPelajaranImport,
+            'bidang' => new BidangImport
+
+        ];
+    }
+}
