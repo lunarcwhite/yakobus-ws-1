@@ -25,6 +25,8 @@ class BidangResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Bidang';
 
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $recordTitleAttribute = 'nama_bidang';
 
     public static function form(Schema $schema): Schema

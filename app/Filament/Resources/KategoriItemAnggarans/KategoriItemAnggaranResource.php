@@ -24,6 +24,8 @@ class KategoriItemAnggaranResource extends Resource
     protected static ?string $pluralModelLabel = 'Kategori Item Anggaran';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'nama_kategori_item_anggaran';
 

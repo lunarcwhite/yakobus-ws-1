@@ -27,6 +27,8 @@ class TahunPelajaranResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'tahun_pelajaran';
 
+    protected static ?int $navigationSort = 5;
+
     public static function form(Schema $schema): Schema
     {
         return TahunPelajaranForm::configure($schema);
