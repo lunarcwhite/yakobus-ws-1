@@ -25,7 +25,7 @@ class ItemAnggaranResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Item Anggaran';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $recordTitleAttribute = 'nama_item_anggaran';
 
