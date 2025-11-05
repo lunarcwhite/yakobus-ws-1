@@ -31,6 +31,7 @@ class KategoriItemAnggaranForm
                         Textarea::make('keterangan')
                             ->rows(4)
                             ->label('Keterangan'),
+
                     ])->columnSpanFull(), // optional, can use 2 or more
             ]);
     }
