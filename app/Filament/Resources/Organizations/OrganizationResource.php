@@ -19,13 +19,13 @@ class OrganizationResource extends Resource
 {
     protected static ?string $model = Organization::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BuildingOffice2;
 
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
     protected static ?string $pluralModelLabel = 'Organisasi';
 
-      protected static ?int $navigationSort = 4;
+      protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'nama_organization';
 

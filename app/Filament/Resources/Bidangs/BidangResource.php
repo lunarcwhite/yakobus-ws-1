@@ -19,13 +19,13 @@ class BidangResource extends Resource
 {
     protected static ?string $model = Bidang::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BuildingOffice;
 
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
     protected static ?string $pluralModelLabel = 'Bidang';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'nama_bidang';
 

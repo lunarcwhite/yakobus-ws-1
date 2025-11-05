@@ -20,7 +20,6 @@ class ListBidangs extends ListRecords
 
             })->successNotificationTitle('Kode Bidang berhasil diperbaiki!')->color('success'),
             CreateAction::make()->label('Tambah Bidang'),
-
         ];
     }
 }
