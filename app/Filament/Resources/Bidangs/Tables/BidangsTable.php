@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Filament\Resources\Bidangs\Tables;
+
+use App\Models\Organization;
+use App\Models\TahunPelajaran;
+use App\Utils\FormatBidangCodeUtils;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+class BidangsTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+
+                TextColumn::make('kode_bidang')->label('Kode')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('unit.nama_organization')->label('Unit')
+                    ->searchable()
+                    ->numeric()
+                    ->sortable(),
+                TextColumn::make('nama_bidang')->label('Nama')
+                    ->searchable(),
+                TextColumn::make('tahunPelajaran.tahun_pelajaran')->label('Tahun Pelajaran')
+                    ->numeric()
+                    ->sortable(),
+                TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('updated_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('tahun_pelajaran_id')
+                    ->label('Tahun Pelajaran')
+                    ->options(
+                        TahunPelajaran::query()
+                            ->orderBy('tahun_pelajaran', 'desc')
+                            ->pluck('tahun_pelajaran', 'id')
+                    )
+                    ->searchable(),
+
+                SelectFilter::make('id_unit')
+                    ->label('Unit')
+                    ->options(
+                        Organization::query()
+                            ->orderBy('nama_organization')
+                            ->pluck('nama_organization', 'id')
+                    )
+                    ->searchable(),
+            ])
+
+            ->recordActions([
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()->after(
+                        fn () => FormatBidangCodeUtils::fixAllCodes()
+                    ),
+                ]),
+            ]);
+    }
+}

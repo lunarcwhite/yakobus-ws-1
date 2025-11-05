@@ -14,8 +14,9 @@ return new class extends Migration
         Schema::create('bidang', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_unit')->nullable();
-            $table->string('nama_bidang')->nullable();
             $table->unsignedBigInteger('tahun_pelajaran_id')->nullable();
+            $table->string('kode_bidang');
+            $table->string('nama_bidang');
             $table->timestamps();
         });
     }

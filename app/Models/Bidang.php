@@ -8,6 +8,12 @@ class Bidang extends Model
 {
     protected $table = 'bidang';
 
+    protected $guarded = [
+        'id',
+        'created_at',
+        'updated_at',
+    ];
+
     public function unit()
     {
         return $this->belongsTo(Organization::class, 'id_unit', 'id');
