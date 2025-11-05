@@ -15,10 +15,14 @@ class ItemAnggaransTable
         return $table
             ->columns([
                 TextColumn::make('kode_item_anggaran')
+                    ->label('Kode')
                     ->searchable(),
-                TextColumn::make('kode_kategori_item_anggaran')
+                TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
+
+                    ->label('Kategori')
                     ->searchable(),
                 TextColumn::make('nama_item_anggaran')
+                    ->label('Nama')
                     ->searchable(),
                 TextColumn::make('besaran')
                     ->searchable(),

@@ -8,11 +8,15 @@ class ItemAnggaran extends Model
 {
     protected $table = 'item_anggaran';
 
-    protected $primaryKey = 'kode_item_anggaran';
-
-    public $incrementing = false;
-
-    protected $keyType = 'string';
+    protected $fillable = [
+        'kode_kategori_item_anggaran',
+        'kode_item_anggaran',
+        'nama_item_anggaran',
+        'kategori_item_anggaran_id',
+        'besaran',
+        'satuan',
+        'keterangan',
+    ];
 
     public function kategoriItemAnggaran()
     {
