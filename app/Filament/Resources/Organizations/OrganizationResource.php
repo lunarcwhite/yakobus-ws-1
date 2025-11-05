@@ -21,12 +21,11 @@ class OrganizationResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-
-    
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
     protected static ?string $pluralModelLabel = 'Organisasi';
-    protected static ?string $recordTitleAttribute = 'Organisasi';
+
+    protected static ?string $recordTitleAttribute = 'nama_organization';
 
     public static function form(Schema $schema): Schema
     {

@@ -25,7 +25,7 @@ class ItemAnggaranResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Item Anggaran';
 
-    protected static ?string $recordTitleAttribute = 'Item Anggaran';
+    protected static ?string $recordTitleAttribute = 'nama_item_anggaran';
 
     public static function form(Schema $schema): Schema
     {

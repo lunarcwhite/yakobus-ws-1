@@ -25,7 +25,7 @@ class KategoriItemAnggaranResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $recordTitleAttribute = 'Kategori Item Anggaran';
+    protected static ?string $recordTitleAttribute = 'nama_kategori_item_anggaran';
 
     public static function form(Schema $schema): Schema
     {

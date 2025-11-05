@@ -8,7 +8,6 @@ use App\Filament\Resources\Bidangs\Pages\ListBidangs;
 use App\Filament\Resources\Bidangs\Schemas\BidangForm;
 use App\Filament\Resources\Bidangs\Tables\BidangsTable;
 use App\Models\Bidang;
-use App\Utils\FormatBidangCodeUtils;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -26,7 +25,7 @@ class BidangResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Bidang';
 
-    protected static ?string $recordTitleAttribute = 'Bidang';
+    protected static ?string $recordTitleAttribute = 'nama_bidang';
 
     public static function form(Schema $schema): Schema
     {
@@ -45,9 +44,6 @@ class BidangResource extends Resource
         ];
     }
 
-   
- 
-   
     public static function getPages(): array
     {
         return [

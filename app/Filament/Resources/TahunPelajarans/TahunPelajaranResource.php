@@ -25,7 +25,7 @@ class TahunPelajaranResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Tahun Pelajaran';
 
-    protected static ?string $recordTitleAttribute = 'Tahun Pelajaran';
+    protected static ?string $recordTitleAttribute = 'tahun_pelajaran';
 
     public static function form(Schema $schema): Schema
     {
