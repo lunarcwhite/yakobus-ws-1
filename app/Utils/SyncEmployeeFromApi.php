@@ -10,9 +10,11 @@ class SyncEmployeeFromApi
 {
     public static function syncData()
     {
+        $url = config('app.ws4_url');
+
         try {
             // Make API request to get employees
-            $response = Http::timeout(30)->get('http://192.168.1.12:8000/api/employees/all');
+            $response = Http::timeout(30)->get("$url/employees/all");
 
             if ($response->successful()) {
                 $apiResponse = $response->json();

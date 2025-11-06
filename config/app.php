@@ -123,4 +123,6 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'ws4_url' => env('WS4_URL', 'https://hr-yakobus.theprime.id/api'),
+
 ];

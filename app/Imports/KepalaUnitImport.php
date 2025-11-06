@@ -45,7 +45,7 @@ class KepalaUnitImport implements ToCollection, WithHeadingRow
 
             } catch (\Exception $e) {
 
-                $errors[] = 'Row '.($index + 2).': Unexpected error - '.$e->getMessage();
+                Log::warning('Row '.($index + 2).': Unexpected error - '.$e->getMessage());
             }
         }
 
