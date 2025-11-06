@@ -23,6 +23,8 @@ class PeranResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Lainnya';
 
+  
+
     protected static ?int $navigationSort = 99;
 
     protected static ?string $recordTitleAttribute = 'peran';

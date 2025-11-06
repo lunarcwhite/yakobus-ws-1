@@ -12,6 +12,8 @@ class SyncEmployeeFromApi
     {
         $url = config('app.ws4_url');
 
+    
+
         try {
             // Make API request to get employees
             $response = Http::timeout(30)->get("$url/employees/all");

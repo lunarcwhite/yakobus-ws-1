@@ -33,7 +33,9 @@ class OrganizationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->after(function () {
+                        
+                    }),
                 ]),
             ]);
     }

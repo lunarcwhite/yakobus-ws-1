@@ -39,6 +39,8 @@ class OrganizationResource extends Resource
         return OrganizationsTable::configure($table);
     }
 
+    
+
     public static function getRelations(): array
     {
         return [

@@ -6,6 +6,7 @@ use App\Models\Organization;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Spatie\Permission\Models\Role;
 
 class OrganizationImport implements ToCollection, WithHeadingRow
 {
@@ -18,7 +19,13 @@ class OrganizationImport implements ToCollection, WithHeadingRow
                 Organization::updateOrCreate([
                     'nama_organization' => $nama,
                 ]);
+
+                Role::firstOrCreate([
+                    'name' => $nama,
+                    'guard_name' => 'web', // or 'api' depending on your setup
+                ]);
             }
+
         }
 
     }
