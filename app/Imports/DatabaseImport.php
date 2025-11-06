@@ -15,6 +15,8 @@ class DatabaseImport implements WithMultipleSheets
             'tahun_pelajaran' => new TahunPelajaranImport,
             'bidang' => new BidangImport,
             'kepala_unit' => new KepalaUnitImport,
+            'darci' => new DarciImport,
+            'peran' => new PeranImport,
 
         ];
     }

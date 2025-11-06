@@ -13,7 +13,7 @@ class ListKepalaUnits extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Kepala Unit'),
+            // CreateAction::make()->label('Tambah Kepala Unit'),
         ];
     }
 }
