@@ -8,4 +8,5 @@ use Filament\Resources\Pages\CreateRecord;
 class CreateKepalaUnit extends CreateRecord
 {
     protected static string $resource = KepalaUnitResource::class;
+    
 }

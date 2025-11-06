@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Utils\FormatBidangCodeUtils;
 use Filament\Resources\Pages\CreateRecord;
 
+
 class CreateBidang extends CreateRecord
 {
     protected static string $resource = BidangResource::class;
@@ -16,6 +17,8 @@ class CreateBidang extends CreateRecord
     {
         FormatBidangCodeUtils::fixAllCodes();
     }
+
+ 
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
