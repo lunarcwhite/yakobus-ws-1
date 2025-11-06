@@ -9,6 +9,8 @@ class CreateEmployee extends CreateRecord
 {
     protected static string $resource = EmployeeResource::class;
 
+    protected static ?string $title = 'Buat Karyawan';
+
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');

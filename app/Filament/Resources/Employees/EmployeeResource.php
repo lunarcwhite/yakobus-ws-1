@@ -25,6 +25,8 @@ class EmployeeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Pegawai';
 
+    protected static ?string $pluralLabel = 'Pegawai';
+
     protected static ?int $navigationSort = 6;
 
     protected static ?string $recordTitleAttribute = 'nama';

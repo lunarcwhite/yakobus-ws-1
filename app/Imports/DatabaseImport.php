@@ -13,7 +13,8 @@ class DatabaseImport implements WithMultipleSheets
             'item_anggaran' => new ItemAnggaranImport,
             'organization' => new OrganizationImport,
             'tahun_pelajaran' => new TahunPelajaranImport,
-            'bidang' => new BidangImport
+            'bidang' => new BidangImport,
+            'kepala_unit' => new KepalaUnitImport,
 
         ];
     }

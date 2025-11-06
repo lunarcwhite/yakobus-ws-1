@@ -18,6 +18,7 @@ class ListEmployees extends ListRecords
             Action::make('Sync Data Pegawai')->label('Sync Data Pegawai')->action(function () {
                 SyncEmployeeFromApi::syncData();
             })
+                ->failureNotificationTitle('Gagal disinkronkan!')->color('danger')
                 ->successNotificationTitle('Data Pegawai berhasil disinkronkan dari HR Yakobus!')->color('success'),
             CreateAction::make()->label('Tambah Pegawai'),
 

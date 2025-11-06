@@ -93,27 +93,4 @@ class SyncEmployeeFromApi
             ];
         }
     }
-
-    public static function isEmployeeInApi(string $employeeId): bool
-    {
-        try {
-            // Hit API to check a specific employee
-            $response = Http::timeout(15)->get("http://192.168.1.12:8000/api/employees/{$employeeId}");
-
-            if (! $response->successful()) {
-                return false; // API request failed or employee not found
-            }
-
-            $data = $response->json();
-
-            // You can adjust based on actual API structure
-            return isset($data['status']) && $data['status'] === 'success' && ! empty($data['data']);
-        } catch (\Exception $e) {
-            Log::warning("Failed to check employee {$employeeId} in HR Yakobus API", [
-                'error' => $e->getMessage(),
-            ]);
-
-            return false; // fail-safe: assume not found
-        }
-    }
 }
