@@ -23,5 +23,6 @@ class ListEmployees extends ListRecords
             CreateAction::make()->label('Tambah Pegawai'),
 
         ];
+
     }
 }
