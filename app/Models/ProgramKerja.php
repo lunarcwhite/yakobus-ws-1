@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ProgramKerja extends Model
+{
+    protected $table = 'program_kerja';
+
+    protected $fillable = [
+        'id_tahun_pelajaran',
+        'id_bidang',
+        'id_organization',
+        'kode_program_kerja',
+        'nama_program_kerja',
+        'latar_belakang_kebutuhan_isu',
+        'latar_belakang_konteks',
+        'tanggal_mulai_rentang_program',
+        'tanggal_selesai_rentang_program',
+        'kriteria_sasaran_peserta',
+        'keterangan',
+        'status_approval',
+    ];
+
+    // Relationships
+    public function tahunPelajaran()
+    {
+        return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');
+    }
+
+    public function bidang()
+    {
+        return $this->belongsTo(Bidang::class, 'id_bidang');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
+    }
+
+    public function sasaranPeserta()
+    {
+        return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function outcomes()
+    {
+        return $this->hasMany(Outcome::class, 'id_program_kerja');
+    }
+
+    public function aktivitasKunci()
+    {
+        return $this->hasMany(AktivitasKunci::class, 'id_program_kerja');
+    }
+
+    public function aktor()
+    {
+        return $this->hasMany(Aktor::class, 'id_program_kerja');
+    }
+
+    public function revisiProgramKerja()
+    {
+        return $this->hasMany(RevisiProgramKerja::class, 'id_program_kerja');
+    }
+}
