@@ -42,4 +42,9 @@ class CreateUser extends CreateRecord
         return $user;
 
     }
-}
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
+    }
