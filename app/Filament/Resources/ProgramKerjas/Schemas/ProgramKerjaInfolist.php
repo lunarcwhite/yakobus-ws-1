@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class ProgramKerjaInfolist
@@ -10,35 +13,116 @@ class ProgramKerjaInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->components([
-                TextEntry::make('id_tahun_pelajaran')
-                    ->numeric(),
-                TextEntry::make('id_bidang')
-                    ->numeric(),
-                TextEntry::make('id_organization')
-                    ->numeric(),
-                TextEntry::make('kode_program_kerja'),
-                TextEntry::make('nama_program_kerja'),
-                TextEntry::make('latar_belakang_kebutuhan_isu')
-                    ->columnSpanFull(),
-                TextEntry::make('latar_belakang_konteks')
-                    ->columnSpanFull(),
-                TextEntry::make('tanggal_mulai_rentang_program')
-                    ->date(),
-                TextEntry::make('tanggal_selesai_rentang_program')
-                    ->date(),
-                TextEntry::make('kriteria_sasaran_peserta'),
-                TextEntry::make('keterangan')
-                    ->placeholder('-')
-                    ->columnSpanFull(),
-                TextEntry::make('status_approval')
-                    ->numeric(),
-                TextEntry::make('created_at')
-                    ->dateTime()
-                    ->placeholder('-'),
-                TextEntry::make('updated_at')
-                    ->dateTime()
-                    ->placeholder('-'),
+            ->schema([
+
+                Section::make('Informasi Program Kerja')->schema([
+                    Group::make()->schema([
+                        TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun Pelajaran'),
+                        TextEntry::make('bidang.nama_bidang')->label('Bidang'),
+                        TextEntry::make('organization.nama_organization')->label('Unit'),
+                    ])->columns(3),
+
+                    Group::make()->schema([
+                        TextEntry::make('kode_program_kerja')->label('Kode Program Kerja'),
+                        TextEntry::make('nama_program_kerja')->label('Nama Program Kerja'),
+                        TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria Sasaran Peserta'),
+                    ])->columns(3),
+
+                    Group::make()->schema([
+                        TextEntry::make('tanggal_mulai_rentang_program')
+                            ->label('Tanggal Mulai')
+                            ->date(),
+                        TextEntry::make('tanggal_selesai_rentang_program')
+                            ->label('Tanggal Selesai')
+                            ->date(),
+                    ])->columns(3),
+
+                    TextEntry::make('latar_belakang_kebutuhan_isu')
+                        ->label('Latar Belakang Kebutuhan / Isu')
+                        ->columnSpanFull(),
+                    TextEntry::make('latar_belakang_konteks')
+                        ->label('Latar Belakang Konteks')
+                        ->columnSpanFull(),
+                ])->columnSpanFull(),
+
+                Section::make('Sasaran Peserta')->schema([
+                    RepeatableEntry::make('sasaranPeserta')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('jumlah_peserta')->label('Jumlah'),
+                            TextEntry::make('satuan_peserta')->label('Satuan'),
+                        ])
+                        ->columns(2)
+
+                        ->placeholder('Belum ada data'),
+                ]),
+
+                Section::make('Tanggal Pelaksanaan Kegiatan')->schema([
+                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai')->date(),
+                            TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai')->date(),
+                        ])
+                        ->columns(2)
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
+
+                Section::make('Aktivitas Kunci')->schema([
+                    RepeatableEntry::make('aktivitasKunci')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('faseAktifitas.fase')->label('Fase'),
+                            TextEntry::make('aktivitas_kunci')->label('Aktivitas Kunci'),
+                            TextEntry::make('output_kunci')->label('Output Kunci'),
+                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
+                        ])
+                        ->columns(2)
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
+
+                Section::make('Outcome')->schema([
+                    RepeatableEntry::make('outcomes')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('outcome')->label('Outcome'),
+                            TextEntry::make('indikator_outcome')->label('Indikator Outcome'),
+                        ])
+                        ->columns(2)
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
+
+                Section::make('Aktor')->schema([
+                    RepeatableEntry::make('aktor')
+                        ->hiddenLabel()
+                        ->schema([
+
+                            TextEntry::make('employee.nama')->label('Pegawai'),
+                            TextEntry::make('darci.darci')->label('Arci'),
+                            TextEntry::make('unit_bagian_terkait')->label('Unit Bagian Terkait'),
+                            TextEntry::make('peran.peran')->label('Peran'),
+                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
+                        ])
+                        ->columns(2)
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
+
+                Section::make('Status & Waktu')->schema([
+                    TextEntry::make('status_approval')
+                        ->label('Status Approval')
+                        ->formatStateUsing(fn ($state) => match ($state) {
+                            0 => 'Under Review',
+                            1 => 'Approved',
+                            2 => 'Butuh Revisi',
+                            default => '-',
+                        }),
+                    TextEntry::make('created_at')->label('Dibuat Pada')->dateTime(),
+                    TextEntry::make('updated_at')->label('Diperbarui Pada')->dateTime(),
+                ])->columns(3),
             ]);
     }
 }

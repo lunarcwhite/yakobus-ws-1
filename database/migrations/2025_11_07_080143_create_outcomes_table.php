@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('id_program_kerja');
             $table->string('kode_outcome');
+            $table->string('outcome');
             $table->string('indikator_outcome');
             $table->timestamps();
         });

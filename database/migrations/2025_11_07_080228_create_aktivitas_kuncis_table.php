@@ -15,10 +15,10 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('id_program_kerja');
             $table->unsignedBigInteger('id_fase_aktifitas');
+            $table->string('kode_aktivitas_kunci');
             $table->string('aktivitas_kunci');
             $table->text('output_kunci');
             $table->text('keterangan')->nullable();
-            $table->string('kode_aktivitas_kunci');
             $table->timestamps();
         });
     }

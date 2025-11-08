@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use App\Models\Organization;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -46,9 +48,9 @@ class ProgramKerjaForm
 
                         Group::make()->schema([
 
-                            TextInput::make('kode_program_kerja')
-                                ->label('Kode Program Kerja')
-                                ->required(),
+                            // TextInput::make('kode_program_kerja')
+                            //     ->label('Kode Program Kerja')
+                            //     ->required(),
 
                             TextInput::make('nama_program_kerja')
                                 ->label('Nama Program Kerja')
@@ -111,8 +113,104 @@ class ProgramKerjaForm
                             1 => 'Approved',
                             2 => 'Butuh Revisi',
                         ])
+                        ->hiddenOn('create')
                         ->required()
                         ->default(0),
+                ])->columnSpanFull(),
+                Section::make('')->schema([
+                    Repeater::make('aktivitasKunci')
+                        ->label('Aktivitas Kunci')
+                        ->relationship()
+                        ->createItemButtonLabel('Tambah Aktivitas Kunci')
+                        ->schema([
+                            Group::make()->schema([
+                                Select::make('id_fase_aktifitas')
+                                    ->label('Fase')
+                                    ->searchable()
+                                    ->preload()
+                                    ->relationship('faseAktifitas', 'fase')
+                                    ->required(),
+                                TextInput::make('aktivitas_kunci')->required()->label('Aktivitas Kunci'),
+                            ])->columns(2),
+
+                            Textarea::make('output_kunci')->rows(3)->label('Output Kunci')->required(),
+                            Textarea::make('keterangan')->rows(3)->nullable(),
+                        ]),
+                ])->columnSpanFull(),
+                Section::make('')->schema([
+                    Repeater::make('outcomes')
+                        ->label('Outcome')
+                        ->relationship()
+                        ->createItemButtonLabel('Tambah Outcome')
+                        ->schema([
+                            TextInput::make('outcome')->required()->label('Outcome'),
+                            TextInput::make('indikator_outcome')->required()->label('Indikator Outcome'),
+                        ]),
+                ])->columnSpanFull(),
+                Section::make('')->schema([
+                    Repeater::make('aktor')
+                        ->label('Aktor')
+                        ->relationship()
+                        ->createItemButtonLabel('Tambah Aktor')
+                        ->schema([
+                            Group::make()->schema([
+
+                                Select::make('id_employee')
+                                    ->relationship('employee', 'nama')
+                                    ->label('Pegawai')
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
+                                Select::make('id_darci')
+                                    ->relationship('darci', 'darci')
+                                    ->label('Arci')
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
+
+                                TextInput::make('unit_bagian_terkait')
+                                    ->label('Unit Bagian Terkait')
+                                    ->required()
+                                    ->suffixAction(
+                                        Action::make('pickOrganization')
+                                            ->icon('heroicon-o-building-office-2')
+                                            ->modalHeading('Pilih Unit / Bagian')
+                                            ->modalSubmitActionLabel('Pilih')
+                                            ->modalWidth('lg')
+                                            ->form([
+                                                Select::make('organization_id')
+                                                    ->label('Pilih Organisasi')
+                                                    ->options(
+                                                        Organization::where('nama_organization', '!=', 'SUPER_ADMIN')
+                                                            ->pluck('nama_organization', 'id')
+                                                            ->toArray()
+                                                    )
+                                                    ->searchable()
+                                                    ->required(),
+                                            ])
+                                            ->action(function (array $data, callable $set) {
+                                                $org = Organization::find($data['organization_id']);
+                                                if ($org) {
+                                                    $set('unit_bagian_terkait', $org->nama_organization);
+                                                }
+                                            })
+                                    ),
+                            ])->columns(3),
+                            Select::make('id_peran')
+                                ->relationship('peran', 'peran')
+                                ->label('Peran')
+                                ->createOptionModalHeading('Tambah Peran')
+                                ->createOptionForm([
+                                    TextInput::make('peran')->required()->label('Peran'),
+                                ])
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+                            TextInput::make('keterangan')
+                                ->label('Keterangan')
+                                ->nullable(),
+                        ]),
+
                 ])->columnSpanFull(),
             ]);
     }

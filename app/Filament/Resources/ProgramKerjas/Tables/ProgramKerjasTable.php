@@ -15,30 +15,44 @@ class ProgramKerjasTable
     {
         return $table
             ->columns([
-                TextColumn::make('id_tahun_pelajaran')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('id_bidang')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('id_organization')
-                    ->numeric()
-                    ->sortable(),
+
                 TextColumn::make('kode_program_kerja')
+                    ->label('Kode Program Kerja')
                     ->searchable(),
                 TextColumn::make('nama_program_kerja')
+                    ->label('Nama Program Kerja')
+                    ->searchable(),
+                TextColumn::make('tahunPelajaran.tahun_pelajaran')
+                    ->label('Tahun Pelajaran')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('bidang.nama_bidang')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('kriteria_sasaran_peserta')
+                    ->label('Kriteria Sasaran Peserta')
                     ->searchable(),
                 TextColumn::make('tanggal_mulai_rentang_program')
+                    ->label('Tanggal Mulai Rentang Program')
                     ->date()
                     ->sortable(),
                 TextColumn::make('tanggal_selesai_rentang_program')
+                    ->label('Tanggal Selesai Rentang Program')
                     ->date()
                     ->sortable(),
-                TextColumn::make('kriteria_sasaran_peserta')
-                    ->searchable(),
                 TextColumn::make('status_approval')
-                    ->numeric()
-                    ->sortable(),
+                    ->label('Status Approval')
+                    ->sortable()
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        0 => 'Under Review',
+                        1 => 'Approved',
+                        2 => 'Butuh Revisi',
+                        default => '-',
+                    }),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

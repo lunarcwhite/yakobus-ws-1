@@ -25,6 +25,7 @@ class UserForm
 
                     TextInput::make('password')
                         ->password()
+                        ->hiddenOn('edit')
                         ->required(),
                 ])->columns(1)->columnSpanFull(),
             ]);

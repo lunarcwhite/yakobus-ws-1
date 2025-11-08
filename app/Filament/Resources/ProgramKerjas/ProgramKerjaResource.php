@@ -20,7 +20,9 @@ class ProgramKerjaResource extends Resource
 {
     protected static ?string $model = ProgramKerja::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Briefcase;
+
+    
 
     protected static ?string $recordTitleAttribute = 'nama_program_kerja';
 

@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use Illuminate\Foundation\Auth\User as AuthUser;
+use App\Models\ProgramKerja;
+use Illuminate\Auth\Access\HandlesAuthorization;
+
+class ProgramKerjaPolicy
+{
+    use HandlesAuthorization;
+    
+    public function viewAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ViewAny:ProgramKerja');
+    }
+
+    public function view(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('View:ProgramKerja');
+    }
+
+    public function create(AuthUser $authUser): bool
+    {
+        return $authUser->can('Create:ProgramKerja');
+    }
+
+    public function update(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('Update:ProgramKerja');
+    }
+
+    public function delete(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('Delete:ProgramKerja');
+    }
+
+    public function restore(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('Restore:ProgramKerja');
+    }
+
+    public function forceDelete(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('ForceDelete:ProgramKerja');
+    }
+
+    public function forceDeleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ForceDeleteAny:ProgramKerja');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('RestoreAny:ProgramKerja');
+    }
+
+    public function replicate(AuthUser $authUser, ProgramKerja $programKerja): bool
+    {
+        return $authUser->can('Replicate:ProgramKerja');
+    }
+
+    public function reorder(AuthUser $authUser): bool
+    {
+        return $authUser->can('Reorder:ProgramKerja');
+    }
+
+}
