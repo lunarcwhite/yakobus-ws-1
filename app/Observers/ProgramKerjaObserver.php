@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Models\Organization;
 use App\Models\ProgramKerja;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +26,8 @@ class ProgramKerjaObserver
         $count = ProgramKerja::count() + 1;
 
         $programKerja->kode_program_kerja = "{$year}/{$month}/{$kodeBidang}.{$count}";
+
+        
     }
 
     /**
