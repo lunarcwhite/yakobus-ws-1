@@ -36,7 +36,7 @@ class UsersImport implements ToCollection, WithHeadingRow
             }
 
             // Check or create user safely
-            $user = User::firstOrCreate(
+            $user = User::updateOrCreate(
                 ['email' => $email],
                 [
                     'name' => $name,

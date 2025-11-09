@@ -34,7 +34,9 @@ class Dashboard extends BaseDashboard
                 ->label('Import Excel Data Seeder')
                 ->modelLabel('')
                 ->modalDescription('Import data ke database dari file Excel.')
-                ->color('success'),
+                ->color('success')
+                ->visible(fn () => auth()->user()->hasRole('SUPER_ADMIN')),
+
         ];
     }
 }
