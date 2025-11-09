@@ -94,7 +94,7 @@ class ProgramKerjaForm
                         ]),
                     Repeater::make('tanggal_pelaksanaan_kegiatan')
 
-                        ->createItemButtonLabel('Tambah Tanggal')
+                        ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
                         ->label('Tanggal Pelaksanaan Kegiatan')
                         ->relationship('tanggalPelaksanaanKegiatan')
                         ->schema([
