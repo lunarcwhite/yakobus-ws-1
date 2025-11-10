@@ -20,9 +20,9 @@ class AnggaranProgramKerjaResource extends Resource
 {
     protected static ?string $model = AnggaranProgramKerja::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
+    protected static ?int $navigationSort = 2;
 
-    protected static ?string $recordTitleAttribute = 'Anggaran Program Kerja';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
 
     public static function form(Schema $schema): Schema
     {

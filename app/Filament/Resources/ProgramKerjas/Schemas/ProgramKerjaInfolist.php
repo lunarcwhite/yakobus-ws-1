@@ -13,6 +13,7 @@ class ProgramKerjaInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
+
             ->schema([
 
                 Section::make('Informasi Program Kerja')->schema([
