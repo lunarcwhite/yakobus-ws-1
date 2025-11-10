@@ -3,9 +3,44 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
+use App\Models\AnggaranProgramKerja;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class CreateAnggaranProgramKerja extends CreateRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
+
+    protected function handleRecordCreation(array $data): Model
+    {
+
+        $idProgram = $data['id_program_kerja'];
+
+        $items = $data['items'] ?? [];
+
+        foreach ($items as $item) {
+            AnggaranProgramKerja::create([
+                'id_program_kerja' => $idProgram,
+                'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
+                'keterangan' => $item['keterangan'] ?? null,
+                'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
+                'satuan_kuantitas' => $item['satuan_kuantitas'] ?? null,
+                'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
+                'satuan_frekuensi' => $item['satuan_frekuensi'] ?? null,
+                'q3_volume' => $item['q3_volume'] ?? 0,
+                'satuan_volume' => $item['satuan_volume'] ?? null,
+                'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
+                'harga_satuan' => $item['harga_satuan'] ?? 0,
+                'total' => $item['total'] ?? 0,
+                'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
+            ]);
+        }
+
+        return new AnggaranProgramKerja;
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
 }

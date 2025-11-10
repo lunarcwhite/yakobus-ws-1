@@ -3,21 +3,82 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
+use App\Models\AnggaranProgramKerja;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\RestoreAction;
-use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditAnggaranProgramKerja extends EditRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+
+        $idProgram = $this->record->id_program_kerja;
+
+        $data['items'] = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'id_item_anggaran' => $item->id_item_anggaran,
+                    'keterangan' => $item->keterangan,
+                    'q1_kuantitas' => $item->q1_kuantitas,
+                    'satuan_kuantitas' => $item->satuan_kuantitas,
+                    'q2_frekuensi' => $item->q2_frekuensi,
+                    'satuan_frekuensi' => $item->satuan_frekuensi,
+                    'q3_volume' => $item->q3_volume,
+                    'satuan_volume' => $item->satuan_volume,
+                    'jumlah_q1_q2_q3' => $item->jumlah_q1_q2_q3,
+                    'harga_satuan' => $item->harga_satuan,
+                    'total' => $item->total,
+                    'jenis_pembayaran' => $item->jenis_pembayaran,
+                    'status_anggaran' => $item->status_anggaran,
+                ];
+            })
+            ->toArray();
+
+        return $data;
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $idProgram = $data['id_program_kerja'];
+        $items = $data['items'] ?? [];
+
+        // Delete old anggaran items
+        AnggaranProgramKerja::where('id_program_kerja', $idProgram)->delete();
+
+        // Recreate new ones
+        foreach ($items as $item) {
+            AnggaranProgramKerja::create([
+                'id_program_kerja' => $idProgram,
+                'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
+                'keterangan' => $item['keterangan'] ?? null,
+                'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
+                'satuan_kuantitas' => $item['satuan_kuantitas'] ?? null,
+                'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
+                'satuan_frekuensi' => $item['satuan_frekuensi'] ?? null,
+                'q3_volume' => $item['q3_volume'] ?? 0,
+                'satuan_volume' => $item['satuan_volume'] ?? null,
+                'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
+                'harga_satuan' => $item['harga_satuan'] ?? 0,
+                'total' => $item['total'] ?? 0,
+                'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
+                'status_anggaran' => $item['status_anggaran'] ?? 1,
+            ]);
+        }
+
+        return $record;
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make(),
-            DeleteAction::make(),
+            DeleteAction::make()->action(
+                fn (AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()
+            ),
         ];
     }
 }
