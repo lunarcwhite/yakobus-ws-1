@@ -16,13 +16,13 @@ return new class extends Migration
             $table->unsignedBigInteger('id_program_kerja');
             $table->unsignedBigInteger('id_item_anggaran');
             $table->text('keterangan')->nullable();
-            $table->integer('q1_kuantitas')->nullable();
+            $table->tinyInteger('q1_kuantitas')->nullable();
             $table->string('satuan_kuantitas', 255)->nullable();
-            $table->integer('q2_frekuensi')->nullable();
+            $table->tinyInteger('q2_frekuensi')->nullable();
             $table->string('satuan_frekuensi', 255)->nullable();
-            $table->integer('q3_volume')->nullable();
+            $table->tinyInteger('q3_volume')->nullable();
             $table->string('satuan_volume', 255)->nullable();
-            $table->integer('jumlah_q1_q2_q3')->nullable();
+            $table->tinyInteger('jumlah_q1_q2_q3')->nullable();
             $table->float('harga_satuan')->nullable();
             $table->float('total')->nullable();
             $table->string('jenis_pembayaran', 100)->nullable();
