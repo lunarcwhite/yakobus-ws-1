@@ -13,7 +13,10 @@ class EditProgramKerja extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [ViewAction::make(), DeleteAction::make()];
+        return [
+            ViewAction::make(), 
+            DeleteAction::make()
+        ];
     }
 
     protected function getRedirectUrl(): string

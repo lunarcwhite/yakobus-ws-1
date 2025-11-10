@@ -22,4 +22,9 @@ class ItemAnggaran extends Model
     {
         return $this->belongsTo(KategoriItemAnggaran::class, 'kategori_item_anggaran_id', 'id');
     }
+
+    public function anggaranProgramKerja()
+    {
+        return $this->hasMany(AnggaranProgramKerja::class, 'id_item_anggaran', 'id');
+    }
 }

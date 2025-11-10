@@ -80,6 +80,7 @@ class ProgramKerjasTable
                 BulkActionGroup::make([
                   DeleteBulkAction::make(),
                 ]),
-            ])->defaultSort('created_at', 'desc');
+            ])
+            ->defaultSort('created_at', 'desc');
     }
 }
