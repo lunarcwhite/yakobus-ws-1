@@ -27,4 +27,14 @@ class ItemAnggaran extends Model
     {
         return $this->hasMany(AnggaranProgramKerja::class, 'id_item_anggaran', 'id');
     }
+
+    /**
+     * Get all of the comments for the ItemAnggaran
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_item_anggaran', 'id');
+    }
 }
