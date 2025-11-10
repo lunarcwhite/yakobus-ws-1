@@ -68,8 +68,8 @@ class AnggaranProgramKerjaForm
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
-                                        + ($get('q2_frekuensi') ?? 0)
-                                        + ($get('q3_volume') ?? 0)
+                                        * ($get('q2_frekuensi') ?? 0)
+                                        * ($get('q3_volume') ?? 0)
                                     )
                                     )
                                     ->numeric(),
@@ -83,8 +83,8 @@ class AnggaranProgramKerjaForm
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
-                                        + ($get('q2_frekuensi') ?? 0)
-                                        + ($get('q3_volume') ?? 0)
+                                        * ($get('q2_frekuensi') ?? 0)
+                                        * ($get('q3_volume') ?? 0)
                                     )
                                     )
                                     ->numeric(),
@@ -98,8 +98,8 @@ class AnggaranProgramKerjaForm
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
-                                        + ($get('q2_frekuensi') ?? 0)
-                                        + ($get('q3_volume') ?? 0)
+                                        * ($get('q2_frekuensi') ?? 0)
+                                        * ($get('q3_volume') ?? 0)
                                     )
                                     )
                                     ->numeric(),
@@ -114,13 +114,13 @@ class AnggaranProgramKerjaForm
                                     ->numeric(),
                                 TextInput::make('harga_satuan')
                                     ->label('Harga Satuan')
-                                    ->default(0)
+                                    ->placeholder(0)
                                     ->numeric()
                                     ->prefix('Rp')
-                                    ->mask(RawJs::make(<<<'JS'
-$money($input, ',', '.', 2)
-JS
-                                    ))
+                                    // ->mask(RawJs::make(<<<'JS'
+                                    // $money($input, ',', ',', 2)
+                                    // JS
+                                    // ))
                                     ->live(true)
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => self::calculateTotalHarga($set, $get)),
                             ])->columns(2),
