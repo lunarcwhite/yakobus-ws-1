@@ -25,7 +25,7 @@ class OrganizationResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Organisasi';
 
-      protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'nama_organization';
 

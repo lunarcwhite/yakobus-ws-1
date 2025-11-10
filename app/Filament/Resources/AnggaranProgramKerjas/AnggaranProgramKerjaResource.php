@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Filament\Resources\AnggaranProgramKerjas;
+
+use App\Filament\Resources\AnggaranProgramKerjas\Pages\CreateAnggaranProgramKerja;
+use App\Filament\Resources\AnggaranProgramKerjas\Pages\EditAnggaranProgramKerja;
+use App\Filament\Resources\AnggaranProgramKerjas\Pages\ListAnggaranProgramKerjas;
+use App\Filament\Resources\AnggaranProgramKerjas\Pages\ViewAnggaranProgramKerja;
+use App\Filament\Resources\AnggaranProgramKerjas\Schemas\AnggaranProgramKerjaForm;
+use App\Filament\Resources\AnggaranProgramKerjas\Schemas\AnggaranProgramKerjaInfolist;
+use App\Filament\Resources\AnggaranProgramKerjas\Tables\AnggaranProgramKerjasTable;
+use App\Models\AnggaranProgramKerja;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+class AnggaranProgramKerjaResource extends Resource
+{
+    protected static ?string $model = AnggaranProgramKerja::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
+
+    protected static ?string $recordTitleAttribute = 'Anggaran Program Kerja';
+
+    public static function form(Schema $schema): Schema
+    {
+        return AnggaranProgramKerjaForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return AnggaranProgramKerjaInfolist::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return AnggaranProgramKerjasTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListAnggaranProgramKerjas::route('/'),
+            'create' => CreateAnggaranProgramKerja::route('/create'),
+            'view' => ViewAnggaranProgramKerja::route('/{record}'),
+            'edit' => EditAnggaranProgramKerja::route('/{record}/edit'),
+        ];
+    }
+}

@@ -95,17 +95,17 @@ class ProgramKerjaForm
                       ]),
                   Repeater::make('tanggal_pelaksanaan_kegiatan')
 
-                      ->createItemButtonLabel('Tambah Tanggal')
-                      ->label('Tanggal Pelaksanaan Kegiatan')
-                      ->relationship('tanggalPelaksanaanKegiatan')
-                      ->schema([
-                          DatePicker::make('tanggal_mulai_kegiatan')
-                              ->label('Tanggal Mulai')
-                              ->required(),
-                          DatePicker::make('tanggal_selesai_kegiatan')
-                              ->label('Tanggal Selesai')
-                              ->required(),
-                      ]),
+                        ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
+                        ->label('Tanggal Pelaksanaan Kegiatan')
+                        ->relationship('tanggalPelaksanaanKegiatan')
+                        ->schema([
+                            DatePicker::make('tanggal_mulai_kegiatan')
+                                ->label('Tanggal Mulai')
+                                ->required(),
+                            DatePicker::make('tanggal_selesai_kegiatan')
+                                ->label('Tanggal Selesai')
+                                ->required(),
+                        ]),
 
                   Select::make('status_approval')
                       ->label('Status Approval')
@@ -155,7 +155,6 @@ class ProgramKerjaForm
                       ->createItemButtonLabel('Tambah Aktor')
                       ->schema([
                           Group::make()->schema([
-
                               Select::make('id_employee')
                                   ->relationship('employee', 'nama')
                                   ->label('Pegawai')
