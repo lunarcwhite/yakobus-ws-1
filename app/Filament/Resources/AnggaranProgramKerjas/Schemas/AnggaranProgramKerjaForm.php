@@ -18,14 +18,14 @@ class AnggaranProgramKerjaForm
     {
         return $schema
             ->components([
-                    Section::make('Program Kerja')->schema([
-                        Select::make('id_program_kerja')
-                            ->label('Program Kerja')
-                            ->searchable()
-                            ->preload()
-                            ->relationship('programKerja', 'nama_program_kerja')
-                            ->required(),
-                        ])->columnSpanFull(),
+                Section::make('Program Kerja')->schema([
+                    Select::make('id_program_kerja')
+                        ->label('Program Kerja')
+                        ->searchable()
+                        ->preload()
+                        ->relationship('programKerja', 'nama_program_kerja')
+                        ->required(),
+                   ])->columnSpanFull(),
                 ]);
     }
 }

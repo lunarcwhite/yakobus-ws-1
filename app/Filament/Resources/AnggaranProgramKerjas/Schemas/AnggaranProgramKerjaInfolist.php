@@ -11,20 +11,14 @@ class AnggaranProgramKerjaInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('id_unit')
-                    ->numeric()
-                    ->placeholder('-'),
-                TextEntry::make('tahun_pelajaran_id')
-                    ->numeric()
-                    ->placeholder('-'),
-                TextEntry::make('kode_bidang'),
-                TextEntry::make('nama_bidang'),
-                TextEntry::make('created_at')
-                    ->dateTime()
-                    ->placeholder('-'),
-                TextEntry::make('updated_at')
-                    ->dateTime()
-                    ->placeholder('-'),
+                Section::make('Program Kerja')->schema([
+                    Select::make('id_program_kerja')
+                        ->label('Program Kerja')
+                        ->searchable()
+                        ->preload()
+                        ->relationship('programKerja', 'nama_program_kerja')
+                        ->required(),
+                   ])->columnSpanFull(),
             ]);
     }
 }
