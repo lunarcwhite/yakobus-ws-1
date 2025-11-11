@@ -175,7 +175,7 @@ class ProgramKerjaForm
                                     ->required(),
                                 Select::make('id_darci')
                                     ->relationship('darci', 'darci')
-                                    ->label('Arci')
+                                    ->label('RACI')
                                     ->searchable()
                                     ->preload()
                                     ->required(),
