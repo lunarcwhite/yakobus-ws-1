@@ -24,6 +24,10 @@ class UpdateAnggaranProgramKerjaResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
+    protected static ?string $pluralModelLabel = 'Update Anggaran Program Kerja';
+
+    protected static ?string $pluralLabel = 'Update Anggaran Program Kerja';
+
     public static function form(Schema $schema): Schema
     {
         return UpdateAnggaranProgramKerjaForm::configure($schema);

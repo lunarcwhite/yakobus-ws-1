@@ -22,6 +22,10 @@ class RealisasiAnggaranResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CurrencyDollar;
 
+    protected static ?string $pluralModelLabel = 'Bulan Pelaporan LPJ';
+
+    protected static ?string $pluralLabel = 'Bulan Pelaporan LPJ';
+
     // protected static ?string $recordTitleAttribute = 'Realisasi Anggaran';
 
     public static function form(Schema $schema): Schema

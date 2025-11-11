@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Employees\Schemas;
 
+use App\Utils\Ws4Client;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Http;
 
 class EmployeeForm
 {
@@ -38,8 +38,8 @@ class EmployeeForm
 
     protected static function getJobPositions()
     {
-        $url = config('app.ws4_url');
-        $response = Http::get("{$url}/job-positions");
+
+        $response = Ws4Client::get('/job-positions');
 
         if ($response->successful() && $response->json()['status'] === 'success') {
             return collect($response->json()['data'])->pluck('name', 'name')->toArray();
@@ -51,8 +51,7 @@ class EmployeeForm
     protected static function getJobLevels()
     {
 
-        $url = config('app.ws4_url');
-        $response = Http::get("{$url}/job-levels");
+        $response = Ws4Client::get('/job-levels');
 
         if ($response->successful() && $response->json()['status'] === 'success') {
             return collect($response->json()['data'])->pluck('name', 'name')->toArray();

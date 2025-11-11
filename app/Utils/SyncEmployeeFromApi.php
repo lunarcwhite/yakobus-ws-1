@@ -3,20 +3,16 @@
 namespace App\Utils;
 
 use App\Models\Employee;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class SyncEmployeeFromApi
 {
     public static function syncData()
     {
-        $url = config('app.ws4_url');
-
-    
 
         try {
             // Make API request to get employees
-            $response = Http::timeout(30)->get("$url/employees/all");
+            $response = Ws4Client::get('/employees/all');
 
             if ($response->successful()) {
                 $apiResponse = $response->json();
