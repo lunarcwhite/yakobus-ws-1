@@ -8,4 +8,6 @@ use Filament\Resources\Pages\CreateRecord;
 class CreateDarci extends CreateRecord
 {
     protected static string $resource = DarciResource::class;
+
+    protected static ?string $title = 'Buat ARCI';
 }

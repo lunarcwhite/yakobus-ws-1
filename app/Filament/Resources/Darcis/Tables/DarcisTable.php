@@ -15,6 +15,7 @@ class DarcisTable
         return $table
             ->columns([
                 TextColumn::make('darci')
+                    ->label('RACI')
                     ->searchable(),
                 TextColumn::make('created_at')
                     ->dateTime()

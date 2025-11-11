@@ -12,6 +12,7 @@ class DarciForm
         return $schema
             ->components([
                 TextInput::make('darci')
+                    ->label('RACI')
                     ->required(),
             ]);
     }
