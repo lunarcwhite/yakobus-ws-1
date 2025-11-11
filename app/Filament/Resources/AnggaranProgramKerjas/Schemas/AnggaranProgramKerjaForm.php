@@ -28,7 +28,11 @@ class AnggaranProgramKerjaForm
                             $query = \App\Models\ProgramKerja::query();
 
                             // Only show user's organization unless SUPER_ADMIN
-                            if ($user && $user->id_organization && $user->organization->nama_organization != 'SUPER_ADMIN') {
+                            if (
+                                $user
+                                && $user->id_organization
+                                && optional($user->organization)->nama_organization !== 'SUPER_ADMIN'
+                            ) {
                                 $query->where('id_organization', $user->id_organization);
                             }
 
