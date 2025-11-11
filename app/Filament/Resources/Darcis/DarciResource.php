@@ -23,6 +23,10 @@ class DarciResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Lainnya';
 
+    protected static ?string $pluralModelLabel = 'RACI';
+
+    protected static ?string $pluralLabel = 'RACI';
+
     protected static ?int $navigationSort = 99;
 
     protected static ?string $recordTitleAttribute = 'darci';

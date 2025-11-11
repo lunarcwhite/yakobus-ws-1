@@ -26,6 +26,8 @@ class RealisasiAnggaranResource extends Resource
 
     protected static ?string $pluralLabel = 'Bulan Pelaporan LPJ';
 
+    protected static ?int $navigationSort = 4;
+
     // protected static ?string $recordTitleAttribute = 'Realisasi Anggaran';
 
     public static function form(Schema $schema): Schema

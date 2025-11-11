@@ -102,7 +102,7 @@ class ProgramKerjaInfolist
                         ->schema([
 
                             TextEntry::make('employee.nama')->label('Pegawai'),
-                            TextEntry::make('darci.darci')->label('Arci'),
+                            TextEntry::make('darci.darci')->label('RACI'),
                             TextEntry::make('unit_bagian_terkait')->label('Unit Bagian Terkait'),
                             TextEntry::make('peran.peran')->label('Peran'),
                             TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
