@@ -24,7 +24,9 @@ class ProgramKerjaResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
-    
+    protected static ?string $pluralModelLabel = 'Program Kerja';
+
+    protected static ?string $pluralLabel = 'Program Kerja';
 
     protected static ?string $recordTitleAttribute = 'nama_program_kerja';
 
