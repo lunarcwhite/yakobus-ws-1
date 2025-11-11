@@ -74,6 +74,12 @@ class ProgramKerja extends Model
         return $this->hasMany(AnggaranProgramKerja::class, 'id_program_kerja');
     }
 
+     public function updateAnggaranProgramKerja()
+    {
+        return $this->hasMany(UpdateAnggaranProgramKerja::class, 'id_program_kerja');
+    }
+
+
     /**
      * Get all of the comments for the ProgramKerja
      *

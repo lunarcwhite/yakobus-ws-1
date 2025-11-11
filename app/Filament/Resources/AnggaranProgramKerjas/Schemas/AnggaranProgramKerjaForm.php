@@ -28,20 +28,15 @@ class AnggaranProgramKerjaForm
                             $query = \App\Models\ProgramKerja::query();
 
                             // Only show user's organization unless SUPER_ADMIN
-                            if ($user && $user->id_organization && $user->role !== 'SUPER_ADMIN') {
+                            if ($user && $user->id_organization && $user->organization->nama_organization != 'SUPER_ADMIN') {
                                 $query->where('id_organization', $user->id_organization);
                             }
 
                             return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                         })
                         ->required()
-    // Disable editing unless SUPER_ADMIN
-                        ->disabled(function (string $context): bool {
-                            $user = auth()->user();
-
-                            // Disable only during edit, and only if not SUPER_ADMIN
-                            return $context == 'edit' && $user->role != 'SUPER_ADMIN';
-                        }),
+                    // Disable editing unless SUPER_ADMIN
+                    ,
 
                 ])->columnSpanFull(),
                 Section::make('Anggaran Program Kerja')->schema([
@@ -64,7 +59,7 @@ class AnggaranProgramKerjaForm
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
 
-                                    ->live(true)
+                                    ->live(debounce: 400)
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
@@ -79,7 +74,7 @@ class AnggaranProgramKerjaForm
 
                                 TextInput::make('q2_frekuensi')
                                     ->label('Q2 Frekuensi')
-                                    ->live(true)
+                                    ->live(debounce: 400)
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
@@ -94,7 +89,7 @@ class AnggaranProgramKerjaForm
 
                                 TextInput::make('q3_volume')
                                     ->label('Q3 Volume')
-                                    ->live(true)
+                                    ->live(debounce: 400)
                                     ->skipRenderAfterStateUpdated()
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
@@ -121,14 +116,13 @@ class AnggaranProgramKerjaForm
                                     // $money($input, ',', ',', 2)
                                     // JS
                                     // ))
-                                    ->live(true)
+                                    ->live(debounce: 400)
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => self::calculateTotalHarga($set, $get)),
                             ])->columns(2),
                             TextInput::make('total')
                                 ->readOnly()
                                 ->reactive()
-                                ->numeric()
-                                ->formatStateUsing(fn ($state) => $state ? 'Rp '.number_format($state, 0, ',', '.') : 'Rp 0'),
+                                ->numeric(),
 
                             // TextInput::make('jenis_pembayaran')
                             //     ->label('Jenis Pembayaran'),
@@ -147,7 +141,7 @@ class AnggaranProgramKerjaForm
             ]);
     }
 
-    private static function calculateTotalHarga(callable $set, callable $get): void
+    public static function calculateTotalHarga(callable $set, callable $get): void
     {
         $jumlah = (float) ($get('jumlah_q1_q2_q3') ?? 0);
         $hargaSatuan = (float) ($get('harga_satuan') ?? 0);

@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Filament\Resources\UpdateAnggaranProgramKerjas;
+
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages\CreateUpdateAnggaranProgramKerja;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages\EditUpdateAnggaranProgramKerja;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages\ListUpdateAnggaranProgramKerjas;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages\ViewUpdateAnggaranProgramKerja;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Schemas\UpdateAnggaranProgramKerjaForm;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Schemas\UpdateAnggaranProgramKerjaInfolist;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\Tables\UpdateAnggaranProgramKerjasTable;
+use App\Models\UpdateAnggaranProgramKerja;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+class UpdateAnggaranProgramKerjaResource extends Resource
+{
+    protected static ?string $model = UpdateAnggaranProgramKerja::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+
+    protected static ?int $navigationSort = 3;
+
+    public static function form(Schema $schema): Schema
+    {
+        return UpdateAnggaranProgramKerjaForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return UpdateAnggaranProgramKerjaInfolist::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return UpdateAnggaranProgramKerjasTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListUpdateAnggaranProgramKerjas::route('/'),
+            'create' => CreateUpdateAnggaranProgramKerja::route('/create'),
+            'view' => ViewUpdateAnggaranProgramKerja::route('/{record}'),
+            'edit' => EditUpdateAnggaranProgramKerja::route('/{record}/edit'),
+        ];
+    }
+}

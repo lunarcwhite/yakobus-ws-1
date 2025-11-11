@@ -28,9 +28,13 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->favicon('/ico/logoyakobus.png')
+            ->darkModeBrandLogo('/ico/yakobuslogodark.png')
+            ->brandLogo('/ico/yakobuslogolight.png')
             ->colors([
                 'primary' => Color::Amber,
             ])
+            ->brandLogoHeight('5rem')
             ->brandName('Perencanaan & Pengelolaan Rencana Kerja Tahunan Yayasan Santo Yakobus')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

@@ -22,6 +22,7 @@ class EditAnggaranProgramKerja extends EditRecord
             ->map(function ($item) {
                 return [
                     'id' => $item->id,
+
                     'id_item_anggaran' => $item->id_item_anggaran,
                     'keterangan' => $item->keterangan,
                     'q1_kuantitas' => $item->q1_kuantitas,

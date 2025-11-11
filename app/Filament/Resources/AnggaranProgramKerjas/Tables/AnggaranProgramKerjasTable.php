@@ -21,7 +21,7 @@ class AnggaranProgramKerjasTable
             ->query(
                 ProgramKerja::query()
                     ->when(
-                        $user && $user->role !== 'SUPER_ADMIN',
+                        $user && $user->organization->nama_organization != 'SUPER_ADMIN',
                         fn ($query) => $query->where('id_organization', $user->id_organization)
                     )
                     ->withSum('anggaranProgramKerja', 'total')
