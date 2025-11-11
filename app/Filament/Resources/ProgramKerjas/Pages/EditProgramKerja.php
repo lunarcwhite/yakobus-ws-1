@@ -11,11 +11,13 @@ class EditProgramKerja extends EditRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
+    protected static ?string $title = 'Ubah Desain Program Kerja';
+
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make(), 
-            DeleteAction::make()
+            ViewAction::make(),
+            DeleteAction::make(),
         ];
     }
 
@@ -24,4 +26,3 @@ class EditProgramKerja extends EditRecord
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
     }
 }
-    

@@ -10,6 +10,8 @@ class CreateProgramKerja extends CreateRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
+    protected static ?string $title = "Buat Desain Program Kerja";
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $user = auth()->user();
