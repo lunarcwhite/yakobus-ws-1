@@ -10,6 +10,8 @@ class EditDarci extends EditRecord
 {
     protected static string $resource = DarciResource::class;
 
+    protected static ?string $title = 'Ubah RACI';
+
     protected function getHeaderActions(): array
     {
         return [

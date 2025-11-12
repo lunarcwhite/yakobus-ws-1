@@ -64,7 +64,7 @@ class AnggaranProgramKerjaForm
                                     ->label('Q1 Kuantitas')
 
                                     ->live(debounce: 400)
-                                    ->skipRenderAfterStateUpdated()
+
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
                                         * ($get('q2_frekuensi') ?? 0)
@@ -79,7 +79,7 @@ class AnggaranProgramKerjaForm
                                 TextInput::make('q2_frekuensi')
                                     ->label('Q2 Frekuensi')
                                     ->live(debounce: 400)
-                                    ->skipRenderAfterStateUpdated()
+
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
                                         * ($get('q2_frekuensi') ?? 0)
@@ -94,7 +94,7 @@ class AnggaranProgramKerjaForm
                                 TextInput::make('q3_volume')
                                     ->label('Q3 Volume')
                                     ->live(debounce: 400)
-                                    ->skipRenderAfterStateUpdated()
+
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
                                         * ($get('q2_frekuensi') ?? 0)
@@ -116,16 +116,24 @@ class AnggaranProgramKerjaForm
                                     ->placeholder(0)
                                     ->numeric()
                                     ->prefix('Rp')
+
                                     // ->mask(RawJs::make(<<<'JS'
                                     // $money($input, ',', ',', 2)
                                     // JS
                                     // ))
                                     ->live(debounce: 400)
-                                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => self::calculateTotalHarga($set, $get)),
+                                    ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                                        self::calculateTotalHarga($set, $get);
+
+                                        $items = $get('../../items');
+                                        $grand = collect($items)->sum(fn ($item) => (float) ($item['total'] ?? 0));
+                                        $set('../../total_seluruh_anggaran', $grand);
+                                    }),
                             ])->columns(2),
                             TextInput::make('total')
                                 ->readOnly()
                                 ->reactive()
+
                                 ->numeric(),
 
                             // TextInput::make('jenis_pembayaran')
@@ -142,10 +150,20 @@ class AnggaranProgramKerjaForm
 
                         ]),
                 ])->columnSpanFull(),
+                Section::make('Total Anggaran')
+                    ->schema([
+                        TextInput::make('total_seluruh_anggaran')
+                            ->readOnly()
+                            ->hiddenLabel()
+                            ->prefix('Rp ')
+                            ->label('Total Anggaran')
+                            ->default(0)
+                            ->reactive(),
+                    ]),
             ]);
     }
 
-    public static function calculateTotalHarga(callable $set, callable $get): void
+    protected static function calculateTotalHarga(callable $set, callable $get): void
     {
         $jumlah = (float) ($get('jumlah_q1_q2_q3') ?? 0);
         $hargaSatuan = (float) ($get('harga_satuan') ?? 0);
