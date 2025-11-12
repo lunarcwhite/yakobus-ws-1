@@ -15,12 +15,18 @@ class UpdateAnggaranProgramKerjaInfolist
             ->components([
                 Section::make('Program Kerja')
                     ->schema([
+
                         TextEntry::make('programKerja.nama_program_kerja')
                             ->label('Nama Program Kerja')
-                            ->placeholder('-')
-                            ->columnSpanFull(),
+                            ->placeholder('-'),
+                        TextEntry::make('total_seluruh_anggaran')
+                            ->label('Total Seluruh Anggaran')
+                            ->money('IDR', locale: 'id')
+
+                            ->default(0),
 
                     ])
+                    ->columns(2)
                     ->columnSpanFull()
                     ->collapsible(),
                 Section::make('Rincian Anggaran')
