@@ -172,6 +172,7 @@ class UpdateAnggaranProgramKerjaForm
                             TextInput::make('total')
                                 ->readOnly()
                                 ->reactive()
+                                ->prefix('Rp')
                                 ->numeric(),
 
                             // TextInput::make('jenis_pembayaran')

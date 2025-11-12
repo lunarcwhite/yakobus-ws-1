@@ -40,7 +40,16 @@ class EditUpdateAnggaranProgramKerja extends EditRecord
             })
             ->toArray();
 
+        // count total from anggaran items,
+        $total = 0;
+        foreach ($data['items'] as $item) {
+            $total += $item['total'];
+        }
+
+        $data['total_seluruh_anggaran'] = $total;
+
         return $data;
+
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
@@ -72,6 +81,11 @@ class EditUpdateAnggaranProgramKerja extends EditRecord
         }
 
         return $record;
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
     }
 
     protected function getHeaderActions(): array

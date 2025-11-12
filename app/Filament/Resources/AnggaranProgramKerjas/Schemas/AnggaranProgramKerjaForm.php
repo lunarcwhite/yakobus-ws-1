@@ -31,7 +31,7 @@ class AnggaranProgramKerjaForm
                             if (
                                 $user
                                 && $user->id_organization
-                                && optional($user->organization)->nama_organization !== 'SUPER_ADMIN'
+                                && optional($user->organization)->nama_organization != 'SUPER_ADMIN'
                             ) {
                                 $query->where('id_organization', $user->id_organization);
                             }
@@ -133,7 +133,7 @@ class AnggaranProgramKerjaForm
                             TextInput::make('total')
                                 ->readOnly()
                                 ->reactive()
-
+                                ->prefix('Rp')
                                 ->numeric(),
 
                             // TextInput::make('jenis_pembayaran')

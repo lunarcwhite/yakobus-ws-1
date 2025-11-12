@@ -19,7 +19,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
         $idProgram = $record->id_program_kerja;
 
         // Attach custom query results to the record dynamically
-        $record->items = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
+        $items = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
             ->with('itemAnggaran')
             ->get()
             ->map(function ($item) {
@@ -45,6 +45,10 @@ class ViewAnggaranProgramKerja extends ViewRecord
             });
 
         $record->programKerja = $record->programKerja ?? null;
+
+        $record->items = $items;
+
+        $record->total_seluruh_anggaran = $items->sum('total');
 
         return $record;
     }
