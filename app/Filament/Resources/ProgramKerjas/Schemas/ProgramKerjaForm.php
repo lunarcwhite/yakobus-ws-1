@@ -119,16 +119,16 @@ class ProgramKerjaForm
                                 ->required(),
                         ]),
 
-                    Select::make('status_approval')
-                        ->label('Status Approval')
-                        ->options([
-                            0 => 'Under Review',
-                            1 => 'Approved',
-                            2 => 'Butuh Revisi',
-                        ])
-                        ->hiddenOn('create')
-                        ->required()
-                        ->default(0),
+                    // Select::make('status_approval')
+                    //     ->label('Status Approval')
+                    //     ->options([
+                    //         0 => 'Under Review',
+                    //         1 => 'Approved',
+                    //         2 => 'Butuh Revisi',
+                    //     ])
+                    //     ->hiddenOn('create')
+                    //     ->required()
+                    //     ->default(0),
                 ])->columnSpanFull(),
                 Section::make('')->schema([
                     Repeater::make('aktivitasKunci')

@@ -161,7 +161,13 @@ class UpdateAnggaranProgramKerjaForm
                                                          // JS
                                                          // ))
                                     ->live(debounce: 400)
-                                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => self::calculateTotalHarga($set, $get)),
+                                    ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                                        self::calculateTotalHarga($set, $get);
+
+                                        $items = $get('../../items');
+                                        $grand = collect($items)->sum(fn ($item) => (float) ($item['total'] ?? 0));
+                                        $set('../../total_seluruh_anggaran', $grand);
+                                    }),
                             ])->columns(2),
                             TextInput::make('total')
                                 ->readOnly()
@@ -182,6 +188,16 @@ class UpdateAnggaranProgramKerjaForm
 
                         ]),
                 ])->columnSpanFull(),
+                Section::make('Total Anggaran')
+                    ->schema([
+                        TextInput::make('total_seluruh_anggaran')
+                            ->readOnly()
+                            ->hiddenLabel()
+                            ->prefix('Rp ')
+                            ->label('Total Anggaran')
+                            ->default(0)
+                            ->reactive(),
+                    ]),
             ]);
     }
 
