@@ -40,6 +40,14 @@ class EditAnggaranProgramKerja extends EditRecord
             })
             ->toArray();
 
+        // count total from anggaran items,
+        $total = 0;
+        foreach ($data['items'] as $item) {
+            $total += $item['total'];
+        }
+
+        $data['total_seluruh_anggaran'] = $total;
+
         return $data;
     }
 

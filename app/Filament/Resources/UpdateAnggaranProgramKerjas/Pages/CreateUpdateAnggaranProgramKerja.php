@@ -40,9 +40,15 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
             })
             ->toArray();
 
+        $total = 0;
+        foreach ($data['items'] as $item) {
+            $total += $item['total'];
+        }
+
         $this->form->fill([
             'id_program_kerja' => $idProgramKerja,
             'items' => $data['items'],
+            'total_seluruh_anggaran' => $total,
         ]);
 
     }
