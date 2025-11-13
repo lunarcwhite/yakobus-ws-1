@@ -19,7 +19,9 @@ class DatabaseImport implements WithMultipleSheets
             'peran' => new PeranImport,
             'user' => new UsersImport,
             'fase_aktifitas' => new FaseAktifitasImport,
-
+            'satuan_kuantitas' => new SatuanKuantitasImport,
+            'satuan_frekuensi' => new SatuanFrekuensiImport,
+            'satuan_volume' => new SatuanVolumeImport,
         ];
     }
 }
