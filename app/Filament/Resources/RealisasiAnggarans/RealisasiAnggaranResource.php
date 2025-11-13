@@ -10,6 +10,7 @@ use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranForm;
 use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranInfolist;
 use App\Filament\Resources\RealisasiAnggarans\Tables\RealisasiAnggaransTable;
 use App\Models\BulanPelaporanLPJ;
+use App\Models\RealisasiAnggaran;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -18,7 +19,7 @@ use Filament\Tables\Table;
 
 class RealisasiAnggaranResource extends Resource
 {
-    protected static ?string $model = BulanPelaporanLPJ::class;
+    protected static ?string $model = RealisasiAnggaran::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CurrencyDollar;
 
