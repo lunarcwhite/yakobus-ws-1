@@ -59,7 +59,6 @@ class AnggaranProgramKerjaForm
                                 ->rows(3)
                                 ->columnSpanFull(),
                             Group::make()->schema([
-
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
 
@@ -72,10 +71,18 @@ class AnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_kuantitas')->label('Satuan Kuantitas'),
+                            Select::make('id_satuan_kuantitas')
+                                ->relationship('satuanKuantitas', 'satuan_kuantitas')
+                                ->label('Satuan Kuantitas')
+                                ->createOptionModalHeading('Tambah Satuan Kuantitas')
+                                ->createOptionForm([
+                                    TextInput::make('satuan_kuantitas')->required()->label('Satuan Kuantitas'),
+                                ])
+                                ->searchable()
+                                ->preload()
+                                ->required(),
                             ])->columns(2),
                             Group::make()->schema([
-
                                 TextInput::make('q2_frekuensi')
                                     ->label('Q2 Frekuensi')
                                     ->live(debounce: 400)
@@ -87,10 +94,18 @@ class AnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_frekuensi')->label('Satuan Frekuensi'),
+                                Select::make('id_satuan_frekuensi')
+                                ->relationship('satuanFrekuensi', 'satuan_frekuensi')
+                                ->label('Satuan Frekuensi')
+                                ->createOptionModalHeading('Tambah Satuan Frekuensi')
+                                ->createOptionForm([
+                                    TextInput::make('satuan_frekuensi')->required()->label('Satuan Frekuensi'),
+                                ])
+                                ->searchable()
+                                ->preload()
+                                ->required(),
                             ])->columns(2),
                             Group::make()->schema([
-
                                 TextInput::make('q3_volume')
                                     ->label('Q3 Volume')
                                     ->live(debounce: 400)
@@ -102,8 +117,16 @@ class AnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_volume')
-                                    ->label('Satuan Volume'),
+                            Select::make('id_satuan_volume')
+                                ->relationship('satuanVolume', 'satuan_volume')
+                                ->label('Satuan Volume')
+                                ->createOptionModalHeading('Tambah Satuan Volume')
+                                ->createOptionForm([
+                                    TextInput::make('satuan_volume')->required()->label('Satuan Volume'),
+                                ])
+                                ->searchable()
+                                ->preload()
+                                ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 

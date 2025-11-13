@@ -11,4 +11,9 @@ class SatuanFrekuensi extends Model
     protected $fillable = [
         'satuan_frekuensi',
     ];
+
+    public function anggaranProgramKerja()
+    {
+        return $this->hasMany(AnggaranProgramKerja::class, 'id_satuan_frekuensi');
+    }
 }

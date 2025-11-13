@@ -11,4 +11,9 @@ class SatuanKuantitas extends Model
     protected $fillable = [
         'satuan_kuantitas',
     ];
+
+    public function anggaranProgramKerja()
+    {
+        return $this->hasMany(AnggaranProgramKerja::class, 'id_satuan_kuantitas');
+    }
 }
