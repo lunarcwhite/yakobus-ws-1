@@ -35,14 +35,7 @@ class ProgramKerjaObserver
      */
     public function created(ProgramKerja $programKerja): void
     {
-        // Handle aktivitas_kunci after ProgramKerja exists
-        foreach ($programKerja->aktivitasKunci as $aktivitas) {
-            if (empty($aktivitas->kode_aktivitas_kunci)) {
-                $aktivitas->updateQuietly([
-                    'kode_aktivitas_kunci' => $this->generateRandomCode(),
-                ]);
-            }
-        }
+  
 
         // Handle outcomes after ProgramKerja exists
         foreach ($programKerja->outcomes as $outcome) {

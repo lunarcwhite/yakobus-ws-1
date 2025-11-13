@@ -54,9 +54,14 @@ class ProgramKerja extends Model
         return $this->hasMany(Outcome::class, 'id_program_kerja');
     }
 
-    public function aktivitasKunci()
+    // public function aktivitasKunci()
+    // {
+    //     return $this->hasMany(AktivitasKunci::class, 'id_program_kerja');
+    // }
+
+    public function faseProgramKerja()
     {
-        return $this->hasMany(AktivitasKunci::class, 'id_program_kerja');
+        return $this->hasMany(FaseProgramKerja::class, 'id_program_kerja');
     }
 
     public function aktor()
@@ -74,11 +79,10 @@ class ProgramKerja extends Model
         return $this->hasMany(AnggaranProgramKerja::class, 'id_program_kerja');
     }
 
-     public function updateAnggaranProgramKerja()
+    public function updateAnggaranProgramKerja()
     {
         return $this->hasMany(UpdateAnggaranProgramKerja::class, 'id_program_kerja');
     }
-
 
     /**
      * Get all of the comments for the ProgramKerja
