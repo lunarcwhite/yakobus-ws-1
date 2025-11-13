@@ -60,6 +60,12 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->navigationGroups([
+                'Kelola Master Data',
+                'Satuan Item Anggaran',
+                'Lainnya',
+                'Pelindung'
+            ])
             ->plugins([
                 FilamentShieldPlugin::make()
                     ->pluralModelLabel('Hak Akses')
