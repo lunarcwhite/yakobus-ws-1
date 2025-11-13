@@ -10,7 +10,7 @@ class FaseProgramKerja extends Model
 
     protected $fillable = [
         'id_program_kerja',
-        'id_fase_aktivitas',
+        'id_fase_aktifitas',
         'keterangan',
     ];
 
@@ -21,6 +21,11 @@ class FaseProgramKerja extends Model
 
     public function faseAktifitas()
     {
-        return $this->belongsTo(FaseAktifitas::class, 'id_fase_aktivitas');
+        return $this->belongsTo(FaseAktifitas::class, 'id_fase_aktifitas');
+    }
+
+    public function aktifitasKunci()
+    {
+        return $this->hasMany(AktivitasKunci::class, 'id_fase_program_kerja');
     }
 }

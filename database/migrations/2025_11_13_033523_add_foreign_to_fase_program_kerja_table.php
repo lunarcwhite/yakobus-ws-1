@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('fase_program_kerja', function (Blueprint $table) {
-            $table->foreign('id_program_kerja')->references('id')->on('program_kerja');
-            $table->foreign('id_fase_aktifitas')->references('id')->on('fase_aktifitas');
+            $table->foreign('id_program_kerja')->references('id')->on('program_kerja')->cascadeOnDelete()->cascadeOnUpdate();
+            $table->foreign('id_fase_aktifitas')->references('id')->on('fase_aktifitas')->cascadeOnDelete()->cascadeOnUpdate();
         });
     }
 

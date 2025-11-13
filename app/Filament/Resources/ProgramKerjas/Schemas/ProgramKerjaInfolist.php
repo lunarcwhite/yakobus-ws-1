@@ -46,6 +46,17 @@ class ProgramKerjaInfolist
                         ->columnSpanFull(),
                 ])->columnSpanFull(),
 
+                Section::make('Outcome')->schema([
+                    RepeatableEntry::make('outcomes')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('outcome')->label('Outcome'),
+                            TextEntry::make('indikator_outcome')->label('Indikator Outcome'),
+                        ])
+                        ->columns(2)
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
                 Section::make('Sasaran Peserta')->schema([
                     RepeatableEntry::make('sasaranPeserta')
                         ->hiddenLabel()
@@ -58,38 +69,45 @@ class ProgramKerjaInfolist
                         ->placeholder('Belum ada data'),
                 ]),
 
+                Section::make('Fase Program Kerja')
+                    ->schema([
+                        RepeatableEntry::make('faseProgramKerja')
+                            ->label('Fase Program Kerja')
+                            ->hiddenLabel()
+                            ->schema([
+                                Group::make()->schema([
+
+                                    TextEntry::make('faseAktifitas.fase')
+                                        ->label('Fase'),
+
+                                    TextEntry::make('keterangan')
+                                        ->label('Keterangan Fase'),
+                                ])->columns(2),
+
+                                RepeatableEntry::make('aktifitasKunci')
+                                    ->columns(2)
+                                    ->label('Aktivitas Kunci')
+                                    ->schema([
+                                        TextEntry::make('aktivitas_kunci')
+                                            ->label('Aktivitas'),
+                                        TextEntry::make('output_kunci')
+                                            ->label('Output Kunci'),
+                                        TextEntry::make('keterangan')
+                                            ->label('Keterangan Aktivitas')
+                                            ->default('-'),
+                                    ]),
+                            ])
+                            ->columns(1)
+                            ->placeholder('Belum ada data'),
+
+                    ]),
+
                 Section::make('Tanggal Pelaksanaan Kegiatan')->schema([
                     RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                         ->hiddenLabel()
                         ->schema([
                             TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai')->date(),
                             TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai')->date(),
-                        ])
-                        ->columns(2)
-                        ->label('')
-                        ->placeholder('Belum ada data'),
-                ]),
-
-                Section::make('Aktivitas Kunci')->schema([
-                    RepeatableEntry::make('aktivitasKunci')
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('faseAktifitas.fase')->label('Fase'),
-                            TextEntry::make('aktivitas_kunci')->label('Aktivitas Kunci'),
-                            TextEntry::make('output_kunci')->label('Output Kunci'),
-                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
-                        ])
-                        ->columns(2)
-                        ->label('')
-                        ->placeholder('Belum ada data'),
-                ]),
-
-                Section::make('Outcome')->schema([
-                    RepeatableEntry::make('outcomes')
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('outcome')->label('Outcome'),
-                            TextEntry::make('indikator_outcome')->label('Indikator Outcome'),
                         ])
                         ->columns(2)
                         ->label('')
@@ -110,7 +128,7 @@ class ProgramKerjaInfolist
                         ->columns(2)
                         ->label('')
                         ->placeholder('Belum ada data'),
-                ]),
+                ])->columnSpanFull(),
 
                 Section::make('Status & Waktu')->schema([
                     TextEntry::make('status_approval')

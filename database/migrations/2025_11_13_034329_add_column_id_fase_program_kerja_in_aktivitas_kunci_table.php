@@ -12,8 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('aktivitas_kunci', function (Blueprint $table) {
-            $table->unsignedBigInteger('id_fase_program_kerja')->after('id_fase_aktifitas');
-            $table->foreign('id_fase_program_kerja')->references('id')->on('fase_program_kerja');
+            $table->unsignedBigInteger('id_fase_program_kerja');
+
+        });
+
+        Schema::table('aktivitas_kunci', function (Blueprint $table) {
+
+            $table->foreign('id_fase_program_kerja')->references('id')->on('fase_program_kerja')->cascadeOnDelete();
         });
     }
 
@@ -24,7 +29,11 @@ return new class extends Migration
     {
         Schema::table('aktivitas_kunci', function (Blueprint $table) {
             $table->dropForeign(['id_fase_program_kerja']);
+
+        });
+        Schema::table('aktivitas_kunci', function (Blueprint $table) {
             $table->dropColumn(['id_fase_program_kerja']);
+
         });
     }
 };
