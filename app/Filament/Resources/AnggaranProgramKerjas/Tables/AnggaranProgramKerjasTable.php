@@ -20,37 +20,26 @@ class AnggaranProgramKerjasTable
         return $table
             ->query(
                 ProgramKerja::query()
-                    ->when(
-                        $user && optional($user->organization)->nama_organization !== 'SUPER_ADMIN',
-                        fn ($query) => $query->where('id_organization', $user->id_organization)
-                    )
-                    ->withSum('anggaranProgramKerja', 'total')
+                    ->when($user && optional($user->organization)->nama_organization !== 'SUPER_ADMIN', fn($query) => $query
+                    ->where('id_organization', $user->id_organization))
+                    ->withSum('anggaranProgramKerja', 'total'),
             )
-
             ->columns([
-                            TextColumn::make('nama_program_kerja')
-                                ->label('Program Kerja')
-                                ->searchable()
-
-                                ->sortable(),
-                            TextColumn::make('anggaran_program_kerja_sum_total')
-                                ->default(0)
-                                ->label('Jumlah Total Anggaran')
-                                ->money('IDR', true) // optional formatting
-                                ->sortable(),
-
-                            TextColumn::make('created_at')
-                                ->dateTime()
-                                ->sortable()
-                                ->toggleable(isToggledHiddenByDefault: true),
-                            TextColumn::make('updated_at')
-                                ->dateTime()
-                                ->sortable()
-                                ->toggleable(isToggledHiddenByDefault: true),
-                        ])
+                TextColumn::make('nama_program_kerja')
+                    ->label('Program Kerja')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('anggaran_program_kerja_sum_total')
+                    ->default(0)
+                    ->label('Jumlah Total Anggaran')
+                    ->money('IDR', true) // optional formatting
+                    ->sortable(),
+                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
+            ])
             ->filters([
-                            //
-                        ])
+                //
+            ])
             ->recordUrl(function ($record) {
                 $anggaranId = AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
 
@@ -59,26 +48,26 @@ class AnggaranProgramKerjasTable
 
             ->recordActions([
                 ViewAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
-                    )),
+                    ->url(
+                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
+                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        ]),
+                    )
+                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
                 EditAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
-                    )),
-
+                    ->url(
+                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
+                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        ]),
+                    )
+                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([
                 //     DeleteBulkAction::make(),
                 // ]),
-            ])->allowDuplicates(false);
+            ])
+            ->allowDuplicates(false);
     }
 }

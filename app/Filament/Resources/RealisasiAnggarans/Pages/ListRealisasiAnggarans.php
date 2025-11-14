@@ -13,7 +13,7 @@ class ListRealisasiAnggarans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Bulan Pelaporan LPJ'),
+            CreateAction::make()->label('Buat LPJ'),
         ];
     }
 }
