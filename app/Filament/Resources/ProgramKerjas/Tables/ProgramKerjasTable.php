@@ -19,7 +19,7 @@ class ProgramKerjasTable
                 $user = auth()->user();
                 if (
                     $user
-                    && ($user->organization?->nama_organization !== 'SUPER_ADMIN')
+                    && ($user->organization?->nama_organization != 'SUPER_ADMIN') && ($user->organization?->nama_organization != 'PLH')
                 ) {
                     $query->where('id_organization', $user->id_organization);
                 }

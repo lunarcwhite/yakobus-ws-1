@@ -21,7 +21,7 @@ class UpdateAnggaranProgramKerjasTable
             ->query(
                 ProgramKerja::query()
                     ->when(
-                        $user && optional($user->organization)->nama_organization !== 'SUPER_ADMIN',
+                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
                         fn ($query) => $query->where('id_organization', $user->id_organization)
                     )
                     ->withSum('anggaranProgramKerja', 'total')
