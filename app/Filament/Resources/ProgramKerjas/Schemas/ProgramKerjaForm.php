@@ -238,6 +238,20 @@ class ProgramKerjaForm
 
                                     ->label('Aktor')
                                     ->relationship()
+                                    ->afterStateHydrated(function (Repeater $component) {
+                                        $state = $component->getState() ?? [];
+
+                                        $indexData = 0;
+                                        foreach ($state as $index => $item) {
+                                            $indexData++;
+
+                                            $state[$index]['is_locked'] = $indexData == 1;
+
+                                        }
+
+                                        $component->state($state);
+                                    })
+
                                     ->defaultItems(2)
                                     ->deleteAction(
                                         fn (Action $action) => $action
