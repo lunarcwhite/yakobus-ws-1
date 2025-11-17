@@ -26,7 +26,6 @@ class AnggaranProgramKerjasTable
                     )
                     ->withSum('anggaranProgramKerja', 'total')
             )
-
             ->columns([
                 TextColumn::make('nama_program_kerja')
                     ->label('Program Kerja')
@@ -59,26 +58,26 @@ class AnggaranProgramKerjasTable
 
             ->recordActions([
                 ViewAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
-                    )),
+                    ->url(
+                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
+                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        ]),
+                    )
+                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
                 EditAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
-                    )),
-
+                    ->url(
+                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
+                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        ]),
+                    )
+                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([
                 //     DeleteBulkAction::make(),
                 // ]),
-            ])->allowDuplicates(false);
+            ])
+            ->allowDuplicates(false);
     }
 }

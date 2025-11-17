@@ -34,26 +34,24 @@ class RealisasiAnggaranForm
                             ) {
                                 $query->where('id_organization', $user->id_organization);
                             }
-
                             return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                         })
                         ->required(),
                     Select::make('bulan_pelaporan')
-
                         ->label('Bulan Pelaporan')
                         ->options([
-                            '2000-01-01' => 'Januari',
-                            '2000-02-01' => 'Februari',
-                            '2000-03-01' => 'Maret',
-                            '2000-04-01' => 'April',
-                            '2000-05-01' => 'Mei',
-                            '2000-06-01' => 'Juni',
-                            '2000-07-01' => 'Juli',
-                            '2000-08-01' => 'Agustus',
-                            '2000-09-01' => 'September',
-                            '2000-10-01' => 'Oktober',
-                            '2000-11-01' => 'November',
-                            '2000-12-01' => 'Desember',
+                            'Januari' => 'Januari',
+                            'Februari' => 'Februari',
+                            'Maret' => 'Maret',
+                            'April' => 'April',
+                            'Mei' => 'Mei',
+                            'Juni' => 'Juni',
+                            'Juli' => 'Juli',
+                            'Agustus' => 'Agustus',
+                            'September' => 'September',
+                            'Oktober' => 'Oktober',
+                            'November' => 'November',
+                            'Desember' => 'Desember',
                         ])
                         ->native(false)
                         ->required(),
@@ -61,7 +59,7 @@ class RealisasiAnggaranForm
                 Section::make('Realisasi Anggaran Program Kerja')->schema([
                     Repeater::make('items')
                         ->hiddenLabel()
-                        ->createItemButtonLabel('Tambah Anggaran')
+                        ->createItemButtonLabel('Tambah Item Realisasi Anggaran')
                         ->schema([
                             Select::make('id_item_anggaran')
                                 ->label('Item Anggaran')
@@ -73,7 +71,6 @@ class RealisasiAnggaranForm
                                 ->rows(3)
                                 ->columnSpanFull(),
                             Group::make()->schema([
-
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
 
@@ -86,7 +83,16 @@ class RealisasiAnggaranForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_kuantitas')->label('Satuan Kuantitas'),
+                                Select::make('id_satuan_kuantitas')
+                                    ->relationship('satuanKuantitas', 'satuan_kuantitas')
+                                    ->label('Satuan Kuantitas')
+                                    ->createOptionModalHeading('Tambah Satuan Kuantitas')
+                                    ->createOptionForm([
+                                TextInput::make('satuan_kuantitas')->required()->label('Satuan Kuantitas'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 
@@ -101,7 +107,16 @@ class RealisasiAnggaranForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_frekuensi')->label('Satuan Frekuensi'),
+                                Select::make('id_satuan_frekuensi')
+                                    ->relationship('satuanFrekuensi', 'satuan_frekuensi')
+                                    ->label('Satuan Frekuensi')
+                                    ->createOptionModalHeading('Tambah Satuan Frekuensi')
+                                    ->createOptionForm([
+                                TextInput::make('satuan_frekuensi')->required()->label('Satuan Frekuensi'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 
@@ -116,11 +131,18 @@ class RealisasiAnggaranForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_volume')
-                                    ->label('Satuan Volume'),
+                                Select::make('id_satuan_volume')
+                                    ->relationship('satuanVolume', 'satuan_volume')
+                                    ->label('Satuan Volume')
+                                    ->createOptionModalHeading('Tambah Satuan Volume')
+                                    ->createOptionForm([
+                                TextInput::make('satuan_volume')->required()->label('Satuan Volume'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
-
                                 TextInput::make('jumlah_q1_q2_q3')
                                     ->label('Jumlah Q1 Q2 Q3')
                                     ->readOnly()
@@ -149,28 +171,15 @@ class RealisasiAnggaranForm
                                 ->reactive()
                                 ->prefix('Rp')
                                 ->numeric(),
-
-                            // TextInput::make('jenis_pembayaran')
-                            //     ->label('Jenis Pembayaran'),
-                            // Select::make('status_anggaran')
-                            //     ->label('Status Anggaran')
-                            //     ->options([
-                            //         0 => 'Arsip',
-                            //         1 => 'Dipakai',
-                            //     ])
-                            //     ->hiddenOn('create')
-                            //     ->required()
-                            //     ->default(1),
-
                         ]),
                 ])->columnSpanFull(),
-                Section::make('Total Anggaran')
+                Section::make('Total Realisasi Anggaran')
                     ->schema([
                         TextInput::make('total_seluruh_anggaran')
                             ->readOnly()
                             ->hiddenLabel()
                             ->prefix('Rp ')
-                            ->label('Total Anggaran')
+                            ->label('Total Realisasi Anggaran')
                             ->default(0)
                             ->reactive(),
                     ]),

@@ -16,16 +16,19 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 class RealisasiAnggaranResource extends Resource
 {
     protected static ?string $model = RealisasiAnggaran::class;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Pelaporan';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CurrencyDollar;
 
-    protected static ?string $pluralModelLabel = 'Bulan Pelaporan LPJ';
+    protected static ?string $pluralModelLabel = 'Laporan Pertanggungjawaban';
 
-    protected static ?string $pluralLabel = 'Bulan Pelaporan LPJ';
+    protected static ?string $pluralLabel = 'Laporan Pertanggungjawaban';
 
     protected static ?int $navigationSort = 4;
 

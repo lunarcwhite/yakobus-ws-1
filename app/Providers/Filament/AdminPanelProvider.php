@@ -62,6 +62,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Kelola Master Data',
+                'Rencana Kerja Tahunan',
+                'Proposal',
+                'Pelaporan',
                 'Satuan Item Anggaran',
                 'Lainnya',
                 'Pelindung'

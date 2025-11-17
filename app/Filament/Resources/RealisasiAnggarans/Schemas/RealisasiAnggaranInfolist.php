@@ -17,20 +17,17 @@ class RealisasiAnggaranInfolist
             ->components([
                 Section::make('Program Kerja')
                     ->schema([
-
                         Group::make()->schema([
-
-                            TextEntry::make('programKerja.nama_program_kerja')
+                            TextEntry::make('bulanPelaporanLPJ.programKerja.nama_program_kerja')
                                 ->label('Nama Program Kerja')
                                 ->placeholder('-'),
                             TextEntry::make('bulan')
-                                ->label('Bulan Pelaporan LPJ')
+                                ->label('Bulan Pelaporan')
                                 ->placeholder('-')
-                                ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->translatedFormat('F') : '-'),
                         ]),
 
                         TextEntry::make('total_seluruh_anggaran')
-                            ->label('Total Seluruh Anggaran')
+                            ->label('Total Realisasi Anggaran')
                             ->money('IDR', locale: 'id')
 
                             ->default(0),
@@ -58,13 +55,13 @@ class RealisasiAnggaranInfolist
                                     ->columnSpanFull(),
 
                                 TextEntry::make('q1_kuantitas')->label('Q1 Kuantitas')->numeric()->placeholder('-'),
-                                TextEntry::make('satuan_kuantitas')->label('Satuan Kuantitas')->placeholder('-'),
+                                TextEntry::make('satuanKuantitas.satuan_kuantitas')->label('Satuan Kuantitas')->placeholder('-'),
 
                                 TextEntry::make('q2_frekuensi')->label('Q2 Frekuensi')->numeric()->placeholder('-'),
-                                TextEntry::make('satuan_frekuensi')->label('Satuan Frekuensi')->placeholder('-'),
+                                TextEntry::make('satuanFrekuensi.satuan_frekuensi')->label('Satuan Frekuensi')->placeholder('-'),
 
                                 TextEntry::make('q3_volume')->label('Q3 Volume')->numeric()->placeholder('-'),
-                                TextEntry::make('satuan_volume')->label('Satuan Volume')->placeholder('-'),
+                                TextEntry::make('satuanVolume.satuan_volume')->label('Satuan Volume')->placeholder('-'),
 
                                 TextEntry::make('jumlah_q1_q2_q3')
                                     ->label('Jumlah Q1 + Q2 + Q3')
@@ -80,18 +77,6 @@ class RealisasiAnggaranInfolist
                                     ->label('Total')
                                     ->money('IDR', locale: 'id')
                                     ->placeholder('-'),
-
-                                TextEntry::make('jenis_pembayaran')
-                                    ->label('Jenis Pembayaran')
-                                    ->placeholder('-'),
-
-                                // TextEntry::make('status_anggaran')
-                                //     ->label('Status')
-                                //     ->formatStateUsing(fn ($state) => match ($state) {
-                                //         1 => 'Dipakai',
-                                //         0 => 'Arsip',
-                                //         default => '-',
-                                //     }),
                             ]),
 
                     ])
