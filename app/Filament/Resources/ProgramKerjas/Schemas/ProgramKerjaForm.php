@@ -203,7 +203,26 @@ class ProgramKerjaForm
                                         ->label('Jumlah')
                                         ->numeric()
                                         ->required(),
-                                    TextInput::make('satuan_peserta')->required()->label('Satuan'),
+                                    Select::make('id_satuan_peserta')
+                                        ->relationship('satuanPeserta', 'satuan_peserta')
+                                        ->createOptionModalHeading('Tambah Satuan Peserta')
+                                        ->createOptionForm([
+                                            TextInput::make('satuan_peserta')->required()->label('Satuan Peserta'),
+                                        ])
+                                        ->required()
+                                        ->preload()
+                                        ->searchable()
+                                        ->label('Satuan Peserta'),
+                                    Select::make('id_jenjang')
+                                        ->relationship('jenjang', 'jenjang')
+                                        ->createOptionModalHeading('Tambah Jenjang')
+                                        ->createOptionForm([
+                                            TextInput::make('jenjang')->required(),
+                                        ])
+                                        ->required()
+                                        ->preload()
+                                        ->searchable()
+                                        ->label('Jenjang Peserta'),
                                     // ...
                                 ]),
 
