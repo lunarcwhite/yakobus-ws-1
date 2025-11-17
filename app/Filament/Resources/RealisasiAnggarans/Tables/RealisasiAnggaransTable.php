@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
-use App\Models\BulanPelaporanLPJ;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -18,20 +17,13 @@ class RealisasiAnggaransTable
         $user = auth()->user();
 
         return $table
-            ->query(
-                BulanPelaporanLPJ::query()
-                    ->when(
-                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        callback: fn ($query) => $query->whereHas('programKerja', fn ($q) => $q->where('id_organization', $user->id_organization)
-                        )
-                    )
-            )
+
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('bulan_pelaporan')
+                TextColumn::make('bulanPelaporanLPJ.bulan_pelaporan')
                     ->label('Bulan Pelaporan')
                     ->formatStateUsing(fn ($state) => \Carbon\Carbon::parse($state)->translatedFormat('F'))
                     ->sortable(),

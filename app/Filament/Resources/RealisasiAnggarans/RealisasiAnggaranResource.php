@@ -9,13 +9,13 @@ use App\Filament\Resources\RealisasiAnggarans\Pages\ViewRealisasiAnggaran;
 use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranForm;
 use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranInfolist;
 use App\Filament\Resources\RealisasiAnggarans\Tables\RealisasiAnggaransTable;
-use App\Models\BulanPelaporanLPJ;
 use App\Models\RealisasiAnggaran;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class RealisasiAnggaranResource extends Resource
 {
@@ -28,6 +28,25 @@ class RealisasiAnggaranResource extends Resource
     protected static ?string $pluralLabel = 'Bulan Pelaporan LPJ';
 
     protected static ?int $navigationSort = 4;
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        $user = auth()->user();
+
+        return $query
+            ->when(
+                $user
+                && optional($user->organization)->nama_organization != 'SUPER_ADMIN'
+                && optional($user->organization)->nama_organization != 'PLH',
+                fn ($q) => $q->whereHas('programKerja', fn ($qq) => $qq->where('id_organization', $user->id_organization)
+                )
+            )
+            ->when(
+                request()->filled('bulan'),
+                fn ($q) => $q->whereHas('bulanPelaporanLPJ', fn ($qq) => $qq->where('bulan_pelaporan', request('bulan'))
+                )
+            );
+    }
 
     // protected static ?string $recordTitleAttribute = 'Realisasi Anggaran';
 

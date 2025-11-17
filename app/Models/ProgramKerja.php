@@ -103,4 +103,9 @@ class ProgramKerja extends Model
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_program_kerja', 'id');
     }
+
+    public function pengajuanHonor()
+    {
+        return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
+    }
 }
