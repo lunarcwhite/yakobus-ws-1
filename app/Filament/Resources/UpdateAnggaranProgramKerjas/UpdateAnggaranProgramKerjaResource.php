@@ -15,10 +15,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class UpdateAnggaranProgramKerjaResource extends Resource
 {
     protected static ?string $model = UpdateAnggaranProgramKerja::class;
+
+    protected static string | UnitEnum | null $navigationGroup = 'Pelaporan';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 

@@ -12,7 +12,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('outcome', function (Blueprint $table) {
-
             $table->renameColumn('indikator_outcome', 'keterangan');
         });
 
