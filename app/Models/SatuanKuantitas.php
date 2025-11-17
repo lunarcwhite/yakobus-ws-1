@@ -16,4 +16,9 @@ class SatuanKuantitas extends Model
     {
         return $this->hasMany(AnggaranProgramKerja::class, 'id_satuan_kuantitas');
     }
+
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_satuan_kuantitas', 'id');
+    }
 }

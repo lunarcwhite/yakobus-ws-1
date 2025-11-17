@@ -16,4 +16,14 @@ class SatuanFrekuensi extends Model
     {
         return $this->hasMany(AnggaranProgramKerja::class, 'id_satuan_frekuensi');
     }
+
+    /**
+     * Get all of the comments for the SatuanFrekuensi
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_satuan_frekuensi', 'id');
+    }
 }

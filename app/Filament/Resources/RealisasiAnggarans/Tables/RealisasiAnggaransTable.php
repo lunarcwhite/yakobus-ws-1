@@ -10,6 +10,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use App\Models\RealisasiAnggaran;
 
 class RealisasiAnggaransTable
 {
@@ -25,6 +26,7 @@ class RealisasiAnggaransTable
                         callback: fn ($query) => $query->whereHas('programKerja', fn ($q) => $q->where('id_organization', $user->id_organization)
                         )
                     )
+                    ->withSum('realisasiAnggaran', 'total')
             )
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
@@ -33,7 +35,11 @@ class RealisasiAnggaransTable
                     ->sortable(),
                 TextColumn::make('bulan_pelaporan')
                     ->label('Bulan Pelaporan')
-                    ->formatStateUsing(fn ($state) => \Carbon\Carbon::parse($state)->translatedFormat('F'))
+                    ->sortable(),
+                TextColumn::make('realisasi_anggaran_sum_total')
+                    ->default(0)
+                    ->label('Jumlah Total Realisasi Anggaran')
+                    ->money('IDR', true) // optional formatting
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -45,36 +51,45 @@ class RealisasiAnggaransTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('program_kerja')
-                    ->label('Program Kerja')
-                    ->relationship('programKerja', 'nama_program_kerja'),
                 SelectFilter::make('bulan_pelaporan')
                     ->label('Bulan')
                     ->options([
-                        '2000-01-01' => 'Januari',
-                        '2000-02-01' => 'Februari',
-                        '2000-03-01' => 'Maret',
-                        '2000-04-01' => 'April',
-                        '2000-05-01' => 'Mei',
-                        '2000-06-01' => 'Juni',
-                        '2000-07-01' => 'Juli',
-                        '2000-08-01' => 'Agustus',
-                        '2000-09-01' => 'September',
-                        '2000-10-01' => 'Oktober',
-                        '2000-11-01' => 'November',
-                        '2000-12-01' => 'Desember',
+                        'Januari' => 'Januari',
+                        'Februari' => 'Februari',
+                        'Maret' => 'Maret',
+                        'April' => 'April',
+                        'Mei' => 'Mei',
+                        'Juni' => 'Juni',
+                        'Juli' => 'Juli',
+                        'Agustus' => 'Agustus',
+                        'September' => 'September',
+                        'Oktober' => 'Oktober',
+                        'November' => 'November',
+                        'Desember' => 'Desember',
                     ])
                     ->placeholder('Semua Bulan')
-                    ->query(function ($query, $value) {
-                        if ($value) {
-                            $query->whereDate('bulan_pelaporan', $value);
-                        }
-                    }),
-
             ])
+            ->recordUrl(function ($record) {
+                $realisasiAnggaranId = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id');
+
+                return $realisasiAnggaranId ? route('filament.admin.resources.realisasi-anggarans.view', ['record' => $realisasiAnggaranId]) : null;
+            })
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
+                ViewAction::make()
+                    ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', [
+                        'record' => RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id'),
+                    ]))
+                    ->visible(fn ($record) => ! is_null(
+                        RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id')
+                    )),
+                EditAction::make()
+                    ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.edit', [
+                        'record' => RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id'),
+                    ]))
+                    ->visible(fn ($record) => ! is_null(
+                        RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id')
+                    )),
+
             ])
             ->toolbarActions([
                 //   BulkActionGroup::make([

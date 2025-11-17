@@ -19,11 +19,12 @@ class EditRealisasiAnggaran extends EditRecord
 
         $record = $this->record;
 
-        $data['id_program_kerja'] = $record->id_program_kerja;
-        $data['bulan_pelaporan'] = optional($record->bulanPelaporanLpj)->bulan_pelaporan;
+        // Update BulanPelaporanLPJ record
+        $bulanLpj = BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj);
 
+        $data['id_program_kerja'] = $bulanLpj->programKerja->nama_program_kerja;
+        $data['bulan_pelaporan'] = optional($record->bulanPelaporanLpj)->bulan_pelaporan;
         $data['items'] = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id_bulan_pelaporan_lpj)
-            ->where('id_program_kerja', $record->id_program_kerja)
             ->get()
             ->map(function ($item) {
                 return [
@@ -31,16 +32,14 @@ class EditRealisasiAnggaran extends EditRecord
                     'id_item_anggaran' => $item->id_item_anggaran,
                     'keterangan' => $item->keterangan,
                     'q1_kuantitas' => $item->q1_kuantitas,
-                    'satuan_kuantitas' => $item->satuan_kuantitas,
+                    'id_satuan_kuantitas' => $item->id_satuan_kuantitas,
                     'q2_frekuensi' => $item->q2_frekuensi,
-                    'satuan_frekuensi' => $item->satuan_frekuensi,
+                    'id_satuan_frekuensi' => $item->id_satuan_frekuensi,
                     'q3_volume' => $item->q3_volume,
-                    'satuan_volume' => $item->satuan_volume,
+                    'id_satuan_volume' => $item->id_satuan_volume,
                     'jumlah_q1_q2_q3' => $item->jumlah_q1_q2_q3,
                     'harga_satuan' => $item->harga_satuan,
                     'total' => $item->total,
-                    'jenis_pembayaran' => $item->jenis_pembayaran,
-                    'status_anggaran' => $item->status_anggaran,
                 ];
             })
             ->toArray();
@@ -62,8 +61,8 @@ class EditRealisasiAnggaran extends EditRecord
 
         if ($bulanLpj) {
             $bulanLpj->update([
-                'id_program_kerja' => $data['id_program_kerja'],
                 'bulan_pelaporan' => $data['bulan_pelaporan'],
+                'id_program_kerja' => $data['id_program_kerja']
             ]);
         }
 
@@ -81,20 +80,18 @@ class EditRealisasiAnggaran extends EditRecord
             RealisasiAnggaran::updateOrCreate(
                 ['id' => $item['id'] ?? null],
                 [
-                    'id_program_kerja' => $data['id_program_kerja'],
                     'id_bulan_pelaporan_lpj' => $bulanLpj->id,
                     'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
                     'keterangan' => $item['keterangan'] ?? null,
                     'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
-                    'satuan_kuantitas' => $item['satuan_kuantitas'] ?? null,
+                    'id_satuan_kuantitas' => $item['id_satuan_kuantitas'] ?? null,
                     'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
-                    'satuan_frekuensi' => $item['satuan_frekuensi'] ?? null,
+                    'id_satuan_frekuensi' => $item['id_satuan_frekuensi'] ?? null,
                     'q3_volume' => $item['q3_volume'] ?? 0,
-                    'satuan_volume' => $item['satuan_volume'] ?? null,
+                    'id_satuan_volume' => $item['id_satuan_volume'] ?? null,
                     'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
                     'harga_satuan' => $item['harga_satuan'] ?? 0,
                     'total' => $item['total'] ?? 0,
-                    'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
                 ]
             );
         }

@@ -7,16 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class RealisasiAnggaran extends Model
 {
     protected $fillable = [
-        'id_program_kerja',
         'id_item_anggaran',
         'id_bulan_pelaporan_lpj',
         'keterangan',
         'q1_kuantitas',
-        'satuan_kuantitas',
+        'id_satuan_kuantitas',
         'q2_frekuensi',
-        'satuan_frekuensi',
+        'id_satuan_frekuensi',
         'q3_volume',
-        'satuan_volume',
+        'id_satuan_volume',
         'jumlah_q1_q2_q3',
         'harga_satuan',
         'total',
@@ -27,10 +26,6 @@ class RealisasiAnggaran extends Model
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
-    public function programKerja()
-    {
-        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
-    }
 
     public function itemAnggaran()
     {
@@ -40,6 +35,21 @@ class RealisasiAnggaran extends Model
     public function bulanPelaporanLPJ()
     {
         return $this->belongsTo(BulanPelaporanLPJ::class, 'id_bulan_pelaporan_lpj', 'id');
+    }
+
+    public function satuanKuantitas()
+    {
+        return $this->belongsTo(SatuanKuantitas::class, 'id_satuan_kuantitas');
+    }
+
+    public function satuanFrekuensi()
+    {
+        return $this->belongsTo(SatuanFrekuensi::class, 'id_satuan_frekuensi');
+    }   
+
+    public function satuanVolume()
+    {
+        return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
     }
 
 }
