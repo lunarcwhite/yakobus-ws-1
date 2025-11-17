@@ -22,10 +22,8 @@ class RealisasiAnggaransTable
             ->query(
                 BulanPelaporanLPJ::query()
                     ->when(
-                        $user && optional($user->organization)->nama_organization !== 'SUPER_ADMIN',
-                        fn ($query) => $query
-                        ->whereHas('programKerja', fn ($q) => $q
-                        ->where('id_organization', $user->id_organization)
+                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
+                        callback: fn ($query) => $query->whereHas('programKerja', fn ($q) => $q->where('id_organization', $user->id_organization)
                         )
                     )
                     ->withSum('realisasiAnggaran', 'total')

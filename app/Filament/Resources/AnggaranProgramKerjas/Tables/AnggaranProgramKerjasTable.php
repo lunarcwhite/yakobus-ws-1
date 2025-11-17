@@ -20,22 +20,32 @@ class AnggaranProgramKerjasTable
         return $table
             ->query(
                 ProgramKerja::query()
-                    ->when($user && optional($user->organization)->nama_organization !== 'SUPER_ADMIN', fn($query) => $query
-                    ->where('id_organization', $user->id_organization))
-                    ->withSum('anggaranProgramKerja', 'total'),
+                    ->when(
+                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
+                        fn ($query) => $query->where('id_organization', $user->id_organization)
+                    )
+                    ->withSum('anggaranProgramKerja', 'total')
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
+
                     ->sortable(),
                 TextColumn::make('anggaran_program_kerja_sum_total')
                     ->default(0)
                     ->label('Jumlah Total Anggaran')
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
-                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('updated_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 //
