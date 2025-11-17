@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
+use App\Models\BulanPelaporanLPJ;
+use App\Models\RealisasiAnggaran;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -9,7 +11,6 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use App\Models\RealisasiAnggaran;
 
 class RealisasiAnggaransTable
 {
@@ -18,12 +19,21 @@ class RealisasiAnggaransTable
         $user = auth()->user();
 
         return $table
+            ->query(
+                BulanPelaporanLPJ::query()
+                    ->when(
+                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
+                        callback: fn ($query) => $query->whereHas('programKerja', fn ($q) => $q->where('id_organization', $user->id_organization)
+                        )
+                    )
+                    ->withSum('realisasiAnggaran', 'total')
+            )
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('bulanPelaporanLPJ.bulan_pelaporan')
+                TextColumn::make('bulan_pelaporan')
                     ->label('Bulan Pelaporan')
                     ->sortable(),
                 TextColumn::make('realisasi_anggaran_sum_total')
@@ -57,7 +67,7 @@ class RealisasiAnggaransTable
                         'November' => 'November',
                         'Desember' => 'Desember',
                     ])
-                    ->placeholder('Semua Bulan')
+                    ->placeholder('Semua Bulan'),
             ])
             ->recordUrl(function ($record) {
                 $realisasiAnggaranId = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id');
