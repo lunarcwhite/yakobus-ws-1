@@ -19,11 +19,11 @@ class SatuanVolumeResource extends Resource
 {
     protected static ?string $model = SatuanVolume::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Satuan Item Anggaran';
+    protected static string|UnitEnum|null $navigationGroup = 'Satuan Item Anggaran';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::FolderPlus;
 
-    protected static ?string $recordTitleAttribute = 'Satuan Volume';
+    protected static ?string $recordTitleAttribute = 'satuan_volume';
 
     public static function form(Schema $schema): Schema
     {

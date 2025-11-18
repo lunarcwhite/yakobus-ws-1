@@ -78,7 +78,7 @@ class ProgramKerjasTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                EditAction::make(),
+                EditAction::make()->visible(fn ($record) => ($record->approvalProposal == null ? true : $record->approvalProposal->first()->status_proposal == 0) ? true : false),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

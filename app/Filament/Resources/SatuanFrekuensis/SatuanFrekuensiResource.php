@@ -19,11 +19,11 @@ class SatuanFrekuensiResource extends Resource
 {
     protected static ?string $model = SatuanFrekuensi::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Satuan Item Anggaran';
+    protected static string|UnitEnum|null $navigationGroup = 'Satuan Item Anggaran';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::FolderOpen;
 
-    protected static ?string $recordTitleAttribute = 'Satuan Frekuensi';
+    protected static ?string $recordTitleAttribute = 'satuan_frekuensi';
 
     public static function form(Schema $schema): Schema
     {

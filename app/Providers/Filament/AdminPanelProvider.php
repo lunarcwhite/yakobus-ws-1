@@ -60,9 +60,12 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->sidebarCollapsibleOnDesktop()
+            
             ->navigationGroups([
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
+                'Approval',
                 'Proposal',
                 'Pengajuan Pencairan Anggaran',
                 'Pelaporan',
