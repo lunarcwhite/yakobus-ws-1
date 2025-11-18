@@ -54,57 +54,76 @@ class PengajuanPencairanAnggaranForm
                         ])->columns(2),
                 ])->columnSpanFull(),
                 Section::make('Kategori item anggaran')->schema([
-                    Repeater::make('items')
+                    Repeater::make('kategoriItemAnggaranPengajuanPencairanAnggaran')
                         ->hiddenLabel()
+                        ->relationship()
                         ->createItemButtonLabel('Tambah kategori anggaran')
                         ->schema([
                             Select::make('id_kategori_item_anggaran')
                                 ->label('Kategori item anggaran')
                                 ->options(function (Get $get) {
-                                    $programKerjaId = $get('id_program_kerja');
-                                    return AnggaranProgramKerja::where('id_program_kerja', $programKerjaId)
-                                        ->pluck('itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'id')
-                                        ->toArray();
+                                    $programId = $get('../../id_program_kerja');
+
+                                    if (! $programId) {
+                                        return [];
+                                    }
+
+                                    return AnggaranProgramKerja::with('itemAnggaran.kategoriItemAnggaran')
+                                        ->where('id_program_kerja', $programId)
+                                        ->get()
+                                        ->mapWithKeys(function ($apk) {
+                                            $kategori = $apk->itemAnggaran->kategoriItemAnggaran ?? null;
+
+                                            if (! $kategori) {
+                                                return [];
+                                            }
+
+                                            return [
+                                                $kategori->id => $kategori->nama_kategori_item_anggaran,
+                                            ];
+                                        })
+                                        ->unique()  
+                                        ->all();
                                 })
+                                ->disabled(fn (Get $get) => blank($get('../../id_program_kerja')))
                                 ->required(),
                             ])
                 ])->columnSpanFull(),
                 Section::make('Jenis pembayaran')->schema([
                     Select::make('jenis_pencairan_anggaran')
-                    ->options([
-                        'Transfer Langsung' => 'Transfer langsung',
-                        'Transfer PIC' => 'Transfer PIC',
-                        'Cash' => 'Cash',
-                    ])
-                    ->live()
-                    ->afterStateUpdated(fn (Select $component) => $component
-                    ->getContainer()
-                    ->getComponent('dynamicTypeFields')
-                    ->getChildSchema()
-                    ->fill())
-                    ->required(),
+                            ->options([
+                                'Transfer Langsung' => 'Transfer langsung',
+                                'Transfer PIC'      => 'Transfer PIC',
+                                'Cash'              => 'Cash',
+                            ])
+                            ->live()
+                            ->afterStateUpdated(fn (Select $component) => $component
+                                ->getContainer()
+                                ->getComponent('dynamicTypeFields')
+                                ->getChildSchema()
+                                ->fill()
+                            )
+                            ->required(),
                         Group::make()
+                        ->relationship('ifJenisPengajuanPencairanAnggaranIsTransfer')
                             ->schema(fn (Get $get): array => match ($get('jenis_pencairan_anggaran')) {
-                                'Transfer Langsung' => [
+                                'Transfer Langsung', 'Transfer PIC' => [
                                     TextInput::make('nama_bank')
-                                        ->label('Nama bank'),
+                                        ->label('Nama bank')
+                                        ->required(),
+
                                     TextInput::make('atas_nama')
-                                        ->label('Atas nama'),
+                                        ->label('Atas nama')
+                                        ->required(),
+
                                     TextInput::make('no_rekening')
                                         ->label('Nomor rekening')
-                                        ->numeric(),
-                                ],
-                                'Transfer PIC' => [
-                                    TextInput::make('nama_bank')
-                                        ->label('Nama bank'),
-                                    TextInput::make('atas_nama')
-                                        ->label('Atas nama'),
-                                    TextInput::make('no_rekening')
-                                        ->label('Nomor rekening')
-                                        ->numeric(),
+                                        ->numeric()
+                                        ->required(),
                                 ],
                                 default => [],
-                        })->columns(3)
+                            })
+                            ->columns(3)
                     ->key('dynamicTypeFields')
                 ])->columnSpanFull(),
             ]);    

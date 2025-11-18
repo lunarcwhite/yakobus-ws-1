@@ -12,7 +12,7 @@ class IfJenisPengajuanPencairanAnggaranIsTransfer extends Model
         'id_pencairan_anggaran',
         'nama_bank',
         'atas_nama',
-        'no_rekeing',
+        'no_rekening',
     ];
 
     public function pengajuanPencairanAnggaran()

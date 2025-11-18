@@ -16,7 +16,7 @@ return new class extends Migration
             $table->unsignedBigInteger('id_pencairan_anggaran');
             $table->string('nama_bank')->nullable();
             $table->string('atas_nama')->nullable();
-            $table->integer('no_rekeing')->nullable();
+            $table->integer('no_rekening')->nullable();
             $table->timestamps();
         });
     }

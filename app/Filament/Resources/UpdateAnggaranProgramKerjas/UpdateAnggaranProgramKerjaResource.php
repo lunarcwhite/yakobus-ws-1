@@ -21,7 +21,7 @@ class UpdateAnggaranProgramKerjaResource extends Resource
 {
     protected static ?string $model = UpdateAnggaranProgramKerja::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pelaporan';
+    protected static string | UnitEnum | null $navigationGroup = 'Proposal';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 

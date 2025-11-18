@@ -9,6 +9,7 @@ class PengajuanPencairanAnggaran extends Model
     protected $table = 'pengajuan_pencairan_anggarans';
 
     protected $fillable = [
+        'id_program_kerja',
         'keterangan_kebutuhan_anggaran',
         'jumlah_pengajuan_pencairan_anggaran',
         'tanggal_dibutuhkan',

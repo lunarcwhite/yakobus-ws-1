@@ -23,9 +23,10 @@ class PengajuanPencairanAnggaransTable
                     ->searchable(),
                 TextColumn::make('jumlah_pengajuan_pencairan_anggaran')
                     ->label('Jumlah anggaran yang diperlukan')
+                    ->prefix('Rp ')
                     ->numeric()
                     ->sortable(),
-                TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
+                TextColumn::make('kategoriItemAnggaranPengajuanPencairanAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->label('Kategori item anggaran')
                     ->numeric()
                     ->sortable(),
