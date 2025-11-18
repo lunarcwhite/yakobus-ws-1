@@ -29,15 +29,6 @@ class ProgramKerjaInfolist
                         TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria Sasaran Peserta'),
                     ])->columns(3),
 
-                    Group::make()->schema([
-                        TextEntry::make('tanggal_mulai_rentang_program')
-                            ->label('Tanggal Mulai Rentang Program')
-                            ->date(),
-                        TextEntry::make('tanggal_selesai_rentang_program')
-                            ->label('Tanggal Selesai Rentang Program')
-                            ->date(),
-                    ])->columns(3),
-
                     TextEntry::make('latar_belakang_kebutuhan_isu')
                         ->label('Latar Belakang Kebutuhan / Isu')
                         ->columnSpanFull(),
@@ -73,12 +64,38 @@ class ProgramKerjaInfolist
                             ->placeholder('Belum ada outcome'),
                     ]),
 
+                Section::make('Tanggal Pelaksanaan')->schema([
+                    Group::make()->schema([
+                        TextEntry::make('tanggal_mulai_rentang_program')
+                            ->label('Tanggal Mulai Rentang Program')
+                            ->date(),
+                        TextEntry::make('tanggal_selesai_rentang_program')
+                            ->label('Tanggal Selesai Rentang Program')
+                            ->date(),
+                    ])->columns(2),
+
+                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                        ->hiddenLabel()
+                        ->schema([
+                            TextEntry::make('nama_kegiatan')->label('Kegiatan'),
+                            Group::make()->schema([
+
+                                TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai Pelaksanaan Kegiatan')->date(),
+                                TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai Pelaksanaan Kegiatan')->date(),
+                            ])->columns(2),
+                        ])
+
+                        ->label('')
+                        ->placeholder('Belum ada data'),
+                ]),
+
                 Section::make('Sasaran Peserta')->schema([
                     RepeatableEntry::make('sasaranPeserta')
                         ->hiddenLabel()
                         ->schema([
                             TextEntry::make('jumlah_peserta')->label('Jumlah'),
-                            TextEntry::make('satuan_peserta')->label('Satuan'),
+                            TextEntry::make('satuanPeserta.satuan_peserta')->label('Satuan Peserta'),
+                            TextEntry::make('jenjang.jenjang')->label('Jenjang'),
                         ])
                         ->columns(2)
 
@@ -117,18 +134,6 @@ class ProgramKerjaInfolist
                             ->placeholder('Belum ada data'),
 
                     ]),
-
-                Section::make('Tanggal Pelaksanaan Kegiatan')->schema([
-                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai')->date(),
-                            TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai')->date(),
-                        ])
-                        ->columns(2)
-                        ->label('')
-                        ->placeholder('Belum ada data'),
-                ]),
 
                 Section::make('Aktor')->schema([
                     RepeatableEntry::make('aktor')

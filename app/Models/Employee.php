@@ -14,4 +14,9 @@ class Employee extends Model
         'job_position',
         'job_level',
     ];
+
+    public function pengajuanHonor()
+    {
+        return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
+    }
 }

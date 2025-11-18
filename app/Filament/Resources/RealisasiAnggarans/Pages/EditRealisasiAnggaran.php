@@ -62,7 +62,7 @@ class EditRealisasiAnggaran extends EditRecord
         if ($bulanLpj) {
             $bulanLpj->update([
                 'bulan_pelaporan' => $data['bulan_pelaporan'],
-                'id_program_kerja' => $data['id_program_kerja']
+                'id_program_kerja' => $data['id_program_kerja'],
             ]);
         }
 
@@ -103,7 +103,15 @@ class EditRealisasiAnggaran extends EditRecord
     {
         return [
             ViewAction::make(),
-            DeleteAction::make(),
+            DeleteAction::make()->action(function () {
+                $record = $this->record;
+
+                RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id_bulan_pelaporan_lpj)->delete();
+
+                BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj)?->delete();
+
+                return redirect(static::getResource()::getUrl('index'));
+            }),
         ];
     }
 }

@@ -64,16 +64,17 @@ class AdminPanelProvider extends PanelProvider
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
                 'Proposal',
+                'Pengajuan Pencairan Anggaran',
                 'Pelaporan',
                 'Satuan Item Anggaran',
                 'Lainnya',
-                'Pelindung'
+                'Pelindung',
             ])
             ->plugins([
                 FilamentShieldPlugin::make()
                     ->pluralModelLabel('Hak Akses')
                     ->navigationLabel('Hak Akses')
-                    ->navigationSort(100),
+                    ->navigationSort(999),
             ]);
     }
 }

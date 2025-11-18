@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
 use App\Models\BulanPelaporanLPJ;
+use App\Models\RealisasiAnggaran;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -10,7 +11,6 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use App\Models\RealisasiAnggaran;
 
 class RealisasiAnggaransTable
 {
@@ -67,7 +67,7 @@ class RealisasiAnggaransTable
                         'November' => 'November',
                         'Desember' => 'Desember',
                     ])
-                    ->placeholder('Semua Bulan')
+                    ->placeholder('Semua Bulan'),
             ])
             ->recordUrl(function ($record) {
                 $realisasiAnggaranId = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id');
