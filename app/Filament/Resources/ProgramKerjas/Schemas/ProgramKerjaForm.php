@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Models\Darci;
+use App\Models\FaseAktifitas;
 use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\Peran;
@@ -86,42 +87,24 @@ class ProgramKerjaForm
                                             ->label('Nama Program Kerja')
                                             ->required(),
 
-                                        DatePicker::make('tanggal_mulai_rentang_program')
-                                            ->label('Tanggal Mulai Rentang Program')
-                                            ->required(),
-                                        DatePicker::make('tanggal_selesai_rentang_program')
-                                            ->label('Tanggal Selesai Rentang Program')
-                                            ->required(),
                                     ]),
-                                    Group::make()->schema([
-                                        Textarea::make('latar_belakang_kebutuhan_isu')
-                                            ->rows(5)
-                                            ->label('Latar Belakang Kebutuhan Isu')
-                                            ->required(),
 
-                                        Textarea::make('latar_belakang_konteks')
-                                            ->label('Latar Belakang Konteks')
-                                            ->rows(5)
-                                            ->required(),
+                                ])->columns(1),
+                                Group::make()->schema([
+                                    Textarea::make('latar_belakang_kebutuhan_isu')
+                                        ->rows(5)
+                                        ->label('Latar Belakang Kebutuhan Isu')
+                                        ->required(),
 
-                                    ]),
+                                    Textarea::make('latar_belakang_konteks')
+                                        ->label('Latar Belakang Konteks')
+                                        ->rows(5)
+                                        ->required(),
+
                                 ])->columns(2),
                                 TextInput::make('kriteria_sasaran_peserta')
                                     ->label('Kriteria Sasaran Peserta')
                                     ->required(),
-
-                                // Repeater::make('tanggal_pelaksanaan_kegiatan')
-                                //     ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
-                                //     ->label('Tanggal Pelaksanaan Kegiatan')
-                                //     ->relationship('tanggalPelaksanaanKegiatan')
-                                //     ->schema([
-                                //         DatePicker::make('tanggal_mulai_kegiatan')
-                                //             ->label('Tanggal Mulai')
-                                //             ->required(),
-                                //         DatePicker::make('tanggal_selesai_kegiatan')
-                                //             ->label('Tanggal Selesai')
-                                //             ->required(),
-                                //     ]),
 
                                 // Select::make('status_approval')
                                 //     ->label('Status Approval')
@@ -178,6 +161,35 @@ class ProgramKerjaForm
                                     ]),
                             ])->columnSpanFull(),
                         ]),
+                    Step::make('Tanggal Pelaksanaan Kegiatan')
+                        ->icon(Heroicon::CalendarDays)
+                        ->completedIcon(Heroicon::CalendarDays)
+                        ->schema([
+                            Group::make()->schema([
+                                DatePicker::make('tanggal_mulai_rentang_program')
+                                    ->label('Tanggal Mulai Rentang Program')
+                                    ->required(),
+                                DatePicker::make('tanggal_selesai_rentang_program')
+                                    ->label('Tanggal Selesai Rentang Program')
+                                    ->required(),
+                            ])->columns(2),
+                            Repeater::make('tanggal_pelaksanaan_kegiatan')
+                                ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
+                                ->label('Tanggal Pelaksanaan Kegiatan')
+                                ->relationship('tanggalPelaksanaanKegiatan')
+                                ->schema([
+                                    TextInput::make('nama_kegiatan')->label('Nama Kegiatan'),
+                                    Group::make()->schema([
+
+                                        DatePicker::make('tanggal_mulai_kegiatan')
+                                            ->label('Tanggal Mulai')
+                                            ->required(),
+                                        DatePicker::make('tanggal_selesai_kegiatan')
+                                            ->label('Tanggal Selesai')
+                                            ->required(),
+                                    ])->columns(2),
+                                ]),
+                        ]),
                     Step::make('Sasaran Peserta')
                         ->icon(Heroicon::UserGroup)
                         ->completedIcon(Heroicon::UserGroup)
@@ -191,7 +203,26 @@ class ProgramKerjaForm
                                         ->label('Jumlah')
                                         ->numeric()
                                         ->required(),
-                                    TextInput::make('satuan_peserta')->required()->label('Satuan'),
+                                    Select::make('id_satuan_peserta')
+                                        ->relationship('satuanPeserta', 'satuan_peserta')
+                                        ->createOptionModalHeading('Tambah Satuan Peserta')
+                                        ->createOptionForm([
+                                            TextInput::make('satuan_peserta')->required()->label('Satuan Peserta'),
+                                        ])
+                                        ->required()
+                                        ->preload()
+                                        ->searchable()
+                                        ->label('Satuan Peserta'),
+                                    Select::make('id_jenjang')
+                                        ->relationship('jenjang', 'jenjang')
+                                        ->createOptionModalHeading('Tambah Jenjang')
+                                        ->createOptionForm([
+                                            TextInput::make('jenjang')->required(),
+                                        ])
+                                        ->required()
+                                        ->preload()
+                                        ->searchable()
+                                        ->label('Jenjang Peserta'),
                                     // ...
                                 ]),
 
@@ -207,7 +238,12 @@ class ProgramKerjaForm
                                     ->createItemButtonLabel('Tambah Fase Program Kerja')
 
                                     ->schema([
-                                        Select::make('id_fase_aktifitas')->relationship('faseAktifitas', 'fase')->label('Fase'),
+                                        Select::make('id_fase_aktifitas')
+                                            ->options(
+                                                FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
+                                                    ->pluck('fase', 'id'))
+
+                                            ->label('Fase'),
                                         Textarea::make('keterangan')->rows(3)->nullable(),
                                         Repeater::make('aktifitasKunci')
                                             ->relationship()

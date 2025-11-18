@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Jenjang extends Model
+{
+    protected $table = 'jenjang';
+
+    protected $fillable = [
+        'jenjang',
+    ];
+
+    public function sasaranPesertaProgramKerja()
+    {
+        return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_jenjang');
+    }
+}

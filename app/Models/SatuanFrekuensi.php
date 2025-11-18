@@ -17,6 +17,11 @@ class SatuanFrekuensi extends Model
         return $this->hasMany(AnggaranProgramKerja::class, 'id_satuan_frekuensi');
     }
 
+    public function pengajuanHonor()
+    {
+        return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
+    }
+
     /**
      * Get all of the comments for the SatuanFrekuensi
      *

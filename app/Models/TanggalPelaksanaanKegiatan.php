@@ -8,7 +8,7 @@ class TanggalPelaksanaanKegiatan extends Model
 {
     protected $table = 'tanggal_pelaksanaan_kegiatan';
 
-    protected $fillable = ['id_program_kerja', 'tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
+    protected $fillable = ['id_program_kerja', 'nama_kegiatan', 'tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
 
     public function programKerja()
     {

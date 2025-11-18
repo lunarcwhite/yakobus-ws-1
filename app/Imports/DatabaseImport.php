@@ -22,6 +22,8 @@ class DatabaseImport implements WithMultipleSheets
             'satuan_kuantitas' => new SatuanKuantitasImport,
             'satuan_frekuensi' => new SatuanFrekuensiImport,
             'satuan_volume' => new SatuanVolumeImport,
+            'satuan_peserta' => new SatuanPesertaImport,
+            'jenjang' => new JenjangImport,
         ];
     }
 }

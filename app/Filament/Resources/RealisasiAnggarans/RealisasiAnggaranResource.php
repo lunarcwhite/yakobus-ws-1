@@ -9,20 +9,20 @@ use App\Filament\Resources\RealisasiAnggarans\Pages\ViewRealisasiAnggaran;
 use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranForm;
 use App\Filament\Resources\RealisasiAnggarans\Schemas\RealisasiAnggaranInfolist;
 use App\Filament\Resources\RealisasiAnggarans\Tables\RealisasiAnggaransTable;
-use App\Models\BulanPelaporanLPJ;
 use App\Models\RealisasiAnggaran;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class RealisasiAnggaranResource extends Resource
 {
     protected static ?string $model = RealisasiAnggaran::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pelaporan';
+    protected static string|UnitEnum|null $navigationGroup = 'Pelaporan';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CurrencyDollar;
 
@@ -31,6 +31,7 @@ class RealisasiAnggaranResource extends Resource
     protected static ?string $pluralLabel = 'Laporan Pertanggungjawaban';
 
     protected static ?int $navigationSort = 4;
+
 
     // protected static ?string $recordTitleAttribute = 'Realisasi Anggaran';
 
