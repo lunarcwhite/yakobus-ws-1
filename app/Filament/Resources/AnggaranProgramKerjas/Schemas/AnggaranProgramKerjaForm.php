@@ -45,7 +45,6 @@ class AnggaranProgramKerjaForm
                 ])->columnSpanFull(),
                 Section::make('Anggaran Program Kerja')->schema([
                     Repeater::make('items')
-
                         ->hiddenLabel()
                         ->createItemButtonLabel('Tambah Anggaran')
                         ->schema([
@@ -61,9 +60,7 @@ class AnggaranProgramKerjaForm
                             Group::make()->schema([
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
-
                                     ->live(debounce: 400)
-
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
                                         * ($get('q2_frekuensi') ?? 0)
@@ -109,7 +106,6 @@ class AnggaranProgramKerjaForm
                                 TextInput::make('q3_volume')
                                     ->label('Q3 Volume')
                                     ->live(debounce: 400)
-
                                     ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
                                         ($get('q1_kuantitas') ?? 0)
                                         * ($get('q2_frekuensi') ?? 0)

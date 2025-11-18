@@ -103,4 +103,14 @@ class ProgramKerja extends Model
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_program_kerja', 'id');
     }
+
+    /**
+     * Get all of the realisasiAnggaran for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_program_kerja', 'id');
+    }
 }
