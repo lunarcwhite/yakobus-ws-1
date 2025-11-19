@@ -23,7 +23,7 @@ class SatuanKuantitasResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::FolderArrowDown;
 
-    protected static ?string $recordTitleAttribute = 'Satuan Kuantitas';
+    protected static ?string $recordTitleAttribute = 'satuan_kuantitas';
 
     public static function form(Schema $schema): Schema
     {

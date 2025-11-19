@@ -108,4 +108,9 @@ class ProgramKerja extends Model
     {
         return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
     }
+
+    public function approvalProposal()
+    {
+        return $this->hasOne(ApprovalProposal::class, 'id_program_kerja', 'id');
+    }
 }
