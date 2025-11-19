@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Filament\Resources\PengajuanPencairanAnggarans;
+
+use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\CreatePengajuanPencairanAnggaran;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\EditPengajuanPencairanAnggaran;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ListPengajuanPencairanAnggarans;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranForm;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Tables\PengajuanPencairanAnggaransTable;
+use App\Models\PengajuanPencairanAnggaran;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class PengajuanPencairanAnggaranResource extends Resource
+{
+    protected static ?string $model = PengajuanPencairanAnggaran::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Wallet;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
+
+    protected static ?string $recordTitleAttribute = 'Pengajuan Pencairan Anggaran';
+
+    public static function form(Schema $schema): Schema
+    {
+        return PengajuanPencairanAnggaranForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return PengajuanPencairanAnggaransTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListPengajuanPencairanAnggarans::route('/'),
+            'create' => CreatePengajuanPencairanAnggaran::route('/create'),
+            'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
+        ];
+    }
+}

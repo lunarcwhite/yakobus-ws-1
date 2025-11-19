@@ -230,7 +230,6 @@ class ProgramKerjaForm
                     Step::make('Fase Program Kerja')
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)
-
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('faseProgramKerja')
@@ -287,7 +286,6 @@ class ProgramKerjaForm
 
                                         $component->state($state);
                                     })
-
                                     ->defaultItems(2)
                                     ->deleteAction(
                                         fn (Action $action) => $action
@@ -368,7 +366,6 @@ class ProgramKerjaForm
                                             Select::make('id_darci')
                                                 ->options(function ($get) {
                                                     $isLocked = $get('is_locked');
-
                                                     return Darci::query()
                                                         ->when(! $isLocked, function ($query) {
                                                             $query->where('id', '!=', Darci::where('darci', 'Accountable (PIC)')->value('id'));
