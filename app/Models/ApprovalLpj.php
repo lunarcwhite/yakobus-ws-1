@@ -17,7 +17,7 @@ class ApprovalLpj extends Model
         'stamp_waktu_approved',
     ];
 
-    public function bulan_pelaporan_lpj()
+    public function bulanPelaporanLpj()
     {
         return $this->belongsTo(BulanPelaporanLpj::class, 'id_bulan_pelaporan_lpj');
     }
