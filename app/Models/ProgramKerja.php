@@ -104,6 +104,15 @@ class ProgramKerja extends Model
         return $this->hasMany(RealisasiAnggaran::class, 'id_program_kerja', 'id');
     }
 
+    /**
+     * Get all of the realisasiAnggaran for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_program_kerja', 'id');
+    }
     public function pengajuanHonor()
     {
         return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
@@ -112,5 +121,15 @@ class ProgramKerja extends Model
     public function approvalProposal()
     {
         return $this->hasOne(ApprovalProposal::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get one of the prokerIsEkskur for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function prokerIsEkskur()
+    {
+        return $this->hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id');
     }
 }
