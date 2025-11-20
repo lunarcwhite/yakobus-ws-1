@@ -39,14 +39,12 @@ class ProgramKerjaForm
                         ->schema([
                             Section::make('Program Kerja')->schema([
                                 Group::make()->schema([
-
                                     Select::make('id_tahun_pelajaran')
                                         ->label('Tahun Pelajaran')
                                         ->searchable()
                                         ->preload()
                                         ->relationship('tahunPelajaran', 'tahun_pelajaran')
                                         ->required(),
-
                                     Select::make('id_bidang')
                                         ->label('Bidang')
                                         ->searchable()
@@ -76,7 +74,6 @@ class ProgramKerjaForm
                                 // TextInput::make('kode_program_kerja')
                                 //     ->required(),
                                 Group::make()->schema([
-
                                     Group::make()->schema([
 
                                         // TextInput::make('kode_program_kerja')
@@ -130,35 +127,44 @@ class ProgramKerjaForm
                                     ->schema([
                                         TextInput::make('outcome')
                                             ->required()
+                                            ->live()
                                             ->label('Outcome'),
 
                                         Textarea::make('keterangan')
                                             ->rows(3)
+                                            ->placeholder('opsional')
                                             ->nullable(),
 
                                         // nested repeater in grid form
                                         Repeater::make('outputOutcome')
                                             ->label('Output Kunci')
                                             ->relationship()
-                                            ->createItemButtonLabel('Tambah Output')
-                                            ->columns(2)
+                                            ->createItemButtonLabel('Tambah Output Kunci')
+                                            ->columns(3)
                                             ->table([
-                                                TableColumn::make('Output Kunci'),
+                                                TableColumn::make('Target Output Kunci'),
+                                                TableColumn::make('Satuan Output Kunci'),
                                                 TableColumn::make('Keterangan'),
                                             ])
                                             ->schema([
-                                                TextInput::make('output_outcome')
+                                                Textarea::make('target')
                                                     ->required()
-                                                    ->hiddenLabel()
-                                                    ->columnSpan(1), // force it to stay half-width
-
+                                                    ->rows(3)
+                                                    ->placeholder('100%')
+                                                    ->hiddenLabel(),
+                                                Textarea::make('output_outcome')
+                                                    ->required()
+                                                    ->rows(3)
+                                                    ->hiddenLabel(),
                                                 Textarea::make('keterangan')
-                                                    ->rows(2)
+                                                    ->placeholder('opsional')   
                                                     ->hiddenLabel()
-                                                    ->nullable()
-                                                    ->columnSpan(1),
-                                            ]),
-                                    ]),
+                                                    ->rows(3)
+                                                    ->nullable(),
+                                            ])
+                                    ])
+                                    ->itemNumbers()
+                                    ->itemLabel(fn (array $state): ?string => $state['outcome'] . ' - Outcome ke ' ?? 'Outome ke - '),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Tanggal Pelaksanaan Kegiatan')
@@ -178,7 +184,10 @@ class ProgramKerjaForm
                                 ->label('Tanggal Pelaksanaan Kegiatan')
                                 ->relationship('tanggalPelaksanaanKegiatan')
                                 ->schema([
-                                    TextInput::make('nama_kegiatan')->label('Nama Kegiatan'),
+                                    TextInput::make('nama_kegiatan')
+                                    ->placeholder('opsional')
+                                    ->label('Nama Kegiatan')
+                                    ->live(),
                                     Group::make()->schema([
 
                                         DatePicker::make('tanggal_mulai_kegiatan')
@@ -188,7 +197,9 @@ class ProgramKerjaForm
                                             ->label('Tanggal Selesai')
                                             ->required(),
                                     ])->columns(2),
-                                ]),
+                                ])
+                                ->itemNumbers()
+                                ->itemLabel(fn (array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
                         ]),
                     Step::make('Sasaran Peserta')
                         ->icon(Heroicon::UserGroup)
@@ -202,7 +213,8 @@ class ProgramKerjaForm
                                     TextInput::make('jumlah_peserta')
                                         ->label('Jumlah')
                                         ->numeric()
-                                        ->required(),
+                                        ->required()
+                                        ->live(),
                                     Select::make('id_satuan_peserta')
                                         ->relationship('satuanPeserta', 'satuan_peserta')
                                         ->createOptionModalHeading('Tambah Satuan Peserta')
@@ -223,9 +235,9 @@ class ProgramKerjaForm
                                         ->preload()
                                         ->searchable()
                                         ->label('Jenjang Peserta'),
-                                    // ...
-                                ]),
-
+                                    ])
+                                ->itemNumbers()
+                                ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'] . ' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
                         ]),
                     Step::make('Fase Program Kerja')
                         ->icon(Heroicon::ArrowPath)
@@ -236,31 +248,54 @@ class ProgramKerjaForm
                                     ->label('Fase Program Kerja')
                                     ->relationship()
                                     ->createItemButtonLabel('Tambah Fase Program Kerja')
-
                                     ->schema([
                                         Select::make('id_fase_aktifitas')
                                             ->options(
                                                 FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
                                                     ->pluck('fase', 'id'))
-
-                                            ->label('Fase'),
-                                        Textarea::make('keterangan')->rows(3)->nullable(),
+                                            ->label('Fase')
+                                            ->live(),
+                                        TextInput::make('keterangan')->placeholder('opsional')->nullable(),
                                         Repeater::make('aktifitasKunci')
                                             ->relationship()
-                                            ->grid(2)
-                                            ->table([
-                                                TableColumn::make('Aktivitas Kunci'),
-                                                TableColumn::make('Output Kunci'),
-                                                TableColumn::make('Keterangan'),
-                                            ])
+                                            ->columns(3)
+                                            // ->table([
+                                            //     TableColumn::make('Aktivitas Kunci'),
+                                            //     TableColumn::make('Target Output Aktivitas'),
+                                            //     TableColumn::make('Satuan Output Aktivitas'),
+                                            //     // TableColumn::make('Keterangan'),
+                                            // ])
                                             ->schema([
-                                                TextInput::make('aktivitas_kunci')->required()->label('Aktivitas Kunci'),
-                                                Textarea::make('output_kunci')->rows(2)->label('Output Kunci')->required(),
-                                                Textarea::make('keterangan')->rows(2)->nullable(),
+                                                Textarea::make('aktivitas_kunci')
+                                                    ->rows(4)
+                                                    ->required()
+                                                    ->label('Aktivitas Kunci')
+                                                    ->live()
+                                                    ->columnSpan(1),
+                                                Textarea::make('target')
+                                                    ->rows(4)
+                                                    ->label('Target Output Aktivitas')
+                                                    ->placeholder('100%')
+                                                    ->required()
+                                                    ->columnSpan(1),
+                                                Textarea::make('output_kunci')
+                                                    ->rows(4)
+                                                    ->label('Satuan Output Aktivitas')
+                                                    ->required()
+                                                    ->columnSpan(1),
+                                                Textarea::make('keterangan')
+                                                    ->rows(2)
+                                                    ->nullable()
+                                                    ->placeholder('opsional')
+                                                    ->label('Keterangan')
+                                                    ->columnSpanFull(),
                                             ])
                                             ->label('Aktivitas Kunci')
-                                            ->createItemButtonLabel('Tambah Aktivitas Kunci'),
-                                    ]),
+                                            ->createItemButtonLabel('Tambah Aktivitas Kunci')
+                                            ->itemNumbers()
+                                            ->itemLabel(fn ( $state): ?string => $state['aktivitas_kunci'] . ' - Aktivitas kunci ke ' ?? null),
+                                    ])
+                                ->itemNumbers()
                             ])->columnSpanFull(),
                         ]),
 
@@ -423,11 +458,12 @@ class ProgramKerjaForm
                                             ->required(),
                                         TextInput::make('keterangan')
                                             ->label('Keterangan')
+                                            ->placeholder('opsional')
                                             ->disabled(fn ($get) => $get('is_locked') == true)
                                             ->dehydrated(true)
                                             ->nullable(),
-                                    ]),
-
+                                    ])
+                                    ->itemNumbers()
                             ])->columnSpanFull(),
                         ]),
 

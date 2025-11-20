@@ -11,6 +11,7 @@ class OutputOutcome extends Model
     protected $fillable = [
         'id_outcome',
         'output_outcome',
+        'target',
         'keterangan',
     ];
 
