@@ -36,6 +36,10 @@ class ApprovalProposalsTable
                             $record->save();
                         }
                     }),
+                TextColumn::make('created_at')
+                    ->dateTime()
+                    ->label('Waktu Proposal Disetujui')
+                    ->sortable(),
                 CheckboxColumn::make('status_under_review')
                     ->label('Status Under Review')
                     ->sortable()
@@ -74,11 +78,9 @@ class ApprovalProposalsTable
                     ->sortable(),
                 TextColumn::make('updated_at')
                     ->dateTime()
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+
             ])
             ->filters([
                 SelectFilter::make('program_kerja_id')

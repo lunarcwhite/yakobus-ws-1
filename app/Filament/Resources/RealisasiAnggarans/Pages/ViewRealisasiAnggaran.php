@@ -3,8 +3,11 @@
 namespace App\Filament\Resources\RealisasiAnggarans\Pages;
 
 use App\Filament\Resources\RealisasiAnggarans\RealisasiAnggaranResource;
+use App\Models\ApprovalLpj;
 use App\Models\RealisasiAnggaran;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -53,8 +56,49 @@ class ViewRealisasiAnggaran extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+
+        $approval = ApprovalLpj::where('id_bulan_pelaporan_lpj', $this->record->id_bulan_pelaporan_lpj)->first();
+
+        $alreadyApproved = $approval && $approval->status_lpj;
+
         return [
-            EditAction::make(),
+            Action::make($alreadyApproved ? 'Sudah Disubmit' : 'Submit')
+                ->disabled($alreadyApproved)
+                ->color($alreadyApproved ? 'success' : 'primary')
+                ->action(function () use ($approval) {
+
+                    if (! $approval) {
+
+                        ApprovalLpj::create([
+                            'id_bulan_pelaporan_lpj' => $this->record->id_bulan_pelaporan_lpj,
+                            'status_lpj' => true,
+                            'status_under_review' => false,
+                            'status_approved' => false,
+
+                        ]);
+                    } else {
+
+                        $approval->update([
+                            'status_lpj' => true,
+
+                        ]);
+                    }
+
+                    Notification::make()
+                        ->title('Proposal Berhasil Disubmit')
+                        ->success()
+                        ->send();
+
+                    redirect(static::getResource()::getUrl('view', ['record' => $this->record]));
+
+                })
+
+                ->requiresConfirmation()
+                ->modalHeading('Submit Proposal LPJ')
+                ->modalDescription('Anda Yakin Ingin Melanjutkan?')
+                ->icon('heroicon-o-check'),
+            EditAction::make()
+                ->disabled($alreadyApproved),
         ];
     }
 }

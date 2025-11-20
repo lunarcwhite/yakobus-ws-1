@@ -40,6 +40,10 @@ class ApprovalLpjsTable
                             $record->save();
                         }
                     }),
+                TextColumn::make('created_at')
+                    ->label('Waktu Proposal Disetujui')
+                    ->dateTime()
+                    ->sortable(),
                 CheckboxColumn::make('status_under_review')
                     ->label('Status Under Review')
                     ->sortable()
@@ -76,13 +80,11 @@ class ApprovalLpjsTable
                     ->label('Waktu Approved')
                     ->dateTime()
                     ->sortable(),
+
                 TextColumn::make('updated_at')
                     ->dateTime()
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 // SelectFilter::make('program_kerja_id')
@@ -92,7 +94,7 @@ class ApprovalLpjsTable
                 //     ->preload(),
 
             ])
-            // ->recordUrl(fn ($record) => route('filament.admin.resources.program-kerjas.view', $record->id_program_kerja))
+            ->recordUrl(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', $record->bulanPelaporanLpj->realisasiAnggaran->first()->id))
             ->recordActions([
                 // ViewAction::make(),
                 // EditAction::make(),

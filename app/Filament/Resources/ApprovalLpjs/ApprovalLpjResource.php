@@ -15,12 +15,21 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class ApprovalLpjResource extends Resource
 {
     protected static ?string $model = ApprovalLpj::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Approval';
+
+    protected static ?string $pluralModelLabel = 'Approval LPJ';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $pluralLabel = 'Approval LPJ';
 
     public static function form(Schema $schema): Schema
     {

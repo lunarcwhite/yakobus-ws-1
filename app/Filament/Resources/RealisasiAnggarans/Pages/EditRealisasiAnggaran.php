@@ -22,7 +22,7 @@ class EditRealisasiAnggaran extends EditRecord
         // Update BulanPelaporanLPJ record
         $bulanLpj = BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj);
 
-        $data['id_program_kerja'] = $bulanLpj->programKerja->nama_program_kerja;
+        $data['id_program_kerja'] = $bulanLpj->programKerja->id;
         $data['bulan_pelaporan'] = optional($record->bulanPelaporanLpj)->bulan_pelaporan;
         $data['items'] = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id_bulan_pelaporan_lpj)
             ->get()
