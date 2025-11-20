@@ -53,6 +53,7 @@ class ProgramKerjaInfolist
                                     ->label('Output Kunci')
                                     ->schema([
                                         TextEntry::make('output_outcome')->label('Output Kunci'),
+                                        TextEntry::make('target')->label('Target'),
                                         TextEntry::make('keterangan')->label('Keterangan'),
                                     ])
                                     ->columns(2)
@@ -124,7 +125,9 @@ class ProgramKerjaInfolist
                                         TextEntry::make('aktivitas_kunci')
                                             ->label('Aktivitas'),
                                         TextEntry::make('output_kunci')
-                                            ->label('Output Kunci'),
+                                            ->label('Output Aktivitas'),
+                                        TextEntry::make('target')
+                                            ->label('Target'),
                                         TextEntry::make('keterangan')
                                             ->label('Keterangan Aktivitas')
                                             ->default('-'),

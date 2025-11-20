@@ -122,4 +122,14 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(ApprovalProposal::class, 'id_program_kerja', 'id');
     }
+
+    /**
+     * Get one of the prokerIsEkskur for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function prokerIsEkskur()
+    {
+        return $this->hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id');
+    }
 }
