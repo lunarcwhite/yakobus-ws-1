@@ -46,17 +46,18 @@ class AnggaranProgramKerjaForm
                 Section::make('Anggaran Program Kerja')->schema([
                     Repeater::make('items')
                         ->hiddenLabel()
-                        ->createItemButtonLabel('Tambah Anggaran')
+                        ->createItemButtonLabel('Tambah Item Anggaran')
                         ->schema([
-                            Select::make('id_item_anggaran')
-                                ->label('Item Anggaran')
-                                ->searchable()
-                                ->preload()
-                                ->relationship('itemAnggaran', 'nama_item_anggaran')
-                                ->required(),
-                            Textarea::make('keterangan')
-                                ->rows(3)
-                                ->columnSpanFull(),
+                            Group::make()->schema([
+                                Select::make('id_item_anggaran')
+                                    ->label('Item Anggaran')
+                                    ->searchable()
+                                    ->preload()
+                                    ->relationship('itemAnggaran', 'nama_item_anggaran')
+                                    ->required(),
+                                TextInput::make('keterangan')
+                                    ->placeholder('opsional')
+                            ])->columns(2),
                             Group::make()->schema([
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
@@ -166,8 +167,9 @@ class AnggaranProgramKerjaForm
                             //     ->hiddenOn('create')
                             //     ->required()
                             //     ->default(1),
-
-                        ]),
+                                    
+                        ]) 
+                    ->itemNumbers(),            
                 ])->columnSpanFull(),
                 Section::make('Total Anggaran')
                     ->schema([
