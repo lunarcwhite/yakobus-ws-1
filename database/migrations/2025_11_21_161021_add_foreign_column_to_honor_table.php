@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('honor', function (Blueprint $table) {
             $table->foreign('id_program_kerja')->references('id')->on('program_kerja')->onDelete('restrict')->onUpdate('cascade');
-            $table->foreign('id_employee')->references('id')->on('employees')->onDelete('restrict')->onUpdate('cascade');
+            $table->foreign('id_employee')->references('id')->on('employee')->onDelete('restrict')->onUpdate('cascade');
         });
     }
 

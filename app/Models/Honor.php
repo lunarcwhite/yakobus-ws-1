@@ -17,4 +17,19 @@ class Honor extends Model
         'transport',
         'catatan',
     ];
+
+    public function programKerja()
+    {
+        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    public function pertemuanHonor()
+    {
+        return $this->hasMany(PertemuanHonor::class, 'id_honor');
+    }
 }
