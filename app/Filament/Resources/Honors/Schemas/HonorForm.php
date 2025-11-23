@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Filament\Resources\Honors\Schemas;
+
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+
+class HonorForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Detail Honor')->schema([
+                    Group::make()->schema([
+                        Select::make('bulan')
+                            ->label('Bulan')
+                            ->options([
+                                'Januari' => 'Januari',
+                                'Februari' => 'Februari',
+                                'Maret' => 'Maret',
+                                'April' => 'April',
+                                'Mei' => 'Mei',
+                                'Juni' => 'Juni',
+                                'Juli' => 'Juli',
+                                'Agustus' => 'Agustus',
+                                'September' => 'September',
+                                'Oktober' => 'Oktober',
+                                'November' => 'November',
+                                'Desember' => 'Desember',
+                            ])
+                            ->native(false)
+                            ->required(),
+                        Select::make('id_program_kerja')
+                            ->relationship('programKerja', 'nama_program_kerja')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Select::make('id_employee')
+                            ->relationship('employee', 'nama')
+                            ->searchable()
+                            ->label('Guru / Aktor Pendukung')
+                            ->preload()
+                            ->required(),
+                    ])->columns(3)->columnSpanFull(),
+
+                    TextInput::make('ekstrakurikuler')
+                        ->live(debounce: 400)
+                        ->required()
+                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state) {
+                            // LOGIC: Jika 'pramuka', set fee 100.000
+                            if ($state && str_contains(strtolower($state), 'pramuka')) {
+                                $set('fee', 100000);
+                            }
+                            self::calculateTotals($get, $set);
+                        }),
+
+                    TextInput::make('fee')
+                        ->label('Fee per Pertemuan')
+                        ->prefix('Rp')
+                        ->numeric()
+                        ->default(0)
+                        ->live(debounce: 400)
+                        // LOGIC: Readonly jika ekskul == pramuka
+                        ->readOnly(fn (Get $get) => str_contains(strtolower($get('ekstrakurikuler') ?? ''), 'pramuka'))
+                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set)),
+
+                ])
+                    ->columns(2)
+                    ->columnSpanFull(),
+
+                Section::make('Pertemuan')->schema([
+
+                    Repeater::make('pertemuanHonor')
+                        ->label('Daftar Pertemuan')
+                        ->hiddenLabel()
+                        ->relationship()
+                        ->schema([
+                            DatePicker::make('tanggal_pertemuan')
+                                ->label('Tanggal Pertemuan')
+                                ->placeholder('Pilih Tanggal')
+                                ->required(),
+                        ])
+                        ->live()
+                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set))
+                        ->columnSpanFull()
+                        ->grid(4)
+                        ->defaultItems(1)
+                        ->addActionLabel('Tambah Tanggal'),
+                ])->columnSpanFull(),
+
+                Section::make('Kalkulasi Total')
+                    ->schema([
+                        Toggle::make('transport')
+                            ->label('Ada Uang Transport?')
+                            ->live()
+                            ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set)),
+                        Group::make()->schema([
+                            TextInput::make('total_pertemuan_display')
+                                ->label('Total Pertemuan')
+                                ->disabled()
+                                ->dehydrated(false),
+
+                            TextInput::make('total_transport_display')
+                                ->label('Total Uang Transport')
+                                ->prefix('Rp')
+                                ->disabled()
+                                ->dehydrated(false),
+
+                            TextInput::make('grand_total_display')
+                                ->label('TOTAL DITERIMA')
+                                ->prefix('Rp')
+                                ->extraInputAttributes(['style' => 'font-weight: bold; color: green;'])
+                                ->disabled()
+                                ->dehydrated(false),
+                        ])->columns(3),
+
+                        Textarea::make('catatan')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ])
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    public static function calculateTotals(Get $get, Set $set): void
+    {
+        $feePatokan = (int) $get('fee');
+
+        $transportActive = (bool) $get('transport');
+
+        $pertemuanItems = $get('pertemuanHonor');
+        $jumlahPertemuan = is_array($pertemuanItems) ? count($pertemuanItems) : 0;
+
+        $transportRate = 60000;
+        $totalTransport = $transportActive ? ($jumlahPertemuan * $transportRate) : 0;
+
+        $totalFeeBersih = $feePatokan * $jumlahPertemuan;
+
+        $grandTotal = $totalFeeBersih + $totalTransport;
+
+        $set('total_pertemuan_display', $jumlahPertemuan);
+        $set('total_transport_display', number_format($totalTransport, 0, ',', '.'));
+        $set('grand_total_display', number_format($grandTotal, 0, ',', '.'));
+    }
+}
