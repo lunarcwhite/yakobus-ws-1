@@ -11,7 +11,7 @@ class BulanPelaporanLPJ extends Model
     protected $fillable = [
         'id_program_kerja',
         'bulan_pelaporan',
-        'status_lpj'
+        'status_lpj',
     ];
 
     /**
@@ -32,5 +32,10 @@ class BulanPelaporanLPJ extends Model
     public function realisasiAnggaran()
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_bulan_pelaporan_lpj');
+    }
+
+    public function approvalLpj()
+    {
+        return $this->hasOne(ApprovalLpj::class, 'id_bulan_pelaporan_lpj');
     }
 }
