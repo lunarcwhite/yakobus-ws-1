@@ -6,6 +6,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Forms\Components\Repeater\TableColumn;
 
 class AnggaranProgramKerjaInfolist
 {
@@ -34,18 +35,17 @@ class AnggaranProgramKerjaInfolist
                         RepeatableEntry::make('items')
                             ->grid(2)
                             ->columns(2)
-                            ->label('Daftar Anggaran')
                             ->schema([
 
                                 TextEntry::make('itemAnggaran.nama_item_anggaran')
                                     ->label('Item Anggaran')
-                                    ->placeholder('-')
-                                    ->columnSpanFull(),
+                                    ->placeholder('-'),
+                                    // ->columnSpanFull(),
 
                                 TextEntry::make('keterangan')
                                     ->label('Keterangan')
-                                    ->placeholder('-')
-                                    ->columnSpanFull(),
+                                    ->placeholder('-'),
+                                    // ->columnSpanFull(),
 
                                 TextEntry::make('q1_kuantitas')->label('Q1 Kuantitas')->numeric()->placeholder('-'),
                                 TextEntry::make('satuanKuantitas.satuan_kuantitas')->label('Satuan Kuantitas')->placeholder('-'),
@@ -69,11 +69,10 @@ class AnggaranProgramKerjaInfolist
                                 TextEntry::make('total')
                                     ->label('Total')
                                     ->money('IDR', locale: 'id')
-                                    ->placeholder('-'),
-
-                                TextEntry::make('jenis_pembayaran')
-                                    ->label('Jenis Pembayaran')
-                                    ->placeholder('-'),
+                                    ->placeholder('-')
+                                // TextEntry::make('jenis_pembayaran')
+                                //     ->label('Jenis Pembayaran')
+                                //     ->placeholder('-'),
 
                                 // TextEntry::make('status_anggaran')
                                 //     ->label('Status')
