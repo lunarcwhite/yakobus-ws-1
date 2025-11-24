@@ -25,7 +25,8 @@ class PengajuanHonorResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
 
-    protected static ?int $navigationSort = 1 * 30;
+
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {

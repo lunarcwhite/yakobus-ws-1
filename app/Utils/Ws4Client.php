@@ -9,9 +9,11 @@ class Ws4Client
     protected static function client()
     {
         return Http::timeout(30)
+            ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
             ->withHeaders([
                 'X-YKBS-CLIENT-ID' => config('app.ws4_client_id'),
                 'X-YKBS-CLIENT-SECRET' => config('app.ws4_client_secret'),
+                'Accept' => 'application/json',
             ])
             ->baseUrl(config('app.ws4_url'));
     }
