@@ -21,7 +21,7 @@ class HonorsTable
                     ->label('Bulan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('programKerja.nama')
+                TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
                     ->sortable(),
@@ -33,20 +33,15 @@ class HonorsTable
 
                 TextColumn::make('ekstrakurikuler')
                     ->label('Ekstrakurikuler')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'Pramuka', 'pramuka' => 'warning',
-                        default => 'gray',
-                    })
+                    ->sortable()
                     ->searchable(),
-
                 TextColumn::make('pertemuan_honor_count')
                     ->counts('pertemuanHonor')
                     ->label('Jml Pertemuan')
                     ->alignCenter(),
 
                 TextColumn::make('fee')
-                    ->label('Fee / Pertemuan')
+                    ->label('Fee Bersih per Pertemuan')
                     ->money('IDR')
                     ->sortable(),
 
