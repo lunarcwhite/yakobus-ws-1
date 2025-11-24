@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Employee extends Model
 {
@@ -18,5 +19,15 @@ class Employee extends Model
     public function pengajuanHonor()
     {
         return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get the panitiaProgramKerja that owns the Employee
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function panitiaProgramKerja(): HasMany
+    {
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_employee', 'id');
     }
 }

@@ -132,4 +132,9 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id');
     }
+
+    public function panitiaProgramKerja()
+    {
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_program_kerja', 'id');
+    }
 }
