@@ -4,7 +4,6 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\UpdateAnggaranProgramKerja;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -69,19 +68,21 @@ class ViewUpdateAnggaranProgramKerja extends ViewRecord
                 ->label('Cetak Anggaran')
                 ->icon('heroicon-o-printer')
                 ->color('info')
-
                 ->modalHeading('Preview Anggaran')
-                ->modalSubmitActionLabel('Download PDF')
-                ->modalContent(fn ($record) => view('pdf.anggaran-program', ['record' => $programKerja]))
                 ->modalWidth('7xl')
-
-                ->action(function ($record) {
-                    return response()->streamDownload(function () use ($record) {
-                        echo Pdf::loadView('pdf.anggaran-program', ['record' => $record])
-                            ->setPaper('a4', 'landscape') // Landscape agar tabel muat
-                            ->output();
-                    }, 'Anggaran-'.$record->kode_program_kerja.'.pdf');
-                }),
+                ->modalContent(fn ($record) => view('pdf.anggaran-program-preview', ['record' => $programKerja]))
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Tutup')
+                ->extraModalFooterActions([
+                    Action::make('print_pdf')
+                        ->label('Cetak PDF')
+                        ->color('primary')
+                        ->icon('heroicon-o-printer')
+                        // Link to the route we created in Step 1
+                        ->url(fn () => route('cetak.anggaran', $programKerja))
+                        // This forces it to open in a new tab
+                        ->openUrlInNewTab(),
+                ]),
         ];
     }
 }
