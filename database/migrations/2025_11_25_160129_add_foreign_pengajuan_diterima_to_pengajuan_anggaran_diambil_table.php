@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('pengajuan_anggaran_diambil', function (Blueprint $table) {
-            $table->foreign('id_pengajuan_anggaran_diterima')->references('id')->on('pengajuan_anggaran_diterima')->onDelete('restrict')->onUpdate('cascade');
+            $table->foreign('id_pengajuan_anggaran_diterima', 'paad_ipad_foreign')->references('id')->on('pengajuan_anggaran_diterima')->onDelete('restrict')->onUpdate('cascade');
         });
     }
 
