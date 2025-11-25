@@ -13,6 +13,9 @@ class CreatePengajuanPencairanAnggaran extends CreateRecord
 {
     protected static string $resource = PengajuanPencairanAnggaranResource::class;
 
+
+    //buat konfirmasi pengajuan
+    
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('index');
