@@ -70,7 +70,7 @@ class PengajuanAnggaranDiterimasTable
                             ->label('Atur Tanggal Cek')
                             ->form([
                                 DatePicker::make('tanggal_cek')
-                                    ->label('Atur Tanggal Cek')
+                                    ->hiddenLabel()
                                     ->required(),
                             ])
                             ->action(function ($record, array $data) {

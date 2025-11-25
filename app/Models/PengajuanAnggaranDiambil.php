@@ -16,7 +16,7 @@ class PengajuanAnggaranDiambil extends Model
         'keterangan',
     ];
 
-    public function pengajuan_anggaran_diterima()
+    public function pengajuanAnggaranDiterima()
     {
         return $this->belongsTo(PengajuanAnggaranDiterima::class, 'id_pengajuan_anggaran_diterima');
     }
