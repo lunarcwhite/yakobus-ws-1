@@ -27,6 +27,7 @@ class PanitiaProgramKerjaForm
                 ])->columnSpanFull(),
                 Section::make('Peran')->schema([
                     Repeater::make('panitiaProgramKerja')
+                        ->reorderable(false)
                         ->hiddenLabel()
                         ->createItemButtonLabel('Tambah Peran Panitia')
                         ->schema([
@@ -42,6 +43,7 @@ class PanitiaProgramKerjaForm
                                     ])
                                 ->required(),
                                     Repeater::make('aktorPanitiaProgramKerja')
+                                        ->reorderable(false)
                                         ->hiddenLabel()
                                         ->label('Aktor')
                                         ->createItemButtonLabel('Tambah aktor')
@@ -56,6 +58,7 @@ class PanitiaProgramKerjaForm
                                                 ->preload()
                                         ]),
                                     Repeater::make('tugasPanitiaProgramKerja')
+                                        ->reorderable(false)                 
                                         ->hiddenLabel()
                                         ->label('Tugas panitia')
                                         ->createItemButtonLabel('Tambah tugas panitia')

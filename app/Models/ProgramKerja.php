@@ -137,4 +137,14 @@ class ProgramKerja extends Model
     {
         return $this->hasMany(PanitiaProgramKerja::class, 'id_program_kerja', 'id');
     }
+
+    /**
+     * Get all of the daftarMateri for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function daftarMateri(): HasMany
+    {
+        return $this->hasMany(DaftarMateri::class, 'id_program_kerja', 'id');
+    }
 }
