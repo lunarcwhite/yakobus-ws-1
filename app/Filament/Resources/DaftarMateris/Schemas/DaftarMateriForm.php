@@ -25,7 +25,7 @@ class DaftarMateriForm
                         ->preload()
                         ->required(),
                 ])->columnSpanFull(),
-                Section::make('Peran')->schema([
+                Section::make('Daftar Materi')->schema([
                     Repeater::make('daftarMateri')
                         ->hiddenLabel()
                         ->reorderable(false)

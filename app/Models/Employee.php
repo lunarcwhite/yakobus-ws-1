@@ -30,4 +30,14 @@ class Employee extends Model
     {
         return $this->hasMany(AktorPanitiaProgramKerja::class, 'id_employee', 'id');
     }
+
+    /**
+     * Get all of the daftarSDMBukanPanitia for the Employee
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function daftarSDMBukanPanitia(): HasMany
+    {
+        return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_employee', 'id');
+    }
 }
