@@ -34,27 +34,28 @@ class PengajuanAnggaranDiambilsTable
                     ->placeholder('Atur Tanggal Diambil')
                     ->icon(fn ($state) => $state ? 'heroicon-m-calendar' : 'heroicon-m-plus-circle') // Calendar if exists, Plus if null
                     ->iconColor(fn ($state) => $state ? 'primary' : 'gray')
-                    ->color(fn ($state) => $state ? 'primary' : 'gray')->sortable()
-                    ->action(
-                        Action::make('updateDate')
-                            ->label('Atur Tanggal Diambil')
-                            ->form([
-                                DatePicker::make('tanggal_diambil')
-                                    ->hiddenLabel()
-                                    ->required(),
-                            ])
-                            ->action(function ($record, array $data) {
+                    ->color(fn ($state) => $state ? 'primary' : 'gray')->sortable(),
+                // ->action(
+                //     Action::make('updateDate')
+                //         ->label('Atur Tanggal Diambil')
+                //         ->form([
+                //             DatePicker::make('tanggal_diambil')
+                //                 ->hiddenLabel()
+                //                 ->required(),
+                //         ])
+                //         ->action(function ($record, array $data) {
 
-                                $record->update($data);
+                //             $record->update($data);
 
-                            })
-                            ->modalWidth('sm')
-                    ),
+                //         })
+                //         ->modalWidth('sm')
+                // ),
                 TextColumn::make('nama_yang_mengambil')
                     ->sortable()
                     ->label('Nama Yang Mengambil')
                     ->searchable(),
                 TextColumn::make('anggaran')
+                    ->money('IDR')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('keterangan')
@@ -76,7 +77,7 @@ class PengajuanAnggaranDiambilsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make(),   
                 ]),
             ]);
     }

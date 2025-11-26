@@ -13,12 +13,15 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class PengajuanAnggaranDiambilResource extends Resource
 {
     protected static ?string $model = PengajuanAnggaranDiambil::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Konfirmasi Pengajuan';
 
     public static function form(Schema $schema): Schema
     {

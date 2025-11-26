@@ -9,9 +9,8 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Tables\Columns\CheckboxColumn;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -64,30 +63,30 @@ class PengajuanAnggaranDiterimasTable
                     ->placeholder('Atur Tanggal Cek')
                     ->icon(fn ($state) => $state ? 'heroicon-m-calendar' : 'heroicon-m-plus-circle') // Calendar if exists, Plus if null
                     ->iconColor(fn ($state) => $state ? 'primary' : 'gray')
-                    ->color(fn ($state) => $state ? 'primary' : 'gray')->sortable()
-                    ->action(
-                        Action::make('updateDate')
-                            ->label('Atur Tanggal Cek')
-                            ->form([
-                                DatePicker::make('tanggal_cek')
-                                    ->hiddenLabel()
-                                    ->required(),
-                            ])
-                            ->action(function ($record, array $data) {
+                    ->color(fn ($state) => $state ? 'primary' : 'gray')->sortable(),
+                // ->action(
+                //     Action::make('updateDate')
+                //         ->label('Atur Tanggal Cek')
+                //         ->form([
+                //             DatePicker::make('tanggal_cek')
+                //                 ->hiddenLabel()
+                //                 ->required(),
+                //         ])
+                //         ->action(function ($record, array $data) {
 
-                                PengajuanAnggaranDiambil::firstOrCreate(
-                                    ['id_pengajuan_anggaran_diterima' => $record->id],
-                                );
+                //             PengajuanAnggaranDiambil::firstOrCreate(
+                //                 ['id_pengajuan_anggaran_diterima' => $record->id],
+                //             );
 
-                                $record->update($data);
+                //             $record->update($data);
 
-                            })
-                            ->modalWidth('sm')
-                    ),
-                TextInputColumn::make('no_cek')
+                //         })
+                //         ->modalWidth('sm')
+                // ),
+                TextColumn::make('no_cek')
                     ->label('Nomor Cek')
                     ->searchable(),
-                TextInputColumn::make('no_kwitansi')
+                TextColumn::make('no_kwitansi')
                     ->label('Nomor Kwitansi')
                     ->searchable(),
                 TextColumn::make('nilai_cek_sum')
@@ -112,7 +111,7 @@ class PengajuanAnggaranDiterimasTable
                 TextColumn::make('Bank')
                     ->searchable()
                     ->default('BCA'),
-                CheckboxColumn::make('print'),
+                IconColumn::make('print')->boolean(),
                 TextColumn::make('total_anggaran_proker') // Nama virtual
                     ->label('Anggaran')
                     ->money('IDR')
@@ -150,9 +149,20 @@ class PengajuanAnggaranDiterimasTable
                 //
             ])
             ->recordActions([
-                Action::make('cetak')
-                    ->label('Cetak Kwitansi'),
-                // EditAction::make(),
+
+                EditAction::make()
+                    ->modalHeading('Atur Penerimaan')
+                    ->after(function (PengajuanAnggaranDiterima $record) {
+
+                        PengajuanAnggaranDiambil::firstOrCreate(
+                            ['id_pengajuan_anggaran_diterima' => $record->id],
+                        );
+
+                    }),
+                Action::make('Cetak Kwitansi')
+                    ->label('Cetak Kwitansi')
+                    ->modalHeading('Cetak Kwitansi')
+                    ->hidden(fn ($record) => ! $record->print),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([
