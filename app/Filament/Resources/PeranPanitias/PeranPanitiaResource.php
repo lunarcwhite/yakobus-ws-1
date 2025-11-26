@@ -21,7 +21,7 @@ class PeranPanitiaResource extends Resource
 {
     protected static ?string $model = PeranPanitia::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::Bookmark;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::PaperClip;
 
     protected static string|UnitEnum|null $navigationGroup = 'Lainnya';
 
