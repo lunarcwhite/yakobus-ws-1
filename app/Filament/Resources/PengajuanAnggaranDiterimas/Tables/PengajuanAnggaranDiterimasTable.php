@@ -180,12 +180,15 @@ class PengajuanAnggaranDiterimasTable
 
                         $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
                         $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
-                        $fullDescription = "$descPart1 (Program: $descPart2)";
+                        $fullDescription = "$descPart1 $descPart2";
 
-                        return view('pdf.kwitansi', [
+                        $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+
+                        return view('pdf.kwitansi-preview', [
                             'record' => $record,
                             'amountText' => $amountText,
                             'description' => $fullDescription,
+                            'tanggalDiambil' => $tanggalDiambilPIC,
                         ]);
                     })
                     ->extraModalFooterActions([

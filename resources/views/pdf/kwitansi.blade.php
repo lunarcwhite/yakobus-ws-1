@@ -3,13 +3,19 @@
 <head>
     <title>Kwitansi</title>
     <style>
+        * {
+            box-sizing: border-box;
+            /* outline: 1px solid blue; */
+        }
+
         body {
-            font-family: monospace;
+
             font-size: 14px;
             color: #000;
         }
 
         .container {
+            font-family: monospace;
             width: 100%;
             padding: 20px;
         }
@@ -31,11 +37,8 @@
         }
 
         .logo-text {
-            font-weight: bold;
-            text-transform: uppercase;
-            border: 2px solid #333;
-            padding: 5px 10px;
-            display: inline-block;
+            margin-left: 20em;
+            height: auto;
         }
 
         .divider {
@@ -98,9 +101,9 @@
         }
 
         .signature-line {
-            border-bottom: 1px dashed #000;
+            /* border-bottom: 1px solid #000;
             padding-bottom: 5px;
-            font-weight: bold;
+            font-weight: bold; */
         }
 
     </style>
@@ -120,7 +123,7 @@
 
         <table class="header-table">
             <tr>
-                <td style="vertical-align: top;">
+                <td style="align-items: center;">
                     <div class="title">YAYASAN ST. YAKOBUS</div>
                     <div class="address">
                         Jl. Pegangsaan Dua Km. 3,5<br>
@@ -128,9 +131,11 @@
                         14250
                     </div>
                 </td>
-                <td style="text-align: right; vertical-align: top;">
+                <td style="align-items: center;">
 
-                    <div class="logo-text">ST.YAKOBUS</div>
+                    <div class="logo-text">
+                        <img width="120px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="">
+                    </div>
                 </td>
             </tr>
         </table>
@@ -156,7 +161,7 @@
                 <td class="separator-col">:</td>
                 <td class="value-col">
                     <div class="amount-text-box">
-                        {{ $amountText }}
+                        {{ $amountText == ' RUPIAH' ? '-' : $amountText}}
                     </div>
                 </td>
             </tr>
@@ -182,8 +187,7 @@
                         <div class="signature-area">
                             <p style="margin-bottom: 70px;">Jakarta, {{ $tanggalDiambil != '-' ? \Carbon\Carbon::parse($tanggalDiambil)->format('d F Y') : '-' }}
                             </p>
-                            <div class="signature-line">( Sr. Winanda. Hk )</div>
-                            <div style="font-size: 11px; margin-top: 4px;">Bendahara</div>
+                            <div class="signature-line">( {{ $record->pengajuanAnggaranDiambil->nama_yang_mengambil ?? '' }} )</div>
                         </div>
                     </div>
                 </td>

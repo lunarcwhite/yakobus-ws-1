@@ -66,7 +66,7 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
 
     $pdf->setPaper('a4', 'portrait');
 
-    $pdf->setOptions(['isPhpEnabled' => true]);
+    $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $record->no_kwitansi ?? 'draft');
     $filename = 'Kwitansi-'.$safeNo.'.pdf';
 
