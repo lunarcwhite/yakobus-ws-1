@@ -21,6 +21,8 @@ class PengajuanAnggaranDiterimaResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
 
+    protected static ?int $navigationSort = 1;
+
     protected static string|UnitEnum|null $navigationGroup = 'Konfirmasi Pengajuan';
 
     public static function form(Schema $schema): Schema
