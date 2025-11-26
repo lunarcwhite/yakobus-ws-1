@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('panitia_program_kerjas', function (Blueprint $table) {
             $table->foreign('id_program_kerja')->references('id')->on('program_kerja')->onDelete('cascade')->onUpdate('cascade');
-            $table->foreign('id_jabatan_panitia')->references('id')->on('jabatan_panitias')->onDelete('cascade')->onUpdate('cascade');
+            $table->foreign('id_peran_panitia')->references('id')->on('peran_panitias')->onDelete('cascade')->onUpdate('cascade');
         });
     }
 
@@ -24,7 +24,7 @@ return new class extends Migration
     {
         Schema::table('panitia_program_kerjas', function (Blueprint $table) {
             $table->dropForeign(['id_program_kerja']);
-            $table->dropForeign(['id_jabatan_panitia']);
+            $table->dropForeign(['id_peran_panitia']);
         });
     }
 };

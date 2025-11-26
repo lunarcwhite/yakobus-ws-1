@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\JabatanPanitias;
+namespace App\Filament\Resources\PeranPanitias;
 
-use App\Filament\Resources\JabatanPanitias\Pages\ManageJabatanPanitias;
-use App\Models\JabatanPanitia;
+use App\Filament\Resources\PeranPanitias\Pages\ManagePeranPanitias;
+use App\Models\PeranPanitia;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -17,30 +17,30 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
-class JabatanPanitiaResource extends Resource
+class PeranPanitiaResource extends Resource
 {
-    protected static ?string $model = JabatanPanitia::class;
+    protected static ?string $model = PeranPanitia::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Bookmark;
 
     protected static string|UnitEnum|null $navigationGroup = 'Lainnya';
 
-    protected static ?string $recordTitleAttribute = 'Jabatan Panitia';
+    protected static ?string $recordTitleAttribute = 'Peran Panitia';
 
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                TextInput::make('jabatan'),
+                TextInput::make('peran_panitia'),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('Jabatan Panitia')
+            ->recordTitleAttribute('Peran Panitia')
             ->columns([
-                TextColumn::make('jabatan')
+                TextColumn::make('peran_panitia')
                     ->searchable(),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -68,7 +68,7 @@ class JabatanPanitiaResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ManageJabatanPanitias::route('/'),
+            'index' => ManagePeranPanitias::route('/'),
         ];
     }
 }

@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PanitiaProgramKerja extends Model
 {
     protected $fillable = [
-        'id_jabatan_panitia',
-        'id_program_kerja'
+        'id_peran_panitia',
+        'id_program_kerja',
     ];
 
     /**
@@ -28,9 +28,9 @@ class PanitiaProgramKerja extends Model
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
-    public function jabatanPanitia(): BelongsTo
+    public function peranPanitia(): BelongsTo
     {
-        return $this->belongsTo(JabatanPanitia::class, 'id_jabataban_panitia', 'id');
+        return $this->belongsTo(PeranPanitia::class, 'id_peran_panitia', 'id');
     }
 
     /**
@@ -52,6 +52,5 @@ class PanitiaProgramKerja extends Model
     {
         return $this->hasMany(TugasPanitiaProgramKerja::class, 'id_panitia_program_kerja', 'id');
     }
-
 
 }

@@ -22,7 +22,6 @@ class EditAnggaranProgramKerja extends EditRecord
             ->map(function ($item) {
                 return [
                     'id' => $item->id,
-
                     'id_item_anggaran' => $item->id_item_anggaran,
                     'keterangan' => $item->keterangan,
                     'q1_kuantitas' => $item->q1_kuantitas,
@@ -90,6 +89,12 @@ class EditAnggaranProgramKerja extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ViewAction::make()
+                    ->url(
+                        fn($record) => route('filament.admin.resources.panitia-program-kerjas.view', [
+                            'record' => PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        ]),
+                    ),
             DeleteAction::make()->action(
                 fn (AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()
             ),

@@ -2,12 +2,12 @@
 
 namespace App\Imports;
 
-use App\Models\JabatanPanitia;
+use App\Models\PeranPanitia;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
-class JabatanPanitiaImport implements ToCollection, WithHeadingRow
+class PeranPanitiaImport implements ToCollection, WithHeadingRow
 {
     /**
     * @param Collection $collection
@@ -16,14 +16,14 @@ class JabatanPanitiaImport implements ToCollection, WithHeadingRow
     {
         foreach ($collection as $row) {
 
-            $jabatan = $row['jabatan'] ?? null;
+            $peranPanitia = $row['peran_panitia'] ?? null;
 
-            if (empty($jabatan) || is_null($jabatan)) {
+            if (empty($peranPanitia) || is_null($peranPanitia)) {
                 continue;
             }
 
-            JabatanPanitia::firstOrCreate([
-                'jabatan' => $jabatan,
+            PeranPanitia::firstOrCreate([
+                'peran_panitia' => $peranPanitia,
             ]);
 
         }

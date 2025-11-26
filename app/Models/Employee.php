@@ -26,8 +26,8 @@ class Employee extends Model
      *
      * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
-    public function panitiaProgramKerja(): HasMany
+    public function aktorPanitiaProgramKerja(): HasMany
     {
-        return $this->hasMany(PanitiaProgramKerja::class, 'id_employee', 'id');
+        return $this->hasMany(AktorPanitiaProgramKerja::class, 'id_employee', 'id');
     }
 }

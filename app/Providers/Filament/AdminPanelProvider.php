@@ -71,6 +71,7 @@ class AdminPanelProvider extends PanelProvider
                 'Rencana Kerja Tahunan',
                 'Approval',
                 'Proposal',
+                'Pengelolaan Program Kerja',
                 'Pengajuan Pencairan Anggaran',
                 'Pelaporan',
                 'Satuan Item Anggaran',

@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class JabatanPanitia extends Model
+class PeranPanitia extends Model
 {
+    protected $table = 'peran_panitias';
+    
     protected $fillable = [
-        'jabatan',
+        'peran_panitia',
     ];
 
     /**
@@ -17,6 +19,6 @@ class JabatanPanitia extends Model
      */
     public function panitiaProgramKerja()
     {
-        return $this->hasMany(PanitiaProgramKerja::class, 'id_jabatan_panitia', 'id');
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_peran_panitia', 'id');
     }
 }

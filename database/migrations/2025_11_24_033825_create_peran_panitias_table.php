@@ -11,10 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('tugas_panitia_program_kerjas', function (Blueprint $table) {
+        Schema::create('peran_panitias', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_panitia_program_kerja');
-            $table->string('tugas')->nullable();
+            $table->string('peran_panitia')->nullable();
             $table->timestamps();
         });
     }
@@ -24,6 +23,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('tugas_panitia_program_kerjas');
+        Schema::dropIfExists('peran_panitias');
     }
 };

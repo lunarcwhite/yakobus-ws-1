@@ -8,17 +8,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TugasPanitiaProgramKerja extends Model
 {
     protected $fillable = [
-        'id_panitia_program_kerja',
-        'tugas'
+        'tugas',
+        'tools',
+        'id_panitia_program_kerja'
     ];
 
     /**
-     * Get the user that owns the TugasPanitiaProgramKerja
+     * Get the panitiaProgramKerja that owns the TugasPanitiaProgramKerja
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
      */
     public function panitiaProgramKerja(): BelongsTo
     {
-        return $this->belongsTo(PanitiaProgramKkerja::class, 'id_panitia_program_kerja', 'id');
+        return $this->belongsTo(PanitiaProgramKerja::class, 'id_panitia_program_kerja', 'id');
     }
 }

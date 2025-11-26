@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('panitia_program_kerjas', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja');
-            $table->unsignedBigInteger('id_jabatan_panitia');
+            $table->unsignedBigInteger('id_peran_panitia');
             $table->timestamps();
         });
     }
