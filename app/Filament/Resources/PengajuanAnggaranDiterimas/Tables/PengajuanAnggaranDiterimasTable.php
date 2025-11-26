@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PengajuanAnggaranDiterimas\Tables;
 
 use App\Models\PengajuanAnggaranDiambil;
 use App\Models\PengajuanAnggaranDiterima;
+use App\Utils\FormatTerbilang;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -159,10 +160,42 @@ class PengajuanAnggaranDiterimasTable
                         );
 
                     }),
-                Action::make('Cetak Kwitansi')
+                Action::make('cetak_kwitansi')
                     ->label('Cetak Kwitansi')
-                    ->modalHeading('Cetak Kwitansi')
-                    ->hidden(fn ($record) => ! $record->print),
+                    ->icon('heroicon-o-document-currency-dollar')
+                    ->color('success')
+                    ->modalHeading('Preview Kwitansi')
+                    ->modalWidth('5xl')
+                    ->hidden(fn ($record) => ! $record->print)
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(function ($record) {
+                        $record->load([
+                            'pengajuanAnggaranDiambil',
+                            'pengajuanPencairanAnggaran.programKerja',
+                        ]);
+
+                        $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
+                        $amountText = strtoupper(FormatTerbilang::make($amount)).' RUPIAH';
+
+                        $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
+                        $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
+                        $fullDescription = "$descPart1 (Program: $descPart2)";
+
+                        return view('pdf.kwitansi', [
+                            'record' => $record,
+                            'amountText' => $amountText,
+                            'description' => $fullDescription,
+                        ]);
+                    })
+                    ->extraModalFooterActions([
+                        Action::make('print_pdf')
+                            ->label('Cetak PDF')
+                            ->color('primary')
+                            ->icon('heroicon-o-printer')
+                            ->url(fn ($record) => route('cetak.kwitansi', $record))
+                            ->openUrlInNewTab(),
+                    ]),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([
