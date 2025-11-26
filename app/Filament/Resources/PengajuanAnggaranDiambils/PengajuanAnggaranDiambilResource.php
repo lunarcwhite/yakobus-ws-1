@@ -19,7 +19,7 @@ class PengajuanAnggaranDiambilResource extends Resource
 {
     protected static ?string $model = PengajuanAnggaranDiambil::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
 
     protected static string|UnitEnum|null $navigationGroup = 'Konfirmasi Pengajuan';
 

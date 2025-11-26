@@ -72,6 +72,7 @@ class AdminPanelProvider extends PanelProvider
                 'Approval',
                 'Proposal',
                 'Pengajuan Pencairan Anggaran',
+                'Konfirmasi Pengajuan',
                 'Pelaporan',
                 'Satuan Item Anggaran',
                 'Lainnya',

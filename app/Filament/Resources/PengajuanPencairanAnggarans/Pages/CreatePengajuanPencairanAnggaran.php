@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Pages;
 
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use App\Models\PengajuanAnggaranDiterima;
+use App\Models\PengajuanAnggaranTransfer;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,6 +15,8 @@ class CreatePengajuanPencairanAnggaran extends CreateRecord
     // buat konfirmasi pengajuan
     protected function handleRecordCreation(array $data): Model
     {
+        $transferData = $data['ifJenisPengajuanPencairanAnggaranIsTransfer'] ?? [];
+
         $pengajuanPencairan = static::getModel()::create($data);
         $pengajuanPencairanId = $pengajuanPencairan->id;
 
@@ -24,7 +27,14 @@ class CreatePengajuanPencairanAnggaran extends CreateRecord
             ]);
 
         } else {
-            // create table konfirmasi pengajuan buat transfer (belum)
+
+            $transferRecord = $pengajuanPencairan->ifJenisPengajuanPencairanAnggaranIsTransfer()->create($transferData);
+
+            $idPengajuanTransfer = $transferRecord->id;
+
+            PengajuanAnggaranTransfer::create([
+                'id_transfer_pencairan_anggaran' => $idPengajuanTransfer,
+            ]);
 
         }
 
