@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProgramKerja extends Model
 {
@@ -69,6 +70,11 @@ class ProgramKerja extends Model
         return $this->hasMany(Aktor::class, 'id_program_kerja');
     }
 
+    public function firstAktor()
+    {
+        return $this->hasOne(Aktor::class, 'id_program_kerja');
+    }
+
     public function revisiProgramKerja()
     {
         return $this->hasMany(RevisiProgramKerja::class, 'id_program_kerja');
@@ -113,6 +119,7 @@ class ProgramKerja extends Model
     {
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_program_kerja', 'id');
     }
+
     public function pengajuanHonor()
     {
         return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
@@ -140,8 +147,6 @@ class ProgramKerja extends Model
 
     /**
      * Get all of the daftarMateri for the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarMateri(): HasMany
     {
@@ -150,8 +155,6 @@ class ProgramKerja extends Model
 
     /**
      * Get all of the daftarSDMBukanPanitia for the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarSDMBukanPanitia(): HasMany
     {

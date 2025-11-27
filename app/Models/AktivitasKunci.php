@@ -16,11 +16,6 @@ class AktivitasKunci extends Model
         'keterangan',
         'kode_aktivitas_kunci',
         'target',
-        //new created
-        'rencana_mulai',
-        'rencana_selesai',
-        'aktual_selesai',
-        'status',
     ];
 
     public function faseProgramKerja()

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('aktivitas_kunci', function (Blueprint $table) {
+        Schema::table('fase_program_kerja', function (Blueprint $table) {
             $table->date('rencana_mulai')->nullable();
             $table->date('rencana_selesai')->nullable();
             $table->date('aktual_selesai')->nullable();
@@ -24,7 +24,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('aktivitas_kunci', function (Blueprint $table) {
+        Schema::table('fase_program_kerja', function (Blueprint $table) {
             //
         });
     }

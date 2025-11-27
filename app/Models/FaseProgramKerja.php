@@ -11,6 +11,10 @@ class FaseProgramKerja extends Model
     protected $fillable = [
         'id_program_kerja',
         'id_fase_aktifitas',
+        'rencana_mulai',
+        'rencana_selesai',
+        'aktual_selesai',
+        'status',
         'keterangan',
     ];
 
