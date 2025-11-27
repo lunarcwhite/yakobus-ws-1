@@ -25,6 +25,7 @@ class DatabaseImport implements WithMultipleSheets
             'satuan_peserta' => new SatuanPesertaImport,
             'jenjang' => new JenjangImport,
             'peran_panitia' => new PeranPanitiaImport,
+            'klasifikasi_kebutuhan' => new KlasifikasiKebutuhanImport
         ];
     }
 }
