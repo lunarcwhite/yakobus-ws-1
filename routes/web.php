@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
+use App\Utils\FormatTerbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;
@@ -39,3 +41,45 @@ Route::get('/cetak-anggaran/{record}', function (ProgramKerja $record) {
 
     return $pdf->stream('Anggaran-'.$safeKode.'.pdf');
 })->name('cetak.anggaran');
+
+Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $record) {
+    $record->load([
+        'pengajuanAnggaranDiambil',
+        'pengajuanPencairanAnggaran.programKerja',
+    ]);
+
+    $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
+    $amountText = strtoupper(FormatTerbilang::make($amount)).' RUPIAH';
+
+    $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
+    $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
+    $fullDescription = "$descPart1 $descPart2";
+
+    $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+
+    $pdf = Pdf::loadView('pdf.kwitansi', [
+        'record' => $record,
+        'amountText' => $amountText,
+        'description' => $fullDescription,
+        'tanggalDiambil' => $tanggalDiambilPIC,
+    ]);
+
+    $pdf->setPaper('a4', 'portrait');
+
+    $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
+    $safeNo = str_replace(['/', '\\'], '-', $record->no_kwitansi ?? 'draft');
+    $filename = 'Kwitansi-'.$safeNo.'.pdf';
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    return $pdf->stream($filename);
+
+})->name('cetak.kwitansi');

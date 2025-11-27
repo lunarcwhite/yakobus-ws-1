@@ -23,8 +23,6 @@ class PengajuanPencairanAnggaranResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
 
-    protected static ?string $recordTitleAttribute = 'Pengajuan Pencairan Anggaran';
-
     public static function form(Schema $schema): Schema
     {
         return PengajuanPencairanAnggaranForm::configure($schema);

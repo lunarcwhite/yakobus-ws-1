@@ -19,4 +19,9 @@ class IfJenisPengajuanPencairanAnggaranIsTransfer extends Model
     {
         return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
+
+    public function pengajuanAnggaranTransfer()
+    {
+        return $this->hasOne(PengajuanAnggaranTransfer::class, 'id_transfer_pencairan_anggaran', 'id');
+    }
 }
