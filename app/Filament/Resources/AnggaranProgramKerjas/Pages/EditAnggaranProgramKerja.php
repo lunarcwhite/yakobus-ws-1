@@ -7,6 +7,7 @@ use App\Models\AnggaranProgramKerja;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Actions\ViewAction;
 
 class EditAnggaranProgramKerja extends EditRecord
 {
@@ -89,12 +90,7 @@ class EditAnggaranProgramKerja extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.panitia-program-kerjas.view', [
-                            'record' => PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    ),
+            ViewAction::make(),
             DeleteAction::make()->action(
                 fn (AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()
             ),

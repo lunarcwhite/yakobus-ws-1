@@ -31,7 +31,7 @@ class BulanPelaporanLPJ extends Model
      */
     public function realisasiAnggaran()
     {
-        return $this->hasMany(RealisasiAnggaran::class, 'id_bulan_pelaporan_lpj');
+        return $this->hasMany(RealisasiAnggaran::class, 'id_bulan_pelaporan_lpj', 'id');
     }
 
     public function approvalLpj()
