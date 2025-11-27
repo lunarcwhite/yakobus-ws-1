@@ -64,11 +64,11 @@ class UpdateAnggaranProgramKerjaForm
                                         'id_item_anggaran' => $item->id_item_anggaran,
                                         'keterangan' => $item->keterangan,
                                         'q1_kuantitas' => $item->q1_kuantitas,
-                                        'satuan_kuantitas' => $item->satuan_kuantitas,
+                                        'id_satuan_kuantitas' => $item->id_satuan_kuantitas,
                                         'q2_frekuensi' => $item->q2_frekuensi,
-                                        'satuan_frekuensi' => $item->satuan_frekuensi,
+                                        'id_satuan_frekuensi' => $item->id_satuan_frekuensi,
                                         'q3_volume' => $item->q3_volume,
-                                        'satuan_volume' => $item->satuan_volume,
+                                        'id_satuan_volume' => $item->id_satuan_volume,
                                         'jumlah_q1_q2_q3' => $item->jumlah_q1_q2_q3,
                                         'harga_satuan' => $item->harga_satuan,
                                         'total' => $item->total,
@@ -112,7 +112,16 @@ class UpdateAnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_kuantitas')->label('Satuan Kuantitas'),
+                                Select::make('id_satuan_kuantitas')
+                                    ->relationship('satuanKuantitas', 'satuan_kuantitas')
+                                    ->label('Satuan Kuantitas')
+                                    ->createOptionModalHeading('Tambah Satuan Kuantitas')
+                                    ->createOptionForm([
+                                        TextInput::make('satuan_kuantitas')->required()->label('Satuan Kuantitas'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 
@@ -127,7 +136,16 @@ class UpdateAnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_frekuensi')->label('Satuan Frekuensi'),
+                                Select::make('id_satuan_frekuensi')
+                                    ->relationship('satuanFrekuensi', 'satuan_frekuensi')
+                                    ->label('Satuan Frekuensi')
+                                    ->createOptionModalHeading('Tambah Satuan Frekuensi')
+                                    ->createOptionForm([
+                                        TextInput::make('satuan_frekuensi')->required()->label('Satuan Frekuensi'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 
@@ -142,8 +160,16 @@ class UpdateAnggaranProgramKerjaForm
                                     )
                                     )
                                     ->numeric(),
-                                TextInput::make('satuan_volume')
-                                    ->label('Satuan Volume'),
+                                Select::make('id_satuan_volume')
+                                    ->relationship('satuanVolume', 'satuan_volume')
+                                    ->label('Satuan Volume')
+                                    ->createOptionModalHeading('Tambah Satuan Volume')
+                                    ->createOptionForm([
+                                        TextInput::make('satuan_volume')->required()->label('Satuan Volume'),
+                                    ])
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
                             ])->columns(2),
                             Group::make()->schema([
 

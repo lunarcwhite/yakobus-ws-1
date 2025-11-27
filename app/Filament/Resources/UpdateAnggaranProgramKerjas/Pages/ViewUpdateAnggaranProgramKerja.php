@@ -4,6 +4,7 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\UpdateAnggaranProgramKerja;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -29,11 +30,11 @@ class ViewUpdateAnggaranProgramKerja extends ViewRecord
                     'itemAnggaran' => $item->itemAnggaran,
                     'keterangan' => $item->keterangan,
                     'q1_kuantitas' => $item->q1_kuantitas,
-                    'satuan_kuantitas' => $item->satuan_kuantitas,
+                    'satuanKuantitas' => $item->satuanKuantitas,
                     'q2_frekuensi' => $item->q2_frekuensi,
-                    'satuan_frekuensi' => $item->satuan_frekuensi,
+                    'satuanFrekuensi' => $item->satuanFrekuensi,
                     'q3_volume' => $item->q3_volume,
-                    'satuan_volume' => $item->satuan_volume,
+                    'satuanVolume' => $item->satuanVolume,
                     'jumlah_q1_q2_q3' => $item->jumlah_q1_q2_q3,
                     'harga_satuan' => $item->harga_satuan,
                     'total' => $item->total,
@@ -55,8 +56,33 @@ class ViewUpdateAnggaranProgramKerja extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+
+        $record = parent::getRecord();
+
+        $programKerja = $record->programKerja;
+
         return [
             EditAction::make(),
+
+            Action::make('cetak_anggaran')
+                ->label('Cetak Anggaran')
+                ->icon('heroicon-o-printer')
+                ->color('info')
+                ->modalHeading('Preview Anggaran')
+                ->modalWidth('7xl')
+                ->modalContent(fn ($record) => view('pdf.anggaran-program-preview', ['record' => $programKerja]))
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Tutup')
+                ->extraModalFooterActions([
+                    Action::make('print_pdf')
+                        ->label('Cetak PDF')
+                        ->color('primary')
+                        ->icon('heroicon-o-printer')
+                        // Link to the route we created in Step 1
+                        ->url(fn () => route('cetak.anggaran', $programKerja))
+                        // This forces it to open in a new tab
+                        ->openUrlInNewTab(),
+                ]),
         ];
     }
 }
