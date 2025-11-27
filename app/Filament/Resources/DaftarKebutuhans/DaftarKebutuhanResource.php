@@ -21,7 +21,7 @@ class DaftarKebutuhanResource extends Resource
 {
     protected static ?string $model = DaftarKebutuhan::class;
 
-    protected static ?int $navigationSort = 80;
+    protected static ?int $navigationSort = 6;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ArchiveBox;
 
@@ -29,7 +29,8 @@ class DaftarKebutuhanResource extends Resource
 
     protected static ?string $pluralLabel = 'Daftar Kebutuhan';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Program Kerja';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengelolaan Program Kerja';
+
     public static function form(Schema $schema): Schema
     {
         return DaftarKebutuhanForm::configure($schema);
