@@ -25,8 +25,6 @@ class PeranPanitiaResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Lainnya';
 
-    protected static ?string $recordTitleAttribute = 'Peran Panitia';
-
     public static function form(Schema $schema): Schema
     {
         return $schema

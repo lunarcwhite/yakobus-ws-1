@@ -26,11 +26,83 @@ class ViewProgramKerja extends ViewRecord
 
         $alreadyApproved = $approval && $approval->status_proposal;
 
+        $level = auth()->user()->level;
+
         return [
+            Action::make('ajukanProgram')
+                ->label('Ajukan Program')
+                ->color('info')
+                ->visible(fn ($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
+                ->requiresConfirmation() // tampilkan modal konfirmasi
+                ->modalHeading('Ajukan Program?') // judul modal
+                ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
+                ->action(function ($record) {
+                    $record->update([
+                        'status_approval' => 3,
+                        'status_changed_by' => auth()->user()->level,
+                        'status_phase' => 'Diajukan',
+                    ]); // ubah ke 3
+
+                    Notification::make()
+                        ->title('Program berhasil diajukan')
+                        ->success()
+                        ->send();
+                }),
+            Action::make('approveProgramKU')
+                ->label('Approve Program')
+                ->color('info')
+                ->visible(fn ($record) => $level == 'kepala_unit' && $record->status_phase != 'Diajukan')  // muncul hanya jika status_approval = 0
+                ->requiresConfirmation() // tampilkan modal konfirmasi
+                ->modalHeading('Approve Program?') // judul modal
+                ->modalSubheading('Yakin ingin approve program ini?')
+                ->action(function ($record) {
+                    try {
+                        $record->update([
+                            'status_changed_by' => 'Kepala Unit',
+                            'status_phase' => 'Approved',
+                        ]); // ubah ke 3
+                    } catch (\Throwable $th) {
+                        dd($th->getMessage());
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Program berhasil diapprove')
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('approveProgramPLH')
+                ->label('Approve Program')
+                ->color('info')
+                ->visible(fn ($record) => $level == 'plh')  // muncul hanya jika status_approval = 0
+                ->requiresConfirmation() // tampilkan modal konfirmasi
+                ->modalHeading('Approve Program?') // judul modal
+                ->modalSubheading('Yakin ingin approve program ini?')
+                ->action(function ($record) {
+                    try {
+                        $record->update([
+                            'status_changed_by' => 'PLH',
+                            'status_approval' => 1,
+                            'status_phase' => 'Approved',
+                        ]); // ubah ke 3
+                    } catch (\Throwable $th) {
+                        dd($th->getMessage());
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Program berhasil diapprove')
+                        ->success()
+                        ->send();
+                }),
+
             Action::make('rejectProgram')
                 ->label('Reject Program')
                 ->color('danger')
-                ->visible(fn ($record) => $record->status_approval == 3)
+                ->visible(fn ($record) => $record->status_approval == 3 && $level == 'kepala_unit' || $record->status_approval == 3 && $level == 'plh')
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Reject Program?') // judul modal
                 ->modalButton('Reject')
