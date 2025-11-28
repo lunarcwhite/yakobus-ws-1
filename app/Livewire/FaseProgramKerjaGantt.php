@@ -45,7 +45,7 @@ class FaseProgramKerjaGantt extends ApexChartWidget
             ->get() // Execute the query
             ->map(function ($item) {
                 $activityList = $item->aktifitasKunci->pluck('aktivitas_kunci')->join(', ');
-                $programName = $item->programKerja->nama_program_kerja ?? 'No Name';
+                $programName = '';
 
                 return [
                     'x' => $programName.'^'.$item->id,

@@ -39,7 +39,7 @@ class ViewProgramKerja extends ViewRecord
                 ->action(function ($record) {
                     $record->update([
                         'status_approval' => 3,
-                        'status_changed_by' => auth()->user()->level,
+                        'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
                         'status_phase' => 'Diajukan',
                     ]); // ubah ke 3
 
@@ -109,27 +109,27 @@ class ViewProgramKerja extends ViewRecord
                 ->modalHeading('Reject Program?') // judul modal
                 ->modalButton('Reject')
                 ->schema([
-                                Repeater::make('revisi')
-                                    ->hiddenLabel()
-                                    ->reorderable(false)
-                                    ->createItemButtonLabel('Tambah Catatan')
-                                    ->schema([
-                                        Select::make('bagian_yang_perlu_direvisi')
-                                            ->options([
-                                                'Informasi program kerja' => 'Informasi program kerja',
-                                                'Outcome' => 'Outcome',
-                                                'Tanggal pelaksanaan' => 'Tanggal pelaksanaan',
-                                                'Sasaran peserta' => 'Sasaran peserta',
-                                                'Fase program kerja' => 'Fase program kerja',
-                                                'Raci' => 'Raci',
-                                            ])
-                                            ->live()
-                                            ->native(false),
-                                        TextArea::make('keterangan_revisi'),
-                                    ])
-                                    ->itemNumbers()
-                                    ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
-                            ])
+                    Repeater::make('revisi')
+                        ->hiddenLabel()
+                        ->reorderable(false)
+                        ->createItemButtonLabel('Tambah Catatan')
+                        ->schema([
+                            Select::make('bagian_yang_perlu_direvisi')
+                                ->options([
+                                    'Informasi program kerja' => 'Informasi program kerja',
+                                    'Outcome' => 'Outcome',
+                                    'Tanggal pelaksanaan' => 'Tanggal pelaksanaan',
+                                    'Sasaran peserta' => 'Sasaran peserta',
+                                    'Fase program kerja' => 'Fase program kerja',
+                                    'Raci' => 'Raci',
+                                ])
+                                ->live()
+                                ->native(false),
+                            TextArea::make('keterangan_revisi'),
+                        ])
+                        ->itemNumbers()
+                        ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {
                         $revisi['id_program_kerja'] = $idProgramKerja;
@@ -217,6 +217,7 @@ class ViewProgramKerja extends ViewRecord
             // ->icon('heroicon-o-check'),
             Action::make('Lihat Linimasa')
                 ->icon('heroicon-m-calendar-days')
+                ->visible(fn ($record) => $record->status_approval == 1 && $record->status_changed_by == 'PLH')
                 ->url(fn ($record): string => FaseProgramKerjaResource::getUrl('index').'?filters[programKerja][value]='.$record->id),
             // EditAction::make()
             //     ->disabled($alreadyApproved),
@@ -243,12 +244,12 @@ class ViewProgramKerja extends ViewRecord
             //     ->modalDescription('Anda Yakin Ingin Melanjutkan?')
             //     ->icon('heroicon-o-check'),
             EditAction::make()
-                ->disabled(fn ($record) =>
-                           // 1. Disable if approval is 0 or 3
-                           in_array($record->status_approval, [0, 3])
+                ->hidden(fn ($record) =>
+                           // 1. Disable if approval is 3
+                           in_array($record->status_approval, [3])
 
-                           // 2. OR Disable if approval is 2 AND changed_by is NOT 'PLH'
-                           || ($record->status_approval == 1 && $record->status_changed_by !== 'PLH')
+                           // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
+                           || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                 ),
 
         ];

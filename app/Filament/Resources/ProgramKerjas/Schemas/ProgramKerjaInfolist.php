@@ -41,6 +41,8 @@ class ProgramKerjaInfolist
                                 3 => 'Diajukan',
                                 default => '-',
                             }),
+                        TextEntry::make('status_changed_by')
+                            ->label('Diubah Oleh'),
                     ])->columns(3),
                     TextEntry::make('latar_belakang_konteks')
                         ->label('Latar Belakang Konteks')
