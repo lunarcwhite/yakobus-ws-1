@@ -8,7 +8,10 @@ class KepalaUnit extends Model
 {
     protected $table = 'kepala_unit';
 
-    protected $fillable = ['id_organization', 'id_employee'];
+    protected $fillable = [
+            'id_organization',
+            'id_employee',
+        ];
 
     public function organization()
     {
@@ -19,4 +22,5 @@ class KepalaUnit extends Model
     {
         return $this->belongsTo(Employee::class, 'id_employee');
     }
+
 }

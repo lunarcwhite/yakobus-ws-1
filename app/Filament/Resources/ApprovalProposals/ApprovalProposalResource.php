@@ -24,6 +24,8 @@ class ApprovalProposalResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval';
+    
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {
