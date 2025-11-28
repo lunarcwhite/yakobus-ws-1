@@ -52,4 +52,19 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
+
+    public function kepalaUnit()
+    {
+        return $this->hasOne(KepalaUnit::class, 'id_user', 'id');
+    }
+
+    /**
+     * Get all of the revisiProgramKerja for the User
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function revisiProgramKerja()
+    {
+        return $this->hasMany(RevisiProgramKerja::class, 'id_user', 'id');
+    }
 }
