@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Filament\Resources\FaseProgramKerjas\FaseProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ApprovalProposal;
 use Filament\Actions\Action;
@@ -56,6 +57,9 @@ class ViewProgramKerja extends ViewRecord
                 ->modalHeading('Submit Proposal Program Kerja')
                 ->modalDescription('Anda Yakin Ingin Melanjutkan?')
                 ->icon('heroicon-o-check'),
+            Action::make('Lihat Linimasa')
+                ->icon('heroicon-m-calendar-days')
+                ->url(fn ($record): string => FaseProgramKerjaResource::getUrl('index').'?filters[programKerja][value]='.$record->id),
             EditAction::make()
                 ->disabled($alreadyApproved),
         ];
