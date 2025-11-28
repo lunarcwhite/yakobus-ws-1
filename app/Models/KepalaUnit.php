@@ -11,7 +11,6 @@ class KepalaUnit extends Model
     protected $fillable = [
             'id_organization',
             'id_employee',
-            'user'
         ];
 
     public function organization()
@@ -24,8 +23,4 @@ class KepalaUnit extends Model
         return $this->belongsTo(Employee::class, 'id_employee');
     }
 
-    public function user()
-    {
-        return $this->belongsTo(User::class, 'id_user');
-    }
 }

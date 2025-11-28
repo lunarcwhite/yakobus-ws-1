@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('kepala_unit', function (Blueprint $table) {
-            $table->foreign('id_user')->references('id')->on('users')->onDelete('restrict')->onUpdate('cascade');
+        Schema::table('users', function (Blueprint $table) {
+            $table->enum('level', ['kepala_unit', 'unit', 'plh','keuangan', 'yayasan', 'super_admin'])->nullable();
         });
     }
 
@@ -21,8 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('kepala_unit', function (Blueprint $table) {
-            $table->dropForeign(['id_user']);
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn('level');
         });
     }
 };

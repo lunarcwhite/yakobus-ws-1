@@ -20,6 +20,7 @@ class UsersImport implements ToCollection, WithHeadingRow
             $email = $row['email'] ?? null;
             $password = $row['password'] ?? null;
             $organizationName = $row['id_organization'] ?? null;
+            $level = $row['level'] ?? null;
 
             // Skip invalid rows early
             if (! $name || ! $email || ! $password || ! $organizationName) {
@@ -42,6 +43,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                     'name' => $name,
                     'password' => Hash::make($password),
                     'id_organization' => $organization->id,
+                    'level' => $level
                 ]
             );
 

@@ -4,7 +4,6 @@ namespace App\Imports;
 
 use App\Models\Organization;
 use App\Models\User;
-use App\Models\KepalaUnit;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -25,6 +24,7 @@ class AkunKepalaUnitImport implements ToCollection, WithHeadingRow
             $email = $row['email'] ?? null;
             $password = $row['password'] ?? null;
             $organizationName = $row['id_organization'] ?? null;
+            $level = $row['level'] ?? null;
 
             // Skip invalid rows early
             if (! $name || ! $email || ! $password || ! $organizationName) {
@@ -47,11 +47,9 @@ class AkunKepalaUnitImport implements ToCollection, WithHeadingRow
                     'name' => $name,
                     'password' => Hash::make($password),
                     'id_organization' => $organization->id,
+                    'level' => $level
                 ]
             );
-
-            KepalaUnit::where('id_organization', $organization->id)->update(['id_user' => $user->id]);
-
             // Ensure role exists
             $role = Role::firstOrCreate([
                 'name' => $organization->nama_organization,
