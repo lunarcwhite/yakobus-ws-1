@@ -29,6 +29,11 @@ class ApprovalProgramKerjaResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return self::checkIfKepalaUnit();
+    }
+
     protected static ?string $pluralLabel = 'Approval Program Kerja';
 
     public static function form(Schema $schema): Schema
@@ -61,5 +66,19 @@ class ApprovalProgramKerjaResource extends Resource
             'view' => ViewApprovalProgramKerja::route('/{record}'),
             'edit' => EditApprovalProgramKerja::route('/{record}/edit'),
         ];
+    }
+
+    public static function checkIfKepalaUnit()
+    {
+        $user = auth()->user();
+
+        if ($user->level == 'unit') {
+            return false;
+        }
+        if ($user->level == 'kepala_unit') {
+            return true;
+        }
+
+        return true;
     }
 }

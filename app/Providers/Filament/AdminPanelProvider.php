@@ -20,6 +20,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Leandrocfe\FilamentApexCharts\FilamentApexChartsPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -85,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
                     ->pluralModelLabel('Hak Akses')
                     ->navigationLabel('Hak Akses')
                     ->navigationSort(999),
+                FilamentApexChartsPlugin::make(),
             ]);
     }
 }

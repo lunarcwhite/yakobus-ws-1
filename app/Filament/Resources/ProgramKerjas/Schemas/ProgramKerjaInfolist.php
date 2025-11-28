@@ -28,10 +28,22 @@ class ProgramKerjaInfolist
                         TextEntry::make('nama_program_kerja')->label('Nama Program Kerja'),
                         TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria Sasaran Peserta'),
                     ])->columns(3),
+                    Group::make()->schema([
 
-                    TextEntry::make('latar_belakang_kebutuhan_isu')
-                        ->label('Latar Belakang Kebutuhan / Isu')
-                        ->columnSpanFull(),
+                        TextEntry::make('latar_belakang_kebutuhan_isu')
+                            ->label('Latar Belakang Kebutuhan / Isu'),
+                        TextEntry::make('status_approval')
+                            ->label('Status Program')
+                            ->formatStateUsing(fn ($state) => match ($state) {
+                                0 => 'Pending',
+                                1 => 'Approved',
+                                2 => 'Butuh Revisi',
+                                3 => 'Diajukan',
+                                default => '-',
+                            }),
+                        TextEntry::make('status_changed_by')
+                            ->label('Diubah Oleh'),
+                    ])->columns(3),
                     TextEntry::make('latar_belakang_konteks')
                         ->label('Latar Belakang Konteks')
                         ->columnSpanFull(),
@@ -154,18 +166,28 @@ class ProgramKerjaInfolist
                         ->placeholder('Belum ada data'),
                 ])->columnSpanFull(),
 
+                Section::make('Revisi')->schema([
+                    RepeatableEntry::make('revisiProgramKerja')
+                        ->grid(2)
+                        ->hiddenLabel()
+                        ->schema([
+                            Group::make()->schema([
+
+                                TextEntry::make('bagian_yang_perlu_direvisi')->label('Bagian Yang Perlu Direvisi'),
+                                TextEntry::make('user.name')
+                                    ->label('Revisian dari')
+                                    ->placeholder('-'),
+                            ])->columns(2),
+                            TextEntry::make('keterangan_revisi')->label('Keterangan')->placeholder('-'),
+                        ])
+                        ->placeholder('Belum ada data'),
+                ])->columnSpanFull(),
+
                 Section::make('Status & Waktu')->schema([
-                    TextEntry::make('status_approval')
-                        ->label('Status Approval')
-                        ->formatStateUsing(fn ($state) => match ($state) {
-                            0 => 'Under Review',
-                            1 => 'Approved',
-                            2 => 'Butuh Revisi',
-                            default => '-',
-                        }),
+
                     TextEntry::make('created_at')->label('Dibuat Pada')->dateTime(),
                     TextEntry::make('updated_at')->label('Diperbarui Pada')->dateTime(),
-                ])->columns(3),
+                ])->columns(2)->columnSpanFull(),
             ]);
     }
 }
