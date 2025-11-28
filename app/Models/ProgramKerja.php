@@ -21,6 +21,8 @@ class ProgramKerja extends Model
         'kriteria_sasaran_peserta',
         'keterangan',
         'status_approval',
+        'status_changed_by',
+        'status_phase'
     ];
 
     // Relationships

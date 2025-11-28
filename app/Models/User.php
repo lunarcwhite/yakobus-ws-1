@@ -23,6 +23,7 @@ class User extends Authenticatable
         'id_organization',
         'email',
         'password',
+        'level',
     ];
 
     /**
@@ -51,5 +52,15 @@ class User extends Authenticatable
     public function organization()
     {
         return $this->belongsTo(Organization::class, 'id_organization', 'id');
+    }
+
+    /**
+     * Get all of the revisiProgramKerja for the User
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function revisiProgramKerja()
+    {
+        return $this->hasMany(RevisiProgramKerja::class, 'id_user');
     }
 }
