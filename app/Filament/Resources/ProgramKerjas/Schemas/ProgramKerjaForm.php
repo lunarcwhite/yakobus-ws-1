@@ -209,6 +209,7 @@ class ProgramKerjaForm
                                 ->createItemButtonLabel('Tambah Sasaran Peserta')
                                 ->label('Sasaran Peserta')
                                 ->relationship('sasaranPeserta')
+                                ->columns(3)
                                 ->schema([
                                     TextInput::make('jumlah_peserta')
                                         ->label('Jumlah')
@@ -256,6 +257,7 @@ class ProgramKerjaForm
                                             ->label('Fase')
                                             ->live(),
                                         TextInput::make('keterangan')->placeholder('opsional')->nullable(),
+                                        
                                         Repeater::make('aktifitasKunci')
                                             ->relationship()
                                             ->columns(3)

@@ -33,7 +33,8 @@ class DaftarKebutuhanInfolist
                             TextEntry::make('kelompok'),
                         ])
                     ->columns(4)
-                ])->columnSpanFull(),
+                ])->columnSpanFull()
+                ->collapsible(),
                 // TextEntry::make('created_at')
                 //     ->dateTime()
                 //     ->placeholder('-'),

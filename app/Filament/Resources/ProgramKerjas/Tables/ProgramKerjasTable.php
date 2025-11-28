@@ -42,6 +42,8 @@ class ProgramKerjasTable
                         3 => 'Diajukan',
                         default => '-',
                     }),
+                TextColumn::make('status_phase')
+                    ->label('Status Approval'),
                 TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
