@@ -49,15 +49,16 @@ class ViewProgramKerja extends ViewRecord
                         ->send();
                 }),
             Action::make('approveProgramKU')
-                ->label('Approve Program')
+                ->label('Approve Program KU')
                 ->color('info')
-                ->visible(fn ($record) => $level == 'kepala_unit' && $record->status_phase != 'Diajukan')  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Approve Program?') // judul modal
                 ->modalSubheading('Yakin ingin approve program ini?')
                 ->action(function ($record) {
                     try {
                         $record->update([
+                            'status_approval' => 1,
                             'status_changed_by' => 'Kepala Unit',
                             'status_phase' => 'Approved',
                         ]); // ubah ke 3
@@ -74,9 +75,9 @@ class ViewProgramKerja extends ViewRecord
                 }),
 
             Action::make('approveProgramPLH')
-                ->label('Approve Program')
+                ->label('Approve Program PLH')
                 ->color('info')
-                ->visible(fn ($record) => $level == 'plh')  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Approve Program?') // judul modal
                 ->modalSubheading('Yakin ingin approve program ini?')
@@ -84,8 +85,6 @@ class ViewProgramKerja extends ViewRecord
                     try {
                         $record->update([
                             'status_changed_by' => 'PLH',
-                            'status_approval' => 1,
-                            'status_phase' => 'Approved',
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
                         dd($th->getMessage());
@@ -99,10 +98,62 @@ class ViewProgramKerja extends ViewRecord
                         ->send();
                 }),
 
-            Action::make('rejectProgram')
-                ->label('Reject Program')
+            Action::make('rejectProgramKU')
+                ->label(fn ($record) => ($record->status_phase == 'Diajukan' && $record->status_approval == 2)
+            ? 'Tambah Revisi'
+            : 'Reject Program KU'
+                )
                 ->color('danger')
-                ->visible(fn ($record) => $record->status_approval == 3 && $level == 'kepala_unit' || $record->status_approval == 3 && $level == 'plh')
+                ->visible(fn ($record) => $level == 'kepala_unit' && $record->status_phase == 'Diajukan')
+                ->requiresConfirmation() // tampilkan modal konfirmasi
+                ->modalHeading('Reject Program?') // judul modal
+                ->modalButton('Reject')
+                ->schema([
+                                Repeater::make('revisi')
+                                    ->hiddenLabel()
+                                    ->reorderable(false)
+                                    ->createItemButtonLabel('Tambah Catatan')
+                                    ->schema([
+                                        Select::make('bagian_yang_perlu_direvisi')
+                                            ->options([
+                                                'Informasi program kerja' => 'Informasi program kerja',
+                                                'Outcome' => 'Outcome',
+                                                'Tanggal pelaksanaan' => 'Tanggal pelaksanaan',
+                                                'Sasaran peserta' => 'Sasaran peserta',
+                                                'Fase program kerja' => 'Fase program kerja',
+                                                'Raci' => 'Raci',
+                                            ])
+                                            ->live()
+                                            ->native(false),
+                                        TextArea::make('keterangan_revisi'),
+                                    ])
+                                    ->itemNumbers()
+                                    ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                            ])
+                ->action(function (array $data) use ($idProgramKerja) {
+                    foreach ($data['revisi'] as $revisi) {
+                        $revisi['id_program_kerja'] = $idProgramKerja;
+                        $revisi['id_user'] = auth()->user()->id;
+                        try {
+                            RevisiProgramKerja::create($revisi);
+                            ProgramKerja::where('id', $idProgramKerja)->update([
+                                'status_approval' => 2,
+                                'status_changed_by' => 'Kepala Unit',
+                            ]);
+                        } catch (\Throwable $th) {
+                            dd($th->getMessage());
+
+                            return;
+                        }
+                    }
+
+                    Notification::make()->title('Program berhasil di Reject dan masuk ke tahap Revisi')->success()->send();
+                }),
+
+            Action::make('rejectProgramPLH')
+                ->label('Reject Program PLH')
+                ->color('danger')
+                ->visible(fn ($record) => $level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit')
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Reject Program?') // judul modal
                 ->modalButton('Reject')
@@ -123,7 +174,7 @@ class ViewProgramKerja extends ViewRecord
                                 ])
                                 ->live()
                                 ->native(false),
-                            TextArea::make('catatan'),
+                            TextArea::make('keterangan_revisi'),
                         ])
                         ->itemNumbers()
                         ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
@@ -136,8 +187,7 @@ class ViewProgramKerja extends ViewRecord
                             RevisiProgramKerja::create($revisi);
                             ProgramKerja::where('id', $idProgramKerja)->update([
                                 'status_approval' => 2,
-                                'status_changed_by' => auth()->user()->name,
-                                'status_phase' => auth()->user()->name,
+                                'status_changed_by' => 'PLH',
                             ]);
                         } catch (\Throwable $th) {
                             dd($th->getMessage());
@@ -192,8 +242,15 @@ class ViewProgramKerja extends ViewRecord
             //     ->modalHeading('Submit Proposal Program Kerja')
             //     ->modalDescription('Anda Yakin Ingin Melanjutkan?')
             //     ->icon('heroicon-o-check'),
-            EditAction::make(),
-            // ->disabled($alreadyApproved),
+            EditAction::make()
+                ->disabled(fn ($record) =>
+                           // 1. Disable if approval is 0 or 3
+                           in_array($record->status_approval, [0, 3])
+
+                           // 2. OR Disable if approval is 2 AND changed_by is NOT 'PLH'
+                           || ($record->status_approval == 1 && $record->status_changed_by !== 'PLH')
+                ),
+
         ];
     }
 }
