@@ -2,19 +2,21 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 
 class ProgramKerjasTable
 {
     public static function configure(Table $table): Table
     {
+        $level = auth()->user()->level;
+
         return $table
             ->modifyQueryUsing(function ($query) {
                 // Only show records belonging to the user's organization
@@ -42,8 +44,8 @@ class ProgramKerjasTable
                         3 => 'Diajukan',
                         default => '-',
                     }),
-                TextColumn::make('status_phase')
-                    ->label('Status Approval'),
+                TextColumn::make('status_changed_by')
+                    ->label('Diubah Oleh'),
                 TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -51,23 +53,30 @@ class ProgramKerjasTable
                 //
             ])
             ->recordActions([
-                ViewAction::make(), 
-                EditAction::make()->visible(fn($record) => ($record->approvalProposal == null ? true : $record->approvalProposal->first()->status_proposal == 0) ? true : false),
+                ViewAction::make(),
+                EditAction::make()
+                    ->hidden(fn ($record) =>
+                            // 1. Disable if approval is 3
+                            in_array($record->status_approval, [3])
+
+                            // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
+                            || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
+                    ),
                 Action::make('ajukanProgram')
                     ->label('Ajukan Program')
-                    ->icon('heroicon-o-paper-airplane')
+                    ->icon('heroicon-o-check-circle')
                     ->color('info')
-                    ->visible(fn ($record) => $record->status_approval == 0 || $record->status_approval == 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn ($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Ajukan Program?') // judul modal
                     ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
                     ->action(function ($record) {
                         $record->update([
                             'status_approval' => 3,
-                            'status_changed_by' =>  auth()->user()->name,
-                            'status_phase' => 'Diajukan'
+                            'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
+                            'status_phase' => 'Diajukan',
                         ]); // ubah ke 3
-                        
+
                         Notification::make()
                             ->title('Program berhasil diajukan')
                             ->success()

@@ -15,7 +15,7 @@ class AktivitasKunci extends Model
         'output_kunci',
         'keterangan',
         'kode_aktivitas_kunci',
-        'target'
+        'target',
     ];
 
     public function faseProgramKerja()
