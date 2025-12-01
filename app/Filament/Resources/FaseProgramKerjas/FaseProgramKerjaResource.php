@@ -50,8 +50,8 @@ class FaseProgramKerjaResource extends Resource
     {
         return [
             'index' => ListFaseProgramKerjas::route('/'),
-            // 'create' => CreateFaseProgramKerja::route('/create'),
-            // 'edit' => EditFaseProgramKerja::route('/{record}/edit'),
+            'create' => CreateFaseProgramKerja::route('/create'),
+            'edit' => EditFaseProgramKerja::route('/{record}/edit'),
         ];
     }
 }

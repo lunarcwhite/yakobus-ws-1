@@ -11,11 +11,13 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Illuminate\Support\Facades\Request;
 
 class DaftarKebutuhanForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $recordId = Request::query('record');
         return $schema
             ->components([
                 Section::make('Program kerja')->schema([
@@ -24,6 +26,9 @@ class DaftarKebutuhanForm
                         ->searchable()
                         ->relationship('programKerja', 'nama_program_kerja')
                         ->preload()
+                        ->default($recordId)
+                        ->disabled($recordId !== null)
+                        ->dehydrated(true)
                         ->required()
                         ->native(false),
                 ])->columnSpanFull(),
