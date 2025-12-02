@@ -9,22 +9,7 @@ class ProgramKerja extends Model
 {
     protected $table = 'program_kerja';
 
-    protected $fillable = [
-        'id_tahun_pelajaran',
-        'id_bidang',
-        'id_organization',
-        'kode_program_kerja',
-        'nama_program_kerja',
-        'latar_belakang_kebutuhan_isu',
-        'latar_belakang_konteks',
-        'tanggal_mulai_rentang_program',
-        'tanggal_selesai_rentang_program',
-        'kriteria_sasaran_peserta',
-        'keterangan',
-        'status_approval',
-        'status_changed_by',
-        'status_phase'
-    ];
+    protected $fillable = ['id_tahun_pelajaran', 'id_bidang', 'id_organization', 'kode_program_kerja', 'nama_program_kerja', 'latar_belakang_kebutuhan_isu', 'latar_belakang_konteks', 'tanggal_mulai_rentang_program', 'tanggal_selesai_rentang_program', 'kriteria_sasaran_peserta', 'keterangan', 'status_approval', 'status_changed_by', 'status_phase'];
 
     // Relationships
     public function tahunPelajaran()
@@ -171,5 +156,17 @@ class ProgramKerja extends Model
     public function daftarKebutuhan(): HasMany
     {
         return $this->hasMany(DaftarKebutuhan::class, 'id_program_kerja', 'id');
+    }
+
+    public function outputOutcome()
+    {
+        return $this->hasManyThrough(
+            OutputOutcome::class,
+            Outcome::class,
+            'id_program_kerja', // Foreign key di Outcome
+            'id_outcome', // Foreign key di OutputOutcome
+            'id', // Local key di ProgramKerja
+            'id', // Local key di Outcome
+        );
     }
 }

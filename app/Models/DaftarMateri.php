@@ -11,6 +11,7 @@ class DaftarMateri extends Model
         'id_program_kerja',
         'materi',
         'tujuan',
+        'id_output_outcome',
         'keterangan',
     ];
 
@@ -22,5 +23,15 @@ class DaftarMateri extends Model
     public function programKerja(): BelongsTo
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get the outputOutcome that owns the DaftarMateri
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function outputOutcome(): BelongsTo
+    {
+        return $this->belongsTo(OutputOutcome::class, 'id_output_outcome', 'id');
     }
 }

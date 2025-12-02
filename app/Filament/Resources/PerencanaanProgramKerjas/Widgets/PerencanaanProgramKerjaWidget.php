@@ -14,11 +14,11 @@ use App\Models\DaftarKebutuhan;
 class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
 {
     public ?Model $record = null;
-    
+
     // Tentukan jumlah kolom untuk tampilan yang rapi (misalnya 4)
-    // SOLUSI: Deklarasikan property dengan type hint 'array|int|null' 
+    // SOLUSI: Deklarasikan property dengan type hint 'array|int|null'
     // agar sesuai dengan Base Class.
-    protected array | int | null $columns = 4;
+    protected array|int|null $columns = 4;
 
     /**
      * Helper untuk menentukan status, ikon, dan URL
@@ -28,29 +28,41 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
      * @param int $programKerjaId ID Program Kerja saat ini
      * @return array{'data': string, 'icon': string, 'url': string, 'color': string}
      */
-    private function getStatusUrlAndIcon(string $resourceName, int $count, int $programKerjaId): array
+    /**
+     * Helper menentukan status, icon, dan URL
+     *
+     * @param string $resourceName
+     * @param int $count
+     * @param int $programKerjaId
+     * @param string $modelClass
+     */
+    private function getStatusUrlAndIcon(string $resourceName, int $count, int $programKerjaId, string $modelClass): array
     {
-        // Status berdasarkan apakah ada record terkait (count > 0)
         $isDataFound = $count > 0;
-        
+
+        // Status
         $data = $isDataFound ? 'Terdata' : 'Belum terdata';
         $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
-        $statColor = $isDataFound ? 'success' : 'danger'; // Gunakan 'danger' (merah) untuk Belum Terdata
+        $statColor = $isDataFound ? 'success' : 'danger';
 
-        // Logika URL:
+        // Jika ada data → ambil salah satu ID record terkait
         if ($isDataFound) {
-            // Jika Terdata: Arahkan ke halaman Index (List) Resource terkait, dan filter berdasarkan ID Program Kerja
-            // Kita gunakan Index karena ada multiple records (hasMany)
-            // Note: Anda mungkin perlu menambahkan filter default di Resource List Page yang menanggapi query string.
-            $url = route("filament.admin.resources.{$resourceName}.index", [
-                'tableFilters' => [
-                    // Asumsi field filter di resource list adalah 'id_program_kerja'
-                    'program_kerja' => ['id_program_kerja' => $programKerjaId] 
-                ]
-            ]);
+            // Ambil record pertama yang terkait ke program_kerja
+            $record = $modelClass::where('id_program_kerja', $programKerjaId)->first();
 
+            // Pastikan tidak null
+            if ($record) {
+                $url = route("filament.admin.resources.{$resourceName}.view", [
+                    'record' => $record->id,
+                ]);
+            } else {
+                // fallback aman → create
+                $url = route("filament.admin.resources.{$resourceName}.create", [
+                    'record' => $programKerjaId,
+                ]);
+            }
         } else {
-            // Jika Belum Terdata: Arahkan ke halaman Create dengan ID Program Kerja
+            // Tidak ada data → create sambil membawa id program kerja
             $url = route("filament.admin.resources.{$resourceName}.create", [
                 'record' => $programKerjaId,
             ]);
@@ -66,58 +78,36 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        /** @var \App\Models\PerencanaanProgramKerja $currentRecord */
+        /** @var PerencanaanProgramKerja $currentRecord */
         $currentRecord = $this->record;
-        
+
         // --- 1. MENGAMBIL COUNT DENGAN ELOQUENT RELATIONSHIP ---
-        // Asumsi relasi 'panitiaProgramKerja', 'daftarMateri', dan 'daftarKebutuhan' sudah didefinisikan 
+        // Asumsi relasi 'panitiaProgramKerja', 'daftarMateri', dan 'daftarKebutuhan' sudah didefinisikan
         // di model ProgramKerja/PerencanaanProgramKerja.
 
         // Gunakan withCount() pada record yang sedang dilihat (jika Anda memuatnya) atau akses langsung:
-        
+
         // Jika ProgramKerja Model memiliki relasi hasMany:
         $countPanitia = $currentRecord->panitiaProgramKerja()->count();
         $countMateri = $currentRecord->daftarMateri()->count();
         $countKebutuhan = $currentRecord->daftarKebutuhan()->count();
 
-        
         // --- 2. LOGIKA STATUS & URL UNTUK SETIAP STAT ---
-        $statusPanitia = $this->getStatusUrlAndIcon(
-            'panitia-program-kerjas', 
-            $countPanitia, 
-            $currentRecord->id
-        );
-        
-        $statusMateri = $this->getStatusUrlAndIcon(
-            'daftar-materis', 
-            $countMateri, 
-            $currentRecord->id
-        );
-        
-        $statusKebutuhan = $this->getStatusUrlAndIcon(
-            'daftar-kebutuhans', 
-            $countKebutuhan, 
-            $currentRecord->id
-        );
-        
+        $statusPanitia = $this->getStatusUrlAndIcon('panitia-program-kerjas', $countPanitia, $currentRecord->id, PanitiaProgramKerja::class);
+
+        $statusMateri = $this->getStatusUrlAndIcon('daftar-materis', $countMateri, $currentRecord->id, DaftarMateri::class);
+
+        $statusKebutuhan = $this->getStatusUrlAndIcon('daftar-kebutuhans', $countKebutuhan, $currentRecord->id, DaftarKebutuhan::class);
+
         // --- 3. MENGEMBALIKAN ARRAY STATS ---
         return [
-            Stat::make('Daftar Panitia', $statusPanitia['data'])
-                ->icon($statusPanitia['icon'])
-                ->color($statusPanitia['color'])
-                ->url($statusPanitia['url']),
-                
-            // Stat Linimasa - Diabaikan sesuai permintaan
-            
-            Stat::make('Daftar Materi', $statusMateri['data'])
-                ->icon($statusMateri['icon'])
-                ->color($statusMateri['color'])
-                ->url($statusMateri['url']),
+            Stat::make('Daftar Panitia', $statusPanitia['data'])->icon($statusPanitia['icon'])->color($statusPanitia['color'])->url($statusPanitia['url']),
 
-            Stat::make('Daftar Kebutuhan', $statusKebutuhan['data'])
-                ->icon($statusKebutuhan['icon'])
-                ->color($statusKebutuhan['color'])
-                ->url($statusKebutuhan['url']),
+            // Stat Linimasa - Diabaikan sesuai permintaan
+
+            Stat::make('Daftar Materi', $statusMateri['data'])->icon($statusMateri['icon'])->color($statusMateri['color'])->url($statusMateri['url']),
+
+            Stat::make('Daftar Kebutuhan', $statusKebutuhan['data'])->icon($statusKebutuhan['icon'])->color($statusKebutuhan['color'])->url($statusKebutuhan['url']),
         ];
     }
 }
