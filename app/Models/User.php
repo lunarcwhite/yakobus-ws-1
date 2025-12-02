@@ -63,4 +63,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(RevisiProgramKerja::class, 'id_user');
     }
+
+    public function employee()
+    {
+        return $this->hasOne(Employee::class, 'user_id', 'id');
+    }
 }

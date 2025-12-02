@@ -20,12 +20,18 @@ class OrganizationImport implements ToCollection, WithHeadingRow
                     'nama_organization' => $nama,
                 ]);
 
-                Role::firstOrCreate([
-                    'name' => $nama,
-                    'guard_name' => 'web', // or 'api' depending on your setup
-                ]);
             }
 
+        }
+
+        $roles = [
+            ['name' => 'UNIT', 'guard_name' => 'web'],
+            ['name' => 'KEPALA_UNIT', 'guard_name' => 'web'],
+            ['name' => 'PIC', 'guard_name' => 'web'],
+        ];
+
+        foreach ($roles as $role) {
+            Role::firstOrCreate($role);
         }
 
     }

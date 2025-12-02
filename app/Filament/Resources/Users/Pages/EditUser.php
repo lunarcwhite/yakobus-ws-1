@@ -32,20 +32,20 @@ class EditUser extends EditRecord
 
         $record->update($data);
 
-        // Update assigned role based on organization
-        if (! empty($data['id_organization'])) {
-            $organization = Organization::find($data['id_organization']);
+        // // Update assigned role based on organization
+        // if (! empty($data['id_organization'])) {
+        //     $organization = Organization::find($data['id_organization']);
 
-            if ($organization) {
-                $role = Role::firstOrCreate([
-                    'name' => $organization->nama_organization,
-                    'guard_name' => 'web',
-                ]);
+        //     if ($organization) {
+        //         $role = Role::firstOrCreate([
+        //             'name' => $organization->nama_organization,
+        //             'guard_name' => 'web',
+        //         ]);
 
-                // Remove old roles (optional, if you want only one role per user)
-                $record->syncRoles([$role->name]);
-            }
-        }
+        //         // Remove old roles (optional, if you want only one role per user)
+        //         $record->syncRoles([$role->name]);
+        //     }
+        // }
 
         return $record;
     }

@@ -3,28 +3,55 @@
 namespace App\Utils;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 
 class QueryUtils
 {
-    public static function forOrganization(
-        string $model,
-        $user,
-        ?callable $callback = null
-    ): Builder {
+    public static function forOrganization(Builder $query): Builder
+    {
+        $user = auth()->user();
 
-        $query = $model::query()
-            ->when(
-                $user &&
-                optional($user->organization)->nama_organization != 'SUPER_ADMIN' &&
-                optional($user->organization)->nama_organization != 'PLH',
-                fn ($q) => $q->whereHas('programKerja', fn ($qq) => $qq->where('id_organization', $user->id_organization)
-                )
-            );
-
-        if ($callback) {
-            $callback($query);
+        if (! $user) {
+            return $query;
         }
 
-        return $query;
+        $orgName = optional($user->organization)->nama_organization;
+        if ($orgName === 'SUPER_ADMIN' || $orgName === 'PLH') {
+            return $query;
+        }
+
+        if ($user->hasRole('PIC') || empty($user->id_organization)) {
+            return $query->where(function ($q) use ($user) {
+                $model = $q->getModel();
+
+                if (Schema::hasColumn($model->getTable(), 'id_organization')) {
+
+                    $q->whereHas('aktor', function ($qAktor) use ($user) {
+                        $qAktor->whereHas('employee', function ($qEmp) use ($user) {
+                            $qEmp->where('user_id', $user->id);
+                        });
+                    });
+                } else {
+                    $q->whereHas('programKerja', function ($qPk) use ($user) {
+                        $qPk->whereHas('aktor', function ($qAktor) use ($user) {
+                            $qAktor->whereHas('employee', function ($qEmp) use ($user) {
+                                $qEmp->where('user_id', $user->id);
+                            });
+                        });
+                    });
+                }
+            });
+        }
+
+        return $query->where(function ($q) use ($user) {
+            $model = $q->getModel();
+
+            if (Schema::hasColumn($model->getTable(), 'id_organization')) {
+                $q->where('id_organization', $user->id_organization);
+            } else {
+                $q->whereHas('programKerja', fn ($qq) => $qq->where('id_organization', $user->id_organization)
+                );
+            }
+        });
     }
 }
