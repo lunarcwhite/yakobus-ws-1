@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -19,11 +20,7 @@ class ProgramKerjasTable
 
         return $table
             ->modifyQueryUsing(function ($query) {
-                // Only show records belonging to the user's organization
-                $user = auth()->user();
-                if ($user && $user->organization?->nama_organization != 'SUPER_ADMIN' && $user->organization?->nama_organization != 'PLH') {
-                    $query->where('id_organization', $user->id_organization);
-                }
+                QueryUtils::forOrganization($query);
             })
             ->columns([
                 TextColumn::make('kode_program_kerja')->label('Kode Program Kerja')->searchable(),

@@ -12,10 +12,6 @@ use Spatie\Permission\Models\Role;
 
 class AkunKepalaUnitImport implements ToCollection, WithHeadingRow
 {
-    /**
-    * @param Collection $collection
-    */
-    
     public function collection(Collection $collection)
     {
 
@@ -47,20 +43,25 @@ class AkunKepalaUnitImport implements ToCollection, WithHeadingRow
                     'name' => $name,
                     'password' => Hash::make($password),
                     'id_organization' => $organization->id,
-                    'level' => $level
+                    'level' => $level,
                 ]
             );
-            // Ensure role exists
-            $role = Role::firstOrCreate([
-                'name' => $organization->nama_organization,
-                'guard_name' => 'web',
-            ]);
 
-            // Assign the role to user
-            if (! $user->hasRole($role->name)) {
+            if ($user->level == 'kepala_unit') {
+                $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
                 $user->assignRole($role->name);
             }
+
+            // // Ensure role exists
+            // $role = Role::firstOrCreate([
+            //     'name' => $organization->nama_organization,
+            //     'guard_name' => 'web',
+            // ]);
+
+            // // Assign the role to user
+            // if (! $user->hasRole($role->name)) {
+            //     $user->assignRole($role->name);
+            // }
         }
     }
-    
 }

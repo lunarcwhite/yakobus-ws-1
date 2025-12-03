@@ -16,6 +16,11 @@ class UserForm
                 Section::make()->schema([
 
                     Select::make('id_organization')->label('Unit')->searchable()->preload()->relationship('organization', 'nama_organization'),
+                    Select::make('roles')
+                        ->relationship('roles', 'name')
+                        ->multiple()
+                        ->preload()
+                        ->searchable(),
                     TextInput::make('name')
                         ->required(),
                     TextInput::make('email')

@@ -3,11 +3,16 @@
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\Employee;
+use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class EditProgramKerja extends EditRecord
 {
@@ -46,5 +51,65 @@ class EditProgramKerja extends EditRecord
     protected function getRedirectUrl(): string
     {
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+
+        $record->update($data);
+
+        $repeaterItems = $data['aktor'] ?? $this->data['aktor'] ?? [];
+
+        if (! empty($repeaterItems) && is_array($repeaterItems)) {
+
+            foreach ($repeaterItems as $item) {
+
+                if (isset($item['is_locked2']) && $item['is_locked2']) {
+
+                    $employeeId = $item['id_employee'] ?? null;
+
+                    if ($employeeId) {
+                        $this->ensureEmployeeHasUser($employeeId);
+                    }
+                }
+            }
+        }
+
+        return $record;
+    }
+
+    // This is the same logic as Create, strictly creating/linking if missing
+    protected function ensureEmployeeHasUser($employeeId)
+    {
+        $employee = Employee::find($employeeId);
+
+        if ($employee && ! $employee->user_id) {
+
+            $cleanName = Str::lower($employee->nama);
+            $email = str_replace(' ', '_', $cleanName).'@mail.com';
+
+            $existingUser = User::where('email', $email)->first();
+
+            if (! $existingUser) {
+
+                $user = User::create([
+                    'name' => $employee->nama,
+                    'email' => $email,
+                    'password' => Hash::make('12345678'),
+                ]);
+
+                $user->assignRole('PIC');
+
+                $employee->update(['user_id' => $user->id]);
+            } else {
+
+                $employee->update(['user_id' => $existingUser->id]);
+
+                if (! $existingUser->hasRole('PIC')) {
+                    $existingUser->assignRole('PIC');
+                }
+            }
+        }
+
     }
 }

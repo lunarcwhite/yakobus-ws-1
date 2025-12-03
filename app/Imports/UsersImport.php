@@ -30,12 +30,6 @@ class UsersImport implements ToCollection, WithHeadingRow
             // Find organization safely
             $organization = Organization::where('nama_organization', $organizationName)->first();
 
-            if (! $organization) {
-                // optionally create it if missing
-                // $organization = Organization::create(['nama_organization' => $organizationName]);
-                continue; // skip if not found
-            }
-
             // Check or create user safely
             $user = User::updateOrCreate(
                 ['email' => $email],
@@ -43,20 +37,31 @@ class UsersImport implements ToCollection, WithHeadingRow
                     'name' => $name,
                     'password' => Hash::make($password),
                     'id_organization' => $organization->id,
-                    'level' => $level
+                    'level' => $level,
                 ]
             );
 
-            // Ensure role exists
-            $role = Role::firstOrCreate([
-                'name' => $organization->nama_organization,
-                'guard_name' => 'web',
-            ]);
-
-            // Assign the role to user
-            if (! $user->hasRole($role->name)) {
+            if ($user->level == 'unit') {
+                $role = Role::firstOrCreate(['name' => 'UNIT', 'guard_name' => 'web']);
+                $user->assignRole($role->name);
+            } elseif ($user->level == 'kepala_unit') {
+                $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+                $user->assignRole($role->name);
+            } elseif ($user->level == 'pic') {
+                $role = Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
                 $user->assignRole($role->name);
             }
+
+            // // Ensure role exists
+            // $role = Role::firstOrCreate([
+            //     'name' => $organization->nama_organization,
+            //     'guard_name' => 'web',
+            // ]);
+
+            // // Assign the role to user
+            // if (! $user->hasRole($role->name)) {
+            //     $user->assignRole($role->name);
+            // }
         }
     }
 }
