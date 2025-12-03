@@ -362,7 +362,7 @@ class ProgramKerjaForm
                                         $peranId = Peran::where('peran', 'Memastikan seluruh kegiatan berjalan sesuai desain, mengawasi pelaksanaan, serta menyetujui laporan akhir')
                                             ->value('id');
 
-                                        $darciId = Darci::where('darci', 'Accountable (PIC)')->value('id');
+                                        $darciId = Darci::where('darci', 'Accountable')->value('id');
                                         $darci2Id = Darci::where('darci', 'Responsible')->value('id');
 
                                         $employeeId = null;
