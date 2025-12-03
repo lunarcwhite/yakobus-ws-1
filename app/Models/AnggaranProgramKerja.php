@@ -43,10 +43,15 @@ class AnggaranProgramKerja extends Model
     public function satuanFrekuensi()
     {
         return $this->belongsTo(SatuanFrekuensi::class, 'id_satuan_frekuensi');
-    }   
+    }
 
     public function satuanVolume()
     {
         return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
-    }   
+    }
+
+    public function daftarKebutuhan()
+    {
+        return $this->hasMany(DaftarKebutuhan::class, 'id_anggaran_program_kerja', 'id');
+    }
 }
