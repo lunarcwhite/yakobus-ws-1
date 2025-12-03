@@ -20,6 +20,8 @@ class DaftarKebutuhan extends Model
         'kategori',
         'aktivitas',
         'kelompok',
+        'id_item_anggaran',
+        'id_anggaran_program_kerja'
     ];
 
     /**
@@ -62,4 +64,18 @@ class DaftarKebutuhan extends Model
         return $this->belongsTo(SatuanKuantitas::class, 'id_satuan_kuantitas', 'id');
     }
 
+    public function itemAnggaran(): BelongsTo
+    {
+        return $this->belongsTo(ItemAnggaran::class, 'id_item_anggaran', 'id');
+    }
+
+    /**
+     * Get the anggaranProgramKerja that owns the DaftarKebutuhan
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function anggaranProgramKerja(): BelongsTo
+    {
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
+    }
 }
