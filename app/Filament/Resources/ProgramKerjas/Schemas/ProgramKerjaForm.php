@@ -157,14 +157,14 @@ class ProgramKerjaForm
                                                     ->rows(3)
                                                     ->hiddenLabel(),
                                                 Textarea::make('keterangan')
-                                                    ->placeholder('opsional')   
+                                                    ->placeholder('opsional')
                                                     ->hiddenLabel()
                                                     ->rows(3)
                                                     ->nullable(),
-                                            ])
+                                            ]),
                                     ])
                                     ->itemNumbers()
-                                    ->itemLabel(fn (array $state): ?string => $state['outcome'] . ' - Outcome ke ' ?? 'Outome ke - '),
+                                    ->itemLabel(fn (array $state): ?string => $state['outcome'].' - Outcome ke ' ?? 'Outome ke - '),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Tanggal Pelaksanaan Kegiatan')
@@ -185,9 +185,9 @@ class ProgramKerjaForm
                                 ->relationship('tanggalPelaksanaanKegiatan')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
-                                    ->placeholder('opsional')
-                                    ->label('Nama Kegiatan')
-                                    ->live(),
+                                        ->placeholder('opsional')
+                                        ->label('Nama Kegiatan')
+                                        ->live(),
                                     Group::make()->schema([
 
                                         DatePicker::make('tanggal_mulai_kegiatan')
@@ -199,7 +199,7 @@ class ProgramKerjaForm
                                     ])->columns(2),
                                 ])
                                 ->itemNumbers()
-                                ->itemLabel(fn (array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
+                                ->itemLabel(fn (array $state): ?string => $state['tanggal_mulai_kegiatan'].' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
                         ]),
                     Step::make('Sasaran Peserta')
                         ->icon(Heroicon::UserGroup)
@@ -236,9 +236,9 @@ class ProgramKerjaForm
                                         ->preload()
                                         ->searchable()
                                         ->label('Jenjang Peserta'),
-                                    ])
+                                ])
                                 ->itemNumbers()
-                                ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'] . ' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
+                                ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'].' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
                         ]),
                     Step::make('Fase Program Kerja')
                         ->icon(Heroicon::ArrowPath)
@@ -257,8 +257,8 @@ class ProgramKerjaForm
                                             ->label('Fase')
                                             ->live(),
                                         TextInput::make('keterangan')->placeholder('opsional')->nullable(),
-                                        
-                                        Repeater::make('aktifitasKunci')
+
+                                        Repeater::make('aktivitasKunci')
                                             ->relationship()
                                             ->columns(3)
                                             // ->table([
@@ -295,9 +295,9 @@ class ProgramKerjaForm
                                             ->label('Aktivitas Kunci')
                                             ->createItemButtonLabel('Tambah Aktivitas Kunci')
                                             ->itemNumbers()
-                                            ->itemLabel(fn ( $state): ?string => $state['aktivitas_kunci'] . ' - Aktivitas kunci ke ' ?? null),
+                                            ->itemLabel(fn ($state): ?string => $state['aktivitas_kunci'].' - Aktivitas kunci ke ' ?? null),
                                     ])
-                                ->itemNumbers()
+                                    ->itemNumbers(),
                             ])->columnSpanFull(),
                         ]),
 
@@ -318,12 +318,13 @@ class ProgramKerjaForm
                                             $indexData++;
 
                                             $state[$index]['is_locked'] = $indexData == 1;
+                                            $state[$index]['is_locked2'] = $indexData == 2;
 
                                         }
 
                                         $component->state($state);
                                     })
-                                    ->defaultItems(2)
+                                    ->defaultItems(3)
                                     ->deleteAction(
                                         fn (Action $action) => $action
                                             ->action(function (array $arguments, Repeater $component): void {
@@ -356,10 +357,14 @@ class ProgramKerjaForm
                                             $orgName = Organization::where('nama_organization', 'SUPER_ADMIN')->value('nama_organization');
                                         }
 
+                                        $peran2Id = Peran::where('peran', 'PIC Program')
+                                            ->value('id');
+
                                         $peranId = Peran::where('peran', 'Memastikan seluruh kegiatan berjalan sesuai desain, mengawasi pelaksanaan, serta menyetujui laporan akhir')
                                             ->value('id');
 
                                         $darciId = Darci::where('darci', 'Accountable (PIC)')->value('id');
+                                        $darci2Id = Darci::where('darci', 'Responsible')->value('id');
 
                                         $employeeId = null;
 
@@ -379,6 +384,15 @@ class ProgramKerjaForm
                                             ],
                                             [
                                                 'id_employee' => '',
+                                                'id_darci' => $darci2Id,
+                                                'unit_bagian_terkait' => '',
+                                                'id_peran' => $peran2Id,
+                                                'keterangan' => '',
+                                                'is_locked' => false,
+                                                'is_locked2' => true,
+                                            ],
+                                            [
+                                                'id_employee' => '',
                                                 'id_darci' => '',
                                                 'unit_bagian_terkait' => '',
                                                 'id_peran' => '',
@@ -390,6 +404,7 @@ class ProgramKerjaForm
                                     ->schema([
                                         Group::make()->schema([
 
+                                            Hidden::make('is_locked2'),
                                             Hidden::make('is_locked'),
                                             Select::make('id_employee')
 
@@ -403,6 +418,7 @@ class ProgramKerjaForm
                                             Select::make('id_darci')
                                                 ->options(function ($get) {
                                                     $isLocked = $get('is_locked');
+
                                                     return Darci::query()
                                                         ->when(! $isLocked, function ($query) {
                                                             $query->where('id', '!=', Darci::where('darci', 'Accountable (PIC)')->value('id'));
@@ -411,7 +427,7 @@ class ProgramKerjaForm
                                                 })
                                                 ->label('RACI')
                                                 ->searchable()
-                                                ->disabled(fn ($get) => $get('is_locked') == true)
+                                                ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                                 ->dehydrated(true)
                                                 ->preload()
                                                 ->required(),
@@ -449,7 +465,7 @@ class ProgramKerjaForm
                                         Select::make('id_peran')
                                             ->relationship('peran', 'peran')
                                             ->label('Peran')
-                                            ->disabled(fn ($get) => $get('is_locked') == true)
+                                            ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                             ->dehydrated(true)
                                             ->createOptionModalHeading('Tambah Peran')
                                             ->createOptionForm([
@@ -465,7 +481,7 @@ class ProgramKerjaForm
                                             ->dehydrated(true)
                                             ->nullable(),
                                     ])
-                                    ->itemNumbers()
+                                    ->itemNumbers(),
                             ])->columnSpanFull(),
                         ]),
 

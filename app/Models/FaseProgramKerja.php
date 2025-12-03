@@ -11,10 +11,6 @@ class FaseProgramKerja extends Model
     protected $fillable = [
         'id_program_kerja',
         'id_fase_aktifitas',
-        'rencana_mulai',
-        'rencana_selesai',
-        'aktual_selesai',
-        'status',
         'keterangan',
     ];
 
@@ -28,8 +24,23 @@ class FaseProgramKerja extends Model
         return $this->belongsTo(FaseAktifitas::class, 'id_fase_aktifitas');
     }
 
-    public function aktifitasKunci()
+    public function aktivitasKunci()
     {
         return $this->hasMany(AktivitasKunci::class, 'id_fase_program_kerja');
+    }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasManyThrough(
+            LinimasaProgramKerja::class,
+            AktivitasKunci::class,
+            // AktivitasKunci belongsTo FaseProgramKerja
+            'id_fase_program_kerja',
+            // Linimasa belongsTo AktivitasKunci
+            'id_aktivitas_kunci',
+            // ProgramKerja -> FaseProgramKerja
+            'id',
+            'id',
+        );
     }
 }

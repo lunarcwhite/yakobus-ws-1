@@ -1,30 +1,30 @@
 <?php
 
-namespace App\Filament\Resources\FaseProgramKerjas\Pages;
+namespace App\Filament\Resources\LinimasaProgramKerjas\Pages;
 
-use App\Filament\Resources\FaseProgramKerjas\FaseProgramKerjaResource;
+use App\Filament\Resources\LinimasaProgramKerjas\LinimasaProgramKerjaResource;
 use App\Livewire\FaseProgramKerjaGantt;
 use Filament\Actions\CreateAction;
 use Filament\Pages\Concerns\ExposesTableToWidgets;
 use Filament\Resources\Pages\ListRecords;
 
-class ListFaseProgramKerjas extends ListRecords
+class ListLinimasaProgramKerjas extends ListRecords
 {
     use ExposesTableToWidgets;
 
-    protected static string $resource = FaseProgramKerjaResource::class;
+    protected static string $resource = LinimasaProgramKerjaResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
-            // CreateAction::make(),
+            CreateAction::make(),
         ];
     }
 
     protected function getFooterWidgets(): array
     {
         return [
-            FaseProgramKerjaGantt::class,
+            // FaseProgramKerjaGantt::class,
         ];
     }
 }

@@ -17,18 +17,22 @@ class CreateDaftarMateri extends CreateRecord
 
         $idProgram = $data['id_program_kerja'];
 
-        $daftarMateri = $data['daftarMateri'] ?? [];
-        // dd($daftarMateri);
-        foreach ($daftarMateri as $item) {
-            try {
-                $materi = DaftarMateri::create([
-                    'id_program_kerja' => $idProgram,
-                    'materi' => $item['materi'] ?? null,
-                    'tujuan' => $item['tujuan'] ?? null,
-                    'keterangan' => $item['keterangan'] ?? null,
-                ]);
-            } catch (\Throwable $th) {
-                dd($th->getMessage());
+        $outputKunci = $data['outputKunci'] ?? [];
+        // dd($outputKunci);
+        foreach ($outputKunci as $item) {
+            // dd($item);
+            foreach ($item['daftarMateri'] as $value) {
+                try {
+                    $materi = DaftarMateri::create([
+                        'id_output_outcome' => $item['id_output_outcome'] ?? null,
+                        'id_program_kerja' => $idProgram,
+                        'materi' => $value['materi'] ?? null,
+                        'tujuan' => $value['tujuan'] ?? null,
+                        'keterangan' => $value['keterangan'] ?? null,
+                    ]);
+                } catch (\Throwable $th) {
+                    dd($th->getMessage());
+                }
             }
         }
 

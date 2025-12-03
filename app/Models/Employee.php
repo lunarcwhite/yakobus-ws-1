@@ -11,6 +11,7 @@ class Employee extends Model
 
     protected $fillable = [
         'employee_id',
+        'user_id',
         'nama',
         'job_position',
         'job_level',
@@ -23,8 +24,6 @@ class Employee extends Model
 
     /**
      * Get the panitiaProgramKerja that owns the Employee
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function aktorPanitiaProgramKerja(): HasMany
     {
@@ -33,11 +32,22 @@ class Employee extends Model
 
     /**
      * Get all of the daftarSDMBukanPanitia for the Employee
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarSDMBukanPanitia(): HasMany
     {
         return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_employee', 'id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    /**
+     * Get all of the linimasaProgramKerja for the Employee
+     */
+    public function linimasaProgramKerja(): HasMany
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_employee', 'id');
     }
 }

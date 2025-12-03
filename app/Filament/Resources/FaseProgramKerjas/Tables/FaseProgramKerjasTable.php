@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FaseProgramKerjas\Tables;
 
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -15,6 +16,7 @@ class FaseProgramKerjasTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => QueryUtils::forOrganization($query))
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')

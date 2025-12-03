@@ -2,15 +2,18 @@
 
 namespace App\Livewire;
 
-use App\Filament\Resources\FaseProgramKerjas\Pages\ListFaseProgramKerjas;
+// use App\Filament\Resources\LinimasaProgramKerjas\Pages\ViewLinimasaProgramKerja;
 use Carbon\Carbon;
 use Filament\Support\RawJs;
-use Filament\Widgets\Concerns\InteractsWithPageTable;
+// use Filament\Widgets\Concerns\InteractsWithPageTable;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
+// use App\Models\ProgramKerja;
+use Illuminate\Database\Eloquent\Model;
 
 class FaseProgramKerjaGantt extends ApexChartWidget
 {
-    use InteractsWithPageTable;
+    // use InteractsWithPageTable;
+    public ?Model $record = null;
 
     /**
      * Chart Id
@@ -20,7 +23,7 @@ class FaseProgramKerjaGantt extends ApexChartWidget
     /**
      * Widget Title
      */
-    protected static ?string $heading = 'Chart';
+    protected static ?string $heading = 'Linimasa';
 
     /**
      * Chart options (series, labels, types, size, animations...)
@@ -30,71 +33,140 @@ class FaseProgramKerjaGantt extends ApexChartWidget
 
     // protected static ?int $contentHeight = 400; // Set height in pixels
 
-    protected function getTablePage(): string
-    {
-        return ListFaseProgramKerjas::class;
-    }
+    // protected function getTablePage(): string
+    // {
+    //     return ViewLinimasaProgramKerja::class;
+    // }
+
+    // protected function getOptions(): array
+    // {
+    //     // Fetch data
+    //     $data = $this->getPageTableQuery()
+    //         ->with(['programKerja', 'aktifitasKunci']) // Re-add eager loading just in case
+    //         ->whereNotNull('rencana_mulai')
+    //         ->whereNotNull('rencana_selesai')
+    //         ->get() // Execute the query
+    //         ->map(function ($item) {
+    //             $activityList = $item->aktifitasKunci->pluck('aktivitas_kunci')->join(', ');
+    //             $programName = '';
+
+    //             return [
+    //                 'x' => $programName . '^' . $item->id,
+    //                 'y' => [
+    //                     Carbon::parse($item->rencana_mulai)->startOfDay()->timestamp * 1000,
+    //                     Carbon::parse($item->rencana_selesai)->endOfDay()->timestamp * 1000,
+    //                 ],
+    //                 'fillColor' => $item->status ? '#10B981' : '#3B82F6',
+    //                 'customLabel' => $activityList ?: 'Tidak ada kegiatan',
+    //             ];
+    //         });
+
+    //     return [
+    //         'chart' => [
+    //             'type' => 'rangeBar',
+    //             'height' => 400,
+    //         ],
+    //         'plotOptions' => [
+    //             'bar' => [
+    //                 'horizontal' => true,
+    //                 'barHeight' => '60%', // Adjusted for better spacing
+    //                 'borderRadius' => 4,
+    //             ],
+    //         ],
+    //         'series' => [
+    //             [
+    //                 'name' => 'Program',
+    //                 'data' => $data->toArray(),
+    //             ],
+    //         ],
+    //         'xaxis' => [
+    //             'type' => 'datetime',
+    //         ],
+    //         'yaxis' => [
+    //             'show' => true,
+    //             'labels' => [
+    //                 'style' => [
+    //                     'maxWidth' => 200,
+    //                     'fontSize' => '12px',
+    //                 ],
+    //                 // NOTE: We moved the formatter to extraJsOptions to handle the string splitting
+    //             ],
+    //         ],
+    //         'grid' => [
+    //             'xaxis' => ['lines' => ['show' => true]],
+    //         ],
+    //         'legend' => ['show' => false],
+    //     ];
+    // }
+
 
     protected function getOptions(): array
     {
-        // Fetch data
-        $data = $this->getPageTableQuery()
-            ->with(['programKerja', 'aktifitasKunci']) // Re-add eager loading just in case
-            ->whereNotNull('rencana_mulai')
-            ->whereNotNull('rencana_selesai')
-            ->get() // Execute the query
-            ->map(function ($item) {
-                $activityList = $item->aktifitasKunci->pluck('aktivitas_kunci')->join(', ');
-                $programName = '';
+        $programKerja = $this->record
+            ->aktivitasKunci
+            ->faseProgramKerja
+            ->programKerja;
 
-                return [
-                    'x' => $programName.'^'.$item->id,
-                    'y' => [
-                        Carbon::parse($item->rencana_mulai)->startOfDay()->timestamp * 1000,
-                        Carbon::parse($item->rencana_selesai)->endOfDay()->timestamp * 1000,
-                    ],
-                    'fillColor' => $item->status ? '#10B981' : '#3B82F6',
-                    'customLabel' => $activityList ?: 'Tidak ada aktivitas',
-                ];
+        // Semua linimasa
+        $linimasa = $programKerja
+            ->faseProgramKerja()
+            ->with(['aktivitasKunci.linimasaProgramKerja.employee'])
+            ->get()
+            ->flatMap(fn($fase) => $fase->aktivitasKunci)
+            ->flatMap(function ($aktiv) {
+                return $aktiv->linimasaProgramKerja->map(function ($item) use ($aktiv) {
+                    return [
+                        'aktivitas_id'   => $aktiv->id,
+                        'aktivitas_nama' => $aktiv->aktivitas_kunci,
+                        'x'              => $aktiv->aktivitas_kunci . '^' . $item->id,
+                        'y'              => [
+                            Carbon::parse($item->rencana_mulai)->timestamp * 1000,
+                            Carbon::parse($item->rencana_selesai)->timestamp * 1000,
+                        ],
+                        'customLabel'    => $item->kegiatan . ' — ' . ($item->employee->nama ?? ''),
+                    ];
+                });
             });
+
+        // 👉 GROUP BY aktivitas_kunci
+        $grouped = $linimasa->groupBy('aktivitas_id')->map(function ($items) {
+            return [
+                'name' => $items->first()['aktivitas_nama'],
+                'data' => $items->values()->map(function ($i) {
+                    return [
+                        'x' => $i['x'],
+                        'y' => $i['y'],
+                        'customLabel' => $i['customLabel'],
+                    ];
+                })
+            ];
+        })->values();
+
 
         return [
             'chart' => [
                 'type' => 'rangeBar',
-                'height' => 400,
+                'height' => 250,
             ],
             'plotOptions' => [
                 'bar' => [
                     'horizontal' => true,
-                    'barHeight' => '60%', // Adjusted for better spacing
-                    'borderRadius' => 4,
+                    'barHeight' => '40%',
+                    'borderRadius' => 3,
                 ],
             ],
-            'series' => [
-                [
-                    'name' => 'Program',
-                    'data' => $data->toArray(),
-                ],
-            ],
+
+            'series' => $grouped->toArray(), // <— SERIES SUDAH BERGROUP!
             'xaxis' => [
                 'type' => 'datetime',
             ],
-            'yaxis' => [
-                'show' => true,
-                'labels' => [
-                    'style' => [
-                        'maxWidth' => 200,
-                        'fontSize' => '12px',
-                    ],
-                    // NOTE: We moved the formatter to extraJsOptions to handle the string splitting
-                ],
+            'legend' => [
+                'show' => true, // tampilkan legend (nama aktivitas)
+                'position' => 'top',
             ],
-            'grid' => [
-                'xaxis' => ['lines' => ['show' => true]],
-            ],
-            'legend' => ['show' => false],
         ];
     }
+
 
     protected function extraJsOptions(): ?RawJs
     {
@@ -136,7 +208,7 @@ class FaseProgramKerjaGantt extends ApexChartWidget
                     var data = w.globals.initialSeries[seriesIndex].data[dataPointIndex];
                     var start = new Date(data.y[0]).toLocaleDateString('id-ID');
                     var end = new Date(data.y[1]).toLocaleDateString('id-ID');
-                    
+
 
                     var cleanName = data.x;
                     if(cleanName.includes('^')) {
