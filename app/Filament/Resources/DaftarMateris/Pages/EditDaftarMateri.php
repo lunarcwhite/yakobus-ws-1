@@ -16,8 +16,31 @@ class EditDaftarMateri extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $id_program_kerja = $this->record->id_program_kerja;
-        // dd($data);
-        $data['daftarMateri'] = DaftarMateri::where('id_program_kerja', $id_program_kerja)->get();
+
+        // Ambil semua materi milik program kerja ini
+        $daftarMateri = DaftarMateri::where('id_program_kerja', $id_program_kerja)->get();
+
+        // Group berdasarkan id_output_outcome
+        $grouped = $daftarMateri->groupBy('id_output_outcome');
+
+        $data['outputKunci'] = [];
+
+        foreach ($grouped as $idOutputOutcome => $items) {
+            $materiList = [];
+
+            foreach ($items as $value) {
+                $materiList[] = [
+                    'materi' => $value->materi,
+                    'tujuan' => $value->tujuan,
+                    'keterangan' => $value->keterangan,
+                ];
+            }
+
+            $data['outputKunci'][] = [
+                'id_output_outcome' => $idOutputOutcome,
+                'daftarMateri' => $materiList,
+            ];
+        }
 
         return $data;
     }
@@ -25,36 +48,43 @@ class EditDaftarMateri extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         $idProgram = $data['id_program_kerja'];
-        $daftarMateri = $data['daftarMateri'] ?? [];
 
-        // Delete old panitia 
+        // Delete old panitia
         try {
             DaftarMateri::where('id_program_kerja', $idProgram)->delete();
         } catch (\Throwable $th) {
             dd($th->getMessage());
         }
-        // dd($daftarMateri);
-        //create new data panitia
-        foreach ($daftarMateri as $item) {
-            // dd($item['tugasPanitiaProgramKerja']);
-            $item['id_program_kerja'] = $idProgram;
-            try {
-                DaftarMateri::create($item);
-            } catch (\Throwable $th) {
-                dd($th->getMessage());
+
+        try {
+            $outputKunci = $data['outputKunci'] ?? [];
+            // dd($outputKunci);
+            foreach ($outputKunci as $item) {
+                // dd($item);
+                foreach ($item['daftarMateri'] as $value) {
+                    try {
+                        $materi = DaftarMateri::create([
+                            'id_output_outcome' => $item['id_output_outcome'] ?? null,
+                            'id_program_kerja' => $idProgram,
+                            'materi' => $value['materi'] ?? null,
+                            'tujuan' => $value['tujuan'] ?? null,
+                            'keterangan' => $value['keterangan'] ?? null,
+                        ]);
+                    } catch (\Throwable $th) {
+                        dd($th->getMessage());
+                    }
+                }
             }
+        } catch (\Throwable $th) {
+            dd($th->getMessage());
         }
+
         return $record;
     }
 
     protected function getHeaderActions(): array
     {
-        return [
-            ViewAction::make(),
-            DeleteAction::make()->action(
-                fn (DaftarMateri $record) => DaftarMateri::where('id_program_kerja', $record->id_program_kerja)->delete()
-            ),
-        ];
+        return [ViewAction::make(), DeleteAction::make()->action(fn(DaftarMateri $record) => DaftarMateri::where('id_program_kerja', $record->id_program_kerja)->delete())];
     }
 
     protected function getRedirectUrl(): string

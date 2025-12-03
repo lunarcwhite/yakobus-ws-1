@@ -81,6 +81,6 @@ class ProgramKerjasTable
                     }),
             ])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
-            ->defaultSort('created_at', 'desc');
+            ->defaultSort('nama_program_kerja', 'asc');
     }
 }

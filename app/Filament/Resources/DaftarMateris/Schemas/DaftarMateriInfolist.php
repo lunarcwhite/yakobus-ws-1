@@ -19,16 +19,20 @@ class DaftarMateriInfolist
                 ])->columnSpanFull(),
                 Section::make('Informasi Materi')
                     ->schema([
-                        RepeatableEntry::make('daftarMateri')
-                            ->table([
-                                TableColumn::make('Materi'),
-                                TableColumn::make('Tujuan'),
-                                TableColumn::make('Keterangan'),
-                            ])
+                        RepeatableEntry::make('outputOutcome')
                             ->schema([
-                               TextEntry::make('materi')->label('Materi'),
-                               TextEntry::make('tujuan')->label('Tujuan'),
-                               TextEntry::make('keterangan')->label('Keterangan'),
+                               TextEntry::make('id_output_outcome')->label('Output Kunci'),
+                               RepeatableEntry::make('daftarMateri')
+                                    ->table([
+                                        TableColumn::make('Materi'),
+                                        TableColumn::make('Tujuan'),
+                                        TableColumn::make('Keterangan'),
+                                    ])
+                                    ->schema([
+                                    TextEntry::make('materi')->label('Materi'),
+                                    TextEntry::make('tujuan')->label('Tujuan'),
+                                    TextEntry::make('keterangan')->label('Keterangan'),
+                                ]) 
                            ]) 
                         ])
                     ->columnSpanFull()

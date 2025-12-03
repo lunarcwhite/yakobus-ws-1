@@ -7,6 +7,7 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\DaftarMateri;
+use App\Models\OutputOutcome;
 
 class ViewDaftarMateri extends ViewRecord
 {
@@ -18,18 +19,42 @@ class ViewDaftarMateri extends ViewRecord
 
         $idProgram = $record->id_program_kerja;
 
-        // Attach custom query results to the record dynamically
-        $daftarMateri = DaftarMateri::where('id_program_kerja', $idProgram)->get();
+        // Ambil semua data materi milik Program Kerja ini
+        $materi = DaftarMateri::where('id_program_kerja', $idProgram)->get();
 
-        $record->daftarMateri = $daftarMateri;
+        // Group by id_output_outcome
+        $grouped = $materi->groupBy('id_output_outcome');
+
+        // Siapkan struktur baru (matching repeater outputOutcome)
+        $outputOutcome = [];
+
+        foreach ($grouped as $idOutputOutcome => $items) {
+            $materiList = [];
+
+            foreach ($items as $row) {
+                $materiList[] = [
+                    'materi' => $row->materi,
+                    'tujuan' => $row->tujuan,
+                    'keterangan' => $row->keterangan,
+                ];
+            }
+
+            $outputKunci = optional(OutputOutcome::find($idOutputOutcome))->output_kunci ?? '';
+
+            $outputOutcome[] = [
+                'id_output_outcome' => $outputKunci,
+                'daftarMateri' => $materiList,
+            ];
+        }
+
+        // Attach ke record agar bisa dipakai di form
+        $record->outputOutcome = $outputOutcome;
 
         return $record;
     }
-    
+
     protected function getHeaderActions(): array
     {
-        return [
-            EditAction::make(),
-        ];
+        return [EditAction::make()];
     }
 }

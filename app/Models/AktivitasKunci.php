@@ -23,13 +23,8 @@ class AktivitasKunci extends Model
         return $this->belongsTo(FaseProgramKerja::class, 'id_fase_program_kerja');
     }
 
-    // public function programKerja()
-    // {
-    //     return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
-    // }
-
-    // public function faseAktifitas()
-    // {
-    //     return $this->belongsTo(FaseAktifitas::class, 'id_fase_aktifitas');
-    // }
+    public function linimasaProgramKerja()
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_aktivitas_kunci', 'id');
+    }
 }

@@ -42,4 +42,12 @@ class Employee extends Model
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
+    /**
+     * Get all of the linimasaProgramKerja for the Employee
+     */
+    public function linimasaProgramKerja(): HasMany
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_employee', 'id');
+    }
 }
