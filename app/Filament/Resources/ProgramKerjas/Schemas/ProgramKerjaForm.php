@@ -258,7 +258,7 @@ class ProgramKerjaForm
                                             ->live(),
                                         TextInput::make('keterangan')->placeholder('opsional')->nullable(),
 
-                                        Repeater::make('aktifitasKunci')
+                                        Repeater::make('aktivitasKunci')
                                             ->relationship()
                                             ->columns(3)
                                             // ->table([

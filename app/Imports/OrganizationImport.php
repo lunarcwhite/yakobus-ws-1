@@ -26,6 +26,9 @@ class OrganizationImport implements ToCollection, WithHeadingRow
 
         $roles = [
             ['name' => 'UNIT', 'guard_name' => 'web'],
+            ['name' => 'PLH', 'guard_name' => 'web'],
+            ['name' => 'YAYASAN', 'guard_name' => 'web'],
+            ['name' => 'KEUANGAN', 'guard_name' => 'web'],
             ['name' => 'KEPALA_UNIT', 'guard_name' => 'web'],
             ['name' => 'PIC', 'guard_name' => 'web'],
         ];
