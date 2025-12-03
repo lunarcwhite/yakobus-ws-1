@@ -9,6 +9,7 @@ class UpdateAnggaranProgramKerja extends Model
     protected $table = 'update_anggaran_program_kerja';
 
     protected $fillable = [
+        'id_anggaran_program_kerja',
         'id_program_kerja',
         'id_item_anggaran',
         'keterangan',
@@ -43,6 +44,11 @@ class UpdateAnggaranProgramKerja extends Model
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function anggaranProgramKerja()
+    {
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja');
     }
 
     public function itemAnggaran()

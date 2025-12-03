@@ -22,7 +22,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
             ->get()
             ->map(function ($item) {
                 return [
-
+                    'id_anggaran_program_kerja' => $item->id,
                     'id_item_anggaran' => $item->id_item_anggaran,
                     'keterangan' => $item->keterangan,
                     'q1_kuantitas' => $item->q1_kuantitas,
@@ -63,6 +63,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
         foreach ($items as $item) {
             UpdateAnggaranProgramKerja::create([
                 'id_program_kerja' => $idProgram,
+                'id_anggaran_program_kerja' => $item['id_anggaran_program_kerja'] ?? null,
                 'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
                 'keterangan' => $item['keterangan'] ?? null,
                 'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,

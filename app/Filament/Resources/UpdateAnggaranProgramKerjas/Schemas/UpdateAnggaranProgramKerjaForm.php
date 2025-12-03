@@ -4,6 +4,7 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Schemas;
 
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -89,6 +90,7 @@ class UpdateAnggaranProgramKerjaForm
                         ->hiddenLabel()
                         ->createItemButtonLabel('Tambah Anggaran')
                         ->schema([
+                            Hidden::make('id_anggaran_program_kerja'),
                             Select::make('id_item_anggaran')
                                 ->label('Item Anggaran')
                                 ->searchable()
