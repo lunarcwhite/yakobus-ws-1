@@ -5,10 +5,11 @@ namespace App\Filament\Resources\PerencanaanProgramKerjas\Widgets;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Route; // Menggunakan Facade Route
 use App\Models\PanitiaProgramKerja;
 use App\Models\DaftarMateri;
 use App\Models\DaftarKebutuhan;
+use App\Models\FaseProgramKerja;
+use App\Models\ProgramKerja;
 // Abaikan FaseProgramKerja karena diminta untuk diabaikan.
 
 class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
@@ -48,7 +49,11 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
         // Jika ada data → ambil salah satu ID record terkait
         if ($isDataFound) {
             // Ambil record pertama yang terkait ke program_kerja
-            $record = $modelClass::where('id_program_kerja', $programKerjaId)->first();
+            if ($modelClass == FaseProgramKerja::class) {
+                $record = ProgramKerja::find($programKerjaId)?->linimasaProgramKerja()->first();
+            } else {
+                $record = $modelClass::where('id_program_kerja', $programKerjaId)->first();
+            }
 
             // Pastikan tidak null
             if ($record) {
@@ -91,6 +96,7 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
         $countPanitia = $currentRecord->panitiaProgramKerja()->count();
         $countMateri = $currentRecord->daftarMateri()->count();
         $countKebutuhan = $currentRecord->daftarKebutuhan()->count();
+        $countLinimasa = $currentRecord->linimasaProgramKerja()->count();
 
         // --- 2. LOGIKA STATUS & URL UNTUK SETIAP STAT ---
         $statusPanitia = $this->getStatusUrlAndIcon('panitia-program-kerjas', $countPanitia, $currentRecord->id, PanitiaProgramKerja::class);
@@ -99,15 +105,14 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
 
         $statusKebutuhan = $this->getStatusUrlAndIcon('daftar-kebutuhans', $countKebutuhan, $currentRecord->id, DaftarKebutuhan::class);
 
+        $statusLinimasa = $this->getStatusUrlAndIcon('linimasa-program-kerjas', $countLinimasa, $currentRecord->id, FaseProgramKerja::class);
+
         // --- 3. MENGEMBALIKAN ARRAY STATS ---
         return [
             Stat::make('Daftar Panitia', $statusPanitia['data'])->icon($statusPanitia['icon'])->color($statusPanitia['color'])->url($statusPanitia['url']),
-
-            // Stat Linimasa - Diabaikan sesuai permintaan
-
+            Stat::make('Linimasa Program Kerja', $statusLinimasa['data'])->icon($statusLinimasa['icon'])->color($statusLinimasa['color'])->url($statusLinimasa['url']),
             Stat::make('Daftar Materi', $statusMateri['data'])->icon($statusMateri['icon'])->color($statusMateri['color'])->url($statusMateri['url']),
-
-            Stat::make('Daftar Kebutuhan', $statusKebutuhan['data'])->icon($statusKebutuhan['icon'])->color($statusKebutuhan['color'])->url($statusKebutuhan['url']),
+            Stat::make('Daftar Kebutuhan', $statusKebutuhan['data'])->icon($statusKebutuhan['icon'])->color($statusKebutuhan['color'])->url($statusKebutuhan['url'])
         ];
     }
 }

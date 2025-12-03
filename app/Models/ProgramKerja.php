@@ -42,11 +42,6 @@ class ProgramKerja extends Model
         return $this->hasMany(Outcome::class, 'id_program_kerja');
     }
 
-    // public function aktivitasKunci()
-    // {
-    //     return $this->hasMany(AktivitasKunci::class, 'id_program_kerja');
-    // }
-
     public function faseProgramKerja()
     {
         return $this->hasMany(FaseProgramKerja::class, 'id_program_kerja');
@@ -124,7 +119,7 @@ class ProgramKerja extends Model
      */
     public function prokerIsEkskur()
     {
-        return $this->hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id');
+        return $this->hasMany(ProkerIsEkskur::class, 'id_program_kerja', 'id');
     }
 
     public function panitiaProgramKerja()
@@ -167,6 +162,45 @@ class ProgramKerja extends Model
             'id_outcome', // Foreign key di OutputOutcome
             'id', // Local key di ProgramKerja
             'id', // Local key di Outcome
+        );
+    }
+
+    public function aktivitasKunci()
+    {
+        return $this->hasManyThrough(
+            AktivitasKunci::class,
+            FaseProgramKerja::class,
+            'id_program_kerja', // Foreign key di fase program kerja
+            'id_fase_program_kerja', // Foreign key di aktifitas kunci
+            'id', // Local key di ProgramKerja
+            'id', // Local key di fase program kerja
+        );
+    }
+
+    public function aktorPanitiaProgramKerja()
+    {
+        return $this->hasManyThrough(
+            AktorPanitiaProgramKerja::class,
+            PanitiaProgramKerja::class,
+            'id_program_kerja', // Foreign key di fase program kerja
+            'id_panitia_program_kerja', // Foreign key di aktifitas kunci
+            'id', // Local key di ProgramKerja
+            'id', // Local key di fase program kerja
+        );
+    }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasManyThrough(
+            LinimasaProgramKerja::class,
+            AktivitasKunci::class,
+            // AktivitasKunci belongsTo FaseProgramKerja
+            'id_fase_program_kerja',
+            // Linimasa belongsTo AktivitasKunci
+            'id_aktivitas_kunci',
+            // ProgramKerja -> FaseProgramKerja
+            'id',
+            'id',
         );
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AktorPanitiaProgramKerja extends Model
 {
@@ -33,5 +34,15 @@ class AktorPanitiaProgramKerja extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'id_employee', 'id');
+    }
+
+    /**
+     * Get all of the comments for the AktorPanitiaProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function linimasaProgramKerja(): HasMany
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_linimasa_program_kerja', 'id');
     }
 }

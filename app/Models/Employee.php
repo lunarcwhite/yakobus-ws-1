@@ -40,4 +40,14 @@ class Employee extends Model
     {
         return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_employee', 'id');
     }
+
+    /**
+     * Get all of the linimasaProgramKerja for the Employee
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function linimasaProgramKerja(): HasMany
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_employee', 'id');
+    }
 }

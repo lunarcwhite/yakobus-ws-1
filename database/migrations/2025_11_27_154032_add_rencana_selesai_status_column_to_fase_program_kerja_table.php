@@ -25,7 +25,12 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('fase_program_kerja', function (Blueprint $table) {
-            //
+            $table->dropColumn([
+                'rencana_mulai',
+                'rencana_selesai',
+                'aktual_selesai',
+                'status'
+            ]);
         });
     }
 };
