@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanAktivitasUnit;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanKategori;
 use App\Models\User;
@@ -356,9 +357,33 @@ class PenjadwalanApiController extends Controller
         }
 
         $statusToSet = $request->input('status', 'approved'); // Default to 'approved'
+
+        // check if status is not either approved, rejected, or pending
+        if (! in_array($statusToSet, ['approved', 'rejected', 'pending'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid status.',
+            ], 400);
+        }
+
         $approval->update([
             'status' => $statusToSet,
         ]);
+
+        if ($statusToSet == 'approved') {
+            // If approved, ADD to PenjadwalanAktivitasUnit (Syncing)
+            // firstOrCreate prevents duplicates
+            PenjadwalanAktivitasUnit::firstOrCreate([
+                'activity_id' => $id,
+                'unit_id' => $user->id_organization,
+            ]);
+        } else {
+            // If rejected or pending, REMOVE from PenjadwalanAktivitasUnit
+            // This keeps the table clean if they change their mind
+            PenjadwalanAktivitasUnit::where('activity_id', $id)
+                ->where('unit_id', $user->id_organization)
+                ->delete();
+        }
 
         return response()->json([
             'success' => true,
