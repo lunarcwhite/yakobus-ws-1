@@ -18,9 +18,7 @@ class UserForm
                     Select::make('id_organization')->label('Unit')->searchable()->preload()->relationship('organization', 'nama_organization'),
                     Select::make('roles')
                         ->relationship('roles', 'name')
-                        ->multiple()
-                        ->preload()
-                        ->searchable(),
+                        ->multiple(),
                     TextInput::make('name')
                         ->required(),
                     TextInput::make('email')

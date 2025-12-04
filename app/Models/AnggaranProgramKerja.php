@@ -54,4 +54,9 @@ class AnggaranProgramKerja extends Model
     {
         return $this->hasOne(UpdateAnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
     }
+
+    public function daftarKebutuhan()
+    {
+        return $this->hasMany(DaftarKebutuhan::class, 'id_anggaran_program_kerja', 'id');
+    }
 }
