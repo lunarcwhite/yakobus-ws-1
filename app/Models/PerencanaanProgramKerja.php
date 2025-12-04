@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PerencanaanProgramKerja extends Model
+{
+    protected $table = 'program_kerja';
+    // Relationships
+    public function tahunPelajaran()
+    {
+        return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');
+    }
+
+    public function bidang()
+    {
+        return $this->belongsTo(Bidang::class, 'id_bidang');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
+    }
+
+    public function sasaranPeserta()
+    {
+        return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function outcomes()
+    {
+        return $this->hasMany(Outcome::class, 'id_program_kerja');
+    }
+
+    public function faseProgramKerja()
+    {
+        return $this->hasMany(FaseProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function aktor()
+    {
+        return $this->hasMany(Aktor::class, 'id_program_kerja');
+    }
+
+    public function firstAktor()
+    {
+        return $this->hasOne(Aktor::class, 'id_program_kerja');
+    }
+
+    public function revisiProgramKerja()
+    {
+        return $this->hasMany(RevisiProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function anggaranProgramKerja()
+    {
+        return $this->hasMany(AnggaranProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function updateAnggaranProgramKerja()
+    {
+        return $this->hasMany(UpdateAnggaranProgramKerja::class, 'id_program_kerja');
+    }
+
+    /**
+     * Get all of the comments for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function bulanPelaporanLPJ()
+    {
+        return $this->hasMany(BulanPelaporanLPJ::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get all of the realisasiAnggaran for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get all of the realisasiAnggaran for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_program_kerja', 'id');
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
+    }
+
+    public function approvalProposal()
+    {
+        return $this->hasOne(ApprovalProposal::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get one of the prokerIsEkskur for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function prokerIsEkskur()
+    {
+        return $this->hasMany(ProkerIsEkskur::class, 'id_program_kerja', 'id');
+    }
+
+    public function panitiaProgramKerja()
+    {
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get all of the daftarMateri for the ProgramKerja
+     */
+    public function daftarMateri(): HasMany
+    {
+        return $this->hasMany(DaftarMateri::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get all of the daftarSDMBukanPanitia for the ProgramKerja
+     */
+    public function daftarSDMBukanPanitia(): HasMany
+    {
+        return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get all of the daftarKebutuhan for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function daftarKebutuhan(): HasMany
+    {
+        return $this->hasMany(DaftarKebutuhan::class, 'id_program_kerja', 'id');
+    }
+
+    public function outputOutcome()
+    {
+        return $this->hasManyThrough(
+            OutputOutcome::class,
+            Outcome::class,
+            'id_program_kerja', // Foreign key di Outcome
+            'id_outcome', // Foreign key di OutputOutcome
+            'id', // Local key di ProgramKerja
+            'id', // Local key di Outcome
+        );
+    }
+
+    public function aktivitasKunci()
+    {
+        return $this->hasManyThrough(
+            AktivitasKunci::class,
+            FaseProgramKerja::class,
+            'id_program_kerja', // Foreign key di fase program kerja
+            'id_fase_program_kerja', // Foreign key di aktifitas kunci
+            'id', // Local key di ProgramKerja
+            'id', // Local key di fase program kerja
+        );
+    }
+
+    public function aktorPanitiaProgramKerja()
+    {
+        return $this->hasManyThrough(
+            AktorPanitiaProgramKerja::class,
+            PanitiaProgramKerja::class,
+            'id_program_kerja', // Foreign key di fase program kerja
+            'id_panitia_program_kerja', // Foreign key di aktifitas kunci
+            'id', // Local key di ProgramKerja
+            'id', // Local key di fase program kerja
+        );
+    }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasManyThrough(
+            LinimasaProgramKerja::class,
+            AktivitasKunci::class,
+            // AktivitasKunci belongsTo FaseProgramKerja
+            'id_fase_program_kerja',
+            // Linimasa belongsTo AktivitasKunci
+            'id_aktivitas_kunci',
+            // ProgramKerja -> FaseProgramKerja
+            'id',
+            'id',
+        );
+    }
+}

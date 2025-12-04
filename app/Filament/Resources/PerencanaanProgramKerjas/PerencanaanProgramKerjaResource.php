@@ -9,7 +9,7 @@ use App\Filament\Resources\PerencanaanProgramKerjas\Pages\ViewPerencanaanProgram
 use App\Filament\Resources\PerencanaanProgramKerjas\Schemas\PerencanaanProgramKerjaForm;
 use App\Filament\Resources\PerencanaanProgramKerjas\Schemas\PerencanaanProgramKerjaInfolist;
 use App\Filament\Resources\PerencanaanProgramKerjas\Tables\PerencanaanProgramKerjasTable;
-use App\Models\ProgramKerja;
+use App\Models\PerencanaanProgramKerja;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -19,7 +19,7 @@ use App\Filament\Resources\PerencanaanProgramKerjas\Widgets\PerencanaanProgramKe
 
 class PerencanaanProgramKerjaResource extends Resource
 {
-    protected static ?string $model = ProgramKerja::class;
+    protected static ?string $model = PerencanaanProgramKerja::class;
 
     protected static ?string $pluralModelLabel = 'Perencanaan Program Kerja';
 
@@ -45,8 +45,8 @@ class PerencanaanProgramKerjaResource extends Resource
     public static function getRelations(): array
     {
         return [
-                //
-            ];
+            //
+        ];
     }
 
     public static function getPages(): array

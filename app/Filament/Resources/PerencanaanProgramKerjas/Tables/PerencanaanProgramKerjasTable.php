@@ -2,9 +2,7 @@
 
 namespace App\Filament\Resources\PerencanaanProgramKerjas\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
+use App\Utils\QueryUtils;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -14,6 +12,9 @@ class PerencanaanProgramKerjasTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(function ($query) {
+                QueryUtils::forOrganization($query);
+            })
             ->columns([
                 TextColumn::make('kode_program_kerja')->label('Kode Program Kerja')->searchable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Program Kerja')->searchable(),
@@ -31,7 +32,7 @@ class PerencanaanProgramKerjasTable
             ])
             ->recordActions([
                 ViewAction::make()
-                ->label('Pilih program kerja'),
+                    ->label('Pilih program kerja'),
             ]);
     }
 }

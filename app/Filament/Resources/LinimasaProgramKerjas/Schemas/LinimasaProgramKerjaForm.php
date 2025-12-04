@@ -45,7 +45,7 @@ class LinimasaProgramKerjaForm
                         ->schema([
                             Select::make('id_aktivitas_kunci')
                                 ->label('Aktivitas Kunci')
-                                ->disabled(fn (callable $get) => blank($get('../../id_program_kerja')))
+                                ->disabled(fn(callable $get) => blank($get('../../id_program_kerja')))
                                 ->options(function (callable $get) {
 
                                     $programKerjaId = $get('../../id_program_kerja');
@@ -103,14 +103,13 @@ class LinimasaProgramKerjaForm
                                     ];
                                 })
                                 ->createOptionUsing(function (array $data): int {
-
                                     $record = AktivitasKunci::create([
                                         'id_fase_program_kerja' => $data['id_fase_program_kerja'],
                                         'aktivitas_kunci' => $data['aktivitas_kunci'],
                                         'target' => $data['target'],
                                         'output_kunci' => $data['output_kunci'],
                                         'keterangan' => $data['keterangan'] ?? null,
-
+                                        'input_phase' => 'Perencanaan'
                                     ]);
 
                                     return $record->getKey();
