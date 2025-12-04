@@ -319,4 +319,56 @@ class PenjadwalanApiController extends Controller
             'data' => $mapped,
         ], 200);
     }
+
+    public function approveActivity(Request $request, $id)
+    {
+
+        $user = $request->user();
+
+        $request->validate([
+            'status' => 'nullable|in:approved,rejected,pending',
+        ]);
+
+        if (! $user->id_organization) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Access denied. You are not part of a Unit (Organization).',
+            ], 403);
+        }
+
+        $activity = PenjadwalanAktivitas::find($id);
+        if (! $activity) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Activity not found.',
+            ], 404);
+        }
+
+        $approval = PenjadwalanAktivitasApproval::where('activity_id', $id)
+            ->where('unit_id', $user->id_organization)
+            ->first();
+
+        if (! $approval) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your unit is not assigned to approve this activity.',
+            ], 403);
+        }
+
+        $statusToSet = $request->input('status', 'approved'); // Default to 'approved'
+        $approval->update([
+            'status' => $statusToSet,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Activity '.$statusToSet.' successfully by '.$user->organization->nama_organization,
+            'data' => [
+                'activity_id' => $id,
+                'unit' => $user->organization->nama_organization,
+                'status' => $statusToSet,
+                'updated_at' => $approval->updated_at,
+            ],
+        ], 200);
+    }
 }

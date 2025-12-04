@@ -34,6 +34,11 @@ class PenjadwalanAktivitas extends Model
         return $this->belongsTo(Organization::class, 'created_by', 'id');
     }
 
+    public function kategori_relation()
+    {
+        return $this->belongsTo(PenjadwalanKategori::class, 'kategori', 'id');
+    }
+
     public function organisasi()
     {
         return $this->belongsToMany(Organization::class, 'aktivitas_organisasi', 'id_aktivitas', 'id_organization');
