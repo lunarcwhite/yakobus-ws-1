@@ -4,12 +4,13 @@ namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 
 class ApprovalProgramKerjasTable
 {
@@ -23,18 +24,19 @@ class ApprovalProgramKerjasTable
             ->query(
                 ProgramKerja::query()
                     ->where(function ($query) {
-                        // Group 1: Show if status is 3 or 2
-                        $query->whereIn('status_approval', [2, 3])
-
-                        // Group 2: OR Show if status is 1 AND NOT changed by PLH
-                            ->orWhere(function ($subQuery) {
-                                $subQuery->where('status_approval', 1)
-                                    ->where('status_changed_by', '!=', 'PLH');
-                            });
+                        if (auth()->user()->hasRole('PLH')) {
+                            $query->where('status_approval', 1)->where('status_changed_by', '!=', 'PLH');
+                        } else {
+                            $query->whereIn('status_approval', [2, 3])
+                                ->orWhere(function ($subQuery) {
+                                    $subQuery->where('status_approval', 1)
+                                        ->where('status_changed_by', '!=', 'PLH');
+                                });
+                        }
                     })
                     ->when(
                         $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        fn ($query) => $query->where('id_organization', $user->id_organization)
+                        fn($query) => $query->where('id_organization', $user->id_organization)
                     )
                     ->withSum('anggaranProgramKerja', 'total')
             )
@@ -52,7 +54,7 @@ class ApprovalProgramKerjasTable
                 TextColumn::make('status_approval')
                     ->label('Status Program')
                     ->sortable()
-                    ->formatStateUsing(fn ($state) => match ($state) {
+                    ->formatStateUsing(fn($state) => match ($state) {
                         0 => 'Pending',
                         1 => 'Approved',
                         2 => 'Butuh Revisi',
@@ -70,7 +72,7 @@ class ApprovalProgramKerjasTable
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn ($record) => route('filament.admin.resources.program-kerjas.view', [
+                        fn($record) => route('filament.admin.resources.program-kerjas.view', [
                             'record' => ProgramKerja::where('id', $record->id)->value('id'),
                         ]),
                     ),
@@ -78,7 +80,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approve Program KU')
                     ->icon('heroicon-s-check-circle')
                     ->color('info')
-                    ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Approve Program?') // judul modal
                     ->modalSubheading('Yakin ingin approve program ini?')
@@ -104,7 +106,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approve Program PLH')
                     ->icon('heroicon-s-check-circle')
                     ->color('info')
-                    ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Approve Program?') // judul modal
                     ->modalSubheading('Yakin ingin approve program ini?')
@@ -124,11 +126,35 @@ class ApprovalProgramKerjasTable
                             ->success()
                             ->send();
                     }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('approveProgram')
+                        ->label('Approve Program')
+                        ->icon('heroicon-s-check-circle')
+                        ->color('info')
+                        ->visible(fn($record) => ($user->hasRole('PLH')))  // muncul hanya jika status_approval = 0
+                        ->requiresConfirmation() // tampilkan modal konfirmasi
+                        ->modalHeading('Approve Program?') // judul modal
+                        ->modalDescription('Anda akan approve semua program yang dipilih?')
+                        ->action(function (Collection $records) {
+                            foreach ($records as $record) {
+                                try {
+                                    $record->update([
+                                        'status_changed_by' => 'PLH',
+                                    ]); // ubah ke 3
+                                } catch (\Throwable $th) {
+                                    dd($th->getMessage());
+                                    return;
+                                }
+                            }
+                            Notification::make()
+                                ->title('Program yang dipilih berhasil diapprove')
+                                ->success()
+                                ->send();
+                        }),
+                    // DeleteBulkAction::make(),
+                ]),
             ]);
-        // ->toolbarActions([
-        //     BulkActionGroup::make([
-        //         DeleteBulkAction::make(),
-        //     ]),
-        // ]);
     }
 }
