@@ -4,6 +4,7 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanAktivitasUnit;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
@@ -48,6 +49,13 @@ class CreatePenjadwalanAktivitas extends CreateRecord
                 'unit_id' => $unit->id,
                 'status' => $status,
             ]);
+
+            if ($status == 'approved') {
+                PenjadwalanAktivitasUnit::create([
+                    'activity_id' => $this->record->id,
+                    'unit_id' => $unit->id,
+                ]);
+            }
         }
     }
 }
