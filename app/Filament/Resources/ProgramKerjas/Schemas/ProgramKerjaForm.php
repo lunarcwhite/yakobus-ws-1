@@ -41,14 +41,10 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Select::make('id_tahun_pelajaran')
                                         ->label('Tahun Pelajaran')
-                                        ->searchable()
-                                        ->preload()
                                         ->relationship('tahunPelajaran', 'tahun_pelajaran')
                                         ->required(),
                                     Select::make('id_bidang')
                                         ->label('Bidang')
-                                        ->searchable()
-                                        ->preload()
                                         ->relationship(
                                             name: 'bidang',
                                             titleAttribute: 'nama_bidang',

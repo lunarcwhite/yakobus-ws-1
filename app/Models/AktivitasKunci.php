@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class AktivitasKunci extends Model
@@ -16,6 +17,7 @@ class AktivitasKunci extends Model
         'keterangan',
         'kode_aktivitas_kunci',
         'target',
+        'input_phase'
     ];
 
     public function faseProgramKerja()
@@ -26,5 +28,10 @@ class AktivitasKunci extends Model
     public function linimasaProgramKerja()
     {
         return $this->hasMany(LinimasaProgramKerja::class, 'id_aktivitas_kunci', 'id');
+    }
+
+    protected function outputAktivitas(): Attribute
+    {
+        return Attribute::get(fn() => "{$this->target} - {$this->output_kunci}");
     }
 }
