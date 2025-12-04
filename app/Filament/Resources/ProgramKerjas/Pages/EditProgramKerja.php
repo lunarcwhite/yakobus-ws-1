@@ -4,7 +4,12 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Employee;
+use App\Models\KategoriPenjadwalanAktivitas;
+use App\Models\PenjadwalanAktivitas;
+use App\Models\ProgramKerja;
 use App\Models\User;
+use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
@@ -19,6 +24,23 @@ class EditProgramKerja extends EditRecord
     protected static string $resource = ProgramKerjaResource::class;
 
     protected static ?string $title = 'Ubah Desain Program Kerja';
+
+    public $ignoreConflicts = false;
+
+    public function openConflictConfirmationAction(): Action
+    {
+        return Action::make('openConflictConfirmation')
+            ->requiresConfirmation()
+            ->modalHeading('Konflik Jadwal Terdeteksi')
+            ->modalDescription(fn (array $arguments) => $arguments['message'] ?? 'Terdapat konflik jadwal.')
+            ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
+            ->color('danger')
+            ->action(function () {
+                // Set flag and re-trigger save
+                $this->ignoreConflicts = true;
+                $this->save();
+            });
+    }
 
     protected function getHeaderActions(): array
     {
@@ -76,6 +98,102 @@ class EditProgramKerja extends EditRecord
         }
 
         return $record;
+    }
+
+    protected function beforeSave(): void
+    {
+        if ($this->ignoreConflicts) {
+            return;
+        }
+
+        $data = $this->data;
+        $organizationId = auth()->user()->id_organization;
+
+        $activities = $data['tanggal_pelaksanaan_kegiatan'] ?? [];
+
+        if (empty($activities)) {
+            return;
+        }
+
+        $startDates = array_column($activities, 'tanggal_mulai_kegiatan');
+        $endDates = array_column($activities, 'tanggal_selesai_kegiatan');
+
+        if (empty($startDates) || empty($endDates)) {
+            return;
+        }
+
+        $minDate = min($startDates);
+        $maxDate = max($endDates);
+
+        $readableMin = Carbon::parse($minDate)->translatedFormat('d F Y');
+        $readableMax = Carbon::parse($maxDate)->translatedFormat('d F Y');
+
+        $conflictMessage = null;
+
+        // --- CHECK 1: Same Organization Conflict ---
+        $orgConflict = ProgramKerja::where('id_organization', $organizationId)
+            ->where('id', '!=', $this->record->id)
+            ->whereHas('tanggalPelaksanaanKegiatan', function ($query) use ($minDate, $maxDate) {
+                $query->where(function ($q) use ($minDate, $maxDate) {
+                    $q->whereBetween('tanggal_mulai_kegiatan', [$minDate, $maxDate])
+                        ->orWhereBetween('tanggal_selesai_kegiatan', [$minDate, $maxDate])
+                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
+                            $sub->where('tanggal_mulai_kegiatan', '<=', $minDate)
+                                ->where('tanggal_selesai_kegiatan', '>=', $maxDate);
+                        });
+                });
+            })
+            ->exists();
+
+        if ($orgConflict) {
+            $conflictMessage = "Terdapat Program Kerja lain di unit ini pada rentang tanggal $readableMin s/d $readableMax.";
+        }
+
+        // --- CHECK 2: Pembelajaran Efektif Conflict ---
+        if (! $conflictMessage) {
+            // Also ensure we don't conflict with the PenjadwalanAktivitas that belongs to THIS program
+            $scheduleConflict = PenjadwalanAktivitas::where('kategori', KategoriPenjadwalanAktivitas::PembelajaranEfektif->value)
+                ->where('id_program_kerja', '!=', $this->record->id)
+                ->where(function ($query) use ($minDate, $maxDate) {
+                    $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
+                        ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
+                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
+                            $sub->where('tanggal_mulai', '<=', $minDate)
+                                ->where('tanggal_selesai', '>=', $maxDate);
+                        });
+                })
+                ->exists();
+
+            if ($scheduleConflict) {
+                $conflictMessage = "Terdapat jadwal Pembelajaran Efektif pada rentang tanggal $readableMin s/d $readableMax.";
+            }
+        }
+
+        if ($conflictMessage) {
+            $this->mountAction('openConflictConfirmation', [
+                'message' => $conflictMessage,
+            ]);
+
+            $this->halt();
+        }
+    }
+
+    protected function afterSave()
+    {
+
+        $dates = $this->record->tanggalPelaksanaanKegiatan;
+        if ($dates->isNotEmpty()) {
+            $min = $dates->min('tanggal_mulai_kegiatan');
+            $max = $dates->max('tanggal_selesai_kegiatan');
+
+            PenjadwalanAktivitas::where('id_program_kerja', $this->record->id)
+                ->update([
+                    'tanggal_mulai' => $min,
+                    'tanggal_selesai' => $max,
+                    'nama' => $this->record->nama_program_kerja,
+                ]);
+        }
+
     }
 
     // This is the same logic as Create, strictly creating/linking if missing
