@@ -17,24 +17,29 @@ class DaftarKebutuhanInfolist
                     TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
                 ])->columnSpanFull(),
                 Section::make('Daftar kebutuhan')->schema([
-                    RepeatableEntry::make('daftarKebutuhan')
+                    RepeatableEntry::make('anggaranProgramKerja')
                         ->hiddenLabel()
                         ->schema([
-                            TextEntry::make('penyediaKebutuhan.penyedia_kebutuhan'),
-                            TextEntry::make('klasifikasiKebutuhan.klasifikasi_kebutuhan'),
-                            TextEntry::make('tanggal_mulai_dibutuhkan'),
-                            TextEntry::make('tanggal_selesai_dibutuhkan'),
-                            TextEntry::make('kebutuhan'),
-                            TextEntry::make('jumlah'),
-                            TextEntry::make('satuanKuantitas.satuan_kuantitas'),
-                            TextEntry::make('keterangan'),
-                            TextEntry::make('kategori'),
-                            TextEntry::make('aktivitas'),
-                            TextEntry::make('kelompok'),
-                        ])
-                    ->columns(4)
+                            TextEntry::make('itemAnggaran.nama_item_anggaran'),
+                            RepeatableEntry::make('daftarKebutuhan')
+                                ->hiddenLabel()
+                                ->schema([
+                                    TextEntry::make('kebutuhan'),
+                                    TextEntry::make('jumlah'),
+                                    TextEntry::make('satuanKuantitas.satuan_kuantitas'),
+                                    TextEntry::make('keterangan'),
+                                    TextEntry::make('penyediaKebutuhan.penyedia_kebutuhan'),
+                                    TextEntry::make('klasifikasiKebutuhan.klasifikasi_kebutuhan'),
+                                    TextEntry::make('tanggal_mulai_dibutuhkan'),
+                                    TextEntry::make('tanggal_selesai_dibutuhkan'),
+                                    TextEntry::make('kategori'),
+                                    TextEntry::make('aktivitas'),
+                                    TextEntry::make('kelompok'),
+                                ])
+                                ->columns(4),
+                        ]),
                 ])->columnSpanFull()
-                ->collapsible(),
+                    ->collapsible(),
                 // TextEntry::make('created_at')
                 //     ->dateTime()
                 //     ->placeholder('-'),

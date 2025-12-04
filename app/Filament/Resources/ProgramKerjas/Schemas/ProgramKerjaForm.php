@@ -41,14 +41,10 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Select::make('id_tahun_pelajaran')
                                         ->label('Tahun Pelajaran')
-                                        ->searchable()
-                                        ->preload()
                                         ->relationship('tahunPelajaran', 'tahun_pelajaran')
                                         ->required(),
                                     Select::make('id_bidang')
                                         ->label('Bidang')
-                                        ->searchable()
-                                        ->preload()
                                         ->relationship(
                                             name: 'bidang',
                                             titleAttribute: 'nama_bidang',
@@ -60,7 +56,6 @@ class ProgramKerjaForm
                                                         $q->where('organization.id', $user->id_organization);
                                                     });
                                                 }
-
                                             }
                                         )
                                         ->required(),
@@ -164,7 +159,7 @@ class ProgramKerjaForm
                                             ]),
                                     ])
                                     ->itemNumbers()
-                                    ->itemLabel(fn (array $state): ?string => $state['outcome'].' - Outcome ke ' ?? 'Outome ke - '),
+                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] . ' - Outcome ke ' ?? 'Outome ke - '),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Tanggal Pelaksanaan Kegiatan')
@@ -199,7 +194,7 @@ class ProgramKerjaForm
                                     ])->columns(2),
                                 ])
                                 ->itemNumbers()
-                                ->itemLabel(fn (array $state): ?string => $state['tanggal_mulai_kegiatan'].' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
+                                ->itemLabel(fn(array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
                         ]),
                     Step::make('Sasaran Peserta')
                         ->icon(Heroicon::UserGroup)
@@ -238,7 +233,7 @@ class ProgramKerjaForm
                                         ->label('Jenjang Peserta'),
                                 ])
                                 ->itemNumbers()
-                                ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'].' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
+                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
                         ]),
                     Step::make('Fase Program Kerja')
                         ->icon(Heroicon::ArrowPath)
@@ -253,7 +248,8 @@ class ProgramKerjaForm
                                         Select::make('id_fase_aktifitas')
                                             ->options(
                                                 FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
-                                                    ->pluck('fase', 'id'))
+                                                    ->pluck('fase', 'id')
+                                            )
                                             ->label('Fase')
                                             ->live(),
                                         TextInput::make('keterangan')->placeholder('opsional')->nullable(),
@@ -295,7 +291,7 @@ class ProgramKerjaForm
                                             ->label('Aktivitas Kunci')
                                             ->createItemButtonLabel('Tambah Aktivitas Kunci')
                                             ->itemNumbers()
-                                            ->itemLabel(fn ($state): ?string => $state['aktivitas_kunci'].' - Aktivitas kunci ke ' ?? null),
+                                            ->itemLabel(fn($state): ?string => $state['aktivitas_kunci'] . ' - Aktivitas kunci ke ' ?? null),
                                     ])
                                     ->itemNumbers(),
                             ])->columnSpanFull(),
@@ -319,14 +315,13 @@ class ProgramKerjaForm
 
                                             $state[$index]['is_locked'] = $indexData == 1;
                                             $state[$index]['is_locked2'] = $indexData == 2;
-
                                         }
 
                                         $component->state($state);
                                     })
                                     ->defaultItems(3)
                                     ->deleteAction(
-                                        fn (Action $action) => $action
+                                        fn(Action $action) => $action
                                             ->action(function (array $arguments, Repeater $component): void {
                                                 $items = $component->getState();
                                                 $activeItem = $items[$arguments['item']];
@@ -363,7 +358,7 @@ class ProgramKerjaForm
                                         $peranId = Peran::where('peran', 'Memastikan seluruh kegiatan berjalan sesuai desain, mengawasi pelaksanaan, serta menyetujui laporan akhir')
                                             ->value('id');
 
-                                        $darciId = Darci::where('darci', 'Accountable (PIC)')->value('id');
+                                        $darciId = Darci::where('darci', 'Accountable')->value('id');
                                         $darci2Id = Darci::where('darci', 'Responsible')->value('id');
 
                                         $employeeId = null;
@@ -411,7 +406,7 @@ class ProgramKerjaForm
                                                 ->relationship('employee', 'nama')
                                                 ->label('Pegawai')
                                                 ->searchable()
-                                                ->disabled(fn ($get) => $get('is_locked') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->preload()
                                                 ->required(),
@@ -421,13 +416,13 @@ class ProgramKerjaForm
 
                                                     return Darci::query()
                                                         ->when(! $isLocked, function ($query) {
-                                                            $query->where('id', '!=', Darci::where('darci', 'Accountable (PIC)')->value('id'));
+                                                            $query->where('id', '!=', Darci::where('darci', 'Accountable')->value('id'));
                                                         })
                                                         ->pluck('darci', 'id');
                                                 })
                                                 ->label('RACI')
                                                 ->searchable()
-                                                ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                                 ->dehydrated(true)
                                                 ->preload()
                                                 ->required(),
@@ -435,7 +430,7 @@ class ProgramKerjaForm
                                             TextInput::make('unit_bagian_terkait')
                                                 ->label('Unit Bagian Terkait')
                                                 ->required()
-                                                ->disabled(fn ($get) => $get('is_locked') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->suffixAction(
                                                     Action::make('pickOrganization')
@@ -465,7 +460,7 @@ class ProgramKerjaForm
                                         Select::make('id_peran')
                                             ->relationship('peran', 'peran')
                                             ->label('Peran')
-                                            ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
+                                            ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                             ->dehydrated(true)
                                             ->createOptionModalHeading('Tambah Peran')
                                             ->createOptionForm([
@@ -477,7 +472,7 @@ class ProgramKerjaForm
                                         TextInput::make('keterangan')
                                             ->label('Keterangan')
                                             ->placeholder('opsional')
-                                            ->disabled(fn ($get) => $get('is_locked') == true)
+                                            ->disabled(fn($get) => $get('is_locked') == true)
                                             ->dehydrated(true)
                                             ->nullable(),
                                     ])
