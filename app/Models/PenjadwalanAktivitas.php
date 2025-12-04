@@ -24,9 +24,19 @@ class PenjadwalanAktivitas extends Model
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
     }
 
+    public function kategori()
+    {
+        return $this->belongsTo(PenjadwalanKategori::class, 'kategori', 'id');
+    }
+
     public function unit()
     {
         return $this->belongsTo(Organization::class, 'created_by', 'id');
+    }
+
+    public function organisasi()
+    {
+        return $this->belongsToMany(Organization::class, 'aktivitas_organisasi', 'id_aktivitas', 'id_organization');
     }
 }
 
@@ -34,5 +44,5 @@ enum KategoriPenjadwalanAktivitas: string
 {
     case PembelajaranEfektif = 'cat-1';
     case Program = 'cat-2';
-    case Kegiatan = 'cat-3';
+    case Event = 'cat-3';
 }

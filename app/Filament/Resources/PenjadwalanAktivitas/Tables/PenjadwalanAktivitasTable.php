@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PenjadwalanAktivitas\Tables;
 
+use Carbon\Carbon;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -15,24 +16,41 @@ class PenjadwalanAktivitasTable
         return $table
             ->columns([
                 TextColumn::make('nama')
+                    ->label('Nama Kegiatan')
                     ->searchable(),
-                TextColumn::make('kategori')
+                TextColumn::make('organisasi.nama_organization')
+                    ->label('Unit')
                     ->searchable(),
-                TextColumn::make('tanggal_mulai')
-                    ->date()
-                    ->sortable(),
-                TextColumn::make('tanggal_selesai')
-                    ->date()
-                    ->sortable(),
-                TextColumn::make('jam_mulai')
-                    ->time()
-                    ->sortable(),
-                TextColumn::make('jam_selesai')
-                    ->time()
-                    ->sortable(),
-                TextColumn::make('created_by')
-                    ->numeric()
-                    ->sortable(),
+                TextColumn::make('tanggal')
+                    ->label('Tanggal')
+                    ->html()
+                    ->getStateUsing(function ($record) {
+
+                        $startDate = $record->tanggal_mulai ?? null;
+                        $endDate = $record->tanggal_selesai ?? null;
+
+                        if (! $startDate) {
+                            return '-';
+                        }
+
+                        try {
+                            $start = Carbon::parse($startDate)->locale('id')->translatedFormat('d M Y');
+                            $end = $endDate
+                                ? Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y')
+                                : null;
+
+                        } catch (\Exception $e) {
+                            return '-';
+                        }
+
+                        if ($end && $startDate !== $endDate) {
+                            return "<span>{$start} - {$end}</span>";
+                        }
+
+                        return "<span>{$start}</span>";
+                    })
+                    ->sortable('tanggal_mulai'),
+
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -41,9 +59,7 @@ class PenjadwalanAktivitasTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('id_program_kerja')
-                    ->numeric()
-                    ->sortable(),
+
             ])
             ->filters([
                 //

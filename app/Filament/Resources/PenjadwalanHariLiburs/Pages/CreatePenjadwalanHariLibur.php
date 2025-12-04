@@ -8,4 +8,9 @@ use Filament\Resources\Pages\CreateRecord;
 class CreatePenjadwalanHariLibur extends CreateRecord
 {
     protected static string $resource = PenjadwalanHariLiburResource::class;
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
 }

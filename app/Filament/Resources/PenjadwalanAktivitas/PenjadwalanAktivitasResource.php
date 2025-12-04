@@ -20,6 +20,10 @@ class PenjadwalanAktivitasResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    protected static ?string $pluralModelLabel = 'Kegiatan';
+
+    protected static ?string $pluralLabel = 'Kegiatan';
+
     protected static ?string $recordTitleAttribute = 'nama';
 
     public static function form(Schema $schema): Schema

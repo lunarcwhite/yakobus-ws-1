@@ -39,8 +39,11 @@ class PenjadwalanHariLibursTable
                         }
 
                         try {
-                            $start = Carbon::parse($startDate)->format('d M Y');
-                            $end = $endDate ? Carbon::parse($endDate)->format('d M Y') : null;
+                            $start = Carbon::parse($startDate)->locale('id')->translatedFormat('d M Y');
+                            $end = $endDate
+                                ? Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y')
+                                : null;
+
                         } catch (\Exception $e) {
                             return '-';
                         }
