@@ -31,6 +31,8 @@ class LinimasaProgramKerjaResource extends Resource
 
     protected static ?int $navigationSort = 7;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return LinimasaProgramKerjaForm::configure($schema);
@@ -49,8 +51,8 @@ class LinimasaProgramKerjaResource extends Resource
     public static function getRelations(): array
     {
         return [
-                //
-            ];
+            //
+        ];
     }
 
     public static function getPages(): array

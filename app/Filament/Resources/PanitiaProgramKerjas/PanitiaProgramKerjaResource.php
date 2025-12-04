@@ -31,6 +31,8 @@ class PanitiaProgramKerjaResource extends Resource
 
     protected static ?string $pluralLabel = 'Panitia Program Kerja';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return PanitiaProgramKerjaForm::configure($schema);
