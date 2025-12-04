@@ -1,0 +1,27 @@
+<?php
+
+use App\Http\Controllers\PenjadwalanApiController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/user', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
+
+Route::post('/login', [PenjadwalanApiController::class, 'login']);
+
+Route::middleware('auth:sanctum')->group(function () {
+
+    // otentikasi
+    Route::post('/logout', [PenjadwalanApiController::class, 'logout']);
+    Route::get('/user', [PenjadwalanApiController::class, 'getCurrentUser']);
+
+    // datanyah
+    Route::get('/categories', [PenjadwalanApiController::class, 'getCategories']);
+    Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
+    Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
+    Route::get('/holidays', [PenjadwalanApiController::class, 'getHolidays']);
+    Route::get('/units', [PenjadwalanApiController::class, 'getUnits']);
+    Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
+
+});

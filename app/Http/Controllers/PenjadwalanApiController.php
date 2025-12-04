@@ -1,0 +1,322 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Organization;
+use App\Models\PenjadwalanAktivitas;
+use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanHariLibur;
+use App\Models\PenjadwalanKategori;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class PenjadwalanApiController extends Controller
+{
+    /**
+     * Login API
+     * POST /api/login
+     */
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        $token = $user->createToken('api-token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Login successful',
+            'token' => $token,
+            'data' => [
+                'id' => $user->id,
+                'email' => $user->email,
+                'name' => $user->name,
+                'role' => $user->getRoleNames()->first() ?? 'User',
+                'unit' => $user->organization ? $user->organization->nama_organization : null,
+                'level' => $user->level,
+            ],
+        ], 200);
+    }
+
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logged out successfully',
+        ], 200);
+    }
+
+    public function getCurrentUser(Request $request)
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get current user successfully',
+            'data' => [
+                'id' => $user->id,
+                'email' => $user->email,
+                'name' => $user->name,
+                'role' => $user->getRoleNames()->first() ?? 'User',
+                'unit' => $user->organization ? $user->organization->nama_organization : null,
+                'level' => $user->level,
+            ],
+        ], 200);
+    }
+
+    public function getCategories()
+    {
+        $categories = PenjadwalanKategori::orderBy('priority', 'asc')->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get categories successfully',
+            'data' => $categories->map(function ($cat) {
+                return [
+                    'id' => $cat->id,
+                    'name' => $cat->name,
+                    'color' => $cat->color,
+                    'priority' => $cat->priority,
+                ];
+            }),
+        ], 200);
+    }
+
+    public function getActivities(Request $request)
+    {
+        $query = PenjadwalanAktivitas::with([
+            'kategori',
+            'unit',
+            'organisasi',
+            'programKerja',
+        ]);
+
+        // Filter by category if provided
+        if ($request->has('kategori') && $request->kategori) {
+            $query->where('kategori', $request->kategori);
+        }
+
+        // Filter by date range if provided
+        if ($request->has('start_date')) {
+            $query->where('tanggal_mulai', '>=', $request->start_date);
+        }
+        if ($request->has('end_date')) {
+            $query->where('tanggal_selesai', '<=', $request->end_date);
+        }
+
+        $activities = $query->orderBy('tanggal_mulai', 'desc')->get();
+
+        $mapped = $activities->map(function ($activity) {
+
+            $approvals = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+                ->with('unit')
+                ->get()
+                ->keyBy(function ($approval) {
+                    return $approval->unit ? $approval->unit->nama_organization : 'Unknown';
+                })
+                ->map(function ($approval) {
+                    return $approval->status;
+                });
+
+            $units = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+                ->with('unit')
+                ->get()
+                ->pluck('unit.nama_organization')
+                ->filter()
+                ->values();
+
+            return [
+                'id' => (string) $activity->id,
+                'nama' => $activity->nama,
+                'kategori' => $activity->kategori,
+                'kategoriName' => $activity->kategori_relation ? $activity->kategori_relation->name : null,
+                'tanggalMulai' => $activity->tanggal_mulai,
+                'tanggalSelesai' => $activity->tanggal_selesai,
+                'jamMulai' => $activity->jam_mulai,
+                'jamSelesai' => $activity->jam_selesai,
+                'createdBy' => $activity->unit ? $activity->unit->nama_organization : null,
+                'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
+                'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
+                'units' => $units->isEmpty() ? [] : $units->toArray(),
+                'programKerja' => $activity->id_program_kerja ? [
+                    'id' => $activity->programKerja->id,
+                    'nama' => $activity->programKerja->nama_program_kerja,
+                    'kode' => $activity->programKerja->kode_program_kerja,
+                ] : null,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get activities successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
+    public function getActivity($id)
+    {
+        $activity = PenjadwalanAktivitas::with([
+            'kategori',
+            'unit',
+            'organisasi',
+            'programKerja',
+        ])->findOrFail($id);
+
+        // Get approvals
+        $approvals = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+            ->with('unit')
+            ->get()
+            ->keyBy(function ($approval) {
+                return $approval->unit ? $approval->unit->nama_organization : 'Unknown';
+            })
+            ->map(function ($approval) {
+                return $approval->status;
+            });
+
+        // Get units
+        $units = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+            ->with('unit')
+            ->get()
+            ->pluck('unit.nama_organization')
+            ->filter()
+            ->values();
+
+        $mapped = [
+            'id' => (string) $activity->id,
+            'nama' => $activity->nama,
+            'kategori' => $activity->kategori,
+            'kategoriName' => $activity->kategori_relation ? $activity->kategori_relation->name : null,
+            'tanggalMulai' => $activity->tanggal_mulai,
+            'tanggalSelesai' => $activity->tanggal_selesai,
+            'jamMulai' => $activity->jam_mulai,
+            'jamSelesai' => $activity->jam_selesai,
+            'createdBy' => $activity->unit ? $activity->unit->nama_organization : null,
+            'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
+            'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
+            'units' => $units->isEmpty() ? [] : $units->toArray(),
+            'programKerja' => $activity->id_program_kerja ? [
+                'id' => $activity->programKerja->id,
+                'nama' => $activity->programKerja->nama_program_kerja,
+                'kode' => $activity->programKerja->kode_program_kerja,
+                'latar_belakang' => $activity->programKerja->latar_belakang_kebutuhan_isu,
+                'tanggal_mulai' => $activity->programKerja->tanggal_mulai_rentang_program,
+                'tanggal_selesai' => $activity->programKerja->tanggal_selesai_rentang_program,
+            ] : null,
+        ];
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get activity successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
+    public function getHolidays()
+    {
+        $holidays = PenjadwalanHariLibur::orderBy('start_date', 'asc')->get();
+
+        $mapped = $holidays->map(function ($holiday) {
+            return [
+                'id' => (string) $holiday->id,
+                'name' => $holiday->name,
+                'startDate' => $holiday->start_date,
+                'endDate' => $holiday->end_date,
+                'description' => $holiday->description,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get holidays successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
+    public function getUnits()
+    {
+        $units = Organization::all();
+
+        $mapped = $units->map(function ($unit) {
+            return [
+                'id' => $unit->id,
+                'name' => $unit->nama_organization,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get units successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
+    public function getActivitiesByUnit($unitName)
+    {
+        $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
+
+        $activities = PenjadwalanAktivitas::with([
+            'kategori',
+            'unit',
+            'organisasi',
+        ])
+            ->where('created_by', $unit->id)
+            ->orWhereHas('organisasi', function ($query) use ($unit) {
+                $query->where('id_organization', $unit->id);
+            })
+            ->orderBy('tanggal_mulai', 'desc')
+            ->get();
+
+        $mapped = $activities->map(function ($activity) {
+            $approvals = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+                ->with('unit')
+                ->get()
+                ->keyBy(function ($approval) {
+                    return $approval->unit ? $approval->unit->nama_organization : 'Unknown';
+                })
+                ->map(function ($approval) {
+                    return $approval->status;
+                });
+
+            $units = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
+                ->with('unit')
+                ->get()
+                ->pluck('unit.nama_organization')
+                ->filter()
+                ->values();
+
+            return [
+                'id' => (string) $activity->id,
+                'nama' => $activity->nama,
+                'kategori' => $activity->kategori,
+                'tanggalMulai' => $activity->tanggal_mulai,
+                'tanggalSelesai' => $activity->tanggal_selesai,
+                'jamMulai' => $activity->jam_mulai,
+                'jamSelesai' => $activity->jam_selesai,
+                'createdBy' => $activity->unit ? $activity->unit->nama_organization : null,
+                'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
+                'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
+                'units' => $units->isEmpty() ? [] : $units->toArray(),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get activities by unit successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+}
