@@ -201,4 +201,9 @@ class ProgramKerja extends Model
             'id',
         );
     }
+
+    public function programOrganization()
+    {
+        return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization');
+    }
 }

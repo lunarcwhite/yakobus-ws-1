@@ -176,16 +176,27 @@ class CreateProgramKerja extends CreateRecord
                 'id_program_kerja' => $this->record->id,
             ]);
 
-            AktivitasOrganisasi::create([
-                'aktivitas_id' => $pj_activity->id,
-                'unit_id' => $userUnit,
-            ]);
+            $involvedUnitIds = $this->record->programOrganization()->pluck('organization.id')->toArray();
 
-            PenjadwalanAktivitasApproval::create([
-                'activity_id' => $pj_activity->id,
-                'unit_id' => $userUnit,
-                'status' => 'approved',
-            ]);
+            foreach ($involvedUnitIds as $unitId) {
+                // Safety check to ensure we don't insert if ID is null
+                if (! $unitId) {
+                    continue;
+                }
+
+                $status = ($unitId == $userUnit) ? 'approved' : 'pending';
+
+                AktivitasOrganisasi::create([
+                    'id_aktivitas' => $pj_activity->id,
+                    'id_organization' => $unitId,
+                ]);
+
+                PenjadwalanAktivitasApproval::create([
+                    'activity_id' => $pj_activity->id,
+                    'unit_id' => $unitId,
+                    'status' => $status,
+                ]);
+            }
 
             Notification::make()
                 ->success()

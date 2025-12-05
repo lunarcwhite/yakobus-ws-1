@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
 use App\Models\KategoriPenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitas;
+use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\ProgramKerja;
 use App\Models\User;
 use Carbon\Carbon;
@@ -186,12 +188,58 @@ class EditProgramKerja extends EditRecord
             $min = $dates->min('tanggal_mulai_kegiatan');
             $max = $dates->max('tanggal_selesai_kegiatan');
 
-            PenjadwalanAktivitas::where('id_program_kerja', $this->record->id)
-                ->update([
+            $pj_activity = PenjadwalanAktivitas::where('id_program_kerja', $this->record->id)->first();
+
+            if ($pj_activity) {
+
+                $pj_activity->update([
                     'tanggal_mulai' => $min,
                     'tanggal_selesai' => $max,
                     'nama' => $this->record->nama_program_kerja,
                 ]);
+
+                $involvedUnitIds = $this->record->programOrganization()->pluck('organization.id')->toArray();
+
+                $ownerUnitId = $this->record->id_organization;
+
+                $targetUnitIds = array_unique(array_merge($involvedUnitIds, [$ownerUnitId]));
+
+                AktivitasOrganisasi::where('id_aktivitas', $pj_activity->id)
+                    ->whereNotIn('id_organization', $targetUnitIds)
+                    ->delete();
+
+                PenjadwalanAktivitasApproval::where('activity_id', $pj_activity->id)
+                    ->whereNotIn('unit_id', $targetUnitIds)
+                    ->delete();
+
+                foreach ($targetUnitIds as $unitId) {
+                    if (! $unitId) {
+                        continue;
+                    }
+
+                    AktivitasOrganisasi::firstOrCreate([
+                        'id_aktivitas' => $pj_activity->id,
+                        'id_organization' => $unitId,
+                    ]);
+
+                    $existingApproval = PenjadwalanAktivitasApproval::where('activity_id', $pj_activity->id)
+                        ->where('unit_id', $unitId)
+                        ->first();
+
+                    if (! $existingApproval) {
+                        // If it's a NEW unit being added during Edit:
+                        // If it's the Owner Unit -> Approved.
+                        // If it's an invited Unit -> Pending.
+                        PenjadwalanAktivitasApproval::create([
+                            'activity_id' => $pj_activity->id,
+                            'unit_id' => $unitId,
+                            'status' => ($unitId == $ownerUnitId) ? 'approved' : 'pending',
+                        ]);
+                    }
+                    // Note: If $existingApproval exists, we do NOTHING.
+                    // We do not want to reset a status to 'pending' if they had already approved it.
+                }
+            }
         }
 
     }
