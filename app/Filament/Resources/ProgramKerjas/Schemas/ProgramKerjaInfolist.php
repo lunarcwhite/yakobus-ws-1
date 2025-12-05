@@ -47,9 +47,12 @@ class ProgramKerjaInfolist
                             TextEntry::make('status_changed_by')
                                 ->label('Diubah Oleh'),
                         ])->columns(3),
-                        TextEntry::make('latar_belakang_konteks')
-                            ->label('Latar Belakang Konteks')
-                            ->columnSpanFull(),
+                        Group::make()->schema([
+                            TextEntry::make('latar_belakang_konteks')
+                                ->label('Latar Belakang Konteks'),
+                            TextEntry::make('tujuanStrategis.tujuan_strategis')
+                                ->label('Tujuan strategis'),
+                        ])->columns(3),
                     ])->columnSpanFull(),
 
                 Section::make('Outcome')

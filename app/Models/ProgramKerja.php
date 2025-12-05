@@ -203,4 +203,9 @@ class ProgramKerja extends Model
             'id',
         );
     }
+
+    public function tujuanStrategis()
+    {
+        return $this->belongsTo(TujuanStrategis::class, 'id_tujuan_strategis', 'id');
+    }
 }

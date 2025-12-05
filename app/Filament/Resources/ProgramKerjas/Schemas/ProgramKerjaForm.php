@@ -97,6 +97,10 @@ class ProgramKerjaForm
                                 TextInput::make('kriteria_sasaran_peserta')
                                     ->label('Kriteria Sasaran Peserta')
                                     ->required(),
+                                Select::make('id_tujuan_strategis')
+                                    ->label('Tujuan strategis program kerja')
+                                    ->relationship('tujuanStrategis', 'tujuan_strategis')
+                                    ->required(),
 
                                 // Select::make('status_approval')
                                 //     ->label('Status Approval')

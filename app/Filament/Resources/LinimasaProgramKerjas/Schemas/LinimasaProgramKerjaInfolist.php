@@ -7,6 +7,7 @@ use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
+use Filament\Schemas\Components\Group;
 
 class LinimasaProgramKerjaInfolist
 {
@@ -27,7 +28,10 @@ class LinimasaProgramKerjaInfolist
                                 RepeatableEntry::make('aktivitasKunci')
                                     ->hiddenLabel()
                                     ->schema([
-                                        TextEntry::make('aktivitas_kunci')->label('Aktifitas kunci'),
+                                        Group::make([
+                                            TextEntry::make('aktivitas_kunci')->label('Aktifitas kunci'),
+                                            TextEntry::make('output_aktivitas')->label('Output aktivitas'),
+                                        ])->columns(2),
                                         RepeatableEntry::make('linimasaProgramKerja')
                                             ->label('Linimasa kegiatan dari aktivitas kunci')
                                             ->table([
