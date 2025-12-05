@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('aktivitas_organisasi', function (Blueprint $table) {
             $table->id();
-            $table->integer('id_aktivitas');
+            $table->unsignedBigInteger('id_aktivitas');
             $table->unsignedBigInteger('id_organization');
             $table->timestamps();
         });
