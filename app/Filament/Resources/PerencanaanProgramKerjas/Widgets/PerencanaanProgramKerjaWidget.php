@@ -9,6 +9,7 @@ use App\Models\PanitiaProgramKerja;
 use App\Models\DaftarMateri;
 use App\Models\DaftarKebutuhan;
 use App\Models\FaseProgramKerja;
+use App\Models\LinimasaProgramKerja;
 use App\Models\ProgramKerja;
 // Abaikan FaseProgramKerja karena diminta untuk diabaikan.
 
@@ -50,7 +51,12 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
         if ($isDataFound) {
             // Ambil record pertama yang terkait ke program_kerja
             if ($modelClass == FaseProgramKerja::class) {
-                $record = ProgramKerja::find($programKerjaId)?->linimasaProgramKerja()->first();
+                $record = LinimasaProgramKerja::query()
+                    ->select('linimasa_program_kerjas.id')
+                    ->join('aktivitas_kunci', 'aktivitas_kunci.id', '=', 'linimasa_program_kerjas.id_aktivitas_kunci')
+                    ->join('fase_program_kerja', 'fase_program_kerja.id', '=', 'aktivitas_kunci.id_fase_program_kerja')
+                    ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+                    ->first();
             } else {
                 $record = $modelClass::where('id_program_kerja', $programKerjaId)->first();
             }
@@ -86,26 +92,30 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
         /** @var PerencanaanProgramKerja $currentRecord */
         $currentRecord = $this->record;
 
-        // --- 1. MENGAMBIL COUNT DENGAN ELOQUENT RELATIONSHIP ---
-        // Asumsi relasi 'panitiaProgramKerja', 'daftarMateri', dan 'daftarKebutuhan' sudah didefinisikan
-        // di model ProgramKerja/PerencanaanProgramKerja.
+        $programKerjaId = $currentRecord->id;
 
-        // Gunakan withCount() pada record yang sedang dilihat (jika Anda memuatnya) atau akses langsung:
+        $hitungLinimasa = LinimasaProgramKerja::query()
+            ->join('aktivitas_kunci', 'aktivitas_kunci.id', '=', 'linimasa_program_kerjas.id_aktivitas_kunci')
+            ->join('fase_program_kerja', 'fase_program_kerja.id', '=', 'aktivitas_kunci.id_fase_program_kerja')
+            ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+            ->count();
 
-        // Jika ProgramKerja Model memiliki relasi hasMany:
         $countPanitia = $currentRecord->panitiaProgramKerja()->count();
+        $countLinimasa = $hitungLinimasa;
         $countMateri = $currentRecord->daftarMateri()->count();
         $countKebutuhan = $currentRecord->daftarKebutuhan()->count();
-        $countLinimasa = $currentRecord->linimasaProgramKerja()->count();
+
+        // dd($countLinimasa);
 
         // --- 2. LOGIKA STATUS & URL UNTUK SETIAP STAT ---
         $statusPanitia = $this->getStatusUrlAndIcon('panitia-program-kerjas', $countPanitia, $currentRecord->id, PanitiaProgramKerja::class);
+
+        $statusLinimasa = $this->getStatusUrlAndIcon('linimasa-program-kerjas', $countLinimasa, $currentRecord->id, FaseProgramKerja::class);
 
         $statusMateri = $this->getStatusUrlAndIcon('daftar-materis', $countMateri, $currentRecord->id, DaftarMateri::class);
 
         $statusKebutuhan = $this->getStatusUrlAndIcon('daftar-kebutuhans', $countKebutuhan, $currentRecord->id, DaftarKebutuhan::class);
 
-        $statusLinimasa = $this->getStatusUrlAndIcon('linimasa-program-kerjas', $countLinimasa, $currentRecord->id, FaseProgramKerja::class);
 
         // --- 3. MENGEMBALIKAN ARRAY STATS ---
         return [
