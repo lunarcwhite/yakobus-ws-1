@@ -17,10 +17,11 @@ class DaftarKebutuhanInfolist
                     TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
                 ])->columnSpanFull(),
                 Section::make('Daftar kebutuhan')->schema([
-                    RepeatableEntry::make('anggaranProgramKerja')
+                    RepeatableEntry::make('itemAnggaran')
                         ->hiddenLabel()
                         ->schema([
-                            TextEntry::make('itemAnggaran.nama_item_anggaran'),
+                            TextEntry::make('nama_item_anggaran')
+                                ->label('Item Anggaran'),
                             RepeatableEntry::make('daftarKebutuhan')
                                 ->hiddenLabel()
                                 ->schema([

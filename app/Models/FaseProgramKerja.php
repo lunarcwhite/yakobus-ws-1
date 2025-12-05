@@ -29,6 +29,11 @@ class FaseProgramKerja extends Model
         return $this->hasMany(AktivitasKunci::class, 'id_fase_program_kerja');
     }
 
+    public function perencanaanProgramKerja()
+    {
+        return $this->belongsTo(PerencanaanProgramKerja::class, 'id_program_kerja');
+    }
+
     public function linimasaProgramKerja()
     {
         return $this->hasManyThrough(

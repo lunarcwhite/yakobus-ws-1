@@ -69,11 +69,12 @@ class EditDaftarKebutuhan extends EditRecord
 
             $idItemAnggaran = $item['id_item_anggaran'] ?? null;
 
-            // Jika tidak ada id_item_anggaran, skip
-            if (!$idItemAnggaran) {
-                continue;
+            // Jika tidak ada id_item_anggaran, null kan
+            $dataIdAnggaran = null;
+            if ($idItemAnggaran != null) {
+                $AnggaranProgramKerja = AnggaranProgramKerja::where('id', $item['id_item_anggaran'])->first();
+                $dataIdAnggaran = $AnggaranProgramKerja->id_item_anggaran;
             }
-            $AnggaranProgramKerja = AnggaranProgramKerja::where('id', $item['id_item_anggaran'])->first();
 
             // 🔥 Loop daftarKebutuhan nested
             foreach ($item['daftarKebutuhan'] ?? [] as $kebutuhan) {
@@ -81,7 +82,7 @@ class EditDaftarKebutuhan extends EditRecord
                     DaftarKebutuhan::create([
                         'id_program_kerja'         => $programKerjaId,
                         'id_anggaran_program_kerja' => $idItemAnggaran,
-                        'id_item_anggaran'         => $AnggaranProgramKerja->id_item_anggaran,
+                        'id_item_anggaran'         => $dataIdAnggaran,
                         'kebutuhan'                => $kebutuhan['kebutuhan'],
                         'jumlah'                   => $kebutuhan['jumlah'],
                         'id_satuan_kuantitas'      => $kebutuhan['id_satuan_kuantitas'],
