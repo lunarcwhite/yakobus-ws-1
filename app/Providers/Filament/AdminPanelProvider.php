@@ -66,6 +66,11 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn (): string => Blade::render('@livewire(\'topbar.current-date-time\')')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn (): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
+
             )->navigationGroups([
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',

@@ -16,7 +16,7 @@ class QueryUtils
         }
 
         $orgName = optional($user->organization)->nama_organization;
-        if ($orgName === 'SUPER_ADMIN' || $orgName === 'PLH') {
+        if ($user->hasRole('PLH') || $user->hasRole('SUPER_ADMIN')) {
             return $query;
         }
 

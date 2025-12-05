@@ -4,6 +4,7 @@ namespace App\Filament\Resources\UndanganKegiatans\Tables;
 
 use App\Filament\Resources\UndanganKegiatans\UndanganKegiatanResource;
 use App\Models\PenjadwalanAktivitas;
+use App\Models\PenjadwalanAktivitasUnit;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -68,6 +69,11 @@ class UndanganKegiatansTable
                                 if ($approval) {
                                     $approval->update(['status' => 'approved']);
 
+                                    PenjadwalanAktivitasUnit::create([
+                                        'activity_id' => $record->id,
+                                        'unit_id' => $userOrgId,
+                                    ]);
+
                                     Notification::make()
                                         ->title('Undangan kegiatan berhasil di approve')
                                         ->success()
@@ -113,6 +119,11 @@ class UndanganKegiatansTable
 
                         if ($approval) {
                             $approval->update(['status' => 'approved']);
+
+                            PenjadwalanAktivitasUnit::create([
+                                'activity_id' => $record->id,
+                                'unit_id' => $userOrgId,
+                            ]);
 
                             Notification::make()
                                 ->title('Undangan kegiatanberhasil di approve')
