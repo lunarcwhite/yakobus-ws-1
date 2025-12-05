@@ -19,16 +19,16 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::create('aktivitas_organisasi', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('id_aktivitas');
-            $table->unsignedBigInteger('id_organization');
-            $table->timestamps();
-        });
+        // Schema::create('aktivitas_organisasi', function (Blueprint $table) {
+        //     $table->id();
+        //     $table->unsignedBigInteger('id_aktivitas');
+        //     $table->unsignedBigInteger('id_organization');
+        //     $table->timestamps();
+        // });
 
-        Schema::table('aktivitas_organisasi', function (Blueprint $table) {
-            $table->foreign('id_aktivitas')->references('id')->on('pj_activities')->cascadeOnDelete()->cascadeOnUpdate();
-            $table->foreign('id_organization')->references('id')->on('organization')->cascadeOnDelete()->cascadeOnUpdate();
-        });
+        // Schema::table('aktivitas_organisasi', function (Blueprint $table) {
+        //     $table->foreign('id_aktivitas')->references('id')->on('pj_activities')->cascadeOnDelete()->cascadeOnUpdate();
+        //     $table->foreign('id_organization')->references('id')->on('organization')->cascadeOnDelete()->cascadeOnUpdate();
+        // });
     }
 };
