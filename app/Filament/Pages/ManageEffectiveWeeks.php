@@ -144,7 +144,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
         // --- FETCH EXISTING DATA FOR PRE-FILLING ---
         $user = Auth::user();
-        $unitId = $user->id_organization ?? $user->organization_id;
+        $unitId = $user->id_organization ?? $user->id_organization;
 
         // Get all dates for "Pembelajaran Efektif" in this year for this user
         $existingDates = PenjadwalanAktivitas::query()
@@ -289,7 +289,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     foreach ($period as $date) {
                         $exists = PenjadwalanAktivitas::where('nama', 'Pembelajaran Efektif')
                             ->where('tanggal_mulai', $date->format('Y-m-d'))
-                            ->where('created_by', $user->id_organization ?? $user->organization_id)
+                            ->where('created_by', $user->id_organization ?? $user->id_organization)
                             ->exists();
 
                         if ($exists) {
@@ -303,23 +303,23 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                             'tanggal_selesai' => $date->format('Y-m-d'),
                             'jam_mulai' => null,
                             'jam_selesai' => null,
-                            'created_by' => $user->id_organization ?? $user->organization_id ?? null,
+                            'created_by' => $user->id_organization ?? $user->id_organization ?? null,
                         ]);
 
                         PenjadwalanAktivitasApproval::create([
                             'activity_id' => $aktivitas->id,
-                            'unit_id' => $user->id_organization ?? $user->organization_id ?? null,
+                            'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
                             'status' => 'approved',
                         ]);
 
                         PenjadwalanAktivitasUnit::create([
                             'activity_id' => $aktivitas->id,
-                            'unit_id' => $user->id_organization ?? $user->organization_id ?? null,
+                            'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
                         ]);
 
                         AktivitasOrganisasi::create([
                             'id_aktivitas' => $aktivitas->id,
-                            'id_organization' => $user->id_organization ?? $user->organization_id ?? null,
+                            'id_organization' => $user->id_organization ?? $user->id_organization ?? null,
                         ]);
 
                         $createdCount++;
@@ -330,7 +330,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         // Find and delete the activity for this specific date and user
                         $deleted = PenjadwalanAktivitas::where('nama', 'Pembelajaran Efektif')
                             ->where('tanggal_mulai', $date->format('Y-m-d'))
-                            ->where('created_by', $user->id_organization ?? $user->organization_id)
+                            ->where('created_by', $user->id_organization ?? $user->id_organization)
                             ->delete();
 
                         // Note: Pivot tables usually rely on foreign key cascade delete.

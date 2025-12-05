@@ -43,6 +43,11 @@ class PenjadwalanAktivitas extends Model
     {
         return $this->belongsToMany(Organization::class, 'aktivitas_organisasi', 'id_aktivitas', 'id_organization');
     }
+
+    public function approvals()
+    {
+        return $this->hasMany(PenjadwalanAktivitasApproval::class, 'activity_id', 'id');
+    }
 }
 
 // enum KategoriPenjadwalanAktivitas: string

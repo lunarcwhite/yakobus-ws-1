@@ -102,7 +102,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
 
-        $data['created_by'] = Auth::user()->organization_id;
+        $data['created_by'] = Auth::user()->id_organization;
 
         // Ensure id_program_kerja is explicitly null (optional, depending on DB default)
         $data['id_program_kerja'] = null;
