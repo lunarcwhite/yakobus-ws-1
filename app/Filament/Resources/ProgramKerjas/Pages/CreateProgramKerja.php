@@ -184,7 +184,7 @@ class CreateProgramKerja extends CreateRecord
             PenjadwalanAktivitasApproval::create([
                 'activity_id' => $pj_activity->id,
                 'unit_id' => $userUnit,
-                'status' => 'pending',
+                'status' => 'approved',
             ]);
 
             Notification::make()
