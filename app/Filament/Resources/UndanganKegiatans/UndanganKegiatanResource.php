@@ -15,6 +15,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
+use UnitEnum;
 
 class UndanganKegiatanResource extends Resource
 {
@@ -23,6 +24,12 @@ class UndanganKegiatanResource extends Resource
     protected static ?string $pluralModelLabel = 'Undangan Kegiatan';
 
     protected static ?string $pluralLabel = 'Undangan Kegiatan';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BellAlert;
 
     public static function getNavigationBadge(): ?string
     {
@@ -40,8 +47,6 @@ class UndanganKegiatanResource extends Resource
     {
         return static::getNavigationBadge() > 0 ? 'warning' : 'primary';
     }
-
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     public static function form(Schema $schema): Schema
     {

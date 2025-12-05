@@ -23,6 +23,8 @@ class PenjadwalanKategoriResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
+    protected static ?int $navigationSort = 5;
+
     protected static ?string $pluralModelLabel = 'Kategori Baku';
 
     protected static ?string $pluralLabel = 'Kategori Baku';

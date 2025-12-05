@@ -44,6 +44,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
+    protected static ?int $navigationSort = 4;
+
     protected static ?string $title = 'Minggu Efektif Belajar';
 
     protected string $view = 'filament.pages.manage-effective-weeks';
