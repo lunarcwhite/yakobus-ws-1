@@ -28,13 +28,17 @@ class PenjadwalanAktivitasForm
                     Select::make('kategori')
                         ->searchable()
                         ->preload()
-                        ->options(
-                            collect(KategoriPenjadwalanAktivitas::cases())
-                                ->reject(fn ($case) => $case === KategoriPenjadwalanAktivitas::Program)
+                        ->options(function (string $operation) {
+                            return collect(KategoriPenjadwalanAktivitas::cases())
+
+                                ->when(
+                                    $operation == 'create',
+                                    fn ($collection) => $collection->reject(fn ($case) => $case === KategoriPenjadwalanAktivitas::Program)
+                                )
                                 ->mapWithKeys(fn ($case) => [
                                     $case->value => trim(preg_replace('/(?<!^)([A-Z])/', ' $1', $case->name)),
-                                ])
-                        )
+                                ]);
+                        })
 
                         ->required(),
                     Select::make('aktivitasOrganisasi')
@@ -69,13 +73,13 @@ class PenjadwalanAktivitasForm
 
                         TimePicker::make('jam_mulai')
                             ->label('Jam Mulai')
-                            ->required()
+
                             ->seconds(false)
                             ->live(),
 
                         TimePicker::make('jam_selesai')
                             ->label('Jam Selesai')
-                            ->required()
+
                             ->seconds(false)
 
                             ->rules([

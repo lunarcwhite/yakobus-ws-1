@@ -11,7 +11,7 @@ class PenjadwalanAktivitas extends Model
     protected $fillable = [
         'id_program_kerja',
         'nama',
-        'kategori', 
+        'kategori',
         'tanggal_mulai',
         'tanggal_selesai',
         'jam_mulai',
