@@ -59,8 +59,7 @@ class DaftarKebutuhanForm
                                         return $programKerja->anggaranProgramKerja->mapWithKeys(function ($anggaran) {
                                             return [$anggaran->id => $anggaran->itemAnggaran->nama_item_anggaran ?? '-'];
                                         })->toArray();
-                                    })
-                                    ->required(),
+                                    }),
                                 Repeater::make('daftarKebutuhan')
                                     ->hiddenLabel()
                                     ->reorderable(false)

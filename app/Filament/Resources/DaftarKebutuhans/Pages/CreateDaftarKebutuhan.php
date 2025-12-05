@@ -17,21 +17,25 @@ class CreateDaftarKebutuhan extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
+        // dd($data);
         $this->programKerjaId = $data['id_program_kerja'];
         $programKerjaId = $data['id_program_kerja'];
 
         foreach ($data['itemAnggaran'] ?? [] as $item) {
 
             $idItemAnggaran = $item['id_item_anggaran'] ?? null;
-            if (!$idItemAnggaran) continue;
-            $AnggaranProgramKerja = AnggaranProgramKerja::where('id', $item['id_item_anggaran'])->first();
+            $dataIdAnggaran = null;
+            if ($idItemAnggaran != null) {
+                $AnggaranProgramKerja = AnggaranProgramKerja::where('id', $item['id_item_anggaran'])->first();
+                $dataIdAnggaran = $AnggaranProgramKerja->id_item_anggaran;
+            }
 
             foreach ($item['daftarKebutuhan'] ?? [] as $kebutuhan) {
                 try {
                     DaftarKebutuhan::create([
                         'id_program_kerja'         => $programKerjaId,
                         'id_anggaran_program_kerja' => $idItemAnggaran,
-                        'id_item_anggaran'         => $AnggaranProgramKerja->id_item_anggaran,
+                        'id_item_anggaran'         => $dataIdAnggaran,
                         'kebutuhan'                => $kebutuhan['kebutuhan'],
                         'jumlah'                   => $kebutuhan['jumlah'],
                         'id_satuan_kuantitas'      => $kebutuhan['id_satuan_kuantitas'],

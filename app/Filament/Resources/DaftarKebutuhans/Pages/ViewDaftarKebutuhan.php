@@ -3,16 +3,15 @@
 namespace App\Filament\Resources\DaftarKebutuhans\Pages;
 
 use App\Filament\Resources\DaftarKebutuhans\DaftarKebutuhanResource;
-use App\Models\AnggaranProgramKerja;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\DaftarKebutuhan;
-use App\Models\ItemAnggaran;
 
 class ViewDaftarKebutuhan extends ViewRecord
 {
     protected static string $resource = DaftarKebutuhanResource::class;
+
 
     public function getRecord(): Model
     {
@@ -20,55 +19,52 @@ class ViewDaftarKebutuhan extends ViewRecord
 
         $programKerjaId = $record->id_program_kerja;
 
-        // Ambil semua anggaran program kerja + item + daftar kebutuhan + relasi tambahan
-        $anggaran = AnggaranProgramKerja::with([
+        // Ambil daftar kebutuhan + semua relasi yang diperlukan
+        $kebutuhan = DaftarKebutuhan::with([
             'itemAnggaran',
-            'daftarKebutuhan.penyediaKebutuhan',
-            'daftarKebutuhan.klasifikasiKebutuhan',
-            'daftarKebutuhan.satuanKuantitas',
+            'satuanKuantitas',
+            'penyediaKebutuhan',
+            'klasifikasiKebutuhan',
         ])
             ->where('id_program_kerja', $programKerjaId)
             ->get()
-            ->map(function ($item) {
-                // dd($item);
-                return [
-                    'id_item_anggaran'     => $item->itemAnggaran?->id,
-                    'itemAnggaran'         => [
-                        'nama_item_anggaran' => $item->itemAnggaran?->nama_item_anggaran,
-                    ],
+            // Grouping berdasarkan id_item_anggaran, gunakan key custom untuk null
+            ->groupBy(function ($item) {
+                return $item->id_item_anggaran ?? 'no_item';
+            })
+            ->map(function ($group, $key) {
 
-                    'daftarKebutuhan' => $item->daftarKebutuhan->map(function ($k) {
+                $namaItem = ($key === 'no_item')
+                    ? 'Tidak terkait item anggaran'
+                    : ($group->first()->itemAnggaran->nama_item_anggaran ?? 'Tidak terkait item anggaran');
+
+                return [
+                    'nama_item_anggaran' => $namaItem,
+                    'daftarKebutuhan' => $group->map(function ($item) {
                         return [
-                            'penyediaKebutuhan' => [
-                                'penyedia_kebutuhan' => $k->penyediaKebutuhan?->penyedia_kebutuhan,
-                            ],
-                            'klasifikasiKebutuhan' => [
-                                'klasifikasi_kebutuhan' => $k->klasifikasiKebutuhan?->klasifikasi_kebutuhan,
-                            ],
-                            'satuanKuantitas' => [
-                                'satuan_kuantitas' => $k->satuanKuantitas?->satuan_kuantitas,
-                            ],
-                            'tanggal_mulai_dibutuhkan'   => $k->tanggal_mulai_dibutuhkan,
-                            'tanggal_selesai_dibutuhkan' => $k->tanggal_selesai_dibutuhkan,
-                            'kebutuhan'        => $k->kebutuhan,
-                            'jumlah'           => $k->jumlah,
-                            'keterangan'       => $k->keterangan,
-                            'kategori'         => $k->kategori,
-                            'aktivitas'        => $k->aktivitas,
-                            'kelompok'         => $k->kelompok,
+                            'kebutuhan' => $item->kebutuhan,
+                            'jumlah' => $item->jumlah,
+                            'satuanKuantitas' => $item->satuanKuantitas,
+                            'keterangan' => $item->keterangan,
+                            'penyediaKebutuhan' => $item->penyediaKebutuhan,
+                            'klasifikasiKebutuhan' => $item->klasifikasiKebutuhan,
+                            'tanggal_mulai_dibutuhkan' => $item->tanggal_mulai_dibutuhkan,
+                            'tanggal_selesai_dibutuhkan' => $item->tanggal_selesai_dibutuhkan,
+                            'kategori' => $item->kategori,
+                            'aktivitas' => $item->aktivitas,
+                            'kelompok' => $item->kelompok,
                         ];
                     })->toArray(),
                 ];
-            });
+            })
+            ->values() // reset index
+            ->toArray();
 
-        // simpan struktur ini ke record supaya mutateFormDataBeforeFill dapat memakainya
-        $record->anggaranProgramKerja = $anggaran->toArray();
+        // Taruh data ke record untuk Infloist
+        $record->itemAnggaran = $kebutuhan;
 
         return $record;
     }
-
-
-
 
     protected function getHeaderActions(): array
     {
