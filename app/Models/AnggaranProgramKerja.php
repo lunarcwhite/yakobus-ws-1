@@ -22,7 +22,7 @@ class AnggaranProgramKerja extends Model
         'harga_satuan',
         'total',
         'jenis_pembayaran',
-        'status_anggaran'
+        'status_anggaran',
     ];
 
     public function programKerja()
@@ -48,6 +48,12 @@ class AnggaranProgramKerja extends Model
     public function satuanVolume()
     {
         return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
+    }
+
+
+    public function updateAnggaranProgramKerja()
+    {
+        return $this->hasOne(UpdateAnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
     }
 
     public function daftarKebutuhan()

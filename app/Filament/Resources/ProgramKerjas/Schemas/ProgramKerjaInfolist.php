@@ -20,10 +20,11 @@ class ProgramKerjaInfolist
                 Section::make('Informasi Program Kerja')
                     ->collapsible()
                     ->schema([
+                        TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun Pelajaran'),
                         Group::make()->schema([
-                            TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun Pelajaran'),
                             TextEntry::make('bidang.nama_bidang')->label('Bidang'),
-                            TextEntry::make('organization.nama_organization')->label('Unit'),
+                            TextEntry::make('organization.nama_organization')->label('Unit Yang Membuat'),
+                            TextEntry::make('programOrganization.nama_organization')->label('Unit Yang Terlibat'),
                         ])->columns(3),
 
                         Group::make()->schema([
@@ -37,7 +38,7 @@ class ProgramKerjaInfolist
                                 ->label('Latar Belakang Kebutuhan / Isu'),
                             TextEntry::make('status_approval')
                                 ->label('Status Program')
-                                ->formatStateUsing(fn($state) => match ($state) {
+                                ->formatStateUsing(fn ($state) => match ($state) {
                                     0 => 'Pending',
                                     1 => 'Approved',
                                     2 => 'Butuh Revisi',
