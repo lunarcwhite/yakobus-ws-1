@@ -8,10 +8,8 @@ class Organization extends Model
 {
     protected $table = 'organization';
 
-    protected $guarded = [
-        'id',
-        'created_at',
-        'updated_at',
+    protected $fillable = [
+        'nama_organization',
     ];
 
     public function bidang()

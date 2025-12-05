@@ -145,8 +145,6 @@ class ProgramKerja extends Model
 
     /**
      * Get all of the daftarKebutuhan for the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarKebutuhan(): HasMany
     {
