@@ -116,8 +116,9 @@ class UpdateAnggaranProgramKerjasTable
                         UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
                     )),
 
-                EditAction::make()
-                    ->label('Edit') // optional, just to clarify the behavior
+                EditAction::make('editUpdateAnggaran')
+                    ->label('Ubah Anggaran')
+                    ->icon('heroicon-m-chart-bar')
                     ->url(function ($record) {
                         $existingId = UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
 
@@ -130,9 +131,11 @@ class UpdateAnggaranProgramKerjasTable
 
                         // Otherwise, go to create page
                         return route('filament.admin.resources.update-anggaran-program-kerjas.create', [
-                            'id_program_kerja' => $record->id, // optional, pass context if needed
+                            'id_program_kerja' => $record->id,
                         ]);
-                    }),
+                    })
+    // OWNERSHIP CHECK: Only the Unit that owns the program can edit/create updates
+                    ->visible(fn ($record) => $record->id_organization == auth()->user()->id_organization),
 
             ])
             ->toolbarActions([

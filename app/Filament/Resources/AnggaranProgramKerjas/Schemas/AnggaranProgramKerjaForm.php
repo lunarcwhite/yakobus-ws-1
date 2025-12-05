@@ -4,7 +4,6 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Schemas;
 
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -52,17 +51,19 @@ class AnggaranProgramKerjaForm
                             Group::make()->schema([
                                 Select::make('id_item_anggaran')
                                     ->label('Item Anggaran')
+                                    ->searchable()
+                                    ->preload()
                                     ->relationship('itemAnggaran', 'nama_item_anggaran')
                                     ->required(),
                                 TextInput::make('keterangan')
-                                    ->placeholder('opsional')
+                                    ->placeholder('opsional'),
                             ])->columns(2),
                             Group::make()->schema([
                                 TextInput::make('q1_kuantitas')
                                     ->label('Q1 Kuantitas')
                                     ->live(debounce: 400)
                                     ->afterStateUpdated(
-                                        fn($state, callable $set, callable $get) => $set(
+                                        fn ($state, callable $set, callable $get) => $set(
                                             'jumlah_q1_q2_q3',
                                             ($get('q1_kuantitas') ?? 0)
                                                 * ($get('q2_frekuensi') ?? 0)
@@ -87,7 +88,7 @@ class AnggaranProgramKerjaForm
                                     ->live(debounce: 400)
 
                                     ->afterStateUpdated(
-                                        fn($state, callable $set, callable $get) => $set(
+                                        fn ($state, callable $set, callable $get) => $set(
                                             'jumlah_q1_q2_q3',
                                             ($get('q1_kuantitas') ?? 0)
                                                 * ($get('q2_frekuensi') ?? 0)
@@ -111,7 +112,7 @@ class AnggaranProgramKerjaForm
                                     ->label('Q3 Volume')
                                     ->live(debounce: 400)
                                     ->afterStateUpdated(
-                                        fn($state, callable $set, callable $get) => $set(
+                                        fn ($state, callable $set, callable $get) => $set(
                                             'jumlah_q1_q2_q3',
                                             ($get('q1_kuantitas') ?? 0)
                                                 * ($get('q2_frekuensi') ?? 0)
@@ -151,7 +152,7 @@ class AnggaranProgramKerjaForm
                                         self::calculateTotalHarga($set, $get);
 
                                         $items = $get('../../items');
-                                        $grand = collect($items)->sum(fn($item) => (float) ($item['total'] ?? 0));
+                                        $grand = collect($items)->sum(fn ($item) => (float) ($item['total'] ?? 0));
                                         $set('../../total_seluruh_anggaran', $grand);
                                     }),
                             ])->columns(2),

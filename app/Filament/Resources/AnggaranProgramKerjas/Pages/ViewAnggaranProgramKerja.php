@@ -55,9 +55,12 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        $record = parent::getRecord();
 
         return [
-            EditAction::make(),
+            EditAction::make()->visible(function () use ($record) {
+                return $record->id_organization == auth()->user()->id_organization;
+            }),
         ];
     }
 }

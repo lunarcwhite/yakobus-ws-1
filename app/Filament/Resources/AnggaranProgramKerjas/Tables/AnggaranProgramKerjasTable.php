@@ -110,13 +110,18 @@ class AnggaranProgramKerjasTable
                     )
                     ->visible(fn ($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
-                EditAction::make()
-                    ->url(
-                        fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    )
-                    ->visible(fn ($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                EditAction::make('editAnggaran') // Good practice to give unique names if multiple EditActions exist
+                    ->label('Ubah Anggaran')
+                    ->icon('heroicon-m-banknotes')
+                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
+                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                    ]))
+                    ->visible(fn ($record) =>
+                        // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
+                        $record->id_organization == auth()->user()->id_organization
+                        // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
+                        && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                    ),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([
