@@ -13,12 +13,15 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class PenjadwalanKategoriResource extends Resource
 {
     protected static ?string $model = PenjadwalanKategori::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
     protected static ?string $pluralModelLabel = 'Kategori Baku';
 
