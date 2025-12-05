@@ -24,6 +24,12 @@ class UndanganKegiatansTable
                 function () {
                     $userOrgId = Auth::user()->id_organization;
 
+                    if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                        return PenjadwalanAktivitas::query()->whereHas('approvals', function (Builder $query) {
+                            $query->where('status', 'pending');
+                        });
+                    }
+
                     return PenjadwalanAktivitas::query()
                         ->whereHas('approvals', function (Builder $query) use ($userOrgId) {
                             $query->where('unit_id', $userOrgId)
@@ -56,6 +62,11 @@ class UndanganKegiatansTable
                     ->modalActions([
                         Action::make('approve')
                             ->label('Approve')
+                            ->disabled(function () {
+                                $user = Auth::user();
+
+                                return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                            })
                             ->icon('heroicon-m-check')
                             ->color('success')
                             ->requiresConfirmation()
@@ -85,6 +96,11 @@ class UndanganKegiatansTable
                         // 3. REJECT ACTION
                         Action::make('reject')
                             ->label('Tolak')
+                            ->disabled(function () {
+                                $user = Auth::user();
+
+                                return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                            })
                             ->icon('heroicon-m-x-mark')
                             ->color('danger')
                             ->requiresConfirmation()
@@ -116,6 +132,11 @@ class UndanganKegiatansTable
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-m-check')
+                    ->disabled(function () {
+                        $user = Auth::user();
+
+                        return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                    })
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (PenjadwalanAktivitas $record) {
@@ -143,6 +164,11 @@ class UndanganKegiatansTable
                 // 3. REJECT ACTION
                 Action::make('reject')
                     ->label('Tolak')
+                    ->disabled(function () {
+                        $user = Auth::user();
+
+                        return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                    })
                     ->icon('heroicon-m-x-mark')
                     ->color('danger')
                     ->requiresConfirmation()

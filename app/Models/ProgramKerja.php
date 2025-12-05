@@ -206,4 +206,9 @@ class ProgramKerja extends Model
     {
         return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization');
     }
+
+    public function penjadwalanAktivitas()
+    {
+        return $this->hasMany(PenjadwalanAktivitas::class, 'id_program_kerja', 'id');
+    }
 }

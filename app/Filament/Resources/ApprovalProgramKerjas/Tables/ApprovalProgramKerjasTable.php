@@ -35,8 +35,8 @@ class ApprovalProgramKerjasTable
                         }
                     })
                     ->when(
-                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        fn($query) => $query->where('id_organization', $user->id_organization)
+                        $user && ! $user->hasRole('SUPER_ADMIN') && ! $user->hasRole('PLH'),
+                        fn ($query) => $query->where('id_organization', $user->id_organization)
                     )
                     ->withSum('anggaranProgramKerja', 'total')
             )
@@ -52,14 +52,22 @@ class ApprovalProgramKerjasTable
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
                 TextColumn::make('status_approval')
-                    ->label('Status Program')
+                    ->label('Status')
+                    ->badge() // Made this a badge too for consistency
                     ->sortable()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         0 => 'Pending',
                         1 => 'Approved',
                         2 => 'Butuh Revisi',
                         3 => 'Diajukan',
                         default => '-',
+                    })
+                    ->color(fn ($state) => match ($state) {
+                        0 => 'gray',
+                        1 => 'success',
+                        2 => 'danger',
+                        3 => 'info',
+                        default => 'gray',
                     }),
                 TextColumn::make('status_changed_by')
                     ->label('Diubah Oleh'),
@@ -72,7 +80,7 @@ class ApprovalProgramKerjasTable
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.program-kerjas.view', [
+                        fn ($record) => route('filament.admin.resources.program-kerjas.view', [
                             'record' => ProgramKerja::where('id', $record->id)->value('id'),
                         ]),
                     ),
@@ -80,7 +88,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approve Program KU')
                     ->icon('heroicon-s-check-circle')
                     ->color('info')
-                    ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Approve Program?') // judul modal
                     ->modalSubheading('Yakin ingin approve program ini?')
@@ -106,7 +114,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approve Program PLH')
                     ->icon('heroicon-s-check-circle')
                     ->color('info')
-                    ->visible(fn($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Approve Program?') // judul modal
                     ->modalSubheading('Yakin ingin approve program ini?')
@@ -133,7 +141,7 @@ class ApprovalProgramKerjasTable
                         ->label('Approve Program')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn($record) => ($user->hasRole('PLH')))  // muncul hanya jika status_approval = 0
+                        ->visible(fn ($record) => ($user->hasRole('PLH')))  // muncul hanya jika status_approval = 0
                         ->requiresConfirmation() // tampilkan modal konfirmasi
                         ->modalHeading('Approve Program?') // judul modal
                         ->modalDescription('Anda akan approve semua program yang dipilih?')
@@ -145,6 +153,7 @@ class ApprovalProgramKerjasTable
                                     ]); // ubah ke 3
                                 } catch (\Throwable $th) {
                                     dd($th->getMessage());
+
                                     return;
                                 }
                             }
