@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
 use App\Models\KategoriPenjadwalanAktivitas;
 use App\Models\Organization;
@@ -173,6 +174,11 @@ class CreateProgramKerja extends CreateRecord
                 'tanggal_selesai' => $tanggalSelesai,
                 'created_by' => $userUnit,
                 'id_program_kerja' => $this->record->id,
+            ]);
+
+            AktivitasOrganisasi::create([
+                'aktivitas_id' => $pj_activity->id,
+                'unit_id' => $userUnit,
             ]);
 
             PenjadwalanAktivitasApproval::create([
