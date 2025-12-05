@@ -104,6 +104,14 @@ class UndanganKegiatansTable
                                         ->send();
                                 }
                             })->successRedirectUrl(UndanganKegiatanResource::getUrl('index')),
+
+                        Action::make('programKerjaSee')
+                            ->icon('heroicon-m-link')
+                            ->label('Lihat Program Kerja')
+                            ->visible(function (PenjadwalanAktivitas $record) {
+                                return $record->id_program_kerja != null;
+                            })
+                            ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
                     ]),
                 Action::make('approve')
                     ->label('Approve')
