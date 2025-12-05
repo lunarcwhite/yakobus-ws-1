@@ -5,7 +5,6 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
-use App\Models\KategoriPenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\ProgramKerja;
@@ -152,10 +151,12 @@ class EditProgramKerja extends EditRecord
         }
 
         // --- CHECK 2: Pembelajaran Efektif Conflict ---
+
         if (! $conflictMessage) {
+
             // Also ensure we don't conflict with the PenjadwalanAktivitas that belongs to THIS program
-            $scheduleConflict = PenjadwalanAktivitas::where('kategori', KategoriPenjadwalanAktivitas::PembelajaranEfektif->value)
-                ->where('id_program_kerja', '!=', $this->record->id)
+            $scheduleConflict = PenjadwalanAktivitas::where('kategori', 'cat-1')
+                // ->where('id_program_kerja', '!=', $this->record->id)
                 ->where(function ($query) use ($minDate, $maxDate) {
                     $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
                         ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])

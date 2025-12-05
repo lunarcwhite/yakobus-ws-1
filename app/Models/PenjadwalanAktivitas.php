@@ -45,9 +45,9 @@ class PenjadwalanAktivitas extends Model
     }
 }
 
-enum KategoriPenjadwalanAktivitas: string
-{
-    case PembelajaranEfektif = 'cat-1';
-    case Program = 'cat-2';
-    case Event = 'cat-3';
-}
+// enum KategoriPenjadwalanAktivitas: string
+// {
+//     case PembelajaranEfektif = 'cat-1';
+//     case Program = 'cat-2';
+//     case Event = 'cat-3';
+// }

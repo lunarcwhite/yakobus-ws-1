@@ -5,7 +5,6 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
-use App\Models\KategoriPenjadwalanAktivitas;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
@@ -97,7 +96,8 @@ class CreateProgramKerja extends CreateRecord
 
         if (! $conflictMessage) {
             // JADWAL KONFLIK
-            $scheduleConflict = PenjadwalanAktivitas::where('kategori', KategoriPenjadwalanAktivitas::PembelajaranEfektif->value)
+            $scheduleConflict = PenjadwalanAktivitas::where('kategori', 'cat-1')
+
                 ->where(function ($query) use ($minDate, $maxDate) {
                     $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
                         ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
@@ -169,7 +169,7 @@ class CreateProgramKerja extends CreateRecord
 
             $pj_activity = PenjadwalanAktivitas::create([
                 'nama' => $this->record->nama_program_kerja,
-                'kategori' => KategoriPenjadwalanAktivitas::Program,
+                'kategori' => 'cat-2',
                 'tanggal_mulai' => $tanggalMulai,
                 'tanggal_selesai' => $tanggalSelesai,
                 'created_by' => $userUnit,

@@ -17,6 +17,7 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -83,7 +84,16 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->modalHeading('Atur Minggu Efektif Belajar')
                     ->modalDescription('Pilih minggu-minggu yang akan dijadikan minggu efektif belajar.')
                     ->modalSubmitActionLabel('Simpan Jadwal')
-                    ->form([
+                    ->schema([
+
+                        Actions::make([
+                            Action::make('save_top')
+                                ->label('Simpan Jadwal')
+                                ->icon('heroicon-m-check')
+                                ->color('primary')
+                                // Trik: Jadikan type='submit' agar tombol ini memicu 'submit' form utama modal
+                                ->extraAttributes(['type' => 'submit']),
+                        ])->alignRight(),
                         // 1. Year Selector with Arrows
                         Section::make()
                             ->schema([
