@@ -19,7 +19,7 @@ class PenjadwalanHariLiburResource extends Resource
 {
     protected static ?string $model = PenjadwalanHariLibur::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Sun;
 
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 

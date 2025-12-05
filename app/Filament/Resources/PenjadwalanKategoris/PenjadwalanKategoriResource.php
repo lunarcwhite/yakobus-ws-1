@@ -19,7 +19,7 @@ class PenjadwalanKategoriResource extends Resource
 {
     protected static ?string $model = PenjadwalanKategori::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Tag;
 
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
