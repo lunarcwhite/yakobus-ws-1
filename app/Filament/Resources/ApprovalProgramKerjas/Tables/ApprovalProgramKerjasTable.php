@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -22,22 +23,7 @@ class ApprovalProgramKerjasTable
 
         return $table
             ->query(
-                ProgramKerja::query()
-                    ->where(function ($query) {
-                        if (auth()->user()->hasRole('PLH')) {
-                            $query->where('status_approval', 1)->where('status_changed_by', '!=', 'PLH');
-                        } else {
-                            $query->whereIn('status_approval', [2, 3])
-                                ->orWhere(function ($subQuery) {
-                                    $subQuery->where('status_approval', 1)
-                                        ->where('status_changed_by', '!=', 'PLH');
-                                });
-                        }
-                    })
-                    ->when(
-                        $user && ! $user->hasRole('SUPER_ADMIN') && ! $user->hasRole('PLH'),
-                        fn ($query) => $query->where('id_organization', $user->id_organization)
-                    )
+                QueryUtils::applyAccessControl(ProgramKerja::query(), null)
                     ->withSum('anggaranProgramKerja', 'total')
             )
             ->columns([

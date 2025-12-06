@@ -9,6 +9,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Auth;
 
 class PengajuanHonorForm
 {
@@ -26,9 +27,15 @@ class PengajuanHonorForm
                                 $query = \App\Models\ProgramKerja::query();
 
                                 if (
-                                    $user
-                                    && $user->id_organization
-                                    && optional($user->organization)->nama_organization != 'SUPER_ADMIN'
+                                    $user->hasRole(['PIC'])
+                                ) {
+                                    $query->whereHas('aktor.employee', function ($q) {
+                                        $q->where('user_id', Auth::user()->id);
+                                    });
+                                }
+
+                                if (
+                                    ! $user->hasRole(['SUPER_ADMIN', 'PLH'])
                                 ) {
                                     $query->where('id_organization', $user->id_organization);
                                 }

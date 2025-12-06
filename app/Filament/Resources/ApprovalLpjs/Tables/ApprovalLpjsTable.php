@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ApprovalLpjs\Tables;
 
+use App\Models\ApprovalLpj;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,6 +19,11 @@ class ApprovalLpjsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(
+                    ApprovalLpj::query(), 'bulanPelaporanLpj.programKerja'
+                )
+            )
             ->columns([
                 TextColumn::make('bulanPelaporanLpj.programKerja.nama_program_kerja')
                     ->label('Program Kerja')

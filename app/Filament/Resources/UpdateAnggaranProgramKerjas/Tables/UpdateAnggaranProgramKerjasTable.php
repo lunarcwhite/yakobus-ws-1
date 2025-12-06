@@ -4,6 +4,7 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
 use App\Models\UpdateAnggaranProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -19,28 +20,7 @@ class UpdateAnggaranProgramKerjasTable
 
         return $table
             ->query(
-                ProgramKerja::query()
-                    ->when(
-                        // Keep your existing permission check
-                        $user && ! $user->hasRole(['PLH', 'SUPER_ADMIN']),
-
-                        // Updated Filter Logic: Owned OR Invited
-                        fn ($query) => $query->where(function ($subQuery) use ($user) {
-                            $subQuery
-                                // 1. Owned by Unit
-                                ->where('id_organization', $user->id_organization)
-                                // 2. Invited via Program Activity (Cat-2) & Approved
-                                ->orWhereHas('penjadwalanAktivitas', function ($activityQuery) use ($user) {
-                                    $activityQuery
-                                        ->where('kategori', 'cat-2')
-                                        ->whereHas('approvals', function ($approvalQuery) use ($user) {
-                                            $approvalQuery
-                                                ->where('unit_id', $user->id_organization)
-                                                ->where('status', 'approved');
-                                        });
-                                });
-                        })
-                    )
+                QueryUtils::applyAccessControl(ProgramKerja::query(), null)
                     ->withSum('anggaranProgramKerja', 'total')
                     ->withSum('updateAnggaranProgramKerja', 'total')
             )
@@ -54,9 +34,9 @@ class UpdateAnggaranProgramKerjasTable
                     })
                     ->badge()
                     ->getStateUsing(function (ProgramKerja $record) use ($user) {
-                        // Safe check for PLH who might not have organization
+
                         if (! $user->id_organization) {
-                            return 'Admin View';
+                            return 'Terhubung';
                         }
 
                         return $record->id_organization == $user->id_organization

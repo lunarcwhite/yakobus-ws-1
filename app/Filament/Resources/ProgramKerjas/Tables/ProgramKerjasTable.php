@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -22,33 +23,8 @@ class ProgramKerjasTable
         $level = $user->level;
 
         return $table
-            ->modifyQueryUsing(function (Builder $query) use ($user) {
-                // 1. PLH & Super Admin Bypass (See Everything)
-                if ($user->hasRole('PLH') || $user->hasRole('SUPER_ADMIN')) {
-                    return $query;
-                }
-
-                $userOrgId = $user->id_organization;
-
-                // 2. Complex Filter: (Owned by Unit) OR (Invited via Program Activity)
-                return $query->where(function (Builder $groupQuery) use ($userOrgId) {
-
-                    // Condition A: Standard Ownership
-                    $groupQuery->where(function ($q) use ($userOrgId) {
-                        $q->where('id_organization', $userOrgId);
-                    })
-
-                    // Condition B: Invited via Activity (Cat-2 "Program")
-                        ->orWhereHas('penjadwalanAktivitas', function (Builder $activityQuery) use ($userOrgId) {
-                            $activityQuery
-                                ->where('kategori', 'cat-2') // Specifically 'Program' category
-                                ->whereHas('approvals', function (Builder $approvalQuery) use ($userOrgId) {
-                                    $approvalQuery
-                                        ->where('unit_id', $userOrgId)
-                                        ->where('status', 'approved');
-                                });
-                        });
-                });
+            ->modifyQueryUsing(function (Builder $query) {
+                return QueryUtils::applyAccessControl($query);
             })
             // Optional: Sort so "Owned" programs appear first
             ->defaultSort(function (Builder $query) use ($user) {
@@ -71,8 +47,9 @@ class ProgramKerjasTable
                     ->badge()
                     ->getStateUsing(function (ProgramKerja $record) use ($user) {
                         // Safe check for PLH who might not have organization
+
                         if (! $user->id_organization) {
-                            return 'Admin View';
+                            return 'Terhubung';
                         }
 
                         return $record->id_organization == $user->id_organization

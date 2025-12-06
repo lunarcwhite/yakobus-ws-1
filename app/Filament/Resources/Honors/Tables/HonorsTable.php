@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Honors\Tables;
 
 use App\Models\Honor;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,6 +17,9 @@ class HonorsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(Honor::query(), 'programKerja')
+            )
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')

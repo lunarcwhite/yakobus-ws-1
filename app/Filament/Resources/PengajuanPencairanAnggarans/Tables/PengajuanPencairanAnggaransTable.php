@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Tables;
 
+use App\Models\PengajuanPencairanAnggaran;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -13,6 +15,9 @@ class PengajuanPencairanAnggaransTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(PengajuanPencairanAnggaran::query(), 'programKerja')
+            )
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')

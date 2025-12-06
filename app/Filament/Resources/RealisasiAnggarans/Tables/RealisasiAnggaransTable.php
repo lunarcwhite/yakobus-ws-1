@@ -4,6 +4,7 @@ namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
 use App\Models\BulanPelaporanLPJ;
 use App\Models\RealisasiAnggaran;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -20,12 +21,10 @@ class RealisasiAnggaransTable
 
         return $table
             ->query(
-                BulanPelaporanLPJ::query()
-                    ->when(
-                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        callback: fn ($query) => $query->whereHas('programKerja', fn ($q) => $q->where('id_organization', $user->id_organization)
-                        )
-                    )
+                QueryUtils::applyAccessControl(
+                    BulanPelaporanLPJ::query(),
+                    'programKerja'
+                )
                     ->withSum('realisasiAnggaran', 'total')
             )
             ->columns([

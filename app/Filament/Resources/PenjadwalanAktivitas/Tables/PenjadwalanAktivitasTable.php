@@ -26,6 +26,12 @@ class PenjadwalanAktivitasTable
                     return $query;
                 }
 
+                if (Auth::user()->hasRole('PIC')) {
+                    return $query->whereHas('programKerja.aktor.employee', function ($q) {
+                        $q->where('user_id', Auth::user()->id);
+                    });
+                }
+
                 return $query->where(function (Builder $subQuery) use ($userOrgId) {
 
                     $subQuery->where('created_by', $userOrgId)
@@ -45,6 +51,11 @@ class PenjadwalanAktivitasTable
                     ->badge()
                     ->hidden(Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                     ->getStateUsing(function (PenjadwalanAktivitas $record) {
+
+                        if (! Auth::user()->id_organization) {
+                            return 'Terhubung';
+                        }
+
                         return $record->created_by == Auth::user()->id_organization
                             ? 'Milik Unit'
                             : 'Undangan';
@@ -52,10 +63,12 @@ class PenjadwalanAktivitasTable
                     ->color(fn (string $state): string => match ($state) {
                         'Milik Unit' => 'success',
                         'Undangan' => 'warning',
+                        default => 'gray'
                     })
                     ->icon(fn (string $state): string => match ($state) {
                         'Milik Unit' => 'heroicon-m-home',
                         'Undangan' => 'heroicon-m-envelope',
+                        default => 'heroicon-m-eye'
                     }),
 
                 TextColumn::make('nama')
