@@ -19,6 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // datanyah
     Route::get('/categories', [PenjadwalanApiController::class, 'getCategories']);
     Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
+    Route::get('/activities/conflicted/count', [PenjadwalanApiController::class, 'getConflictedCount']);
     Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
     Route::get('/holidays', [PenjadwalanApiController::class, 'getHolidays']);
     Route::get('/units', [PenjadwalanApiController::class, 'getUnits']);
