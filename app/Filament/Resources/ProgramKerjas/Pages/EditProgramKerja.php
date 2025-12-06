@@ -40,7 +40,7 @@ class EditProgramKerja extends EditRecord
             ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
-                $this->create();
+                $this->save();
             });
     }
 
@@ -196,6 +196,12 @@ class EditProgramKerja extends EditRecord
                     ->orWhere(function ($sub) use ($minDate, $maxDate) {
                         $sub->where('tanggal_mulai', '<=', $minDate)
                             ->where('tanggal_selesai', '>=', $maxDate);
+                    });
+            })
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('created_by', $organizationId)
+                    ->orWhereHas('approvals', function ($q) use ($organizationId) {
+                        $q->where('unit_id', $organizationId)->where('status', 'approved');
                     });
             })
             ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);

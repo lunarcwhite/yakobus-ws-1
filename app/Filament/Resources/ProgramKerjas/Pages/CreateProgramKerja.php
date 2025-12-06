@@ -143,6 +143,12 @@ class CreateProgramKerja extends CreateRecord
                             ->where('tanggal_selesai', '>=', $maxDate);
                     });
             })
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('created_by', $organizationId)
+                    ->orWhereHas('approvals', function ($q) use ($organizationId) {
+                        $q->where('unit_id', $organizationId)->where('status', 'approved');
+                    });
+            })
             ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);
 
         if ($conflictingActivities->isNotEmpty()) {

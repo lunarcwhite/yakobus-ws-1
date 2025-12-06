@@ -8,10 +8,11 @@ use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
 use Carbon\Carbon;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class CreatePenjadwalanAktivitas extends CreateRecord
 {
@@ -34,9 +35,9 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => $arguments['message'] ?? 'Terdapat konflik jadwal.')
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
-            ->color('danger')
+            ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->create();
@@ -45,15 +46,12 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function beforeCreate(): void
     {
-
         if ($this->ignoreConflicts) {
             return;
         }
 
         $data = $this->data;
-
         $organizationId = Auth::user()->id_organization;
-
         $startDate = $data['tanggal_mulai'] ?? null;
         $endDate = $data['tanggal_selesai'] ?? null;
 
@@ -64,11 +62,25 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         $readableMin = Carbon::parse($startDate)->translatedFormat('d F Y');
         $readableMax = Carbon::parse($endDate)->translatedFormat('d F Y');
 
-        $conflictMessage = null;
+        // STYLES & HELPER
+        $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
+        $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
+        $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
+        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; font-weight: normal;';
 
-        $scheduleConflict = PenjadwalanAktivitas::query()
-            ->whereIn('kategori', ['cat-1', 'cat-2']) // Check both Pembelajaran Efektif and Program
-            ->where('created_by', $organizationId)
+        $formatDate = function ($start, $end) {
+            if (! $start) {
+                return '';
+            }
+            $s = Carbon::parse($start)->translatedFormat('d M');
+            $e = $end ? Carbon::parse($end)->translatedFormat('d M Y') : '';
+
+            return "{$s} - {$e}";
+        };
+
+        // --- CHECK CONFLICTS ---
+        $conflictingActivities = PenjadwalanAktivitas::query()
+            ->whereIn('kategori', ['cat-1', 'cat-2'])
             ->where(function ($query) use ($startDate, $endDate) {
                 $query->whereBetween('tanggal_mulai', [$startDate, $endDate])
                     ->orWhereBetween('tanggal_selesai', [$startDate, $endDate])
@@ -77,22 +89,34 @@ class CreatePenjadwalanAktivitas extends CreateRecord
                             ->where('tanggal_selesai', '>=', $endDate);
                     });
             })
-            ->exists();
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('created_by', $organizationId)
+                    ->orWhereHas('approvals', function ($q) use ($organizationId) {
+                        $q->where('unit_id', $organizationId)->where('status', 'approved');
+                    });
+            })
+            // Fetch Dates
+            ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);
 
-        if ($scheduleConflict) {
-            $conflictMessage = "Terdapat jadwal aktivitas dengan prioritas lebih tinggi pada rentang tanggal $readableMin s/d $readableMax.";
-        }
+        if ($conflictingActivities->isNotEmpty()) {
 
-        if ($conflictMessage) {
+            $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
+                $dateString = $formatDate($item->tanggal_mulai, $item->tanggal_selesai);
 
-            Notification::make()
-                ->warning()
-                ->title('Konflik Jadwal Terdeteksi')
-                ->body($conflictMessage)
-                ->send();
+                return "<li>
+                            <span>{$item->nama}</span><span style='{$dateStyle}'>({$dateString})</span>
+                        </li>";
+            })->implode('');
+
+            $htmlMessage = "
+                <p>Terdapat aktivitas lain yang melibatkan unit anda dengan prioritas lebih tinggi pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong>:</p>
+                <div style='{$boxStyle}'>
+                    <ul style='{$listStyle}'>$items</ul>
+                </div>
+            ";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $conflictMessage,
+                'message' => $htmlMessage,
             ]);
 
             $this->halt();
