@@ -14,7 +14,9 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 class CreateProgramKerja extends CreateRecord
@@ -74,10 +76,25 @@ class CreateProgramKerja extends CreateRecord
         $readableMin = Carbon::parse($minDate)->translatedFormat('d F Y');
         $readableMax = Carbon::parse($maxDate)->translatedFormat('d F Y');
 
-        $conflictMessage = null;
+        $conflictHTML = '';
 
-        // --- CHECK 1: Same Organization Program Kerja Conflict ---
-        $orgConflict = ProgramKerja::where('id_organization', $organizationId)
+        $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
+        $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
+        $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
+        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px;';
+
+        $formatDate = function ($start, $end) {
+            $s = Carbon::parse($start)->translatedFormat('d M');
+            $e = Carbon::parse($end)->translatedFormat('d M Y');
+
+            // If same year, you might want to hide year on start, etc.
+            // For now, simple format: "01 Jan - 03 Jan 2025"
+            return "{$s} - {$e}";
+        };
+
+        // --- CHECK 1: Program Kerja Conflicts (Owned OR Invited) ---
+        $conflictingPrograms = ProgramKerja::query()
+            // DATE OVERLAP
             ->whereHas('tanggalPelaksanaanKegiatan', function ($query) use ($minDate, $maxDate) {
                 $query->where(function ($q) use ($minDate, $maxDate) {
                     $q->whereBetween('tanggal_mulai_kegiatan', [$minDate, $maxDate])
@@ -88,35 +105,70 @@ class CreateProgramKerja extends CreateRecord
                         });
                 });
             })
-            ->exists();
+            // OWNERSHIP / INVITE CHECK
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('id_organization', $organizationId) // Owned
+                    ->orWhereHas('programOrganization', function ($q) use ($organizationId) {
+                        $q->where('id_organization', $organizationId); // Invited to Program
+                    });
+            })
+            ->get(['nama_program_kerja', 'tanggal_mulai_rentang_program', 'tanggal_selesai_rentang_program']);
 
-        if ($orgConflict) {
-            $conflictMessage = "Terdapat Program Kerja lain di unit ini pada rentang tanggal $readableMin s/d $readableMax.";
+        if ($conflictingPrograms->isNotEmpty()) {
+
+            $items = $conflictingPrograms->map(function ($item) use ($dateStyle, $formatDate) {
+                $dateString = $formatDate($item->tanggal_mulai_rentang_program, $item->tanggal_selesai_rentang_program);
+
+                return "<li style='white-space: nowrap;'>
+                            <span>{$item->nama_program_kerja}</span>
+                            <span style='{$dateStyle}'>{$dateString}</span>
+                        </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+                <div style='{$boxStyle}'>
+                    <span style='{$titleStyle}'>Program Kerja:</span>
+                    <ul style='{$listStyle}'>$items</ul>
+                </div>";
         }
 
-        if (! $conflictMessage) {
-            // JADWAL KONFLIK
-            $scheduleConflict = PenjadwalanAktivitas::where('kategori', 'cat-1')
+        // --- CHECK 2: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
+        $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
+            // DATE OVERLAP
+            ->where(function ($query) use ($minDate, $maxDate) {
+                $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
+                    ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
+                    ->orWhere(function ($sub) use ($minDate, $maxDate) {
+                        $sub->where('tanggal_mulai', '<=', $minDate)
+                            ->where('tanggal_selesai', '>=', $maxDate);
+                    });
+            })
+            ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);
 
-                ->where(function ($query) use ($minDate, $maxDate) {
-                    $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
-                        ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
-                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
-                            $sub->where('tanggal_mulai', '<=', $minDate)
-                                ->where('tanggal_selesai', '>=', $maxDate);
-                        });
-                })
-                ->exists();
+        if ($conflictingActivities->isNotEmpty()) {
 
-            if ($scheduleConflict) {
-                $conflictMessage = "Terdapat jadwal Pembelajaran Efektif pada rentang tanggal $readableMin s/d $readableMax.";
-            }
+            $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
+                $dateString = $formatDate($item->tanggal_mulai, $item->tanggal_selesai);
+
+                return "<li>
+                            <span>{$item->nama}</span>
+                            <span style='{$dateStyle}'>{$dateString}</span>
+                        </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+                <div style='{$boxStyle}'>
+                    <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
+                    <ul style='{$listStyle}'>$items</ul>
+                </div>";
         }
 
-        if ($conflictMessage) {
+        // --- FINAL ASSEMBLY ---
+        if (! empty($conflictHTML)) {
+            $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $conflictMessage,
+                'message' => $header.$conflictHTML,
             ]);
 
             $this->halt();
@@ -129,9 +181,9 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => $arguments['message'] ?? 'Terdapat konflik jadwal.')
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
-            ->color('danger')
+            ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->create(); // Re-run the creation process
