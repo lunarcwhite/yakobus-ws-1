@@ -51,29 +51,35 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         }
 
         $data = $this->data;
-        $organizationId = Auth::user()->id_organization;
-        $startDate = $data['tanggal_mulai'] ?? null;
-        $endDate = $data['tanggal_selesai'] ?? null;
+        $organizationId = \Illuminate\Support\Facades\Auth::user()->id_organization;
 
-        if (! $startDate || ! $endDate) {
+        // 1. Grab Date AND Time from the form data
+        $tglMulai = $data['tanggal_mulai'] ?? null;
+        $jamMulai = $data['jam_mulai'] ?? '00:00:00'; // Default if empty
+
+        $tglSelesai = $data['tanggal_selesai'] ?? null;
+        $jamSelesai = $data['jam_selesai'] ?? '23:59:59'; // Default if empty
+
+        if (! $tglMulai || ! $tglSelesai) {
             return;
         }
 
-        $readableMin = Carbon::parse($startDate)->translatedFormat('d F Y');
-        $readableMax = Carbon::parse($endDate)->translatedFormat('d F Y');
+        // 2. Combine them into Carbon objects for accuracy
+        $minDate = \Carbon\Carbon::parse("$tglMulai $jamMulai");
+        $maxDate = \Carbon\Carbon::parse("$tglSelesai $jamSelesai");
 
-        // STYLES & HELPER
+        $readableMin = $minDate->translatedFormat('d F Y H:i');
+        $readableMax = $maxDate->translatedFormat('d F Y H:i');
+
+        // STYLES
         $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
         $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
         $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
         $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; font-weight: normal;';
 
         $formatDate = function ($start, $end) {
-            if (! $start) {
-                return '';
-            }
-            $s = Carbon::parse($start)->translatedFormat('d M');
-            $e = $end ? Carbon::parse($end)->translatedFormat('d M Y') : '';
+            $s = \Carbon\Carbon::parse($start)->translatedFormat('d M H:i');
+            $e = \Carbon\Carbon::parse($end)->translatedFormat('d M Y H:i');
 
             return "{$s} - {$e}";
         };
@@ -81,13 +87,10 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         // --- CHECK CONFLICTS ---
         $conflictingActivities = PenjadwalanAktivitas::query()
             ->whereIn('kategori', ['cat-1', 'cat-2'])
-            ->where(function ($query) use ($startDate, $endDate) {
-                $query->whereBetween('tanggal_mulai', [$startDate, $endDate])
-                    ->orWhereBetween('tanggal_selesai', [$startDate, $endDate])
-                    ->orWhere(function ($sub) use ($startDate, $endDate) {
-                        $sub->where('tanggal_mulai', '<=', $startDate)
-                            ->where('tanggal_selesai', '>=', $endDate);
-                    });
+            // Combine DB columns (Date + Time) vs Combined Input (Date + Time)
+            ->where(function ($query) use ($minDate, $maxDate) {
+                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
             })
             ->where(function (Builder $query) use ($organizationId) {
                 $query->where('created_by', $organizationId)
@@ -95,25 +98,33 @@ class CreatePenjadwalanAktivitas extends CreateRecord
                         $q->where('unit_id', $organizationId)->where('status', 'approved');
                     });
             })
-            // Fetch Dates
-            ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);
+            ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
         if ($conflictingActivities->isNotEmpty()) {
 
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
-                $dateString = $formatDate($item->tanggal_mulai, $item->tanggal_selesai);
+
+                // FIX: Parse the string to Carbon first
+                $tglMulai = \Carbon\Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
+                $tglSelesai = \Carbon\Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
+
+                // Combine Date + Time
+                $start = $tglMulai.' '.$item->jam_mulai;
+                $end = $tglSelesai.' '.$item->jam_selesai;
+
+                $dateString = $formatDate($start, $end);
 
                 return "<li>
-                            <span>{$item->nama}</span><span style='{$dateStyle}'>({$dateString})</span>
-                        </li>";
+                    <span>{$item->nama}</span><span style='{$dateStyle}'>{$dateString}</span>
+                </li>";
             })->implode('');
 
             $htmlMessage = "
-                <p>Terdapat aktivitas lain yang melibatkan unit anda dengan prioritas lebih tinggi pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong>:</p>
-                <div style='{$boxStyle}'>
-                    <ul style='{$listStyle}'>$items</ul>
-                </div>
-            ";
+            <p>Terdapat aktivitas lain yang melibatkan unit anda dengan prioritas lebih tinggi pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong>:</p>
+            <div style='{$boxStyle}'>
+                <ul style='{$listStyle}'>$items</ul>
+            </div>
+        ";
 
             $this->mountAction('openConflictConfirmation', [
                 'message' => $htmlMessage,

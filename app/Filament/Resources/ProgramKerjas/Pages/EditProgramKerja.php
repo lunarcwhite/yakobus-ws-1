@@ -117,15 +117,16 @@ class EditProgramKerja extends EditRecord
             return;
         }
 
-        $startDates = array_column($activities, 'tanggal_mulai_kegiatan');
-        $endDates = array_column($activities, 'tanggal_selesai_kegiatan');
+        // Parse strings to Carbon immediately
+        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
         }
 
-        $minDate = min($startDates);
-        $maxDate = max($endDates);
+        $minDate = min($startDates); // Now a Carbon object
+        $maxDate = max($endDates);   // Now a Carbon object
 
         $readableMin = Carbon::parse($minDate)->translatedFormat('d F Y');
         $readableMax = Carbon::parse($maxDate)->translatedFormat('d F Y');
@@ -135,14 +136,13 @@ class EditProgramKerja extends EditRecord
         $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
         $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
         $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
-        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px;';
+        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-bottom: 4px; display: block;';
 
         $formatDate = function ($start, $end) {
-            $s = Carbon::parse($start)->translatedFormat('d M');
-            $e = Carbon::parse($end)->translatedFormat('d M Y');
+            // Add H:i here too
+            $s = Carbon::parse($start)->translatedFormat('d M H:i');
+            $e = Carbon::parse($end)->translatedFormat('d M Y H:i');
 
-            // If same year, you might want to hide year on start, etc.
-            // For now, simple format: "01 Jan - 03 Jan 2025"
             return "{$s} - {$e}";
         };
 
@@ -151,14 +151,8 @@ class EditProgramKerja extends EditRecord
             // DATE OVERLAP
             ->where('id', '!=', $this->record->id)
             ->whereHas('tanggalPelaksanaanKegiatan', function ($query) use ($minDate, $maxDate) {
-                $query->where(function ($q) use ($minDate, $maxDate) {
-                    $q->whereBetween('tanggal_mulai_kegiatan', [$minDate, $maxDate])
-                        ->orWhereBetween('tanggal_selesai_kegiatan', [$minDate, $maxDate])
-                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
-                            $sub->where('tanggal_mulai_kegiatan', '<=', $minDate)
-                                ->where('tanggal_selesai_kegiatan', '>=', $maxDate);
-                        });
-                });
+                $query->where('tanggal_mulai_kegiatan', '<', $maxDate)
+                    ->where('tanggal_selesai_kegiatan', '>', $minDate);
             })
             // OWNERSHIP / INVITE CHECK
             ->where(function (Builder $query) use ($organizationId) {
@@ -189,14 +183,10 @@ class EditProgramKerja extends EditRecord
 
         // --- CHECK 2: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
         $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
-            // DATE OVERLAP
+    // DATE OVERLAP (Modified for Split Columns)
             ->where(function ($query) use ($minDate, $maxDate) {
-                $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
-                    ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
-                    ->orWhere(function ($sub) use ($minDate, $maxDate) {
-                        $sub->where('tanggal_mulai', '<=', $minDate)
-                            ->where('tanggal_selesai', '>=', $maxDate);
-                    });
+                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
             })
             ->where(function (Builder $query) use ($organizationId) {
                 $query->where('created_by', $organizationId)
@@ -204,24 +194,25 @@ class EditProgramKerja extends EditRecord
                         $q->where('unit_id', $organizationId)->where('status', 'approved');
                     });
             })
-            ->get(['nama', 'tanggal_mulai', 'tanggal_selesai']);
+            ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
         if ($conflictingActivities->isNotEmpty()) {
-
+            // ... same display logic as CreateProgramKerja ...
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
-                $dateString = $formatDate($item->tanggal_mulai, $item->tanggal_selesai);
+                $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
+                $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
 
-                return "<li>
-                            <span>{$item->nama}</span>
-                            <span style='{$dateStyle}'>{$dateString}</span>
-                        </li>";
+                // Combine Date + Time manually
+                $start = $tglMulai.' '.$item->jam_mulai;
+                $end = $tglSelesai.' '.$item->jam_selesai;
+
+                $dateString = $formatDate($start, $end);
+
+                return "<li><span>{$item->nama}</span><span style='{$dateStyle}'>{$dateString}</span></li>";
             })->implode('');
 
-            $conflictHTML .= "
-                <div style='{$boxStyle}'>
-                    <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
-                    <ul style='{$listStyle}'>$items</ul>
-                </div>";
+            // ... HTML assembly ...
+            $conflictHTML .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Pembelajaran Efektif:</span><ul style='{$listStyle}'>$items</ul></div>";
         }
 
         // --- FINAL ASSEMBLY ---
@@ -242,17 +233,26 @@ class EditProgramKerja extends EditRecord
 
         $dates = $this->record->tanggalPelaksanaanKegiatan;
         if ($dates->isNotEmpty()) {
-            $min = $dates->min('tanggal_mulai_kegiatan');
-            $max = $dates->max('tanggal_selesai_kegiatan');
+
+            // 1. Get Carbon objects
+            $minCarbon = Carbon::parse($dates->min('tanggal_mulai_kegiatan'));
+            $maxCarbon = Carbon::parse($dates->max('tanggal_selesai_kegiatan'));
 
             $pj_activity = PenjadwalanAktivitas::where('id_program_kerja', $this->record->id)->first();
 
             if ($pj_activity) {
 
+                // 2. Update with Split Columns
                 $pj_activity->update([
-                    'tanggal_mulai' => $min,
-                    'tanggal_selesai' => $max,
                     'nama' => $this->record->nama_program_kerja,
+
+                    // Split Start
+                    'tanggal_mulai' => $minCarbon->format('Y-m-d'),
+                    'jam_mulai' => $minCarbon->format('H:i:s'),
+
+                    // Split End
+                    'tanggal_selesai' => $maxCarbon->format('Y-m-d'),
+                    'jam_selesai' => $maxCarbon->format('H:i:s'),
                 ]);
 
                 $involvedUnitIds = $this->record->programOrganization()->pluck('organization.id')->toArray();

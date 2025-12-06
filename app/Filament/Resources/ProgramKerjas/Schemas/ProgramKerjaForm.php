@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Peran;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -198,11 +199,13 @@ class ProgramKerjaForm
                                         ->live(),
                                     Group::make()->schema([
 
-                                        DatePicker::make('tanggal_mulai_kegiatan')
+                                        DateTimePicker::make('tanggal_mulai_kegiatan')
+                                            ->seconds(false)
                                             ->label('Tanggal Mulai')
                                             ->required(),
-                                        DatePicker::make('tanggal_selesai_kegiatan')
+                                        DateTimePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Tanggal Selesai')
+                                            ->seconds(false)
                                             ->required(),
                                     ])->columns(2),
                                 ])
