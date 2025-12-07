@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ProgramKerja extends Model
 {
@@ -202,5 +203,15 @@ class ProgramKerja extends Model
             'id',
             'id',
         );
+    }
+
+    /**
+     * Get the prokerPengembanganPembinaanHR associated with the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
+    public function prokerPengembanganPembinaanHR(): HasOne
+    {
+        return $this->hasOne(ProkerIsPembinaanPengembanganHR::class, 'id_program_kerja', 'id');
     }
 }

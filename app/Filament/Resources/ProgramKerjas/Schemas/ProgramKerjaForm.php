@@ -8,6 +8,7 @@ use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\Peran;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -108,6 +109,8 @@ class ProgramKerjaForm
                                 //     ->hiddenOn('create')
                                 //     ->required()
                                 //     ->default(0),
+                                Checkbox::make(name: 'proker_pembinaan')
+                                    ->label('Program kerja termasuk program pembinaan dan pengembangan HR?')
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Outcome')
@@ -125,10 +128,22 @@ class ProgramKerjaForm
                                             ->live()
                                             ->label('Outcome'),
 
-                                        Textarea::make('keterangan')
-                                            ->rows(3)
-                                            ->placeholder('opsional')
-                                            ->nullable(),
+                                        // Textarea::make('keterangan')
+                                        //     ->rows(3)
+                                        //     ->placeholder('opsional')
+                                        //     ->nullable(),
+                                        Repeater::make('indikatorOutcome')
+                                            ->label('Indikator outcome')
+                                            ->relationship()
+                                            ->addActionLabel('Tambah indikator outcome')
+                                            ->table([
+                                                TableColumn::make('Indikator outcome'),
+                                            ])
+                                            ->schema([
+                                                TextInput::make('indikator_outcome')
+                                                    ->required()
+                                                    ->hiddenLabel(),
+                                            ]),
 
                                         // nested repeater in grid form
                                         Repeater::make('outputOutcome')
@@ -139,7 +154,7 @@ class ProgramKerjaForm
                                             ->table([
                                                 TableColumn::make('Target Output Kunci'),
                                                 TableColumn::make('Satuan Output Kunci'),
-                                                TableColumn::make('Keterangan'),
+                                                // TableColumn::make('Keterangan'),
                                             ])
                                             ->schema([
                                                 Textarea::make('target')
@@ -151,11 +166,11 @@ class ProgramKerjaForm
                                                     ->required()
                                                     ->rows(3)
                                                     ->hiddenLabel(),
-                                                Textarea::make('keterangan')
-                                                    ->placeholder('opsional')
-                                                    ->hiddenLabel()
-                                                    ->rows(3)
-                                                    ->nullable(),
+                                                // Textarea::make('keterangan')
+                                                //     ->placeholder('opsional')
+                                                //     ->hiddenLabel()
+                                                //     ->rows(3)
+                                                //     ->nullable(),
                                             ]),
                                     ])
                                     ->itemNumbers()
@@ -252,41 +267,41 @@ class ProgramKerjaForm
                                             )
                                             ->label('Fase')
                                             ->live(),
-                                        TextInput::make('keterangan')->placeholder('opsional')->nullable(),
+                                        // TextInput::make('keterangan')->placeholder('opsional')->nullable(),
 
                                         Repeater::make('aktivitasKunci')
                                             ->relationship()
-                                            ->columns(3)
-                                            // ->table([
-                                            //     TableColumn::make('Aktivitas Kunci'),
-                                            //     TableColumn::make('Target Output Aktivitas'),
-                                            //     TableColumn::make('Satuan Output Aktivitas'),
-                                            //     // TableColumn::make('Keterangan'),
-                                            // ])
+                                            // ->columns(4)
+                                            ->table([
+                                                TableColumn::make('Aktivitas Kunci'),
+                                                TableColumn::make('Output Aktivitas'),
+                                                // TableColumn::make('Satuan Output Aktivitas'),
+                                                // TableColumn::make('Keterangan'),
+                                            ])
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
-                                                    ->rows(4)
+                                                    ->rows(2)
                                                     ->required()
                                                     ->label('Aktivitas Kunci')
-                                                    ->live()
-                                                    ->columnSpan(1),
-                                                Textarea::make('target')
-                                                    ->rows(4)
-                                                    ->label('Target Output Aktivitas')
-                                                    ->placeholder('100%')
-                                                    ->required()
-                                                    ->columnSpan(1),
+                                                    ->live(),
+                                                // ->columnSpan(2),
+                                                // Textarea::make('target')
+                                                //     ->rows(4)
+                                                //     ->label('Target Output Aktivitas')
+                                                //     ->placeholder('100%')
+                                                //     ->required()
+                                                //     ->columnSpan(1),
                                                 Textarea::make('output_kunci')
-                                                    ->rows(4)
-                                                    ->label('Satuan Output Aktivitas')
-                                                    ->required()
-                                                    ->columnSpan(1),
-                                                Textarea::make('keterangan')
                                                     ->rows(2)
-                                                    ->nullable()
-                                                    ->placeholder('opsional')
-                                                    ->label('Keterangan')
-                                                    ->columnSpanFull(),
+                                                    ->label('Output Aktivitas')
+                                                    ->required(),
+                                                // ->columnSpan(2),
+                                                // Textarea::make('keterangan')
+                                                //     ->rows(2)
+                                                //     ->nullable()
+                                                //     ->placeholder('opsional')
+                                                //     ->label('Keterangan')
+                                                //     ->columnSpanFull(),
                                             ])
                                             ->label('Aktivitas Kunci')
                                             ->createItemButtonLabel('Tambah Aktivitas Kunci')
