@@ -252,7 +252,7 @@ class EditProgramKerja extends EditRecord
         if ($employee && ! $employee->user_id) {
 
             $cleanName = Str::lower($employee->nama);
-            $email = str_replace(' ', '_', $cleanName).'@mail.com';
+            $email = str_replace(' ', '_', $cleanName) . '@mail.com';
 
             $existingUser = User::where('email', $email)->first();
 
@@ -276,6 +276,28 @@ class EditProgramKerja extends EditRecord
                 }
             }
         }
+    }
 
+    protected function afterFill(): void
+    {
+        $this->data['proker_pembinaan'] =
+            $this->record->prokerPengembanganPembinaanHR()->exists();
+    }
+
+    protected function afterSave(): void
+    {
+        $data = $this->data;
+        $record = $this->record;
+
+        if ($data['proker_pembinaan']) {
+            // Jika checkbox = true → buat/update relasi
+            $record->prokerPengembanganPembinaanHR()->updateOrCreate(
+                [], // hasOne melalui foreign key id_program_kerja
+                ['id_program_kerja' => $record->id]
+            );
+        } else {
+            // Jika checkbox = false → hapus relasi jika ada
+            $record->prokerPengembanganPembinaanHR()?->delete();
+        }
     }
 }
