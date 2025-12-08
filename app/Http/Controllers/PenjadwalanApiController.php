@@ -170,15 +170,24 @@ class PenjadwalanApiController extends Controller
 
     public function getConflictedCount(Request $request)
     {
-        $userOrgId = auth()->user()->id_organization;
+        $user = auth()->user();
 
-        // 1. Base Query: Get "My" Activities to check
+        // 1. Check if user is Super Admin or PLH
+        // Assuming you are using Spatie permission, otherwise use $user->level == '...'
+        $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
+        $userOrgId = $user->id_organization;
+
+        // 2. Base Query: Get Activities to check
         $query = PenjadwalanAktivitas::query()
-            ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3'])
-            ->where(function ($q) use ($userOrgId) {
+            ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']);
+
+        // LOGIC CHANGE: Only filter by ownership if NOT a super user
+        if (! $isSuperUser) {
+            $query->where(function ($q) use ($userOrgId) {
                 $q->where('created_by', $userOrgId)
                     ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
             });
+        }
 
         // --- YEAR FILTER ---
         if ($request->has('year') && $request->year) {
@@ -199,35 +208,37 @@ class PenjadwalanApiController extends Controller
             $query->where('tanggal_selesai', '<=', $request->end_date);
         }
 
-        $myActivities = $query->get();
+        $activitiesToCheck = $query->get();
         $conflictCount = 0;
 
-        // 2. Loop through and check for conflicts using Date+Time logic
-        foreach ($myActivities as $activity) {
+        // 3. Loop through and check for conflicts
+        foreach ($activitiesToCheck as $activity) {
 
-            // Prepare comparison values (Format: "YYYY-MM-DD HH:MM:SS")
-            // Default to '00:00:00' if jam is null/empty to avoid SQL errors
+            // Prepare comparison values
             $startTime = $activity->jam_mulai ?: '00:00:00';
             $endTime = $activity->jam_selesai ?: '23:59:59';
 
             $currentStart = $activity->tanggal_mulai.' '.$startTime;
             $currentEnd = $activity->tanggal_selesai.' '.$endTime;
 
-            $hasConflict = PenjadwalanAktivitas::query()
+            $conflictQuery = PenjadwalanAktivitas::query()
                 ->where('id', '!=', $activity->id) // Don't check against itself
-                ->whereIn('kategori', ['cat-1', 'cat-2'])
+                ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']); // Conflict usually only cares about these 2 categories
 
-                // Ownership Check (Owned OR Invited)
-                ->where(function ($q) use ($userOrgId) {
+            // LOGIC CHANGE: Only restrict conflict check to "My Circle" if NOT super user
+            // If Admin, it checks against EVERY activity in the DB
+            if (! $isSuperUser) {
+                $conflictQuery->where(function ($q) use ($userOrgId) {
                     $q->where('created_by', $userOrgId)
                         ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
-                })
+                });
+            }
 
-                // Exact TIMESTAMP Logic
-                ->where(function ($q) use ($currentStart, $currentEnd) {
-                    $q->whereRaw('TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?', [$currentEnd])
-                        ->whereRaw('TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?', [$currentStart]);
-                })
+            // Exact TIMESTAMP Logic
+            $hasConflict = $conflictQuery->where(function ($q) use ($currentStart, $currentEnd) {
+                $q->whereRaw('TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?', [$currentEnd])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?', [$currentStart]);
+            })
                 ->exists();
 
             if ($hasConflict) {
@@ -239,7 +250,6 @@ class PenjadwalanApiController extends Controller
             'success' => true,
             'message' => 'Conflicted activities count retrieved successfully',
             'data' => [
-
                 'year' => $request->year ?? 'all',
                 'total_conflicts' => $conflictCount,
             ],
