@@ -11,6 +11,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -25,6 +26,21 @@ class ApprovalProgramKerjasTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::query(), null)
+                    ->where(function ($query) {
+                        if (auth()->user()->hasRole('PLH')) {
+                            $query->where('status_approval', 1)->where('status_changed_by', '!=', 'PLH');
+                        } else {
+                            $query->whereIn('status_approval', [2, 3])
+                                ->orWhere(function ($subQuery) {
+                                    $subQuery->where('status_approval', 1)
+                                        ->where('status_changed_by', '!=', 'PLH');
+                                });
+                        }
+                    })
+                    ->when(
+                        $user && ! $user->hasRole('SUPER_ADMIN') && ! $user->hasRole('PLH'),
+                        fn ($query) => $query->where('id_organization', $user->id_organization)
+                    )
                     ->withSum('anggaranProgramKerja', 'total')
             )
             ->columns([
@@ -104,7 +120,9 @@ class ApprovalProgramKerjasTable
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                SelectFilter::make('id_organization')
+                    ->label('Organization')
+                    ->relationship('organization', 'nama_organization'),
             ])
             ->recordActions([
                 ViewAction::make()
@@ -139,30 +157,30 @@ class ApprovalProgramKerjasTable
                             ->success()
                             ->send();
                     }),
-                Action::make('approveProgramPLH')
-                    ->label('Approve Program PLH')
-                    ->icon('heroicon-s-check-circle')
-                    ->color('info')
-                    ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
-                    ->requiresConfirmation() // tampilkan modal konfirmasi
-                    ->modalHeading('Approve Program?') // judul modal
-                    ->modalSubheading('Yakin ingin approve program ini?')
-                    ->action(function ($record) {
-                        try {
-                            $record->update([
-                                'status_changed_by' => 'PLH',
-                            ]); // ubah ke 3
-                        } catch (\Throwable $th) {
-                            dd($th->getMessage());
+                // Action::make('approveProgramPLH')
+                //     ->label('Approve Program PLH')
+                //     ->icon('heroicon-s-check-circle')
+                //     ->color('info')
+                //     ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                //     ->requiresConfirmation() // tampilkan modal konfirmasi
+                //     ->modalHeading('Approve Program?') // judul modal
+                //     ->modalSubheading('Yakin ingin approve program ini?')
+                //     ->action(function ($record) {
+                //         try {
+                //             $record->update([
+                //                 'status_changed_by' => 'PLH',
+                //             ]); // ubah ke 3
+                //         } catch (\Throwable $th) {
+                //             dd($th->getMessage());
 
-                            return;
-                        }
+                //             return;
+                //         }
 
-                        Notification::make()
-                            ->title('Program berhasil diapprove')
-                            ->success()
-                            ->send();
-                    }),
+                //         Notification::make()
+                //             ->title('Program berhasil diapprove')
+                //             ->success()
+                //             ->send();
+                //     }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

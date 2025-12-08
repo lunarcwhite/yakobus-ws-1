@@ -61,9 +61,10 @@ class ViewProgramKerja extends ViewRecord
                 ->action(function ($record) {
                     try {
                         $record->update([
-                            'status_approval' => 1,
+                        'status_approval' => 1,
                             'status_changed_by' => 'Kepala Unit',
                             'status_phase' => 'Approved',
+                            'stamps_diapprove_kepala_unit' => now(),
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
                         dd($th->getMessage());
@@ -88,6 +89,7 @@ class ViewProgramKerja extends ViewRecord
                     try {
                         $record->update([
                             'status_changed_by' => 'PLH',
+                            'stamps_diapprove_plh' => now(),
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
                         dd($th->getMessage());
