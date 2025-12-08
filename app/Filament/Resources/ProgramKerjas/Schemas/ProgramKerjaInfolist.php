@@ -38,7 +38,7 @@ class ProgramKerjaInfolist
                                 ->label('Latar Belakang Kebutuhan / Isu'),
                             TextEntry::make('status_approval')
                                 ->label('Status Program')
-                                ->formatStateUsing(fn ($state) => match ($state) {
+                                ->formatStateUsing(fn($state) => match ($state) {
                                     0 => 'Pending',
                                     1 => 'Approved',
                                     2 => 'Butuh Revisi',
@@ -48,9 +48,27 @@ class ProgramKerjaInfolist
                             TextEntry::make('status_changed_by')
                                 ->label('Diubah Oleh'),
                         ])->columns(3),
+                        Group::make()->schema([
+                            TextEntry::make('latar_belakang_konteks')
+                                ->label('Latar Belakang Konteks'),
+                            TextEntry::make('tujuanStrategis.tujuan_strategis')
+                                ->label('Tujuan strategis'),
+                        ])->columns(3),
                         TextEntry::make('latar_belakang_konteks')
                             ->label('Latar Belakang Konteks')
                             ->columnSpanFull(),
+                        TextEntry::make('proker_pembinaan')
+                            ->hiddenLabel()
+                            ->state(
+                                fn($record) =>
+                                "Program kerja termasuk program pengembangan dan pembinaan HR"
+                            )
+                            ->visible(
+                                fn($record) =>
+                                $record->prokerPengembanganPembinaanHR()->exists()
+                            )
+                            ->color('success')
+                            ->icon('heroicon-o-check-circle'),
                     ])->columnSpanFull(),
 
                 Section::make('Outcome')
@@ -60,21 +78,37 @@ class ProgramKerjaInfolist
                             ->grid(2)
                             ->hiddenLabel()
                             ->schema([
-                                TextEntry::make('outcome')->label('Outcome'),
-                                TextEntry::make('keterangan')
-                                    ->label('Keterangan')
+                                TextEntry::make('outcome')->label('Outcome')
+                                    // TextEntry::make('keterangan')
+                                    //     ->label('Keterangan')
 
                                     ->columnSpanFull(),
 
+                                RepeatableEntry::make('indikatorOutcome')
+                                    // ->label('Indikator outcome')
+                                    ->table([
+                                        TableColumn::make('Indikator outcome'),
+                                    ])
+                                    ->schema([
+                                        // TextEntry::make('target')->label('Target'),
+                                        TextEntry::make('indikator_outcome')->hiddenLabel(),
+                                        // TextEntry::make('keterangan')->label('Keterangan'),
+                                    ])
+                                    // ->columns(2)
+                                    ->columnSpanFull()
+                                    ->placeholder('Belum ada indikator outcome'),
                                 // nested repeatable entry for outputs
                                 RepeatableEntry::make('outputOutcome')
                                     ->label('Output Kunci')
+                                    ->table([
+                                        TableColumn::make('Output kunci'),
+                                    ])
                                     ->schema([
                                         // TextEntry::make('target')->label('Target'),
-                                        TextEntry::make('output_kunci')->label('Output Kunci'),
-                                        TextEntry::make('keterangan')->label('Keterangan'),
+                                        TextEntry::make('output_kunci')->hiddenLabel(),
+                                        // TextEntry::make('keterangan')->label('Keterangan'),
                                     ])
-                                    ->columns(2)
+                                    // ->columns(2)
                                     ->columnSpanFull()
                                     ->placeholder('Belum ada output kunci'),
                             ])
@@ -135,21 +169,21 @@ class ProgramKerjaInfolist
                                 Group::make()->schema([
                                     TextEntry::make('faseAktifitas.fase')
                                         ->label('Fase'),
-                                    TextEntry::make('keterangan')
-                                        ->label('Keterangan Fase'),
+                                    // TextEntry::make('keterangan')
+                                    //     ->label('Keterangan Fase'),
                                 ])->columns(1),
 
                                 RepeatableEntry::make('aktivitasKunci')
                                     ->columns(2)
-                                    ->label('Aktivitas Kunci')
+                                    ->hiddenLabel()
                                     ->schema([
                                         TextEntry::make('aktivitas_kunci')
-                                            ->label('Aktivitas'),
-                                        TextEntry::make('output_aktivitas')
+                                            ->label('Aktivitas kunci'),
+                                        TextEntry::make('output_kunci')
                                             ->label('Output Aktivitas'),
-                                        TextEntry::make('keterangan')
-                                            ->label('Keterangan')
-                                            ->default('-'),
+                                        // TextEntry::make('keterangan')
+                                        //     ->label('Keterangan')
+                                        //     ->default('-'),
                                     ]),
                             ])
                             ->columns(1)

@@ -41,9 +41,12 @@ class PerencanaanProgramKerjaInfolist
                                 ->label('Tanggal Selesai Rentang Program')
                                 ->date(),
                         ])->columns(3),
-                        TextEntry::make('latar_belakang_konteks')
-                            ->label('Latar Belakang Konteks')
-                            ->columnSpanFull(),
+                        Group::make()->schema([
+                            TextEntry::make('latar_belakang_konteks')
+                                ->label('Latar Belakang Konteks'),
+                            TextEntry::make('tujuanStrategis.tujuan_strategis')
+                                ->label('Tujuan strategis'),
+                        ])->columns(3),
                         Section::make('Outcome')
                             ->collapsible()
                             ->schema([

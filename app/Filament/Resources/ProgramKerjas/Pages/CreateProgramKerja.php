@@ -213,6 +213,7 @@ class CreateProgramKerja extends CreateRecord
                 }
             }
         }
+<<<<<<< HEAD
 
         $dates = $this->record->tanggalPelaksanaanKegiatan;
 
@@ -269,6 +270,8 @@ class CreateProgramKerja extends CreateRecord
                 ->send();
         }
 
+=======
+>>>>>>> feat/dashboard
     }
 
     protected function createUserForEmployee($employeeId)
@@ -278,7 +281,7 @@ class CreateProgramKerja extends CreateRecord
         if ($employee && ! $employee->user_id) {
 
             $cleanName = Str::lower($employee->nama);
-            $email = str_replace(' ', '_', $cleanName).'@mail.com';
+            $email = str_replace(' ', '_', $cleanName) . '@mail.com';
 
             $existingUser = User::where('email', $email)->first();
 
@@ -302,6 +305,23 @@ class CreateProgramKerja extends CreateRecord
                     'user_id' => $existingUser->id,
                 ]);
             }
+        }
+    }
+
+    protected function afterSave(): void
+    {
+        $data = $this->data;
+        $record = $this->record;
+
+        if ($data['proker_pembinaan']) {
+            // Jika checkbox true, buat atau update relasi
+            $record->prokerPengembanganPembinaanHR()->updateOrCreate(
+                [], // hasOne -> kosongkan kondisi
+                ['id_program_kerja' => $record->id]
+            );
+        } else {
+            // Jika checkbox false, hapus relasinya jika ada
+            $record->prokerPengembanganPembinaanHR()?->delete();
         }
     }
 }

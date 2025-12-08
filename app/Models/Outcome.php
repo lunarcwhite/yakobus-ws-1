@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Outcome extends Model
 {
@@ -18,5 +19,15 @@ class Outcome extends Model
     public function outputOutcome()
     {
         return $this->hasMany(OutputOutcome::class, 'id_outcome');
+    }
+
+    /**
+     * Get all of the indikatorOutcome for the Outcome
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function indikatorOutcome(): HasMany
+    {
+        return $this->hasMany(IndikatorOutcome::class, 'id_outcome', 'id');
     }
 }
