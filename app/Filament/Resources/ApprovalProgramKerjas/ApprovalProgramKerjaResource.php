@@ -78,6 +78,9 @@ class ApprovalProgramKerjaResource extends Resource
         if ($user->level == 'kepala_unit') {
             return true;
         }
+        if ($user->level == 'plh' || $user->hasRole('PLH')) {
+            return false;
+        }
 
         return true;
     }
