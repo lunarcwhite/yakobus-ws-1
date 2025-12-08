@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -48,6 +49,7 @@ class ApprovalProgramKerjasTable
                         3 => 'Diajukan',
                         default => '-',
                     })
+
                     ->color(fn ($state) => match ($state) {
                         0 => 'gray',
                         1 => 'success',
@@ -57,6 +59,47 @@ class ApprovalProgramKerjasTable
                     }),
                 TextColumn::make('status_changed_by')
                     ->label('Diubah Oleh'),
+                TextColumn::make('batas_waktu_diapprove')
+                    ->label('Sisa Waktu')
+                    ->badge() // Membuat tampilan seperti label status
+                    ->formatStateUsing(function ($state) {
+                        if (empty($state)) {
+                            return '-';
+                        }
+
+                        $targetDate = Carbon::parse($state)->startOfDay();
+                        $now = now()->startOfDay();
+
+                        $diff = $now->diffInDays($targetDate, false);
+
+                        if ($diff < 0) {
+                            return 'Terlewat '.abs($diff).' Hari';
+                        }
+                        if ($diff == 0) {
+                            return 'Hari Ini';
+                        }
+
+                        return $diff.' Hari Lagi';
+                    })
+                    ->color(function ($state) {
+                        if (empty($state)) {
+                            return 'gray';
+                        }
+
+                        $targetDate = Carbon::parse($state)->startOfDay();
+                        $now = now()->startOfDay();
+                        $diff = $now->diffInDays($targetDate, false);
+                        if ($diff < 0) {
+                            return 'danger'; // Merah (Sudah lewat)
+                        }
+                        if ($diff <= 2) {
+                            return 'warning'; // Kuning (Hari ini, Besok, atau Lusa)
+                        }
+
+                        return 'success'; // Hijau (Masih aman > 2 hari)
+                    })
+
+                    ->sortable(),
                 TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -150,6 +193,6 @@ class ApprovalProgramKerjasTable
                         }),
                     // DeleteBulkAction::make(),
                 ]),
-            ]);
+            ])->defaultSort('batas_waktu_diapprove', 'asc');
     }
 }

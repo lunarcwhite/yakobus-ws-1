@@ -42,6 +42,8 @@ class ViewProgramKerja extends ViewRecord
                         'status_approval' => 3,
                         'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
                         'status_phase' => 'Diajukan',
+                        'stamps_diajukan' => now(),
+                        'batas_waktu_diapprove' => now()->addWeekdays(5),
                     ]); // ubah ke 3
 
                     Notification::make()

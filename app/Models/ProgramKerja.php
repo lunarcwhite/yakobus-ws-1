@@ -10,7 +10,29 @@ class ProgramKerja extends Model
 {
     protected $table = 'program_kerja';
 
-    protected $fillable = ['id_tahun_pelajaran', 'id_bidang', 'id_organization', 'kode_program_kerja', 'nama_program_kerja', 'latar_belakang_kebutuhan_isu', 'latar_belakang_konteks', 'tanggal_mulai_rentang_program', 'tanggal_selesai_rentang_program', 'kriteria_sasaran_peserta', 'keterangan', 'status_approval', 'status_changed_by', 'status_phase'];
+    protected $fillable = [
+        'id_tahun_pelajaran',
+        'id_bidang',
+        'id_organization',
+        'kode_program_kerja',
+        'nama_program_kerja',
+        'latar_belakang_kebutuhan_isu',
+        'latar_belakang_konteks',
+        'tanggal_mulai_rentang_program',
+        'tanggal_selesai_rentang_program',
+        'kriteria_sasaran_peserta',
+        'keterangan',
+        'status_approval',
+        'status_changed_by',
+        'status_phase',
+
+        // tambahan
+        'stamps_diajukan',
+        'stamps_diapprove_kepala_unit',
+        'stamps_diapprove_plh',
+        'batas_waktu_diapprove',
+
+    ];
 
     // Relationships
     public function tahunPelajaran()

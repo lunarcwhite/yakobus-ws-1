@@ -124,11 +124,13 @@ class ProgramKerjasTable
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan Program?')
                     ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
-                    ->action(function ($record) {
+                    ->action(function ($record, array $data) {
                         $record->update([
                             'status_approval' => 3,
                             'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
                             'status_phase' => 'Diajukan',
+                            'stamps_diajukan' => now(),
+                            'batas_waktu_diapprove' => now()->addWeekdays(5),
                         ]);
 
                         Notification::make()
