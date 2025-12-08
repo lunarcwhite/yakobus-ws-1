@@ -8,6 +8,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -24,6 +25,16 @@ use Leandrocfe\FilamentApexCharts\FilamentApexChartsPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
+    public function topNavigation(): array
+    {
+        return [
+            NavigationItem::make('Penjadwalan')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->url(route('go.penjadwalan'))
+                ->shouldOpenUrlInNewTab(),
+        ];
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -71,7 +82,15 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn (): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
 
-            )->navigationGroups([
+            )
+            ->navigationItems([
+                NavigationItem::make('Kalender Kegiatan')
+                    ->url(fn () => route('go.penjadwalan'))
+                    ->icon('heroicon-o-calendar')
+                    ->group('Penjadwalan')
+                    ->sort(1),
+            ])
+            ->navigationGroups([
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
                 'Approval',
