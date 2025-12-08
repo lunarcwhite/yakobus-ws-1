@@ -178,7 +178,7 @@ class ProgramKerjaInfolist
                                     ->hiddenLabel()
                                     ->schema([
                                         TextEntry::make('aktivitas_kunci')
-                                            ->label('Aktivitas kunci'),
+                                            ->label('Aktivitas'),
                                         TextEntry::make('output_kunci')
                                             ->label('Output Aktivitas'),
                                         // TextEntry::make('keterangan')
