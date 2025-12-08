@@ -3,55 +3,67 @@
 namespace App\Utils;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Auth;
 
 class QueryUtils
 {
-    public static function forOrganization(Builder $query): Builder
+    /**
+     * Apply the access control filter.
+     *
+     * @param  Builder  $query  The query builder.
+     * @param  string|null  $relationName
+     *                                     Pass 'programKerja' (or other relation name) if querying a child model (e.g. Honor).
+     *                                     Pass NULL if you are querying the 'ProgramKerja' model directly.
+     */
+    public static function applyAccessControl(Builder $query, ?string $relationName = null): Builder
     {
-        $user = auth()->user();
+        $user = Auth::user();
 
-        if (! $user) {
+        // 1. PLH & Super Admin Bypass
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             return $query;
         }
 
-        $orgName = optional($user->organization)->nama_organization;
-        if ($orgName === 'SUPER_ADMIN' || $orgName === 'PLH') {
-            return $query;
-        }
+        // 2. PIC Check (Aktor)
+        if ($user->hasRole('PIC')) {
+            // If querying ProgramKerja directly, check 'aktor'.
+            // If child, check 'programKerja.aktor'.
+            $aktorPath = $relationName ? "{$relationName}.aktor" : 'aktor';
 
-        if ($user->hasRole('PIC') || empty($user->id_organization)) {
-            return $query->where(function ($q) use ($user) {
-                $model = $q->getModel();
-
-                if (Schema::hasColumn($model->getTable(), 'id_organization')) {
-
-                    $q->whereHas('aktor', function ($qAktor) use ($user) {
-                        $qAktor->whereHas('employee', function ($qEmp) use ($user) {
-                            $qEmp->where('user_id', $user->id);
-                        });
-                    });
-                } else {
-                    $q->whereHas('programKerja', function ($qPk) use ($user) {
-                        $qPk->whereHas('aktor', function ($qAktor) use ($user) {
-                            $qAktor->whereHas('employee', function ($qEmp) use ($user) {
-                                $qEmp->where('user_id', $user->id);
-                            });
-                        });
-                    });
-                }
+            return $query->whereHas($aktorPath, function (Builder $q) use ($user) {
+                $q->whereHas('employee', function (Builder $empQ) use ($user) {
+                    $empQ->where('user_id', $user->id);
+                });
             });
         }
 
-        return $query->where(function ($q) use ($user) {
-            $model = $q->getModel();
+        // 3. Unit Logic (Owned or Invited)
+        $userOrgId = $user->id_organization;
 
-            if (Schema::hasColumn($model->getTable(), 'id_organization')) {
-                $q->where('id_organization', $user->id_organization);
+        return $query->where(function (Builder $group) use ($userOrgId, $relationName) {
+
+            // A. Owned by Unit
+            if ($relationName) {
+                // Child model: check via relationship
+                $group->whereHas($relationName, fn ($q) => $q->where('id_organization', $userOrgId));
             } else {
-                $q->whereHas('programKerja', fn ($qq) => $qq->where('id_organization', $user->id_organization)
-                );
+                // Direct ProgramKerja model: check column directly
+                $group->where('id_organization', $userOrgId);
             }
+
+            // B. Invited via Program Activity (Cat-2)
+            // Path: 'penjadwalanAktivitas' OR 'programKerja.penjadwalanAktivitas'
+            $activityPath = $relationName ? "{$relationName}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
+
+            $group->orWhereHas($activityPath, function (Builder $activityQuery) use ($userOrgId) {
+                $activityQuery
+                    ->where('kategori', 'cat-2') // Kategori: Program
+                    ->whereHas('approvals', function (Builder $approvalQuery) use ($userOrgId) {
+                        $approvalQuery
+                            ->where('unit_id', $userOrgId)
+                            ->where('status', 'approved');
+                    });
+            });
         });
     }
 }

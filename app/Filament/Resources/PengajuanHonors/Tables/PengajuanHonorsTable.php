@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PengajuanHonors\Tables;
 
 use App\Models\PengajuanHonor;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,17 +18,8 @@ class PengajuanHonorsTable
 
         return $table
             ->query(
-                PengajuanHonor::query()
-                    ->when(
-                        $user
-                        && optional($user->organization)->nama_organization !== 'SUPER_ADMIN'
-                        && optional($user->organization)->nama_organization !== 'PLH',
-                        fn ($query) => $query->whereHas('programKerja', function ($q) use ($user) {
-                            $q->where('id_organization', $user->id_organization);
-                        })
-                    )
+                QueryUtils::applyAccessControl(PengajuanHonor::query(), 'programKerja')
             )
-
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')

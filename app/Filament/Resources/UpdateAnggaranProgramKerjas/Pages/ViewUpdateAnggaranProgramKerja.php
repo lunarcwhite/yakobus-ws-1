@@ -62,7 +62,10 @@ class ViewUpdateAnggaranProgramKerja extends ViewRecord
         $programKerja = $record->programKerja;
 
         return [
-            EditAction::make(),
+
+            EditAction::make()->visible(function () use ($record) {
+                return $record->id_organization == auth()->user()->id_organization;
+            }),
 
             Action::make('cetak_anggaran')
                 ->label('Cetak Anggaran')

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ApprovalProposals\Tables;
 
+use App\Models\ApprovalProposal;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,6 +19,9 @@ class ApprovalProposalsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(ApprovalProposal::query(), 'programKerja')
+            )
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Program Kerja')

@@ -43,11 +43,16 @@ class PenjadwalanAktivitas extends Model
     {
         return $this->belongsToMany(Organization::class, 'aktivitas_organisasi', 'id_aktivitas', 'id_organization');
     }
+
+    public function approvals()
+    {
+        return $this->hasMany(PenjadwalanAktivitasApproval::class, 'activity_id', 'id');
+    }
 }
 
-enum KategoriPenjadwalanAktivitas: string
-{
-    case PembelajaranEfektif = 'cat-1';
-    case Program = 'cat-2';
-    case Event = 'cat-3';
-}
+// enum KategoriPenjadwalanAktivitas: string
+// {
+//     case PembelajaranEfektif = 'cat-1';
+//     case Program = 'cat-2';
+//     case Event = 'cat-3';
+// }

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\PengajuanAnggaranDiambils\Tables;
 
+use App\Models\PengajuanAnggaranDiambil;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -15,6 +17,12 @@ class PengajuanAnggaranDiambilsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(
+                    PengajuanAnggaranDiambil::query(),
+                    relationName: 'pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja'
+                )
+            )
             ->columns([
                 TextColumn::make('pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
                     ->searchable()
@@ -77,7 +85,7 @@ class PengajuanAnggaranDiambilsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),   
+                    DeleteBulkAction::make(),
                 ]),
             ]);
     }

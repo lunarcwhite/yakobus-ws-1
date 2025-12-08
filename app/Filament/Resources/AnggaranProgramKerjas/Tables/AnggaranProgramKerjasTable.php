@@ -4,6 +4,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -19,14 +20,38 @@ class AnggaranProgramKerjasTable
 
         return $table
             ->query(
-                ProgramKerja::query()
-                    ->when(
-                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        fn ($query) => $query->where('id_organization', $user->id_organization)
-                    )
+                QueryUtils::applyAccessControl(ProgramKerja::query(), null)
                     ->withSum('anggaranProgramKerja', 'total')
             )
             ->columns([
+                TextColumn::make('status_kepemilikan')
+                    ->label('Status Kepemilikan')
+                    ->hidden(function () use ($user) {
+                        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                            return true;
+                        }
+                    })
+                    ->badge()
+                    ->getStateUsing(function (ProgramKerja $record) use ($user) {
+                        // Safe check for PLH who might not have organization
+                        if (! $user->id_organization) {
+                            return 'Terhubung';
+                        }
+
+                        return $record->id_organization == $user->id_organization
+                            ? 'Milik Unit'
+                            : 'Program Undangan';
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'Milik Unit' => 'success',
+                        'Program Undangan' => 'warning',
+                        default => 'gray',
+                    })
+                    ->icon(fn (string $state): string => match ($state) {
+                        'Milik Unit' => 'heroicon-m-home',
+                        'Program Undangan' => 'heroicon-m-user-group',
+                        default => 'heroicon-m-eye',
+                    }),
                 TextColumn::make('nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
@@ -59,19 +84,24 @@ class AnggaranProgramKerjasTable
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
+                        fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
                             'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
                         ]),
                     )
-                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn ($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
-                EditAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => !is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                EditAction::make('editAnggaran') // Good practice to give unique names if multiple EditActions exist
+                    ->label('Ubah Anggaran')
+                    ->icon('heroicon-m-banknotes')
+                    ->url(fn ($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
+                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                    ]))
+                    ->visible(fn ($record) =>
+                        // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
+                        $record->id_organization == auth()->user()->id_organization
+                        // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
+                        && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                    ),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([

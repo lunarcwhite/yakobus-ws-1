@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\PengajuanAnggaranTransfers\Tables;
 
+use App\Models\PengajuanAnggaranTransfer;
+use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -13,6 +15,12 @@ class PengajuanAnggaranTransfersTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(
+                    PengajuanAnggaranTransfer::query(),
+                    relationName: 'transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja'
+                )
+            )
             ->columns([
                 TextColumn::make('transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
                     ->searchable()

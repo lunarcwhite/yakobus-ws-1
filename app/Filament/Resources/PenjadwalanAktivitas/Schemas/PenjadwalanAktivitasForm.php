@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\PenjadwalanAktivitas\Schemas;
 
-use App\Models\KategoriPenjadwalanAktivitas;
+use App\Models\PenjadwalanKategori;
 use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -29,17 +29,15 @@ class PenjadwalanAktivitasForm
                         ->searchable()
                         ->preload()
                         ->options(function (string $operation) {
-                            return collect(KategoriPenjadwalanAktivitas::cases())
+                            return PenjadwalanKategori::query()
 
                                 ->when(
                                     $operation == 'create',
-                                    fn ($collection) => $collection->reject(fn ($case) => $case === KategoriPenjadwalanAktivitas::Program)
+                                    fn ($query) => $query->where('id', '!=', 'cat-2')
                                 )
-                                ->mapWithKeys(fn ($case) => [
-                                    $case->value => trim(preg_replace('/(?<!^)([A-Z])/', ' $1', $case->name)),
-                                ]);
-                        })
 
+                                ->pluck('name', 'id');
+                        })
                         ->required(),
                     Select::make('aktivitasOrganisasi')
                         ->relationship('organisasi', 'nama_organization')

@@ -10,6 +10,7 @@ use App\Models\Peran;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -217,11 +218,13 @@ class ProgramKerjaForm
                                         ->live(),
                                     Group::make()->schema([
 
-                                        DatePicker::make('tanggal_mulai_kegiatan')
+                                        DateTimePicker::make('tanggal_mulai_kegiatan')
+                                            ->seconds(false)
                                             ->label('Tanggal Mulai')
                                             ->required(),
-                                        DatePicker::make('tanggal_selesai_kegiatan')
+                                        DateTimePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Tanggal Selesai')
+                                            ->seconds(false)
                                             ->required(),
                                     ])->columns(2),
                                 ])
@@ -390,7 +393,7 @@ class ProgramKerjaForm
                                         $peranId = Peran::where('peran', 'Memastikan seluruh kegiatan berjalan sesuai desain, mengawasi pelaksanaan, serta menyetujui laporan akhir')
                                             ->value('id');
 
-                                        $darciId = Darci::where('darci', 'Accountable (PIC)')->value('id');
+                                        $darciId = Darci::where('darci', 'Accountable')->value('id');
                                         $darci2Id = Darci::where('darci', 'Responsible')->value('id');
 
                                         $employeeId = null;
@@ -448,7 +451,7 @@ class ProgramKerjaForm
 
                                                     return Darci::query()
                                                         ->when(! $isLocked, function ($query) {
-                                                            $query->where('id', '!=', Darci::where('darci', 'Accountable (PIC)')->value('id'));
+                                                            $query->where('id', '!=', Darci::where('darci', 'Accountable')->value('id'));
                                                         })
                                                         ->pluck('darci', 'id');
                                                 })

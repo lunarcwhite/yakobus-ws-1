@@ -14,6 +14,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Support\Facades\Auth;
 
 class ViewProgramKerja extends ViewRecord
 {
@@ -32,7 +33,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('ajukanProgram')
                 ->label('Ajukan Program')
                 ->color('info')
-                ->visible(fn($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Ajukan Program?') // judul modal
                 ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
@@ -51,7 +52,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('approveProgramKU')
                 ->label('Approve Program KU')
                 ->color('info')
-                ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Approve Program?') // judul modal
                 ->modalSubheading('Yakin ingin approve program ini?')
@@ -77,7 +78,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('approveProgramPLH')
                 ->label('Approve Program PLH')
                 ->color('info')
-                ->visible(fn($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Approve Program?') // judul modal
                 ->modalSubheading('Yakin ingin approve program ini?')
@@ -100,12 +101,12 @@ class ViewProgramKerja extends ViewRecord
 
             Action::make('rejectProgramKU')
                 ->label(
-                    fn($record) => ($record->status_phase == 'Diajukan' && $record->status_approval == 2)
+                    fn ($record) => ($record->status_phase == 'Diajukan' && $record->status_approval == 2)
                         ? 'Tambah Revisi'
                         : 'Reject Program KU'
                 )
                 ->color('danger')
-                ->visible(fn($record) => $level == 'kepala_unit' && $record->status_phase == 'Diajukan')
+                ->visible(fn ($record) => $level == 'kepala_unit' && $record->status_phase == 'Diajukan')
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Reject Program?') // judul modal
                 ->modalButton('Reject')
@@ -129,7 +130,7 @@ class ViewProgramKerja extends ViewRecord
                             TextArea::make('keterangan_revisi'),
                         ])
                         ->itemNumbers()
-                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                        ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
                 ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {
@@ -154,7 +155,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('rejectProgramPLH')
                 ->label('Reject Program PLH')
                 ->color('danger')
-                ->visible(fn($record) => $level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit')
+                ->visible(fn ($record) => $level == 'plh' && $record->status_phase == 'Approved' && $record->status_changed_by == 'Kepala Unit')
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Reject Program?') // judul modal
                 ->modalButton('Reject')
@@ -178,7 +179,7 @@ class ViewProgramKerja extends ViewRecord
                             TextArea::make('keterangan_revisi'),
                         ])
                         ->itemNumbers()
-                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                        ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
                 ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {
@@ -245,8 +246,9 @@ class ViewProgramKerja extends ViewRecord
             //     ->modalDescription('Anda Yakin Ingin Melanjutkan?')
             //     ->icon('heroicon-o-check'),
             EditAction::make()
+                ->visible(fn ($record) => $record->id_organization == Auth::user()->id_organization)
                 ->hidden(
-                    fn($record) =>
+                    fn ($record) =>
                     // 1. Disable if approval is 3
                     in_array($record->status_approval, [3])
 

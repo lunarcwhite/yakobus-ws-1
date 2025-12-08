@@ -23,6 +23,8 @@ class PenjadwalanHariLiburResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $pluralModelLabel = 'Hari Libur';
 
     protected static ?string $pluralLabel = 'Hari Libur';

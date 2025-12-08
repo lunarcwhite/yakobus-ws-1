@@ -57,28 +57,47 @@ class EditUpdateAnggaranProgramKerja extends EditRecord
         $idProgram = $data['id_program_kerja'];
         $items = $data['items'] ?? [];
 
-        // Delete old anggaran items
-        UpdateAnggaranProgramKerja::where('id_program_kerja', $idProgram)->delete();
+        // 1. Get IDs from the submitted form data
+        // This gathers all the IDs that are still present in the UI
+        $submittedIds = collect($items)
+            ->pluck('id')
+            ->filter()
+            ->toArray();
 
-        // Recreate new ones
+        // 2. Delete items that were removed
+        // If it's in the DB for this Program but NOT in the submitted IDs, delete it.
+        UpdateAnggaranProgramKerja::where('id_program_kerja', $idProgram)
+            ->whereNotIn('id', $submittedIds)
+            ->delete();
+
+        // 3. Loop through items to Update existing or Create new
         foreach ($items as $item) {
-            UpdateAnggaranProgramKerja::create([
-                'id_program_kerja' => $idProgram,
-                'id_anggaran_program_kerja' => $item['id_anggaran_program_kerja'] ?? null,
-                'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
-                'keterangan' => $item['keterangan'] ?? null,
-                'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
-                'id_satuan_kuantitas' => $item['id_satuan_kuantitas'] ?? null,
-                'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
-                'id_satuan_frekuensi' => $item['id_satuan_frekuensi'] ?? null,
-                'q3_volume' => $item['q3_volume'] ?? 0,
-                'id_satuan_volume' => $item['id_satuan_volume'] ?? null,
-                'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
-                'harga_satuan' => $item['harga_satuan'] ?? 0,
-                'total' => $item['total'] ?? 0,
-                'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
-                'status_anggaran' => $item['status_anggaran'] ?? 1,
-            ]);
+            UpdateAnggaranProgramKerja::updateOrCreate(
+                // Search Criteria:
+                // If 'id' exists in the array, it updates that specific row.
+                // If 'id' is null (new item), it creates a new row.
+                [
+                    'id' => $item['id'] ?? null,
+                ],
+                // Data to set:
+                [
+                    'id_program_kerja' => $idProgram,
+                    'id_anggaran_program_kerja' => $item['id_anggaran_program_kerja'] ?? null,
+                    'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
+                    'keterangan' => $item['keterangan'] ?? null,
+                    'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
+                    'id_satuan_kuantitas' => $item['id_satuan_kuantitas'] ?? null,
+                    'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
+                    'id_satuan_frekuensi' => $item['id_satuan_frekuensi'] ?? null,
+                    'q3_volume' => $item['q3_volume'] ?? 0,
+                    'id_satuan_volume' => $item['id_satuan_volume'] ?? null,
+                    'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
+                    'harga_satuan' => $item['harga_satuan'] ?? 0,
+                    'total' => $item['total'] ?? 0,
+                    'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
+                    'status_anggaran' => $item['status_anggaran'] ?? 1,
+                ]
+            );
         }
 
         return $record;

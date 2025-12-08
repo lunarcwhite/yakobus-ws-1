@@ -5,7 +5,6 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
-use App\Models\KategoriPenjadwalanAktivitas;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
@@ -15,7 +14,9 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 class CreateProgramKerja extends CreateRecord
@@ -62,61 +63,117 @@ class CreateProgramKerja extends CreateRecord
             return;
         }
 
-        $startDates = array_column($activities, 'tanggal_mulai_kegiatan');
-        $endDates = array_column($activities, 'tanggal_selesai_kegiatan');
+        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
         }
 
-        $minDate = min($startDates);
-        $maxDate = max($endDates);
+        $minDate = min($startDates); // Now a Carbon object
+        $maxDate = max($endDates);   // Now a Carbon object
 
-        $readableMin = Carbon::parse($minDate)->translatedFormat('d F Y');
-        $readableMax = Carbon::parse($maxDate)->translatedFormat('d F Y');
+        $readableMin = $minDate->translatedFormat('d F Y H:i');
+        $readableMax = $maxDate->translatedFormat('d F Y H:i');
 
-        $conflictMessage = null;
+        $conflictHTML = '';
 
-        // --- CHECK 1: Same Organization Program Kerja Conflict ---
-        $orgConflict = ProgramKerja::where('id_organization', $organizationId)
+        $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
+        $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
+        $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
+        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px; display: block;';
+
+        $formatDate = function ($start, $end) {
+            // Add H:i here too
+            $s = Carbon::parse($start)->translatedFormat('d M H:i');
+            $e = Carbon::parse($end)->translatedFormat('d M Y H:i');
+
+            return "{$s} - {$e}";
+        };
+
+        // --- CHECK 1: Program Kerja Conflicts (Owned OR Invited) ---
+        $conflictingPrograms = ProgramKerja::query()
+            // DATE OVERLAP
             ->whereHas('tanggalPelaksanaanKegiatan', function ($query) use ($minDate, $maxDate) {
-                $query->where(function ($q) use ($minDate, $maxDate) {
-                    $q->whereBetween('tanggal_mulai_kegiatan', [$minDate, $maxDate])
-                        ->orWhereBetween('tanggal_selesai_kegiatan', [$minDate, $maxDate])
-                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
-                            $sub->where('tanggal_mulai_kegiatan', '<=', $minDate)
-                                ->where('tanggal_selesai_kegiatan', '>=', $maxDate);
-                        });
-                });
+                // Check: Existing Start < New End AND Existing End > New Start
+                $query->where('tanggal_mulai_kegiatan', '<', $maxDate)
+                    ->where('tanggal_selesai_kegiatan', '>', $minDate);
             })
-            ->exists();
+            // OWNERSHIP / INVITE CHECK
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('id_organization', $organizationId) // Owned
+                    ->orWhereHas('programOrganization', function ($q) use ($organizationId) {
+                        $q->where('id_organization', $organizationId); // Invited to Program
+                    });
+            })
+            ->get(['nama_program_kerja', 'tanggal_mulai_rentang_program', 'tanggal_selesai_rentang_program']);
 
-        if ($orgConflict) {
-            $conflictMessage = "Terdapat Program Kerja lain di unit ini pada rentang tanggal $readableMin s/d $readableMax.";
+        if ($conflictingPrograms->isNotEmpty()) {
+
+            $items = $conflictingPrograms->map(function ($item) use ($dateStyle, $formatDate) {
+                $dateString = $formatDate($item->tanggal_mulai_rentang_program, $item->tanggal_selesai_rentang_program);
+
+                return "<li style='white-space: nowrap;'>
+                            <span>{$item->nama_program_kerja}</span>
+                            <span style='{$dateStyle}'>{$dateString}</span>
+                        </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+                <div style='{$boxStyle}'>
+                    <span style='{$titleStyle}'>Program Kerja:</span>
+                    <ul style='{$listStyle}'>$items</ul>
+                </div>";
         }
 
-        if (! $conflictMessage) {
-            // JADWAL KONFLIK
-            $scheduleConflict = PenjadwalanAktivitas::where('kategori', KategoriPenjadwalanAktivitas::PembelajaranEfektif->value)
-                ->where(function ($query) use ($minDate, $maxDate) {
-                    $query->whereBetween('tanggal_mulai', [$minDate, $maxDate])
-                        ->orWhereBetween('tanggal_selesai', [$minDate, $maxDate])
-                        ->orWhere(function ($sub) use ($minDate, $maxDate) {
-                            $sub->where('tanggal_mulai', '<=', $minDate)
-                                ->where('tanggal_selesai', '>=', $maxDate);
-                        });
-                })
-                ->exists();
+        // --- CHECK 2: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
+        $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
+            // DATE OVERLAP (Modified for Split Columns)
+            ->where(function ($query) use ($minDate, $maxDate) {
+                // We use TIMESTAMP() to combine date + time for comparison
+                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
+            })
+            ->where(function (Builder $query) use ($organizationId) {
+                $query->where('created_by', $organizationId)
+                    ->orWhereHas('approvals', function ($q) use ($organizationId) {
+                        $q->where('unit_id', $organizationId)->where('status', 'approved');
+                    });
+            })
+            ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
-            if ($scheduleConflict) {
-                $conflictMessage = "Terdapat jadwal Pembelajaran Efektif pada rentang tanggal $readableMin s/d $readableMax.";
-            }
+        if ($conflictingActivities->isNotEmpty()) {
+
+            $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
+                // / FIX: Parse the string to Carbon first, OR just use the string directly if it's Y-m-d
+                $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
+                $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
+
+                // Combine Date + Time manually
+                $start = $tglMulai.' '.$item->jam_mulai;
+                $end = $tglSelesai.' '.$item->jam_selesai;
+
+                $dateString = $formatDate($start, $end);
+
+                return "<li>
+                    <span>{$item->nama}</span>
+                    <span style='{$dateStyle}'>{$dateString}</span>
+                </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
         }
 
-        if ($conflictMessage) {
+        // --- FINAL ASSEMBLY ---
+        if (! empty($conflictHTML)) {
+            $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $conflictMessage,
+                'message' => $header.$conflictHTML,
             ]);
 
             $this->halt();
@@ -129,9 +186,9 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => $arguments['message'] ?? 'Terdapat konflik jadwal.')
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
-            ->color('danger')
+            ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->create(); // Re-run the creation process
@@ -162,19 +219,26 @@ class CreateProgramKerja extends CreateRecord
 
         if ($dates->isNotEmpty()) {
 
-            $tanggalMulai = $dates->min('tanggal_mulai_kegiatan');
-
-            $tanggalSelesai = $dates->max('tanggal_selesai_kegiatan');
+            // 1. Get the values (Carbon objects)
+            $minCarbon = Carbon::parse($dates->min('tanggal_mulai_kegiatan'));
+            $maxCarbon = Carbon::parse($dates->max('tanggal_selesai_kegiatan'));
 
             $userUnit = auth()->user()->id_organization;
 
+            // 2. Insert with Split Columns
             $pj_activity = PenjadwalanAktivitas::create([
                 'nama' => $this->record->nama_program_kerja,
-                'kategori' => KategoriPenjadwalanAktivitas::Program,
-                'tanggal_mulai' => $tanggalMulai,
-                'tanggal_selesai' => $tanggalSelesai,
+                'kategori' => 'cat-2',
                 'created_by' => $userUnit,
                 'id_program_kerja' => $this->record->id,
+
+                // Split Start
+                'tanggal_mulai' => $minCarbon->format('Y-m-d'),
+                'jam_mulai' => $minCarbon->format('H:i:s'),
+
+                // Split End
+                'tanggal_selesai' => $maxCarbon->format('Y-m-d'),
+                'jam_selesai' => $maxCarbon->format('H:i:s'),
             ]);
 
             $involvedUnitIds = $this->record->programOrganization()->pluck('organization.id')->toArray();

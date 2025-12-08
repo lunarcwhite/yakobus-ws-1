@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -11,28 +12,78 @@ use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class ProgramKerjasTable
 {
     public static function configure(Table $table): Table
     {
-        $level = auth()->user()->level;
+        $user = Auth::user();
+        $level = $user->level;
 
         return $table
-            ->modifyQueryUsing(function ($query) {
-                QueryUtils::forOrganization($query);
+            ->modifyQueryUsing(function (Builder $query) {
+                return QueryUtils::applyAccessControl($query);
+            })
+            // Optional: Sort so "Owned" programs appear first
+            ->defaultSort(function (Builder $query) use ($user) {
+                // Determine sort logic based on ownership
+                if ($user && $user->id_organization) {
+                    return $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->id_organization]);
+                }
+
+                return $query;
             })
             ->columns([
-                TextColumn::make('kode_program_kerja')->label('Kode Program Kerja')->searchable(),
-                TextColumn::make('nama_program_kerja')->label('Nama Program Kerja')->searchable(),
-                TextColumn::make('tahunPelajaran.tahun_pelajaran')->label('Tahun Pelajaran')->searchable()->sortable(),
-                TextColumn::make('bidang.nama_bidang')->searchable()->sortable(),
-                TextColumn::make('organization.nama_organization')->label('Unit')->searchable()->sortable(),
-                TextColumn::make('kriteria_sasaran_peserta')->label('Kriteria Sasaran Peserta')->searchable(),
-                TextColumn::make('tanggal_mulai_rentang_program')->label('Tanggal Mulai Rentang Program')->date()->sortable(),
-                TextColumn::make('tanggal_selesai_rentang_program')->label('Tanggal Selesai Rentang Program')->date()->sortable(),
+                // 3. BADGE: Status Kepemilikan (Visual Separation)
+                TextColumn::make('status_kepemilikan')
+                    ->label('Status Kepemilikan')
+                    ->hidden(function () use ($user) {
+                        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                            return true;
+                        }
+                    })
+                    ->badge()
+                    ->getStateUsing(function (ProgramKerja $record) use ($user) {
+                        // Safe check for PLH who might not have organization
+
+                        if (! $user->id_organization) {
+                            return 'Terhubung';
+                        }
+
+                        return $record->id_organization == $user->id_organization
+                            ? 'Milik Unit'
+                            : 'Program Undangan';
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'Milik Unit' => 'success',
+                        'Program Undangan' => 'warning',
+                        default => 'gray',
+                    })
+                    ->icon(fn (string $state): string => match ($state) {
+                        'Milik Unit' => 'heroicon-m-home',
+                        'Program Undangan' => 'heroicon-m-user-group',
+                        default => 'heroicon-m-eye',
+                    }),
+
+                TextColumn::make('kode_program_kerja')->label('Kode')->searchable()->toggleable(),
+                TextColumn::make('nama_program_kerja')->label('Nama Program')->searchable()->wrap(), // Wrap long names
+
+                TextColumn::make('tahunPelajaran.tahun_pelajaran')
+                    ->label('Tahun')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit Pemilik') // Renamed for clarity
+                    ->searchable()
+                    ->sortable(),
+
                 TextColumn::make('status_approval')
-                    ->label('Status Program')
+                    ->label('Status')
+                    ->badge() // Made this a badge too for consistency
                     ->sortable()
                     ->formatStateUsing(fn ($state) => match ($state) {
                         0 => 'Pending',
@@ -40,39 +91,45 @@ class ProgramKerjasTable
                         2 => 'Butuh Revisi',
                         3 => 'Diajukan',
                         default => '-',
+                    })
+                    ->color(fn ($state) => match ($state) {
+                        0 => 'gray',
+                        1 => 'success',
+                        2 => 'danger',
+                        3 => 'info',
+                        default => 'gray',
                     }),
+
                 TextColumn::make('status_changed_by')
                     ->label('Diubah Oleh'),
-                TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
-            ])
-            ->filters([
-                //
             ])
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
-                    ->hidden(fn ($record) =>
-                            // 1. Disable if approval is 3
-                            in_array($record->status_approval, [3])
-
-                            // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
-                            || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
+                    // Logic: You can only edit if you OWN it
+                    ->visible(fn ($record) => $record->id_organization == $user->id_organization)
+                    ->hidden(fn ($record) => in_array($record->status_approval, [3])
+                        || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                     ),
+
                 Action::make('ajukanProgram')
-                    ->label('Ajukan Program')
-                    ->icon('heroicon-o-check-circle')
+                    ->label('Ajukan')
+                    ->icon('heroicon-o-paper-airplane') // Changed icon to represent sending
                     ->color('info')
-                    ->visible(fn ($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
-                    ->requiresConfirmation() // tampilkan modal konfirmasi
-                    ->modalHeading('Ajukan Program?') // judul modal
+                    // Logic: Can only Ajukan if you OWN it
+                    ->visible(fn ($record) => $record->id_organization == $user->id_organization &&
+                        ($record->status_approval == 0 || $record->status_approval == 2) &&
+                        $level != 'plh'
+                    )
+                    ->requiresConfirmation()
+                    ->modalHeading('Ajukan Program?')
                     ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
                     ->action(function ($record) {
                         $record->update([
                             'status_approval' => 3,
                             'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
                             'status_phase' => 'Diajukan',
-                        ]); // ubah ke 3
+                        ]);
 
                         Notification::make()
                             ->title('Program berhasil diajukan')
@@ -80,7 +137,6 @@ class ProgramKerjasTable
                             ->send();
                     }),
             ])
-            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])])
-            ->defaultSort('nama_program_kerja', 'asc');
+            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
     }
 }

@@ -222,4 +222,9 @@ class ProgramKerja extends Model
         return $this->hasOne(ProkerIsPembinaanPengembanganHR::class, 'id_program_kerja', 'id');
 >>>>>>> feat/dashboard
     }
+
+    public function penjadwalanAktivitas()
+    {
+        return $this->hasMany(PenjadwalanAktivitas::class, 'id_program_kerja', 'id');
+    }
 }

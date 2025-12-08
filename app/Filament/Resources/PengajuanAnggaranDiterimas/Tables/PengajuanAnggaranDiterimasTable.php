@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PengajuanAnggaranDiterimas\Tables;
 use App\Models\PengajuanAnggaranDiambil;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Utils\FormatTerbilang;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -21,6 +22,12 @@ class PengajuanAnggaranDiterimasTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->query(
+                QueryUtils::applyAccessControl(
+                    PengajuanAnggaranDiterima::query(),
+                    relationName: 'pengajuanPencairanAnggaran.programKerja'
+                )
+            )
             ->columns([
                 TextColumn::make('pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
                     ->searchable()

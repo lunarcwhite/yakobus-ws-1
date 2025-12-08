@@ -168,6 +168,84 @@ class PenjadwalanApiController extends Controller
         ], 200);
     }
 
+    public function getConflictedCount(Request $request)
+    {
+        $userOrgId = auth()->user()->id_organization;
+
+        // 1. Base Query: Get "My" Activities to check
+        $query = PenjadwalanAktivitas::query()
+            ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3'])
+            ->where(function ($q) use ($userOrgId) {
+                $q->where('created_by', $userOrgId)
+                    ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
+            });
+
+        // --- YEAR FILTER ---
+        if ($request->has('year') && $request->year) {
+            $query->where(function ($q) use ($request) {
+                $q->whereYear('tanggal_mulai', $request->year)
+                    ->orWhereYear('tanggal_selesai', $request->year);
+            });
+        }
+
+        // Standard Filters
+        if ($request->has('kategori') && $request->kategori) {
+            $query->where('kategori', $request->kategori);
+        }
+        if ($request->has('start_date')) {
+            $query->where('tanggal_mulai', '>=', $request->start_date);
+        }
+        if ($request->has('end_date')) {
+            $query->where('tanggal_selesai', '<=', $request->end_date);
+        }
+
+        $myActivities = $query->get();
+        $conflictCount = 0;
+
+        // 2. Loop through and check for conflicts using Date+Time logic
+        foreach ($myActivities as $activity) {
+
+            // Prepare comparison values (Format: "YYYY-MM-DD HH:MM:SS")
+            // Default to '00:00:00' if jam is null/empty to avoid SQL errors
+            $startTime = $activity->jam_mulai ?: '00:00:00';
+            $endTime = $activity->jam_selesai ?: '23:59:59';
+
+            $currentStart = $activity->tanggal_mulai.' '.$startTime;
+            $currentEnd = $activity->tanggal_selesai.' '.$endTime;
+
+            $hasConflict = PenjadwalanAktivitas::query()
+                ->where('id', '!=', $activity->id) // Don't check against itself
+                ->whereIn('kategori', ['cat-1', 'cat-2'])
+
+                // Ownership Check (Owned OR Invited)
+                ->where(function ($q) use ($userOrgId) {
+                    $q->where('created_by', $userOrgId)
+                        ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
+                })
+
+                // Exact TIMESTAMP Logic
+                ->where(function ($q) use ($currentStart, $currentEnd) {
+                    $q->whereRaw('TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?', [$currentEnd])
+                        ->whereRaw('TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?', [$currentStart]);
+                })
+                ->exists();
+
+            if ($hasConflict) {
+                $conflictCount++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Conflicted activities count retrieved successfully',
+            'data' => [
+
+                'year' => $request->year ?? 'all',
+                'total_conflicts' => $conflictCount,
+            ],
+        ], 200);
+    }
+
     public function getActivity($id)
     {
         $activity = PenjadwalanAktivitas::with([
