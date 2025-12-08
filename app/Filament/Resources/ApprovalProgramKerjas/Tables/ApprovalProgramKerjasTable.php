@@ -73,7 +73,7 @@ class ApprovalProgramKerjasTable
                         $diff = $now->diffInDays($targetDate, false);
 
                         if ($diff < 0) {
-                            return 'Terlewat '.abs($diff).' Hari';
+                            return '- '.abs($diff).' Hari';
                         }
                         if ($diff == 0) {
                             return 'Hari Ini';
