@@ -22,7 +22,6 @@ class SatuanVolumeImport implements ToCollection, WithHeadingRow
             SatuanVolume::firstOrCreate([
                 'satuan_volume' => $satuan_volume,
             ]);
-
         }
     }
 }
