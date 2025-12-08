@@ -28,7 +28,7 @@ class ApprovalProgramKerjasTable
                 QueryUtils::applyAccessControl(ProgramKerja::query(), null)
                     ->where(function ($query) {
                         if (auth()->user()->hasRole('PLH')) {
-                            $query->where('status_approval', 1)->where('status_changed_by', '!=', 'PLH');
+                            $query->where('status_approval', 4)->where('status_changed_by', '!=', 'PLH');
                         } else {
                             $query->whereIn('status_approval', [2, 3])
                                 ->orWhere(function ($subQuery) {
@@ -63,6 +63,7 @@ class ApprovalProgramKerjasTable
                         1 => 'Approved',
                         2 => 'Butuh Revisi',
                         3 => 'Diajukan',
+                        4 => 'Diajukan oleh Kepala Unit',
                         default => '-',
                     })
 
@@ -71,11 +72,15 @@ class ApprovalProgramKerjasTable
                         1 => 'success',
                         2 => 'danger',
                         3 => 'info',
+                        4 => 'info',
                         default => 'gray',
                     }),
                 TextColumn::make('status_changed_by')
                     ->label('Diubah Oleh'),
                 TextColumn::make('batas_waktu_diapprove')
+                    ->hidden(function () {
+                        return auth()->user()->hasRole('PLH');
+                    })
                     ->label('Sisa Waktu')
                     ->badge() // Membuat tampilan seperti label status
                     ->formatStateUsing(function ($state) {
@@ -157,6 +162,34 @@ class ApprovalProgramKerjasTable
                             ->success()
                             ->send();
                     }),
+
+                Action::make('ajukanProgramKU')
+                    ->label('Ajukan Program KU')
+                    ->icon('heroicon-s-check-circle')
+                    ->color('warning')
+                    ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Approved') && $record->status_approval == 1 && $record->status_changed_by == 'Kepala Unit')  // muncul hanya jika status_approval = 0
+                    ->requiresConfirmation() // tampilkan modal konfirmasi
+                    ->modalHeading('Ajukan Kembali Program?') // judul modal
+                    ->modalSubheading('Yakin ingin mengajukan kembali program ini?')
+                    ->action(function ($record) {
+                        try {
+                            $record->update([
+                                'status_approval' => 4,
+                                'status_changed_by' => 'Kepala Unit',
+                                'status_phase' => 'Approved',
+                                'stamps_diapprove_kepala_unit' => now(),
+                            ]); // ubah ke 3
+                        } catch (\Throwable $th) {
+                            dd($th->getMessage());
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Program berhasil diapprove')
+                            ->success()
+                            ->send();
+                    }),
                 // Action::make('approveProgramPLH')
                 //     ->label('Approve Program PLH')
                 //     ->icon('heroicon-s-check-circle')
@@ -184,31 +217,79 @@ class ApprovalProgramKerjasTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('approveProgram')
-                        ->label('Approve Program')
-                        ->icon('heroicon-s-check-circle')
-                        ->color('info')
-                        ->visible(fn ($record) => ($user->hasRole('PLH')))  // muncul hanya jika status_approval = 0
-                        ->requiresConfirmation() // tampilkan modal konfirmasi
-                        ->modalHeading('Approve Program?') // judul modal
-                        ->modalDescription('Anda akan approve semua program yang dipilih?')
-                        ->action(function (Collection $records) {
-                            foreach ($records as $record) {
-                                try {
-                                    $record->update([
-                                        'status_changed_by' => 'PLH',
-                                    ]); // ubah ke 3
-                                } catch (\Throwable $th) {
-                                    dd($th->getMessage());
+                    // BulkAction::make('approveProgram')
+                    //     ->label('Approve Program')
+                    //     ->icon('heroicon-s-check-circle')
+                    //     ->color('info')
+                    //     ->visible(fn ($record) => ($user->hasRole('PLH')))  // muncul hanya jika status_approval = 0
+                    //     ->requiresConfirmation() // tampilkan modal konfirmasi
+                    //     ->modalHeading('Approve Program?') // judul modal
+                    //     ->modalDescription('Anda akan approve semua program yang dipilih?')
+                    //     ->action(function (Collection $records) {
+                    //         foreach ($records as $record) {
+                    //             try {
+                    //                 $record->update([
+                    //                     'status_changed_by' => 'PLH',
+                    //                 ]); // ubah ke 3
+                    //             } catch (\Throwable $th) {
+                    //                 dd($th->getMessage());
 
-                                    return;
+                    //                 return;
+                    //             }
+                    //         }
+                    //         Notification::make()
+                    //             ->title('Program yang dipilih berhasil diapprove')
+                    //             ->success()
+                    //             ->send();
+                    //     }),
+                    BulkAction::make('ajukanProgramKU')
+                        ->label('Ajukan Program KU')
+                        ->icon('heroicon-s-check-circle')
+                        ->color('warning')
+                            // 1. Visibility: Only check the User Role here.
+                            // We cannot check individual record status ($record->...) here because multiple are selected.
+                        ->visible(fn () => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Ajukan Kembali Program?')
+                        ->modalSubheading('Yakin ingin mengajukan kembali program yang dipilih?')
+                        ->action(function (Collection $records) {
+                            $updatedCount = 0;
+
+                            $records->each(function ($record) use (&$updatedCount) {
+                                // 2. Logic Check: Apply the specific status checks here for each record
+                                if (
+                                    $record->status_phase == 'Approved' &&
+                                    $record->status_approval == 1 &&
+                                    $record->status_changed_by == 'Kepala Unit'
+                                ) {
+                                    try {
+                                        $record->update([
+                                            'status_approval' => 4,
+                                            'status_changed_by' => 'Kepala Unit',
+                                            'status_phase' => 'Approved',
+                                            'stamps_diapprove_kepala_unit' => now(),
+                                        ]);
+                                        $updatedCount++;
+                                    } catch (\Throwable $th) {
+                                        // Optional: Log error or handle specific failures
+                                    }
                                 }
+                            });
+
+                            // 3. Notification: Give feedback based on how many were actually processed
+                            if ($updatedCount > 0) {
+                                Notification::make()
+                                    ->title("$updatedCount Program berhasil diapprove")
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('Tidak ada program yang memenuhi syarat untuk diajukan')
+                                    ->warning()
+                                    ->send();
                             }
-                            Notification::make()
-                                ->title('Program yang dipilih berhasil diapprove')
-                                ->success()
-                                ->send();
-                        }),
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     // DeleteBulkAction::make(),
                 ]),
             ])->defaultSort('batas_waktu_diapprove', 'asc');

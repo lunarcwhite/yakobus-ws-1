@@ -108,7 +108,7 @@ class ProgramKerjasTable
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
                     ->visible(fn ($record) => $record->id_organization == $user->id_organization)
-                    ->hidden(fn ($record) => in_array($record->status_approval, [3])
+                    ->hidden(fn ($record) => in_array($record->status_approval, [3, 4])
                         || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                     ),
 

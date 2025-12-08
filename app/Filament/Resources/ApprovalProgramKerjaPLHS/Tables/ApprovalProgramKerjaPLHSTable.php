@@ -163,7 +163,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Approve Semua Proker Unit Ini?')
-                    ->modalDescription('Tindakan ini akan menyetujui semua Program Kerja yang berstatus diajukan oleh Kepala Unit ini.')
+                    ->modalDescription('Tindakan ini akan menyetujui semua program kerja yang berstatus diajukan oleh Kepala Unit ini.')
                     ->action(function (Organization $record) {
                         // Update Massal
                         ProgramKerja::where('id_organization', $record->id)
@@ -173,6 +173,7 @@ class ApprovalProgramKerjaPLHSTable
                             ->update([
                                 'status_approval' => 1,
                                 'status_changed_by' => 'PLH',
+                                'stamps_diapprove_plh' => now(),
 
                             ]);
 
@@ -192,7 +193,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Reject & Revisi Program Unit?')
-                    ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA Program Kerja yang diajukan oleh Kepala Unit ini.')
+                    ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA program kerja yang diajukan oleh Kepala Unit ini.')
                     ->modalSubmitActionLabel('Reject Semua')
                     ->schema([
                         Repeater::make('revisi')
