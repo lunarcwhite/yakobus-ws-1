@@ -63,8 +63,8 @@ class CreateProgramKerja extends CreateRecord
             return;
         }
 
-        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
-        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
+        $startDates = array_map(fn($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
@@ -150,8 +150,8 @@ class CreateProgramKerja extends CreateRecord
                 $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
 
                 // Combine Date + Time manually
-                $start = $tglMulai.' '.$item->jam_mulai;
-                $end = $tglSelesai.' '.$item->jam_selesai;
+                $start = $tglMulai . ' ' . $item->jam_mulai;
+                $end = $tglSelesai . ' ' . $item->jam_selesai;
 
                 $dateString = $formatDate($start, $end);
 
@@ -173,12 +173,11 @@ class CreateProgramKerja extends CreateRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header.$conflictHTML,
+                'message' => $header . $conflictHTML,
             ]);
 
             $this->halt();
         }
-
     }
 
     public function openConflictConfirmationAction(): Action
@@ -186,7 +185,7 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -213,7 +212,6 @@ class CreateProgramKerja extends CreateRecord
                 }
             }
         }
-<<<<<<< HEAD
 
         $dates = $this->record->tanggalPelaksanaanKegiatan;
 
@@ -269,9 +267,6 @@ class CreateProgramKerja extends CreateRecord
                 ->body('Jadwal otomatis ditambahkan ke kalender aktivitas.')
                 ->send();
         }
-
-=======
->>>>>>> feat/dashboard
     }
 
     protected function createUserForEmployee($employeeId)
