@@ -203,24 +203,24 @@ class ProgramKerja extends Model
         );
     }
 
-<<<<<<< HEAD
     public function tujuanStrategis()
     {
         return $this->belongsTo(TujuanStrategis::class, 'id_tujuan_strategis', 'id');
     }
+
     public function programOrganization()
     {
         return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization');
-=======
-    /**
-     * Get the prokerPengembanganPembinaanHR associated with the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne
-     */
+        /**
+         * Get the prokerPengembanganPembinaanHR associated with the ProgramKerja
+         *
+         * @return \Illuminate\Database\Eloquent\Relations\HasOne
+         */
+    }
+
     public function prokerPengembanganPembinaanHR(): HasOne
     {
         return $this->hasOne(ProkerIsPembinaanPengembanganHR::class, 'id_program_kerja', 'id');
->>>>>>> feat/dashboard
     }
 
     public function penjadwalanAktivitas()
