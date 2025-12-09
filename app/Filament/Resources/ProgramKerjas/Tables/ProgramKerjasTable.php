@@ -90,6 +90,7 @@ class ProgramKerjasTable
                         1 => 'Approved',
                         2 => 'Butuh Revisi',
                         3 => 'Diajukan',
+                        4 => 'Diajukan ke PLH',
                         default => '-',
                     })
                     ->color(fn ($state) => match ($state) {
@@ -97,6 +98,7 @@ class ProgramKerjasTable
                         1 => 'success',
                         2 => 'danger',
                         3 => 'info',
+                        4 => 'info',
                         default => 'gray',
                     }),
 
