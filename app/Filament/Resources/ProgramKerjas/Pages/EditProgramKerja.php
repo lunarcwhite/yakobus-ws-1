@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\ProgramKerja;
+use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\User;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -148,37 +149,49 @@ class EditProgramKerja extends EditRecord
 
         // --- CHECK 1: Program Kerja Conflicts (Owned OR Invited) ---
         $conflictingPrograms = ProgramKerja::query()
-            // DATE OVERLAP
+            ->select('program_kerja.*') // Select base columns
+    // 1. EXCLUDE CURRENT RECORD (Edit Context)
             ->where('id', '!=', $this->record->id)
-            ->whereHas('tanggalPelaksanaanKegiatan', function ($query) use ($minDate, $maxDate) {
-                $query->where('tanggal_mulai_kegiatan', '<', $maxDate)
-                    ->where('tanggal_selesai_kegiatan', '>', $minDate);
-            })
-            // OWNERSHIP / INVITE CHECK
-            ->where(function (Builder $query) use ($organizationId) {
+
+    // 2. CALCULATE LIMITS: Get Min/Max from child table
+            ->addSelect([
+                'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
+                    ->whereColumn('id_program_kerja', 'program_kerja.id'),
+                'real_end_date' => TanggalPelaksanaanKegiatan::selectRaw('max(tanggal_selesai_kegiatan)')
+                    ->whereColumn('id_program_kerja', 'program_kerja.id'),
+            ])
+
+    // 3. OVERLAP CHECK: Compare aggregated Min/Max vs Input
+            ->having('real_start_date', '<', $maxDate)
+            ->having('real_end_date', '>', $minDate)
+
+    // 4. OWNERSHIP / INVITE CHECK
+            ->where(function ($query) use ($organizationId) {
                 $query->where('id_organization', $organizationId) // Owned
                     ->orWhereHas('programOrganization', function ($q) use ($organizationId) {
-                        $q->where('id_organization', $organizationId); // Invited to Program
+                        $q->where('id_organization', $organizationId); // Invited
                     });
             })
-            ->get(['nama_program_kerja', 'tanggal_mulai_rentang_program', 'tanggal_selesai_rentang_program']);
+            ->get();
 
         if ($conflictingPrograms->isNotEmpty()) {
 
             $items = $conflictingPrograms->map(function ($item) use ($dateStyle, $formatDate) {
-                $dateString = $formatDate($item->tanggal_mulai_rentang_program, $item->tanggal_selesai_rentang_program);
+
+                // Use the calculated 'real' dates
+                $dateString = $formatDate($item->real_start_date, $item->real_end_date);
 
                 return "<li style='white-space: nowrap;'>
-                            <span>{$item->nama_program_kerja}</span>
-                            <span style='{$dateStyle}'>{$dateString}</span>
-                        </li>";
+                    <span>{$item->nama_program_kerja}</span>
+                    <span style='{$dateStyle}'>{$dateString}</span>
+                </li>";
             })->implode('');
 
             $conflictHTML .= "
-                <div style='{$boxStyle}'>
-                    <span style='{$titleStyle}'>Program Kerja:</span>
-                    <ul style='{$listStyle}'>$items</ul>
-                </div>";
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Program Kerja:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
         }
 
         // --- CHECK 2: Activity Conflicts (Pembelajaran Efektif - cat-1) ---

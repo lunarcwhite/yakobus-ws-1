@@ -126,5 +126,6 @@ return [
     'ws4_url' => env('WS4_URL', 'https://hr-yakobus.theprime.id/api'),
     'ws4_client_id' => env('WS4_CLIENT_ID', ''),
     'ws4_client_secret' => env('WS4_CLIENT_SECRET', ''),
+    'penjadwalanroute' => env('PENJADWALAN_ROUTE', 'https://penjadwalan-yakobus.theprime.id'),
 
 ];

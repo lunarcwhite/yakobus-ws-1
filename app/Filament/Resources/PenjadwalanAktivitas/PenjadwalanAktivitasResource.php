@@ -25,9 +25,9 @@ class PenjadwalanAktivitasResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $pluralModelLabel = 'Kegiatan';
+    protected static ?string $pluralModelLabel = 'Kalender Akademik';
 
-    protected static ?string $pluralLabel = 'Kegiatan';
+    protected static ?string $pluralLabel = 'Kalender Akademik';
 
     protected static ?string $recordTitleAttribute = 'nama';
 

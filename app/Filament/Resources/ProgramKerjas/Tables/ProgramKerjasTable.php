@@ -108,7 +108,7 @@ class ProgramKerjasTable
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
                     ->visible(fn ($record) => $record->id_organization == $user->id_organization)
-                    ->hidden(fn ($record) => in_array($record->status_approval, [3])
+                    ->hidden(fn ($record) => in_array($record->status_approval, [3, 4])
                         || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                     ),
 
@@ -124,11 +124,13 @@ class ProgramKerjasTable
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan Program?')
                     ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
-                    ->action(function ($record) {
+                    ->action(function ($record, array $data) {
                         $record->update([
                             'status_approval' => 3,
                             'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
                             'status_phase' => 'Diajukan',
+                            'stamps_diajukan' => now(),
+                            'batas_waktu_diapprove' => now()->addWeekdays(5),
                         ]);
 
                         Notification::make()

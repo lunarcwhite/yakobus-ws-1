@@ -83,3 +83,18 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
     return $pdf->stream($filename);
 
 })->name('cetak.kwitansi');
+
+Route::get('/go-to-penjadwalan', function () {
+    $user = auth()->user();
+
+    if (! $user) {
+        abort(401, 'Not authenticated');
+    }
+
+    // Create token for this redirect
+    $token = $user->createToken('penjadwalan-access')->plainTextToken;
+
+    $baseUrl = config('app.penjadwalanroute');
+
+    return redirect()->away($baseUrl.'?token='.urlencode($token));
+})->middleware('auth')->name('go.penjadwalan');
