@@ -402,6 +402,7 @@ class ApprovalProgramKerjasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
+
                     BulkAction::make('approveProgramKU')
                         ->label('Approve Program KU')
                         ->icon('heroicon-s-check-circle')
@@ -417,7 +418,7 @@ class ApprovalProgramKerjasTable
 
                                 if (
                                     $record->status_phase == 'Diajukan' &&
-                                    $record->status_approval == 3 &&
+                                    $record->status_approval == 3
                                 ) {
                                     try {
                                         $record->update([
@@ -447,6 +448,7 @@ class ApprovalProgramKerjasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
+
                     // DeleteBulkAction::make(),
                 ]),
             ])->defaultSort('batas_waktu_diapprove', 'asc');
