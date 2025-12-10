@@ -5,10 +5,12 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanHariPondasi;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
 class EditPenjadwalanAktivitas extends EditRecord
@@ -43,7 +45,7 @@ class EditPenjadwalanAktivitas extends EditRecord
         }
 
         $data = $this->data;
-        $organizationId = \Illuminate\Support\Facades\Auth::user()->id_organization;
+        $organizationId = Auth::user()->id_organization;
 
         // 1. Grab Date AND Time
         $tglMulai = $data['tanggal_mulai'] ?? null;
@@ -57,8 +59,8 @@ class EditPenjadwalanAktivitas extends EditRecord
         }
 
         // 2. Combine
-        $minDate = \Carbon\Carbon::parse("$tglMulai $jamMulai");
-        $maxDate = \Carbon\Carbon::parse("$tglSelesai $jamSelesai");
+        $minDate = Carbon::parse("$tglMulai $jamMulai");
+        $maxDate = Carbon::parse("$tglSelesai $jamSelesai");
 
         $readableMin = $minDate->translatedFormat('d F Y H:i');
         $readableMax = $maxDate->translatedFormat('d F Y H:i');
@@ -70,22 +72,63 @@ class EditPenjadwalanAktivitas extends EditRecord
         $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; font-weight: normal;';
 
         $formatDate = function ($start, $end) {
-            $s = \Carbon\Carbon::parse($start)->translatedFormat('d M H:i');
-            $e = \Carbon\Carbon::parse($end)->translatedFormat('d M Y H:i');
+            $s = Carbon::parse($start)->translatedFormat('d M H:i');
+            $e = Carbon::parse($end)->translatedFormat('d M Y H:i');
 
             return "{$s} - {$e}";
         };
 
-        // --- CHECK CONFLICTS ---
+        $formatDateOnly = function ($start, $end) {
+            $s = Carbon::parse($start);
+            $e = Carbon::parse($end);
+
+            // If same date → show one formatted date
+            if ($s->isSameDay($e)) {
+                return $s->translatedFormat('d M Y');
+            }
+
+            // If different → show range
+            $startFormatted = $s->translatedFormat('d M');
+            $endFormatted = $e->translatedFormat('d M Y');
+
+            return "{$startFormatted} - {$endFormatted}";
+        };
+        
+        $conflictHTML = '';
+
+        // --- CHECK 1: Foundation Days (High Priority) ---
+        $conflictingFoundations = PenjadwalanHariPondasi::query()
+            ->where('start_date', '<', $maxDate)
+            ->where('end_date', '>', $minDate)
+            ->get();
+
+        if ($conflictingFoundations->isNotEmpty()) {
+            $items = $conflictingFoundations->map(function ($item) use ($dateStyle, $formatDateOnly) {
+                $dateString = $formatDateOnly($item->start_date, $item->end_date);
+
+                return "<li style='white-space: nowrap;'>
+                <span>{$item->name}</span>
+                <span style='{$dateStyle}'>{$dateString}</span>
+            </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Tanggal Penting Yayasan:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
+        }
+
+        // --- CHECK 2: Existing Activity Conflicts ---
         $conflictingActivities = PenjadwalanAktivitas::query()
             ->whereIn('kategori', ['cat-1', 'cat-2'])
-            ->where('id', '!=', $this->record->id) // Exclude current record
+            ->where('id', '!=', $this->record->id) // <--- CRITICAL: Exclude current record for Edit
             // Combine DB columns vs Combined Input
             ->where(function ($query) use ($minDate, $maxDate) {
                 $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
                     ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
             })
-            ->where(function (Builder $query) use ($organizationId) {
+            ->where(function ($query) use ($organizationId) {
                 $query->where('created_by', $organizationId)
                     ->orWhereHas('approvals', function ($q) use ($organizationId) {
                         $q->where('unit_id', $organizationId)->where('status', 'approved');
@@ -94,12 +137,9 @@ class EditPenjadwalanAktivitas extends EditRecord
             ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
         if ($conflictingActivities->isNotEmpty()) {
-
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
-
-                // FIX: Parse the string to Carbon first
-                $tglMulai = \Carbon\Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
-                $tglSelesai = \Carbon\Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
+                $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
+                $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
 
                 // Combine Date + Time
                 $start = $tglMulai.' '.$item->jam_mulai;
@@ -108,19 +148,23 @@ class EditPenjadwalanAktivitas extends EditRecord
                 $dateString = $formatDate($start, $end);
 
                 return "<li>
-                    <span>{$item->nama}</span><span style='{$dateStyle}'>{$dateString}</span>
-                </li>";
+                <span>{$item->nama}</span><span style='{$dateStyle}'>{$dateString}</span>
+            </li>";
             })->implode('');
 
-            $htmlMessage = "
-            <p>Terdapat aktivitas lain yang melibatkan unit anda dengan prioritas lebih tinggi pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong>:</p>
-            <div style='{$boxStyle}'>
-                <ul style='{$listStyle}'>$items</ul>
-            </div>
-        ";
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Aktivitas Lain (Unit/Approved):</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
+        }
+
+        // --- FINAL ASSEMBLY ---
+        if (! empty($conflictHTML)) {
+            $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $htmlMessage,
+                'message' => $header.$conflictHTML,
             ]);
 
             $this->halt();
