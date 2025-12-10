@@ -12,10 +12,13 @@ class PenjadwalanKategoriForm
         return $schema
             ->components([
                 TextInput::make('name')
+                    ->label('Nama Kategori')
                     ->required(),
                 TextInput::make('color')
+                    ->label('Warna')
                     ->required(),
                 TextInput::make('priority')
+                    ->label('Prioritas')
                     ->required()
                     ->numeric()
                     ->default(0),
