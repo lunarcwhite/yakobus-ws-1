@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TujuanStrategis;
 use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -14,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 
 class ApprovalProgramKerjasTable
 {
@@ -43,12 +46,110 @@ class ApprovalProgramKerjasTable
                     )
                     ->withSum('anggaranProgramKerja', 'total')
             )
+            ->headerActions([
+                Action::make('cekRenstra')
+                    ->label('Renstra Belum Terpenuhi') // Label saya ubah jadi warning agar user ngeh
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->color('danger') // Warna merah agar mencolok karena ini warning
+                    ->visible(function () use ($user) {
+                        $orgId = $user->id_organization;
+                        if (! $orgId) {
+                            return false;
+                        }
+
+                        // Cek apakah ada tujuan strategis yang tidak punya proker
+                        return TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
+                            $query->where('id_organization', $orgId);
+                        })->exists();
+                    })
+                    ->modalHeading('Status Ketercapaian Tujuan Strategis')
+                    ->modalSubmitAction(false)
+                    ->modalContent(function () use ($user) {
+                        $orgId = $user->id_organization;
+                        $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
+                            $query->where('id_organization', $orgId);
+                        })->pluck('tujuan_strategis');
+
+                        $html = "<div style='background-color: #fff7ed; border: 1px solid #ffedd5; border-radius: 6px; padding: 10px;'>
+                                    <p style='color: #c2410c; font-weight: bold; margin-bottom: 5px;'>Renstra yang belum memiliki proker:</p>
+                                    <ul style='list-style-type: disc; padding-left: 20px; color: #431407; font-size: 0.9rem;'>";
+                        foreach ($missingRenstra as $item) {
+                            $html .= "<li style='margin-bottom: 4px;'>{$item}</li>";
+                        }
+                        $html .= '</ul></div>';
+
+                        return new HtmlString($html);
+                    }),
+            ])
             ->columns([
+                TextColumn::make('validasi_jadwal')
+                    ->label('Rule Bisnis')
+                    ->html()
+                    ->extraAttributes([
+                        'style' => 'width:13em; max-width:13em; white-space:normal;',
+                    ])
+                    ->wrap() // Penting agar list turun ke bawah
+                    ->state(function (ProgramKerja $record) {
+                        $mySchedules = $record->tanggalPelaksanaanKegiatan;
+
+                        if ($mySchedules->isEmpty()) {
+                            return '<span class="text-gray-400 text-xs">-</span>';
+                        }
+
+                        $hasConflict = false;
+                        $conflictNames = [];
+
+                        foreach ($mySchedules as $mySch) {
+                            $conflictingSchedules = TanggalPelaksanaanKegiatan::query()
+                                ->where('id', '!=', $mySch->id)
+                                ->whereHas('programKerja', function ($q) use ($record) {
+                                    $q->where('id_organization', $record->id_organization)
+                                        ->where('status_approval', 3)
+                                        ->where('id', '!=', $record->id);
+                                })
+                                ->where(function ($q) use ($mySch) {
+                                    $q->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
+                                        ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan);
+                                })
+                                ->with('programKerja:id,nama_program_kerja')
+                                ->get();
+
+                            if ($conflictingSchedules->isNotEmpty()) {
+                                $hasConflict = true;
+                                foreach ($conflictingSchedules as $cs) {
+                                    $conflictNames[] = $cs->programKerja->nama_program_kerja;
+                                }
+                            }
+                        }
+
+                        $conflictNames = array_unique($conflictNames);
+
+                        // KONDISI AMAN
+                        if (! $hasConflict) {
+                            return '<div style="color: #16a34a; font-weight: 600; font-size: 0.75rem; background: #dcfce7; padding: 2px 6px; border-radius: 4px; display:inline-block; border: 1px solid #86efac;">
+                                        Aman
+                                    </div>';
+                        }
+
+                        // KONDISI BENTROK (LIST)
+                        $html = '<div style="font-size: 0.75rem;">';
+                        $html .= '<span style="color: #dc2626; font-weight: bold; display: block; margin-bottom: 2px;">⚠️ Bentrok dengan:</span>';
+                        $html .= '<ul style="list-style-type: disc; padding-left: 14px; margin: 0; color: #7f1d1d;">';
+
+                        foreach ($conflictNames as $name) {
+                            $html .= "<li style='margin-bottom: 1px; line-height: 1.2;'>{$name}</li>";
+                        }
+
+                        $html .= '</ul></div>';
+
+                        return new HtmlString($html);
+                    }),
                 TextColumn::make('kode_program_kerja')->label('Kode Program Kerja')->searchable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Program Kerja')->searchable(),
                 TextColumn::make('bidang.nama_bidang')->searchable()->sortable(),
                 TextColumn::make('tanggal_mulai_rentang_program')->label('Tanggal Mulai Rentang Program')->date()->sortable(),
                 TextColumn::make('tanggal_selesai_rentang_program')->label('Tanggal Selesai Rentang Program')->date()->sortable(),
+
                 TextColumn::make('anggaran_program_kerja_sum_total')
                     ->default(0)
                     ->label('Jumlah Total Anggaran')
@@ -88,38 +189,48 @@ class ApprovalProgramKerjasTable
                             return '-';
                         }
 
-                        $targetDate = Carbon::parse($state)->startOfDay();
-                        $now = now()->startOfDay();
+                        $targetDate = Carbon::parse($state)->endOfDay(); // Target di akhir hari kerja
+                        $now = now();
 
-                        $diff = $now->diffInDays($targetDate, false);
+                        // Gunakan diffInWeekdays agar Sabtu & Minggu tidak dihitung
+                        // Parameter 'false' agar menghasilkan nilai negatif jika sudah lewat
+                        $diff = $now->diffInWeekdays($targetDate, false);
 
                         if ($diff < 0) {
-                            return '- '.abs($diff).' Hari';
+                            return 'Terlewat '.abs($diff).' Hari Kerja';
                         }
                         if ($diff == 0) {
+                            // Cek apakah hari ini weekend?
+                            if ($now->isWeekend()) {
+                                return 'Libur';
+                            }
+
                             return 'Hari Ini';
                         }
 
-                        return $diff.' Hari Lagi';
+                        return $diff.' Hari Kerja Lagi';
                     })
                     ->color(function ($state) {
                         if (empty($state)) {
                             return 'gray';
                         }
 
-                        $targetDate = Carbon::parse($state)->startOfDay();
-                        $now = now()->startOfDay();
-                        $diff = $now->diffInDays($targetDate, false);
-                        if ($diff < 0) {
+                        $targetDate = Carbon::parse($state)->endOfDay();
+                        $now = now();
+
+                        // Gunakan diffInWeekdays untuk logic warna juga
+                        $diff = $now->diffInWeekdays($targetDate, false);
+
+                        if ($targetDate->isPast()) {
                             return 'danger'; // Merah (Sudah lewat)
                         }
+
                         if ($diff <= 2) {
-                            return 'warning'; // Kuning (Hari ini, Besok, atau Lusa)
+                            return 'warning'; // Kuning (Sisa 0-2 Hari Kerja)
                         }
 
-                        return 'success'; // Hijau (Masih aman > 2 hari)
+                        return 'success'; // Hijau (Masih aman)
                     })
-
                     ->sortable(),
                 TextColumn::make('created_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')->dateTime()->sortable()->toggleable(isToggledHiddenByDefault: true),
@@ -190,6 +301,7 @@ class ApprovalProgramKerjasTable
                             ->success()
                             ->send();
                     }),
+
                 // Action::make('approveProgramPLH')
                 //     ->label('Approve Program PLH')
                 //     ->icon('heroicon-s-check-circle')
@@ -267,7 +379,7 @@ class ApprovalProgramKerjasTable
                                             'status_approval' => 4,
                                             'status_changed_by' => 'Kepala Unit',
                                             'status_phase' => 'Approved',
-                                            'stamps_diapprove_kepala_unit' => now(),
+
                                         ]);
                                         $updatedCount++;
                                     } catch (\Throwable $th) {
@@ -290,6 +402,53 @@ class ApprovalProgramKerjasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
+
+                    BulkAction::make('approveProgramKU')
+                        ->label('Approve Program KU')
+                        ->icon('heroicon-s-check-circle')
+                        ->color('info')
+                        ->visible(fn () => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Approve Program?')
+                        ->modalSubheading('Yakin ingin approve program yang dipilih?')
+                        ->action(function (Collection $records) {
+                            $updatedCount = 0;
+
+                            $records->each(function ($record) use (&$updatedCount) {
+
+                                if (
+                                    $record->status_phase == 'Diajukan' &&
+                                    $record->status_approval == 3
+                                ) {
+                                    try {
+                                        $record->update([
+                                            'status_approval' => 1,
+                                            'status_changed_by' => 'Kepala Unit',
+                                            'status_phase' => 'Approved',
+                                            'stamps_diapprove_kepala_unit' => now(),
+                                        ]);
+                                        $updatedCount++;
+                                    } catch (\Throwable $th) {
+
+                                    }
+                                }
+                            });
+
+                            // 3. Notification: Give feedback based on how many were actually processed
+                            if ($updatedCount > 0) {
+                                Notification::make()
+                                    ->title("$updatedCount Program berhasil diapprove")
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('Tidak ada program yang memenuhi syarat untuk diajukan')
+                                    ->warning()
+                                    ->send();
+                            }
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
                     // DeleteBulkAction::make(),
                 ]),
             ])->defaultSort('batas_waktu_diapprove', 'asc');

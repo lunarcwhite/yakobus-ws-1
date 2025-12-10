@@ -4,8 +4,8 @@ namespace App\Filament\Resources\PerencanaanProgramKerjas\Tables;
 
 use App\Utils\QueryUtils;
 use Filament\Actions\ViewAction;
-use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 
 class PerencanaanProgramKerjasTable
 {
@@ -13,7 +13,7 @@ class PerencanaanProgramKerjasTable
     {
         return $table
             ->modifyQueryUsing(function ($query) {
-                QueryUtils::forOrganization($query);
+                QueryUtils::applyAccessControl($query);
             })
             ->columns([
                 TextColumn::make('kode_program_kerja')->label('Kode Program Kerja')->searchable(),
