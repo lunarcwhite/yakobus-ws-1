@@ -76,7 +76,7 @@ class ViewProgramKerja extends ViewRecord
                         ->title('Program berhasil diapprove')
                         ->success()
                         ->send();
-                }),
+                })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
 
             Action::make('ajukanProgramKU')
                 ->label('Ajukan Program KU')
