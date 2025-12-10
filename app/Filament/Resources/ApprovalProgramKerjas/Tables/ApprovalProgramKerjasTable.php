@@ -211,7 +211,12 @@ class ApprovalProgramKerjasTable
                     ->badge() // Membuat tampilan seperti label status
                     ->formatStateUsing(function ($state, ProgramKerja $record) {
 
-                        if (! empty($record->stamps_diapprove_kepala_unit)) {
+                        if (
+                            $record->status_approval == 1 &&
+                            $record->status_changed_by == 'Kepala Unit' &&
+                            $record->status_phase == 'Approved' &&
+                            ! empty($record->stamps_diapprove_kepala_unit)
+                        ) {
                             return 'Sudah di Approve';
                         }
 
