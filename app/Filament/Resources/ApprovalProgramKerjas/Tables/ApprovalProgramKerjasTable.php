@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
+use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanStrategis;
@@ -211,6 +212,10 @@ class ApprovalProgramKerjasTable
                     ->badge() // Membuat tampilan seperti label status
                     ->formatStateUsing(function ($state, ProgramKerja $record) {
 
+                        if ($record->status_approval == 2) {
+                            return 'Di Tolak';
+                        }
+
                         if (
                             in_array($record->status_approval, [1, 4]) &&
                             $record->status_phase === 'Approved' &&
@@ -244,7 +249,11 @@ class ApprovalProgramKerjasTable
 
                         return $diff.' Hari Kerja Lagi';
                     })
-                    ->color(function ($state) {
+                    ->color(function ($state, ProgramKerja $record) {
+                        if ($record->status_approval == 2) {
+                            return 'danger';
+                        }
+
                         if (empty($state)) {
                             return 'gray';
                         }
@@ -307,7 +316,7 @@ class ApprovalProgramKerjasTable
                             ->title('Program berhasil diapprove')
                             ->success()
                             ->send();
-                    }),
+                    })->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
 
                 Action::make('ajukanProgramKU')
                     ->label('Ajukan Program KU')
@@ -334,7 +343,7 @@ class ApprovalProgramKerjasTable
                             ->title('Program berhasil diajukan')
                             ->success()
                             ->send();
-                    }),
+                    })->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
 
                 // Action::make('approveProgramPLH')
                 //     ->label('Approve Program PLH')
@@ -435,7 +444,8 @@ class ApprovalProgramKerjasTable
                                     ->send();
                             }
                         })
-                        ->deselectRecordsAfterCompletion(),
+                        ->deselectRecordsAfterCompletion()
+                        ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
 
                     BulkAction::make('approveProgramKU')
                         ->label('Approve Program KU')
@@ -481,7 +491,8 @@ class ApprovalProgramKerjasTable
                                     ->send();
                             }
                         })
-                        ->deselectRecordsAfterCompletion(),
+                        ->deselectRecordsAfterCompletion()
+                        ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
 
                     // DeleteBulkAction::make(),
                 ]),

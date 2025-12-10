@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
@@ -139,7 +140,7 @@ class ProgramKerjasTable
                             ->title('Program berhasil diajukan')
                             ->success()
                             ->send();
-                    }),
+                    })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
     }
