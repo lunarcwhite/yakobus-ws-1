@@ -86,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
                     ->url(fn () => route('go.penjadwalan'))
+                    ->openUrlInNewTab(true)
                     ->icon('heroicon-o-calendar')
                     ->group('Penjadwalan')
                     ->sort(1),

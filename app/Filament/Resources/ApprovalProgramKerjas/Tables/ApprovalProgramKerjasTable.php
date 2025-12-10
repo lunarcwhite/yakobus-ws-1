@@ -17,6 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
+use Livewire\Component;
 
 class ApprovalProgramKerjasTable
 {
@@ -48,27 +49,42 @@ class ApprovalProgramKerjasTable
             )
             ->headerActions([
                 Action::make('cekRenstra')
-                    ->label('Renstra Belum Terpenuhi') // Label saya ubah jadi warning agar user ngeh
+                    ->label('Cek renstra yang belum terpenuhi') // Label saya ubah jadi warning agar user ngeh
                     ->icon('heroicon-o-exclamation-triangle')
-                    ->color('danger') // Warna merah agar mencolok karena ini warning
+                    ->color('warning') // Warna merah agar mencolok karena ini warning
                     ->visible(function () use ($user) {
-                        $orgId = $user->id_organization;
-                        if (! $orgId) {
-                            return false;
+                        if ($user->hasRole('PLH')) {
+                            return ProgramKerja::where('status_approval', 4)->exists();
                         }
 
-                        // Cek apakah ada tujuan strategis yang tidak punya proker
-                        return TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
-                            $query->where('id_organization', $orgId);
-                        })->exists();
+                        return ProgramKerja::where('id_organization', $user->id_organization)
+                            ->where('status_approval', 3)
+                            ->exists();
                     })
                     ->modalHeading('Status Ketercapaian Tujuan Strategis')
                     ->modalSubmitAction(false)
-                    ->modalContent(function () use ($user) {
-                        $orgId = $user->id_organization;
-                        $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
-                            $query->where('id_organization', $orgId);
-                        })->pluck('tujuan_strategis');
+                    ->modalContent(function (Component $livewire) use ($user) {
+
+                        if ($user->hasRole('PLH')) {
+                            $statusApprovalCheck = 4;
+                            $orgId = $livewire->tableFilters['id_organization']['value'] ?? null;
+
+                        } else {
+                            $statusApprovalCheck = 3;
+                            $orgId = $user->id_organization;
+                        }
+
+                        if (! $orgId) {
+                            $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($statusApprovalCheck) {
+                                $query
+                                    ->where('status_approval', $statusApprovalCheck);
+                            })->pluck('tujuan_strategis');
+                        } else {
+                            $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId, $statusApprovalCheck) {
+                                $query->where('id_organization', $orgId)
+                                    ->where('status_approval', $statusApprovalCheck);
+                            })->pluck('tujuan_strategis');
+                        }
 
                         $html = "<div style='background-color: #fff7ed; border: 1px solid #ffedd5; border-radius: 6px; padding: 10px;'>
                                     <p style='color: #c2410c; font-weight: bold; margin-bottom: 5px;'>Renstra yang belum memiliki proker:</p>
@@ -83,7 +99,7 @@ class ApprovalProgramKerjasTable
             ])
             ->columns([
                 TextColumn::make('validasi_jadwal')
-                    ->label('Rule Bisnis')
+                    ->label('Aturan Bisnis')
                     ->html()
                     ->extraAttributes([
                         'style' => 'width:13em; max-width:13em; white-space:normal;',
@@ -99,12 +115,19 @@ class ApprovalProgramKerjasTable
                         $hasConflict = false;
                         $conflictNames = [];
 
+                        $conflictStatuses = [3];
+
+                        if (auth()->user()->hasRole('PLH')) {
+                            $conflictStatuses[] = 4;
+                        }
+
                         foreach ($mySchedules as $mySch) {
                             $conflictingSchedules = TanggalPelaksanaanKegiatan::query()
                                 ->where('id', '!=', $mySch->id)
-                                ->whereHas('programKerja', function ($q) use ($record) {
+                                ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses) {
                                     $q->where('id_organization', $record->id_organization)
-                                        ->where('status_approval', 3)
+
+                                        ->whereIn('status_approval', $conflictStatuses)
                                         ->where('id', '!=', $record->id);
                                 })
                                 ->where(function ($q) use ($mySch) {
@@ -180,11 +203,18 @@ class ApprovalProgramKerjasTable
                     ->label('Diubah Oleh'),
                 TextColumn::make('batas_waktu_diapprove')
                     ->hidden(function () {
-                        return auth()->user()->hasRole('PLH');
+                        if (auth()->user()->hasRole('PLH')) {
+                            return true;
+                        }
                     })
                     ->label('Sisa Waktu')
                     ->badge() // Membuat tampilan seperti label status
-                    ->formatStateUsing(function ($state) {
+                    ->formatStateUsing(function ($state, ProgramKerja $record) {
+
+                        if (! empty($record->stamps_diapprove_kepala_unit)) {
+                            return 'Sudah di Approve';
+                        }
+
                         if (empty($state)) {
                             return '-';
                         }
@@ -261,6 +291,7 @@ class ApprovalProgramKerjasTable
                                 'status_approval' => 1,
                                 'status_changed_by' => 'Kepala Unit',
                                 'status_phase' => 'Approved',
+                                'stamps_diapprove_kepala_unit' => now(),
                             ]); // ubah ke 3
                         } catch (\Throwable $th) {
                             dd($th->getMessage());
@@ -288,7 +319,6 @@ class ApprovalProgramKerjasTable
                                 'status_approval' => 4,
                                 'status_changed_by' => 'Kepala Unit',
                                 'status_phase' => 'Approved',
-                                'stamps_diapprove_kepala_unit' => now(),
                             ]); // ubah ke 3
                         } catch (\Throwable $th) {
                             dd($th->getMessage());
@@ -297,7 +327,7 @@ class ApprovalProgramKerjasTable
                         }
 
                         Notification::make()
-                            ->title('Program berhasil diapprove')
+                            ->title('Program berhasil diajukan')
                             ->success()
                             ->send();
                     }),
