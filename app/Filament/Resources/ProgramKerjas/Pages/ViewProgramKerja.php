@@ -92,7 +92,7 @@ class ViewProgramKerja extends ViewRecord
                             'status_approval' => 4,
                             'status_changed_by' => 'Kepala Unit',
                             'status_phase' => 'Approved',
-                            'stamps_diapprove_kepala_unit' => now(),
+
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
                         dd($th->getMessage());
