@@ -14,7 +14,7 @@ class PenjadwalanHariPondasiForm
         return $schema
             ->components([
                 TextInput::make('name')
-                    ->label('Nama Hari Penting Yayasan')
+                    ->label('Nama Tanggal Penting Yayasan')
                     ->placeholder('Contoh: Hari Ulang Tahun Yayasan')
                     ->columnSpanFull()
                     ->required(),

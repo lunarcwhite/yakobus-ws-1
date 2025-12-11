@@ -16,7 +16,7 @@ class PenjadwalanHariPondasisTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Nama Hari Penting Yayasan')
+                    ->label('Nama Tanggal Penting Yayasan')
                     ->searchable()
                     ->html()
                     ->formatStateUsing(fn ($state, $record) => "

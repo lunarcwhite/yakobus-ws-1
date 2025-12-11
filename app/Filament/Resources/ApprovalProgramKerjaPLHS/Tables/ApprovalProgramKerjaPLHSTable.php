@@ -6,7 +6,9 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TanggalTerakhirApprovalPlh;
 use App\Models\TujuanStrategis;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
@@ -19,7 +21,21 @@ class ApprovalProgramKerjaPLHSTable
 {
     public static function configure(Table $table): Table
     {
+
+        $approvalDeadline = TanggalTerakhirApprovalPlh::first();
+
+        if ($approvalDeadline && ! empty($approvalDeadline->tanggal)) {
+
+            $formattedDate = Carbon::parse($approvalDeadline->tanggal)
+                ->translatedFormat('d F Y  H:i');
+
+            $headerText = "Batas Terakhir Approval: <span class='font-bold text-danger-600'>{$formattedDate}</span>";
+        } else {
+            $headerText = "Batas Terakhir Approval: <span class='text-gray-500'>Belum ditentukan</span>";
+        }
+
         return $table
+            ->description(new HtmlString($headerText))
             ->query(
                 Organization::query()
                     ->withCount([
