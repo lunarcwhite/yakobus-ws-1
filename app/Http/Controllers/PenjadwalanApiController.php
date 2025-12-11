@@ -7,6 +7,7 @@ use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
 use App\Models\PenjadwalanHariLibur;
+use App\Models\PenjadwalanHariPondasi;
 use App\Models\PenjadwalanKategori;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -168,20 +169,104 @@ class PenjadwalanApiController extends Controller
         ], 200);
     }
 
+    // public function getConflictedCount(Request $request)
+    // {
+    //     $user = auth()->user();
+
+    //     // 1. Check if user is Super Admin or PLH
+    //     // Assuming you are using Spatie permission, otherwise use $user->level == '...'
+    //     $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
+    //     $userOrgId = $user->id_organization;
+
+    //     // 2. Base Query: Get Activities to check
+    //     $query = PenjadwalanAktivitas::query()
+    //         ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']);
+
+    //     // LOGIC CHANGE: Only filter by ownership if NOT a super user
+    //     if (! $isSuperUser) {
+    //         $query->where(function ($q) use ($userOrgId) {
+    //             $q->where('created_by', $userOrgId)
+    //                 ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
+    //         });
+    //     }
+
+    //     // --- YEAR FILTER ---
+    //     if ($request->has('year') && $request->year) {
+    //         $query->where(function ($q) use ($request) {
+    //             $q->whereYear('tanggal_mulai', $request->year)
+    //                 ->orWhereYear('tanggal_selesai', $request->year);
+    //         });
+    //     }
+
+    //     // Standard Filters
+    //     if ($request->has('kategori') && $request->kategori) {
+    //         $query->where('kategori', $request->kategori);
+    //     }
+    //     if ($request->has('start_date')) {
+    //         $query->where('tanggal_mulai', '>=', $request->start_date);
+    //     }
+    //     if ($request->has('end_date')) {
+    //         $query->where('tanggal_selesai', '<=', $request->end_date);
+    //     }
+
+    //     $activitiesToCheck = $query->get();
+    //     $conflictCount = 0;
+
+    //     // 3. Loop through and check for conflicts
+    //     foreach ($activitiesToCheck as $activity) {
+
+    //         // Prepare comparison values
+    //         $startTime = $activity->jam_mulai ?: '00:00:00';
+    //         $endTime = $activity->jam_selesai ?: '23:59:59';
+
+    //         $currentStart = $activity->tanggal_mulai.' '.$startTime;
+    //         $currentEnd = $activity->tanggal_selesai.' '.$endTime;
+
+    //         $conflictQuery = PenjadwalanAktivitas::query()
+    //             ->where('id', '!=', $activity->id) // Don't check against itself
+    //             ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']); // Conflict usually only cares about these 2 categories
+
+    //         // LOGIC CHANGE: Only restrict conflict check to "My Circle" if NOT super user
+    //         // If Admin, it checks against EVERY activity in the DB
+    //         if (! $isSuperUser) {
+    //             $conflictQuery->where(function ($q) use ($userOrgId) {
+    //                 $q->where('created_by', $userOrgId)
+    //                     ->orWhereHas('approvals', fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved'));
+    //             });
+    //         }
+
+    //         // Exact TIMESTAMP Logic
+    //         $hasConflict = $conflictQuery->where(function ($q) use ($currentStart, $currentEnd) {
+    //             $q->whereRaw('TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?', [$currentEnd])
+    //                 ->whereRaw('TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?', [$currentStart]);
+    //         })
+    //             ->exists();
+
+    //         if ($hasConflict) {
+    //             $conflictCount++;
+    //         }
+    //     }
+
+    //     return response()->json([
+    //         'success' => true,
+    //         'message' => 'Conflicted activities count retrieved successfully',
+    //         'data' => [
+    //             'year' => $request->year ?? 'all',
+    //             'total_conflicts' => $conflictCount,
+    //         ],
+    //     ], 200);
+    // }
+
     public function getConflictedCount(Request $request)
     {
         $user = auth()->user();
-
-        // 1. Check if user is Super Admin or PLH
-        // Assuming you are using Spatie permission, otherwise use $user->level == '...'
         $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
         $userOrgId = $user->id_organization;
 
-        // 2. Base Query: Get Activities to check
+        // --- PREPARE QUERY (Same as before) ---
         $query = PenjadwalanAktivitas::query()
             ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']);
 
-        // LOGIC CHANGE: Only filter by ownership if NOT a super user
         if (! $isSuperUser) {
             $query->where(function ($q) use ($userOrgId) {
                 $q->where('created_by', $userOrgId)
@@ -189,15 +274,13 @@ class PenjadwalanApiController extends Controller
             });
         }
 
-        // --- YEAR FILTER ---
+        // Apply Filters...
         if ($request->has('year') && $request->year) {
             $query->where(function ($q) use ($request) {
                 $q->whereYear('tanggal_mulai', $request->year)
                     ->orWhereYear('tanggal_selesai', $request->year);
             });
         }
-
-        // Standard Filters
         if ($request->has('kategori') && $request->kategori) {
             $query->where('kategori', $request->kategori);
         }
@@ -209,24 +292,44 @@ class PenjadwalanApiController extends Controller
         }
 
         $activitiesToCheck = $query->get();
-        $conflictCount = 0;
 
-        // 3. Loop through and check for conflicts
+        $conflictedActivityIds = [];
+        $conflictedFoundationIds = [];
+
         foreach ($activitiesToCheck as $activity) {
 
-            // Prepare comparison values
+            // 1. Check Foundation Days (Date Overlap Only)
+            $foundationsHit = PenjadwalanHariPondasi::query()
+                ->select('id')
+                ->where('start_date', '<=', $activity->tanggal_selesai)
+                ->where('end_date', '>=', $activity->tanggal_mulai)
+                ->get();
+
+            if ($foundationsHit->isNotEmpty()) {
+                // Mark THIS Activity as conflicted
+                $conflictedActivityIds[] = $activity->id;
+
+                // Mark the FOUNDATIONS as conflicted
+                foreach ($foundationsHit as $f) {
+                    $conflictedFoundationIds[] = $f->id;
+                }
+
+                // Optimization: If this activity is already known to be dirty (hit a foundation),
+                // we don't need to check if it hits other activities to know it's dirty.
+                // The other activities will be caught when the loop reaches them.
+                continue;
+            }
+
+            // 2. Check Activity vs Activity (Time Sensitive)
             $startTime = $activity->jam_mulai ?: '00:00:00';
             $endTime = $activity->jam_selesai ?: '23:59:59';
-
             $currentStart = $activity->tanggal_mulai.' '.$startTime;
             $currentEnd = $activity->tanggal_selesai.' '.$endTime;
 
             $conflictQuery = PenjadwalanAktivitas::query()
-                ->where('id', '!=', $activity->id) // Don't check against itself
-                ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']); // Conflict usually only cares about these 2 categories
+                ->where('id', '!=', $activity->id)
+                ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']);
 
-            // LOGIC CHANGE: Only restrict conflict check to "My Circle" if NOT super user
-            // If Admin, it checks against EVERY activity in the DB
             if (! $isSuperUser) {
                 $conflictQuery->where(function ($q) use ($userOrgId) {
                     $q->where('created_by', $userOrgId)
@@ -234,24 +337,32 @@ class PenjadwalanApiController extends Controller
                 });
             }
 
-            // Exact TIMESTAMP Logic
-            $hasConflict = $conflictQuery->where(function ($q) use ($currentStart, $currentEnd) {
+            $hasActivityConflict = $conflictQuery->where(function ($q) use ($currentStart, $currentEnd) {
                 $q->whereRaw('TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?', [$currentEnd])
                     ->whereRaw('TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?', [$currentStart]);
             })
                 ->exists();
 
-            if ($hasConflict) {
-                $conflictCount++;
+            if ($hasActivityConflict) {
+                $conflictedActivityIds[] = $activity->id;
             }
         }
 
+        // --- CALCULATE TOTAL ---
+        // Unique Activities + Unique Foundation Days
+        $totalCount = count(array_unique($conflictedActivityIds)) + count(array_unique($conflictedFoundationIds));
+
         return response()->json([
             'success' => true,
-            'message' => 'Conflicted activities count retrieved successfully',
+            'message' => 'Conflicted entities count retrieved successfully',
             'data' => [
                 'year' => $request->year ?? 'all',
-                'total_conflicts' => $conflictCount,
+                'total_conflicts' => $totalCount,
+                // Optional: You can now even return breakdown if needed
+                'breakdown' => [
+                    'activities' => count(array_unique($conflictedActivityIds)),
+                    'foundation_days' => count(array_unique($conflictedFoundationIds)),
+                ],
             ],
         ], 200);
     }
@@ -331,6 +442,27 @@ class PenjadwalanApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Get holidays successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
+    public function getFoundationDays()
+    {
+        $foundationDays = PenjadwalanHariPondasi::orderBy('start_date', 'asc')->get();
+
+        $mapped = $foundationDays->map(function ($item) {
+            return [
+                'id' => (string) $item->id,
+                'name' => $item->name,
+                'startDate' => $item->start_date,
+                'endDate' => $item->end_date,
+                'description' => $item->description,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get foundation days successfully',
             'data' => $mapped,
         ], 200);
     }

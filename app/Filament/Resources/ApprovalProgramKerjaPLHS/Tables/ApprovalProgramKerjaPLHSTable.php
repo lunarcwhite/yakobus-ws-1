@@ -6,7 +6,9 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TanggalTerakhirApprovalPlh;
 use App\Models\TujuanStrategis;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
@@ -19,7 +21,21 @@ class ApprovalProgramKerjaPLHSTable
 {
     public static function configure(Table $table): Table
     {
+
+        $approvalDeadline = TanggalTerakhirApprovalPlh::first();
+
+        if ($approvalDeadline && ! empty($approvalDeadline->tanggal)) {
+
+            $formattedDate = Carbon::parse($approvalDeadline->tanggal)
+                ->translatedFormat('d F Y  H:i');
+
+            $headerText = "Batas Terakhir Approval: <span class='font-bold text-danger-600'>{$formattedDate}</span>";
+        } else {
+            $headerText = "Batas Terakhir Approval: <span class='text-gray-500'>Belum ditentukan</span>";
+        }
+
         return $table
+            ->description(new HtmlString($headerText))
             ->query(
                 Organization::query()
                     ->withCount([
@@ -73,43 +89,64 @@ class ApprovalProgramKerjaPLHSTable
 
                         // --- LOGIC 2: JADWAL BENTROK CHECK ---
                         // Hanya ambil jadwal dari program kerja yang sedang diajukan
-                        $schedules = TanggalPelaksanaanKegiatan::query()
-                            ->whereHas('programKerja', function ($q) use ($record) {
-                                $q->where('id_organization', $record->id)
-                                  // FILTER TAMBAHAN SESUAI REQUEST
+                        $orgId = $record->id;
+
+                        // 1. Ambil semua jadwal dari Unit INI
+                        $mySchedules = TanggalPelaksanaanKegiatan::query()
+                            ->whereHas('programKerja', function ($q) use ($orgId) {
+                                $q->where('id_organization', $orgId)
                                     ->where('status_approval', 4)
                                     ->where('status_changed_by', 'Kepala Unit')
                                     ->where('status_phase', 'Approved');
                             })
-                            ->with('programKerja:id,nama_program_kerja')
+                            ->with('programKerja:id,nama_program_kerja,id_organization')
                             ->get();
 
                         $conflicts = [];
-                        $processedPairs = [];
+                        $processedPairs = []; // Array bantu untuk mencegah duplikat notifikasi
 
-                        foreach ($schedules as $s1) {
-                            foreach ($schedules as $s2) {
-                                if ($s1->id === $s2->id) {
-                                    continue;
-                                }
-                                if ($s1->id_program_kerja === $s2->id_program_kerja) {
-                                    continue;
-                                }
+                        foreach ($mySchedules as $mySch) {
 
-                                $pairKey = $s1->id < $s2->id
-                                    ? $s1->id_program_kerja.'-'.$s2->id_program_kerja
-                                    : $s2->id_program_kerja.'-'.$s1->id_program_kerja;
+                            // 2. Cari jadwal LAWAN (Bebas dari unit mana saja, kecuali jadwal diri sendiri)
+                            $clashingSchedules = TanggalPelaksanaanKegiatan::query()
+                                ->where('id', '!=', $mySch->id)
+                                ->whereHas('programKerja', function ($q) {
+                                    $q->where('status_approval', 4)
+                                        ->where('status_changed_by', 'Kepala Unit')
+                                        ->where('status_phase', 'Approved');
+                                })
+                                // Cek Tanggal Overlap
+                                ->where(function ($q) use ($mySch) {
+                                    $q->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
+                                        ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan);
+                                })
+                                ->with(['programKerja.organization:id,nama_organization'])
+                                ->get();
+
+                            foreach ($clashingSchedules as $other) {
+                                // A. Cek Duplikat Pasangan
+                                // Buat key unik (misal: "10-55" selalu id kecil-besar) agar A vs B dianggap sama dengan B vs A
+                                $ids = [$mySch->id, $other->id];
+                                sort($ids);
+                                $pairKey = implode('-', $ids);
 
                                 if (in_array($pairKey, $processedPairs)) {
-                                    continue;
+                                    continue; // Skip jika pasangan ini sudah dicatat
+                                }
+                                $processedPairs[] = $pairKey;
+
+                                // B. Tentukan Label (Internal atau Unit Lain?)
+                                $otherOrgId = $other->programKerja->id_organization;
+                                $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
+
+                                if ($otherOrgId == $orgId) {
+                                    $sourceLabel = '(Internal Unit Ini)';
+                                } else {
+                                    $sourceLabel = "(Unit: {$otherOrgName})";
                                 }
 
-                                if ($s1->tanggal_mulai_kegiatan <= $s2->tanggal_selesai_kegiatan &&
-                                    $s1->tanggal_selesai_kegiatan >= $s2->tanggal_mulai_kegiatan) {
-
-                                    $conflicts[] = "<b>{$s1->programKerja->nama_program_kerja}</b> dengan <b>{$s2->programKerja->nama_program_kerja}</b>";
-                                    $processedPairs[] = $pairKey;
-                                }
+                                // C. Simpan Pesan Konflik
+                                $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> bentrok dengan <b>{$other->programKerja->nama_program_kerja}</b> {$sourceLabel}";
                             }
                         }
 

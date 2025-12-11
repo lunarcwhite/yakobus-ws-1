@@ -38,7 +38,7 @@ class PenjadwalanKategorisTable
                 //
             ])
             ->recordActions([
-                // EditAction::make(),
+                EditAction::make(),
             ])
             ->toolbarActions([
                 // BulkActionGroup::make([

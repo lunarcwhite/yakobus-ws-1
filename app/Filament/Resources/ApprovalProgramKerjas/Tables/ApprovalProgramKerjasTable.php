@@ -113,35 +113,58 @@ class ApprovalProgramKerjasTable
                             return '<span class="text-gray-400 text-xs">-</span>';
                         }
 
+                        $user = auth()->user();
+                        $isPlh = $user->hasRole('PLH');
+
                         $hasConflict = false;
                         $conflictNames = [];
 
+                        // Tentukan Status yang dianggap conflict
                         $conflictStatuses = [3];
-
-                        if (auth()->user()->hasRole('PLH')) {
+                        if ($isPlh) {
                             $conflictStatuses[] = 4;
                         }
 
                         foreach ($mySchedules as $mySch) {
                             $conflictingSchedules = TanggalPelaksanaanKegiatan::query()
                                 ->where('id', '!=', $mySch->id)
-                                ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses) {
-                                    $q->where('id_organization', $record->id_organization)
+                                ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses, $isPlh) {
 
-                                        ->whereIn('status_approval', $conflictStatuses)
+                                    // Jika BUKAN PLH, batasi pencarian hanya di organisasi yang sama (Internal saja)
+                                    // Jika PLH, batasan ini dilepas agar mencari ke SEMUA unit (Global)
+                                    if (! $isPlh) {
+                                        $q->where('id_organization', $record->id_organization);
+                                    }
+
+                                    $q->whereIn('status_approval', $conflictStatuses)
                                         ->where('id', '!=', $record->id);
                                 })
                                 ->where(function ($q) use ($mySch) {
                                     $q->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
                                         ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan);
                                 })
-                                ->with('programKerja:id,nama_program_kerja')
+                                ->with(['programKerja.organization:id,nama_organization'])
                                 ->get();
 
                             if ($conflictingSchedules->isNotEmpty()) {
                                 $hasConflict = true;
                                 foreach ($conflictingSchedules as $cs) {
-                                    $conflictNames[] = $cs->programKerja->nama_program_kerja;
+                                    $name = $cs->programKerja->nama_program_kerja;
+
+                                    if ($isPlh) {
+                                        $otherOrgId = $cs->programKerja->id_organization;
+                                        $otherOrgName = $cs->programKerja->organization->nama_organization ?? '-';
+
+                                        // Jika bentrok dengan unit lain, tambahkan label Unitnya
+                                        if ($otherOrgId != $record->id_organization) {
+                                            $name .= " <span style='color: #b91c1c; font-size: 0.7rem;'>(Unit: {$otherOrgName})</span>";
+                                        } else {
+                                            // Opsional: Tandai internal
+                                            $name .= " <span style='color: #4b5563; font-size: 0.7rem;'>(Internal)</span>";
+                                        }
+                                    }
+
+                                    $conflictNames[] = $name;
                                 }
                             }
                         }
@@ -161,6 +184,7 @@ class ApprovalProgramKerjasTable
                         $html .= '<ul style="list-style-type: disc; padding-left: 14px; margin: 0; color: #7f1d1d;">';
 
                         foreach ($conflictNames as $name) {
+                            // Karena $name sekarang mungkin mengandung HTML span, render apa adanya
                             $html .= "<li style='margin-bottom: 1px; line-height: 1.2;'>{$name}</li>";
                         }
 

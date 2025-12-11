@@ -7,6 +7,7 @@ use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\User;
@@ -105,7 +106,6 @@ class EditProgramKerja extends EditRecord
 
     protected function beforeSave(): void
     {
-
         if ($this->ignoreConflicts) {
             return;
         }
@@ -126,65 +126,101 @@ class EditProgramKerja extends EditRecord
             return;
         }
 
-        $minDate = min($startDates); // Now a Carbon object
-        $maxDate = max($endDates);   // Now a Carbon object
+        $minDate = min($startDates); // Carbon object
+        $maxDate = max($endDates);   // Carbon object
 
-        $readableMin = Carbon::parse($minDate)->translatedFormat('d F Y');
-        $readableMax = Carbon::parse($maxDate)->translatedFormat('d F Y');
+        // Formatting for the main warning message
+        $readableMin = $minDate->translatedFormat('d F Y H:i');
+        $readableMax = $maxDate->translatedFormat('d F Y H:i');
 
         $conflictHTML = '';
 
+        // Styles
         $boxStyle = 'background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px; margin-top: 10px;';
         $titleStyle = 'font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;';
         $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
-        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-bottom: 4px; display: block;';
+        $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px; display: block;';
 
         $formatDate = function ($start, $end) {
-            // Add H:i here too
             $s = Carbon::parse($start)->translatedFormat('d M H:i');
             $e = Carbon::parse($end)->translatedFormat('d M Y H:i');
 
             return "{$s} - {$e}";
         };
 
-        // --- CHECK 1: Program Kerja Conflicts (Owned OR Invited) ---
+        $formatDateOnly = function ($start, $end) {
+            $s = Carbon::parse($start);
+            $e = Carbon::parse($end);
+
+            // If same date → show one formatted date
+            if ($s->isSameDay($e)) {
+                return $s->translatedFormat('d M Y');
+            }
+
+            // If different → show range
+            $startFormatted = $s->translatedFormat('d M');
+            $endFormatted = $e->translatedFormat('d M Y');
+
+            return "{$startFormatted} - {$endFormatted}";
+        };
+
+        // --- CHECK 1: Foundation Days (PenjadwalanHariPondasi) - HIGHEST PRIORITY ---
+        // Logic: (DB_Start < Input_End) AND (DB_End > Input_Start)
+        $conflictingFoundations = PenjadwalanHariPondasi::query()
+            ->where('start_date', '<', $maxDate)
+            ->where('end_date', '>', $minDate)
+            ->get();
+
+        if ($conflictingFoundations->isNotEmpty()) {
+            $items = $conflictingFoundations->map(function ($item) use ($dateStyle, $formatDateOnly) {
+                $dateString = $formatDateOnly($item->start_date, $item->end_date);
+
+                return "<li style='white-space: nowrap;'>
+                <span>{$item->name}</span>
+                <span style='{$dateStyle}'>{$dateString}</span>
+            </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Tanggal Penting Yayasan:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
+        }
+
+        // --- CHECK 2: Program Kerja Conflicts (Owned OR Invited) ---
         $conflictingPrograms = ProgramKerja::query()
-            ->select('program_kerja.*') // Select base columns
-    // 1. EXCLUDE CURRENT RECORD (Edit Context)
+            ->select('program_kerja.*')
+            // 1. EXCLUDE CURRENT RECORD (Specific to Edit/Save)
             ->where('id', '!=', $this->record->id)
 
-    // 2. CALCULATE LIMITS: Get Min/Max from child table
+            // 2. CALCULATE LIMITS: Get Min/Max from child table
             ->addSelect([
                 'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
                     ->whereColumn('id_program_kerja', 'program_kerja.id'),
                 'real_end_date' => TanggalPelaksanaanKegiatan::selectRaw('max(tanggal_selesai_kegiatan)')
                     ->whereColumn('id_program_kerja', 'program_kerja.id'),
             ])
-
-    // 3. OVERLAP CHECK: Compare aggregated Min/Max vs Input
+            // 3. OVERLAP CHECK
             ->having('real_start_date', '<', $maxDate)
             ->having('real_end_date', '>', $minDate)
-
-    // 4. OWNERSHIP / INVITE CHECK
+            // 4. OWNERSHIP / INVITE CHECK
             ->where(function ($query) use ($organizationId) {
-                $query->where('id_organization', $organizationId) // Owned
+                $query->where('id_organization', $organizationId)
                     ->orWhereHas('programOrganization', function ($q) use ($organizationId) {
-                        $q->where('id_organization', $organizationId); // Invited
+                        $q->where('id_organization', $organizationId);
                     });
             })
             ->get();
 
         if ($conflictingPrograms->isNotEmpty()) {
-
             $items = $conflictingPrograms->map(function ($item) use ($dateStyle, $formatDate) {
-
-                // Use the calculated 'real' dates
                 $dateString = $formatDate($item->real_start_date, $item->real_end_date);
 
                 return "<li style='white-space: nowrap;'>
-                    <span>{$item->nama_program_kerja}</span>
-                    <span style='{$dateStyle}'>{$dateString}</span>
-                </li>";
+                <span>{$item->nama_program_kerja}</span>
+                <span style='{$dateStyle}'>{$dateString}</span>
+            </li>";
             })->implode('');
 
             $conflictHTML .= "
@@ -194,9 +230,8 @@ class EditProgramKerja extends EditRecord
         </div>";
         }
 
-        // --- CHECK 2: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
+        // --- CHECK 3: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
         $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
-    // DATE OVERLAP (Modified for Split Columns)
             ->where(function ($query) use ($minDate, $maxDate) {
                 $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
                     ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
@@ -210,22 +245,24 @@ class EditProgramKerja extends EditRecord
             ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
         if ($conflictingActivities->isNotEmpty()) {
-            // ... same display logic as CreateProgramKerja ...
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
                 $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
                 $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
-
-                // Combine Date + Time manually
                 $start = $tglMulai.' '.$item->jam_mulai;
                 $end = $tglSelesai.' '.$item->jam_selesai;
-
                 $dateString = $formatDate($start, $end);
 
-                return "<li><span>{$item->nama}</span><span style='{$dateStyle}'>{$dateString}</span></li>";
+                return "<li>
+                <span>{$item->nama}</span>
+                <span style='{$dateStyle}'>{$dateString}</span>
+            </li>";
             })->implode('');
 
-            // ... HTML assembly ...
-            $conflictHTML .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Pembelajaran Efektif:</span><ul style='{$listStyle}'>$items</ul></div>";
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
         }
 
         // --- FINAL ASSEMBLY ---
@@ -238,7 +275,6 @@ class EditProgramKerja extends EditRecord
 
             $this->halt();
         }
-
     }
 
     protected function afterSave()

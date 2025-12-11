@@ -2,20 +2,35 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\ProgramKerjaStatsOverview;
 use App\Imports\DatabaseImport;
+use App\Livewire\ProkerPerUnitChart;
 use EightyNine\ExcelImport\ExcelImportAction;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Widgets\AccountWidget;
+use Illuminate\Contracts\Support\Htmlable;
 
 class Dashboard extends BaseDashboard
 {
     protected string $view = 'filament.pages.dashboard';
 
+    public function getTitle(): string|Htmlable
+    {
+        return 'Dashboard';
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Dashboard';
+    }
+
     protected function getHeaderWidgets(): array
     {
         return [
             AccountWidget::class,
+            ProgramKerjaStatsOverview::class,
+            ProkerPerUnitChart::class,
         ];
     }
 
