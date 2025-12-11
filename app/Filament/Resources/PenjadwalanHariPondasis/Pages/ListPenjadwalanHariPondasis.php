@@ -13,7 +13,15 @@ class ListPenjadwalanHariPondasis extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Hari Penting Yayasan')->modalHeading('Tambah Hari Penting Yayasan'),
+            CreateAction::make()
+                ->mutateDataUsing(function (array $data): array {
+                    if (empty($data['end_date'])) {
+                        $data['end_date'] = $data['start_date'];
+                    }
+
+                    return $data;
+                })
+                ->label('Tambah Hari Penting Yayasan')->modalHeading('Tambah Hari Penting Yayasan'),
         ];
     }
 }
