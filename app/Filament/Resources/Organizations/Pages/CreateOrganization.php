@@ -3,9 +3,10 @@
 namespace App\Filament\Resources\Organizations\Pages;
 
 use App\Filament\Resources\Organizations\OrganizationResource;
+use App\Models\KepalaUnit;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\DB;
 
 class CreateOrganization extends CreateRecord
 {
@@ -18,15 +19,21 @@ class CreateOrganization extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $organization = static::getModel()::create($data);
+        $employeeId = $data['kepala_unit_id'] ?? null;
+        unset($data['kepala_unit_id']);
 
-        if (! empty($organization->nama_organization)) {
-            Role::firstOrCreate([
-                'name' => $organization->nama_organization,
-                'guard_name' => 'web',
-            ]);
-        }
+        return DB::transaction(function () use ($data, $employeeId) {
 
-        return $organization;
+            $organization = static::getModel()::create($data);
+
+            if ($employeeId) {
+                KepalaUnit::create([
+                    'id_organization' => $organization->id,
+                    'id_employee' => $employeeId,
+                ]);
+            }
+
+            return $organization;
+        });
     }
 }
