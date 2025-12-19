@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables;
 
 use App\Models\Organization;
+use App\Models\PenjadwalanHariLibur;
+use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -71,27 +73,15 @@ class ApprovalProgramKerjaPLHSTable
                     ->wrap()
                     ->width('40%')
                     ->state(function (Organization $record) {
-                        // OPTIMASI: Jika tidak ada yang perlu diapprove, skip validasi berat ini
                         if ($record->belum_diapprove_count == 0) {
                             return '<span class="text-gray-400">-</span>';
                         }
 
-                        // --- LOGIC 1: RENSTRA CHECK ---
-                        // Cek apakah batch yang diajukan ini memenuhi Renstra (atau logic lain sesuai kebutuhan)
-                        // Disini kita filter scope hanya ke proker yang sedang diajukan
-                        $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($record) {
-                            $query->where('id_organization', $record->id)
-                                  // FILTER TAMBAHAN SESUAI REQUEST
-                                ->where('status_approval', 4)
-                                ->where('status_changed_by', 'Kepala Unit')
-                                ->where('status_phase', 'Approved');
-                        })->pluck('tujuan_strategis');
-
-                        // --- LOGIC 2: JADWAL BENTROK CHECK ---
-                        // Hanya ambil jadwal dari program kerja yang sedang diajukan
                         $orgId = $record->id;
+                        $conflicts = [];
+                        $globalIssues = [];
 
-                        // 1. Ambil semua jadwal dari Unit INI
+                        // 1. Get all schedules for the Prokers being proposed by this Unit
                         $mySchedules = TanggalPelaksanaanKegiatan::query()
                             ->whereHas('programKerja', function ($q) use ($orgId) {
                                 $q->where('id_organization', $orgId)
@@ -102,79 +92,108 @@ class ApprovalProgramKerjaPLHSTable
                             ->with('programKerja:id,nama_program_kerja,id_organization')
                             ->get();
 
-                        $conflicts = [];
-                        $processedPairs = []; // Array bantu untuk mencegah duplikat notifikasi
+                        if ($mySchedules->isNotEmpty()) {
+                            $minDate = $mySchedules->min('tanggal_mulai_kegiatan');
+                            $maxDate = $mySchedules->max('tanggal_selesai_kegiatan');
 
-                        foreach ($mySchedules as $mySch) {
-
-                            // 2. Cari jadwal LAWAN (Bebas dari unit mana saja, kecuali jadwal diri sendiri)
-                            $clashingSchedules = TanggalPelaksanaanKegiatan::query()
-                                ->where('id', '!=', $mySch->id)
-                                ->whereHas('programKerja', function ($q) {
-                                    $q->where('status_approval', 4)
-                                        ->where('status_changed_by', 'Kepala Unit')
-                                        ->where('status_phase', 'Approved');
-                                })
-                                // Cek Tanggal Overlap
-                                ->where(function ($q) use ($mySch) {
-                                    $q->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
-                                        ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan);
-                                })
-                                ->with(['programKerja.organization:id,nama_organization'])
+                            // --- CATEGORY: GLOBAL CHECKS (Foundation & Holidays) ---
+                            // We check if ANY of the proposed schedules hit a Foundation Day
+                            $foundationClashes = PenjadwalanHariPondasi::query()
+                                ->where('start_date', '<=', $maxDate)
+                                ->where('end_date', '>=', $minDate)
                                 ->get();
 
-                            foreach ($clashingSchedules as $other) {
-                                // A. Cek Duplikat Pasangan
-                                // Buat key unik (misal: "10-55" selalu id kecil-besar) agar A vs B dianggap sama dengan B vs A
-                                $ids = [$mySch->id, $other->id];
-                                sort($ids);
-                                $pairKey = implode('-', $ids);
+                            foreach ($foundationClashes as $f) {
+                                $globalIssues[] = "<span style='color: #b91c1c; font-weight: bold;'>[TANGGAL PENTING YAYASAN]</span> {$f->name}";
+                            }
 
-                                if (in_array($pairKey, $processedPairs)) {
-                                    continue; // Skip jika pasangan ini sudah dicatat
+                            // We check if ANY of the proposed schedules hit a Holiday
+                            $holidayClashes = PenjadwalanHariLibur::query()
+                                ->where('start_date', '<=', $maxDate)
+                                ->where('end_date', '>=', $minDate)
+                                ->get();
+
+                            foreach ($holidayClashes as $h) {
+                                $globalIssues[] = "<span style='color: #ea580c; font-weight: bold;'>[LIBUR / CUTI]</span> {$h->name}";
+                            }
+
+                            // --- CATEGORY: DYNAMIC CHECKS (Proker Overlaps) ---
+                            $processedPairs = [];
+                            foreach ($mySchedules as $mySch) {
+                                $clashingSchedules = TanggalPelaksanaanKegiatan::query()
+                                    ->where('id', '!=', $mySch->id)
+                                    ->whereHas('programKerja', function ($q) {
+                                        $q->where('status_approval', 4)
+                                            ->where('status_changed_by', 'Kepala Unit')
+                                            ->where('status_phase', 'Approved');
+                                    })
+                                    ->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
+                                    ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan)
+                                    ->with(['programKerja.organization:id,nama_organization'])
+                                    ->get();
+
+                                foreach ($clashingSchedules as $other) {
+                                    $ids = [$mySch->id, $other->id];
+                                    sort($ids);
+                                    $pairKey = implode('-', $ids);
+
+                                    if (in_array($pairKey, $processedPairs)) {
+                                        continue;
+                                    }
+                                    $processedPairs[] = $pairKey;
+
+                                    $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
+                                    $sourceLabel = ($other->programKerja->id_organization == $orgId) ? '(Internal)' : "({$otherOrgName})";
+
+                                    $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b> <span style='font-size: 0.7rem; color: #6b7280;'>$sourceLabel</span>";
                                 }
-                                $processedPairs[] = $pairKey;
-
-                                // B. Tentukan Label (Internal atau Unit Lain?)
-                                $otherOrgId = $other->programKerja->id_organization;
-                                $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
-
-                                if ($otherOrgId == $orgId) {
-                                    $sourceLabel = '(Internal Unit Ini)';
-                                } else {
-                                    $sourceLabel = "(Unit: {$otherOrgName})";
-                                }
-
-                                // C. Simpan Pesan Konflik
-                                $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> bentrok dengan <b>{$other->programKerja->nama_program_kerja}</b> {$sourceLabel}";
                             }
                         }
+
+                        // --- RENSTRA CHECK ---
+                        $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
+                            $query->where('id_organization', $orgId)
+                                ->where('status_approval', 4)
+                                ->where('status_changed_by', 'Kepala Unit')
+                                ->where('status_phase', 'Approved');
+                        })->pluck('tujuan_strategis');
 
                         // --- RENDER HTML ---
-                        if ($missingRenstra->isEmpty() && empty($conflicts)) {
-                            return '<div style="font-size: 0.80rem; color: #16a34a; background-color: #dcfce7; border: 1px solid #86efac; padding: 4px 8px; border-radius: 4px; display: inline-block; font-weight: 500;">✅ Data Aman</div>';
+                        if ($missingRenstra->isEmpty() && empty($globalIssues) && empty($conflicts)) {
+                            return new HtmlString('<div style="font-size: 0.80rem; color: #16a34a; background-color: #dcfce7; border: 1px solid #86efac; padding: 4px 8px; border-radius: 4px; display: inline-block; font-weight: 500;">✅ Aman</div>');
                         }
 
-                        $totalIssues = $missingRenstra->count() + count($conflicts);
-
+                        $totalIssues = $missingRenstra->count() + count($globalIssues) + count($conflicts);
                         $html = '<div style="font-size: 0.80rem; line-height: 1.25rem;">';
-                        $html .= "<details><summary style='cursor: pointer; color: #dc2626; font-weight: bold; list-style: none; display: flex; align-items: center; gap: 4px;'><span style='margin-right: 4px;'>⚠️ Ditemukan {$totalIssues} Isu<</span><span style='font-size: 14px; color: #9ca3af;'>(Detail)</span></summary><div style='margin-top: 8px; padding-left: 8px; border-left: 2px solid #fecaca;'>";
+                        $html .= "<details><summary style='cursor: pointer; color: #dc2626; font-weight: bold; list-style: none; display: flex; align-items: center; gap: 4px;'>⚠️ {$totalIssues} Isu Ditemukan <span style='font-size: 11px; color: #9ca3af;'>(Klik Detail)</span></summary><div style='margin-top: 8px; padding-left: 8px; border-left: 2px solid #fecaca;'>";
 
+                        // Section 1: Global Issues
+                        if (! empty($globalIssues)) {
+                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #b91c1c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Tanggal Bentrok:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            foreach (array_unique($globalIssues) as $issue) {
+                                $html .= "<li>{$issue}</li>";
+                            }
+                            $html .= '</ul></div>';
+                        }
+
+                        // Section 2: Renstra
                         if ($missingRenstra->isNotEmpty()) {
-                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #ea580c; font-weight: 600; margin-bottom: 2px; text-size: 12px;'>Renstra Tidak Terpenuhi:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Renstra Tidak Terpenuhi:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
                             foreach ($missingRenstra as $item) {
-                                $html .= "<li style='margin-bottom: 2px;'>{$item}</li>";
+                                $html .= "<li>{$item}</li>";
                             }
                             $html .= '</ul></div>';
                         }
 
+                        // Section 3: Schedule Conflicts
                         if (! empty($conflicts)) {
-                            $html .= "<div><p style='color: #ea580c; font-weight: 600; margin-bottom: 2px; text-size: 12px;'>Jadwal Proker Bentrok:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            $html .= "<div><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Jadwal Proker Bentrok:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
                             foreach ($conflicts as $c) {
-                                $html .= "<li style='margin-bottom: 2px;'>{$c}</li>";
+                                $html .= "<li style='margin-bottom: 4px;'>{$c}</li>";
                             }
                             $html .= '</ul></div>';
                         }
+
                         $html .= '</div></details></div>';
 
                         return new HtmlString($html);

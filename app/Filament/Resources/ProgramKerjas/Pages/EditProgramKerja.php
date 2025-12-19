@@ -7,6 +7,7 @@ use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -261,6 +262,28 @@ class EditProgramKerja extends EditRecord
             $conflictHTML .= "
         <div style='{$boxStyle}'>
             <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
+        }
+
+        $conflictingHolidays = PenjadwalanHariLibur::query()
+            ->where('start_date', '<=', $maxDate->format('Y-m-d'))
+            ->where('end_date', '>=', $minDate->format('Y-m-d'))
+            ->get();
+
+        if ($conflictingHolidays->isNotEmpty()) {
+            $items = $conflictingHolidays->map(function ($item) use ($dateStyle, $formatDateOnly) {
+                $dateString = $formatDateOnly($item->start_date, $item->end_date);
+
+                return "<li style='white-space: nowrap;'>
+                    <span>{$item->name}</span>
+                    <span style='{$dateStyle}'>{$dateString}</span>
+                </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Hari Libur / Cuti Bersama:</span>
             <ul style='{$listStyle}'>$items</ul>
         </div>";
         }

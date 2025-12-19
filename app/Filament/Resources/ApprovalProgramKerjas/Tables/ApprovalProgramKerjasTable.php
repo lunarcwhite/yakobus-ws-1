@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
+use App\Models\PenjadwalanHariLibur;
+use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanStrategis;
@@ -105,7 +107,7 @@ class ApprovalProgramKerjasTable
                     ->extraAttributes([
                         'style' => 'width:13em; max-width:13em; white-space:normal;',
                     ])
-                    ->wrap() // Penting agar list turun ke bawah
+                    ->wrap()
                     ->state(function (ProgramKerja $record) {
                         $mySchedules = $record->tanggalPelaksanaanKegiatan;
 
@@ -118,24 +120,47 @@ class ApprovalProgramKerjasTable
 
                         $hasConflict = false;
                         $conflictNames = [];
+                        $holidayConflicts = [];
+                        $foundationConflicts = [];
 
-                        // Tentukan Status yang dianggap conflict
                         $conflictStatuses = [3];
                         if ($isPlh) {
                             $conflictStatuses[] = 4;
                         }
 
                         foreach ($mySchedules as $mySch) {
+                            $startStr = $mySch->tanggal_mulai_kegiatan;
+                            $endStr = $mySch->tanggal_selesai_kegiatan;
+
+                            // --- 1. CHECK HOLIDAYS (pj_holidays) ---
+                            $holidays = PenjadwalanHariLibur::query()
+                                ->where('start_date', '<=', $endStr)
+                                ->where('end_date', '>=', $startStr)
+                                ->get();
+
+                            foreach ($holidays as $h) {
+                                $hasConflict = true;
+                                $holidayConflicts[] = "Libur: {$h->name}";
+                            }
+
+                            // --- 2. CHECK FOUNDATION DAYS (PenjadwalanHariPondasi) ---
+                            $foundations = PenjadwalanHariPondasi::query()
+                                ->where('start_date', '<=', $endStr)
+                                ->where('end_date', '>=', $startStr)
+                                ->get();
+
+                            foreach ($foundations as $f) {
+                                $hasConflict = true;
+                                $foundationConflicts[] = "Yayasan: {$f->name}";
+                            }
+
+                            // --- 3. CHECK EXISTING PROKER CONFLICTS ---
                             $conflictingSchedules = TanggalPelaksanaanKegiatan::query()
                                 ->where('id', '!=', $mySch->id)
                                 ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses, $isPlh) {
-
-                                    // Jika BUKAN PLH, batasi pencarian hanya di organisasi yang sama (Internal saja)
-                                    // Jika PLH, batasan ini dilepas agar mencari ke SEMUA unit (Global)
                                     if (! $isPlh) {
                                         $q->where('id_organization', $record->id_organization);
                                     }
-
                                     $q->whereIn('status_approval', $conflictStatuses)
                                         ->where('id', '!=', $record->id);
                                 })
@@ -150,41 +175,47 @@ class ApprovalProgramKerjasTable
                                 $hasConflict = true;
                                 foreach ($conflictingSchedules as $cs) {
                                     $name = $cs->programKerja->nama_program_kerja;
-
                                     if ($isPlh) {
                                         $otherOrgId = $cs->programKerja->id_organization;
                                         $otherOrgName = $cs->programKerja->organization->nama_organization ?? '-';
-
-                                        // Jika bentrok dengan unit lain, tambahkan label Unitnya
                                         if ($otherOrgId != $record->id_organization) {
                                             $name .= " <span style='color: #b91c1c; font-size: 0.7rem;'>(Unit: {$otherOrgName})</span>";
                                         } else {
-                                            // Opsional: Tandai internal
                                             $name .= " <span style='color: #4b5563; font-size: 0.7rem;'>(Internal)</span>";
                                         }
                                     }
-
                                     $conflictNames[] = $name;
                                 }
                             }
                         }
 
+                        // Clean up duplicates
                         $conflictNames = array_unique($conflictNames);
+                        $holidayConflicts = array_unique($holidayConflicts);
+                        $foundationConflicts = array_unique($foundationConflicts);
 
-                        // KONDISI AMAN
+                        // AMAN
                         if (! $hasConflict) {
-                            return '<div style="color: #16a34a; font-weight: 600; font-size: 0.75rem; background: #dcfce7; padding: 2px 6px; border-radius: 4px; display:inline-block; border: 1px solid #86efac;">
-                                        Aman
-                                    </div>';
+                            return '<div style="color: #16a34a; font-weight: 600; font-size: 0.75rem; background: #dcfce7; padding: 2px 6px; border-radius: 4px; display:inline-block; border: 1px solid #86efac;">Aman</div>';
                         }
 
-                        // KONDISI BENTROK (LIST)
+                        // BENTROK
                         $html = '<div style="font-size: 0.75rem;">';
-                        $html .= '<span style="color: #dc2626; font-weight: bold; display: block; margin-bottom: 2px;">⚠️ Bentrok dengan:</span>';
+                        $html .= '<span style="color: #dc2626; font-weight: bold; display: block; margin-bottom: 2px;">⚠️ Isu Jadwal:</span>';
                         $html .= '<ul style="list-style-type: disc; padding-left: 14px; margin: 0; color: #7f1d1d;">';
 
+                        // Render Foundation Conflicts (High Priority)
+                        foreach ($foundationConflicts as $name) {
+                            $html .= "<li style='margin-bottom: 1px; line-height: 1.2; font-weight: 600;'>{$name}</li>";
+                        }
+
+                        // Render Holiday Conflicts
+                        foreach ($holidayConflicts as $name) {
+                            $html .= "<li style='margin-bottom: 1px; line-height: 1.2; color: #ea580c;'>{$name}</li>";
+                        }
+
+                        // Render Proker Conflicts
                         foreach ($conflictNames as $name) {
-                            // Karena $name sekarang mungkin mengandung HTML span, render apa adanya
                             $html .= "<li style='margin-bottom: 1px; line-height: 1.2;'>{$name}</li>";
                         }
 

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -93,7 +94,7 @@ class EditPenjadwalanAktivitas extends EditRecord
 
             return "{$startFormatted} - {$endFormatted}";
         };
-        
+
         $conflictHTML = '';
 
         // --- CHECK 1: Foundation Days (High Priority) ---
@@ -159,6 +160,29 @@ class EditPenjadwalanAktivitas extends EditRecord
         </div>";
         }
 
+        //konflik libor
+
+        $conflictingHolidays = PenjadwalanHariLibur::query()
+            ->where('start_date', '<=', $maxDate->format('Y-m-d'))
+            ->where('end_date', '>=', $minDate->format('Y-m-d'))
+            ->get();
+
+        if ($conflictingHolidays->isNotEmpty()) {
+            $items = $conflictingHolidays->map(function ($item) use ($dateStyle, $formatDateOnly) {
+                $dateString = $formatDateOnly($item->start_date, $item->end_date);
+
+                return "<li style='white-space: nowrap;'>
+                    <span>{$item->name}</span>
+                    <span style='{$dateStyle}'>{$dateString}</span>
+                </li>";
+            })->implode('');
+
+            $conflictHTML .= "
+        <div style='{$boxStyle}'>
+            <span style='{$titleStyle}'>Hari Libur / Cuti Bersama:</span>
+            <ul style='{$listStyle}'>$items</ul>
+        </div>";
+        }
         // --- FINAL ASSEMBLY ---
         if (! empty($conflictHTML)) {
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
