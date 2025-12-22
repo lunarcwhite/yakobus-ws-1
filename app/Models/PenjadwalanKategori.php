@@ -15,6 +15,7 @@ class PenjadwalanKategori extends Model
     protected $table = 'pj_categories';
 
     protected $fillable = [
+        'id',
         'name',
         'color',
         'priority',
