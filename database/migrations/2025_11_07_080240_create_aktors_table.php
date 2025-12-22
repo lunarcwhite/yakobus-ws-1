@@ -13,11 +13,11 @@ return new class extends Migration
     {
         Schema::create('aktor', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_program_kerja');
-            $table->unsignedBigInteger('id_employee');
-            $table->unsignedBigInteger('id_darci');
-            $table->unsignedBigInteger('id_peran');
-            $table->string('unit_bagian_terkait');
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->unsignedBigInteger('id_darci')->nullable();
+            $table->unsignedBigInteger('id_peran')->nullable();
+            $table->string('unit_bagian_terkait')->nullable();
             $table->text('keterangan')->nullable();
             $table->timestamps();
         });

@@ -25,6 +25,7 @@ use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
+use Filament\Forms\Components\Placeholder;
 
 class ProgramKerjaForm
 {
@@ -34,6 +35,10 @@ class ProgramKerjaForm
         return $schema
 
             ->components([
+                // 1. Letakkan Timer di paling atas (atau bawah) di luar Wizard
+                Placeholder::make('timer')
+                    ->view('filament.components.auto-submit-timer')
+                    ->columnSpanFull(),
                 Wizard::make([
                     Step::make('Program Kerja')
                         ->icon(Heroicon::Briefcase)
@@ -43,8 +48,7 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Select::make('id_tahun_pelajaran')
                                         ->label('Tahun Pelajaran')
-                                        ->relationship('tahunPelajaran', 'tahun_pelajaran')
-                                        ->required(),
+                                        ->relationship('tahunPelajaran', 'tahun_pelajaran'),
                                     Select::make('programOrganization')
                                         ->relationship('programOrganization', 'nama_organization')
                                         ->label('Unit yang Terlibat')
@@ -56,8 +60,7 @@ class ProgramKerjaForm
                                             $user = auth()->user();
 
                                             return $user?->id_organization ? [$user->id_organization] : [];
-                                        })
-                                        ->required(),
+                                        }),
                                     Select::make('id_bidang')
                                         ->label('Bidang')
                                         ->relationship(
@@ -72,27 +75,25 @@ class ProgramKerjaForm
                                                     });
                                                 }
                                             }
-                                        )
-                                        ->required(),
+                                        ),
                                     // Select::make('id_organization')
                                     //     ->label('Unit')
                                     //     ->searchable()
                                     //     ->preload()
                                     //     ->relationship('organization', 'nama_organization')
-                                    //     ->required(),
+                                    //     ,
                                 ])->columns(3),
                                 // TextInput::make('kode_program_kerja')
-                                //     ->required(),
+                                //     ,
                                 Group::make()->schema([
                                     Group::make()->schema([
 
                                         // TextInput::make('kode_program_kerja')
                                         //     ->label('Kode Program Kerja')
-                                        //     ->required(),
+                                        //     ,
 
                                         TextInput::make('nama_program_kerja')
-                                            ->label('Nama Program Kerja')
-                                            ->required(),
+                                            ->label('Nama Program Kerja'),
 
                                     ]),
 
@@ -100,22 +101,18 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Textarea::make('latar_belakang_kebutuhan_isu')
                                         ->rows(5)
-                                        ->label('Latar Belakang Kebutuhan Isu')
-                                        ->required(),
+                                        ->label('Latar Belakang Kebutuhan Isu'),
 
                                     Textarea::make('latar_belakang_konteks')
                                         ->label('Latar Belakang Konteks')
-                                        ->rows(5)
-                                        ->required(),
+                                        ->rows(5),
 
                                 ])->columns(2),
                                 TextInput::make('kriteria_sasaran_peserta')
-                                    ->label('Kriteria Sasaran Peserta')
-                                    ->required(),
+                                    ->label('Kriteria Sasaran Peserta'),
                                 Select::make('id_tujuan_strategis')
                                     ->label('Tujuan strategis program kerja')
-                                    ->relationship('tujuanStrategis', 'tujuan_strategis')
-                                    ->required(),
+                                    ->relationship('tujuanStrategis', 'tujuan_strategis'),
 
                                 // Select::make('status_approval')
                                 //     ->label('Status Approval')
@@ -125,7 +122,7 @@ class ProgramKerjaForm
                                 //         2 => 'Butuh Revisi',
                                 //     ])
                                 //     ->hiddenOn('create')
-                                //     ->required()
+                                //     
                                 //     ->default(0),
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Program kerja termasuk program pembinaan dan pengembangan HR?')
@@ -142,7 +139,7 @@ class ProgramKerjaForm
                                     ->createItemButtonLabel('Tambah Outcome')
                                     ->schema([
                                         TextInput::make('outcome')
-                                            ->required()
+
                                             ->live()
                                             ->label('Outcome'),
 
@@ -159,7 +156,7 @@ class ProgramKerjaForm
                                             ])
                                             ->schema([
                                                 TextInput::make('indikator_outcome')
-                                                    ->required()
+
                                                     ->hiddenLabel(),
                                             ]),
 
@@ -176,12 +173,12 @@ class ProgramKerjaForm
                                             ])
                                             ->schema([
                                                 Textarea::make('target')
-                                                    ->required()
+
                                                     ->rows(3)
                                                     ->placeholder('100%')
                                                     ->hiddenLabel(),
                                                 Textarea::make('output_outcome')
-                                                    ->required()
+
                                                     ->rows(3)
                                                     ->hiddenLabel(),
                                                 // Textarea::make('keterangan')
@@ -201,11 +198,9 @@ class ProgramKerjaForm
                         ->schema([
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
-                                    ->label('Tanggal Mulai Rentang Program')
-                                    ->required(),
+                                    ->label('Tanggal Mulai Rentang Program'),
                                 DatePicker::make('tanggal_selesai_rentang_program')
-                                    ->label('Tanggal Selesai Rentang Program')
-                                    ->required(),
+                                    ->label('Tanggal Selesai Rentang Program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
                                 ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
@@ -220,12 +215,10 @@ class ProgramKerjaForm
 
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
                                             ->seconds(false)
-                                            ->label('Tanggal Mulai')
-                                            ->required(),
+                                            ->label('Tanggal Mulai'),
                                         DateTimePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Tanggal Selesai')
-                                            ->seconds(false)
-                                            ->required(),
+                                            ->seconds(false),
                                     ])->columns(2),
                                 ])
                                 ->itemNumbers()
@@ -244,15 +237,15 @@ class ProgramKerjaForm
                                     TextInput::make('jumlah_peserta')
                                         ->label('Jumlah')
                                         ->numeric()
-                                        ->required()
+
                                         ->live(),
                                     Select::make('id_satuan_peserta')
                                         ->relationship('satuanPeserta', 'satuan_peserta')
                                         ->createOptionModalHeading('Tambah Satuan Peserta')
                                         ->createOptionForm([
-                                            TextInput::make('satuan_peserta')->required()->label('Satuan Peserta'),
+                                            TextInput::make('satuan_peserta')->label('Satuan Peserta'),
                                         ])
-                                        ->required()
+
                                         ->preload()
                                         ->searchable()
                                         ->label('Satuan Peserta'),
@@ -260,9 +253,9 @@ class ProgramKerjaForm
                                         ->relationship('jenjang', 'jenjang')
                                         ->createOptionModalHeading('Tambah Jenjang')
                                         ->createOptionForm([
-                                            TextInput::make('jenjang')->required(),
+                                            TextInput::make('jenjang'),
                                         ])
-                                        ->required()
+
                                         ->preload()
                                         ->searchable()
                                         ->label('Jenjang Peserta'),
@@ -301,7 +294,7 @@ class ProgramKerjaForm
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
                                                     ->rows(2)
-                                                    ->required()
+
                                                     ->label('Aktivitas')
                                                     ->live(),
                                                 // ->columnSpan(2),
@@ -309,12 +302,11 @@ class ProgramKerjaForm
                                                 //     ->rows(4)
                                                 //     ->label('Target Output Aktivitas')
                                                 //     ->placeholder('100%')
-                                                //     ->required()
+                                                //     
                                                 //     ->columnSpan(1),
                                                 Textarea::make('output_kunci')
                                                     ->rows(2)
-                                                    ->label('Output Aktivitas')
-                                                    ->required(),
+                                                    ->label('Output Aktivitas'),
                                                 // ->columnSpan(2),
                                                 // Textarea::make('keterangan')
                                                 //     ->rows(2)
@@ -443,8 +435,7 @@ class ProgramKerjaForm
                                                 ->searchable()
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
-                                                ->preload()
-                                                ->required(),
+                                                ->preload(),
                                             Select::make('id_darci')
                                                 ->options(function ($get) {
                                                     $isLocked = $get('is_locked');
@@ -459,12 +450,11 @@ class ProgramKerjaForm
                                                 ->searchable()
                                                 ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                                 ->dehydrated(true)
-                                                ->preload()
-                                                ->required(),
+                                                ->preload(),
 
                                             TextInput::make('unit_bagian_terkait')
                                                 ->label('Unit Bagian Terkait')
-                                                ->required()
+
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->suffixAction(
@@ -481,8 +471,7 @@ class ProgramKerjaForm
                                                                         ->pluck('nama_organization', 'id')
                                                                         ->toArray()
                                                                 )
-                                                                ->searchable()
-                                                                ->required(),
+                                                                ->searchable(),
                                                         ])
                                                         ->action(function (array $data, callable $set) {
                                                             $org = Organization::find($data['organization_id']);
@@ -499,11 +488,10 @@ class ProgramKerjaForm
                                             ->dehydrated(true)
                                             ->createOptionModalHeading('Tambah Peran')
                                             ->createOptionForm([
-                                                TextInput::make('peran')->required()->label('Peran'),
+                                                TextInput::make('peran')->label('Peran'),
                                             ])
                                             ->searchable()
-                                            ->preload()
-                                            ->required(),
+                                            ->preload(),
                                         TextInput::make('keterangan')
                                             ->label('Keterangan')
                                             ->placeholder('opsional')

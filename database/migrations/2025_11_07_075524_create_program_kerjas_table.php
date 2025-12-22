@@ -13,18 +13,18 @@ return new class extends Migration
     {
         Schema::create('program_kerja', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_tahun_pelajaran');
-            $table->unsignedBigInteger('id_bidang');
-            $table->unsignedBigInteger('id_organization');
-            $table->string('kode_program_kerja');
-            $table->string('nama_program_kerja');
-            $table->text('latar_belakang_kebutuhan_isu');
-            $table->text('latar_belakang_konteks');
-            $table->date('tanggal_mulai_rentang_program');
-            $table->date('tanggal_selesai_rentang_program');
-            $table->string('kriteria_sasaran_peserta', 125);
-            $table->text('keterangan')->nullable();
-            $table->integer('status_approval')->default(0);
+            $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
+            $table->unsignedBigInteger('id_bidang')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('kode_program_kerja')->nullable();
+            $table->string('nama_program_kerja')->nullable();
+            $table->text('latar_belakang_kebutuhan_isu')->nullable();
+            $table->text('latar_belakang_konteks')->nullable();
+            $table->date('tanggal_mulai_rentang_program')->nullable();
+            $table->date('tanggal_selesai_rentang_program')->nullable();
+            $table->string('kriteria_sasaran_peserta', 125)->nullable();
+            $table->text('keterangan')->nullable()->nullable();
+            $table->integer('status_approval')->default(0)->nullable();
             $table->timestamps();
         });
     }

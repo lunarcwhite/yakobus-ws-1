@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('revisi_program_kerja', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_program_kerja');
-            $table->text('bagian_yang_perlu_direvisi');
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->text('bagian_yang_perlu_direvisi')->nullable();
             $table->text('keterangan_revisi')->nullable();
             $table->integer('status_revisi')->default(1);
             $table->timestamps();
