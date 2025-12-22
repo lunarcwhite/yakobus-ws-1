@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('fase_program_kerja', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_program_kerja');
-            $table->unsignedBigInteger('id_fase_aktifitas');
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_fase_aktifitas')->nullable();
             $table->text('keterangan')->nullable();
             $table->timestamps();
         });

@@ -13,9 +13,9 @@ return new class extends Migration
     {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_program_kerja');
-            $table->date('tanggal_mulai_kegiatan');
-            $table->date('tanggal_selesai_kegiatan');
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->date('tanggal_mulai_kegiatan')->nullable();
+            $table->date('tanggal_selesai_kegiatan')->nullable();
             $table->timestamps();
         });
     }

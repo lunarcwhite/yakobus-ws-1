@@ -13,10 +13,10 @@ return new class extends Migration
     {
         Schema::create('outcome', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_program_kerja');
-            $table->string('kode_outcome');
-            $table->string('outcome');
-            $table->string('indikator_outcome');
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->string('kode_outcome')->nullable();
+            $table->string('outcome')->nullable();
+            $table->string('indikator_outcome')->nullable();
             $table->timestamps();
         });
     }
