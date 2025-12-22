@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
-            $table->dateTime('tanggal_mulai_kegiatan')->change();
-            $table->dateTime('tanggal_selesai_kegiatan')->change();
+            $table->dateTime('tanggal_mulai_kegiatan')->change()->nullable();
+            $table->dateTime('tanggal_selesai_kegiatan')->change()->nullable();
         });
     }
 
@@ -23,8 +23,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
-            $table->date('tanggal_mulai_kegiatan')->change();
-            $table->date('tanggal_selesai_kegiatan')->change();
+            $table->date('tanggal_mulai_kegiatan')->change()->nullable();
+            $table->date('tanggal_selesai_kegiatan')->change()->nullable();
         });
     }
 };
