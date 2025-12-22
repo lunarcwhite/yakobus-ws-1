@@ -2,10 +2,64 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class TanggalPelaksanaanKegiatan extends Model
 {
+    use LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->dontSubmitEmptyLogs()
+            ->logOnlyDirty();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+        // 1. Link to Parent
+        $activity->subject_id = $this->id_program_kerja;
+        $activity->subject_type = ProgramKerja::class;
+
+        // 2. Get properties
+        $properties = $activity->properties;
+        $attributes = $properties['attributes'] ?? [];
+        $old = $properties['old'] ?? [];
+
+        // 3. Define the date columns you want to format
+        $dateColumns = ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
+
+        foreach ($dateColumns as $col) {
+            // Format New Value (Attributes)
+            if (isset($attributes[$col]) && $attributes[$col]) {
+                try {
+                    $attributes[$col] = Carbon::parse($attributes[$col])->translatedFormat('d F Y H:i');
+                } catch (\Exception $e) {
+                }
+            }
+
+            // Format Old Value
+            if (isset($old[$col]) && $old[$col]) {
+                try {
+                    $old[$col] = Carbon::parse($old[$col])->translatedFormat('d F Y H:i');
+                } catch (\Exception $e) {
+                }
+            }
+        }
+
+        // 4. Save back
+        $activity->properties = collect([
+            'attributes' => $attributes,
+            'old' => $old,
+            'section' => 'Tanggal pelaksanaan',
+        ]);
+    }
+
     protected $table = 'tanggal_pelaksanaan_kegiatan';
 
     protected $casts = [

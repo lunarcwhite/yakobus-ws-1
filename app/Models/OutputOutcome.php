@@ -2,19 +2,43 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class OutputOutcome extends Model
 {
+    use LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->dontSubmitEmptyLogs()
+            ->logOnlyDirty();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+
+        if ($this->outcome) {
+            $activity->subject_id = $this->outcome->id_program_kerja;
+            $activity->subject_type = ProgramKerja::class;
+        }
+
+        $activity->properties = $activity->properties->put('section', 'Outcome');
+    }
+
     protected $table = 'output_outcome';
 
     protected $fillable = ['id_outcome', 'output_outcome', 'target', 'keterangan'];
 
     protected function outputKunci(): Attribute
     {
-        return Attribute::get(fn() => "{$this->target} - {$this->output_outcome}");
+        return Attribute::get(fn () => "{$this->target} - {$this->output_outcome}");
     }
 
     public function outcome()
@@ -24,8 +48,6 @@ class OutputOutcome extends Model
 
     /**
      * Get all of the comments for the OutputOutcome
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarMateri(): HasMany
     {

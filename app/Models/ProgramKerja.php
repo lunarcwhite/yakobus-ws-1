@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class ProgramKerja extends Model
 {
+    use LogsActivity;
+
     protected $table = 'program_kerja';
 
     protected $fillable = [
@@ -33,6 +39,123 @@ class ProgramKerja extends Model
         'batas_waktu_diapprove',
 
     ];
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+        $properties = $activity->properties;
+        $attributes = $properties['attributes'] ?? [];
+        $old = $properties['old'] ?? [];
+
+        $dateFields = [
+            'tanggal_mulai_rentang_program',
+            'tanggal_selesai_rentang_program',
+        ];
+
+        foreach ($dateFields as $field) {
+
+            if (isset($attributes[$field]) && $attributes[$field]) {
+                try {
+
+                    $attributes[$field] = Carbon::parse($attributes[$field])->translatedFormat('d F Y');
+                } catch (\Exception $e) {
+                }
+            }
+
+            if (isset($old[$field]) && $old[$field]) {
+                try {
+                    $old[$field] = Carbon::parse($old[$field])->translatedFormat('d F Y');
+                } catch (\Exception $e) {
+                }
+            }
+        }
+
+        // 2. Define your mappings here
+        // 'database_column' => ['ModelClass', 'column_to_show', 'Label For UI']
+        $replacements = [
+            'id_bidang' => [
+                'model' => Bidang::class,
+                'column' => 'nama_bidang',
+                'label' => 'Bidang',
+            ],
+            'id_organization' => [
+                'model' => Organization::class,
+                'column' => 'nama_organization',
+                'label' => 'Unit Organization',
+            ],
+            'id_tahun_pelajaran' => [
+                'model' => TahunPelajaran::class,
+                'column' => 'tahun_pelajaran',
+                'label' => 'Tahun Pelajaran',
+            ],
+            'id_tujuan_strategis' => [
+                'model' => TujuanStrategis::class,
+                'column' => 'tujuan_strategis',
+                'label' => 'Tujuan Strategis',
+            ],
+
+            // Add 'status_approval' if you want to format numbers to text (e.g., 0 -> Pending)
+
+        ];
+
+        if (array_key_exists('status_approval', $attributes)) {
+            $statusMap = [
+                0 => 'Pending',
+                1 => 'Approved',
+                2 => 'Butuh Revisi',
+                3 => 'Diajukan',
+                4 => 'Diajukan Ke PLH',
+            ];
+
+            // Swap New Value
+            $attributes['Status Approval'] = $statusMap[$attributes['status_approval']] ?? '-';
+            unset($attributes['status_approval']);
+
+            // Swap Old Value
+            if (isset($old['status_approval'])) {
+                $old['Status Approval'] = $statusMap[$old['status_approval']] ?? '-';
+                unset($old['status_approval']);
+            }
+        }
+
+        foreach ($replacements as $foreignKey => $config) {
+
+            if (array_key_exists($foreignKey, $attributes)) {
+
+                $newId = $attributes[$foreignKey];
+                $newModel = $newId ? $config['model']::find($newId) : null;
+                $newValText = $newModel ? $newModel->{$config['column']} : '-';
+
+                $attributes[$config['label']] = $newValText;
+
+                unset($attributes[$foreignKey]);
+
+                if (isset($old[$foreignKey])) {
+                    $oldId = $old[$foreignKey];
+                    $oldModel = $oldId ? $config['model']::find($oldId) : null;
+                    $oldValText = $oldModel ? $oldModel->{$config['column']} : '-';
+
+                    $old[$config['label']] = $oldValText;
+
+                    unset($old[$foreignKey]);
+                }
+            }
+        }
+
+        // 3. Put the modified arrays back into the activity properties
+        $activity->properties = collect([
+            'attributes' => $attributes,
+            'old' => $old,
+            'section' => 'Informasi program kerja',
+        ]);
+    }
 
     // Relationships
     public function tahunPelajaran()
@@ -232,7 +355,7 @@ class ProgramKerja extends Model
 
     public function programOrganization()
     {
-        return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization');
+        return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization')->using(ProgramOrganization::class);
         /**
          * Get the prokerPengembanganPembinaanHR associated with the ProgramKerja
          *
