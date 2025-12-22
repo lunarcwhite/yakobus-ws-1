@@ -142,6 +142,7 @@ class ProgramKerjasTable
                             ->send();
                     })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])
+            ->defaultSort('created_at', 'desc')
             ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
     }
 }
