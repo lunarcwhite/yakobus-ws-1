@@ -237,24 +237,24 @@ class ProgramKerjaInfolist
 
                 //     ])->columnSpanFull(),
 
-                Section::make('Revisi')
-                    ->collapsible()
-                    ->schema([
-                        RepeatableEntry::make('revisiProgramKerja')
-                            ->grid(2)
-                            ->hiddenLabel()
-                            ->schema([
-                                Group::make()->schema([
+                // Section::make('Revisi')
+                //     ->collapsible()
+                //     ->schema([
+                //         RepeatableEntry::make('revisiProgramKerja')
+                //             ->grid(2)
+                //             ->hiddenLabel()
+                //             ->schema([
+                //                 Group::make()->schema([
 
-                                    TextEntry::make('bagian_yang_perlu_direvisi')->label('Bagian Yang Perlu Direvisi'),
-                                    TextEntry::make('user.name')
-                                        ->label('Revisian dari')
-                                        ->placeholder('-'),
-                                ])->columns(2),
-                                TextEntry::make('keterangan_revisi')->label('Keterangan')->placeholder('-'),
-                            ])
-                            ->placeholder('Belum ada data'),
-                    ])->columnSpanFull(),
+                //                     TextEntry::make('bagian_yang_perlu_direvisi')->label('Bagian Yang Perlu Direvisi'),
+                //                     TextEntry::make('user.name')
+                //                         ->label('Revisian dari')
+                //                         ->placeholder('-'),
+                //                 ])->columns(2),
+                //                 TextEntry::make('keterangan_revisi')->label('Keterangan')->placeholder('-'),
+                //             ])
+                //             ->placeholder('Belum ada data'),
+                //     ])->columnSpanFull(),
 
                 Section::make('Status & Waktu')
                     ->collapsible()
