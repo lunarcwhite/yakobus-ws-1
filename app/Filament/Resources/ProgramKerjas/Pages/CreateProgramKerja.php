@@ -111,8 +111,8 @@ class CreateProgramKerja extends CreateRecord
         // --- CHECK 1: Foundation Days (PenjadwalanHariPondasi) - HIGHEST PRIORITY ---
         // Logic: (DB_Start < Input_End) AND (DB_End > Input_Start)
         $conflictingFoundations = PenjadwalanHariPondasi::query()
-            ->where('start_date', '<', $maxDate)
-            ->where('end_date', '>', $minDate)
+            ->where('start_date', '<=', $maxDate)
+            ->where('end_date', '>=', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
@@ -135,14 +135,27 @@ class CreateProgramKerja extends CreateRecord
         // --- CHECK 2: Program Kerja Conflicts (Owned OR Invited) ---
         $conflictingPrograms = ProgramKerja::query()
             ->select('program_kerja.*')
+            // Keeping so the html loop aint gonna broke
             ->addSelect([
                 'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
                     ->whereColumn('id_program_kerja', 'program_kerja.id'),
                 'real_end_date' => TanggalPelaksanaanKegiatan::selectRaw('max(tanggal_selesai_kegiatan)')
                     ->whereColumn('id_program_kerja', 'program_kerja.id'),
             ])
-            ->having('real_start_date', '<', $maxDate)
-            ->having('real_end_date', '>', $minDate)
+            ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($activities) {
+                $q->where(function ($sub) use ($activities) {
+                    foreach ($activities as $activity) {
+                        $myStart = $activity['tanggal_mulai_kegiatan'];
+                        $myEnd = $activity['tanggal_selesai_kegiatan'];
+
+                        // Logic: (DB_Start <= My_End) AND (DB_End >= My_Start)
+                        $sub->orWhere(function ($s) use ($myStart, $myEnd) {
+                            $s->where('tanggal_mulai_kegiatan', '<=', $myEnd)
+                                ->where('tanggal_selesai_kegiatan', '>=', $myStart);
+                        });
+                    }
+                });
+            })
             ->where(function ($query) use ($organizationId) {
                 $query->where('id_organization', $organizationId)
                     ->orWhereHas('programOrganization', function ($q) use ($organizationId) {
@@ -169,39 +182,39 @@ class CreateProgramKerja extends CreateRecord
         }
 
         // --- CHECK 3: Activity Conflicts (Pembelajaran Efektif - cat-1) ---
-        $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
-            ->where(function ($query) use ($minDate, $maxDate) {
-                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
-                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
-            })
-            ->where(function ($query) use ($organizationId) {
-                $query->where('created_by', $organizationId)
-                    ->orWhereHas('approvals', function ($q) use ($organizationId) {
-                        $q->where('unit_id', $organizationId)->where('status', 'approved');
-                    });
-            })
-            ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
+        // $conflictingActivities = PenjadwalanAktivitas::where('kategori', 'cat-1')
+        //     ->where(function ($query) use ($minDate, $maxDate) {
+        //         $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
+        //             ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
+        //     })
+        //     ->where(function ($query) use ($organizationId) {
+        //         $query->where('created_by', $organizationId)
+        //             ->orWhereHas('approvals', function ($q) use ($organizationId) {
+        //                 $q->where('unit_id', $organizationId)->where('status', 'approved');
+        //             });
+        //     })
+        //     ->get(['nama', 'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai']);
 
-        if ($conflictingActivities->isNotEmpty()) {
-            $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
-                $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
-                $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
-                $start = $tglMulai . ' ' . $item->jam_mulai;
-                $end = $tglSelesai . ' ' . $item->jam_selesai;
-                $dateString = $formatDate($start, $end);
+        // if ($conflictingActivities->isNotEmpty()) {
+        //     $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
+        //         $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
+        //         $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
+        //         $start = $tglMulai.' '.$item->jam_mulai;
+        //         $end = $tglSelesai.' '.$item->jam_selesai;
+        //         $dateString = $formatDate($start, $end);
 
-                return "<li>
-                <span>{$item->nama}</span>
-                <span style='{$dateStyle}'>{$dateString}</span>
-            </li>";
-            })->implode('');
+        //         return "<li>
+        //         <span>{$item->nama}</span>
+        //         <span style='{$dateStyle}'>{$dateString}</span>
+        //     </li>";
+        //     })->implode('');
 
-            $conflictHTML .= "
-        <div style='{$boxStyle}'>
-            <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
-            <ul style='{$listStyle}'>$items</ul>
-        </div>";
-        }
+        //     $conflictHTML .= "
+        // <div style='{$boxStyle}'>
+        //     <span style='{$titleStyle}'>Pembelajaran Efektif:</span>
+        //     <ul style='{$listStyle}'>$items</ul>
+        // </div>";
+        // }
 
         $conflictingHolidays = PenjadwalanHariLibur::query()
             ->where('start_date', '<=', $maxDate->format('Y-m-d'))

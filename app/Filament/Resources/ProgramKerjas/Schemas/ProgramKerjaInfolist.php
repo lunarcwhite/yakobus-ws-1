@@ -272,7 +272,6 @@ class ProgramKerjaInfolist
         return Group::make()->schema([
             // 1. REVISION ALERT (Full Width, appearing above the section)
             Section::make()
-                ->hidden(fn ($record) => $record->status_approval != 2)
                 ->visible(fn ($record) => self::hasRevision($record, $revisionKey))
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
