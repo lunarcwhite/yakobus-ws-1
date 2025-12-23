@@ -33,12 +33,33 @@ class EditProgramKerja extends EditRecord
 
     public $ignoreConflicts = false;
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        // Ambil data relasi saat ini
+        $faseProgramKerjas = $this->record->faseProgramKerja()->with('aktivitasKunci')->get();
+
+        foreach ($faseProgramKerjas as $faseProgram) {
+            // Mapping kembali ke key form 'aktivitas_fase_X'
+            $key = "aktivitas_fase_" . $faseProgram->id_fase_aktifitas;
+
+            foreach ($faseProgram->aktivitasKunci as $aktivitas) {
+                $data[$key][] = [
+                    'aktivitas_kunci' => $aktivitas->aktivitas_kunci,
+                    'output_kunci' => $aktivitas->output_kunci,
+                    'id_fase_aktifitas' => $faseProgram->id_fase_aktifitas,
+                ];
+            }
+        }
+
+        return $data;
+    }
+
     public function openConflictConfirmationAction(): Action
     {
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -120,8 +141,8 @@ class EditProgramKerja extends EditRecord
         }
 
         // Parse strings to Carbon immediately
-        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
-        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
+        $startDates = array_map(fn($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
@@ -249,8 +270,8 @@ class EditProgramKerja extends EditRecord
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
                 $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
                 $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
-                $start = $tglMulai.' '.$item->jam_mulai;
-                $end = $tglSelesai.' '.$item->jam_selesai;
+                $start = $tglMulai . ' ' . $item->jam_mulai;
+                $end = $tglSelesai . ' ' . $item->jam_selesai;
                 $dateString = $formatDate($start, $end);
 
                 return "<li>
@@ -293,7 +314,7 @@ class EditProgramKerja extends EditRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header.$conflictHTML,
+                'message' => $header . $conflictHTML,
             ]);
 
             $this->halt();
@@ -374,6 +395,34 @@ class EditProgramKerja extends EditRecord
         $data = $this->data;
         $record = $this->record;
 
+        $faseProgramId = $this->form->getRawState();
+
+        // Hapus data fase dan aktivitas lama sebelum menyimpan yang baru
+        // agar data sinkron dengan inputan terbaru di form
+        $record->faseProgramKerja->each(function ($fase) {
+            $fase->aktivitasKunci()->delete();
+            $fase->delete();
+        });
+
+        foreach ($faseProgramId as $key => $items) {
+            if (str_starts_with($key, 'aktivitas_fase_')) {
+                $faseId = str_replace('aktivitas_fase_', '', $key);
+
+                if (is_array($items)) {
+                    foreach ($items as $item) {
+                        $faseProgram = $record->faseProgramKerja()->updateOrCreate([
+                            'id_fase_aktifitas' => $faseId,
+                        ]);
+
+                        $faseProgram->aktivitasKunci()->updateOrCreate([
+                            'aktivitas_kunci' => $item['aktivitas_kunci'],
+                            'output_kunci' => $item['output_kunci'],
+                        ]);
+                    }
+                }
+            }
+        }
+
         if ($data['proker_pembinaan']) {
             // Jika checkbox = true → buat/update relasi
             $record->prokerPengembanganPembinaanHR()->updateOrCreate(
@@ -384,7 +433,6 @@ class EditProgramKerja extends EditRecord
             // Jika checkbox = false → hapus relasi jika ada
             $record->prokerPengembanganPembinaanHR()?->delete();
         }
-
     }
 
     // This is the same logic as Create, strictly creating/linking if missing
@@ -395,7 +443,7 @@ class EditProgramKerja extends EditRecord
         if ($employee && ! $employee->user_id) {
 
             $cleanName = Str::lower($employee->nama);
-            $email = str_replace(' ', '_', $cleanName).'@mail.com';
+            $email = str_replace(' ', '_', $cleanName) . '@mail.com';
 
             $existingUser = User::where('email', $email)->first();
 

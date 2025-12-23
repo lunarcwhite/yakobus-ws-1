@@ -266,63 +266,43 @@ class ProgramKerjaForm
                     Step::make('Fase Program Kerja')
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)
-                        ->schema([
-                            Section::make('')->schema([
-                                Repeater::make('faseProgramKerja')
-                                    ->label('Fase Program Kerja')
-                                    ->relationship()
-                                    ->createItemButtonLabel('Tambah Fase Program Kerja')
-                                    ->schema([
-                                        Select::make('id_fase_aktifitas')
-                                            ->options(
-                                                FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
-                                                    ->pluck('fase', 'id')
-                                            )
-                                            ->label('Fase')
-                                            ->live(),
-                                        // TextInput::make('keterangan')->placeholder('opsional')->nullable(),
+                        ->schema(function () {
+                            // 1. Ambil semua fase dengan urutan yang diinginkan
+                            $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
+                                ->get();
 
-                                        Repeater::make('aktivitasKunci')
-                                            ->relationship()
-                                            // ->columns(4)
-                                            ->table([
-                                                TableColumn::make('Aktivitas'),
-                                                TableColumn::make('Output Aktivitas'),
-                                                // TableColumn::make('Satuan Output Aktivitas'),
-                                                // TableColumn::make('Keterangan'),
-                                            ])
+                            $schema = [];
+
+                            foreach ($fases as $fase) {
+                                // 2. Buat Section untuk setiap fase agar tampilan terorganisir
+                                $schema[] = Section::make("Fase: {$fase->fase}")
+                                    ->description("Input aktivitas untuk tahap {$fase->fase}")
+                                    ->collapsible()
+                                    ->schema([
+                                        // Gunakan Repeater hanya untuk Aktivitas-nya saja
+                                        Repeater::make("aktivitas_fase_{$fase->id}")
+                                            // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
+                                            ->label("Daftar Aktivitas - {$fase->fase}")
+                                            ->addActionLabel("Tambah Aktivitas {$fase->fase}")
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
-                                                    ->rows(2)
-
                                                     ->label('Aktivitas')
-                                                    ->live(),
-                                                // ->columnSpan(2),
-                                                // Textarea::make('target')
-                                                //     ->rows(4)
-                                                //     ->label('Target Output Aktivitas')
-                                                //     ->placeholder('100%')
-                                                //     
-                                                //     ->columnSpan(1),
+                                                    ->rows(2),
                                                 Textarea::make('output_kunci')
-                                                    ->rows(2)
-                                                    ->label('Output Aktivitas'),
-                                                // ->columnSpan(2),
-                                                // Textarea::make('keterangan')
-                                                //     ->rows(2)
-                                                //     ->nullable()
-                                                //     ->placeholder('opsional')
-                                                //     ->label('Keterangan')
-                                                //     ->columnSpanFull(),
+                                                    ->label('Output Aktivitas')
+                                                    ->rows(2),
+                                                // Hidden field untuk menyimpan ID Fase agar tahu aktivitas ini milik fase mana
+                                                Hidden::make('id_fase_aktifitas')
+                                                    ->default($fase->id),
                                             ])
-                                            ->label('Aktivitas')
-                                            ->createItemButtonLabel('Tambah Aktivitas')
+                                            ->dehydrated(true)
                                             ->itemNumbers()
-                                            ->itemLabel(fn($state): ?string => $state['aktivitas_kunci'] . ' - Aktivitas ke ' ?? null),
-                                    ])
-                                    ->itemNumbers(),
-                            ])->columnSpanFull(),
-                        ]),
+                                            ->columns(2),
+                                    ]);
+                            }
+
+                            return $schema;
+                        }),
 
                     Step::make('Aktor')
                         ->icon(Heroicon::Star)
