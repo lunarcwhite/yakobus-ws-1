@@ -17,11 +17,11 @@ return new class extends Migration
             $table->unsignedBigInteger('id_program_kerja')->nullable()->index();
             $table->unsignedBigInteger('created_by')->nullable()->index();
 
-            $table->string('nama');
-            $table->string('kategori')->index();
+            $table->string('nama')->nullable();
+            $table->string('kategori')->index()->nullable();
 
-            $table->date('tanggal_mulai');
-            $table->date('tanggal_selesai');
+            $table->date('tanggal_mulai')->nullable();
+            $table->date('tanggal_selesai')->nullable();
             $table->time('jam_mulai')->nullable();
             $table->time('jam_selesai')->nullable();
             $table->timestamps();
