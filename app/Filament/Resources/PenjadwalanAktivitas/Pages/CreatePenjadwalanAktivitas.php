@@ -66,8 +66,8 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         }
 
         // 2. Combine them into Carbon objects for accuracy
-        $minDate = \Carbon\Carbon::parse("$tglMulai $jamMulai");
-        $maxDate = \Carbon\Carbon::parse("$tglSelesai $jamSelesai");
+        $minDate = Carbon::parse("$tglMulai $jamMulai");
+        $maxDate = Carbon::parse("$tglSelesai $jamSelesai");
 
         $readableMin = $minDate->translatedFormat('d F Y H:i');
         $readableMax = $maxDate->translatedFormat('d F Y H:i');
@@ -104,8 +104,8 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
         // --- CHECK 1: Foundation Days (High Priority) ---
         $conflictingFoundations = PenjadwalanHariPondasi::query()
-            ->where('start_date', '<', $maxDate)
-            ->where('end_date', '>', $minDate)
+            ->where('start_date', '<=', $maxDate)
+            ->where('end_date', '=>', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
@@ -127,10 +127,10 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
         // --- CHECK 2: Existing Activity Conflicts (Same Logic as before) ---
         $conflictingActivities = PenjadwalanAktivitas::query()
-            ->whereIn('kategori', ['cat-1', 'cat-2'])
+            ->whereIn('kategori', ['cat-2'])
             ->where(function ($query) use ($minDate, $maxDate) {
-                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
-                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
+                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) <= ?', [$maxDate])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) => ?', [$minDate]);
             })
             ->where(function ($query) use ($organizationId) {
                 $query->where('created_by', $organizationId)

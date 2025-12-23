@@ -99,8 +99,8 @@ class EditPenjadwalanAktivitas extends EditRecord
 
         // --- CHECK 1: Foundation Days (High Priority) ---
         $conflictingFoundations = PenjadwalanHariPondasi::query()
-            ->where('start_date', '<', $maxDate)
-            ->where('end_date', '>', $minDate)
+            ->where('start_date', '<=', $maxDate)
+            ->where('end_date', '=>', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
@@ -122,12 +122,12 @@ class EditPenjadwalanAktivitas extends EditRecord
 
         // --- CHECK 2: Existing Activity Conflicts ---
         $conflictingActivities = PenjadwalanAktivitas::query()
-            ->whereIn('kategori', ['cat-1', 'cat-2'])
+            ->whereIn('kategori', ['cat-2'])
             ->where('id', '!=', $this->record->id) // <--- CRITICAL: Exclude current record for Edit
             // Combine DB columns vs Combined Input
             ->where(function ($query) use ($minDate, $maxDate) {
-                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) < ?', [$maxDate])
-                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) > ?', [$minDate]);
+                $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) <= ?', [$maxDate])
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) => ?', [$minDate]);
             })
             ->where(function ($query) use ($organizationId) {
                 $query->where('created_by', $organizationId)
@@ -160,7 +160,7 @@ class EditPenjadwalanAktivitas extends EditRecord
         </div>";
         }
 
-        //konflik libor
+        // konflik libor
 
         $conflictingHolidays = PenjadwalanHariLibur::query()
             ->where('start_date', '<=', $maxDate->format('Y-m-d'))
