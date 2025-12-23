@@ -112,7 +112,7 @@ class CreateProgramKerja extends CreateRecord
         // Logic: (DB_Start < Input_End) AND (DB_End > Input_Start)
         $conflictingFoundations = PenjadwalanHariPondasi::query()
             ->where('start_date', '<=', $maxDate)
-            ->where('end_date', '=>', $minDate)
+            ->where('end_date', '>=', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
