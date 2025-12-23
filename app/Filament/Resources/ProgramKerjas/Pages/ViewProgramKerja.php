@@ -33,7 +33,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('ajukanProgram')
                 ->label('Ajukan Program')
                 ->color('info')
-                ->visible(fn($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh')  // muncul hanya jika status_approval = 0
+                ->visible(fn($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh' && $record->isComplete())  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Ajukan Program?') // judul modal
                 ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
