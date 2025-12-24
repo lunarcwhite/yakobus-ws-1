@@ -31,6 +31,7 @@ class ProgramKerja extends Model
         'status_approval',
         'status_changed_by',
         'status_phase',
+        'id_tujuan_strategis',
 
         // tambahan
         'stamps_diajukan',
@@ -39,6 +40,102 @@ class ProgramKerja extends Model
         'batas_waktu_diapprove',
 
     ];
+
+    public function getIncompleteFields(): array
+    {
+        $missing = [];
+
+        // 1. Field wajib utama
+        if (is_null($this->nama_program_kerja)) {
+            $missing[] = 'Nama Program Kerja';
+        }
+
+        if (is_null($this->id_tahun_pelajaran)) {
+            $missing[] = 'Tahun Pelajaran';
+        }
+
+        if (is_null($this->id_bidang)) {
+            $missing[] = 'Bidang';
+        }
+
+        if (is_null($this->latar_belakang_kebutuhan_isu)) {
+            $missing[] = 'Latar Belakang Kebutuhan / Isu';
+        }
+
+        if (is_null($this->latar_belakang_konteks)) {
+            $missing[] = 'Latar Belakang Konteks';
+        }
+
+        if (
+            is_null($this->tanggal_mulai_rentang_program) ||
+            is_null($this->tanggal_selesai_rentang_program)
+        ) {
+            $missing[] = 'Rentang Tanggal Program';
+        }
+
+        if (is_null($this->kriteria_sasaran_peserta)) {
+            $missing[] = 'Kriteria Sasaran Peserta';
+        }
+
+        if (is_null($this->id_tujuan_strategis)) {
+            $missing[] = 'Tujuan Strategis';
+        }
+
+        // Outcome wajib ada
+        if ($this->outcomes()->whereNotNull('outcome')->count() == 0) {
+            $missing[] = 'Outcome';
+        }
+
+        foreach ($this->outcomes()->get() as $outcome) {
+            if (
+                $outcome->indikatorOutcome()
+                ->whereNull('indikator_outcome')
+                ->exists()
+            ) {
+                $missing[] = "Indikator Outcome pada '{$outcome->outcome}' belum terisi\n";
+            }
+
+            if (
+                $outcome->outputOutcome()
+                ->whereNull('output_outcome')
+                ->exists()
+            ) {
+                $missing[] = "Output kunci pada '{$outcome->outcome}' belum terisi\n";
+            }
+        }
+
+
+        if ($this->sasaranPeserta()->count() == 0) {
+            $missing[] = 'Sasaran Peserta';
+        }
+
+        if ($this->tanggalPelaksanaanKegiatan()->where('tanggal_mulai_kegiatan', '!=', null)->count() == 0) {
+            $missing[] = 'Tanggal Pelaksanaan Kegiatan';
+        }
+
+        if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
+            $missing[] = 'PIC Project';
+        }
+
+        foreach (FaseAktifitas::all() as $fase) {
+            $exists = $this->faseProgramKerja()
+                ->where('id_fase_aktifitas', $fase->id)
+                ->whereHas('aktivitasKunci')
+                ->exists();
+
+            if (! $exists) {
+                $missing[] = "Aktivitas di Fase {$fase->fase}";
+            }
+        }
+
+        return $missing;
+    }
+
+    public function isComplete(): bool
+    {
+        return empty($this->getIncompleteFields());
+    }
+
 
     public function getActivitylogOptions(): LogOptions
     {

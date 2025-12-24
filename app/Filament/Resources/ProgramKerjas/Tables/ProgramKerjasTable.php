@@ -57,12 +57,12 @@ class ProgramKerjasTable
                             ? 'Milik Unit'
                             : 'Program Undangan';
                     })
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn(string $state): string => match ($state) {
                         'Milik Unit' => 'success',
                         'Program Undangan' => 'warning',
                         default => 'gray',
                     })
-                    ->icon(fn (string $state): string => match ($state) {
+                    ->icon(fn(string $state): string => match ($state) {
                         'Milik Unit' => 'heroicon-m-home',
                         'Program Undangan' => 'heroicon-m-user-group',
                         default => 'heroicon-m-eye',
@@ -86,7 +86,7 @@ class ProgramKerjasTable
                     ->label('Status')
                     ->badge() // Made this a badge too for consistency
                     ->sortable()
-                    ->formatStateUsing(fn ($state) => match ($state) {
+                    ->formatStateUsing(fn($state) => match ($state) {
                         0 => 'Pending',
                         1 => 'Approved',
                         2 => 'Butuh Revisi',
@@ -94,7 +94,7 @@ class ProgramKerjasTable
                         4 => 'Diajukan ke PLH',
                         default => '-',
                     })
-                    ->color(fn ($state) => match ($state) {
+                    ->color(fn($state) => match ($state) {
                         0 => 'gray',
                         1 => 'success',
                         2 => 'danger',
@@ -105,14 +105,39 @@ class ProgramKerjasTable
 
                 TextColumn::make('status_changed_by')
                     ->label('Diubah Oleh'),
+                TextColumn::make('kelengkapan_data')
+                    ->label('Status Draft')
+                    ->getStateUsing(
+                        fn($record) =>
+                        $record->isComplete() ? 'Lengkap' : 'Belum Lengkap'
+                    )
+                    ->badge()
+                    ->color(fn(string $state): string => match ($state) {
+                        'Lengkap' => 'success',
+                        'Belum Lengkap' => 'warning',
+                        default => 'gray',
+                    })
+                    ->icon(fn(string $state): string => match ($state) {
+                        'Lengkap' => 'heroicon-m-check-badge',
+                        'Belum Lengkap' => 'heroicon-m-exclamation-triangle',
+                        default => 'heroicon-m-question-mark-circle',
+                    })
+                    // Menampilkan daftar kekurangan saat kursor diarahkan ke badge
+                    ->tooltip(
+                        fn($record) =>
+                        $record->isComplete()
+                            ? 'Program kerja sudah lengkap'
+                            : "Belum lengkap:\n- " . implode("\n- ", $record->getIncompleteFields())
+                    ),
             ])
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn ($record) => $record->id_organization == $user->id_organization)
-                    ->hidden(fn ($record) => in_array($record->status_approval, [3, 4])
-                        || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
+                    ->visible(fn($record) => $record->id_organization == $user->id_organization)
+                    ->hidden(
+                        fn($record) => in_array($record->status_approval, [3, 4])
+                            || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                     ),
 
                 Action::make('ajukanProgram')
@@ -120,9 +145,10 @@ class ProgramKerjasTable
                     ->icon('heroicon-o-paper-airplane') // Changed icon to represent sending
                     ->color('info')
                     // Logic: Can only Ajukan if you OWN it
-                    ->visible(fn ($record) => $record->id_organization == $user->id_organization &&
-                        ($record->status_approval == 0 || $record->status_approval == 2) &&
-                        $level != 'plh'
+                    ->visible(
+                        fn($record) => $record->id_organization == $user->id_organization &&
+                            ($record->status_approval == 0 && $record->isComplete() || $record->status_approval == 2) &&
+                            $level != 'plh' && $record->isComplete()
                     )
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan Program?')

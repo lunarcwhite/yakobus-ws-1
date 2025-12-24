@@ -64,8 +64,8 @@ class CreateProgramKerja extends CreateRecord
             return;
         }
 
-        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
-        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
+        $startDates = array_map(fn($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
@@ -135,7 +135,7 @@ class CreateProgramKerja extends CreateRecord
         // --- CHECK 2: Program Kerja Conflicts (Owned OR Invited) ---
         $conflictingPrograms = ProgramKerja::query()
             ->select('program_kerja.*')
-        // Keeping so the html loop aint gonna broke
+            // Keeping so the html loop aint gonna broke
             ->addSelect([
                 'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
                     ->whereColumn('id_program_kerja', 'program_kerja.id'),
@@ -242,7 +242,7 @@ class CreateProgramKerja extends CreateRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header.$conflictHTML,
+                'message' => $header . $conflictHTML,
             ]);
 
             $this->halt();
@@ -254,7 +254,7 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -266,6 +266,35 @@ class CreateProgramKerja extends CreateRecord
     protected function afterCreate(): void
     {
         $data = $this->data;
+
+        $faseProgramId = $this->form->getRawState();
+
+        $record = $this->record; // Ini adalah model utama (misal: ProgramKerja)
+        foreach ($faseProgramId as $key => $items) {
+            // Pastikan pengecekan sesuai dengan nama di schema: 'aktivitas_fase_'
+            if (str_starts_with($key, 'aktivitas_fase_')) {
+
+                // Ambil ID Fase dari nama key (misal: aktivitas_fase_1 -> jadi 1)
+                $faseId = str_replace('aktivitas_fase_', '', $key);
+
+                // Jika dalam satu fase ada beberapa aktivitas (repeater)
+                if (is_array($items)) {
+                    foreach ($items as $item) {
+                        // 1. Simpan/Hubungkan ke FaseProgramKerja
+                        // Gunakan updateOrCreate untuk mencegah duplikasi jika terpanggil dua kali
+                        $faseProgram = $record->faseProgramKerja()->updateOrCreate([
+                            'id_fase_aktifitas' => $faseId,
+                        ]);
+
+                        // 2. Simpan detail Aktivitas-nya
+                        $faseProgram->aktivitasKunci()->updateOrCreate([
+                            'aktivitas_kunci' => $item['aktivitas_kunci'],
+                            'output_kunci' => $item['output_kunci'],
+                        ]);
+                    }
+                }
+            }
+        }
 
         if (! empty($data['aktor']) && is_array($data['aktor'])) {
 
@@ -337,9 +366,6 @@ class CreateProgramKerja extends CreateRecord
                 ->send();
         }
 
-        $data = $this->data;
-        $record = $this->record;
-
         if ($data['proker_pembinaan']) {
             // Jika checkbox true, buat atau update relasi
             $record->prokerPengembanganPembinaanHR()->updateOrCreate(
@@ -359,7 +385,7 @@ class CreateProgramKerja extends CreateRecord
         if ($employee && ! $employee->user_id) {
 
             $cleanName = Str::lower($employee->nama);
-            $email = str_replace(' ', '_', $cleanName).'@mail.com';
+            $email = str_replace(' ', '_', $cleanName) . '@mail.com';
 
             $existingUser = User::where('email', $email)->first();
 
