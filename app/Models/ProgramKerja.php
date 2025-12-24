@@ -114,7 +114,7 @@ class ProgramKerja extends Model
         }
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
-            $missing[] = 'PIC Project';
+            $missing[] = 'Belum ada RACI (Aktor) dengan peran PIC Project';
         }
 
         foreach (FaseAktifitas::all() as $fase) {
