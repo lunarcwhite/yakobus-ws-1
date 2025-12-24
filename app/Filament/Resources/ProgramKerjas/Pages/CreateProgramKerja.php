@@ -57,6 +57,18 @@ class CreateProgramKerja extends CreateRecord
         }
 
         $data = $this->data;
+        $tglKegiatan = $data['tanggal_pelaksanaan_kegiatan'];
+        foreach ($tglKegiatan as $item) {
+            if ($item['tanggal_mulai_kegiatan'] == null) {
+                Notification::make()
+                    ->warning()
+                    ->title('Tanggal pelaksanaan kegiatan belum diisi.')
+                    ->persistent()
+                    ->send();
+
+                return;
+            }
+        }
         $organizationId = auth()->user()->id_organization;
         $activities = $data['tanggal_pelaksanaan_kegiatan'] ?? [];
 
@@ -145,15 +157,6 @@ class CreateProgramKerja extends CreateRecord
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($activities) {
                 $q->where(function ($sub) use ($activities) {
                     foreach ($activities as $activity) {
-                        if ($activity['tanggal_mulai_kegiatan'] == null) {
-                            Notification::make()
-                                ->warning()
-                                ->title('Tanggal pelaksanaan kegiatan belum diisi.')
-                                ->persistent()
-                                ->send();
-
-                            return;
-                        }
                         $myStart = $activity['tanggal_mulai_kegiatan'];
                         $myEnd = $activity['tanggal_selesai_kegiatan'];
 
