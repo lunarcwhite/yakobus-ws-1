@@ -72,12 +72,24 @@ class ProgramKerjaInfolist
                                 default => 'heroicon-m-question-mark-circle',
                             })
                             // Menampilkan daftar kekurangan saat kursor diarahkan ke badge
-                            ->tooltip(
-                                fn($record) =>
-                                $record->isComplete()
-                                    ? 'Project data already complete'
-                                    : "Incomplete:\n- " . implode("\n- ", $record->getIncompleteFields())
-                            ),
+                            ->tooltip(function ($record): ?string {
+                                $missing = $record->getIncompleteFields();
+
+                                if (empty($missing)) {
+                                    return "✓ All data is complete";
+                                }
+
+                                // Header dengan pembatas visual
+                                $header = "⚠ INCOMPLETE DATA (" . count($missing) . " items)";
+                                $divider = str_repeat("─", 30); // Garis horizontal sederhana
+
+                                // Format setiap item dengan bullet point unicode
+                                $list = collect($missing)
+                                    ->map(fn($item) => "• " . trim($item))
+                                    ->implode("\n");
+
+                                return "{$header}\n{$divider}\n{$list}";
+                            })
                     ])->columns(3),
                     TextEntry::make('latar_belakang_konteks')
                         ->label('Context Background')
