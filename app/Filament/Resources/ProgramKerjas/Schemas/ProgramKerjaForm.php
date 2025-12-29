@@ -26,6 +26,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Filament\Forms\Components\Placeholder;
+use Filament\Resources\Pages\CreateRecord;
 
 class ProgramKerjaForm
 {
@@ -35,17 +36,41 @@ class ProgramKerjaForm
         return $schema
 
             ->components([
-                //logic simpan ke localStorage
-                // Placeholder::make('form_persistence')
-                //     ->view('filament.components.form-persistence')
+                // 1. Modal Konfirmasi Hapus Draft
+                // Placeholder::make('draft_modal')
+                //     ->view('filament.components.draft-clear-modal')
                 //     ->columnSpanFull()
                 //     ->hiddenLabel(),
-                //Timer auto save
+
+                // 2. Status Indicator Draft (kanan atas, persistent)
+                // Placeholder::make('draft_status')
+                //     ->view('filament.components.draft-status-indicator')
+                //     ->columnSpanFull()
+                //     ->hiddenLabel(),
+
+                // 3. Notifikasi Draft Tersimpan (kiri bawah, popup)
+                Placeholder::make('draft_notification')
+                    ->view('filament.components.draft-saved-notification')
+                    ->columnSpanFull()
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                    ->hiddenLabel(),
+
+                // 4. Form Persistence Logic
+                Placeholder::make('form_persistence')
+                    ->view('filament.components.form-persistence')
+                    ->columnSpanFull()
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                    ->hiddenLabel(),
+
+                // 5. Auto Submit Timer (kanan bawah, di atas notifikasi draft)
                 // Placeholder::make('timer')
                 //     ->view('filament.components.auto-submit-timer')
-                //     ->columnSpanFull(),
+                //     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                //     ->columnSpanFull()
+                //     ->hiddenLabel(),
                 Wizard::make([
                     Step::make('Project')
+                        ->description('Basic information about the project')
                         ->icon(Heroicon::Briefcase)
                         ->completedIcon(Heroicon::Briefcase)
                         ->schema([
@@ -98,6 +123,7 @@ class ProgramKerjaForm
                                         //     ,
 
                                         TextInput::make('nama_program_kerja')
+                                            // ->helperText('Use a clear and concise project name')
                                             ->label('Project Name'),
 
                                     ]),
@@ -134,11 +160,15 @@ class ProgramKerjaForm
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Outcomes')
+                        ->description('is the result of the project')
                         ->icon(Heroicon::ArrowDownCircle)
                         ->completedIcon(Heroicon::ArrowDownCircle)
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('outcomes')
+                                    ->hint('What are the final results you want to achieve?')
+                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] ?? 'New Outcome') // Nama dinamis
+                                    ->collapsible()
                                     ->label('Outcomes')
                                     ->relationship()
                                     ->createItemButtonLabel('Add Outcome')
@@ -153,6 +183,9 @@ class ProgramKerjaForm
                                         //     ->placeholder('opsional')
                                         //     ->nullable(),
                                         Repeater::make('indikatorOutcome')
+                                            ->hint('What are the indicators of the outcome?')
+                                            ->itemLabel(fn(array $state): ?string => $state['indikator_outcome'] ?? 'New Outcome Indicator') // Nama dinamis
+                                            ->collapsible()
                                             ->label('Outcome Indicators')
                                             ->relationship()
                                             ->addActionLabel('Add outcome indicator')
@@ -192,12 +225,11 @@ class ProgramKerjaForm
                                                 //     ->rows(3)
                                                 //     ->nullable(),
                                             ]),
-                                    ])
-                                    ->itemNumbers()
-                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] . ' - Outcome number ' ?? 'Outome number - '),
+                                    ]),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Project Scheduled Dates')
+                        ->description('from Design Phase to Reporting and Evaluation Phase')
                         ->icon(Heroicon::CalendarDays)
                         ->completedIcon(Heroicon::CalendarDays)
                         ->schema([
@@ -281,13 +313,13 @@ class ProgramKerjaForm
                             foreach ($fases as $fase) {
                                 // 2. Buat Section untuk setiap fase agar tampilan terorganisir
                                 $schema[] = Section::make("Phase: {$fase->fase}")
-                                    ->description("Activity of {$fase->fase} phase")
+                                    // ->description("Activity of {$fase->fase} phase")
                                     ->collapsible()
                                     ->schema([
                                         // Gunakan Repeater hanya untuk Aktivitas-nya saja
                                         Repeater::make("aktivitas_fase_{$fase->id}")
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
-                                            // ->label("List of activity - {$fase->fase}")
+                                            ->label("List of activity - {$fase->fase} phase")
                                             ->addActionLabel("Add activity {$fase->fase} phase")
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
@@ -310,6 +342,7 @@ class ProgramKerjaForm
                         }),
 
                     Step::make('Actor')
+                        ->description('People who involves in this project')
                         ->icon(Heroicon::Star)
                         ->completedIcon(Heroicon::Star)
                         ->schema([
@@ -487,10 +520,10 @@ class ProgramKerjaForm
                                     ->itemNumbers(),
                             ])->columnSpanFull(),
                         ]),
-
                 ])
                     ->skippable()
-                    ->columnSpanFull(),
+                    ->columnSpanFull()
+                    ->persistStepInQueryString() // Jika user refresh, mereka tetap di step yang sama,
             ]);
     }
 }

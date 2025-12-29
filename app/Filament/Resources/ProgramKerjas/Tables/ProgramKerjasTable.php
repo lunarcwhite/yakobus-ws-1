@@ -107,28 +107,28 @@ class ProgramKerjasTable
                     ->label('Changed By'),
                 TextColumn::make('kelengkapan_data')
                     ->label('Draft Status')
-                    ->getStateUsing(
-                        fn($record) =>
-                        $record->isComplete() ? 'Complete' : 'Incomplete'
-                    )
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
-                        'Complete' => 'success',
-                        'Incomplete' => 'warning',
-                        default => 'gray',
+                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Complete' : 'Incomplete')
+                    ->color(fn(string $state): string => $state === 'Complete' ? 'success' : 'warning')
+                    ->icon(fn(string $state): string => $state === 'Complete' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->tooltip(function ($record): ?string {
+                        $missing = $record->getIncompleteFields();
+
+                        if (empty($missing)) {
+                            return "✓ All data is complete";
+                        }
+
+                        // Header dengan pembatas visual
+                        $header = "⚠ INCOMPLETE DATA (" . count($missing) . " items)";
+                        $divider = str_repeat("─", 30); // Garis horizontal sederhana
+
+                        // Format setiap item dengan bullet point unicode
+                        $list = collect($missing)
+                            ->map(fn($item) => "• " . trim($item))
+                            ->implode("\n");
+
+                        return "{$header}\n{$divider}\n{$list}";
                     })
-                    ->icon(fn(string $state): string => match ($state) {
-                        'Complete' => 'heroicon-m-check-badge',
-                        'Incomplete' => 'heroicon-m-exclamation-triangle',
-                        default => 'heroicon-m-question-mark-circle',
-                    })
-                    // Menampilkan daftar kekurangan saat kursor diarahkan ke badge
-                    ->tooltip(
-                        fn($record) =>
-                        $record->isComplete()
-                            ? 'Project data already complete'
-                            : "Incomplete:\n- " . implode("\n- ", $record->getIncompleteFields())
-                    ),
             ])
             ->recordActions([
                 ViewAction::make(),
