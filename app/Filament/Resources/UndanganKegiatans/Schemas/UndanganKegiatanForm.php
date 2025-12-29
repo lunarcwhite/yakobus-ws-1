@@ -17,15 +17,14 @@ class UndanganKegiatanForm
     {
         return $schema
             ->components([
-                Section::make('Kegiatan')->schema([
+                Section::make('Event')->schema([
 
                     TextInput::make('nama')
-                        ->label('Nama Kegiatan')
-                        ->placeholder('Contoh: Upacara Bendera')
+                        ->label('Event Name')
+                        ->placeholder('Example: Ceremony')
                         ->required(),
                     Select::make('kategori')
-                        ->searchable()
-                        ->preload()
+                        ->label('Category')
                         ->options(function (string $operation) {
                             return PenjadwalanKategori::query()
 
@@ -34,8 +33,8 @@ class UndanganKegiatanForm
                         ->required(),
                     Select::make('aktivitasOrganisasi')
                         ->relationship('organisasi', 'nama_organization')
-                        ->label('Unit yang Terlibat')
-                        ->placeholder('Pilih unit')
+                        ->label('Division Involved')
+                        ->placeholder('Choose Division')
                         ->searchable()
                         ->preload()
                         ->multiple()
@@ -46,26 +45,26 @@ class UndanganKegiatanForm
                     Group::make()->schema([
 
                         DatePicker::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
+                            ->label('Start Date')
                             ->required()
 
                             ->live(),
 
                         DatePicker::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
+                            ->label('Finish Date')
                             ->required()
 
                             ->afterOrEqual('tanggal_mulai')
                             ->live(),
 
                         TimePicker::make('jam_mulai')
-                            ->label('Jam Mulai')
+                            ->label('Start Time')
 
                             ->seconds(false)
                             ->live(),
 
                         TimePicker::make('jam_selesai')
-                            ->label('Jam Selesai')
+                            ->label('Finish Time')
 
                             ->seconds(false),
                     ])->columns(2),

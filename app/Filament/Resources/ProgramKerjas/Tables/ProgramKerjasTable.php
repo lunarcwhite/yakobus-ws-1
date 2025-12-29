@@ -39,7 +39,7 @@ class ProgramKerjasTable
             ->columns([
                 // 3. BADGE: Status Kepemilikan (Visual Separation)
                 TextColumn::make('status_kepemilikan')
-                    ->label('Status Kepemilikan')
+                    ->label('Ownership Status')
                     ->hidden(function () use ($user) {
                         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
                             return true;
@@ -50,48 +50,48 @@ class ProgramKerjasTable
                         // Safe check for PLH who might not have organization
 
                         if (! $user->id_organization) {
-                            return 'Terhubung';
+                            return 'Connected';
                         }
 
                         return $record->id_organization == $user->id_organization
-                            ? 'Milik Unit'
-                            : 'Program Undangan';
+                            ? 'Division Project'
+                            : 'Project Invitation';
                     })
                     ->color(fn(string $state): string => match ($state) {
-                        'Milik Unit' => 'success',
-                        'Program Undangan' => 'warning',
+                        'Division Project' => 'success',
+                        'Project Invitation' => 'warning',
                         default => 'gray',
                     })
                     ->icon(fn(string $state): string => match ($state) {
-                        'Milik Unit' => 'heroicon-m-home',
-                        'Program Undangan' => 'heroicon-m-user-group',
+                        'Division Project' => 'heroicon-m-home',
+                        'Project Invitation' => 'heroicon-m-user-group',
                         default => 'heroicon-m-eye',
                     }),
 
-                TextColumn::make('kode_program_kerja')->label('Kode')->searchable()->toggleable(),
-                TextColumn::make('nama_program_kerja')->label('Nama Program')->searchable()->wrap(), // Wrap long names
+                TextColumn::make('kode_program_kerja')->label('Code')->searchable()->toggleable(),
+                TextColumn::make('nama_program_kerja')->label('Project Name')->searchable()->wrap(), // Wrap long names
 
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
-                    ->label('Tahun')
+                    ->label('School Year')
                     ->searchable()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('organization.nama_organization')
-                    ->label('Unit Pemilik') // Renamed for clarity
+                    ->label('Belongs To') // Renamed for clarity
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('status_approval')
-                    ->label('Status')
+                    ->label('Approval Status')
                     ->badge() // Made this a badge too for consistency
                     ->sortable()
                     ->formatStateUsing(fn($state) => match ($state) {
                         0 => 'Pending',
                         1 => 'Approved',
-                        2 => 'Butuh Revisi',
-                        3 => 'Diajukan',
-                        4 => 'Diajukan ke PLH',
+                        2 => 'Need a Revision',
+                        3 => 'Submitted',
+                        4 => 'Submitted to Executive Director',
                         default => '-',
                     })
                     ->color(fn($state) => match ($state) {
@@ -104,30 +104,30 @@ class ProgramKerjasTable
                     }),
 
                 TextColumn::make('status_changed_by')
-                    ->label('Diubah Oleh'),
+                    ->label('Changed By'),
                 TextColumn::make('kelengkapan_data')
-                    ->label('Status Draft')
+                    ->label('Draft Status')
                     ->getStateUsing(
                         fn($record) =>
-                        $record->isComplete() ? 'Lengkap' : 'Belum Lengkap'
+                        $record->isComplete() ? 'Complete' : 'Incomplete'
                     )
                     ->badge()
                     ->color(fn(string $state): string => match ($state) {
-                        'Lengkap' => 'success',
-                        'Belum Lengkap' => 'warning',
+                        'Complete' => 'success',
+                        'Incomplete' => 'warning',
                         default => 'gray',
                     })
                     ->icon(fn(string $state): string => match ($state) {
-                        'Lengkap' => 'heroicon-m-check-badge',
-                        'Belum Lengkap' => 'heroicon-m-exclamation-triangle',
+                        'Complete' => 'heroicon-m-check-badge',
+                        'Incomplete' => 'heroicon-m-exclamation-triangle',
                         default => 'heroicon-m-question-mark-circle',
                     })
                     // Menampilkan daftar kekurangan saat kursor diarahkan ke badge
                     ->tooltip(
                         fn($record) =>
                         $record->isComplete()
-                            ? 'Program kerja sudah lengkap'
-                            : "Belum lengkap:\n- " . implode("\n- ", $record->getIncompleteFields())
+                            ? 'Project data already complete'
+                            : "Incomplete:\n- " . implode("\n- ", $record->getIncompleteFields())
                     ),
             ])
             ->recordActions([
@@ -141,7 +141,7 @@ class ProgramKerjasTable
                     ),
 
                 Action::make('ajukanProgram')
-                    ->label('Ajukan')
+                    ->label('Submit')
                     ->icon('heroicon-o-paper-airplane') // Changed icon to represent sending
                     ->color('info')
                     // Logic: Can only Ajukan if you OWN it
@@ -151,8 +151,8 @@ class ProgramKerjasTable
                             $level != 'plh' && $record->isComplete()
                     )
                     ->requiresConfirmation()
-                    ->modalHeading('Ajukan Program?')
-                    ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
+                    ->modalHeading('Submit Project?')
+                    ->modalSubheading('Submit project to get Approval?')
                     ->action(function ($record, array $data) {
                         $record->update([
                             'status_approval' => 3,
@@ -163,7 +163,7 @@ class ProgramKerjasTable
                         ]);
 
                         Notification::make()
-                            ->title('Program berhasil diajukan')
+                            ->title('Project Submited')
                             ->success()
                             ->send();
                     })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),

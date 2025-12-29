@@ -21,11 +21,11 @@ class UndanganKegiatanResource extends Resource
 {
     protected static ?string $model = PenjadwalanAktivitas::class;
 
-    protected static ?string $pluralModelLabel = 'Undangan Kegiatan';
+    protected static ?string $pluralModelLabel = 'Event Invitations';
 
-    protected static ?string $pluralLabel = 'Undangan Kegiatan';
+    protected static ?string $pluralLabel = 'Event Invitations';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
+    protected static string|UnitEnum|null $navigationGroup = 'Schedule';
 
     protected static ?int $navigationSort = 3;
 

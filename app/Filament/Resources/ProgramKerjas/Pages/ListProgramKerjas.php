@@ -13,7 +13,7 @@ class ListProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Program Kerja'),
+            CreateAction::make()->label('Add Project'),
         ];
     }
 }

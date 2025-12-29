@@ -61,7 +61,7 @@ class SasaranPesertaProgramKerja extends Model
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Sasaran peserta', // Ensures it shows in the correct UI section
+            'section' => 'Target Participant', // Ensures it shows in the correct UI section
         ]);
     }
 

@@ -35,22 +35,21 @@ class UndanganKegiatansTable
                             $query->where('unit_id', $userOrgId)
                                 ->where('status', 'pending');
                         });
-
                 }
             )
             ->columns([
                 TextColumn::make('nama')
-                    ->label('Nama Kegiatan')
+                    ->label('Event Name')
                     ->searchable(),
                 TextColumn::make('unit.nama_organization') // Assuming relationship exists
-                    ->label('Dibuat Oleh:'),
+                    ->label('Created By:'),
                 TextColumn::make('organisasi.nama_organization') // Assuming relationship exists
-                    ->label('Unit yang terlibat'),
+                    ->label('Division Involved'),
                 TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Mulai')
+                    ->label('Start Date')
                     ->date(),
                 TextColumn::make('tanggal_selesai')
-                    ->label('Tanggal Selesai')
+                    ->label('Finish Date')
                     ->date(),
             ])
             ->filters([
@@ -58,7 +57,7 @@ class UndanganKegiatansTable
             ])
 
             ->recordActions([
-                ViewAction::make()->modalHeading('Lihat Undangan Kegiatan')
+                ViewAction::make()->modalHeading('View Event Invitation')
                     ->modalActions([
                         Action::make('approve')
                             ->label('Approve')
@@ -89,7 +88,6 @@ class UndanganKegiatansTable
                                         ->title('Undangan kegiatan berhasil di approve')
                                         ->success()
                                         ->send();
-
                                 }
                             })->successRedirectUrl(UndanganKegiatanResource::getUrl('index')),
 
@@ -127,7 +125,7 @@ class UndanganKegiatansTable
                             ->visible(function (PenjadwalanAktivitas $record) {
                                 return $record->id_program_kerja != null;
                             })
-                            ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
+                            ->url(fn(PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
                     ]),
                 Action::make('approve')
                     ->label('Approve')

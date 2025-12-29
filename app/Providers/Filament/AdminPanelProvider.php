@@ -28,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
     public function topNavigation(): array
     {
         return [
-            NavigationItem::make('Penjadwalan')
+            NavigationItem::make('Schedule')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->url(route('go.penjadwalan'))
                 ->shouldOpenUrlInNewTab(),
@@ -76,24 +76,24 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('@livewire(\'topbar.current-date-time\')')
+                fn(): string => Blade::render('@livewire(\'topbar.current-date-time\')')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
 
             )
             ->navigationItems([
-                NavigationItem::make('Kalender Akademik')
-                    ->url(fn () => route('go.penjadwalan'))
+                NavigationItem::make('Academic Calendar')
+                    ->url(fn() => route('go.penjadwalan'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-calendar')
-                    ->group('Penjadwalan')
+                    ->group('Schedule')
                     ->sort(1),
             ])
             ->navigationGroups([
                 'Kelola Master Data',
-                'Rencana Kerja Tahunan',
+                'Annual Work Plan',
                 'Approval',
                 'Proposal',
                 'Pengelolaan Program Kerja',
@@ -101,7 +101,7 @@ class AdminPanelProvider extends PanelProvider
                 'Konfirmasi Pengajuan',
                 'Pelaporan',
                 'Satuan Item Anggaran',
-                'Penjadwalan',
+                'Schedule',
                 'Lainnya',
                 'Pelindung',
             ])
