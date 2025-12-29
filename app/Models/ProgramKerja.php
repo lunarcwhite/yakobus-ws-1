@@ -47,43 +47,43 @@ class ProgramKerja extends Model
 
         // 1. Field wajib utama
         if (is_null($this->nama_program_kerja)) {
-            $missing[] = 'Nama Program Kerja';
+            $missing[] = 'Project Name';
         }
 
         if (is_null($this->id_tahun_pelajaran)) {
-            $missing[] = 'Tahun Pelajaran';
+            $missing[] = 'School Year';
         }
 
         if (is_null($this->id_bidang)) {
-            $missing[] = 'Bidang';
+            $missing[] = 'Sector';
         }
 
         if (is_null($this->latar_belakang_kebutuhan_isu)) {
-            $missing[] = 'Latar Belakang Kebutuhan / Isu';
+            $missing[] = 'Background of the Issue';
         }
 
         if (is_null($this->latar_belakang_konteks)) {
-            $missing[] = 'Latar Belakang Konteks';
+            $missing[] = 'Context Background';
         }
 
         if (
             is_null($this->tanggal_mulai_rentang_program) ||
             is_null($this->tanggal_selesai_rentang_program)
         ) {
-            $missing[] = 'Rentang Tanggal Program';
+            $missing[] = 'Range of Project Start Date and End Date';
         }
 
         if (is_null($this->kriteria_sasaran_peserta)) {
-            $missing[] = 'Kriteria Sasaran Peserta';
+            $missing[] = 'Participant Target Criteria';
         }
 
         if (is_null($this->id_tujuan_strategis)) {
-            $missing[] = 'Tujuan Strategis';
+            $missing[] = 'Strategic Objectives';
         }
 
         // Outcome wajib ada
         if ($this->outcomes()->whereNotNull('outcome')->count() == 0) {
-            $missing[] = 'Outcome';
+            $missing[] = 'Outcomes';
         }
 
         foreach ($this->outcomes()->get() as $outcome) {
@@ -92,7 +92,7 @@ class ProgramKerja extends Model
                 ->whereNull('indikator_outcome')
                 ->exists()
             ) {
-                $missing[] = "Indikator Outcome pada '{$outcome->outcome}' belum terisi\n";
+                $missing[] = "Outcome indicator on '{$outcome->outcome}' has not been filled in\n";
             }
 
             if (
@@ -100,21 +100,21 @@ class ProgramKerja extends Model
                 ->whereNull('output_outcome')
                 ->exists()
             ) {
-                $missing[] = "Output kunci pada '{$outcome->outcome}' belum terisi\n";
+                $missing[] = "Key output on '{$outcome->outcome}' has not been filled in\n";
             }
         }
 
 
-        if ($this->sasaranPeserta()->count() == 0) {
-            $missing[] = 'Sasaran Peserta';
+        if ($this->sasaranPeserta()->whereNotNull('jumlah_peserta')->count() == 0) {
+            $missing[] = 'Target Participants';
         }
 
         if ($this->tanggalPelaksanaanKegiatan()->where('tanggal_mulai_kegiatan', '!=', null)->count() == 0) {
-            $missing[] = 'Tanggal Pelaksanaan Kegiatan';
+            $missing[] = 'Event Implementation Date';
         }
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
-            $missing[] = 'Belum ada RACI (Aktor) dengan peran PIC Project';
+            $missing[] = 'There are no RACI (Actors) with PIC Project roles yet';
         }
 
         foreach (FaseAktifitas::all() as $fase) {
@@ -124,7 +124,7 @@ class ProgramKerja extends Model
                 ->exists();
 
             if (! $exists) {
-                $missing[] = "Aktivitas di Fase {$fase->fase}";
+                $missing[] = "Activity in phase {$fase->fase} has not been filled in\n";
             }
         }
 
@@ -250,7 +250,7 @@ class ProgramKerja extends Model
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Informasi program kerja',
+            'section' => 'Project Information',
         ]);
     }
 

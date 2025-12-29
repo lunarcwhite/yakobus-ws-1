@@ -23,7 +23,7 @@ class ApprovalProgramKerjaPLHResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval';
 
-    protected static ?string $pluralModelLabel = 'Approval Program Kerja Unit';
+    protected static ?string $pluralModelLabel = 'Approval Division Projects';
 
     protected static ?int $navigationSort = 1;
 

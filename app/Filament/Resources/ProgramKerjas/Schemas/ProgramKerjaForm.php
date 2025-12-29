@@ -35,24 +35,29 @@ class ProgramKerjaForm
         return $schema
 
             ->components([
-                // 1. Letakkan Timer di paling atas (atau bawah) di luar Wizard
-                Placeholder::make('timer')
-                    ->view('filament.components.auto-submit-timer')
-                    ->columnSpanFull(),
+                //logic simpan ke localStorage
+                // Placeholder::make('form_persistence')
+                //     ->view('filament.components.form-persistence')
+                //     ->columnSpanFull()
+                //     ->hiddenLabel(),
+                //Timer auto save
+                // Placeholder::make('timer')
+                //     ->view('filament.components.auto-submit-timer')
+                //     ->columnSpanFull(),
                 Wizard::make([
-                    Step::make('Program Kerja')
+                    Step::make('Project')
                         ->icon(Heroicon::Briefcase)
                         ->completedIcon(Heroicon::Briefcase)
                         ->schema([
-                            Section::make('Program Kerja')->schema([
+                            Section::make('Project')->schema([
                                 Group::make()->schema([
                                     Select::make('id_tahun_pelajaran')
-                                        ->label('Tahun Pelajaran')
+                                        ->label('School Year')
                                         ->relationship('tahunPelajaran', 'tahun_pelajaran'),
                                     Select::make('programOrganization')
                                         ->relationship('programOrganization', 'nama_organization')
-                                        ->label('Unit yang Terlibat')
-                                        ->placeholder('Pilih unit')
+                                        ->label('Division involved')
+                                        ->placeholder('Choose Division')
                                         ->searchable()
                                         ->preload()
                                         ->multiple()
@@ -62,7 +67,7 @@ class ProgramKerjaForm
                                             return $user?->id_organization ? [$user->id_organization] : [];
                                         }),
                                     Select::make('id_bidang')
-                                        ->label('Bidang')
+                                        ->label('Sector')
                                         ->relationship(
                                             name: 'bidang',
                                             titleAttribute: 'nama_bidang',
@@ -93,7 +98,7 @@ class ProgramKerjaForm
                                         //     ,
 
                                         TextInput::make('nama_program_kerja')
-                                            ->label('Nama Program Kerja'),
+                                            ->label('Project Name'),
 
                                     ]),
 
@@ -101,17 +106,17 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Textarea::make('latar_belakang_kebutuhan_isu')
                                         ->rows(5)
-                                        ->label('Latar Belakang Kebutuhan Isu'),
+                                        ->label('Background of the Issue'),
 
                                     Textarea::make('latar_belakang_konteks')
-                                        ->label('Latar Belakang Konteks')
+                                        ->label('Context Background')
                                         ->rows(5),
 
                                 ])->columns(2),
                                 TextInput::make('kriteria_sasaran_peserta')
-                                    ->label('Kriteria Sasaran Peserta'),
+                                    ->label('Participant Target Criteria'),
                                 Select::make('id_tujuan_strategis')
-                                    ->label('Tujuan strategis program kerja')
+                                    ->label('Project Strategic Objectives')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
 
                                 // Select::make('status_approval')
@@ -125,18 +130,18 @@ class ProgramKerjaForm
                                 //     
                                 //     ->default(0),
                                 Checkbox::make(name: 'proker_pembinaan')
-                                    ->label('Program kerja termasuk program pembinaan dan pengembangan HR?')
+                                    ->label('Project including in HR Development and Coaching Project?')
                             ])->columnSpanFull(),
                         ]),
-                    Step::make('Outcome')
+                    Step::make('Outcomes')
                         ->icon(Heroicon::ArrowDownCircle)
                         ->completedIcon(Heroicon::ArrowDownCircle)
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('outcomes')
-                                    ->label('Outcome')
+                                    ->label('Outcomes')
                                     ->relationship()
-                                    ->createItemButtonLabel('Tambah Outcome')
+                                    ->createItemButtonLabel('Add Outcome')
                                     ->schema([
                                         TextInput::make('outcome')
 
@@ -148,11 +153,11 @@ class ProgramKerjaForm
                                         //     ->placeholder('opsional')
                                         //     ->nullable(),
                                         Repeater::make('indikatorOutcome')
-                                            ->label('Indikator outcome')
+                                            ->label('Outcome Indicators')
                                             ->relationship()
-                                            ->addActionLabel('Tambah indikator outcome')
+                                            ->addActionLabel('Add outcome indicator')
                                             ->table([
-                                                TableColumn::make('Indikator outcome'),
+                                                TableColumn::make('Outcome indicator'),
                                             ])
                                             ->schema([
                                                 TextInput::make('indikator_outcome')
@@ -162,13 +167,13 @@ class ProgramKerjaForm
 
                                         // nested repeater in grid form
                                         Repeater::make('outputOutcome')
-                                            ->label('Output Kunci')
+                                            ->label('Key Output')
                                             ->relationship()
-                                            ->createItemButtonLabel('Tambah Output Kunci')
+                                            ->createItemButtonLabel('Add  Key Output')
                                             ->columns(3)
                                             ->table([
-                                                TableColumn::make('Target Output Kunci'),
-                                                TableColumn::make('Satuan Output Kunci'),
+                                                TableColumn::make('Key output target'),
+                                                TableColumn::make('Key output denomination'),
                                                 // TableColumn::make('Keterangan'),
                                             ])
                                             ->schema([
@@ -189,107 +194,107 @@ class ProgramKerjaForm
                                             ]),
                                     ])
                                     ->itemNumbers()
-                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] . ' - Outcome ke ' ?? 'Outome ke - '),
+                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] . ' - Outcome number ' ?? 'Outome number - '),
                             ])->columnSpanFull(),
                         ]),
-                    Step::make('Tanggal Pelaksanaan Kegiatan')
+                    Step::make('Project Scheduled Dates')
                         ->icon(Heroicon::CalendarDays)
                         ->completedIcon(Heroicon::CalendarDays)
                         ->schema([
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
-                                    ->label('Tanggal Mulai Rentang Program'),
+                                    ->label('Project Start Date'),
                                 DatePicker::make('tanggal_selesai_rentang_program')
-                                    ->label('Tanggal Selesai Rentang Program'),
+                                    ->label('Project Finish Date'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
-                                ->createItemButtonLabel('Tambah Tanggal Pelaksanaan Kegiatan')
-                                ->label('Tanggal Pelaksanaan Kegiatan')
+                                ->createItemButtonLabel('Add event implementation date')
+                                ->label('Event implementation date')
                                 ->relationship('tanggalPelaksanaanKegiatan')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
-                                        ->placeholder('opsional')
-                                        ->label('Nama Kegiatan')
+                                        ->placeholder('Optional')
+                                        ->label('Event name')
                                         ->live(),
                                     Group::make()->schema([
 
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
                                             ->seconds(false)
-                                            ->label('Tanggal Mulai'),
+                                            ->label('Event Start Date'),
                                         DateTimePicker::make('tanggal_selesai_kegiatan')
-                                            ->label('Tanggal Selesai')
+                                            ->label('Event Finish Date')
                                             ->seconds(false),
                                     ])->columns(2),
                                 ])
                                 ->itemNumbers()
-                                ->itemLabel(fn(array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Tanggal mulai pelaksanaan kegiatan ke ' ?? 'Tanggal mulai pelaksanaan kegiatan ke - '),
+                                ->itemLabel(fn(array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Event implementation number ' ?? 'Event implementation number - '),
                         ]),
-                    Step::make('Sasaran Peserta')
+                    Step::make('Target Participants')
                         ->icon(Heroicon::UserGroup)
                         ->completedIcon(Heroicon::UserGroup)
                         ->schema([
                             Repeater::make('sasaran_Peserta')
-                                ->createItemButtonLabel('Tambah Sasaran Peserta')
-                                ->label('Sasaran Peserta')
+                                ->createItemButtonLabel('Add Target Participants')
+                                ->label('Target Participant')
                                 ->relationship('sasaranPeserta')
                                 ->columns(3)
                                 ->schema([
                                     TextInput::make('jumlah_peserta')
-                                        ->label('Jumlah')
+                                        ->label('Participants quantity')
                                         ->numeric()
 
                                         ->live(),
                                     Select::make('id_satuan_peserta')
                                         ->relationship('satuanPeserta', 'satuan_peserta')
-                                        ->createOptionModalHeading('Tambah Satuan Peserta')
+                                        ->createOptionModalHeading('Add Participant')
                                         ->createOptionForm([
-                                            TextInput::make('satuan_peserta')->label('Satuan Peserta'),
+                                            TextInput::make('satuan_peserta')->label('Participant'),
                                         ])
 
                                         ->preload()
                                         ->searchable()
-                                        ->label('Satuan Peserta'),
+                                        ->label('Participant'),
                                     Select::make('id_jenjang')
                                         ->relationship('jenjang', 'jenjang')
-                                        ->createOptionModalHeading('Tambah Jenjang')
+                                        ->createOptionModalHeading('Add Participant Level')
                                         ->createOptionForm([
                                             TextInput::make('jenjang'),
                                         ])
 
                                         ->preload()
                                         ->searchable()
-                                        ->label('Jenjang Peserta'),
+                                        ->label('Participant Level'),
                                 ])
                                 ->itemNumbers()
-                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Jumlah peserta ke - ' ?? 'Satuan peserta ke - '),
+                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Participants number - ' ?? 'Participants number - '),
                         ]),
-                    Step::make('Fase Program Kerja')
+                    Step::make('Project Phase')
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)
                         ->schema(function () {
                             // 1. Ambil semua fase dengan urutan yang diinginkan
-                            $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi')")
+                            $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Design', 'Planing', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation')")
                                 ->get();
 
                             $schema = [];
 
                             foreach ($fases as $fase) {
                                 // 2. Buat Section untuk setiap fase agar tampilan terorganisir
-                                $schema[] = Section::make("Fase: {$fase->fase}")
-                                    ->description("Input aktivitas untuk tahap {$fase->fase}")
+                                $schema[] = Section::make("Phase: {$fase->fase}")
+                                    ->description("Activity of {$fase->fase} phase")
                                     ->collapsible()
                                     ->schema([
                                         // Gunakan Repeater hanya untuk Aktivitas-nya saja
                                         Repeater::make("aktivitas_fase_{$fase->id}")
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
-                                            ->label("Daftar Aktivitas - {$fase->fase}")
-                                            ->addActionLabel("Tambah Aktivitas {$fase->fase}")
+                                            // ->label("List of activity - {$fase->fase}")
+                                            ->addActionLabel("Add activity {$fase->fase} phase")
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
-                                                    ->label('Aktivitas')
+                                                    ->label('Activity')
                                                     ->rows(2),
                                                 Textarea::make('output_kunci')
-                                                    ->label('Output Aktivitas')
+                                                    ->label('Output Activity')
                                                     ->rows(2),
                                                 // Hidden field untuk menyimpan ID Fase agar tahu aktivitas ini milik fase mana
                                                 Hidden::make('id_fase_aktifitas')
@@ -304,14 +309,14 @@ class ProgramKerjaForm
                             return $schema;
                         }),
 
-                    Step::make('Aktor')
+                    Step::make('Actor')
                         ->icon(Heroicon::Star)
                         ->completedIcon(Heroicon::Star)
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('aktor')
 
-                                    ->label('Aktor')
+                                    ->label('Actor')
                                     ->relationship()
                                     ->afterStateHydrated(function (Repeater $component) {
                                         $state = $component->getState() ?? [];
@@ -337,7 +342,7 @@ class ProgramKerjaForm
                                                     Notification::make()
                                                         ->danger()
                                                         ->title('Error')
-                                                        ->body('Tidak dapat menghapus aktor wajib!')
+                                                        ->body('Cannot delete this actor!')
                                                         ->send();
                                                 } else {
                                                     unset($items[$arguments['item']]);
@@ -359,7 +364,7 @@ class ProgramKerjaForm
                                             $orgName = Organization::where('nama_organization', 'SUPER_ADMIN')->value('nama_organization');
                                         }
 
-                                        $peran2Id = Peran::where('peran', 'PIC Program')
+                                        $peran2Id = Peran::where('peran', 'Project PIC')
                                             ->value('id');
 
                                         $peranId = Peran::where('peran', 'Memastikan seluruh kegiatan berjalan sesuai desain, mengawasi pelaksanaan, serta menyetujui laporan akhir')
@@ -402,7 +407,7 @@ class ProgramKerjaForm
                                             ],
                                         ];
                                     })
-                                    ->createItemButtonLabel('Tambah Aktor')
+                                    ->createItemButtonLabel('Add RACI')
                                     ->schema([
                                         Group::make()->schema([
 
@@ -411,7 +416,7 @@ class ProgramKerjaForm
                                             Select::make('id_employee')
 
                                                 ->relationship('employee', 'nama')
-                                                ->label('Pegawai')
+                                                ->label('Employee')
                                                 ->searchable()
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
@@ -433,19 +438,19 @@ class ProgramKerjaForm
                                                 ->preload(),
 
                                             TextInput::make('unit_bagian_terkait')
-                                                ->label('Unit Bagian Terkait')
+                                                ->label('Division involved')
 
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->suffixAction(
                                                     Action::make('pickOrganization')
                                                         ->icon('heroicon-o-building-office-2')
-                                                        ->modalHeading('Pilih Unit / Bagian')
-                                                        ->modalSubmitActionLabel('Pilih')
+                                                        ->modalHeading('Choose Division')
+                                                        ->modalSubmitActionLabel('Choose')
                                                         ->modalWidth('lg')
                                                         ->form([
                                                             Select::make('organization_id')
-                                                                ->label('Pilih Organisasi')
+                                                                ->label('Choose Division')
                                                                 ->options(
                                                                     Organization::where('nama_organization', '!=', 'SUPER_ADMIN')
                                                                         ->pluck('nama_organization', 'id')
@@ -463,18 +468,18 @@ class ProgramKerjaForm
                                         ])->columns(3),
                                         Select::make('id_peran')
                                             ->relationship('peran', 'peran')
-                                            ->label('Peran')
+                                            ->label('Responsibility')
                                             ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                             ->dehydrated(true)
-                                            ->createOptionModalHeading('Tambah Peran')
+                                            ->createOptionModalHeading('Add Responsibility')
                                             ->createOptionForm([
-                                                TextInput::make('peran')->label('Peran'),
+                                                TextInput::make('peran')->label('Responsibility'),
                                             ])
                                             ->searchable()
                                             ->preload(),
                                         TextInput::make('keterangan')
-                                            ->label('Keterangan')
-                                            ->placeholder('opsional')
+                                            ->label('Note')
+                                            ->placeholder('Optional')
                                             ->disabled(fn($get) => $get('is_locked') == true)
                                             ->dehydrated(true)
                                             ->nullable(),

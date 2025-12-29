@@ -19,21 +19,20 @@ class PenjadwalanAktivitasForm
     {
         return $schema
             ->components([
-                Section::make('Kegiatan')->schema([
+                Section::make('Event')->schema([
 
                     TextInput::make('nama')
-                        ->label('Nama Kegiatan')
-                        ->placeholder('Contoh: Upacara Bendera')
+                        ->label('Event Name')
+                        ->placeholder('Example: Ceremony')
                         ->required(),
                     Select::make('kategori')
-                        ->searchable()
-                        ->preload()
+                        ->label('Category')
                         ->options(function (string $operation) {
                             return PenjadwalanKategori::query()
 
                                 ->when(
                                     $operation == 'create',
-                                    fn ($query) => $query->where('id', '!=', 'cat-2')
+                                    fn($query) => $query->where('id', '!=', 'cat-2')
                                 )
 
                                 ->pluck('name', 'id');
@@ -41,9 +40,8 @@ class PenjadwalanAktivitasForm
                         ->required(),
                     Select::make('aktivitasOrganisasi')
                         ->relationship('organisasi', 'nama_organization')
-                        ->label('Unit yang Terlibat')
-                        ->placeholder('Pilih unit')
-                        ->searchable()
+                        ->label('Division Involved')
+                        ->placeholder('Choose Division')
                         ->preload()
                         ->multiple()
                         ->default(function () {
@@ -53,35 +51,35 @@ class PenjadwalanAktivitasForm
                         })
                         ->required(),
                 ])->columnSpanFull(),
-                Section::make('Waktu')->schema([
+                Section::make('Time')->schema([
                     Group::make()->schema([
 
                         DatePicker::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
+                            ->label('Start Date')
                             ->required()
 
                             ->live(),
 
                         DatePicker::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
+                            ->label('Finish Date')
                             ->required()
 
                             ->afterOrEqual('tanggal_mulai')
                             ->live(),
 
                         TimePicker::make('jam_mulai')
-                            ->label('Jam Mulai')
+                            ->label('Start Time')
 
                             ->seconds(false)
                             ->live(),
 
                         TimePicker::make('jam_selesai')
-                            ->label('Jam Selesai')
+                            ->label('Finish Time')
 
                             ->seconds(false)
 
                             ->rules([
-                                fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                                     $tanggalMulai = $get('tanggal_mulai');
                                     $tanggalSelesai = $get('tanggal_selesai');
                                     $jamMulai = $get('jam_mulai');

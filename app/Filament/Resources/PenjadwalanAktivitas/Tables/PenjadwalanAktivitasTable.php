@@ -47,38 +47,38 @@ class PenjadwalanAktivitasTable
             ->columns([
 
                 TextColumn::make('status_kepemilikan')
-                    ->label('Status Kepemilikan')
+                    ->label('Ownership Status')
                     ->badge()
                     ->hidden(Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                     ->getStateUsing(function (PenjadwalanAktivitas $record) {
 
                         if (! Auth::user()->id_organization) {
-                            return 'Terhubung';
+                            return 'Connected';
                         }
 
                         return $record->created_by == Auth::user()->id_organization
-                            ? 'Milik Unit'
-                            : 'Undangan';
+                            ? 'Division Project'
+                            : 'Invitation';
                     })
-                    ->color(fn (string $state): string => match ($state) {
-                        'Milik Unit' => 'success',
-                        'Undangan' => 'warning',
+                    ->color(fn(string $state): string => match ($state) {
+                        'Division Project' => 'success',
+                        'Invitation' => 'warning',
                         default => 'gray'
                     })
-                    ->icon(fn (string $state): string => match ($state) {
-                        'Milik Unit' => 'heroicon-m-home',
-                        'Undangan' => 'heroicon-m-envelope',
+                    ->icon(fn(string $state): string => match ($state) {
+                        'Division Project' => 'heroicon-m-home',
+                        'Invitation' => 'heroicon-m-envelope',
                         default => 'heroicon-m-eye'
                     }),
 
                 TextColumn::make('nama')
-                    ->label('Nama Kegiatan')
+                    ->label('Event Name')
                     ->searchable(),
                 TextColumn::make('organisasi.nama_organization')
-                    ->label('Unit')
+                    ->label('Division')
                     ->searchable(),
                 TextColumn::make('tanggal')
-                    ->label('Tanggal')
+                    ->label('Date')
                     ->html()
                     ->getStateUsing(function ($record) {
 
@@ -94,7 +94,6 @@ class PenjadwalanAktivitasTable
                             $end = $endDate
                                 ? Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y')
                                 : null;
-
                         } catch (\Exception $e) {
                             return '-';
                         }
@@ -125,11 +124,11 @@ class PenjadwalanAktivitasTable
                 ViewAction::make(),
                 Action::make('programKerjaSee')
                     ->icon('heroicon-m-link')
-                    ->label('Lihat Program Kerja')
+                    ->label('View Project')
                     ->visible(function (PenjadwalanAktivitas $record) {
                         return $record->id_program_kerja != null;
                     })
-                    ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
+                    ->url(fn(PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

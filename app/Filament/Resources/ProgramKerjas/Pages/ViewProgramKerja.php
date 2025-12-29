@@ -31,12 +31,12 @@ class ViewProgramKerja extends ViewRecord
 
         return [
             Action::make('ajukanProgram')
-                ->label('Ajukan Program')
+                ->label('Submit Project')
                 ->color('info')
                 ->visible(fn($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh' && $record->isComplete())  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
-                ->modalHeading('Ajukan Program?') // judul modal
-                ->modalSubheading('Yakin ingin mengajukan program ini untuk mendapatkan persetujuan?')
+                ->modalHeading('Submit Project?') // judul modal
+                ->modalSubheading('Submit project to get Approval?')
                 ->action(function ($record) {
                     $record->update([
                         'status_approval' => 3,
@@ -47,16 +47,16 @@ class ViewProgramKerja extends ViewRecord
                     ]); // ubah ke 3
 
                     Notification::make()
-                        ->title('Program berhasil diajukan')
+                        ->title('Project Submited')
                         ->success()
                         ->send();
                 }),
             Action::make('approveProgramKU')
-                ->label('Approve Program KU')
+                ->label('Approve Project')
                 ->color('info')
                 ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
-                ->modalHeading('Approve Program?') // judul modal
+                ->modalHeading('Approve Project?') // judul modal
                 ->modalSubheading('Yakin ingin approve program ini?')
                 ->action(function ($record) {
                     try {
@@ -73,19 +73,19 @@ class ViewProgramKerja extends ViewRecord
                     }
 
                     Notification::make()
-                        ->title('Program berhasil diapprove')
+                        ->title('Project Approved')
                         ->success()
                         ->send();
                 })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
 
             Action::make('ajukanProgramKU')
-                ->label('Ajukan Program KU')
+                ->label('Submit Project')
                 ->icon('heroicon-s-check-circle')
                 ->color('warning')
                 ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Approved') && $record->status_approval == 1 && $record->status_changed_by == 'Kepala Unit')  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
-                ->modalHeading('Ajukan Kembali Program?') // judul modal
-                ->modalSubheading('Yakin ingin mengajukan kembali program ini?')
+                ->modalHeading('Submit Project To Executive Director?') // judul modal
+                // ->modalSubheading('Yakin ingin mengajukan kembali program ini?')
                 ->action(function ($record) {
                     try {
                         $record->update([
@@ -101,7 +101,7 @@ class ViewProgramKerja extends ViewRecord
                     }
 
                     Notification::make()
-                        ->title('Program berhasil diapprove')
+                        ->title('Project Submited To Executive Director')
                         ->success()
                         ->send();
                 }),
@@ -134,35 +134,37 @@ class ViewProgramKerja extends ViewRecord
             Action::make('rejectProgramKU')
                 ->label(
                     fn($record) => ($record->status_phase == 'Diajukan' && $record->status_approval == 2)
-                        ? 'Tambah Revisi'
-                        : 'Reject Program KU'
+                        ? 'Add a Revision'
+                        : 'Reject Project'
                 )
                 ->color('danger')
                 ->visible(fn($record) => $level == 'kepala_unit' && $record->status_phase == 'Diajukan')
                 ->requiresConfirmation() // tampilkan modal konfirmasi
-                ->modalHeading('Reject Program?') // judul modal
+                ->modalHeading('Reject Project?') // judul modal
                 ->modalButton('Reject')
                 ->schema([
                     Repeater::make('revisi')
                         ->hiddenLabel()
                         ->reorderable(false)
-                        ->createItemButtonLabel('Tambah Catatan')
+                        ->createItemButtonLabel('Add Notes')
                         ->schema([
                             Select::make('bagian_yang_perlu_direvisi')
+                                ->label('Section that needs to be revised')
                                 ->options([
-                                    'Informasi program kerja' => 'Informasi program kerja',
-                                    'Outcome' => 'Outcome',
-                                    'Tanggal pelaksanaan' => 'Tanggal pelaksanaan',
-                                    'Sasaran peserta' => 'Sasaran peserta',
-                                    'Fase program kerja' => 'Fase program kerja',
+                                    'Project Information' => 'Project Information',
+                                    'Outcomes' => 'Outcomes',
+                                    'Implementation Date' => 'Implementation Date',
+                                    'Target Participant' => 'Target Participant',
+                                    'Project Phase' => 'Project Phase',
                                     'Raci' => 'Raci',
                                 ])
                                 ->live()
                                 ->native(false),
-                            TextArea::make('keterangan_revisi'),
+                            TextArea::make('keterangan_revisi')
+                                ->label('Revision Notes'),
                         ])
                         ->itemNumbers()
-                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Catatan ke ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Notes to be checked ' ?? 'bagian_yang_perlu_direvisi ke - '),
                 ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {
@@ -181,7 +183,7 @@ class ViewProgramKerja extends ViewRecord
                         }
                     }
 
-                    Notification::make()->title('Program berhasil di Reject dan masuk ke tahap Revisi')->success()->send();
+                    Notification::make()->title('Project Rejected and Enter Revision State')->success()->send();
                 }),
 
             // Action::make('rejectProgramPLH')

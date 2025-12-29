@@ -28,7 +28,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     public function getHeading(): string|Htmlable
     {
-        return 'Tambah Kegiatan';
+        return 'Add Event';
     }
 
     public function openConflictConfirmationAction(): Action
@@ -36,7 +36,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -144,8 +144,8 @@ class CreatePenjadwalanAktivitas extends CreateRecord
             $items = $conflictingActivities->map(function ($item) use ($dateStyle, $formatDate) {
                 $tglMulai = Carbon::parse($item->tanggal_mulai)->format('Y-m-d');
                 $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
-                $start = $tglMulai.' '.$item->jam_mulai;
-                $end = $tglSelesai.' '.$item->jam_selesai;
+                $start = $tglMulai . ' ' . $item->jam_mulai;
+                $end = $tglSelesai . ' ' . $item->jam_selesai;
 
                 $dateString = $formatDate($start, $end);
 
@@ -189,7 +189,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header.$conflictHTML,
+                'message' => $header . $conflictHTML,
             ]);
 
             $this->halt();
