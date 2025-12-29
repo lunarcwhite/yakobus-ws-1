@@ -92,7 +92,7 @@ class ProgramKerja extends Model
                 ->whereNull('indikator_outcome')
                 ->exists()
             ) {
-                $missing[] = "Outcome indicator on '{$outcome->outcome}' has not been filled in\n";
+                $missing[] = "Outcome indicator on '{$outcome->outcome}' has not been filled in";
             }
 
             if (
@@ -100,7 +100,7 @@ class ProgramKerja extends Model
                 ->whereNull('output_outcome')
                 ->exists()
             ) {
-                $missing[] = "Key output on '{$outcome->outcome}' has not been filled in\n";
+                $missing[] = "Key output on '{$outcome->outcome}' has not been filled in";
             }
         }
 
@@ -114,7 +114,7 @@ class ProgramKerja extends Model
         }
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
-            $missing[] = 'There are no RACI (Actors) with PIC Project roles yet';
+            $missing[] = 'There are no RACI (Actor) with PIC Project roles yet';
         }
 
         foreach (FaseAktifitas::all() as $fase) {
@@ -124,7 +124,7 @@ class ProgramKerja extends Model
                 ->exists();
 
             if (! $exists) {
-                $missing[] = "Activity in phase {$fase->fase} has not been filled in\n";
+                $missing[] = "Activity in phase {$fase->fase} has not been filled in";
             }
         }
 

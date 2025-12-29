@@ -18,6 +18,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -25,7 +26,7 @@ class CreateProgramKerja extends CreateRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
-    protected static ?string $title = 'Buat Desain Program Kerja';
+    protected static ?string $title = 'Create Project Desain';
 
     public $ignoreConflicts = false;
 
@@ -281,11 +282,33 @@ class CreateProgramKerja extends CreateRecord
 
         $faseProgramId = $this->form->getRawState();
         $userId = auth()->id();
+
+        // Dispatch event untuk clear draft
+        $this->dispatch('clear-draft');
+
+        // Backup: Clear via JavaScript langsung
         $this->js(<<<JS
-            localStorage.removeItem('program_kerja_draft_{$userId}');
-            localStorage.removeItem('program_kerja_draft_expiry_{$userId}');
-            console.log('Draft cleared on index page');
+            try {
+                const storageKey = 'program_kerja_draft_{$userId}';
+                const expiryKey = 'program_kerja_draft_expiry_{$userId}';
+                
+                // Hapus draft
+                localStorage.removeItem(storageKey);
+                localStorage.removeItem(expiryKey);
+                
+                console.log('✅ Draft cleared after successful submit');
+                
+                // Dispatch custom event
+                window.dispatchEvent(new CustomEvent('clear-draft'));
+            } catch (e) {
+                console.error('❌ Error clearing draft:', e);
+            }
         JS);
+
+        Log::info('Draft cleared after submit', [
+            'user_id' => $userId,
+            'program_kerja_id' => $this->record->id ?? null
+        ]);
 
         $record = $this->record; // Ini adalah model utama (misal: ProgramKerja)
         foreach ($faseProgramId as $key => $items) {
@@ -428,5 +451,63 @@ class CreateProgramKerja extends CreateRecord
                 ]);
             }
         }
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('clear_draft')
+                ->label('Hapus Draft')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Hapus Draft?')
+                ->modalDescription('Apakah Anda yakin ingin menghapus draft ini? Semua data yang belum disimpan akan hilang dan tidak dapat dikembalikan.')
+                ->modalSubmitActionLabel('Ya, Hapus Draft')
+                ->modalCancelActionLabel('Batal')
+                ->modalIcon('heroicon-o-exclamation-triangle')
+                ->action(function () {
+                    $userId = auth()->id();
+
+                    // Dispatch event untuk clear draft
+                    $this->dispatch('clear-draft');
+
+                    // Clear via JavaScript
+                    $this->js(<<<JS
+                        try {
+                            const storageKey = 'program_kerja_draft_{$userId}';
+                            const expiryKey = 'program_kerja_draft_expiry_{$userId}';
+
+                            localStorage.removeItem(storageKey);
+                            localStorage.removeItem(expiryKey);
+
+                            console.log('✅ Draft cleared manually');
+
+                            // Dispatch event
+                            window.dispatchEvent(new CustomEvent('clear-draft'));
+                        } catch (e) {
+                            console.error('❌ Error clearing draft:', e);
+                        }
+                    JS);
+
+                    Notification::make()
+                        ->success()
+                        ->title('Draft Berhasil Dihapus')
+                        ->body('Form telah dikosongkan dan draft dihapus.')
+                        ->duration(5000)
+                        ->send();
+
+                    // Redirect untuk refresh halaman
+                    return redirect()->to($this->getResource()::getUrl('create'));
+                })
+                // Visible hanya jika ada draft (akan dicek via JS di frontend)
+                ->extraAttributes([
+                    'x-data' => '{ hasDraft: false }',
+                    'x-init' => "hasDraft = localStorage.getItem('program_kerja_draft_" . auth()->id() . "') !== null",
+                    'x-show' => 'hasDraft',
+                    'x-on:draft-saved.window' => "hasDraft = true",
+                    'x-on:draft-cleared.window' => "hasDraft = false",
+                ]),
+        ];
     }
 }
