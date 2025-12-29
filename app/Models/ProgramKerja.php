@@ -114,7 +114,7 @@ class ProgramKerja extends Model
         }
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
-            $missing[] = 'There are no RACI (Actor) with PIC Project roles yet';
+            $missing[] = 'There are no RACI (Actor) with PIC Project responsibility yet';
         }
 
         foreach (FaseAktifitas::all() as $fase) {

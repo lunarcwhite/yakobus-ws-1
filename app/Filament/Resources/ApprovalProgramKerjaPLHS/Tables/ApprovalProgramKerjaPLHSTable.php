@@ -62,7 +62,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->alignCenter(),
 
                 TextColumn::make('belum_diapprove_count')
-                    ->label('Not Yet Approved')
+                    ->label('Need Approval')
                     ->badge()
                     ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                     ->alignCenter(),
@@ -240,7 +240,7 @@ class ApprovalProgramKerjaPLHSTable
                     }),
 
                 Action::make('rejectUnit')
-                    ->label('Reject Unit')
+                    ->label('Reject Division Project')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->button()
