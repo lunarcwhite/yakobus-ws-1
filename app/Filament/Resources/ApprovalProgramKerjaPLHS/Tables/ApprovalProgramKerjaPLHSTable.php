@@ -14,10 +14,16 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class ApprovalProgramKerjaPLHSTable
 {
@@ -64,11 +70,11 @@ class ApprovalProgramKerjaPLHSTable
                 TextColumn::make('belum_diapprove_count')
                     ->label('Need Approval')
                     ->badge()
-                    ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                    ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                     ->alignCenter(),
 
                 TextColumn::make('validasi_isu')
-                    ->label('Bisuness Rule')
+                    ->label('Business Rule')
                     ->html()
                     ->wrap()
                     ->width('40%')
@@ -122,8 +128,9 @@ class ApprovalProgramKerjaPLHSTable
                             foreach ($mySchedules as $mySch) {
                                 $clashingSchedules = TanggalPelaksanaanKegiatan::query()
                                     ->where('id', '!=', $mySch->id)
-                                    ->whereHas('programKerja', function ($q) {
-                                        $q->where('status_approval', 4)
+                                    ->whereHas('programKerja', function ($q) use ($orgId) {
+                                        $q->where('id_organization', $orgId)
+                                            ->where('status_approval', 4)
                                             ->where('status_changed_by', 'Kepala Unit')
                                             ->where('status_phase', 'Approved');
                                     })
@@ -142,10 +149,12 @@ class ApprovalProgramKerjaPLHSTable
                                     }
                                     $processedPairs[] = $pairKey;
 
-                                    $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
-                                    $sourceLabel = ($other->programKerja->id_organization == $orgId) ? '(Internal)' : "({$otherOrgName})";
+                                    $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b>";
 
-                                    $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b> <span style='font-size: 0.7rem; color: #6b7280;'>$sourceLabel</span>";
+                                    // $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
+                                    // $sourceLabel = ($other->programKerja->id_organization == $orgId) ? '(Internal)' : "({$otherOrgName})";
+
+                                    // $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b> <span style='font-size: 0.7rem; color: #6b7280;'>$sourceLabel</span>";
                                 }
                             }
                         }
@@ -205,7 +214,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->icon('heroicon-m-arrow-right-circle')
                     ->button()
                     ->outlined()
-                    ->url(fn(Organization $record) => route(
+                    ->url(fn (Organization $record) => route(
                         'filament.admin.resources.approval-program-kerjas.index',
                         ['filters' => ['id_organization' => ['value' => $record->id]]]
                     )),
@@ -216,7 +225,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->color('success')
                     ->button()
                     // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
-                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Approve All Project This Division?')
                     ->modalDescription('This action will approve all project in this division.')
@@ -244,25 +253,172 @@ class ApprovalProgramKerjaPLHSTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->button()
+                    ->modalWidth('lg')
 
                     // Logic Visible: Hanya muncul jika ada proker yang pending
-                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Reject & Revisi All Project This Division?')
                     ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA program kerja yang diajukan oleh Kepala Unit ini.')
                     ->modalSubmitActionLabel('Reject All')
-                    ->schema([
-                        Repeater::make('revisi')
-                            ->compact(true)
-                            ->reorderable(false)
-                            ->createItemButtonLabel('Add a Revision Note')
-                            ->schema([
+                    ->schema(function (Organization $record) {
+                        $orgId = $record->id;
 
+                        // --- 1. DATA GATHERING (Logic unchanged) ---
+                        $mySchedules = TanggalPelaksanaanKegiatan::query()
+                            ->whereHas('programKerja', function ($q) use ($orgId) {
+                                $q->where('id_organization', $orgId)
+                                    ->where('status_approval', 4)
+                                    ->where('status_changed_by', 'Kepala Unit')
+                                    ->where('status_phase', 'Approved');
+                            })
+                            ->with('programKerja')
+                            ->get();
+
+                        $issuesList = [];
+
+                        if ($mySchedules->isNotEmpty()) {
+                            $minDate = $mySchedules->min('tanggal_mulai_kegiatan');
+                            $maxDate = $mySchedules->max('tanggal_selesai_kegiatan');
+
+                            // Global Issues
+                            $foundationClashes = PenjadwalanHariPondasi::query()
+                                ->where('start_date', '<=', $maxDate)->where('end_date', '>=', $minDate)->get();
+                            foreach ($foundationClashes as $f) {
+                                $issuesList[] = [
+                                    'label' => "[Foundation] {$f->name}",
+                                    'color' => '#dc2626',
+                                    'text' => "Bentrok dengan Hari Yayasan: {$f->name}",
+                                ];
+                            }
+
+                            $holidayClashes = PenjadwalanHariLibur::query()
+                                ->where('start_date', '<=', $maxDate)->where('end_date', '>=', $minDate)->get();
+                            foreach ($holidayClashes as $h) {
+                                $issuesList[] = [
+                                    'label' => "[Holiday] {$h->name}",
+                                    'color' => '#ea580c',
+                                    'text' => "Bentrok dengan Hari Libur: {$h->name}",
+                                ];
+                            }
+
+                            // Internal Conflicts
+                            $processedPairs = [];
+                            foreach ($mySchedules as $mySch) {
+                                $clashingSchedules = TanggalPelaksanaanKegiatan::query()
+                                    ->where('id', '!=', $mySch->id)
+                                    ->whereHas('programKerja', function ($q) use ($orgId) {
+                                        $q->where('id_organization', $orgId)
+                                            ->where('status_approval', 4)
+                                            ->where('status_changed_by', 'Kepala Unit')
+                                            ->where('status_phase', 'Approved');
+                                    })
+                                    ->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
+                                    ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan)
+                                    ->with('programKerja')
+                                    ->get();
+
+                                foreach ($clashingSchedules as $other) {
+                                    $ids = [$mySch->id, $other->id];
+                                    sort($ids);
+                                    $pairKey = implode('-', $ids);
+                                    if (in_array($pairKey, $processedPairs)) {
+                                        continue;
+                                    }
+                                    $processedPairs[] = $pairKey;
+
+                                    $str = "{$mySch->programKerja->nama_program_kerja} vs {$other->programKerja->nama_program_kerja}";
+                                    $issuesList[] = [
+                                        'label' => "Bentrok Internal: $str",
+                                        'color' => '#4b5563',
+                                        'text' => "Bentrok Internal: $str",
+                                    ];
+                                }
+                            }
+                        }
+
+                        $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
+                            $query->where('id_organization', $orgId)
+                                ->where('status_approval', 4)
+                                ->where('status_changed_by', 'Kepala Unit')
+                                ->where('status_phase', 'Approved');
+                        })->pluck('tujuan_strategis');
+
+                        foreach ($missingRenstra as $item) {
+                            $issuesList[] = [
+                                'label' => "Renstra Tidak Terpenuhi: {$item}",
+                                'color' => '#6b7280',
+                                'text' => "Renstra Tidak Terpenuhi: {$item}",
+                            ];
+                        }
+
+                        // --- 2. BUILD COMPACT COMPONENT ---
+                        $components = [];
+
+                        if (! empty($issuesList)) {
+                            // Header
+                            $components[] = TextEntry::make('header_issues')
+                                ->hiddenLabel()
+                                ->label('')
+                                ->state(new HtmlString("<div style='font-weight: 700; color: #374151; font-size: 13px; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;'>Terdeteksi masalah: <span style='font-weight: 400; color: #9ca3af; font-size: 11px;'>(Scroll untuk melihat selengkapnya)</span></div>"));
+
+                            // Generate Issue Rows
+                            $issueRows = [];
+                            foreach ($issuesList as $index => $issue) {
+                                $issueRows[] = Group::make([
+                                    TextEntry::make("issue_text_{$index}")
+                                        ->hiddenLabel()
+                                        ->label('')
+                                        ->state(new HtmlString("<span style='color: {$issue['color']}; font-size: 14px; font-weight: 500; display: block; overflow: hidden;'>{$issue['label']}</span>"))
+                                        ->extraAttributes(['style' => 'flex: 1; overflow: hidden;']),
+
+                                    Actions::make([
+                                        Action::make("add_issue_{$index}")
+                                            ->icon('heroicon-m-plus-circle')
+                                            ->label('Tambah')
+                                            ->size('sm')
+                                            ->color('gray')
+                                            ->tooltip('Add to notes')
+                                            ->action(function (Get $get, Set $set) use ($issue) {
+                                                $currentData = $get('revisi') ?? [];
+                                                $uuid = (string) Str::uuid();
+                                                $currentData[$uuid] = ['keterangan_revisi' => $issue['text']];
+                                                $set('revisi', $currentData);
+                                                Notification::make()->title('Added')->success()->duration(1000)->send();
+                                            }),
+                                    ])->extraAttributes(['style' => 'margin-left: 8px; flex-shrink: 0;']),
+                                ])->extraAttributes([
+                                    // Styling for the individual row (Compact)
+                                    'style' => 'display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #e5e7eb; padding: 2px 4px; min-height: 28px;',
+                                ]);
+                            }
+
+                            // Wrap all rows in a Scrollable Container Group
+                            $components[] = Group::make($issueRows)
+                                ->extraAttributes([
+                                    'style' => 'max-height: 300px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 4px; margin-bottom: 10px;',
+                                ]);
+                        }
+
+                        // Spacer
+                        // $components[] = Placeholder::make('spacer')->label('')->content(new HtmlString("<div style='height: 4px;'></div>"));
+
+                        // Repeater
+                        $components[] = Repeater::make('revisi')
+                            ->label('Keterangan revisi')
+                            ->compact(true)
+                            ->defaultItems(0)
+                            ->createItemButtonLabel('Tambah Revisi Manual')
+                            ->schema([
                                 Textarea::make('keterangan_revisi')
-                                    ->required(),
+                                    ->required()
+                                    ->rows(2)
+                                    ->placeholder('Detail masalah...'),
                             ])
-                            ->itemNumbers(),
-                    ])
+                            ->itemNumbers();
+
+                        return $components;
+                    })
                     ->action(function (Organization $record, array $data) {
                         // 1. Ambil semua proker yang pending di unit ini
                         $pendingProkers = ProgramKerja::where('id_organization', $record->id)
