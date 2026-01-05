@@ -124,23 +124,24 @@ class ProgramKerjaForm
 
                                         TextInput::make('nama_program_kerja')
                                             // ->helperText('Use a clear and concise project name')
-                                            ->label('Project Name'),
-
+                                            ->label('Project Name')
                                     ]),
 
                                 ])->columns(1),
                                 Group::make()->schema([
                                     Textarea::make('latar_belakang_kebutuhan_isu')
                                         ->rows(5)
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                         ->label('Background of the Issue'),
-
                                     Textarea::make('latar_belakang_konteks')
                                         ->label('Context Background')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                         ->rows(5),
 
                                 ])->columns(2),
                                 TextInput::make('kriteria_sasaran_peserta')
-                                    ->label('Participant Target Criteria'),
+                                    ->label('Participant Target Criteria')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
                                 Select::make('id_tujuan_strategis')
                                     ->label('Project Strategic Objectives')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
@@ -157,6 +158,7 @@ class ProgramKerjaForm
                                 //     ->default(0),
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Project including in HR Development and Coaching Project?')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Outcomes')
@@ -174,7 +176,7 @@ class ProgramKerjaForm
                                     ->createItemButtonLabel('Add Outcome')
                                     ->schema([
                                         TextInput::make('outcome')
-
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->live()
                                             ->label('Outcome'),
 
@@ -183,10 +185,10 @@ class ProgramKerjaForm
                                         //     ->placeholder('opsional')
                                         //     ->nullable(),
                                         Repeater::make('indikatorOutcome')
-                                            ->hint('What are the indicators of the outcome?')
                                             ->itemLabel(fn(array $state): ?string => $state['indikator_outcome'] ?? 'New Outcome Indicator') // Nama dinamis
                                             ->collapsible()
                                             ->label('Outcome Indicators')
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->relationship()
                                             ->addActionLabel('Add outcome indicator')
                                             ->table([
@@ -202,6 +204,7 @@ class ProgramKerjaForm
                                         Repeater::make('outputOutcome')
                                             ->label('Key Output')
                                             ->relationship()
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->createItemButtonLabel('Add  Key Output')
                                             ->columns(3)
                                             ->table([
@@ -235,14 +238,17 @@ class ProgramKerjaForm
                         ->schema([
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
-                                    ->label('Project Start Date'),
+                                    ->label('Project Start Date')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
                                 DatePicker::make('tanggal_selesai_rentang_program')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                     ->label('Project Finish Date'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
                                 ->createItemButtonLabel('Add event implementation date')
                                 ->label('Event implementation date')
                                 ->relationship('tanggalPelaksanaanKegiatan')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->placeholder('Optional')
@@ -269,6 +275,7 @@ class ProgramKerjaForm
                                 ->createItemButtonLabel('Add Target Participants')
                                 ->label('Target Participant')
                                 ->relationship('sasaranPeserta')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                 ->columns(3)
                                 ->schema([
                                     TextInput::make('jumlah_peserta')
@@ -320,6 +327,7 @@ class ProgramKerjaForm
                                         Repeater::make("aktivitas_fase_{$fase->id}")
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
                                             ->label("List of activity - {$fase->fase} phase")
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->addActionLabel("Add activity {$fase->fase} phase")
                                             ->schema([
                                                 Textarea::make('aktivitas_kunci')
