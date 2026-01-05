@@ -46,7 +46,7 @@ class ApprovalProgramKerjasTable
                     })
                     ->when(
                         $user && ! $user->hasRole('SUPER_ADMIN') && ! $user->hasRole('PLH'),
-                        fn($query) => $query->where('id_organization', $user->id_organization)
+                        fn ($query) => $query->where('id_organization', $user->id_organization)
                     )
                     ->withSum('anggaranProgramKerja', 'total')
             )
@@ -101,7 +101,7 @@ class ApprovalProgramKerjasTable
             ])
             ->columns([
                 TextColumn::make('validasi_jadwal')
-                    ->label('Bisuness Rule')
+                    ->label('Business Rule')
                     ->html()
                     ->extraAttributes([
                         'style' => 'width:13em; max-width:13em; white-space:normal;',
@@ -156,10 +156,10 @@ class ApprovalProgramKerjasTable
                             // --- 3. CHECK EXISTING PROKER CONFLICTS ---
                             $conflictingSchedules = TanggalPelaksanaanKegiatan::query()
                                 ->where('id', '!=', $mySch->id)
-                                ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses, $isPlh) {
-                                    if (! $isPlh) {
-                                        $q->where('id_organization', $record->id_organization);
-                                    }
+                                ->whereHas('programKerja', function ($q) use ($record, $conflictStatuses) {
+
+                                    $q->where('id_organization', $record->id_organization);
+
                                     $q->whereIn('status_approval', $conflictStatuses)
                                         ->where('id', '!=', $record->id);
                                 })
@@ -237,7 +237,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approval Status')
                     ->badge() // Made this a badge too for consistency
                     ->sortable()
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         0 => 'Pending',
                         1 => 'Approved',
                         2 => 'Need a Revision',
@@ -246,7 +246,7 @@ class ApprovalProgramKerjasTable
                         default => '-',
                     })
 
-                    ->color(fn($state) => match ($state) {
+                    ->color(fn ($state) => match ($state) {
                         0 => 'gray',
                         1 => 'success',
                         2 => 'danger',
@@ -256,7 +256,7 @@ class ApprovalProgramKerjasTable
                     }),
                 TextColumn::make('status_changed_by')
                     ->label('Changed By')
-                    ->formatStateUsing(fn($state) => match ($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'Unit' => 'Divison',
                         default => $state,
                     }),
@@ -294,7 +294,7 @@ class ApprovalProgramKerjasTable
                         $diff = $now->diffInWeekdays($targetDate, false);
 
                         if ($diff < 0) {
-                            return 'Terlewat ' . abs($diff) . ' Work Days';
+                            return 'Terlewat '.abs($diff).' Work Days';
                         }
                         if ($diff == 0) {
                             // Cek apakah hari ini weekend?
@@ -305,7 +305,7 @@ class ApprovalProgramKerjasTable
                             return 'Today';
                         }
 
-                        return $diff . ' Days Left';
+                        return $diff.' Days Left';
                     })
                     ->color(function ($state, ProgramKerja $record) {
                         if ($record->status_approval == 2) {
@@ -344,7 +344,7 @@ class ApprovalProgramKerjasTable
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.program-kerjas.view', [
+                        fn ($record) => route('filament.admin.resources.program-kerjas.view', [
                             'record' => ProgramKerja::where('id', $record->id)->value('id'),
                         ]),
                     ),
@@ -352,7 +352,7 @@ class ApprovalProgramKerjasTable
                     ->label('Approve Project')
                     ->icon('heroicon-s-check-circle')
                     ->color('info')
-                    ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                    ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Approve Project?') // judul modal
                     // ->modalSubheading('Yakin ingin approve program ini?')
@@ -380,7 +380,7 @@ class ApprovalProgramKerjasTable
                     ->label('Submit Project')
                     ->icon('heroicon-s-check-circle')
                     ->color('warning')
-                    ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Approved') && $record->status_approval == 1 && $record->status_changed_by == 'Kepala Unit')  // muncul hanya jika status_approval = 0
+                    ->visible(fn ($record) => ($level == 'kepala_unit' && $record->status_phase == 'Approved') && $record->status_approval == 1 && $record->status_changed_by == 'Kepala Unit')  // muncul hanya jika status_approval = 0
                     ->requiresConfirmation() // tampilkan modal konfirmasi
                     ->modalHeading('Submit Project To Executive Director?') // judul modal
                     // ->modalSubheading('Yakin ingin mengajukan kembali program ini?')
@@ -461,7 +461,7 @@ class ApprovalProgramKerjasTable
                         ->color('warning')
                         // 1. Visibility: Only check the User Role here.
                         // We cannot check individual record status ($record->...) here because multiple are selected.
-                        ->visible(fn() => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
+                        ->visible(fn () => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
                         ->requiresConfirmation()
                         ->modalHeading('Submit Project To Executive Director?')
                         // ->modalSubheading('Yakin ingin mengajukan kembali program yang dipilih?')
@@ -509,7 +509,7 @@ class ApprovalProgramKerjasTable
                         ->label('Approve Project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
+                        ->visible(fn () => $level == 'kepala_unit' || $user->hasRole('KEPALA_UNIT'))
                         ->requiresConfirmation()
                         ->modalHeading('Approve Project?')
                         // ->modalSubheading('Yakin ingin approve program yang dipilih?')
