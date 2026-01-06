@@ -206,9 +206,9 @@ class ProgramKerja extends Model
             $statusMap = [
                 0 => 'Pending',
                 1 => 'Approved',
-                2 => 'Butuh Revisi',
+                2 => 'Perlu Revisi',
                 3 => 'Diajukan',
-                4 => 'Diajukan Ke PLH',
+                4 => 'Diajukan Ke Executive Director',
             ];
 
             // Swap New Value
@@ -250,7 +250,7 @@ class ProgramKerja extends Model
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Informasi Project',
+            'section' => 'Informasi project',
         ]);
     }
 

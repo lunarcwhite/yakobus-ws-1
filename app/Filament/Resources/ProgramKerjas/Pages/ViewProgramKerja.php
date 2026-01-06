@@ -146,16 +146,16 @@ class ViewProgramKerja extends ViewRecord
                     Repeater::make('revisi')
                         ->hiddenLabel()
                         ->reorderable(false)
-                        ->createItemButtonLabel('Add Notes')
+                        ->createItemButtonLabel('Tambah catatan')
                         ->schema([
                             Select::make('bagian_yang_perlu_direvisi')
-                                ->label('Section that needs to be revised')
+                                ->label('Bagian yang perlu perbaikan')
                                 ->options([
                                     'Informasi project' => 'Informasi project',
                                     'Outcome' => 'Outcome',
                                     'Tanggal pelaksanaan event' => 'Tanggal pelaksanaan event',
                                     'Sasaran peserta' => 'Sasaran peserta',
-                                    'Project phase' => 'Project phase',
+                                    'Phase project' => 'Project phase',
                                     'Raci' => 'Raci',
                                 ])
                                 ->live()
@@ -164,7 +164,7 @@ class ViewProgramKerja extends ViewRecord
                                 ->label('Keterangan revisi'),
                         ])
                         ->itemNumbers()
-                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Notes to be checked ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Catatan ' ?? 'bagian_yang_perlu_direvisi ke - '),
                 ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {

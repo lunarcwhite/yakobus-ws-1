@@ -235,9 +235,9 @@ class ProgramKerjaInfolist
 
                 //     ]),
 
-                self::layoutWithRevision('Project phase', 'Project phase', [
+                self::layoutWithRevision('Project phase', 'Phase project', [
                     RepeatableEntry::make('faseProgramKerja')
-                        ->label('Project Phase')
+                        ->label('Project phase')
                         ->grid(2)
                         ->schema([
                             Group::make()->schema([
@@ -345,7 +345,7 @@ class ProgramKerjaInfolist
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn($record) => '⚠️ Revision From ' . strtoupper($record->user->name ?? 'KEPALA UNIT'))
+                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/division head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),

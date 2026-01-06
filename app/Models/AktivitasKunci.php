@@ -23,14 +23,12 @@ class AktivitasKunci extends Model
     public function tapActivity(Activity $activity, string $eventName)
     {
 
-        $fase = $this->faseProgramKerja;
-
-        if ($fase) {
-            $activity->subject_id = $fase->id_program_kerja;
+        if ($this->faseProgramKerja) {
+            $activity->subject_id = $this->faseProgramKerja->id_program_kerja;
             $activity->subject_type = ProgramKerja::class;
         }
 
-        $activity->properties = $activity->properties->put('section', 'Fase program kerja');
+        $activity->properties = $activity->properties->put('section', 'Phase project');
     }
 
     protected $table = 'aktivitas_kunci';
@@ -58,6 +56,6 @@ class AktivitasKunci extends Model
 
     protected function outputAktivitas(): Attribute
     {
-        return Attribute::get(fn () => "{$this->target} - {$this->output_kunci}");
+        return Attribute::get(fn() => "{$this->target} - {$this->output_kunci}");
     }
 }

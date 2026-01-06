@@ -28,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
     public function topNavigation(): array
     {
         return [
-            NavigationItem::make('Schedule')
+            NavigationItem::make('Penjadwalan')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->url(route('go.penjadwalan'))
                 ->shouldOpenUrlInNewTab(),
