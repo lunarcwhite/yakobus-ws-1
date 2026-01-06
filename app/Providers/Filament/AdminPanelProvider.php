@@ -28,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
     public function topNavigation(): array
     {
         return [
-            NavigationItem::make('Schedule')
+            NavigationItem::make('Penjadwalan')
                 ->icon('heroicon-o-arrow-top-right-on-square')
                 ->url(route('go.penjadwalan'))
                 ->shouldOpenUrlInNewTab(),
@@ -84,16 +84,16 @@ class AdminPanelProvider extends PanelProvider
 
             )
             ->navigationItems([
-                NavigationItem::make('Academic Calendar')
+                NavigationItem::make('Kalender Akademik')
                     ->url(fn() => route('go.penjadwalan'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-calendar')
-                    ->group('Schedule')
+                    ->group('Penjadwalan')
                     ->sort(1),
             ])
             ->navigationGroups([
                 'Kelola Master Data',
-                'Annual Work Plan',
+                'Rencana Kerja Tahunan',
                 'Approval',
                 'Proposal',
                 'Pengelolaan Program Kerja',
@@ -101,7 +101,7 @@ class AdminPanelProvider extends PanelProvider
                 'Konfirmasi Pengajuan',
                 'Pelaporan',
                 'Satuan Item Anggaran',
-                'Schedule',
+                'Penjadwalan',
                 'Lainnya',
                 'Pelindung',
             ])

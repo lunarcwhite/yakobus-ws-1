@@ -38,7 +38,7 @@ class OutputOutcome extends Model
 
     protected function outputKunci(): Attribute
     {
-        return Attribute::get(fn () => "{$this->target} - {$this->output_outcome}");
+        return Attribute::get(fn() => "{$this->target} - {$this->output_outcome}");
     }
 
     public function outcome()

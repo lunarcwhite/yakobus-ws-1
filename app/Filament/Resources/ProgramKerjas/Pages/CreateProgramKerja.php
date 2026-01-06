@@ -26,7 +26,7 @@ class CreateProgramKerja extends CreateRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
-    protected static ?string $title = 'Create Project Desain';
+    protected static ?string $title = 'Buat Desain Project';
 
     public $ignoreConflicts = false;
 

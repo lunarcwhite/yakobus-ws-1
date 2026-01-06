@@ -37,9 +37,9 @@ class ApprovalProgramKerjaPLHSTable
             $formattedDate = Carbon::parse($approvalDeadline->tanggal)
                 ->translatedFormat('d F Y  H:i');
 
-            $headerText = "Deadline for approval: <span class='font-bold text-danger-600'>{$formattedDate}</span>";
+            $headerText = "Tanggal terakhir approval: <span class='font-bold text-danger-600'>{$formattedDate}</span>";
         } else {
-            $headerText = "Deadline for approval: <span class='text-gray-500'>Not Set</span>";
+            $headerText = "Tanggal terakhir approval: <span class='text-gray-500'>Belum diatur</span>";
         }
 
         return $table
@@ -57,24 +57,24 @@ class ApprovalProgramKerjaPLHSTable
             )
             ->columns([
                 TextColumn::make('nama_organization')
-                    ->label('Division Name')
+                    ->label('Nama unit/division')
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('program_kerja_count')
-                    ->label('Project Count')
+                    ->label('Total project unit/division')
                     ->badge()
                     ->color('gray')
                     ->alignCenter(),
 
                 TextColumn::make('belum_diapprove_count')
-                    ->label('Need Approval')
+                    ->label('Project unit/division yang perlu di approve')
                     ->badge()
-                    ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
+                    ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                     ->alignCenter(),
 
                 TextColumn::make('validasi_isu')
-                    ->label('Business Rule')
+                    ->label('Aturan bisnis')
                     ->html()
                     ->wrap()
                     ->width('40%')
@@ -110,7 +110,7 @@ class ApprovalProgramKerjaPLHSTable
                                 ->get();
 
                             foreach ($foundationClashes as $f) {
-                                $globalIssues[] = "<span style='color: #b91c1c; font-weight: bold;'>[Important Foundation Board Date]</span> {$f->name}";
+                                $globalIssues[] = "<span style='color: #b91c1c; font-weight: bold;'>[Tanggal penting Foundation Board]</span> {$f->name}";
                             }
 
                             // We check if ANY of the proposed schedules hit a Holiday
@@ -120,7 +120,7 @@ class ApprovalProgramKerjaPLHSTable
                                 ->get();
 
                             foreach ($holidayClashes as $h) {
-                                $globalIssues[] = "<span style='color: #ea580c; font-weight: bold;'>[Holiday]</span> {$h->name}";
+                                $globalIssues[] = "<span style='color: #ea580c; font-weight: bold;'>[Hari libur]</span> {$h->name}";
                             }
 
                             // --- CATEGORY: DYNAMIC CHECKS (Proker Overlaps) ---
@@ -169,16 +169,16 @@ class ApprovalProgramKerjaPLHSTable
 
                         // --- RENDER HTML ---
                         if ($missingRenstra->isEmpty() && empty($globalIssues) && empty($conflicts)) {
-                            return new HtmlString('<div style="font-size: 0.80rem; color: #16a34a; background-color: #dcfce7; border: 1px solid #86efac; padding: 4px 8px; border-radius: 4px; display: inline-block; font-weight: 500;">✅ Safe</div>');
+                            return new HtmlString('<div style="font-size: 0.80rem; color: #16a34a; background-color: #dcfce7; border: 1px solid #86efac; padding: 4px 8px; border-radius: 4px; display: inline-block; font-weight: 500;">✅ Aman</div>');
                         }
 
                         $totalIssues = $missingRenstra->count() + count($globalIssues) + count($conflicts);
                         $html = '<div style="font-size: 0.80rem; line-height: 1.25rem;">';
-                        $html .= "<details><summary style='cursor: pointer; color: #dc2626; font-weight: bold; list-style: none; display: flex; align-items: center; gap: 4px;'>⚠️ {$totalIssues} Isu Ditemukan <span style='font-size: 11px; color: #9ca3af;'>(Klik Detail)</span></summary><div style='margin-top: 8px; padding-left: 8px; border-left: 2px solid #fecaca;'>";
+                        $html .= "<details><summary style='cursor: pointer; color: #dc2626; font-weight: bold; list-style: none; display: flex; align-items: center; gap: 4px;'>⚠️ {$totalIssues} Isu ditemukan <span style='font-size: 11px; color: #9ca3af;'>(Klik Detail)</span></summary><div style='margin-top: 8px; padding-left: 8px; border-left: 2px solid #fecaca;'>";
 
                         // Section 1: Global Issues
                         if (! empty($globalIssues)) {
-                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #b91c1c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Date Conflict:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #b91c1c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Tanggal bentrok:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
                             foreach (array_unique($globalIssues) as $issue) {
                                 $html .= "<li>{$issue}</li>";
                             }
@@ -187,7 +187,7 @@ class ApprovalProgramKerjaPLHSTable
 
                         // Section 2: Renstra
                         if ($missingRenstra->isNotEmpty()) {
-                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Missing Project Strategic Objectives:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            $html .= "<div style='margin-bottom: 8px;'><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Strategic objectives yang tidak memiliki project:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
                             foreach ($missingRenstra as $item) {
                                 $html .= "<li>{$item}</li>";
                             }
@@ -196,7 +196,7 @@ class ApprovalProgramKerjaPLHSTable
 
                         // Section 3: Schedule Conflicts
                         if (! empty($conflicts)) {
-                            $html .= "<div><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>List conflicts project date:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
+                            $html .= "<div><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>List bentrok tanggal project:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
                             foreach ($conflicts as $c) {
                                 $html .= "<li style='margin-bottom: 4px;'>{$c}</li>";
                             }
@@ -210,25 +210,25 @@ class ApprovalProgramKerjaPLHSTable
             ])
             ->recordActions([
                 Action::make('lihatProker')
-                    ->label('See division project')
+                    ->label('Lihat project unit/division')
                     ->icon('heroicon-m-arrow-right-circle')
                     ->button()
                     ->outlined()
-                    ->url(fn (Organization $record) => route(
+                    ->url(fn(Organization $record) => route(
                         'filament.admin.resources.approval-program-kerjas.index',
                         ['filters' => ['id_organization' => ['value' => $record->id]]]
                     )),
 
                 Action::make('approveUnit')
-                    ->label('Approve Division Project')
+                    ->label('Approve Unit/division Project')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->button()
                     // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
-                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
-                    ->modalHeading('Approve All Project This Division?')
-                    ->modalDescription('This action will approve all project in this division.')
+                    ->modalHeading('Approve semua project unit/division ini?')
+                    // ->modalDescription('This action will approve all project in this division.')
                     ->action(function (Organization $record) {
                         // Update Massal
                         ProgramKerja::where('id_organization', $record->id)
@@ -243,24 +243,24 @@ class ApprovalProgramKerjaPLHSTable
                             ]);
 
                         Notification::make()
-                            ->title('All project in this division has been approved.')
+                            ->title('Semua project unit/division ini telah di approve.')
                             ->success()
                             ->send();
                     }),
 
                 Action::make('rejectUnit')
-                    ->label('Reject Division Project')
+                    ->label('Reject project unit/division')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->button()
                     ->modalWidth('lg')
 
                     // Logic Visible: Hanya muncul jika ada proker yang pending
-                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
-                    ->modalHeading('Reject & Revisi All Project This Division?')
-                    ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA program kerja yang diajukan oleh Kepala Unit ini.')
-                    ->modalSubmitActionLabel('Reject All')
+                    ->modalHeading('Reject semua project unit/division ini?')
+                    ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA project yang diajukan oleh unit/division ini.')
+                    ->modalSubmitActionLabel('Reject semua')
                     ->schema(function (Organization $record) {
                         $orgId = $record->id;
 
@@ -286,9 +286,9 @@ class ApprovalProgramKerjaPLHSTable
                                 ->where('start_date', '<=', $maxDate)->where('end_date', '>=', $minDate)->get();
                             foreach ($foundationClashes as $f) {
                                 $issuesList[] = [
-                                    'label' => "[Foundation] {$f->name}",
+                                    'label' => "[Foundation board] {$f->name}",
                                     'color' => '#dc2626',
-                                    'text' => "Bentrok dengan Hari Yayasan: {$f->name}",
+                                    'text' => "Bentrok dengan tanggal penting foundation board: {$f->name}",
                                 ];
                             }
 
@@ -296,9 +296,9 @@ class ApprovalProgramKerjaPLHSTable
                                 ->where('start_date', '<=', $maxDate)->where('end_date', '>=', $minDate)->get();
                             foreach ($holidayClashes as $h) {
                                 $issuesList[] = [
-                                    'label' => "[Holiday] {$h->name}",
+                                    'label' => "[Hari libur] {$h->name}",
                                     'color' => '#ea580c',
-                                    'text' => "Bentrok dengan Hari Libur: {$h->name}",
+                                    'text' => "Bentrok dengan hari libur: {$h->name}",
                                 ];
                             }
 
@@ -346,9 +346,9 @@ class ApprovalProgramKerjaPLHSTable
 
                         foreach ($missingRenstra as $item) {
                             $issuesList[] = [
-                                'label' => "Renstra Tidak Terpenuhi: {$item}",
+                                'label' => "Strategic objectives tidak terpenuhi: {$item}",
                                 'color' => '#6b7280',
-                                'text' => "Renstra Tidak Terpenuhi: {$item}",
+                                'text' => "Strategic objectives tidak terpenuhi: {$item}",
                             ];
                         }
 
@@ -378,13 +378,13 @@ class ApprovalProgramKerjaPLHSTable
                                             ->label('Tambah')
                                             ->size('sm')
                                             ->color('gray')
-                                            ->tooltip('Add to notes')
+                                            ->tooltip('Tambahkan ke catatan')
                                             ->action(function (Get $get, Set $set) use ($issue) {
                                                 $currentData = $get('revisi') ?? [];
                                                 $uuid = (string) Str::uuid();
                                                 $currentData[$uuid] = ['keterangan_revisi' => $issue['text']];
                                                 $set('revisi', $currentData);
-                                                Notification::make()->title('Added')->success()->duration(1000)->send();
+                                                Notification::make()->title('Ditambahkan ke catatan revisi')->success()->duration(1500)->send();
                                             }),
                                     ])->extraAttributes(['style' => 'margin-left: 8px; flex-shrink: 0;']),
                                 ])->extraAttributes([
@@ -408,7 +408,7 @@ class ApprovalProgramKerjaPLHSTable
                             ->label('Keterangan revisi')
                             ->compact(true)
                             ->defaultItems(0)
-                            ->createItemButtonLabel('Tambah Revisi Manual')
+                            ->createItemButtonLabel('Tambah catatan manual')
                             ->schema([
                                 Textarea::make('keterangan_revisi')
                                     ->required()
@@ -428,7 +428,7 @@ class ApprovalProgramKerjaPLHSTable
                             ->get();
 
                         if ($pendingProkers->isEmpty()) {
-                            Notification::make()->title('Tidak ada program kerja yang perlu direvisi')->warning()->send();
+                            Notification::make()->title('Tidak ada project yang perlu direvisi')->warning()->send();
 
                             return;
                         }
@@ -441,7 +441,7 @@ class ApprovalProgramKerjaPLHSTable
                                 RevisiProgramKerja::create([
                                     'id_program_kerja' => $proker->id,
                                     'id_user' => auth()->id(), // ID PLH yang login
-                                    'bagian_yang_perlu_direvisi' => 'Note from Executive Director',
+                                    'bagian_yang_perlu_direvisi' => 'catatan dari Executive Director',
                                     'keterangan_revisi' => $revisiItem['keterangan_revisi'],
                                 ]);
                             }
@@ -455,7 +455,7 @@ class ApprovalProgramKerjaPLHSTable
                         }
 
                         Notification::make()
-                            ->title('Project in this Division has been rejected and enter revision state.')
+                            ->title('Semua project di unit/division ini telah di reject dan masuk ke tahap perlu revisi')
                             ->success()
                             ->send();
                     }),

@@ -21,13 +21,13 @@ class PenjadwalanAktivitasResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Schedule';
+    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $pluralModelLabel = 'Events';
+    protected static ?string $pluralModelLabel = 'Event';
 
-    protected static ?string $pluralLabel = 'Events';
+    protected static ?string $pluralLabel = 'Event';
 
     protected static ?string $recordTitleAttribute = 'nama';
 

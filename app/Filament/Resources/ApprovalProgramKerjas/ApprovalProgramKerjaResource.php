@@ -47,7 +47,7 @@ class ApprovalProgramKerjaResource extends Resource
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Total Program Kerja yang butuh di Approve';
+        return 'Total project yang butuh di Approve';
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -55,7 +55,7 @@ class ApprovalProgramKerjaResource extends Resource
         return self::checkIfKepalaUnit();
     }
 
-    protected static ?string $pluralLabel = 'Approval Program Kerja';
+    protected static ?string $pluralLabel = 'Approval project';
 
     public static function form(Schema $schema): Schema
     {

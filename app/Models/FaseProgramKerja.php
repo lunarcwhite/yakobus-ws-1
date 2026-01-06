@@ -23,7 +23,7 @@ class FaseProgramKerja extends Model
     {
         $activity->subject_id = $this->id_program_kerja;
         $activity->subject_type = ProgramKerja::class;
-        $activity->properties = $activity->properties->put('section', 'Project Phase');
+        $activity->properties = $activity->properties->put('section', 'Phase project');
     }
 
     protected $table = 'fase_program_kerja';

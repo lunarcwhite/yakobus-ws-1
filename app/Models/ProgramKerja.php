@@ -47,34 +47,34 @@ class ProgramKerja extends Model
 
         // 1. Field wajib utama
         if (is_null($this->nama_program_kerja)) {
-            $missing[] = 'Project Name';
+            $missing[] = 'Nama Project';
         }
 
         if (is_null($this->id_tahun_pelajaran)) {
-            $missing[] = 'School Year';
+            $missing[] = 'Tahun Ajaran';
         }
 
-        if (is_null($this->id_bidang)) {
-            $missing[] = 'Sector';
-        }
+        // if (is_null($this->id_bidang)) {
+        //     $missing[] = 'Sector';
+        // }
 
         if (is_null($this->latar_belakang_kebutuhan_isu)) {
-            $missing[] = 'Background of the Issue';
+            $missing[] = 'Latar Belakang Kebutuhan Isu';
         }
 
         if (is_null($this->latar_belakang_konteks)) {
-            $missing[] = 'Context Background';
+            $missing[] = 'Latar Belakang Konteks';
         }
 
         if (
             is_null($this->tanggal_mulai_rentang_program) ||
             is_null($this->tanggal_selesai_rentang_program)
         ) {
-            $missing[] = 'Range of Project Start Date and End Date';
+            $missing[] = 'Tanggal Mulai dan Tanggal Selesai Project';
         }
 
         if (is_null($this->kriteria_sasaran_peserta)) {
-            $missing[] = 'Participant Target Criteria';
+            $missing[] = 'Kriteria Sasaran Peserta';
         }
 
         if (is_null($this->id_tujuan_strategis)) {
@@ -83,7 +83,7 @@ class ProgramKerja extends Model
 
         // Outcome wajib ada
         if ($this->outcomes()->whereNotNull('outcome')->count() == 0) {
-            $missing[] = 'Outcomes';
+            $missing[] = 'Outcome';
         }
 
         foreach ($this->outcomes()->get() as $outcome) {
@@ -92,7 +92,7 @@ class ProgramKerja extends Model
                 ->whereNull('indikator_outcome')
                 ->exists()
             ) {
-                $missing[] = "Outcome indicator on '{$outcome->outcome}' has not been filled in";
+                $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
             if (
@@ -100,21 +100,21 @@ class ProgramKerja extends Model
                 ->whereNull('output_outcome')
                 ->exists()
             ) {
-                $missing[] = "Key output on '{$outcome->outcome}' has not been filled in";
+                $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }
         }
 
 
         if ($this->sasaranPeserta()->whereNotNull('jumlah_peserta')->count() == 0) {
-            $missing[] = 'Target Participants';
+            $missing[] = 'Target Peserta';
         }
 
         if ($this->tanggalPelaksanaanKegiatan()->where('tanggal_mulai_kegiatan', '!=', null)->count() == 0) {
-            $missing[] = 'Event Implementation Date';
+            $missing[] = 'Tanggal Pelaksanaan Event';
         }
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
-            $missing[] = 'There are no RACI (Actor) with PIC Project responsibility yet';
+            $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
         }
 
         foreach (FaseAktifitas::all() as $fase) {
@@ -124,7 +124,7 @@ class ProgramKerja extends Model
                 ->exists();
 
             if (! $exists) {
-                $missing[] = "Activity in phase {$fase->fase} has not been filled in";
+                $missing[] = "Activity Di Fase {$fase->fase} Belum Terisi";
             }
         }
 
@@ -177,11 +177,11 @@ class ProgramKerja extends Model
         // 2. Define your mappings here
         // 'database_column' => ['ModelClass', 'column_to_show', 'Label For UI']
         $replacements = [
-            'id_bidang' => [
-                'model' => Bidang::class,
-                'column' => 'nama_bidang',
-                'label' => 'Bidang',
-            ],
+            // 'id_bidang' => [
+            //     'model' => Bidang::class,
+            //     'column' => 'nama_bidang',
+            //     'label' => 'Bidang',
+            // ],
             'id_organization' => [
                 'model' => Organization::class,
                 'column' => 'nama_organization',
@@ -206,9 +206,9 @@ class ProgramKerja extends Model
             $statusMap = [
                 0 => 'Pending',
                 1 => 'Approved',
-                2 => 'Butuh Revisi',
+                2 => 'Perlu Revisi',
                 3 => 'Diajukan',
-                4 => 'Diajukan Ke PLH',
+                4 => 'Diajukan Ke Executive Director',
             ];
 
             // Swap New Value
@@ -250,7 +250,7 @@ class ProgramKerja extends Model
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Project Information',
+            'section' => 'Informasi project',
         ]);
     }
 
