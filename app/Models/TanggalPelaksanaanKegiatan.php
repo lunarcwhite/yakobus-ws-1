@@ -56,7 +56,7 @@ class TanggalPelaksanaanKegiatan extends Model
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Implementation Date',
+            'section' => 'Tanggal pelaksanaan event',
         ]);
     }
 

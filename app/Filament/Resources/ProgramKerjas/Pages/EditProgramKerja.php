@@ -29,7 +29,7 @@ class EditProgramKerja extends EditRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
-    protected static ?string $title = 'Update Project Desain';
+    protected static ?string $title = 'Ubah Desain Project';
 
     public $ignoreConflicts = false;
 

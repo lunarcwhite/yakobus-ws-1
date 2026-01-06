@@ -25,7 +25,7 @@ class Outcome extends Model
         $activity->subject_id = $this->id_program_kerja;
         $activity->subject_type = ProgramKerja::class;
 
-        $activity->properties = $activity->properties->put('section', 'Outcomes');
+        $activity->properties = $activity->properties->put('section', 'Outcome');
     }
 
     protected $table = 'outcome';

@@ -11,76 +11,85 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Auth;
 
 class ProgramKerjaInfolist
 {
     public static function configure(Schema $schema): Schema
     {
+        $user = Auth::user();
+        $level = $user->level;
         return $schema
 
             ->schema([
 
-                self::layoutWithRevision('Project Information', 'Project Information', [
-                    TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('School Year'),
+                self::layoutWithRevision('Informasi project', 'Informasi project', [
                     Group::make()->schema([
-                        TextEntry::make('bidang.nama_bidang')->label('Sector'),
-                        TextEntry::make('organization.nama_organization')->label('Division'),
-                        TextEntry::make('programOrganization.nama_organization')->label('Division Involved'),
+                        TextEntry::make('nama_program_kerja')->label('Nama project'),
+                        TextEntry::make('pic_project')->label('PIC project')
+                            ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                        TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
+                    ])->columns(3),
+                    Group::make()->schema([
+                        // TextEntry::make('bidang.nama_bidang')->label('Sector'),
+                        TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun ajaran'),
+                        TextEntry::make('organization.nama_organization')->label('Unit/division'),
+                        TextEntry::make('programOrganization.nama_organization')->label('Unit/division yang terlibat'),
                     ])->columns(3),
 
                     Group::make()->schema([
-                        TextEntry::make('kode_program_kerja')->label('Project Code'),
-                        TextEntry::make('nama_program_kerja')->label('Project Name'),
-                        TextEntry::make('kriteria_sasaran_peserta')->label('Participant Target Criteria'),
-                    ])->columns(3),
-                    Group::make()->schema([
-
+                        // TextEntry::make('kode_program_kerja')->label('Project Code'),
                         TextEntry::make('latar_belakang_kebutuhan_isu')
-                            ->label('Background of the Issue'),
-                        TextEntry::make('status_approval')
-                            ->label('Approval Status')
-                            ->formatStateUsing(fn($state) => match ($state) {
-                                0 => 'Pending',
-                                1 => 'Approved',
-                                2 => 'Butuh Revisi',
-                                3 => 'Diajukan',
-                                default => '-',
-                            }),
-                        TextEntry::make('status_changed_by')
-                            ->label('Changed By'),
-                    ])->columns(3),
-                    Group::make()->schema([
+                            ->label('Latar belakang kebutuhan / isu'),
                         TextEntry::make('latar_belakang_konteks')
-                            ->label('Context Background'),
-                        TextEntry::make('tujuanStrategis.tujuan_strategis')
-                            ->label('Project Strategic Objectives'),
-                        TextEntry::make('kelengkapan_data')
-                            ->label('Draft Status')
-                            ->getStateUsing(
-                                fn($record) =>
-                                $record->isComplete() ? 'Complete' : 'Incomplete'
-                            )
+                            ->label('Latar belakang konteks'),
+                        TextEntry::make('status_kepemilikan')
+                            ->label('Status kepemilikan project')
+                            ->hidden(function () use ($user) {
+                                if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                                    return true;
+                                }
+                            })
                             ->badge()
+                            ->getStateUsing(function (ProgramKerja $record) use ($user) {
+                                // Safe check for PLH who might not have organization
+
+                                if (! $user->id_organization) {
+                                    return 'Connected';
+                                }
+
+                                return $record->id_organization == $user->id_organization
+                                    ? 'Project Internal'
+                                    : 'Project Undangan';
+                            })
                             ->color(fn(string $state): string => match ($state) {
-                                'Complete' => 'success',
-                                'Incomplete' => 'warning',
+                                'Project Internal' => 'success',
+                                'Project Undangan' => 'warning',
                                 default => 'gray',
                             })
                             ->icon(fn(string $state): string => match ($state) {
-                                'Complete' => 'heroicon-m-check-badge',
-                                'Incomplete' => 'heroicon-m-exclamation-triangle',
-                                default => 'heroicon-m-question-mark-circle',
-                            })
-                            // Menampilkan daftar kekurangan saat kursor diarahkan ke badge
+                                'Project Internal' => 'heroicon-m-home',
+                                'Project Undangan' => 'heroicon-m-user-group',
+                                default => 'heroicon-m-eye',
+                            }),
+                    ])->columns(3),
+                    Group::make()->schema([
+
+                        TextEntry::make('kelengkapan_data')
+                            ->label('Status draft project')
+                            ->badge()
+                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
+                            ->color(fn(string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
+                            ->icon(fn(string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
                             ->tooltip(function ($record): ?string {
                                 $missing = $record->getIncompleteFields();
 
                                 if (empty($missing)) {
-                                    return "✓ All data is complete";
+                                    return "✓ Data sudah lengkap";
                                 }
 
                                 // Header dengan pembatas visual
-                                $header = "⚠ INCOMPLETE DATA (" . count($missing) . " items)";
+                                $header = "⚠ Data yang belum terisi (" . count($missing) . " data)";
                                 $divider = str_repeat("─", 30); // Garis horizontal sederhana
 
                                 // Format setiap item dengan bullet point unicode
@@ -89,15 +98,31 @@ class ProgramKerjaInfolist
                                     ->implode("\n");
 
                                 return "{$header}\n{$divider}\n{$list}";
-                            })
+                            }),
+
+                        TextEntry::make('status_approval')
+                            ->label('Status approval project')
+                            ->formatStateUsing(fn($state) => match ($state) {
+                                0 => 'Pending',
+                                1 => 'Approved',
+                                2 => 'Butuh Revisi',
+                                3 => 'Diajukan',
+                                default => '-',
+                            }),
+                        TextEntry::make('status_changed_by')
+                            ->label('Status approval diubah oleh'),
                     ])->columns(3),
-                    TextEntry::make('latar_belakang_konteks')
-                        ->label('Context Background')
-                        ->columnSpanFull(),
+                    Group::make()->schema([
+                        TextEntry::make('tujuanStrategis.tujuan_strategis')
+                            ->label('Project Strategic Objectives'),
+                    ])->columnSpanFull(),
+                    // TextEntry::make('latar_belakang_konteks')
+                    //     ->label('Latar belakang konteks')
+                    //     ->columnSpanFull(),
                     TextEntry::make('proker_pembinaan')
                         ->hiddenLabel()
                         ->state(
-                            fn($record) => 'Project including in HR Development and Coaching Project'
+                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Unit/Division'
                         )
                         ->visible(
                             fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
@@ -112,7 +137,7 @@ class ProgramKerjaInfolist
 
                 //     ])->columnSpanFull(),
 
-                self::layoutWithRevision('Outcomes', 'Outcomes', [
+                self::layoutWithRevision('Outcome', 'Outcome', [
                     RepeatableEntry::make('outcomes')
                         ->grid(2)
                         ->hiddenLabel()
@@ -124,9 +149,9 @@ class ProgramKerjaInfolist
                                 ->columnSpanFull(),
 
                             RepeatableEntry::make('indikatorOutcome')
-                                ->label('Outcome Indicator')
+                                ->label('Indikator outcome')
                                 ->table([
-                                    TableColumn::make('Outcome indicator'),
+                                    TableColumn::make('Indikator outcome'),
                                 ])
                                 ->schema([
                                     // TextEntry::make('target')->label('Target'),
@@ -135,12 +160,12 @@ class ProgramKerjaInfolist
                                 ])
                                 // ->columns(2)
                                 ->columnSpanFull()
-                                ->placeholder("Doesn't have any outcome indicator"),
+                                ->placeholder("Project tidak memiliki indikator outcome"),
                             // nested repeatable entry for outputs
                             RepeatableEntry::make('outputOutcome')
-                                ->label('Key output')
+                                ->label('Output kunci')
                                 ->table([
-                                    TableColumn::make('Key Output'),
+                                    TableColumn::make('Output kunci'),
                                 ])
                                 ->schema([
                                     // TextEntry::make('target')->label('Target'),
@@ -149,11 +174,11 @@ class ProgramKerjaInfolist
                                 ])
                                 // ->columns(2)
                                 ->columnSpanFull()
-                                ->placeholder("Doesn't have any key output"),
+                                ->placeholder("Project tidak memiliki output kunci"),
                         ])
                         ->columns(2)
                         ->label('')
-                        ->placeholder("Project doesn't have any outcome"),
+                        ->placeholder("Project tidak memiliki outcome"),
                 ])->columnSpanFull(),
 
                 // Section::make('Outcome')
@@ -162,13 +187,13 @@ class ProgramKerjaInfolist
 
                 //     ])->columnSpanFull(),
 
-                self::layoutWithRevision('Implementation Date', 'Implementation Date', [
+                self::layoutWithRevision('Tanggal pelaksanaan event', 'Tanggal pelaksanaan event', [
                     Group::make()->schema([
                         TextEntry::make('tanggal_mulai_rentang_program')
-                            ->label('Project Start Date')
+                            ->label('Tanggal mulai project')
                             ->date(),
                         TextEntry::make('tanggal_selesai_rentang_program')
-                            ->label('Project Finish Date')
+                            ->label('Tanggal selesai project')
                             ->date(),
                     ])->columns(2),
 
@@ -178,13 +203,13 @@ class ProgramKerjaInfolist
                             TextEntry::make('nama_kegiatan')->label('Event'),
                             Group::make()->schema([
 
-                                TextEntry::make('tanggal_mulai_kegiatan')->label('Event Start Date')->date(),
-                                TextEntry::make('tanggal_selesai_kegiatan')->label('Event Finish Date')->date(),
+                                TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal mulai event')->date(),
+                                TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal selesai event')->date(),
                             ])->columns(2),
                         ])
 
                         ->label('')
-                        ->placeholder('Doesn\'t have any event date'),
+                        ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
                 ]),
                 // Section::make('Tanggal Pelaksanaan')
                 //     ->collapsible()
@@ -192,16 +217,16 @@ class ProgramKerjaInfolist
 
                 //     ]),
 
-                self::layoutWithRevision('Target Participant', 'Target Participant', [
+                self::layoutWithRevision('Sasaran peserta', 'Sasaran peserta', [
                     RepeatableEntry::make('sasaranPeserta')
                         ->hiddenLabel()
                         ->schema([
-                            TextEntry::make('jumlah_peserta')->label('Quantity'),
-                            TextEntry::make('satuanPeserta.satuan_peserta')->label('Participant'),
-                            TextEntry::make('jenjang.jenjang')->label('Participant Level'),
+                            TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                            TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
+                            TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
                         ])
                         ->columns(2)
-                        ->placeholder('Doesn\'t have any participant'),
+                        ->placeholder('Project tidak memiliki peserta'),
                 ]),
 
                 // Section::make('Sasaran Peserta')
@@ -210,7 +235,7 @@ class ProgramKerjaInfolist
 
                 //     ]),
 
-                self::layoutWithRevision('Project Phase', 'Project Phase', [
+                self::layoutWithRevision('Project phase', 'Project phase', [
                     RepeatableEntry::make('faseProgramKerja')
                         ->label('Project Phase')
                         ->grid(2)
@@ -229,15 +254,15 @@ class ProgramKerjaInfolist
                                     TextEntry::make('aktivitas_kunci')
                                         ->label('Activity'),
                                     TextEntry::make('output_kunci')
-                                        ->label('Activity Output'),
+                                        ->label('Output Activity'),
                                     // TextEntry::make('keterangan')
                                     //     ->label('Keterangan')
                                     //     ->default('-'),
                                 ])
-                                ->placeholder('Doesn\'t have any Activity'),
+                                ->placeholder('Phase ini tidak memiliki activity'),
                         ])
                         ->columns(1)
-                        ->placeholder('Doesn\'t have any phase'),
+                        ->placeholder('Project tidak memiliki phase'),
                 ])->columnSpanFull(),
 
                 // Section::make('Fase Program Kerja')
@@ -246,27 +271,27 @@ class ProgramKerjaInfolist
 
                 //     ])->columnSpanFull(),
 
-                self::layoutWithRevision('Actor', 'Raci', [
+                self::layoutWithRevision('Aktor', 'Raci', [
                     RepeatableEntry::make('aktor')
                         ->hiddenLabel()
                         ->table([
-                            TableColumn::make('Name'),
+                            TableColumn::make('Nama'),
                             TableColumn::make('RACI')
                                 ->width(110),
-                            TableColumn::make('Responsibility'),
-                            TableColumn::make('Division Involved'),
-                            TableColumn::make('Note'),
+                            TableColumn::make('Peran'),
+                            TableColumn::make('Unit/division terkait'),
+                            TableColumn::make('Keterangan'),
                         ])
                         ->schema([
-                            TextEntry::make('employee.nama')->label('Employee Name'),
+                            TextEntry::make('employee.nama')->label('Nama pegawai'),
                             TextEntry::make('darci.darci')->label('RACI'),
-                            TextEntry::make('peran.peran')->label('Responsibility'),
-                            TextEntry::make('unit_bagian_terkait')->label('Division Involved'),
-                            TextEntry::make('keterangan')->label('Note')->placeholder('-'),
+                            TextEntry::make('peran.peran')->label('Peran'),
+                            TextEntry::make('unit_bagian_terkait')->label('Unit/division terkait'),
+                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
                         ])
                         ->columns(2)
                         ->label('')
-                        ->placeholder('Doesn\'t have any actor'),
+                        ->placeholder('Project ini tidak memiliki aktor (RACI)'),
                 ])->columnSpanFull(),
                 // Section::make('Aktor')
                 //     ->collapsible()
@@ -327,7 +352,7 @@ class ProgramKerjaInfolist
 
                                 // A "See History" Action button inside the alert
                                 Action::make('viewHistory')
-                                    ->label('View History ' . $title)
+                                    ->label('Lihat riwayat perubahan ' . $title)
                                     ->icon('heroicon-m-clock')
                                     ->color('danger')
                                     ->size('sm')
