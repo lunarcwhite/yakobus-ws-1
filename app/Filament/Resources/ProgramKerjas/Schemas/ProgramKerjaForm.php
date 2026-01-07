@@ -312,7 +312,7 @@ class ProgramKerjaForm
                         ->completedIcon(Heroicon::ArrowPath)
                         ->schema(function () {
                             // 1. Ambil semua fase dengan urutan yang diinginkan
-                            $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Design', 'Planing', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation')")
+                            $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Design', 'Planning', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation')")
                                 ->get();
 
                             $schema = [];
