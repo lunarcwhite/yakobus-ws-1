@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\AktivitasKunci;
 use App\Models\AktivitasOrganisasi;
 use App\Models\Employee;
 use App\Models\PenjadwalanAktivitas;
@@ -40,10 +41,11 @@ class EditProgramKerja extends EditRecord
 
         foreach ($faseProgramKerjas as $faseProgram) {
             // Mapping kembali ke key form 'aktivitas_fase_X'
-            $key = "aktivitas_fase_" . $faseProgram->id_fase_aktifitas;
+            $key = 'aktivitas_fase_'.$faseProgram->id_fase_aktifitas;
 
             foreach ($faseProgram->aktivitasKunci as $aktivitas) {
                 $data[$key][] = [
+                    'id' => $aktivitas->id,
                     'aktivitas_kunci' => $aktivitas->aktivitas_kunci,
                     'output_kunci' => $aktivitas->output_kunci,
                     'id_fase_aktifitas' => $faseProgram->id_fase_aktifitas,
@@ -59,7 +61,7 @@ class EditProgramKerja extends EditRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -152,8 +154,8 @@ class EditProgramKerja extends EditRecord
         }
 
         // Parse strings to Carbon immediately
-        $startDates = array_map(fn($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
-        $endDates = array_map(fn($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
+        $startDates = array_map(fn ($a) => Carbon::parse($a['tanggal_mulai_kegiatan']), $activities);
+        $endDates = array_map(fn ($a) => Carbon::parse($a['tanggal_selesai_kegiatan']), $activities);
 
         if (empty($startDates) || empty($endDates)) {
             return;
@@ -334,7 +336,7 @@ class EditProgramKerja extends EditRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header . $conflictHTML,
+                'message' => $header.$conflictHTML,
             ]);
 
             $this->halt();
@@ -417,31 +419,68 @@ class EditProgramKerja extends EditRecord
 
         $faseProgramId = $this->form->getRawState();
 
-        // Hapus data fase dan aktivitas lama sebelum menyimpan yang baru
-        // agar data sinkron dengan inputan terbaru di form
-        $record->faseProgramKerja->each(function ($fase) {
-            $fase->aktivitasKunci()->delete();
-            $fase->delete();
-        });
+        $processedAktivitasIds = [];
 
         foreach ($faseProgramId as $key => $items) {
+
             if (str_starts_with($key, 'aktivitas_fase_')) {
                 $faseId = str_replace('aktivitas_fase_', '', $key);
 
                 if (is_array($items)) {
-                    foreach ($items as $item) {
-                        $faseProgram = $record->faseProgramKerja()->updateOrCreate([
-                            'id_fase_aktifitas' => $faseId,
-                        ]);
 
-                        $faseProgram->aktivitasKunci()->updateOrCreate([
-                            'aktivitas_kunci' => $item['aktivitas_kunci'],
-                            'output_kunci' => $item['output_kunci'],
-                        ]);
+                    $faseProgram = $record->faseProgramKerja()->firstOrCreate([
+                        'id_fase_aktifitas' => $faseId,
+                    ]);
+
+                    foreach ($items as $item) {
+
+                        if (isset($item['id']) && filled($item['id'])) {
+
+                            $existingActivity = AktivitasKunci::find($item['id']);
+
+                            if ($existingActivity) {
+
+                                $existingActivity->update([
+                                    'aktivitas_kunci' => $item['aktivitas_kunci'],
+                                    'output_kunci' => $item['output_kunci'],
+                                ]);
+
+                                $processedAktivitasIds[] = $existingActivity->id;
+                            }
+                        } else {
+
+                            $newActivity = $faseProgram->aktivitasKunci()->create([
+                                'aktivitas_kunci' => $item['aktivitas_kunci'],
+                                'output_kunci' => $item['output_kunci'],
+                                'id_fase_aktifitas' => $faseId,
+                            ]);
+
+                            $processedAktivitasIds[] = $newActivity->id;
+                        }
                     }
                 }
             }
         }
+
+        $allExistingIdsInDb = AktivitasKunci::query()
+            ->whereHas('faseProgramKerja', function ($query) use ($record) {
+                $query->where('id_program_kerja', $record->id);
+            })
+            ->pluck('id')
+            ->toArray();
+
+        // Find IDs that are in the DB but were NOT submitted in the form
+        $idsToDelete = array_diff($allExistingIdsInDb, $processedAktivitasIds);
+
+        if (! empty($idsToDelete)) {
+            AktivitasKunci::destroy($idsToDelete);
+        }
+
+        $record->faseProgramKerja->each(function ($fase) {
+            if ($fase->aktivitasKunci()->count() === 0) {
+                $fase->delete();
+            }
+        });
 
         if ($data['proker_pembinaan']) {
             // Jika checkbox = true → buat/update relasi
@@ -463,7 +502,7 @@ class EditProgramKerja extends EditRecord
         if ($employee && ! $employee->user_id) {
 
             $cleanName = Str::lower($employee->nama);
-            $email = str_replace(' ', '_', $cleanName) . '@mail.com';
+            $email = str_replace(' ', '_', $cleanName).'@mail.com';
 
             $existingUser = User::where('email', $email)->first();
 
