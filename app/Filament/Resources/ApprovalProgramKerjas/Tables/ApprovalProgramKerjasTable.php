@@ -6,6 +6,7 @@ use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
+use App\Models\RevisiProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanStrategis;
 use App\Utils\QueryUtils;
@@ -20,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\View\View;
 use Livewire\Component;
 
 class ApprovalProgramKerjasTable
@@ -98,6 +100,42 @@ class ApprovalProgramKerjasTable
 
                         return new HtmlString($html);
                     }),
+
+                Action::make('executive_director_notes')
+                    ->label('Catatan dari Executive Director')
+                    ->icon('heroicon-m-clipboard-document-list')
+                    ->color('danger')
+                    ->visible(function (): bool {
+                        $organizationId = auth()->user()->id_organization;
+
+                        return RevisiProgramKerja::query()
+                            ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
+                            ->whereHas('programKerja', function ($q) use ($organizationId) {
+                                $q->where('id_organization', $organizationId);
+                            })
+                            ->exists();
+                    })
+                    ->modalHeading('Catatan dari Executive Director')
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(fn ($action) => $action->label('Tutup'))
+                    ->modalContent(function (): View {
+                        $organizationId = auth()->user()->id_organization;
+
+                        $revisions = RevisiProgramKerja::query()
+                            ->with('user')
+                            ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
+                            ->whereHas('programKerja', function ($q) use ($organizationId) {
+                                $q->where('id_organization', $organizationId);
+                            })
+                            ->latest()
+                            ->get()
+                            ->unique('keterangan_revisi');
+
+                        return view('filament.components.project-executive-notes', [
+                            'revisions' => $revisions,
+                        ]);
+                    }),
+
             ])
             ->columns([
                 TextColumn::make('validasi_jadwal')
