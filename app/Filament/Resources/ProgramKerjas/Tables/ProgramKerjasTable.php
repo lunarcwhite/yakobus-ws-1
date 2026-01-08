@@ -167,6 +167,12 @@ class ProgramKerjasTable
                             'revisions' => $revisions,
                         ]);
                     }),
+                Action::make('cetak_rekap_semua')
+                    ->label('Cetak Rekap Project')
+                    ->icon('heroicon-o-printer')
+                    ->color('success')
+                    ->url(route('program-kerja.cetak-rekap'))
+                    ->openUrlInNewTab(),
             ])
             ->recordActions([
                 ViewAction::make(),
