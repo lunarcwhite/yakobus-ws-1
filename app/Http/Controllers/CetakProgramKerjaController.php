@@ -5,12 +5,24 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\ProgramKerja;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\TahunPelajaran;
+use App\Models\Organization;
 
 class CetakProgramKerjaController extends Controller
 {
-
+    /**
+     * Menampilkan halaman dengan filter dan preview data
+     * Atau generate PDF jika parameter cetak=pdf
+     */
     public function cetakRekap(Request $request)
     {
+        $tahunAjarans = TahunPelajaran::all();
+        $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+
+        // Ambil nilai filter dari request
+        $filterOrganization = $request->input('organization', 'all');
+        $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
+
         $query = ProgramKerja::with([
             'organization',
             'sasaranPeserta.jenjang',
@@ -19,9 +31,14 @@ class CetakProgramKerjaController extends Controller
             'aktor.darci'
         ]);
 
-        // Filter berdasarkan unit (jika ada)
-        if ($request->has('unit_id') && $request->id_organization) {
-            $query->where('id_organization', $request->id_organization);
+        // Apply filter organization jika ada
+        if ($filterOrganization && $filterOrganization != 'all') {
+            $query->where('id_organization', $filterOrganization);
+        }
+
+        // Apply filter tahun ajaran jika ada
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $query->where('id_tahun_pelajaran', $filterTahunAjaran);
         }
 
         // Subquery untuk mendapatkan nama organization
@@ -32,18 +49,41 @@ class CetakProgramKerjaController extends Controller
             ->orderBy('program_kerja.nama_program_kerja', 'asc')
             ->get();
 
-        $data = [
+        // Tentukan tahun ajaran yang ditampilkan
+        $selectedTahunAjaran = '2026/2027'; // default
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
+            if ($tahunPelajaranObj) {
+                $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
+            }
+        }
+
+        // Jika parameter cetak=pdf, generate PDF
+        if ($request->has('cetak') && $request->cetak == 'pdf') {
+            $data = [
+                'programKerjas' => $programKerjas,
+                'organization' => $organizations,
+                'tahunPelajaran' => $tahunAjarans,
+                'tahunAjaran' => $selectedTahunAjaran,
+            ];
+
+            $pdf = Pdf::loadView('pdf.rekap-program-kerja', $data)
+                ->setPaper('a4', 'landscape')
+                ->setOption('margin-top', 10)
+                ->setOption('margin-right', 10)
+                ->setOption('margin-bottom', 10)
+                ->setOption('margin-left', 10);
+
+            return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
+        }
+
+        // Tampilkan halaman view dengan filter dan preview
+        return view('cetak.rekap-program-kerja', [
+            'tahunAjarans' => $tahunAjarans,
+            'organizations' => $organizations,
             'programKerjas' => $programKerjas,
-            'tahunAjaran' => '2025/2026',
-        ];
-
-        $pdf = Pdf::loadView('pdf.rekap-program-kerja', $data)
-            ->setPaper('a4', 'landscape')
-            ->setOption('margin-top', 10)
-            ->setOption('margin-right', 10)
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10);
-
-        return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
+            'filterOrganization' => $filterOrganization,
+            'filterTahunAjaran' => $filterTahunAjaran,
+        ]);
     }
 }

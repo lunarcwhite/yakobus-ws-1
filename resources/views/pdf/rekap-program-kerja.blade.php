@@ -23,7 +23,7 @@
         .header {
             display: flex;
             align-items: center;
-            border-bottom: 3px double #1e3a8a;
+            border-bottom: 3px double #000000;
             padding-bottom: 15px;
             margin-bottom: 25px;
         }
@@ -41,7 +41,7 @@
 
         .header-text h3 {
             font-size: 16pt;
-            color: #1e3a8a;
+            color: #000000;
             letter-spacing: 1px;
             text-transform: uppercase;
         }
@@ -55,7 +55,7 @@
         .header-text p {
             font-size: 10pt;
             font-weight: bold;
-            color: #1e3a8a;
+            color: #000000;
             margin-top: 5px;
         }
 
@@ -80,7 +80,7 @@
         table.main-table td {
             padding: 8px 6px;
             border: 1px solid #000000;
-            font-size: 12pt;
+            font-size: 10pt;
             word-wrap: break-word;
             vertical-align: top;
         }
@@ -93,8 +93,8 @@
         .text-left { text-align: left; }
         .text-center { text-align: center; }
 
-        /* Column Widths */
-        .col-no { width: 15px; }
+        Column Widths
+        .col-no { width: 8px; }
         .col-unit { width: 80px; }
         .col-date { width: 75px; }
         .col-pic { width: 100px; }
@@ -108,6 +108,7 @@
         .signature-date {
             text-align: right;
             margin-bottom: 15px;
+            font-size: 12pt;
             font-style: italic;
         }
 
@@ -167,7 +168,7 @@
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
                 <th>Sasaran Peserta</th>
-                <th class="col-pic">PIC</th>
+                <th class="col-pic">PIC Project</th>
                 <th style="width: 120px;">Aktor (RACI)</th>
             </tr>
         </thead>
@@ -202,7 +203,7 @@
                         @endphp
                         {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
                     </td>
-                    <td class="text-left" style="font-size: 8pt; color: #444;">
+                    <td class="text-left" style="font-size: 10pt; color: #444;">
                         @php
                             $raciGroups = $programKerja->aktor->groupBy(function($item) {
                                 return $item->darci->darci ?? 'Unknown';
