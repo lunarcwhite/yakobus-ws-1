@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\ProgramKerjaStatsOverview;
+use App\Filament\Widgets\TujuanStrategisOverviewWidget;
+use App\Filament\Widgets\TujuanStrategisDetailWidget;
 use App\Imports\DatabaseImport;
 use App\Livewire\ProkerPerUnitChart;
 use EightyNine\ExcelImport\ExcelImportAction;
@@ -31,6 +33,8 @@ class Dashboard extends BaseDashboard
             AccountWidget::class,
             ProgramKerjaStatsOverview::class,
             ProkerPerUnitChart::class,
+            TujuanStrategisOverviewWidget::class,
+            TujuanStrategisDetailWidget::class,
         ];
     }
 
@@ -42,7 +46,7 @@ class Dashboard extends BaseDashboard
                 ->sampleFileExcel(
                     url: url('excel/seeder'),
                     sampleButtonLabel: 'Download Sample Excel',
-                    customiseActionUsing: fn (Action $action) => $action->color('secondary')
+                    customiseActionUsing: fn(Action $action) => $action->color('secondary')
                         ->icon('heroicon-m-clipboard')
                         ->requiresConfirmation(),
                 )
@@ -50,7 +54,7 @@ class Dashboard extends BaseDashboard
                 ->modelLabel('')
                 ->modalDescription('Import data ke database dari file Excel.')
                 ->color('success')
-                ->visible(fn () => auth()->user()->hasRole('SUPER_ADMIN')),
+                ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN')),
 
         ];
     }
