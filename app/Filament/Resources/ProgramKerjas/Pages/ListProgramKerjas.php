@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Auth;
 
 class ListProgramKerjas extends ListRecords
 {
@@ -13,7 +14,10 @@ class ListProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Project'),
+            CreateAction::make()->label('Buat design project')
+                ->visible(function () {
+                    return Auth::user()->hasRole(['KEPALA_UNIT', 'UNIT']);
+                }),
         ];
     }
 }

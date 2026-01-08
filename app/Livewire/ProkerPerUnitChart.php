@@ -10,9 +10,9 @@ class ProkerPerUnitChart extends ApexChartWidget
 {
     protected static ?string $chartId = 'prokerPerUnitChart';
 
-    protected static ?string $heading = 'Program Kerja Overview'; // More succinct heading
+    protected static ?string $heading = 'Project overview'; // More succinct heading
 
-    protected static ?string $subheading = 'Total Program Kerja per Unit'; // Added subheading for context
+    protected static ?string $subheading = 'Total project per unit/division'; // Added subheading for context
 
     protected static ?int $sort = 2;
 
@@ -30,7 +30,7 @@ class ProkerPerUnitChart extends ApexChartWidget
             ->get();
 
         $labels = $organizations->pluck('nama_organization')->toArray();
-        $counts = $organizations->pluck('program_kerja_count')->map(fn ($v) => (int) $v)->toArray();
+        $counts = $organizations->pluck('program_kerja_count')->map(fn($v) => (int) $v)->toArray();
 
         // Aesthetic Color Palette (Matches Filament Default Primary)
         $primaryColor = '#F59E0B'; // Amber (or change to '#3b82f6' for Blue)
