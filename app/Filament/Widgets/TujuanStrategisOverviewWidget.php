@@ -11,6 +11,11 @@ use Filament\Schemas\Components\Group;
 
 class TujuanStrategisOverviewWidget extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
+    }
+
     protected function getStats(): array
     {
         $user = Auth::user();

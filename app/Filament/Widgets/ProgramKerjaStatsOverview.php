@@ -39,14 +39,12 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
             $approvalUrl = '/admin/approval-program-kerja-p-l-h-s';
             $approvalColor = 'danger'; // Default to danger for PLH
             $approvalIcon = 'heroicon-m-bell-alert';
-
         } elseif ($isSuperAdmin) {
             // Superadmin: Check Status 3 & 4
             $queryApproval->whereIn('status_approval', [3, 4]);
             $approvalLabel = 'Total Menunggu Approval';
             $approvalColor = 'warning';
             $approvalIcon = 'heroicon-m-clipboard-document-check';
-
         } else {
             // Regular User: Check Status 3 (Own Org)
             $queryApproval->where('id_organization', $user->id_organization)
@@ -75,7 +73,7 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
         return [
             Group::make([
 
-                Stat::make('Total Program Kerja', $countTotal)
+                Stat::make('Total project', $countTotal)
                     ->description('7 hari terakhir')
                     ->descriptionIcon('heroicon-m-arrow-trending-up')
                     ->chart($trendTotal) // REAL DATA

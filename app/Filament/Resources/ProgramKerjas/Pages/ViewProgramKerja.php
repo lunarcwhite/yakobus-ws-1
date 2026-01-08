@@ -284,10 +284,10 @@ class ViewProgramKerja extends ViewRecord
                 ->hidden(
                     fn($record) =>
                     // 1. Disable if approval is 3
-                    in_array($record->status_approval, [3, 4])
+                    in_array($record->status_approval, [1, 3, 4])
 
-                        // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
-                        || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
+                    // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
+                    // || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                 ),
 
         ];

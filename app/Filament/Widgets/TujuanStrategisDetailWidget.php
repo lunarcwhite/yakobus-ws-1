@@ -16,6 +16,11 @@ class TujuanStrategisDetailWidget extends BaseWidget
 
     protected static ?int $sort = 2;
 
+    public static function canView(): bool
+    {
+        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
+    }
+
     public function table(Table $table): Table
     {
         $user = Auth::user();
@@ -92,7 +97,6 @@ class TujuanStrategisDetailWidget extends BaseWidget
                             ->tooltip('Lihat distribusi lengkap')
                             ->modalHeading(fn(TujuanStrategis $record) => 'Distribusi Strategic Objectives: ' . $record->tujuan_strategis)
                             ->modalContent(function (TujuanStrategis $record): HtmlString {
-                                // Tambahkan di bagian atas modalContent
                                 // $isDark = '<script>document.documentElement.classList.contains("dark")</script>';
 
                                 // // Contoh conditional styling
