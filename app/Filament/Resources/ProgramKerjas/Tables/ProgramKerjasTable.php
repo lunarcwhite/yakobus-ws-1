@@ -169,8 +169,9 @@ class ProgramKerjasTable
                     }),
                 Action::make('cetak_rekap_semua')
                     ->label('Cetak Rekap Project')
+                    ->visible(fn() => $user->hasRole(['PLH', 'SUPER_ADMIN']))
                     ->icon('heroicon-o-printer')
-                    ->color('success')
+                    ->color('info')
                     ->url(route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(),
             ])

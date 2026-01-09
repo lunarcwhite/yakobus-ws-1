@@ -16,7 +16,7 @@ class ListProgramKerjas extends ListRecords
         return [
             CreateAction::make()->label('Buat design project')
                 ->visible(function () {
-                    return Auth::user()->hasRole(['KEPALA_UNIT', 'UNIT']);
+                    return Auth::user()->hasRole(['KEPALA_UNIT', 'UNIT', 'SUPER_ADMIN']);
                 }),
         ];
     }

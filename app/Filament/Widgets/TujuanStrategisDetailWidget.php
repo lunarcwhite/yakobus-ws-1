@@ -14,6 +14,8 @@ class TujuanStrategisDetailWidget extends BaseWidget
 {
     protected int | string | array $columnSpan = 'full';
 
+    protected static ?string $heading = 'Distribusi Strategic objectives'; // More succinct heading
+
     protected static ?int $sort = 2;
 
     public static function canView(): bool
@@ -60,7 +62,7 @@ class TujuanStrategisDetailWidget extends BaseWidget
                     ->color(fn(int $state): string => match (true) {
                         $state === 0 => 'danger',
                         $state < 3 => 'warning',
-                        $state < 6 => 'success',
+                        $state > 3 => 'success',
                         default => 'primary',
                     })
                     ->icon(fn(int $state): string => $state > 0 ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
@@ -77,7 +79,7 @@ class TujuanStrategisDetailWidget extends BaseWidget
                         $distribution = $record->programKerja
                             ->groupBy('id_organization')
                             ->map(function ($items) {
-                                return ($items->first()->organization->nama_organization ?? 'Unknown') . ': ' . $items->count() . ' project';
+                                return ($items->first()->organization->nama_organization ?? 'Unknown') . ': ' . $items->count() . ' project, ';
                             })
                             ->take(3)
                             ->join("\n");
@@ -85,10 +87,10 @@ class TujuanStrategisDetailWidget extends BaseWidget
                         $remaining = $record->programKerja->groupBy('id_organization')->count();
 
                         if ($remaining > 3) {
-                            $distribution .= "\n\n+" . ($remaining - 3) . " unit lainnya\n(Klik tombol Detail untuk melihat semua)";
+                            $distribution .= "\n\n+" . ($remaining - 3) . " unit/division lainnya\n(Klik untuk melihat semua)";
                         }
 
-                        return $distribution;
+                        return new HtmlString($distribution);
                     })
                     ->action(
                         Action::make('viewDistribution')
