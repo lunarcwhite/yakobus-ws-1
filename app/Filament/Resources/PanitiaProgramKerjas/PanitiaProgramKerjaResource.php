@@ -21,15 +21,15 @@ class PanitiaProgramKerjaResource extends Resource
 {
     protected static ?string $model = PanitiaProgramKerja::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Program Kerja';
+    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Project';
 
     protected static ?int $navigationSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::UserGroup;
 
-    protected static ?string $pluralModelLabel = 'Panitia Program Kerja';
+    protected static ?string $pluralModelLabel = 'Panitia Project';
 
-    protected static ?string $pluralLabel = 'Panitia Program Kerja';
+    protected static ?string $pluralLabel = 'Panitia Project';
 
     protected static bool $shouldRegisterNavigation = false;
 

@@ -18,11 +18,14 @@ class DaftarKebutuhanForm
         $recordId = Request::query('record');
         return $schema
             ->components([
-                Section::make('Program kerja')->schema([
+                Section::make('Project')->schema([
                     Select::make('id_program_kerja')
                         ->hiddenLabel()
                         ->searchable()
                         ->relationship('programKerja', 'nama_program_kerja')
+                        ->getOptionLabelFromRecordUsing(
+                            fn($record) => $record->nama_program_kerja ?? '—'
+                        )
                         ->preload()
                         ->live()
                         ->default($recordId)

@@ -120,7 +120,7 @@ class PerencanaanProgramKerjaWidget extends StatsOverviewWidget
         // --- 3. MENGEMBALIKAN ARRAY STATS ---
         return [
             Stat::make('Daftar Panitia', $statusPanitia['data'])->icon($statusPanitia['icon'])->color($statusPanitia['color'])->url($statusPanitia['url']),
-            Stat::make('Linimasa Program Kerja', $statusLinimasa['data'])->icon($statusLinimasa['icon'])->color($statusLinimasa['color'])->url($statusLinimasa['url']),
+            Stat::make('Linimasa Project', $statusLinimasa['data'])->icon($statusLinimasa['icon'])->color($statusLinimasa['color'])->url($statusLinimasa['url']),
             Stat::make('Daftar Materi', $statusMateri['data'])->icon($statusMateri['icon'])->color($statusMateri['color'])->url($statusMateri['url']),
             Stat::make('Daftar Kebutuhan', $statusKebutuhan['data'])->icon($statusKebutuhan['icon'])->color($statusKebutuhan['color'])->url($statusKebutuhan['url'])
         ];

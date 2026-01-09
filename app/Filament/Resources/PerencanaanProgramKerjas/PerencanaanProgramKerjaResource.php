@@ -21,9 +21,9 @@ class PerencanaanProgramKerjaResource extends Resource
 {
     protected static ?string $model = PerencanaanProgramKerja::class;
 
-    protected static ?string $pluralModelLabel = 'Perencanaan Program Kerja';
+    protected static ?string $pluralModelLabel = 'Perencanaan Project';
 
-    protected static ?string $pluralLabel = 'Perencanaan Program Kerja';
+    protected static ?string $pluralLabel = 'Perencanaan Project';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 

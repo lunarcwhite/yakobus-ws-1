@@ -21,13 +21,13 @@ class LinimasaProgramKerjaResource extends Resource
 {
     protected static ?string $model = LinimasaProgramKerja::class;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengelolaan Program Kerja';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengelolaan Project';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDateRange;
 
-    protected static ?string $pluralModelLabel = 'Linimasa Program Kerja';
+    protected static ?string $pluralModelLabel = 'Linimasa Project';
 
-    protected static ?string $pluralLabel = 'Linimasa Program Kerja';
+    protected static ?string $pluralLabel = 'Linimasa Project';
 
     protected static ?int $navigationSort = 7;
 
