@@ -90,6 +90,13 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-calendar')
                     ->group('Penjadwalan')
                     ->sort(1),
+                NavigationItem::make('Cetak Rekap Project')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['PLH', 'SUPER_ADMIN']))
+                    ->url(fn() => route('program-kerja.cetak-rekap'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-printer')
+                    ->group('Pelaporan')
+                    ->sort(1),
             ])
             ->navigationGroups([
                 'Kelola Master Data',
