@@ -37,7 +37,7 @@ class ProgramKerja extends Model
         'stamps_diajukan',
         'stamps_diapprove_kepala_unit',
         'stamps_diapprove_plh',
-        'batas_waktu_diapprove',
+        'batas_waktu_diapprove',    
 
     ];
 
@@ -89,21 +89,20 @@ class ProgramKerja extends Model
         foreach ($this->outcomes()->get() as $outcome) {
             if (
                 $outcome->indikatorOutcome()
-                ->whereNull('indikator_outcome')
-                ->exists()
+                    ->whereNull('indikator_outcome')
+                    ->exists()
             ) {
                 $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
             if (
                 $outcome->outputOutcome()
-                ->whereNull('output_outcome')
-                ->exists()
+                    ->whereNull('output_outcome')
+                    ->exists()
             ) {
                 $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }
         }
-
 
         if ($this->sasaranPeserta()->whereNotNull('jumlah_peserta')->count() == 0) {
             $missing[] = 'Target Peserta';
@@ -135,7 +134,6 @@ class ProgramKerja extends Model
     {
         return empty($this->getIncompleteFields());
     }
-
 
     public function getActivitylogOptions(): LogOptions
     {

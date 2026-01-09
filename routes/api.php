@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PenjadwalanApiController;
+use App\Http\Controllers\ProjectApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -28,3 +29,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);
 
 });
+
+// API untuk aplikasi anggaran
+Route::get('/tahun-pelajaran', [ProjectApiController::class, 'getTahunPelajaran']);
+Route::get('/unit', [ProjectApiController::class, 'getDivision']);
+
+Route::get('/project', [ProjectApiController::class, 'getProject']);
+Route::get('/project/{id}', [ProjectApiController::class, 'getDetailProject']);
+
+Route::get('/project/all/phase', [ProjectApiController::class, 'getAllProjectPhase']);
+Route::get('/project/{id}/phase', [ProjectApiController::class, 'getProjectPhase']);
+
+Route::get('/project/all/schedule', [ProjectApiController::class, 'getAllProjectTanggalPelaksanaan']);
+Route::get('/project/{id}/schedule', [ProjectApiController::class, 'getProjectTanggalPelaksanaan']);
+
+Route::get('/project/all/raci', [ProjectApiController::class, 'getAllProjectRaci']);
+Route::get('/project/{id}/raci', [ProjectApiController::class, 'getProjectRaci']);
+
+Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']);
+Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
