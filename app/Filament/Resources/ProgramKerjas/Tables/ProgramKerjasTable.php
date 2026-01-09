@@ -167,13 +167,6 @@ class ProgramKerjasTable
                             'revisions' => $revisions,
                         ]);
                     }),
-                Action::make('cetak_rekap_semua')
-                    ->label('Cetak Rekap Project')
-                    ->visible(fn() => $user->hasRole(['PLH', 'SUPER_ADMIN']))
-                    ->icon('heroicon-o-printer')
-                    ->color('info')
-                    ->url(route('program-kerja.cetak-rekap'))
-                    ->openUrlInNewTab(),
             ])
             ->recordActions([
                 ViewAction::make(),
