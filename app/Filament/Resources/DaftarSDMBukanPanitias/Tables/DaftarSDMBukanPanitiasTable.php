@@ -2,8 +2,6 @@
 
 namespace App\Filament\Resources\DaftarSDMBukanPanitias\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -16,13 +14,13 @@ class DaftarSDMBukanPanitiasTable
     public static function configure(Table $table): Table
     {
         $user = auth()->user();
-        
+
         return $table
             ->query(
                 ProgramKerja::query()
                     ->when(
                         $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        fn ($query) => $query->where('id_organization', $user->id_organization)
+                        fn($query) => $query->where('id_organization', $user->id_organization)
                     )
             )
             ->columns([

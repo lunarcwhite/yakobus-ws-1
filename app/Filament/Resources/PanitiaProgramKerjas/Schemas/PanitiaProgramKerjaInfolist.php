@@ -14,8 +14,8 @@ class PanitiaProgramKerjaInfolist
     {
         return $schema
             ->schema([
-                Section::make('Informasi Program Kerja')->schema([
-                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
+                Section::make('Informasi Project')->schema([
+                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Project'),
                 ])->columnSpanFull(),
                 Section::make('Informasi Panitia')
                     ->schema([
@@ -25,23 +25,23 @@ class PanitiaProgramKerjaInfolist
                             ->schema([
                                 TextEntry::make('peranPanitia.peran_panitia')->label('Peran'),
                                 RepeatableEntry::make('aktorPanitiaProgramKerja')
-                                ->grid(2)
-                                ->hiddenLabel()
+                                    ->label('Aktor')
+                                    ->grid(2)
                                     ->schema([
-                                        TextEntry::make('employee.nama')->label('Aktor'),
+                                        TextEntry::make('employee.nama')->hiddenLabel(),
                                         TextEntry::make('employee.job_level')->hiddenLabel(),
                                     ]),
                                 RepeatableEntry::make('tugasPanitiaProgramKerja')
-                                ->hiddenLabel()
+                                    ->label('Tugas')
                                     ->schema([
                                         TextEntry::make('tugas')
-                                        ->hiddenLabel(),
-                                        TextEntry::make('tools')
-                                        ->hiddenLabel()
+                                            ->hiddenLabel(),
+                                        // TextEntry::make('tools')
+                                        //     ->hiddenLabel()
                                     ]),
                             ])
                             ->columnSpanFull(),
-                        ])
+                    ])
                     ->columnSpanFull()
                     ->collapsible(),
             ]);

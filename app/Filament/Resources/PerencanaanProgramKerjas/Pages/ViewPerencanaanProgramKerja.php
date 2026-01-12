@@ -11,6 +11,9 @@ class ViewPerencanaanProgramKerja extends ViewRecord
 {
     protected static string $resource = PerencanaanProgramKerjaResource::class;
 
+    protected static ?string $title = 'Lihat Perencanaan Project';
+
+
     protected function getHeaderActions(): array
     {
         return [

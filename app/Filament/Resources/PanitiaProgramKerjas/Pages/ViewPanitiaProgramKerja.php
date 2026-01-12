@@ -7,10 +7,14 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\PanitiaProgramKerja;
+use Filament\Actions\Action;
 
 class ViewPanitiaProgramKerja extends ViewRecord
 {
     protected static string $resource = PanitiaProgramKerjaResource::class;
+
+    protected static ?string $title = 'Lihat Panitia Project';
+
 
     public function getRecord(): Model
     {
@@ -25,10 +29,26 @@ class ViewPanitiaProgramKerja extends ViewRecord
 
         return $record;
     }
-    
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+                    $currentUrl = url()->current();
+
+                    // Logika: Jika URL sebelumnya sama dengan URL sekarang (misal setelah refresh/save)
+                    // maka arahkan ke halaman Index resource tersebut sebagai fallback.
+                    if ($previousUrl === $currentUrl || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
             EditAction::make(),
         ];
     }

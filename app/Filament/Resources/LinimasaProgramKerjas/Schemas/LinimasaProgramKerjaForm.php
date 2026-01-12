@@ -124,7 +124,7 @@ class LinimasaProgramKerjaForm
                             Repeater::make('daftarKegiatan')
                                 ->hiddenLabel()
                                 ->reorderable(false)
-                                ->addActionLabel('Tambah activity')
+                                ->addActionLabel('Tambah sub activity')
                                 ->table([
                                     TableColumn::make('Sub activity'),
                                     TableColumn::make('PIC'),

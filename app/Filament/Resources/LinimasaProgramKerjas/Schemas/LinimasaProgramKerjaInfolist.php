@@ -15,8 +15,8 @@ class LinimasaProgramKerjaInfolist
     {
         return $schema
             ->schema([
-                Section::make('Informasi Program Kerja')->schema([
-                    TextEntry::make('aktivitasKunci.faseProgramKerja.programKerja.nama_program_kerja')->label('Nama Program Kerja'),
+                Section::make('Informasi Project')->schema([
+                    TextEntry::make('aktivitasKunci.faseProgramKerja.programKerja.nama_program_kerja')->label('Nama Project'),
                 ])->columnSpanFull(),
                 Section::make('Informasi Linimasa')
                     ->collapsed()
@@ -24,18 +24,18 @@ class LinimasaProgramKerjaInfolist
                         RepeatableEntry::make('faseProgramKerja')
                             ->hiddenLabel()
                             ->schema([
-                                TextEntry::make('faseAktifitas.fase')->label('Fase'),
+                                TextEntry::make('faseAktifitas.fase')->label('Phase'),
                                 RepeatableEntry::make('aktivitasKunci')
                                     ->hiddenLabel()
                                     ->schema([
                                         Group::make([
-                                            TextEntry::make('aktivitas_kunci')->label('Aktifitas kunci'),
-                                            TextEntry::make('output_aktivitas')->label('Output aktivitas'),
+                                            TextEntry::make('aktivitas_kunci')->label('Activity'),
+                                            TextEntry::make('output_aktivitas')->label('Output activity'),
                                         ])->columns(2),
                                         RepeatableEntry::make('linimasaProgramKerja')
-                                            ->label('Linimasa kegiatan dari aktivitas kunci')
+                                            ->label('Linimasa sub activity dari activity ini')
                                             ->table([
-                                                TableColumn::make('Kegiatan'),
+                                                TableColumn::make('Sub activity'),
                                                 TableColumn::make('PIC'),
                                                 TableColumn::make('Rencana mulai'),
                                                 TableColumn::make('Rencana selesai'),

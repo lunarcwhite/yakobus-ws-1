@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\DaftarMateris\Pages;
 
-use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
-use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Database\Eloquent\Model;
 use App\Models\DaftarMateri;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Model;
+use Filament\Resources\Pages\CreateRecord;
+use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
+use Filament\Actions\Action;
 
 class CreateDaftarMateri extends CreateRecord
 {
@@ -15,49 +17,67 @@ class CreateDaftarMateri extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        // dd($data);
+        $this->programKerjaId = $data['id_program_kerja'] ?? null;
 
-        $idProgram = $data['id_program_kerja'];
+        return DB::transaction(function () use ($data) {
+            $lastCreated = null;
 
-        $this->programKerjaId = $idProgram;
+            foreach ($data['outputKunci'] ?? [] as $item) {
+                $idOutputOutcome = $item['id_output_outcome'] ?? null;
+                $daftarMateri = $item['daftarMateri'] ?? [];
 
-        $outputKunci = $data['outputKunci'] ?? [];
-        // dd($outputKunci);
-        foreach ($outputKunci as $item) {
-            // dd($item);
-            foreach ($item['daftarMateri'] as $value) {
-                try {
-                    $materi = DaftarMateri::create([
-                        'id_output_outcome' => $item['id_output_outcome'] ?? null,
-                        'id_program_kerja' => $idProgram,
-                        'materi' => $value['materi'] ?? null,
-                        'tujuan' => $value['tujuan'] ?? null,
-                        'keterangan' => $value['keterangan'] ?? null,
-                    ]);
-                } catch (\Throwable $th) {
-                    dd($th->getMessage());
+                if (!empty($daftarMateri)) {
+                    // Mapping data untuk insert massal
+                    $payload = array_map(fn($value) => [
+                        'id_program_kerja'  => $this->programKerjaId,
+                        'id_output_outcome' => $idOutputOutcome,
+                        'materi'            => $value['materi'] ?? null,
+                        'tujuan'            => $value['tujuan'] ?? null,
+                        'keterangan'        => $value['keterangan'] ?? null,
+                        'created_at'        => now(),
+                        'updated_at'        => now(),
+                    ], $daftarMateri);
+
+                    // Menggunakan insert/createMany untuk efisiensi
+                    DaftarMateri::insert($payload);
+
+                    // Ambil satu instance untuk dikembalikan ke Filament
+                    $lastCreated = DaftarMateri::latest()->first();
                 }
             }
-        }
 
-        return new DaftarMateri;
+            // Return Model instance
+            return $lastCreated ?? new DaftarMateri();
+        });
     }
 
     protected function getRedirectUrl(): string
     {
-        // Ambil ID Program Kerja yang disimpan
-        $programKerjaId = $this->programKerjaId;
-
-        // Cek jika ID Program Kerja ditemukan
-        if ($programKerjaId) {
-            // Contoh 1: Redirect ke halaman Index (List) Resource DaftarMateri
-            // dengan Query Parameter filter Program Kerja (Paling umum)
-            $url = route('filament.admin.resources.perencanaan-program-kerjas.view', ['record' => $programKerjaId]);
-
-            return $url;
+        if ($this->programKerjaId) {
+            return route('filament.admin.resources.perencanaan-program-kerjas.view', [
+                'record' => $this->programKerjaId
+            ]);
         }
 
-        // Default: Jika ID Program Kerja tidak ditemukan, kembali ke halaman Index Resource
         return $this->getResource()::getUrl('index');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+        ];
     }
 }
