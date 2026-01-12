@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\ProgramKerja;
+use App\Models\StatusApproval;
 use App\Models\TahunPelajaran;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -279,6 +280,7 @@ class ProjectApiController extends Controller
 
     private function transformProject($project)
     {
+
         return [
             'id' => $project->id,
             'nama_project' => $project->nama_program_kerja,
@@ -291,8 +293,6 @@ class ProjectApiController extends Controller
 
             'kriteria_sasaran_peserta' => $project->kriteria_sasaran_peserta,
             'status_approval' => $this->mapStatusApproval($project->status_approval),
-            'status_change_by' => $project->status_changed_by,
-            'status_phase' => $project->status_phase,
 
             'stamp_diajukan' => $this->formatDateTime($project->stamps_diajukan),
             'stamp_diapprove_kepala_unit' => $this->formatDateTime($project->stamps_diapprove_kepala_unit),
@@ -417,14 +417,22 @@ class ProjectApiController extends Controller
 
     private function mapStatusApproval($status)
     {
+        if ($status == null) {
+            return 'Unknown Status';
+        }
+
+        $value = $status instanceof StatusApproval ? $status->value : $status;
+
         $statusMap = [
-            0 => 'Pending',
-            1 => 'Approved',
-            2 => 'Need a Revision',
-            3 => 'Submitted',
-            4 => 'Submitted to Executive Director',
+            0 => 'Pending',                         // PENDING
+            1 => 'Approved by Kepala Unit',         // DIAPPROVE_KEPALA_UNIT
+            2 => 'Rejected by Kepala Unit',         // DIREJECT_KEPALA_UNIT
+            3 => 'Submitted',                       // DIAJUKAN
+            4 => 'Submitted to PLH',                // DIAJUKAN_KE_PLH
+            5 => 'Rejected by PLH',                 // DIREJECT_PLH
+            6 => 'Approved by PLH',                 // DIAPPROVE_PLH
         ];
 
-        return $statusMap[$status] ?? 'Unknown Status';
+        return $statusMap[$value] ?? 'Unknown Status';
     }
 }

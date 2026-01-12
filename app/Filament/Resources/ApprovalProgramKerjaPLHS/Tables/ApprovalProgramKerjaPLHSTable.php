@@ -7,6 +7,7 @@ use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
+use App\Models\StatusApproval;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalTerakhirApprovalPlh;
 use App\Models\TujuanStrategis;
@@ -24,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use PHPUnit\Logging\OpenTestReporting\Status;
 
 class ApprovalProgramKerjaPLHSTable
 {
@@ -49,9 +51,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->withCount([
                         'programKerja',
                         'programKerja as belum_diapprove_count' => function ($query) {
-                            $query->where('status_approval', 4)
-                                ->where('status_changed_by', 'Kepala Unit')
-                                ->where('status_phase', 'Approved');
+                            $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                         },
                     ])
             )
@@ -70,7 +70,7 @@ class ApprovalProgramKerjaPLHSTable
                 TextColumn::make('belum_diapprove_count')
                     ->label('Project unit/division yang perlu di approve')
                     ->badge()
-                    ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                    ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                     ->alignCenter(),
 
                 // TextColumn::make('validasi_isu')
@@ -224,9 +224,7 @@ class ApprovalProgramKerjaPLHSTable
                         $mySchedules = TanggalPelaksanaanKegiatan::query()
                             ->whereHas('programKerja', function ($q) use ($orgId) {
                                 $q->where('id_organization', $orgId)
-                                    ->where('status_approval', 4)
-                                    ->where('status_changed_by', 'Kepala Unit')
-                                    ->where('status_phase', 'Approved');
+                                    ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                             })
                             ->get();
 
@@ -249,9 +247,7 @@ class ApprovalProgramKerjaPLHSTable
 
                         $missingRenstraCount = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
                             $query->where('id_organization', $orgId)
-                                ->where('status_approval', 4)
-                                ->where('status_changed_by', 'Kepala Unit')
-                                ->where('status_phase', 'Approved');
+                                ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                         })->count();
 
                         $totalIssues += $missingRenstraCount;
@@ -277,7 +273,7 @@ class ApprovalProgramKerjaPLHSTable
                     })
                     ->action(
                         Action::make('viewValidationDetails')
-                            ->modalHeading(fn(Organization $record) => new HtmlString('
+                            ->modalHeading(fn (Organization $record) => new HtmlString('
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <div style="display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; background-color: #fee2e2; border-radius: 50%;">
                         <svg style="width: 24px; height: 24px; color: #dc2626;" fill="currentColor" viewBox="0 0 20 20">
@@ -286,7 +282,7 @@ class ApprovalProgramKerjaPLHSTable
                     </div>
                     <div>
                         <h3 style="font-size: 20px; font-weight: 700; color: #111827;">Detail Validasi Aturan Bisnis</h3>
-                        <p style="font-size: 14px; color: #6b7280; margin-top: 2px;">' . $record->nama_organization . '</p>
+                        <p style="font-size: 14px; color: #6b7280; margin-top: 2px;">'.$record->nama_organization.'</p>
                     </div>
                 </div>
             '))
@@ -299,9 +295,7 @@ class ApprovalProgramKerjaPLHSTable
                                 $mySchedules = TanggalPelaksanaanKegiatan::query()
                                     ->whereHas('programKerja', function ($q) use ($orgId) {
                                         $q->where('id_organization', $orgId)
-                                            ->where('status_approval', 4)
-                                            ->where('status_changed_by', 'Kepala Unit')
-                                            ->where('status_phase', 'Approved');
+                                            ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                                     })
                                     ->with('programKerja:id,nama_program_kerja,id_organization')
                                     ->get();
@@ -345,9 +339,7 @@ class ApprovalProgramKerjaPLHSTable
                                             ->where('id', '!=', $mySch->id)
                                             ->whereHas('programKerja', function ($q) use ($orgId) {
                                                 $q->where('id_organization', $orgId)
-                                                    ->where('status_approval', 4)
-                                                    ->where('status_changed_by', 'Kepala Unit')
-                                                    ->where('status_phase', 'Approved');
+                                                    ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                                             })
                                             ->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
                                             ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan)
@@ -366,7 +358,7 @@ class ApprovalProgramKerjaPLHSTable
 
                                             $conflicts[] = [
                                                 'proker1' => $mySch->programKerja->nama_program_kerja,
-                                                'proker2' => $other->programKerja->nama_program_kerja
+                                                'proker2' => $other->programKerja->nama_program_kerja,
                                             ];
                                         }
                                     }
@@ -375,16 +367,14 @@ class ApprovalProgramKerjaPLHSTable
                                 // Renstra check
                                 $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
                                     $query->where('id_organization', $orgId)
-                                        ->where('status_approval', 4)
-                                        ->where('status_changed_by', 'Kepala Unit')
-                                        ->where('status_phase', 'Approved');
+                                        ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                                 })->pluck('tujuan_strategis');
 
                                 // Build HTML with inline styles
                                 $html = '<div style="display: flex; flex-direction: column; gap: 24px; padding: 8px;">';
 
                                 // Global Issues Section
-                                if (!empty($globalIssues)) {
+                                if (! empty($globalIssues)) {
                                     $html .= '<div style="background: linear-gradient(to right, #fef2f2, #fee2e2); border-radius: 12px; padding: 20px; border-left: 4px solid #ef4444; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
                             <div style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background-color: #ef4444; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
@@ -393,7 +383,7 @@ class ApprovalProgramKerjaPLHSTable
                                 </svg>
                             </div>
                             <h4 style="font-size: 14px; font-weight: 700; color: #7f1d1d; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Tanggal Bentrok</h4>
-                            <span style="margin-left: auto; background-color: #fecaca; color: #991b1b; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">' . count($globalIssues) . ' Isu</span>
+                            <span style="margin-left: auto; background-color: #fecaca; color: #991b1b; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">'.count($globalIssues).' Isu</span>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 12px;">';
 
@@ -432,14 +422,14 @@ class ApprovalProgramKerjaPLHSTable
                                 </svg>
                             </div>
                             <h4 style="font-size: 14px; font-weight: 700; color: #7c2d12; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Strategic objectives yang belum memiliki project</h4>
-                            <span style="margin-left: auto; background-color: #fed7aa; color: #9a3412; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">' . $missingRenstra->count() . ' Item</span>
+                            <span style="margin-left: auto; background-color: #fed7aa; color: #9a3412; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">'.$missingRenstra->count().' Item</span>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 8px;">';
 
                                     foreach ($missingRenstra as $index => $item) {
                                         $html .= "<div style='display: flex; align-items: flex-start; gap: 12px; background-color: white; border-radius: 8px; padding: 16px; border: 1px solid #fdba74; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: box-shadow 0.2s;'>
                             <div style='display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background-color: #ffedd5; color: #c2410c; border-radius: 50%; font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px;'>
-                                " . ($index + 1) . "
+                                ".($index + 1)."
                             </div>
                             <p style='font-size: 14px; color: #1f2937; flex: 1; line-height: 1.5; margin: 0;'>{$item}</p>
                         </div>";
@@ -449,7 +439,7 @@ class ApprovalProgramKerjaPLHSTable
                                 }
 
                                 // Conflicts Section
-                                if (!empty($conflicts)) {
+                                if (! empty($conflicts)) {
                                     $html .= '<div style="background: linear-gradient(to right, #fffbeb, #fef3c7); border-radius: 12px; padding: 20px; border-left: 4px solid #f59e0b; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
                             <div style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; background-color: #f59e0b; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
@@ -458,7 +448,7 @@ class ApprovalProgramKerjaPLHSTable
                                 </svg>
                             </div>
                             <h4 style="font-size: 14px; font-weight: 700; color: #78350f; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Konflik Jadwal Project</h4>
-                            <span style="margin-left: auto; background-color: #fde68a; color: #92400e; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">' . count($conflicts) . ' Konflik</span>
+                            <span style="margin-left: auto; background-color: #fde68a; color: #92400e; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 9999px;">'.count($conflicts).' Konflik</span>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 12px;">';
 
@@ -466,7 +456,7 @@ class ApprovalProgramKerjaPLHSTable
                                         $html .= "<div style='background-color: white; border-radius: 8px; padding: 16px; border: 1px solid #fcd34d; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: box-shadow 0.2s;'>
                             <div style='display: flex; align-items: center; gap: 12px;'>
                                 <div style='display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; background-color: #fef3c7; color: #b45309; border-radius: 50%; font-size: 12px; font-weight: 700; flex-shrink: 0;'>
-                                    " . ($index + 1) . "
+                                    ".($index + 1)."
                                 </div>
                                 <div style='flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;'>
                                     <div style='padding: 8px 12px; background-color: #dbeafe; border-radius: 8px; border: 1px solid #bfdbfe;'>
@@ -504,7 +494,7 @@ class ApprovalProgramKerjaPLHSTable
                                 </svg>
                                 <span style="font-size: 14px; font-weight: 600; color: #374151;">Total Isu yang Perlu Ditangani</span>
                             </div>
-                            <span style="background-color: #1f2937; color: white; font-size: 18px; font-weight: 700; padding: 8px 16px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">' . $totalAllIssues . '</span>
+                            <span style="background-color: #1f2937; color: white; font-size: 18px; font-weight: 700; padding: 8px 16px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">'.$totalAllIssues.'</span>
                         </div>
                     </div>';
                                 }
@@ -513,11 +503,11 @@ class ApprovalProgramKerjaPLHSTable
 
                                 return new HtmlString($html);
                             })
-                            ->modalWidth('xxl')
+                            ->modalWidth('4xl')
                             ->modalCancelAction(false)
                             ->modalSubmitActionLabel('Tutup')
                             ->modalSubmitAction(
-                                fn($action) => $action
+                                fn ($action) => $action
                                     ->color('gray')
                                     ->close()
                             )
@@ -531,7 +521,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->icon('heroicon-m-arrow-right-circle')
                     ->button()
                     ->outlined()
-                    ->url(fn(Organization $record) => route(
+                    ->url(fn (Organization $record) => route(
                         'filament.admin.resources.approval-program-kerjas.index',
                         ['filters' => ['id_organization' => ['value' => $record->id]]]
                     )),
@@ -542,18 +532,16 @@ class ApprovalProgramKerjaPLHSTable
                     ->color('success')
                     ->button()
                     // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
-                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Approve semua project unit/division ini?')
                     // ->modalDescription('This action will approve all project in this division.')
                     ->action(function (Organization $record) {
                         // Update Massal
                         ProgramKerja::where('id_organization', $record->id)
-                            ->where('status_approval', 4)
-                            ->where('status_changed_by', 'Kepala Unit')
-                            ->where('status_phase', 'Approved')
+                            ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                             ->update([
-                                'status_approval' => 1,
+                                'status_approval' => StatusApproval::DIAPPROVE_PLH,
                                 'status_changed_by' => 'PLH',
                                 'stamps_diapprove_plh' => now(),
 
@@ -570,10 +558,10 @@ class ApprovalProgramKerjaPLHSTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->button()
-                    ->modalWidth('xxl')
+                    ->modalWidth('3xl')
 
                     // Logic Visible: Hanya muncul jika ada proker yang pending
-                    ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                    ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Reject semua project unit/division ini?')
                     ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA project yang diajukan oleh unit/division ini.')
@@ -585,9 +573,7 @@ class ApprovalProgramKerjaPLHSTable
                         $mySchedules = TanggalPelaksanaanKegiatan::query()
                             ->whereHas('programKerja', function ($q) use ($orgId) {
                                 $q->where('id_organization', $orgId)
-                                    ->where('status_approval', 4)
-                                    ->where('status_changed_by', 'Kepala Unit')
-                                    ->where('status_phase', 'Approved');
+                                    ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                             })
                             ->with('programKerja')
                             ->get();
@@ -626,9 +612,7 @@ class ApprovalProgramKerjaPLHSTable
                                     ->where('id', '!=', $mySch->id)
                                     ->whereHas('programKerja', function ($q) use ($orgId) {
                                         $q->where('id_organization', $orgId)
-                                            ->where('status_approval', 4)
-                                            ->where('status_changed_by', 'Kepala Unit')
-                                            ->where('status_phase', 'Approved');
+                                            ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                                     })
                                     ->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
                                     ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan)
@@ -656,9 +640,7 @@ class ApprovalProgramKerjaPLHSTable
 
                         $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
                             $query->where('id_organization', $orgId)
-                                ->where('status_approval', 4)
-                                ->where('status_changed_by', 'Kepala Unit')
-                                ->where('status_phase', 'Approved');
+                                ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                         })->pluck('tujuan_strategis');
 
                         foreach ($missingRenstra as $item) {
@@ -739,9 +721,7 @@ class ApprovalProgramKerjaPLHSTable
                     ->action(function (Organization $record, array $data) {
                         // 1. Ambil semua proker yang pending di unit ini
                         $pendingProkers = ProgramKerja::where('id_organization', $record->id)
-                            ->where('status_approval', 4)
-                            ->where('status_changed_by', 'Kepala Unit')
-                            ->where('status_phase', 'Approved')
+                            ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                             ->get();
 
                         if ($pendingProkers->isEmpty()) {
@@ -765,7 +745,7 @@ class ApprovalProgramKerjaPLHSTable
 
                             // 4. Update Status Proker
                             $proker->update([
-                                'status_approval' => 2,
+                                'status_approval' => StatusApproval::DIREJECT_PLH,
                                 'status_changed_by' => 'PLH',
 
                             ]);

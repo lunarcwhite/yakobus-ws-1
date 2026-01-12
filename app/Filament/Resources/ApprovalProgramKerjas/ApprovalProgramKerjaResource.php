@@ -11,6 +11,7 @@ use App\Filament\Resources\ApprovalProgramKerjas\Schemas\ApprovalProgramKerjaInf
 use App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
+use App\Models\StatusApproval;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -39,7 +40,7 @@ class ApprovalProgramKerjaResource extends Resource
         }
 
         $count = ProgramKerja::where('id_organization', $user->id_organization)
-            ->where('status_approval', 3)
+            ->where('status_approval', StatusApproval::DIAJUKAN)
             ->count();
 
         return $count > 0 ? (string) $count : null;
