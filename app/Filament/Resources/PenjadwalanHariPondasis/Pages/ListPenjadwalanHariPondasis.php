@@ -21,7 +21,7 @@ class ListPenjadwalanHariPondasis extends ListRecords
 
                     return $data;
                 })
-                ->label('Tambah Hari Penting Yayasan')->modalHeading('Tambah Hari Penting Yayasan'),
+                ->label('Tambah Hari Penting Foundation Board')->modalHeading('Tambah Hari Penting Foundation Board'),
         ];
     }
 }

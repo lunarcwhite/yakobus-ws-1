@@ -25,9 +25,9 @@ class PenjadwalanHariPondasiResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $pluralModelLabel = 'Tanggal Penting Yayasan';
+    protected static ?string $pluralModelLabel = 'Tanggal Penting Foundation Board';
 
-    protected static ?string $pluralLabel = 'Tanggal Penting Yayasan';
+    protected static ?string $pluralLabel = 'Tanggal Penting Foundation Board';
 
     protected static ?string $recordTitleAttribute = 'name';
 
