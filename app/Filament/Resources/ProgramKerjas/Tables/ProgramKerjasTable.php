@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ProgramKerjas\Tables;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
+use App\Models\StatusApproval;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -85,28 +86,31 @@ class ProgramKerjasTable
                     ->sortable(),
 
                 TextColumn::make('status_approval')
-                    ->label('Status Approval')
+                    ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
                     ->sortable()
-                    ->formatStateUsing(fn($state) => match ($state) {
-                        0 => 'Pending',
-                        1 => 'Approved',
-                        2 => 'Butuh Revisi',
-                        3 => 'Diajukan',
-                        4 => 'Diajukan ke Executive Director',
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        StatusApproval::PENDING => 'Pending',
+                        StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
+                        StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
+                        StatusApproval::DIAJUKAN => 'Diajukan',
+                        StatusApproval::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
+                        StatusApproval::DIREJECT_PLH => 'Ditolak oleh Executive Director',
+                        StatusApproval::DIAPPROVE_PLH => 'Approved oleh Executive Director',
                         default => '-',
                     })
-                    ->color(fn($state) => match ($state) {
-                        0 => 'gray',
-                        1 => 'success',
-                        2 => 'danger',
-                        3 => 'info',
-                        4 => 'info',
+
+                    ->color(fn ($state) => match ($state) {
+                        StatusApproval::PENDING => 'gray',
+                        StatusApproval::DIAPPROVE_KEPALA_UNIT => 'success',
+                        StatusApproval::DIREJECT_KEPALA_UNIT => 'danger',
+                        StatusApproval::DIAJUKAN => 'info',
+                        StatusApproval::DIAJUKAN_KE_PLH => 'info',
+                        StatusApproval::DIREJECT_PLH => 'danger',
+                        StatusApproval::DIAPPROVE_PLH => 'success',
                         default => 'gray',
                     }),
 
-                TextColumn::make('status_changed_by')
-                    ->label('Diubah oleh'),
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
@@ -174,8 +178,7 @@ class ProgramKerjasTable
                     // Logic: You can only edit if you OWN it
                     ->visible(fn($record) => $record->id_organization == $user->id_organization)
                     ->hidden(
-                        fn($record) => in_array($record->status_approval, [1, 3, 4])
-                        // || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
+                        fn ($record) => in_array($record->status_approval, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_KEPALA_UNIT])
                     ),
 
                 Action::make('ajukanProgram')
@@ -184,21 +187,21 @@ class ProgramKerjasTable
                     ->color('info')
                     // Logic: Can only Ajukan if you OWN it
                     ->visible(
-                        fn($record) => $record->id_organization == $user->id_organization &&
-                            ($record->status_approval == 0 && $record->isComplete() || $record->status_approval == 2) &&
-                            $level != 'plh' && $record->isComplete()
+                        fn ($record) => $record->id_organization == $user->id_organization &&
+                            (in_array($record->status_approval, [StatusApproval::PENDING, StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH])) &&
+                            ! $user->hasRole('PLH') && $record->isComplete()
                     )
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan Project?')
                     // ->modalSubheading('Ajukan project untuk diapprove?')
-                    ->action(function ($record, array $data) {
+                    ->action(function ($record, array $data) use ($user) {
                         $record->update([
-                            'status_approval' => 3,
-                            'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
+                            'status_approval' => StatusApproval::DIAJUKAN,
+                            'status_changed_by' => $user->hasRole('KEPALA_UNIT') ? 'Kepala Unit' : 'Unit',
                             'status_phase' => 'Diajukan',
                             'stamps_diajukan' => now(),
                             'batas_waktu_diapprove' => now()->addWeekdays(5),
-                        ]);
+                        ]); // ubah ke 3
 
                         Notification::make()
                             ->title('Project diajukan')

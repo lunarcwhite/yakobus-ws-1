@@ -10,11 +10,26 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+enum StatusApproval: int
+{
+    case PENDING = 0;
+    case DIAPPROVE_KEPALA_UNIT = 1;
+    case DIREJECT_KEPALA_UNIT = 2;
+    case DIAJUKAN = 3;
+    case DIAJUKAN_KE_PLH = 4;
+    case DIREJECT_PLH = 5;
+    case DIAPPROVE_PLH = 6;
+}
+
 class ProgramKerja extends Model
 {
     use LogsActivity;
 
     protected $table = 'program_kerja';
+
+    protected $casts = [
+        'status_approval' => StatusApproval::class,
+    ];
 
     protected $fillable = [
         'id_tahun_pelajaran',
@@ -37,7 +52,7 @@ class ProgramKerja extends Model
         'stamps_diajukan',
         'stamps_diapprove_kepala_unit',
         'stamps_diapprove_plh',
-        'batas_waktu_diapprove',    
+        'batas_waktu_diapprove',
 
     ];
 

@@ -7,6 +7,7 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ApprovalProposal;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
+use App\Models\StatusApproval;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
@@ -15,6 +16,8 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Support\Facades\Auth;
+
+use function Illuminate\Log\log;
 
 class ViewProgramKerja extends ViewRecord
 {
@@ -28,19 +31,20 @@ class ViewProgramKerja extends ViewRecord
         $alreadyApproved = $approval && $approval->status_proposal;
 
         $level = auth()->user()->level;
+        $user = auth()->user();
 
         return [
             Action::make('ajukanProgram')
                 ->label('Ajukan Project')
                 ->color('info')
-                ->visible(fn($record) => ($record->status_approval == 0 || $record->status_approval == 2) && $level != 'plh' && $record->isComplete())  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => (in_array($record->status_approval, [StatusApproval::PENDING, StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH])) && ! $user->hasRole('PLH') && $record->isComplete())  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Ajukan project?') // judul modal
                 // ->modalSubheading('Submit project to get Approval?')
-                ->action(function ($record) {
+                ->action(function ($record) use ($user) {
                     $record->update([
-                        'status_approval' => 3,
-                        'status_changed_by' => auth()->user()->level == 'kepala_unit' ? 'Kepala Unit' : 'Unit',
+                        'status_approval' => StatusApproval::DIAJUKAN,
+                        'status_changed_by' => $user->hasRole('KEPALA_UNIT') ? 'Kepala Unit' : 'Unit',
                         'status_phase' => 'Diajukan',
                         'stamps_diajukan' => now(),
                         'batas_waktu_diapprove' => now()->addWeekdays(5),
@@ -54,20 +58,21 @@ class ViewProgramKerja extends ViewRecord
             Action::make('approveProgramKU')
                 ->label('Approve Project')
                 ->color('info')
-                ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Diajukan') && $record->status_approval != 2)  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAJUKAN) &&
+                ($record->status_approval != StatusApproval::DIREJECT_KEPALA_UNIT || $record->status_approval != StatusApproval::DIREJECT_PLH))  // muncul hanya jika status_approval = 0
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Approve Project?') // judul modal
                 ->modalSubheading('Yakin ingin approve project ini?')
                 ->action(function ($record) {
                     try {
                         $record->update([
-                            'status_approval' => 1,
+                            'status_approval' => StatusApproval::DIAPPROVE_KEPALA_UNIT,
                             'status_changed_by' => 'Kepala Unit',
                             'status_phase' => 'Approved',
                             'stamps_diapprove_kepala_unit' => now(),
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
-                        dd($th->getMessage());
+                        log($th->getMessage());
 
                         return;
                     }
@@ -82,20 +87,20 @@ class ViewProgramKerja extends ViewRecord
                 ->label('Ajukan Project')
                 ->icon('heroicon-s-check-circle')
                 ->color('warning')
-                ->visible(fn($record) => ($level == 'kepala_unit' && $record->status_phase == 'Approved') && $record->status_approval == 1 && $record->status_changed_by == 'Kepala Unit')  // muncul hanya jika status_approval = 0
+                ->visible(fn ($record) => ($user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAPPROVE_KEPALA_UNIT))
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Ajukan project ke Executive Director?') // judul modal
                 // ->modalSubheading('Yakin ingin mengajukan kembali program ini?')
                 ->action(function ($record) {
                     try {
                         $record->update([
-                            'status_approval' => 4,
+                            'status_approval' => StatusApproval::DIAJUKAN_KE_PLH,
                             'status_changed_by' => 'Kepala Unit',
                             'status_phase' => 'Approved',
 
                         ]); // ubah ke 3
                     } catch (\Throwable $th) {
-                        dd($th->getMessage());
+                        log($th->getMessage());
 
                         return;
                     }
@@ -133,12 +138,12 @@ class ViewProgramKerja extends ViewRecord
 
             Action::make('rejectProgramKU')
                 ->label(
-                    fn($record) => ($record->status_phase == 'Diajukan' && $record->status_approval == 2)
+                    fn ($record) => ($record->status_approval == StatusApproval::DIREJECT_KEPALA_UNIT)
                         ? 'Tambah revisi'
                         : 'Reject Project'
                 )
                 ->color('danger')
-                ->visible(fn($record) => $level == 'kepala_unit' && $record->status_phase == 'Diajukan')
+                ->visible(fn ($record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAJUKAN)
                 ->requiresConfirmation() // tampilkan modal konfirmasi
                 ->modalHeading('Reject Project?') // judul modal
                 ->modalButton('Reject')
@@ -164,7 +169,7 @@ class ViewProgramKerja extends ViewRecord
                                 ->label('Keterangan revisi'),
                         ])
                         ->itemNumbers()
-                        ->itemLabel(fn(array $state): ?string => $state['bagian_yang_perlu_direvisi'] . ' - Catatan ' ?? 'bagian_yang_perlu_direvisi ke - '),
+                        ->itemLabel(fn (array $state): ?string => $state['bagian_yang_perlu_direvisi'].' - Catatan ' ?? 'bagian_yang_perlu_direvisi ke - '),
                 ])
                 ->action(function (array $data) use ($idProgramKerja) {
                     foreach ($data['revisi'] as $revisi) {
@@ -173,7 +178,7 @@ class ViewProgramKerja extends ViewRecord
                         try {
                             RevisiProgramKerja::create($revisi);
                             ProgramKerja::where('id', $idProgramKerja)->update([
-                                'status_approval' => 2,
+                                'status_approval' => StatusApproval::DIREJECT_KEPALA_UNIT,
                                 'status_changed_by' => 'Kepala Unit',
                             ]);
                         } catch (\Throwable $th) {
@@ -280,13 +285,11 @@ class ViewProgramKerja extends ViewRecord
             //     ->modalDescription('Anda Yakin Ingin Melanjutkan?')
             //     ->icon('heroicon-o-check'),
             EditAction::make()
-                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization)
+                ->visible(fn ($record) => $record->id_organization == Auth::user()->id_organization)
                 ->hidden(
-                    fn($record) =>
-                    // 1. Disable if approval is 3
-                    in_array($record->status_approval, [1, 3, 4])
+                    fn ($record) => in_array($record->status_approval, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_KEPALA_UNIT])
 
-                    // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
+                    // // 2. OR Disable if approval is 1 AND changed_by is NOT 'PLH'
                     // || ($record->status_approval == 1 && $record->status_changed_by != 'PLH')
                 ),
 
