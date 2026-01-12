@@ -60,12 +60,12 @@ class ProgramKerjasTable
                             ? 'Project Internal'
                             : 'Project Undangan';
                     })
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn(string $state): string => match ($state) {
                         'Project Internal' => 'success',
                         'Project Undangan' => 'warning',
                         default => 'gray',
                     })
-                    ->icon(fn (string $state): string => match ($state) {
+                    ->icon(fn(string $state): string => match ($state) {
                         'Project Internal' => 'heroicon-m-home',
                         'Project Undangan' => 'heroicon-m-user-group',
                         default => 'heroicon-m-eye',
@@ -114,9 +114,9 @@ class ProgramKerjasTable
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
-                    ->color(fn (string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
-                    ->icon(fn (string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
+                    ->color(fn(string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
+                    ->icon(fn(string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
                     ->tooltip(function ($record): ?string {
                         $missing = $record->getIncompleteFields();
 
@@ -125,12 +125,12 @@ class ProgramKerjasTable
                         }
 
                         // Header dengan pembatas visual
-                        $header = '⚠ Data yang belum terisi ('.count($missing).' data)';
+                        $header = '⚠ Data yang belum terisi (' . count($missing) . ' data)';
                         $divider = str_repeat('─', 30); // Garis horizontal sederhana
 
                         // Format setiap item dengan bullet point unicode
                         $list = collect($missing)
-                            ->map(fn ($item) => '• '.trim($item))
+                            ->map(fn($item) => '• ' . trim($item))
                             ->implode("\n");
 
                         return "{$header}\n{$divider}\n{$list}";
@@ -153,7 +153,7 @@ class ProgramKerjasTable
                     })
                     ->modalHeading('Catatan dari Executive Director')
                     ->modalSubmitAction(false)
-                    ->modalCancelAction(fn ($action) => $action->label('Tutup'))
+                    ->modalCancelAction(fn($action) => $action->label('Tutup'))
                     ->modalContent(function (): View {
                         $organizationId = auth()->user()->id_organization;
 
@@ -176,7 +176,7 @@ class ProgramKerjasTable
                 ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn ($record) => $record->id_organization == $user->id_organization)
+                    ->visible(fn($record) => $record->id_organization == $user->id_organization)
                     ->hidden(
                         fn ($record) => in_array($record->status_approval, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_KEPALA_UNIT])
                     ),
