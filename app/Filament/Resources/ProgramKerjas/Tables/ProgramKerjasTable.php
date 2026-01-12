@@ -72,8 +72,21 @@ class ProgramKerjasTable
                     }),
 
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
-                TextColumn::make('nama_program_kerja')->label('Nama Project')->searchable()->wrap(), // Wrap long names
-
+                TextColumn::make('nama_program_kerja')->label('Nama Project')
+                    ->searchable()->wrap(), // Wrap long names
+                TextColumn::make('kriteria_sasaran_peserta')
+                    ->label('Sasaran Peserta')
+                    ->state(function ($record) {
+                        return $record->sasaranPeserta
+                            ->map(function ($sasaran) {
+                                return trim(
+                                    $sasaran->jumlah_peserta . ' ' .
+                                        ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
+                                        ($sasaran->jenjang->jenjang ?? '')
+                                );
+                            })
+                            ->implode(', ');
+                    }),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Ajaran')
                     ->searchable()
@@ -89,7 +102,7 @@ class ProgramKerjasTable
                     ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
                     ->sortable()
-                    ->formatStateUsing(fn ($state) => match ($state) {
+                    ->formatStateUsing(fn($state) => match ($state) {
                         StatusApproval::PENDING => 'Pending',
                         StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
                         StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
@@ -100,7 +113,7 @@ class ProgramKerjasTable
                         default => '-',
                     })
 
-                    ->color(fn ($state) => match ($state) {
+                    ->color(fn($state) => match ($state) {
                         StatusApproval::PENDING => 'gray',
                         StatusApproval::DIAPPROVE_KEPALA_UNIT => 'success',
                         StatusApproval::DIREJECT_KEPALA_UNIT => 'danger',
@@ -178,7 +191,7 @@ class ProgramKerjasTable
                     // Logic: You can only edit if you OWN it
                     ->visible(fn($record) => $record->id_organization == $user->id_organization)
                     ->hidden(
-                        fn ($record) => in_array($record->status_approval, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_KEPALA_UNIT])
+                        fn($record) => in_array($record->status_approval, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH])
                     ),
 
                 Action::make('ajukanProgram')
@@ -187,7 +200,7 @@ class ProgramKerjasTable
                     ->color('info')
                     // Logic: Can only Ajukan if you OWN it
                     ->visible(
-                        fn ($record) => $record->id_organization == $user->id_organization &&
+                        fn($record) => $record->id_organization == $user->id_organization &&
                             (in_array($record->status_approval, [StatusApproval::PENDING, StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH])) &&
                             ! $user->hasRole('PLH') && $record->isComplete()
                     )
