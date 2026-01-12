@@ -145,8 +145,6 @@ class PerencanaanProgramKerja extends Model
 
     /**
      * Get all of the daftarKebutuhan for the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
      */
     public function daftarKebutuhan(): HasMany
     {
@@ -207,5 +205,10 @@ class PerencanaanProgramKerja extends Model
     public function tujuanStrategis()
     {
         return $this->belongsTo(TujuanStrategis::class, 'id_tujuan_strategis', 'id');
+    }
+
+    public function penjadwalanAktivitas()
+    {
+        return $this->hasMany(PenjadwalanAktivitas::class, 'id_program_kerja', 'id');
     }
 }

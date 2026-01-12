@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Models\ProgramKerja;
+use App\Models\StatusApproval;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -104,10 +105,13 @@ class ProgramKerjaInfolist
                         TextEntry::make('status_approval')
                             ->label('Status approval project')
                             ->formatStateUsing(fn ($state) => match ($state) {
-                                0 => 'Pending',
-                                1 => 'Approved',
-                                2 => 'Butuh Revisi',
-                                3 => 'Diajukan',
+                                StatusApproval::PENDING => 'Pending',
+                                StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
+                                StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
+                                StatusApproval::DIAJUKAN => 'Diajukan',
+                                StatusApproval::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
+                                StatusApproval::DIREJECT_PLH => 'Ditolak oleh Executive Director',
+                                StatusApproval::DIAPPROVE_PLH => 'Approved oleh Executive Director',
                                 default => '-',
                             }),
                         TextEntry::make('status_changed_by')
