@@ -2,57 +2,73 @@
 
 namespace App\Filament\Resources\LinimasaProgramKerjas\Pages;
 
-use App\Filament\Resources\LinimasaProgramKerjas\LinimasaProgramKerjaResource;
+use Filament\Actions\Action;
+use Illuminate\Support\Facades\DB;
 use App\Models\LinimasaProgramKerja;
-use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Resources\Pages\CreateRecord;
+use App\Filament\Resources\LinimasaProgramKerjas\LinimasaProgramKerjaResource;
 
 class CreateLinimasaProgramKerja extends CreateRecord
 {
     protected static string $resource = LinimasaProgramKerjaResource::class;
 
+    protected static ?string $title = 'Buat Linimasa Project';
+
     protected ?int $programKerjaId = null;
 
     protected function handleRecordCreation(array $data): Model
     {
-        $this->programKerjaId = $data['id_program_kerja'];
+        $this->programKerjaId = $data['id_program_kerja'] ?? null;
 
-        $linimasaProgramKerja = $data['linimasaProgramKerja'] ?? [];
+        return DB::transaction(function () use ($data) {
+            $lastCreated = null;
 
-        // dd($linimasaProgramKerja);
+            foreach ($data['linimasaProgramKerja'] ?? [] as $group) {
+                $idAktivitasKunci = $group['id_aktivitas_kunci'] ?? null;
 
-        foreach ($linimasaProgramKerja as $item) {
-            // dd($item);
+                foreach ($group['daftarKegiatan'] ?? [] as $kegiatan) {
+                    // Menggabungkan id_aktivitas_kunci ke dalam data kegiatan
+                    $kegiatanData = array_merge($kegiatan, [
+                        'id_aktivitas_kunci' => $idAktivitasKunci
+                    ]);
 
-            foreach ($item['daftarKegiatan'] as $kegiatan) {
-                $kegiatan['id_aktivitas_kunci'] = $item['id_aktivitas_kunci'];
-                // dd($kegiatan);
-                try {
-                    LinimasaProgramKerja::create($kegiatan);
-                } catch (\Throwable $th) {
-                    dd($th->getMessage());
+                    $lastCreated = LinimasaProgramKerja::create($kegiatanData);
                 }
             }
-        }
 
-        return new LinimasaProgramKerja;
+            // Jika data kosong, kembalikan instance baru.
+            return $lastCreated ?? new LinimasaProgramKerja();
+        });
     }
 
     protected function getRedirectUrl(): string
     {
-        // Ambil ID Program Kerja yang disimpan
-        $programKerjaId = $this->programKerjaId;
-
-        // Cek jika ID Program Kerja ditemukan
-        if ($programKerjaId) {
-            // Contoh 1: Redirect ke halaman Index (List) Resource DaftarMateri
-            // dengan Query Parameter filter Program Kerja (Paling umum)
-            $url = route('filament.admin.resources.perencanaan-program-kerjas.view', ['record' => $programKerjaId]);
-
-            return $url;
+        if ($this->programKerjaId) {
+            return route('filament.admin.resources.perencanaan-program-kerjas.view', [
+                'record' => $this->programKerjaId
+            ]);
         }
 
-        // Default: Jika ID Program Kerja tidak ditemukan, kembali ke halaman Index Resource
         return $this->getResource()::getUrl('index');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+        ];
     }
 }

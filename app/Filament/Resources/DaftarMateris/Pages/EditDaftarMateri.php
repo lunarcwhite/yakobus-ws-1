@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\DaftarMateris\Pages;
 
-use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
-use Filament\Actions\DeleteAction;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
-use Filament\Resources\Pages\EditRecord;
 use App\Models\DaftarMateri;
+use Filament\Actions\DeleteAction;
+use Illuminate\Support\Facades\DB;
+use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
+use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
 
 class EditDaftarMateri extends EditRecord
 {
@@ -17,95 +19,95 @@ class EditDaftarMateri extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $id_program_kerja = $this->record->id_program_kerja;
+        $idProgramKerja = $this->record->id_program_kerja;
+        $this->programKerjaId = $idProgramKerja;
 
-        // Ambil semua materi milik program kerja ini
-        $daftarMateri = DaftarMateri::where('id_program_kerja', $id_program_kerja)->get();
-
-        // Group berdasarkan id_output_outcome
-        $grouped = $daftarMateri->groupBy('id_output_outcome');
-
-        $data['outputKunci'] = [];
-
-        foreach ($grouped as $idOutputOutcome => $items) {
-            $materiList = [];
-
-            foreach ($items as $value) {
-                $materiList[] = [
-                    'materi' => $value->materi,
-                    'tujuan' => $value->tujuan,
-                    'keterangan' => $value->keterangan,
-                ];
-            }
-
-            $data['outputKunci'][] = [
+        // Ambil dan kelompokkan materi dengan ID-nya agar bisa dilacak saat update
+        $data['outputKunci'] = DaftarMateri::where('id_program_kerja', $idProgramKerja)
+            ->get()
+            ->groupBy('id_output_outcome')
+            ->map(fn($items, $idOutputOutcome) => [
                 'id_output_outcome' => $idOutputOutcome,
-                'daftarMateri' => $materiList,
-            ];
-        }
+                'daftarMateri' => $items->map(fn($item) => [
+                    'id'         => $item->id, // Sangat penting untuk tracking
+                    'materi'     => $item->materi,
+                    'tujuan'     => $item->tujuan,
+                    'keterangan' => $item->keterangan,
+                ])->toArray(),
+            ])
+            ->values()
+            ->toArray();
 
         return $data;
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $idProgram = $data['id_program_kerja'];
+        $this->programKerjaId = $data['id_program_kerja'];
 
-        $this->programKerjaId = $idProgram;
+        return DB::transaction(function () use ($record, $data) {
+            $currentIds = [];
 
-        // Delete old panitia
-        try {
-            DaftarMateri::where('id_program_kerja', $idProgram)->delete();
-        } catch (\Throwable $th) {
-            dd($th->getMessage());
-        }
+            foreach ($data['outputKunci'] ?? [] as $group) {
+                $idOutputOutcome = $group['id_output_outcome'] ?? null;
 
-        try {
-            $outputKunci = $data['outputKunci'] ?? [];
-            // dd($outputKunci);
-            foreach ($outputKunci as $item) {
-                // dd($item);
-                foreach ($item['daftarMateri'] as $value) {
-                    try {
-                        $materi = DaftarMateri::create([
-                            'id_output_outcome' => $item['id_output_outcome'] ?? null,
-                            'id_program_kerja' => $idProgram,
-                            'materi' => $value['materi'] ?? null,
-                            'tujuan' => $value['tujuan'] ?? null,
-                            'keterangan' => $value['keterangan'] ?? null,
-                        ]);
-                    } catch (\Throwable $th) {
-                        dd($th->getMessage());
-                    }
+                foreach ($group['daftarMateri'] ?? [] as $materiItem) {
+                    // Update jika ID ada, Create jika tidak ada
+                    $materi = DaftarMateri::updateOrCreate(
+                        ['id' => $materiItem['id'] ?? null],
+                        [
+                            'id_program_kerja'  => $this->programKerjaId,
+                            'id_output_outcome' => $idOutputOutcome,
+                            'materi'            => $materiItem['materi'] ?? null,
+                            'tujuan'            => $materiItem['tujuan'] ?? null,
+                            'keterangan'        => $materiItem['keterangan'] ?? null,
+                        ]
+                    );
+
+                    $currentIds[] = $materi->id;
                 }
             }
-        } catch (\Throwable $th) {
-            dd($th->getMessage());
-        }
 
-        return $record;
+            // Hapus materi yang ada di DB tapi tidak ada di kiriman Form (berarti user menghapusnya di UI)
+            DaftarMateri::where('id_program_kerja', $this->programKerjaId)
+                ->whereNotIn('id', $currentIds)
+                ->delete();
+
+            return $record;
+        });
     }
 
     protected function getHeaderActions(): array
     {
-        return [ViewAction::make(), DeleteAction::make()->action(fn(DaftarMateri $record) => DaftarMateri::where('id_program_kerja', $record->id_program_kerja)->delete())];
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(
+                    fn() => url()->previous() === url()->current()
+                        ? static::getResource()::getUrl('index')
+                        : url()->previous()
+                ),
+
+            ViewAction::make()->color('info'),
+
+            DeleteAction::make()
+                ->action(
+                    fn(DaftarMateri $record) =>
+                    DaftarMateri::where('id_program_kerja', $record->id_program_kerja)->delete()
+                ),
+        ];
     }
 
     protected function getRedirectUrl(): string
     {
-        // Ambil ID Program Kerja yang disimpan
-        $programKerjaId = $this->programKerjaId;
-
-        // Cek jika ID Program Kerja ditemukan
-        if ($programKerjaId) {
-            // Contoh 1: Redirect ke halaman Index (List) Resource DaftarMateri
-            // dengan Query Parameter filter Program Kerja (Paling umum)
-            $url = route('filament.admin.resources.perencanaan-program-kerjas.view', ['record' => $programKerjaId]);
-
-            return $url;
+        if ($this->programKerjaId) {
+            return route('filament.admin.resources.perencanaan-program-kerjas.view', [
+                'record' => $this->programKerjaId
+            ]);
         }
 
-        // Default: Jika ID Program Kerja tidak ditemukan, kembali ke halaman Index Resource
         return $this->getResource()::getUrl('index');
     }
 }

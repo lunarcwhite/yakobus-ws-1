@@ -8,6 +8,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\DaftarMateri;
 use App\Models\OutputOutcome;
+use Filament\Actions\Action;
 
 class ViewDaftarMateri extends ViewRecord
 {
@@ -55,6 +56,21 @@ class ViewDaftarMateri extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [EditAction::make()];
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+            EditAction::make(),
+        ];
     }
 }

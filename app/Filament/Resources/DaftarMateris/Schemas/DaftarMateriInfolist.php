@@ -14,27 +14,27 @@ class DaftarMateriInfolist
     {
         return $schema
             ->schema([
-                Section::make('Informasi Program Kerja')->schema([
-                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
+                Section::make('Informasi Project')->schema([
+                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Project'),
                 ])->columnSpanFull(),
                 Section::make('Informasi Materi')
                     ->schema([
                         RepeatableEntry::make('outputOutcome')
                             ->schema([
-                               TextEntry::make('id_output_outcome')->label('Output Kunci'),
-                               RepeatableEntry::make('daftarMateri')
+                                TextEntry::make('id_output_outcome')->label('Output Kunci'),
+                                RepeatableEntry::make('daftarMateri')
                                     ->table([
                                         TableColumn::make('Materi'),
                                         TableColumn::make('Tujuan'),
                                         TableColumn::make('Keterangan'),
                                     ])
                                     ->schema([
-                                    TextEntry::make('materi')->label('Materi'),
-                                    TextEntry::make('tujuan')->label('Tujuan'),
-                                    TextEntry::make('keterangan')->label('Keterangan'),
-                                ]) 
-                           ]) 
-                        ])
+                                        TextEntry::make('materi')->label('Materi'),
+                                        TextEntry::make('tujuan')->label('Tujuan'),
+                                        TextEntry::make('keterangan')->label('Keterangan'),
+                                    ])
+                            ])
+                    ])
                     ->columnSpanFull()
                     ->collapsible(),
             ]);

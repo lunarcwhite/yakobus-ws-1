@@ -165,8 +165,8 @@
                 <th class="col-no">No</th>
                 <th class="col-unit">Unit / Divisi</th>
                 <th>Project</th>
-                <th class="col-date">Mulai</th>
-                <th class="col-date">Selesai</th>
+                <th class="col-date">Tanggal Mulai</th>
+                <th class="col-date">Tanggal Selesai</th>
                 <th>Sasaran Peserta</th>
                 <th class="col-pic">PIC Project</th>
                 <th style="width: 120px;">Aktor (RACI)</th>

@@ -13,8 +13,8 @@ class DaftarKebutuhanInfolist
     {
         return $schema
             ->components([
-                Section::make('Informasi Program Kerja')->schema([
-                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
+                Section::make('Informasi Project')->schema([
+                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Project'),
                 ])->columnSpanFull(),
                 Section::make('Daftar kebutuhan')->schema([
                     RepeatableEntry::make('itemAnggaran')

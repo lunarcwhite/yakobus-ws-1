@@ -39,7 +39,7 @@ class DaftarMateriForm
                     Repeater::make('outputKunci')
                         ->reorderable(false)
                         ->label('Output kunci')
-                        ->addActionLabel('Tambah materi dengan output kunci berbeda')
+                        ->addActionLabel('Tambah materi untuk output kunci lain')
                         ->schema([
                             Select::make('id_output_outcome')
                                 ->label('Output Kunci Outcome')
@@ -63,8 +63,16 @@ class DaftarMateriForm
                                 ->reorderable(false)
                                 ->label('Tugas panitia')
                                 ->addActionLabel('Tambah materi ')
-                                ->table([TableColumn::make('Materi'), TableColumn::make('Tujuan'), TableColumn::make('Keterangan')])
-                                ->schema([TextArea::make('materi')->rows(5), TextArea::make('tujuan')->rows(5), TextArea::make('keterangan')->rows(5)]),
+                                ->table([
+                                    TableColumn::make('Materi'),
+                                    TableColumn::make('Tujuan'),
+                                    TableColumn::make('Keterangan')
+                                ])
+                                ->schema([
+                                    TextArea::make('materi')->rows(5),
+                                    TextArea::make('tujuan')->rows(5),
+                                    TextArea::make('keterangan')->rows(5)->placeholder('Opsional')
+                                ]),
                         ]),
                 ])
                 ->columnSpanFull(),
