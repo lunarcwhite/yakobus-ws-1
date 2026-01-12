@@ -15,11 +15,11 @@ class PerencanaanProgramKerjaInfolist
     {
         return $schema
             ->schema([
-                Section::make('Program Kerja')
+                Section::make('Project')
                     ->schema([
                         TextEntry::make('nama_program_kerja')->hiddenLabel(),
                     ])->columnSpanFull(),
-                Section::make('Informasi Program Kerja')
+                Section::make('Informasi Project')
                     ->collapsed()
                     ->schema([
                         Group::make()->schema([
@@ -28,7 +28,9 @@ class PerencanaanProgramKerjaInfolist
                             TextEntry::make('organization.nama_organization')->label('Unit'),
                         ])->columns(3),
                         Group::make()->schema([
-                            TextEntry::make('kode_program_kerja')->label('Kode Program Kerja'),
+                            TextEntry::make('tujuanStrategis.tujuan_strategis')
+                                ->label('Tujuan strategis')
+                                ->columns(2),
                             TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria Sasaran Peserta'),
                         ])->columns(3),
                         Group::make()->schema([
@@ -44,37 +46,50 @@ class PerencanaanProgramKerjaInfolist
                         Group::make()->schema([
                             TextEntry::make('latar_belakang_konteks')
                                 ->label('Latar Belakang Konteks'),
-                            TextEntry::make('tujuanStrategis.tujuan_strategis')
-                                ->label('Tujuan strategis'),
                         ])->columns(3),
                         Section::make('Outcome')
                             ->collapsible()
                             ->schema([
                                 RepeatableEntry::make('outcomes')
-                                    ->grid(2)
                                     ->hiddenLabel()
                                     ->schema([
-                                        TextEntry::make('outcome')->label('Outcome'),
-                                        TextEntry::make('keterangan')
-                                            ->label('Keterangan')
+                                        TextEntry::make('outcome')->label('Outcome')
+                                            // TextEntry::make('keterangan')
+                                            //     ->label('Keterangan')
 
                                             ->columnSpanFull(),
 
-                                        // nested repeatable entry for outputs
-                                        RepeatableEntry::make('outputOutcome')
-                                            ->label('Output Kunci')
+                                        RepeatableEntry::make('indikatorOutcome')
+                                            ->label('Indikator outcome')
+                                            ->table([
+                                                TableColumn::make('Indikator outcome'),
+                                            ])
                                             ->schema([
                                                 // TextEntry::make('target')->label('Target'),
-                                                TextEntry::make('output_kunci')->label('Output Kunci'),
-                                                TextEntry::make('keterangan')->label('Keterangan'),
+                                                TextEntry::make('indikator_outcome')->hiddenLabel(),
+                                                // TextEntry::make('keterangan')->label('Keterangan'),
                                             ])
-                                            ->columns(2)
+                                            // ->columns(2)
                                             ->columnSpanFull()
-                                            ->placeholder('Belum ada output kunci'),
+                                            ->placeholder('Project tidak memiliki indikator outcome'),
+                                        // nested repeatable entry for outputs
+                                        RepeatableEntry::make('outputOutcome')
+                                            ->label('Output kunci')
+                                            ->table([
+                                                TableColumn::make('Output kunci'),
+                                            ])
+                                            ->schema([
+                                                // TextEntry::make('target')->label('Target'),
+                                                TextEntry::make('output_kunci')->hiddenLabel(),
+                                                // TextEntry::make('keterangan')->label('Keterangan'),
+                                            ])
+                                            // ->columns(2)
+                                            ->columnSpanFull()
+                                            ->placeholder('Project tidak memiliki output kunci'),
                                     ])
                                     ->columns(2)
                                     ->label('')
-                                    ->placeholder('Belum ada outcome'),
+                                    ->placeholder('Project tidak memiliki outcome'),
                             ])->columnSpanFull(),
 
                         Section::make('Tanggal Pelaksanaan')
@@ -82,21 +97,21 @@ class PerencanaanProgramKerjaInfolist
                             ->schema([
                                 Group::make()->schema([
                                     TextEntry::make('tanggal_mulai_rentang_program')
-                                        ->label('Tanggal Mulai Rentang Program')
+                                        ->label('Tanggal Mulai Rentang Project')
                                         ->date(),
                                     TextEntry::make('tanggal_selesai_rentang_program')
-                                        ->label('Tanggal Selesai Rentang Program')
+                                        ->label('Tanggal Selesai Rentang Project')
                                         ->date(),
                                 ])->columns(2),
 
                                 RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                                     ->hiddenLabel()
                                     ->schema([
-                                        TextEntry::make('nama_kegiatan')->label('Kegiatan'),
+                                        TextEntry::make('nama_kegiatan')->label('Event'),
                                         Group::make()->schema([
 
-                                            TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai Pelaksanaan Kegiatan')->date(),
-                                            TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai Pelaksanaan Kegiatan')->date(),
+                                            TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal Mulai Pelaksanaan Event')->date(),
+                                            TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal Selesai Pelaksanaan Event')->date(),
                                         ])->columns(2),
                                     ])
 
@@ -119,35 +134,35 @@ class PerencanaanProgramKerjaInfolist
                                     ->placeholder('Belum ada data'),
                             ]),
 
-                        Section::make('Fase Program Kerja')
+                        Section::make('Fase Project')
                             ->collapsible()
                             ->schema([
                                 RepeatableEntry::make('faseProgramKerja')
-                                    ->label('Fase Program Kerja')
-                                    ->grid(2)
+                                    ->label('Project phase')
                                     ->schema([
                                         Group::make()->schema([
                                             TextEntry::make('faseAktifitas.fase')
-                                                ->label('Fase'),
-                                            TextEntry::make('keterangan')
-                                                ->label('Keterangan Fase'),
+                                                ->label('Phase'),
+                                            // TextEntry::make('keterangan')
+                                            //     ->label('Keterangan Fase'),
                                         ])->columns(1),
 
                                         RepeatableEntry::make('aktivitasKunci')
                                             ->columns(2)
-                                            ->label('Aktivitas Kunci')
+                                            ->hiddenLabel()
                                             ->schema([
                                                 TextEntry::make('aktivitas_kunci')
-                                                    ->label('Aktivitas'),
-                                                TextEntry::make('output_aktivitas')
-                                                    ->label('Output Aktivitas'),
-                                                TextEntry::make('keterangan')
-                                                    ->label('Keterangan')
-                                                    ->default('-'),
-                                            ]),
+                                                    ->label('Activity'),
+                                                TextEntry::make('output_kunci')
+                                                    ->label('Output Activity'),
+                                                // TextEntry::make('keterangan')
+                                                //     ->label('Keterangan')
+                                                //     ->default('-'),
+                                            ])
+                                            ->placeholder('Phase ini tidak memiliki activity'),
                                     ])
                                     ->columns(1)
-                                    ->placeholder('Belum ada data'),
+                                    ->placeholder('Project tidak memiliki phase'),
 
                             ])->columnSpanFull(),
 

@@ -25,11 +25,11 @@ class DaftarMateriResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Bookmark;
 
-    protected static ?string $pluralModelLabel = 'Materi Program Kerja';
+    protected static ?string $pluralModelLabel = 'Materi Project';
 
-    protected static ?string $pluralLabel = 'Materi Program Kerja';
+    protected static ?string $pluralLabel = 'Materi Project';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Program Kerja';
+    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Project';
 
     protected static bool $shouldRegisterNavigation = false;
 

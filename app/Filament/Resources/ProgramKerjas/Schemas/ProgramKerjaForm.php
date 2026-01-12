@@ -124,7 +124,8 @@ class ProgramKerjaForm
 
                                         TextInput::make('nama_program_kerja')
                                             // ->helperText('Use a clear and concise project name')
-                                            ->label('Nama Project'),
+                                            ->label('Nama Project')
+                                            ->required(),
                                     ]),
 
                                 ])->columns(1),

@@ -17,142 +17,141 @@ use Illuminate\Support\Facades\Request;
 
 class LinimasaProgramKerjaForm
 {
+
+    protected static function aktivitasKunciOptions(?int $programKerjaId): array
+    {
+        if (! $programKerjaId) {
+            return [];
+        }
+
+        return AktivitasKunci::query()
+            ->whereHas(
+                'faseProgramKerja',
+                fn($q) =>
+                $q->where('id_program_kerja', $programKerjaId)
+            )
+            ->whereNotNull('aktivitas_kunci')
+            ->pluck('aktivitas_kunci', 'id')
+            ->toArray();
+    }
+
+    protected static function faseProgramKerjaOptions(?int $programKerjaId): array
+    {
+        if (! $programKerjaId) {
+            return [];
+        }
+
+        return FaseProgramKerja::query()
+            ->with('faseAktifitas')
+            ->where('id_program_kerja', $programKerjaId)
+            ->whereHas(
+                'faseAktifitas',
+                fn($q) =>
+                $q->where('fase', '!=', 'Desain')
+            )
+            ->get()
+            ->mapWithKeys(fn($item) => [
+                $item->id => $item->faseAktifitas?->fase ?: 'Tidak ada fase',
+            ])
+            ->toArray();
+    }
+
+    protected static function employeeOptions(?int $programKerjaId): array
+    {
+        if (! $programKerjaId) {
+            return [];
+        }
+
+        return ProgramKerja::with([
+            'panitiaProgramKerja.aktorPanitiaProgramKerja.employee:id,nama'
+        ])
+            ->find($programKerjaId)
+            ?->panitiaProgramKerja
+            ?->flatMap->aktorPanitiaProgramKerja
+            ->unique('id_employee')
+            ->mapWithKeys(fn($item) => [
+                $item->id_employee => $item->employee?->nama ?: 'Tanpa Nama',
+            ])
+            ->toArray() ?? [];
+    }
+
     public static function configure(Schema $schema): Schema
     {
         $recordId = Request::query('record');
 
         return $schema->components([
-            Section::make('Program kerja')
+            Section::make('Project')
                 ->schema([
                     Select::make('id_program_kerja')
                         ->hiddenLabel()
                         ->searchable()
-                        ->relationship('aktivitasKunci.faseProgramKerja.programKerja', 'nama_program_kerja')
                         ->preload()
-                        ->live()
+                        ->options(
+                            fn() =>
+                            ProgramKerja::query()
+                                ->whereNotNull('nama_program_kerja')
+                                ->pluck('nama_program_kerja', 'id')
+                                ->toArray()
+                        )
                         ->default($recordId)
                         ->disabled($recordId !== null)
-                        ->dehydrated(true)
-                        ->required(),
+                        ->required()
                 ])
                 ->columnSpanFull(),
-            Section::make('Daftar kegiatan')
+
+            Section::make('Daftar sub activity')
                 ->schema([
                     Repeater::make('linimasaProgramKerja')
                         ->reorderable(false)
-                        ->label('Aktivitas Kunci')
-                        ->addActionLabel('Tambah kegiatan untuk aktivitas kunci lain')
+                        ->label('Activity')
+                        ->addActionLabel('Tambah sub activity untuk activity lain')
                         ->schema([
+
                             Select::make('id_aktivitas_kunci')
-                                ->label('Aktivitas Kunci')
-                                ->disabled(fn(callable $get) => blank($get('../../id_program_kerja')))
-                                ->options(function (callable $get) {
-
-                                    $programKerjaId = $get('../../id_program_kerja');
-
-                                    return ProgramKerja::find($programKerjaId)
-                                        ?->aktivitasKunci()
-                                        ->pluck('aktivitas_kunci', 'aktivitas_kunci.id')
-                                        ->toArray() ?? [];
-                                })
-                                ->createOptionForm(function (callable $get) {
-                                    $programKerjaId = $get('../../id_program_kerja');
-
-                                    return [
-                                        Select::make('id_fase_program_kerja')
-                                            ->label('Fase program kerja')
-                                            ->required()
-                                            ->options(function () use ($programKerjaId) {
-                                                if (! $programKerjaId) {
-                                                    return [];
-                                                }
-
-                                                return FaseProgramKerja::with('faseAktifitas')
-                                                    ->where('id_program_kerja', $programKerjaId)
-
-                                                    ->whereHas('faseAktifitas', function ($query) {
-                                                        $query->where('fase', '!=', 'Desain');
-                                                    })
-
-                                                    ->get()
-                                                    ->mapWithKeys(function ($item) {
-                                                        return [$item->id => $item->faseAktifitas->fase ?? '-'];
-                                                    })
-                                                    ->filter()
-                                                    ->toArray();
-                                            }),
-                                        TextInput::make('aktivitas_kunci')
-                                            ->required()
-                                            ->label('Aktivitas Kunci')
-                                            ->live()
-                                            ->columnSpan(1),
-                                        TextInput::make('target')
-                                            ->label('Target Output Aktivitas')
-                                            ->placeholder('100%')
-                                            ->required()
-                                            ->columnSpan(1),
-                                        TextInput::make('output_kunci')
-                                            ->label('Satuan Output Aktivitas')
-                                            ->required()
-                                            ->columnSpan(1),
-                                        TextInput::make('keterangan')
-                                            ->nullable()
-                                            ->placeholder('opsional')
-                                            ->label('Keterangan')
-                                            ->columnSpanFull(),
-                                    ];
-                                })
-                                ->createOptionUsing(function (array $data): int {
-                                    $record = AktivitasKunci::create([
-                                        'id_fase_program_kerja' => $data['id_fase_program_kerja'],
-                                        'aktivitas_kunci' => $data['aktivitas_kunci'],
-                                        'target' => $data['target'],
-                                        'output_kunci' => $data['output_kunci'],
-                                        'keterangan' => $data['keterangan'] ?? null,
-                                        'input_phase' => 'Perencanaan'
-                                    ]);
-
-                                    return $record->getKey();
-                                })
+                                ->label('Activity')
+                                ->disabled(
+                                    fn($get) =>
+                                    blank($get('../../id_program_kerja'))
+                                )
+                                ->options(
+                                    fn($get) =>
+                                    self::aktivitasKunciOptions(
+                                        $get('../../id_program_kerja')
+                                    )
+                                )
                                 ->required(),
+
                             Repeater::make('daftarKegiatan')
                                 ->hiddenLabel()
                                 ->reorderable(false)
-                                ->addActionLabel('Tambah kegiatan')
+                                ->addActionLabel('Tambah activity')
                                 ->table([
-                                    TableColumn::make('Kegiatan'),
+                                    TableColumn::make('Sub activity'),
                                     TableColumn::make('PIC'),
                                     TableColumn::make('Rencana Mulai'),
                                     TableColumn::make('Rencana Selesai'),
                                 ])
                                 ->schema([
-                                    TextArea::make('kegiatan')->rows(4),
-                                    Select::make('id_employee')
-                                        ->label('Aktivitas Kunci')
-                                        ->options(function (callable $get) {
-                                            $programKerjaId = $get('../../../../id_program_kerja');
 
-                                            if (! $programKerjaId) {
-                                                return [];
-                                            }
-
-                                            return ProgramKerja::with('panitiaProgramKerja.aktorPanitiaProgramKerja.employee')
-                                                ->find($programKerjaId)?->panitiaProgramKerja
-                                                ?->flatMap->aktorPanitiaProgramKerja
-                                                ->groupBy('id_employee')
-                                                ->mapWithKeys(function ($group, $employeeId) {
-                                                    $employeeName = optional($group->first()->employee)->nama ?? '-';
-
-                                                    return [
-                                                        $employeeId => $employeeName,
-                                                    ];
-                                                })
-                                                ->toArray() ?? [];
-                                        })
+                                    TextArea::make('kegiatan')
+                                        ->rows(4)
                                         ->required(),
 
-                                    DatePicker::make('rencana_mulai'),
-                                    DatePicker::make('rencana_selesai'),
+                                    Select::make('id_employee')
+                                        ->label('PIC')
+                                        ->required()
+                                        ->options(
+                                            fn($get) =>
+                                            self::employeeOptions(
+                                                $get('../../../../id_program_kerja')
+                                            )
+                                        ),
+
+                                    DatePicker::make('rencana_mulai')
+                                        ->required(),
+
+                                    DatePicker::make('rencana_selesai')
+                                        ->required(),
                                 ]),
                         ]),
                 ])
