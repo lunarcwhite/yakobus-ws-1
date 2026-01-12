@@ -14,7 +14,7 @@ class PenjadwalanHariPondasiForm
         return $schema
             ->components([
                 TextInput::make('name')
-                    ->label('Nama Tanggal Penting Yayasan')
+                    ->label('Nama Tanggal Penting Foundation Board')
                     ->placeholder('Contoh: Hari Ulang Tahun Yayasan')
                     ->columnSpanFull()
                     ->required(),
@@ -23,7 +23,7 @@ class PenjadwalanHariPondasiForm
                     ->required(),
                 DatePicker::make('end_date')
                     ->label('Tanggal Selesai')
-                    ->belowContent(fn (string $context) => $context == 'edit' ? '' : 'Kosongkan jika hanya satu hari'),
+                    ->belowContent(fn(string $context) => $context == 'edit' ? '' : 'Kosongkan jika hanya satu hari'),
                 Textarea::make('description')
                     ->placeholder('Deskripsi singkat atau catatan internal')
                     ->columnSpanFull(),

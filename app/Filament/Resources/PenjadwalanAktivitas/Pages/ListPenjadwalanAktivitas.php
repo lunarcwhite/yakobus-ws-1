@@ -13,7 +13,7 @@ class ListPenjadwalanAktivitas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Add Event'),
+            CreateAction::make()->label('Tambah Event'),
         ];
     }
 }

@@ -28,7 +28,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     public function getHeading(): string|Htmlable
     {
-        return 'Add Event';
+        return 'Tambah Event';
     }
 
     public function openConflictConfirmationAction(): Action
@@ -52,7 +52,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         }
 
         $data = $this->data;
-        $organizationId = \Illuminate\Support\Facades\Auth::user()->id_organization;
+        $organizationId = Auth::user()->id_organization;
 
         // 1. Grab Date AND Time from the form data
         $tglMulai = $data['tanggal_mulai'] ?? null;
@@ -105,7 +105,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         // --- CHECK 1: Foundation Days (High Priority) ---
         $conflictingFoundations = PenjadwalanHariPondasi::query()
             ->where('start_date', '<=', $maxDate)
-            ->where('end_date', '=>', $minDate)
+            ->where('end_date', '>=', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
@@ -130,7 +130,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
             ->whereIn('kategori', ['cat-2'])
             ->where(function ($query) use ($minDate, $maxDate) {
                 $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) <= ?', [$maxDate])
-                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) => ?', [$minDate]);
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) >= ?', [$minDate]);
             })
             ->where(function ($query) use ($organizationId) {
                 $query->where('created_by', $organizationId)

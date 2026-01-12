@@ -47,7 +47,7 @@ class PenjadwalanAktivitasTable
             ->columns([
 
                 TextColumn::make('status_kepemilikan')
-                    ->label('Ownership Status')
+                    ->label('Status kepemilikan')
                     ->badge()
                     ->hidden(Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                     ->getStateUsing(function (PenjadwalanAktivitas $record) {
@@ -57,28 +57,28 @@ class PenjadwalanAktivitasTable
                         }
 
                         return $record->created_by == Auth::user()->id_organization
-                            ? 'Division Project'
-                            : 'Invitation';
+                            ? 'Project unit/division'
+                            : 'Project undangan';
                     })
                     ->color(fn(string $state): string => match ($state) {
-                        'Division Project' => 'success',
-                        'Invitation' => 'warning',
+                        'Project unit/division' => 'success',
+                        'Project undangan' => 'warning',
                         default => 'gray'
                     })
                     ->icon(fn(string $state): string => match ($state) {
-                        'Division Project' => 'heroicon-m-home',
-                        'Invitation' => 'heroicon-m-envelope',
+                        'Project unit/division' => 'heroicon-m-home',
+                        'Project undangan' => 'heroicon-m-envelope',
                         default => 'heroicon-m-eye'
                     }),
 
                 TextColumn::make('nama')
-                    ->label('Event Name')
+                    ->label('Nama event')
                     ->searchable(),
                 TextColumn::make('organisasi.nama_organization')
-                    ->label('Division')
+                    ->label('Unit/division')
                     ->searchable(),
                 TextColumn::make('tanggal')
-                    ->label('Date')
+                    ->label('Tanggal')
                     ->html()
                     ->getStateUsing(function ($record) {
 
@@ -124,7 +124,7 @@ class PenjadwalanAktivitasTable
                 ViewAction::make(),
                 Action::make('programKerjaSee')
                     ->icon('heroicon-m-link')
-                    ->label('View Project')
+                    ->label('Lihat project')
                     ->visible(function (PenjadwalanAktivitas $record) {
                         return $record->id_program_kerja != null;
                     })

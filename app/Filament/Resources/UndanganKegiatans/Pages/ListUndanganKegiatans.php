@@ -8,11 +8,4 @@ use Filament\Resources\Pages\ListRecords;
 class ListUndanganKegiatans extends ListRecords
 {
     protected static string $resource = UndanganKegiatanResource::class;
-
-    protected function getHeaderActions(): array
-    {
-        return [
-
-        ];
-    }
 }

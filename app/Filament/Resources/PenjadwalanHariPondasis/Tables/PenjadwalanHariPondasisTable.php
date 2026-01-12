@@ -16,10 +16,10 @@ class PenjadwalanHariPondasisTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Nama Tanggal Penting Yayasan')
+                    ->label('Nama Tanggal Penting Foundation Board')
                     ->searchable()
                     ->html()
-                    ->formatStateUsing(fn ($state, $record) => "
+                    ->formatStateUsing(fn($state, $record) => "
                             <div>
                                 <strong>{$state}</strong><br>
                                 <span class='text-gray-500 text-sm'>{$record->description}</span>
@@ -42,7 +42,6 @@ class PenjadwalanHariPondasisTable
                             $end = $endDate
                                 ? Carbon::parse($endDate)->locale('id')->translatedFormat('d M Y')
                                 : null;
-
                         } catch (\Exception $e) {
                             return '-';
                         }

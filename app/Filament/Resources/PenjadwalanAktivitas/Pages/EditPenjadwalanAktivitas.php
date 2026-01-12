@@ -30,7 +30,7 @@ class EditPenjadwalanAktivitas extends EditRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -100,7 +100,7 @@ class EditPenjadwalanAktivitas extends EditRecord
         // --- CHECK 1: Foundation Days (High Priority) ---
         $conflictingFoundations = PenjadwalanHariPondasi::query()
             ->where('start_date', '<=', $maxDate)
-            ->where('end_date', '=>', $minDate)
+            ->where('end_date', '>=', $minDate)
             ->get();
 
         if ($conflictingFoundations->isNotEmpty()) {
@@ -127,7 +127,7 @@ class EditPenjadwalanAktivitas extends EditRecord
             // Combine DB columns vs Combined Input
             ->where(function ($query) use ($minDate, $maxDate) {
                 $query->whereRaw('TIMESTAMP(tanggal_mulai, jam_mulai) <= ?', [$maxDate])
-                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) => ?', [$minDate]);
+                    ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) >= ?', [$minDate]);
             })
             ->where(function ($query) use ($organizationId) {
                 $query->where('created_by', $organizationId)
@@ -143,8 +143,8 @@ class EditPenjadwalanAktivitas extends EditRecord
                 $tglSelesai = Carbon::parse($item->tanggal_selesai)->format('Y-m-d');
 
                 // Combine Date + Time
-                $start = $tglMulai.' '.$item->jam_mulai;
-                $end = $tglSelesai.' '.$item->jam_selesai;
+                $start = $tglMulai . ' ' . $item->jam_mulai;
+                $end = $tglSelesai . ' ' . $item->jam_selesai;
 
                 $dateString = $formatDate($start, $end);
 
@@ -188,7 +188,7 @@ class EditPenjadwalanAktivitas extends EditRecord
             $header = "<p class='mb-4'>Pada rentang tanggal <strong>$readableMin</strong> s/d <strong>$readableMax</strong> terdapat bentrok jadwal:</p>";
 
             $this->mountAction('openConflictConfirmation', [
-                'message' => $header.$conflictHTML,
+                'message' => $header . $conflictHTML,
             ]);
 
             $this->halt();
@@ -216,7 +216,6 @@ class EditPenjadwalanAktivitas extends EditRecord
         PenjadwalanAktivitasApproval::where('activity_id', $this->record->id)
             ->whereNotIn('unit_id', $attachedUnits->pluck('id'))
             ->delete();
-
     }
 
     protected function getHeaderActions(): array
@@ -228,7 +227,7 @@ class EditPenjadwalanAktivitas extends EditRecord
                 ->visible(function (PenjadwalanAktivitas $record) {
                     return $record->id_program_kerja != null;
                 })
-                ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
+                ->url(fn(PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
             DeleteAction::make(),
         ];
     }

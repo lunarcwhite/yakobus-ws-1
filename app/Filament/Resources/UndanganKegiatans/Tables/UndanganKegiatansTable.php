@@ -6,8 +6,6 @@ use App\Filament\Resources\UndanganKegiatans\UndanganKegiatanResource;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasUnit;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -39,17 +37,17 @@ class UndanganKegiatansTable
             )
             ->columns([
                 TextColumn::make('nama')
-                    ->label('Event Name')
+                    ->label('Nama event')
                     ->searchable(),
                 TextColumn::make('unit.nama_organization') // Assuming relationship exists
-                    ->label('Created By:'),
+                    ->label('Dibuat oleh:'),
                 TextColumn::make('organisasi.nama_organization') // Assuming relationship exists
-                    ->label('Division Involved'),
+                    ->label('Unit/division yang terlibat'),
                 TextColumn::make('tanggal_mulai')
-                    ->label('Start Date')
+                    ->label('Tanggal mulai')
                     ->date(),
                 TextColumn::make('tanggal_selesai')
-                    ->label('Finish Date')
+                    ->label('Tanggal selesai')
                     ->date(),
             ])
             ->filters([
@@ -57,7 +55,7 @@ class UndanganKegiatansTable
             ])
 
             ->recordActions([
-                ViewAction::make()->modalHeading('View Event Invitation')
+                ViewAction::make()->modalHeading('Lihat undangan event')
                     ->modalActions([
                         Action::make('approve')
                             ->label('Approve')
@@ -85,7 +83,7 @@ class UndanganKegiatansTable
                                     ]);
 
                                     Notification::make()
-                                        ->title('Undangan kegiatan berhasil di approve')
+                                        ->title('Undangan event berhasil di approve')
                                         ->success()
                                         ->send();
                                 }
@@ -93,7 +91,7 @@ class UndanganKegiatansTable
 
                         // 3. REJECT ACTION
                         Action::make('reject')
-                            ->label('Tolak')
+                            ->label('Reject')
                             ->disabled(function () {
                                 $user = Auth::user();
 
@@ -113,7 +111,7 @@ class UndanganKegiatansTable
                                     $approval->update(['status' => 'rejected']);
 
                                     Notification::make()
-                                        ->title('Undangan kegiatan berhasil di tolak')
+                                        ->title('Undangan event berhasil di reject')
                                         ->danger()
                                         ->send();
                                 }
@@ -121,7 +119,7 @@ class UndanganKegiatansTable
 
                         Action::make('programKerjaSee')
                             ->icon('heroicon-m-link')
-                            ->label('Lihat Program Kerja')
+                            ->label('Lihat project')
                             ->visible(function (PenjadwalanAktivitas $record) {
                                 return $record->id_program_kerja != null;
                             })
@@ -153,7 +151,7 @@ class UndanganKegiatansTable
                             ]);
 
                             Notification::make()
-                                ->title('Undangan kegiatanberhasil di approve')
+                                ->title('Undangan event berhasil di approve')
                                 ->success()
                                 ->send();
                         }
@@ -161,7 +159,7 @@ class UndanganKegiatansTable
 
                 // 3. REJECT ACTION
                 Action::make('reject')
-                    ->label('Tolak')
+                    ->label('Reject')
                     ->disabled(function () {
                         $user = Auth::user();
 
@@ -181,7 +179,7 @@ class UndanganKegiatansTable
                             $approval->update(['status' => 'rejected']);
 
                             Notification::make()
-                                ->title('Undangan kegiatan berhasil di tolak')
+                                ->title('Undangan event berhasil di reject')
                                 ->danger()
                                 ->send();
                         }
