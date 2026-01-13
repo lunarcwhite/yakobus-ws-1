@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\StatusApproval;
 use App\Models\TahunPelajaran;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -42,12 +43,17 @@ class ProjectApiController extends Controller
         }
     }
 
-    public function getProject()
+    public function getProject(Request $request)
     {
         try {
-            $projects = ProgramKerja::with(['organization', 'tahunPelajaran'])
-                ->orderBy('created_at', 'desc')
-                ->get();
+            $query = $projects = ProgramKerja::with(['organization', 'tahunPelajaran'])
+                ->orderBy('created_at', 'desc');
+
+            if ($request->filled('unit_id')) {
+                $query->where('id_organization', $request->unit_id);
+            }
+
+            $projects = $query->get();
 
             $formattedProjects = $projects->map(function ($project) {
                 return $this->transformProject($project);
