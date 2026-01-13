@@ -27,7 +27,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/units', [PenjadwalanApiController::class, 'getUnits']);
     Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);
-
 });
 
 // API untuk aplikasi anggaran

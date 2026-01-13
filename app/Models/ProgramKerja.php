@@ -104,16 +104,16 @@ class ProgramKerja extends Model
         foreach ($this->outcomes()->get() as $outcome) {
             if (
                 $outcome->indikatorOutcome()
-                    ->whereNull('indikator_outcome')
-                    ->exists()
+                ->whereNull('indikator_outcome')
+                ->exists()
             ) {
                 $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
             if (
                 $outcome->outputOutcome()
-                    ->whereNull('output_outcome')
-                    ->exists()
+                ->whereNull('output_outcome')
+                ->exists()
             ) {
                 $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }
@@ -134,11 +134,14 @@ class ProgramKerja extends Model
         foreach (FaseAktifitas::all() as $fase) {
             $exists = $this->faseProgramKerja()
                 ->where('id_fase_aktifitas', $fase->id)
-                ->whereHas('aktivitasKunci')
+                ->whereHas('aktivitasKunci', function ($query) {
+                    // Cek jika ada baris yang kolom spesifiknya null
+                    $query->whereNull('aktivitas_kunci');
+                })
                 ->exists();
 
-            if (! $exists) {
-                $missing[] = "Activity Di Fase {$fase->fase} Belum Terisi";
+            if ($exists) {
+                $missing[] = "Ada data kosong pada Activity di {$fase->fase} phase";
             }
         }
 

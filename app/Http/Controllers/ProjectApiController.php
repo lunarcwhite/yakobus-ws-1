@@ -20,7 +20,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $data,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -36,7 +35,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $data,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -57,7 +55,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedProjects,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -78,7 +75,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $response,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -100,7 +96,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -124,7 +119,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -146,7 +140,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -168,7 +161,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -192,7 +184,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -217,7 +208,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -244,7 +234,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -272,7 +261,6 @@ class ProjectApiController extends Controller
                 'success' => true,
                 'data' => $formattedData,
             ], 200);
-
         } catch (\Exception $e) {
             return $this->handleError($e);
         }
@@ -382,7 +370,7 @@ class ProjectApiController extends Controller
     private function handleError(\Exception $e)
     {
         // Log the error for debugging purposes
-        Log::error('API Error: '.$e->getMessage());
+        Log::error('API Error: ' . $e->getMessage());
 
         return response()->json([
             'success' => false,
