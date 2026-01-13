@@ -38,31 +38,31 @@ class EmployeesTable
                     ->label('Jabatan')
                     ->searchable()
                     ->preload()
-                    ->options(fn () => Employee::query()
-                        ->whereNotNull('job_position')
-                        ->distinct()
-                        ->pluck('job_position')
-                        ->mapWithKeys(fn ($value) => [$value => Str::limit($value, 30)]) // label truncated, key real
+                    ->options(
+                        fn() => Employee::query()
+                            ->whereNotNull('job_position')
+                            ->distinct()
+                            ->pluck('job_position')
+                            ->mapWithKeys(fn($value) => [$value => Str::limit($value, 30)]) // label truncated, key real
                     ),
 
                 SelectFilter::make('job_level')
                     ->label('Level Jabatan')
                     ->searchable()
                     ->preload()
-                    ->options(fn () => Employee::query()
-                        ->whereNotNull('job_level')
-                        ->distinct()
-                        ->pluck('job_level')
-                        ->mapWithKeys(fn ($value) => [$value => Str::limit($value, 30)])
+                    ->options(
+                        fn() => Employee::query()
+                            ->whereNotNull('job_level')
+                            ->distinct()
+                            ->pluck('job_level')
+                            ->mapWithKeys(fn($value) => [$value => Str::limit($value, 30)])
                     ),
             ])
-            ->recordActions([
-
-            ])
+            ->recordActions([])
             ->toolbarActions([
-                // BulkActionGroup::make([
-                //     DeleteBulkAction::make(),
-                // ]),
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
             ]);
     }
 }
