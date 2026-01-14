@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\PenjadwalanHariLiburs\Pages;
 
 use App\Filament\Resources\PenjadwalanHariLiburs\PenjadwalanHariLiburResource;
+use App\Utils\SyncHariLiburNasionalFromApi;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
@@ -13,6 +15,11 @@ class ListPenjadwalanHariLiburs extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('Sync Data Hari Libur Nasional')->label('Sync Data Hari Libur Nasional')->action(function () {
+                SyncHariLiburNasionalFromApi::syncData();
+            })
+                ->failureNotificationTitle('Sinkronisasi gagal!')->color('danger')
+                ->successNotificationTitle('Data hari libur nasional berhasil disinkronkan!')->color('success'),
             CreateAction::make()
                 ->mutateDataUsing(function (array $data): array {
                     if (empty($data['end_date'])) {
