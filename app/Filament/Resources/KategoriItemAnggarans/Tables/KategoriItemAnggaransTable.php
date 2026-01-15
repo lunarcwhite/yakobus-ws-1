@@ -14,13 +14,8 @@ class KategoriItemAnggaransTable
     {
         return $table
             ->columns([
-                TextColumn::make('kode_kategori_item_anggaran')
-                    ->label('Kode')
-                    ->searchable(),
                 TextColumn::make('nama_kategori_item_anggaran')
-                    ->label('Nama')
-                    ->searchable(),
-                TextColumn::make('keterangan')
+                    ->label('Nama kategori')
                     ->searchable(),
                 TextColumn::make('created_at')
                     ->dateTime()
