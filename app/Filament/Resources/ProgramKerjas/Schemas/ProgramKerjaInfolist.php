@@ -24,12 +24,42 @@ class ProgramKerjaInfolist
         return $schema
 
             ->schema([
+                Section::make('Catatan Pengajuan')
+                    ->icon('heroicon-m-information-circle')
+                    ->visible(fn ($record) => $record->catatanProgramKerja->isNotEmpty())
+                    ->extraAttributes([
+                        'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
+                    ])
+                    ->schema([
+                        RepeatableEntry::make('catatanProgramKerja')
+                            ->hiddenLabel()
+                            ->contained(false)
+                            ->schema([
+                                Group::make([
+                                    TextEntry::make('user.name')
+                                        ->label('Dibuat oleh')
+                                        ->prefix('👤 ')
+                                        ->weight('bold')
+                                        ->color('info'),
 
+                                    TextEntry::make('created_at')
+                                        ->label('Waktu')
+                                        ->since()
+                                        ->color('gray'),
+                                ])->columns(2),
+
+                                TextEntry::make('catatan')
+                                    ->label('Catatan')
+                                    ->columnSpanFull()
+                                    ->markdown(),
+
+                            ]),
+                    ])->columnSpanFull(),
                 self::layoutWithRevision('Informasi project', 'Informasi project', [
                     Group::make()->schema([
                         TextEntry::make('nama_program_kerja')->label('Nama project'),
                         TextEntry::make('pic_project')->label('PIC project')
-                            ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                            ->state(fn ($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
                         TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                     ])->columns(3),
                     Group::make()->schema([
@@ -64,12 +94,12 @@ class ProgramKerjaInfolist
                                     ? 'Project Internal'
                                     : 'Project Undangan';
                             })
-                            ->color(fn(string $state): string => match ($state) {
+                            ->color(fn (string $state): string => match ($state) {
                                 'Project Internal' => 'success',
                                 'Project Undangan' => 'warning',
                                 default => 'gray',
                             })
-                            ->icon(fn(string $state): string => match ($state) {
+                            ->icon(fn (string $state): string => match ($state) {
                                 'Project Internal' => 'heroicon-m-home',
                                 'Project Undangan' => 'heroicon-m-user-group',
                                 default => 'heroicon-m-eye',
@@ -80,9 +110,9 @@ class ProgramKerjaInfolist
                         TextEntry::make('kelengkapan_data')
                             ->label('Status draft project')
                             ->badge()
-                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
-                            ->color(fn(string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
-                            ->icon(fn(string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                            ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
+                            ->color(fn (string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
+                            ->icon(fn (string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
                             ->tooltip(function ($record): ?string {
                                 $missing = $record->getIncompleteFields();
 
@@ -91,12 +121,12 @@ class ProgramKerjaInfolist
                                 }
 
                                 // Header dengan pembatas visual
-                                $header = '⚠ Data yang belum terisi (' . count($missing) . ' data)';
+                                $header = '⚠ Data yang belum terisi ('.count($missing).' data)';
                                 $divider = str_repeat('─', 30); // Garis horizontal sederhana
 
                                 // Format setiap item dengan bullet point unicode
                                 $list = collect($missing)
-                                    ->map(fn($item) => '• ' . trim($item))
+                                    ->map(fn ($item) => '• '.trim($item))
                                     ->implode("\n");
 
                                 return "{$header}\n{$divider}\n{$list}";
@@ -104,7 +134,7 @@ class ProgramKerjaInfolist
 
                         TextEntry::make('status_approval')
                             ->label('Status approval project')
-                            ->formatStateUsing(fn($state) => match ($state) {
+                            ->formatStateUsing(fn ($state) => match ($state) {
                                 StatusApproval::PENDING => 'Pending',
                                 StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
                                 StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
@@ -127,10 +157,10 @@ class ProgramKerjaInfolist
                     TextEntry::make('proker_pembinaan')
                         ->hiddenLabel()
                         ->state(
-                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Unit/Division'
+                            fn ($record) => 'Project '.$record->nama_program_kerja.' merupakan project pembinaan dan pengembangan Human Resource Unit/Division'
                         )
                         ->visible(
-                            fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
+                            fn ($record) => $record->prokerPengembanganPembinaanHR()->exists()
                         )
                         ->color('success')
                         ->icon('heroicon-o-check-circle'),
@@ -339,25 +369,25 @@ class ProgramKerjaInfolist
         return Group::make()->schema([
             // 1. REVISION ALERT (Full Width, appearing above the section)
             Section::make()
-                ->visible(fn($record) => self::hasRevision($record, $revisionKey))
+                ->visible(fn ($record) => self::hasRevision($record, $revisionKey))
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
                 ->schema([
-                    RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
-                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey))
+                    RepeatableEntry::make('revisi_notes_'.str($revisionKey)->slug())
+                        ->state(fn ($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey))
                         ->hiddenLabel()
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/division head'))
+                                    ->label(fn ($record) => '⚠️ Catatan dari '.strtoupper($record->user->name ?? 'Unit/division head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),
 
                                 // A "See History" Action button inside the alert
                                 Action::make('viewHistory')
-                                    ->label('Lihat riwayat perubahan ' . $title)
+                                    ->label('Lihat riwayat perubahan '.$title)
                                     ->icon('heroicon-m-clock')
                                     ->color('danger')
                                     ->size('sm')
@@ -395,7 +425,7 @@ class ProgramKerjaInfolist
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)
-                ->extraAttributes(fn($record) => [
+                ->extraAttributes(fn ($record) => [
                     'style' => self::hasRevision($record, $revisionKey)
                         ? 'border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;' : '',
                 ]),
@@ -415,7 +445,7 @@ class ProgramKerjaInfolist
 
         return collect($state)
             ->forget(['updated_at', 'id', 'id_program_kerja']) // Hide technical fields
-            ->map(fn($v, $k) => str($k)->replace('_', ' ')->title() . ': ' . (is_array($v) ? json_encode($v) : $v))
+            ->map(fn ($v, $k) => str($k)->replace('_', ' ')->title().': '.(is_array($v) ? json_encode($v) : $v))
             ->implode("\n");
     }
 }

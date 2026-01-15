@@ -104,16 +104,16 @@ class ProgramKerja extends Model
         foreach ($this->outcomes()->get() as $outcome) {
             if (
                 $outcome->indikatorOutcome()
-                ->whereNull('indikator_outcome')
-                ->exists()
+                    ->whereNull('indikator_outcome')
+                    ->exists()
             ) {
                 $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
             if (
                 $outcome->outputOutcome()
-                ->whereNull('output_outcome')
-                ->exists()
+                    ->whereNull('output_outcome')
+                    ->exists()
             ) {
                 $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }
@@ -484,5 +484,10 @@ class ProgramKerja extends Model
     public function penjadwalanAktivitas()
     {
         return $this->hasMany(PenjadwalanAktivitas::class, 'id_program_kerja', 'id');
+    }
+
+    public function catatanProgramKerja()
+    {
+        return $this->hasMany(CatatanProgramKerja::class, 'id_program_kerja', 'id');
     }
 }
