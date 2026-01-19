@@ -29,13 +29,8 @@ class ItemAnggaransTable
                 TextColumn::make('budget_item_anggaran')
                     ->prefix('Rp. ')
                     ->searchable(),
-                TextColumn::make('isEditable')
+                TextColumn::make('isEditable.name')
                     ->label('Budget dapat diubah?')
-                    ->formatStateUsing(fn($state) => match ($state) {
-                        isEditable::Yes => 'Yes',
-                        isEditable::No => 'No',
-                        default => '-',
-                    })
                     ->searchable(),
                 TextColumn::make('keterangan')
                     ->searchable(),

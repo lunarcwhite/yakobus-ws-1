@@ -38,6 +38,11 @@ class ItemAnggaran extends Model
         return Attribute::get(fn() => "{$this->volume_durasi} {$this->satuan_durasi}");
     }
 
+    protected function budget(): Attribute
+    {
+        return Attribute::get(fn() => "Rp. {$this->budget_item_anggaran} / {$this->satuan_item_anggaran}");
+    }
+
     public function kategoriItemAnggaran()
     {
         return $this->belongsTo(KategoriItemAnggaran::class, 'kategori_item_anggaran_id', 'id');

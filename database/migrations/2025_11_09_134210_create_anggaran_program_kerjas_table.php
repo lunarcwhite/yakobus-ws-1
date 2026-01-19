@@ -23,8 +23,8 @@ return new class extends Migration
             $table->tinyInteger('q3_volume')->nullable();
             $table->string('satuan_volume', 255)->nullable();
             $table->tinyInteger('jumlah_q1_q2_q3')->nullable();
-            $table->float('harga_satuan')->nullable();
             $table->float('total')->nullable();
+            $table->float('harga_satuan')->nullable();
             $table->string('jenis_pembayaran', 100)->nullable();
             $table->char('status_anggaran', 1)->default(1);
             $table->timestamps();
