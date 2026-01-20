@@ -58,7 +58,7 @@ class AnggaranProgramKerjasTable
                     ->sortable(),
                 TextColumn::make('anggaran_project')
                     ->default(0)
-                    ->label('Anggaran')
+                    ->label('Budget')
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
 

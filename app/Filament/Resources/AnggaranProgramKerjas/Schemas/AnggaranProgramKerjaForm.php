@@ -47,7 +47,7 @@ class AnggaranProgramKerjaForm
                     ,
 
                 ])->columnSpanFull(),
-                Section::make('Anggaran Project')
+                Section::make('Budget Project')
                     ->schema([
                         Repeater::make('items')
                             ->label('Budget lines')
@@ -71,17 +71,17 @@ class AnggaranProgramKerjaForm
                                     }
                                 }
 
-                                $labelName = $itemName ?? 'Item anggaran';
+                                $labelName = $itemName ?? 'Budget item';
                                 $formattedTotal = 'Rp. ' . number_format($total, 0, ',', '.');
                                 return "{$labelName} - ({$formattedTotal})";
                             })
                             ->collapsible()
-                            ->addActionLabel('Tambah item anggaran')
+                            ->addActionLabel('Tambah budget item')
                             ->live()
                             ->schema([
                                 Group::make()->schema([
                                     Select::make('id_item_anggaran')
-                                        ->label('Item Anggaran')
+                                        ->label('Budget item')
                                         ->relationship('itemAnggaran', 'nama_item_anggaran')
                                         ->required()
                                         ->live()
@@ -97,7 +97,7 @@ class AnggaranProgramKerjaForm
                                 Repeater::make('budgetLine')
                                     ->label('Budget line')
                                     ->reorderable(false)
-                                    ->addActionLabel('Tambah alokasi')
+                                    ->addActionLabel('Tambah budget line')
                                     ->live()
                                     ->table([
                                         TableColumn::make('Rate')
@@ -159,7 +159,7 @@ class AnggaranProgramKerjaForm
                                                     // Hanya tampilkan hint jika nilai sudah diubah
                                                     if ($currentValue != $originalValue) {
                                                         $original = number_format($originalValue, 0, ',', '.');
-                                                        return "Customized rate. Original: Rp. {$original}";
+                                                        return "Customized rate. Standard rate: Rp. {$original}";
                                                     }
                                                 }
                                                 return null;
@@ -221,7 +221,7 @@ class AnggaranProgramKerjaForm
                             ])
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
-                Section::make('Total anggaran project')
+                Section::make('Total budget project')
                     ->schema([
 
                         TextEntry::make('grand_total_display')

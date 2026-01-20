@@ -12,7 +12,7 @@ class CreateAnggaranProgramKerja extends CreateRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
-    protected static ?string $title = 'Buat anggaran project';
+    protected static ?string $title = 'Buat budget project';
 
     protected function handleRecordCreation(array $data): Model
     {

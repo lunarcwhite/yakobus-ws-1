@@ -21,7 +21,7 @@ class AnggaranProgramKerjaInfolist
                             ->label('Nama project')
                             ->placeholder('-'),
                         TextEntry::make('programKerja.anggaran_project')
-                            ->label('Total anggaran project')
+                            ->label('Total budget project')
                             ->money('IDR', locale: 'id')
 
                             ->default(0),
@@ -30,14 +30,14 @@ class AnggaranProgramKerjaInfolist
                     ->columns(2)
                     ->columnSpanFull()
                     ->collapsible(),
-                Section::make('Rincian Anggaran')
+                Section::make('Rincian budget project')
                     ->schema([
                         RepeatableEntry::make('items')
                             ->hiddenLabel()
                             // ->grid(2)
                             // ->columns(11)
                             ->table([
-                                TableColumn::make('Item anggaran')
+                                TableColumn::make('Budget item')
                                     ->width('180px'),
                                 TableColumn::make('Rate')
                                     ->width('100px'),

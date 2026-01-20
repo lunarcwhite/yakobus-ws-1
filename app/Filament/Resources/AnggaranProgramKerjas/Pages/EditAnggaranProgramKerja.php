@@ -14,7 +14,7 @@ class EditAnggaranProgramKerja extends EditRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
-    protected static ?string $title = 'Edit anggaran project';
+    protected static ?string $title = 'Edit budget project';
 
     protected function mutateFormDataBeforeFill(array $data): array
     {

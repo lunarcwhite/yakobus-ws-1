@@ -13,7 +13,7 @@ class ListAnggaranProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat Anggaran Project'),
+            CreateAction::make()->label('Buat budget project'),
         ];
     }
 }

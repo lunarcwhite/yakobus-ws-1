@@ -12,7 +12,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
-    protected static ?string $title = 'Lihat anggaran project';
+    protected static ?string $title = 'Lihat budget project';
 
     public function getRecord(): Model
     {
