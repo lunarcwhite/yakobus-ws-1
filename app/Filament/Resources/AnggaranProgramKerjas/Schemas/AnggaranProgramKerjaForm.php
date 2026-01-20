@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Schemas;
 
 use App\Models\ItemAnggaran;
+use App\Models\KategoriItemAnggaran;
 use App\Models\ProgramKerja;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -65,7 +66,7 @@ class AnggaranProgramKerjaForm
                                 // Ambil nama item dari model berdasarkan id yang dipilih
                                 $itemName = null;
                                 if (!empty($state['id_item_anggaran'])) {
-                                    $itemName = ItemAnggaran::find($state['id_item_anggaran'])?->nama_item_anggaran;
+                                    $itemName = ItemAnggaran::where('id', $state['id_item_anggaran'])->first() ?? 'Nama item';
                                 }
 
                                 // Kalkulasi total dari semua budgetLine yang ada di item ini
@@ -79,21 +80,42 @@ class AnggaranProgramKerjaForm
                                         $total += ($harga * $q1 * $q2 * $q3);
                                     }
                                 }
-
-                                $labelName = $itemName ?? 'Budget item';
+                                $namaKategori = $itemName->kategoriItemAnggaran->nama_kategori_item_anggaran ?? null;
+                                $namaItem = $itemName->nama_item_anggaran ?? null;
+                                $labelName = $namaKategori . ' - ' . $namaItem ?? 'Budget item';
                                 $formattedTotal = 'Rp. ' . number_format($total, 0, ',', '.');
-                                return "{$labelName} - ({$formattedTotal})";
+                                return "{$labelName} ({$formattedTotal})";
                             })
                             ->collapsible()
                             ->addActionLabel('Tambah budget item')
                             ->live()
                             ->schema([
                                 Group::make()->schema([
+                                    Select::make('id_kategori_item_anggaran')
+                                        ->label('Budget kategori')
+                                        ->options(function () {
+
+                                            return KategoriItemAnggaran::orderBy('nama_kategori_item_anggaran')->pluck('nama_kategori_item_anggaran', 'id');
+                                        })
+                                        ->live()
+                                        ->afterStateUpdated(function (Set $set) {
+                                            $set('id_item_anggaran', null);
+                                            $set('budgetLine', [['harga_satuan' => null, 'q1_kuantitas' => 1, 'id_satuan_kuantitas' => null, 'q2_frekuensi' => 1, 'id_satuan_frekuensi' => null, 'q3_volume' => 1, 'id_satuan_volume' => null,]]);
+                                        })
+                                        ->required(),
                                     Select::make('id_item_anggaran')
                                         ->label('Budget item')
-                                        ->relationship('itemAnggaran', 'nama_item_anggaran')
+                                        ->options(function (Get $get) {
+                                            $idKategori = $get('id_kategori_item_anggaran');
+                                            if (! $idKategori) {
+                                                return [];
+                                            }
+                                            return ItemAnggaran::where('kategori_item_anggaran_id', $idKategori)->orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id');
+                                        })
                                         ->required()
                                         ->live()
+                                        ->disabled(fn(Get $get) => blank($get('id_kategori_item_anggaran')))
+
                                         ->afterStateUpdated(function ($state, Set $set) {
                                             $item = ItemAnggaran::find($state);
                                             $harga = $item ? $item->budget_item_anggaran : 0;
@@ -101,7 +123,7 @@ class AnggaranProgramKerjaForm
                                             // Set default budget line
                                             $set('budgetLine', [['harga_satuan' => $harga, 'q1_kuantitas' => 1, 'id_satuan_kuantitas' => null, 'q2_frekuensi' => 1, 'id_satuan_frekuensi' => null, 'q3_volume' => 1, 'id_satuan_volume' => null,]]);
                                         }),
-                                ]),
+                                ])->columns(2),
 
                                 Repeater::make('budgetLine')
                                     ->label('Budget line')

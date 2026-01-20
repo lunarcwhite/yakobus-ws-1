@@ -275,7 +275,6 @@ class ProgramKerjasTable
                                 'id_program_kerja' => $record->id,
                                 'catatan' => $data['catatan_bentrok'],
                                 'created_by' => $user->id,
-                                p
                             ]);
                         }
 

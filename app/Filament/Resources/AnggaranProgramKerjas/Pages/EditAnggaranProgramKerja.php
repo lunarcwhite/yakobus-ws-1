@@ -19,16 +19,22 @@ class EditAnggaranProgramKerja extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $idProgram = $this->record->id_program_kerja;
-        // dd($idProgram);
-        // 1. Ambil semua data anggaran untuk program kerja ini
-        $allAnggaran = AnggaranProgramKerja::where('id_program_kerja', $idProgram)->get();
 
-        // 2. Kelompokkan data berdasarkan id_item_anggaran untuk menyesuaikan Nested Repeater
+        // Pastikan relasi diload dengan lengkap untuk menghindari N+1 query
+        $allAnggaran = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
+            ->with(['itemAnggaran.kategoriItemAnggaran'])
+            ->get();
+
         $data['items'] = $allAnggaran->groupBy('id_item_anggaran')
             ->map(function ($itemsByGroup, $idItemAnggaran) {
+                // AMBIL ITEM PERTAMA dari grup untuk mendapatkan data kategori
+                $firstItem = $itemsByGroup->first();
+
                 return [
+                    // Akses relasi melalui $firstItem
+                    'id_kategori_item_anggaran' => $firstItem->itemAnggaran?->kategori_item_anggaran_id,
                     'id_item_anggaran' => $idItemAnggaran,
-                    // budgetLine adalah repeater di dalam items
+
                     'budgetLine' => $itemsByGroup->map(function ($item) {
                         return [
                             'id' => $item->id,
@@ -44,8 +50,9 @@ class EditAnggaranProgramKerja extends EditRecord
                     })->toArray(),
                 ];
             })
-            // ->values() // Reset key array agar menjadi 0, 1, 2...
+            ->values() // Sangat disarankan untuk tetap diaktifkan agar index array berurutan (0,1,2...)
             ->toArray();
+
         return $data;
     }
 
