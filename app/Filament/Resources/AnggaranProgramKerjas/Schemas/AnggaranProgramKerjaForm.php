@@ -52,7 +52,7 @@ class AnggaranProgramKerjaForm
                         Repeater::make('items')
                             ->label('Budget lines')
                             ->reorderable(false)
-                            ->itemLabel(function (array $state): ?string {
+                            ->itemLabel(function (array $state, Set $set): ?string {
                                 // Ambil nama item dari model berdasarkan id yang dipilih
                                 $itemName = null;
                                 if (!empty($state['id_item_anggaran'])) {
@@ -72,8 +72,7 @@ class AnggaranProgramKerjaForm
                                 }
 
                                 $labelName = $itemName ?? 'Item anggaran';
-                                $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
-
+                                $formattedTotal = 'Rp. ' . number_format($total, 0, ',', '.');
                                 return "{$labelName} - ({$formattedTotal})";
                             })
                             ->collapsible()
@@ -86,12 +85,12 @@ class AnggaranProgramKerjaForm
                                         ->relationship('itemAnggaran', 'nama_item_anggaran')
                                         ->required()
                                         ->live()
-                                        ->afterStateUpdated(function ($state, Set $set, Get $get) {
+                                        ->afterStateUpdated(function ($state, Set $set) {
                                             $item = ItemAnggaran::find($state);
                                             $harga = $item ? $item->budget_item_anggaran : 0;
 
                                             // Set default budget line
-                                            $set('budgetLine', [['harga_satuan' => $harga, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]]);
+                                            $set('budgetLine', [['harga_satuan' => $harga, 'q1_kuantitas' => 1, 'id_satuan_kuantitas' => null, 'q2_frekuensi' => 1, 'id_satuan_frekuensi' => null, 'q3_volume' => 1, 'id_satuan_volume' => null,]]);
                                         }),
                                 ]),
 
@@ -105,13 +104,13 @@ class AnggaranProgramKerjaForm
                                             ->width('150px'),
                                         TableColumn::make('Notes'),
                                         TableColumn::make('Qty')
-                                            ->width('75px'),
+                                            ->width('65px'),
                                         TableColumn::make('Sat. Qty'),
                                         TableColumn::make('Freq')
-                                            ->width('75px'),
+                                            ->width('65px'),
                                         TableColumn::make('Sat. Freq'),
                                         TableColumn::make('Vol')
-                                            ->width('75px'),
+                                            ->width('65px'),
                                         TableColumn::make('Sat. Vol'),
                                         TableColumn::make('Total')
                                     ])
@@ -121,6 +120,17 @@ class AnggaranProgramKerjaForm
                                             ->label('Harga Satuan')
                                             ->numeric()
                                             ->prefix('Rp')
+                                            ->belowContent(function (Get $get) {
+                                                $itemId = $get('../../id_item_anggaran');
+                                                if (!$itemId) return null;
+
+                                                $item = ItemAnggaran::find($itemId);
+                                                if ($item) {
+                                                    $satuan = $item->satuan_item_anggaran;
+                                                    return " 💡rate per {$satuan}";
+                                                }
+                                                return null;
+                                            })
                                             ->required()
                                             ->default(function (callable $get) {
                                                 $itemId = $get('../../id_item_anggaran');
@@ -161,6 +171,7 @@ class AnggaranProgramKerjaForm
 
                                         TextInput::make('q1_kuantitas')
                                             ->label('Qty')
+                                            ->default(1)
                                             ->numeric()
                                             ->live(onBlur: true)
                                             ->required(),
@@ -174,6 +185,7 @@ class AnggaranProgramKerjaForm
 
                                         TextInput::make('q2_frekuensi')
                                             ->label('Fre')
+                                            ->default(1)
                                             ->numeric()
                                             ->live(onBlur: true)
                                             ->required(),
@@ -187,6 +199,7 @@ class AnggaranProgramKerjaForm
 
                                         TextInput::make('q3_volume')
                                             ->label('Vol')
+                                            ->default(1)
                                             ->numeric()
                                             ->live(onBlur: true)
                                             ->required(),
@@ -200,7 +213,7 @@ class AnggaranProgramKerjaForm
                                         TextEntry::make('total_line')
                                             ->state(function (Get $get) {
                                                 $total = (float)$get('harga_satuan') * (float)$get('q1_kuantitas') * (float)($get('q2_frekuensi') ?: 1) * (float)($get('q3_volume') ?: 1);
-                                                return 'Rp ' . number_format($total, 0, ',', '.');
+                                                return 'Rp. ' . number_format($total, 0, ',', '.');
                                             }),
                                     ])
 
@@ -222,7 +235,7 @@ class AnggaranProgramKerjaForm
                                         $grandTotal += ((float)($line['harga_satuan'] ?? 0) * (float)($line['q1_kuantitas'] ?? 0) * (float)($line['q2_frekuensi'] ?? 1) * (float)($line['q3_volume'] ?? 1));
                                     }
                                 }
-                                return 'Rp ' . number_format($grandTotal, 0, ',', '.');
+                                return 'Rp. ' . number_format($grandTotal, 0, ',', '.');
                             })
                     ])->columnSpanFull(),
             ]);

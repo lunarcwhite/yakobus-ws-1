@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class AnggaranProgramKerja extends Model
@@ -20,17 +19,16 @@ class AnggaranProgramKerja extends Model
         'q3_volume',
         'id_satuan_volume',
         'harga_satuan',
-        'jenis_pembayaran',
-        'status_anggaran',
+        // 'jenis_pembayaran', deleted
+        // 'status_anggaran', deleted
     ];
 
-    public function getTotalAnggaranAttribute()
+    public function getTotalBudgetLineAttribute()
     {
-        $q1 = $this->q1_kuantitas ?? 0;
-        $q2 = $this->q2_frekuensi ?? 0;
-        $q3 = $this->q3_volume ?? 0;
+        $q1 = $this->q1_kuantitas ?? 1;
+        $q2 = $this->q2_frekuensi ?? 1;
+        $q3 = $this->q3_volume ?? 1;
         $harga = $this->harga_satuan ?? 0;
-
         return $q1 * $q2 * $q3 * $harga;
     }
 

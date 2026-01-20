@@ -20,7 +20,7 @@ class AnggaranProgramKerjasTable
 
         return $table
             ->query(
-                QueryUtils::applyAccessControl(ProgramKerja::query(), null)
+                QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja'), null)
             )
             ->columns([
                 TextColumn::make('status_kepemilikan')
@@ -56,7 +56,7 @@ class AnggaranProgramKerjasTable
                     ->searchable()
 
                     ->sortable(),
-                TextColumn::make('anggaranProgramKerja.total_anggaran')
+                TextColumn::make('anggaran_project')
                     ->default(0)
                     ->label('Anggaran')
                     ->money('IDR', true) // optional formatting

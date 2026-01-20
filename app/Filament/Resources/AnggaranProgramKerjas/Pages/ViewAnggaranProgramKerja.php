@@ -12,6 +12,8 @@ class ViewAnggaranProgramKerja extends ViewRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
+    protected static ?string $title = 'Lihat anggaran project';
+
     public function getRecord(): Model
     {
         $record = parent::getRecord();
@@ -23,6 +25,8 @@ class ViewAnggaranProgramKerja extends ViewRecord
             ->with('itemAnggaran')
             ->get()
             ->map(function ($item) {
+                $satuanItemAnggaran = $item->itemAnggaran->satuan_item_anggaran;
+                $formatRate = 'Rp. ' . number_format($item->harga_satuan, 0, ',', '.') . ' / ' . $satuanItemAnggaran;
                 return [
                     'id' => $item->id,
                     'id_item_anggaran' => $item->id_item_anggaran,
@@ -34,11 +38,8 @@ class ViewAnggaranProgramKerja extends ViewRecord
                     'satuanFrekuensi' => $item->satuanFrekuensi,
                     'q3_volume' => $item->q3_volume,
                     'satuanVolume' => $item->satuanVolume,
-                    'jumlah_q1_q2_q3' => $item->jumlah_q1_q2_q3,
-                    'harga_satuan' => $item->harga_satuan,
-                    'total' => $item->total,
-                    'jenis_pembayaran' => $item->jenis_pembayaran,
-                    'status_anggaran' => $item->status_anggaran,
+                    'harga_satuan' => $formatRate,
+                    'total_budget_line' => $item->total_budget_line,
                     'created_at' => $item->created_at,
                     'updated_at' => $item->updated_at,
                 ];
@@ -47,8 +48,6 @@ class ViewAnggaranProgramKerja extends ViewRecord
         $record->programKerja = $record->programKerja ?? null;
 
         $record->items = $items;
-
-        $record->total_seluruh_anggaran = $items->sum('total');
 
         return $record;
     }
@@ -59,7 +58,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
         return [
             EditAction::make()->visible(function () use ($record) {
-                return $record->id_organization == auth()->user()->id_organization;
+                return $record->programKerja->id_organization == auth()->user()->id_organization;
             }),
         ];
     }

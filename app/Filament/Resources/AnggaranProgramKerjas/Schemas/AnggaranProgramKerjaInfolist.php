@@ -14,14 +14,14 @@ class AnggaranProgramKerjaInfolist
     {
         return $schema
             ->components([
-                Section::make('Program Kerja')
+                Section::make('Project')
                     ->schema([
 
                         TextEntry::make('programKerja.nama_program_kerja')
-                            ->label('Nama Program Kerja')
+                            ->label('Nama project')
                             ->placeholder('-'),
-                        TextEntry::make('total_seluruh_anggaran')
-                            ->label('Total Seluruh Anggaran')
+                        TextEntry::make('programKerja.anggaran_project')
+                            ->label('Total anggaran project')
                             ->money('IDR', locale: 'id')
 
                             ->default(0),
@@ -39,74 +39,63 @@ class AnggaranProgramKerjaInfolist
                             ->table([
                                 TableColumn::make('Item anggaran')
                                     ->width('180px'),
+                                TableColumn::make('Rate')
+                                    ->width('100px'),
                                 TableColumn::make('Keterangan')
-                                    ->width('120px'),
-                                TableColumn::make('Q1')
-                                    ->width('20px'),
-                                TableColumn::make('Satuan')
+                                    ->width('80px'),
+                                TableColumn::make('Qty')
+                                    ->width('15px'),
+                                TableColumn::make('Sat. Qty')
                                     ->width('75px'),
-                                TableColumn::make('Q2')
-                                    ->width('20px'),
-                                TableColumn::make('Satuan')
+                                TableColumn::make('Freq')
+                                    ->width('15px'),
+                                TableColumn::make('Sat. Freq')
                                     ->width('75px'),
-                                TableColumn::make('Q3')
-                                    ->width('20px'),
-                                TableColumn::make('Satuan')
+                                TableColumn::make('Vol')
+                                    ->width('15px'),
+                                TableColumn::make('Sat. Vol')
                                     ->width('75px'),
-                                TableColumn::make('Jumlah')
-                                    ->width('50px'),
-                                TableColumn::make('Harga Satuan')
-                                    ->width('50px'),
                                 TableColumn::make('Total')
                                     ->width('120px'),
                             ])
-
                             ->schema([
 
                                 TextEntry::make('itemAnggaran.nama_item_anggaran')
                                     ->label('Item Anggaran')
                                     ->placeholder('-'),
-                                    // ->columnSpanFull(),
-
+                                TextEntry::make('harga_satuan')
+                                    ->label('Rate')
+                                    // ->money('IDR', locale: 'id')
+                                    ->placeholder('-'),
                                 TextEntry::make('keterangan')
                                     ->label('Keterangan')
                                     ->placeholder('-'),
-                                    // ->columnSpanFull(),
 
-                                TextEntry::make('q1_kuantitas')->label('Q1')->numeric()->placeholder('-'),
-                                TextEntry::make('satuanKuantitas.satuan_kuantitas')->label('Satuan')->placeholder('-'),
-
-                                TextEntry::make('q2_frekuensi')->label('Q2')->numeric()->placeholder('-'),
-                                TextEntry::make('satuanFrekuensi.satuan_frekuensi')->label('Satuan')->placeholder('-'),
-
-                                TextEntry::make('q3_volume')->label('Q3')->numeric()->placeholder('-'),
-                                TextEntry::make('satuanVolume.satuan_volume')->label('Satuan')->placeholder('-'),
-
-                                TextEntry::make('jumlah_q1_q2_q3')
-                                    ->label('Jumlah')
+                                TextEntry::make('q1_kuantitas')->label('Q1')
                                     ->numeric()
                                     ->placeholder('-'),
-
-                                TextEntry::make('harga_satuan')
-                                    ->label('Harga Satuan')
-                                    ->money('IDR', locale: 'id')
+                                TextEntry::make('satuanKuantitas.satuan_kuantitas')
+                                    ->label('Satuan')
                                     ->placeholder('-'),
 
-                                TextEntry::make('total')
+                                TextEntry::make('q2_frekuensi')->label('Q2')
+                                    ->numeric()
+                                    ->placeholder('-'),
+                                TextEntry::make('satuanFrekuensi.satuan_frekuensi')
+                                    ->label('Satuan')
+                                    ->placeholder('-'),
+
+                                TextEntry::make('q3_volume')->label('Q3')
+                                    ->numeric()
+                                    ->placeholder('-'),
+                                TextEntry::make('satuanVolume.satuan_volume')
+                                    ->label('Satuan')
+                                    ->placeholder('-'),
+
+                                TextEntry::make('total_budget_line')
                                     ->label('Total')
                                     ->money('IDR', locale: 'id')
                                     ->placeholder('-')
-                                // TextEntry::make('jenis_pembayaran')
-                                //     ->label('Jenis Pembayaran')
-                                //     ->placeholder('-'),
-
-                                // TextEntry::make('status_anggaran')
-                                //     ->label('Status')
-                                //     ->formatStateUsing(fn ($state) => match ($state) {
-                                //         1 => 'Dipakai',
-                                //         0 => 'Arsip',
-                                //         default => '-',
-                                //     }),
                             ]),
 
                     ])
@@ -114,18 +103,18 @@ class AnggaranProgramKerjaInfolist
                     ->columnSpanFull()
                     ->collapsed(false),
 
-                Section::make('Informasi Sistem')
-                    ->schema([
-                        TextEntry::make('created_at')
-                            ->label('Dibuat Pada')
-                            ->dateTime('d M Y H:i')
-                            ->placeholder('-'),
-                        TextEntry::make('updated_at')
-                            ->label('Diperbarui Pada')
-                            ->dateTime('d M Y H:i')
-                            ->placeholder('-'),
-                    ])
-                    ->columns(2),
+                // Section::make('Informasi Sistem')
+                //     ->schema([
+                //         TextEntry::make('created_at')
+                //             ->label('Dibuat Pada')
+                //             ->dateTime('d M Y H:i')
+                //             ->placeholder('-'),
+                //         TextEntry::make('updated_at')
+                //             ->label('Diperbarui Pada')
+                //             ->dateTime('d M Y H:i')
+                //             ->placeholder('-'),
+                //     ])
+                //     ->columns(2),
 
             ]);
     }
