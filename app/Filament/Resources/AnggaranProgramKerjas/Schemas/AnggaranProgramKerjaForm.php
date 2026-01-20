@@ -14,11 +14,14 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Request;
 
 class AnggaranProgramKerjaForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $recordId = Request::query('record');
+
         return $schema
             ->components([
                 Section::make()->schema([
@@ -42,17 +45,23 @@ class AnggaranProgramKerjaForm
 
                             return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                         })
+                        ->preload()
+                        ->default(function () use ($recordId) {
+                            if ($recordId && ProgramKerja::where('id', $recordId)->exists()) {
+                                return $recordId;
+                            }
+                            return null;
+                        })
+                        ->disabled(fn() => filled($recordId))
+                        ->dehydrated(true)
                         ->required()
-                    // Disable editing unless SUPER_ADMIN
-                    ,
-
                 ])->columnSpanFull(),
                 Section::make('Budget Project')
                     ->schema([
                         Repeater::make('items')
                             ->label('Budget lines')
                             ->reorderable(false)
-                            ->itemLabel(function (array $state, Set $set): ?string {
+                            ->itemLabel(function (array $state): ?string {
                                 // Ambil nama item dari model berdasarkan id yang dipilih
                                 $itemName = null;
                                 if (!empty($state['id_item_anggaran'])) {

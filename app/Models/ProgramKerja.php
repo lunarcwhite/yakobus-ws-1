@@ -61,7 +61,7 @@ class ProgramKerja extends Model
         // Pastikan relasi ada, jika null maka gunakan koleksi kosong agar reduce() tidak error
         $anggaran = $this->anggaranProgramKerja ?? collect();
 
-        return $anggaran->reduce(function ($carry, $item) {
+        $totalBudget = $anggaran->reduce(function ($carry, $item) {
             // Tambahkan pengaman tambahan di sini
             $q1 = $item->q1_kuantitas ?? 0;
             $q2 = $item->q2_frekuensi ?? 1;
@@ -70,6 +70,8 @@ class ProgramKerja extends Model
 
             return $carry + ($q1 * $q2 * $q3 * $harga);
         }, 0);
+
+        return number_format($totalBudget, 0, ',', '.');
     }
 
     public function getIncompleteFields(): array

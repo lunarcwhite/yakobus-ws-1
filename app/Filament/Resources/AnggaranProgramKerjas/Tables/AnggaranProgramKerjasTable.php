@@ -5,6 +5,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -59,7 +60,7 @@ class AnggaranProgramKerjasTable
                 TextColumn::make('anggaran_project')
                     ->default(0)
                     ->label('Budget')
-                    ->money('IDR', true) // optional formatting
+                    ->prefix('Rp. ')
                     ->sortable(),
 
                 TextColumn::make('created_at')
@@ -81,6 +82,16 @@ class AnggaranProgramKerjasTable
             })
 
             ->recordActions([
+                Action::make('Buat')
+                    ->label('Buat budget untuk project ini')
+                    ->icon('heroicon-m-pencil')
+                    ->color('info')
+                    ->url(
+                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.create', [
+                            'record' => $record->id,
+                        ]),
+                    )
+                    ->visible(fn($record) => is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
                 ViewAction::make()
                     ->url(
                         fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\CatatanProgramKerja;
 use App\Models\ProgramKerja;
@@ -103,8 +104,30 @@ class ProgramKerjasTable
                     ->label('Unit/Division') // Renamed for clarity
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('organization.nama_organization')
-                    ->label('Anggaran'),
+                TextColumn::make('anggaran_project')
+                    ->prefix('Rp. ')
+                    ->label('Budget')
+                    ->default(0)
+                    ->description(function ($state, $record) {
+                        $user = auth()->user();
+
+                        // 1. Cek apakah user memiliki role KEPALA_UNIT atau Unit
+                        $hasRightRole = $user && $user->hasRole(['KEPALA_UNIT', 'UNIT']);
+
+                        // 2. Tampilkan hanya jika role sesuai DAN budget 0
+                        if ($hasRightRole && $state == 0) {
+                            return new HtmlString(
+                                '<a href="' . AnggaranProgramKerjaResource::getUrl('create', ['record' => $record->id]) . '" 
+                style="color: #d97706; text-decoration: none; font-weight: 500;"
+                onmouseover="this.style.textDecoration=\'underline\'" 
+                onmouseout="this.style.textDecoration=\'none\'">
+                + Input Budget
+            </a>'
+                            );
+                        }
+
+                        return null;
+                    }),
                 TextColumn::make('status_approval')
                     ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
