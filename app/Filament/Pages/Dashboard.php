@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\AnggaranPerUnitChart;
 use App\Filament\Widgets\ProgramKerjaStatsOverview;
 use App\Filament\Widgets\TujuanStrategisOverviewWidget;
 use App\Filament\Widgets\TujuanStrategisDetailWidget;
@@ -32,9 +33,10 @@ class Dashboard extends BaseDashboard
         return [
             AccountWidget::class,
             ProgramKerjaStatsOverview::class,
-            ProkerPerUnitChart::class,
             TujuanStrategisOverviewWidget::class,
+            ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,
+            AnggaranPerUnitChart::class
         ];
     }
 
