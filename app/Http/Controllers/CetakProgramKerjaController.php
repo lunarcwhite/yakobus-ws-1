@@ -18,17 +18,19 @@ class CetakProgramKerjaController extends Controller
     {
         $tahunAjarans = TahunPelajaran::all();
         $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+        $statusApproval = ProgramKerja::getStatusOptions();
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');
-        $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
+        // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
+        $filterStatus = $request->input('status_approval', 'all');
 
         $query = ProgramKerja::with([
             'organization',
             'sasaranPeserta.jenjang',
             'sasaranPeserta.satuanPeserta',
             'aktor.employee',
-            'aktor.darci'
+            'aktor.darci',
         ]);
 
         // Apply filter organization jika ada
@@ -37,8 +39,13 @@ class CetakProgramKerjaController extends Controller
         }
 
         // Apply filter tahun ajaran jika ada
-        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
-            $query->where('id_tahun_pelajaran', $filterTahunAjaran);
+        // if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+        //     $query->where('id_tahun_pelajaran', $filterTahunAjaran);
+        // }
+
+        // Apply filter status jika ada
+        if ($filterStatus && $filterStatus != 'all') {
+            $query->where('status_approval', $filterStatus);
         }
 
         // Subquery untuk mendapatkan nama organization
@@ -51,12 +58,12 @@ class CetakProgramKerjaController extends Controller
 
         // Tentukan tahun ajaran yang ditampilkan
         $selectedTahunAjaran = '2026/2027'; // default
-        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
-            $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
-            if ($tahunPelajaranObj) {
-                $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
-            }
-        }
+        // if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+        //     $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
+        //     if ($tahunPelajaranObj) {
+        //         $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
+        //     }
+        // }
 
         // Jika parameter cetak=pdf, generate PDF
         if ($request->has('cetak') && $request->cetak == 'pdf') {
@@ -83,7 +90,9 @@ class CetakProgramKerjaController extends Controller
             'organizations' => $organizations,
             'programKerjas' => $programKerjas,
             'filterOrganization' => $filterOrganization,
-            'filterTahunAjaran' => $filterTahunAjaran,
+            // 'filterTahunAjaran' => $filterTahunAjaran,
+            'filterStatus' => $filterStatus,
+            'statusApproval' => $statusApproval
         ]);
     }
 }

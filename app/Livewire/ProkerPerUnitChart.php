@@ -25,7 +25,7 @@ class ProkerPerUnitChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $organizations = Organization::withCount('programKerja')
+        $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->withCount('programKerja')
             ->orderByDesc('program_kerja_count')
             ->get();
 
