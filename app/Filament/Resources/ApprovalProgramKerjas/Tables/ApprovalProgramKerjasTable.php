@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
+use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
+use App\Models\AnggaranProgramKerja;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
@@ -261,7 +263,33 @@ class ApprovalProgramKerjasTable
                 TextColumn::make('anggaran_project')
                     ->prefix('Rp ')
                     ->label(label: 'Budget project')
-                    ->default('Rp 0'),
+                    ->default(0)
+                    ->description(function ($state, $record) {
+                        $user = auth()->user();
+
+                        // 1. Cek apakah user memiliki role KEPALA_UNIT atau Unit
+                        $hasRightRole = $user && $user->hasRole(['KEPALA_UNIT', 'PLH']);
+                        $anggaran = AnggaranProgramKerja::where(
+                            'id_program_kerja',
+                            $record->id
+                        )->first();
+
+                        if (! $anggaran) {
+                            return null;
+                        }
+                        // 2. Tampilkan hanya jika role sesuai DAN budget 0
+                        if ($hasRightRole && $state != 0) {
+                            return new HtmlString(
+                                '<a href="' . AnggaranProgramKerjaResource::getUrl('view', ['record' => $anggaran->id]) . '" 
+                style="color: #d97706; text-decoration: none; font-weight: 500;"
+                onmouseover="this.style.textDecoration=\'underline\'" 
+                onmouseout="this.style.textDecoration=\'none\'">
+                + Lihat Budget
+            </a>'
+                            );
+                        }
+                        return null;
+                    }),
 
                 // TextColumn::make('bidang.nama_bidang')->label('Sector')->searchable()->sortable(),
                 TextColumn::make('tanggal_mulai_rentang_program')->label('Tanggal mulai')->date()->sortable(),

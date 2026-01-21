@@ -21,7 +21,7 @@ class AnggaranProgramKerjaInfolist
                             ->label('Nama project')
                             ->placeholder('-'),
                         TextEntry::make('anggaran_project')
-                            ->prefix('Rp. ')
+                            ->money('IDR')
                             ->label('Total budget project')
                             ->default(0),
 
@@ -37,7 +37,8 @@ class AnggaranProgramKerjaInfolist
                                 TextEntry::make('nama_kategori')
                                     ->label('Budget kategori')
                                     ->weight('bold')
-                                    ->color('primary'),
+                                    ->color('primary')
+                                    ->money('IDR'),
                                 RepeatableEntry::make('items')
                                     ->hiddenLabel()
                                     ->table([
@@ -55,7 +56,7 @@ class AnggaranProgramKerjaInfolist
                                             ->placeholder('-'),
                                         TextEntry::make('harga_satuan')
                                             ->label('Rate')
-                                            // ->money('IDR', locale: 'id')
+                                            ->money('IDR', locale: 'id')
                                             ->placeholder('-'),
                                         TextEntry::make('keterangan')
                                             ->label('Keterangan')

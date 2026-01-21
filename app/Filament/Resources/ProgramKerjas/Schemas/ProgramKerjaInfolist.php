@@ -149,7 +149,6 @@ class ProgramKerjaInfolist
                                 default => '-',
                             }),
                         TextEntry::make('anggaran_project')
-                            ->prefix('Rp ')
                             ->label('Anggaran project')
                             ->money('IDR', locale: 'id')
                             ->default(0)
@@ -176,7 +175,7 @@ class ProgramKerjaInfolist
                                         '" style="color:#d97706;font-weight:500;text-decoration:none"
                onmouseover="this.style.textDecoration=\'underline\'"
                onmouseout="this.style.textDecoration=\'none\'">
-                Lihat rincian budget project
+                Lihat budget project
              </a>'
                                 );
                             }),

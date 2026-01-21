@@ -60,7 +60,7 @@ class AnggaranProgramKerjasTable
                 TextColumn::make('anggaran_project')
                     ->default(0)
                     ->label('Budget')
-                    ->prefix('Rp. ')
+                    ->money('IDR')
                     ->sortable(),
 
                 TextColumn::make('created_at')

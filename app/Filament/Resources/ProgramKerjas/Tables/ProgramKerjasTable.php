@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Tables;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\AnggaranProgramKerja;
 use App\Models\CatatanProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
@@ -105,7 +106,7 @@ class ProgramKerjasTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->prefix('Rp. ')
+                    ->money('IDR')
                     ->label('Budget')
                     ->default(0)
                     ->description(function ($state, $record) {
@@ -125,8 +126,20 @@ class ProgramKerjasTable
             </a>'
                             );
                         }
-
-                        return null;
+                        $idAnggaran = AnggaranProgramKerja::where('id_program_kerja', $record->id)->first();
+                        if (! $idAnggaran) {
+                            return null;
+                        }
+                        return new HtmlString(
+                            '<a href="' . AnggaranProgramKerjaResource::getUrl('view', [
+                                'record' => $idAnggaran->id,
+                            ]) . '" 
+                style="color: #d97706; text-decoration: none; font-weight: 500;"
+                onmouseover="this.style.textDecoration=\'underline\'" 
+                onmouseout="this.style.textDecoration=\'none\'">
+                + Lihat Budget
+            </a>'
+                        );
                     }),
                 TextColumn::make('status_approval')
                     ->label('Status approval')

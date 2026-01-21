@@ -83,7 +83,7 @@ class AnggaranProgramKerjaForm
                                 $namaKategori = $itemName->kategoriItemAnggaran->nama_kategori_item_anggaran ?? null;
                                 $namaItem = $itemName->nama_item_anggaran ?? null;
                                 $labelName = $namaKategori . ' - ' . $namaItem ?? 'Budget item';
-                                $formattedTotal = 'Rp. ' . number_format($total, 0, ',', '.');
+                                $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
                                 return "{$labelName} ({$formattedTotal})";
                             })
                             ->collapsible()
@@ -242,9 +242,9 @@ class AnggaranProgramKerjaForm
                                             ->preload()
                                             ->required(),
                                         TextEntry::make('total_line')
+                                            ->money('IDR')
                                             ->state(function (Get $get) {
-                                                $total = (float)$get('harga_satuan') * (float)$get('q1_kuantitas') * (float)($get('q2_frekuensi') ?: 1) * (float)($get('q3_volume') ?: 1);
-                                                return 'Rp. ' . number_format($total, 0, ',', '.');
+                                                return (float)$get('harga_satuan') * (float)$get('q1_kuantitas') * (float)($get('q2_frekuensi') ?: 1) * (float)($get('q3_volume') ?: 1);
                                             }),
                                     ])
 
@@ -257,6 +257,7 @@ class AnggaranProgramKerjaForm
 
                         TextEntry::make('grand_total_display')
                             ->hiddenLabel()
+                            ->money('IDR')
                             ->state(function (Get $get) {
                                 $items = $get('items') ?? [];
                                 $grandTotal = 0;
@@ -266,7 +267,7 @@ class AnggaranProgramKerjaForm
                                         $grandTotal += ((float)($line['harga_satuan'] ?? 0) * (float)($line['q1_kuantitas'] ?? 0) * (float)($line['q2_frekuensi'] ?? 1) * (float)($line['q3_volume'] ?? 1));
                                     }
                                 }
-                                return 'Rp. ' . number_format($grandTotal, 0, ',', '.');
+                                return $grandTotal;
                             })
                     ])->columnSpanFull(),
             ]);

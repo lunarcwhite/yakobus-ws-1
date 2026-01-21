@@ -71,7 +71,7 @@ class ProgramKerja extends Model
             return $carry + ($q1 * $q2 * $q3 * $harga);
         }, 0);
 
-        return number_format($totalBudget, 0, ',', '.');
+        return $totalBudget;
     }
 
     public function getIncompleteFields(): array
