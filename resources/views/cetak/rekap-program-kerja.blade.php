@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -252,6 +253,7 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <div class="header">
@@ -263,7 +265,9 @@
         <div class="filter-section">
             <div class="filter-title">
                 <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z">
+                    </path>
                 </svg>
                 Filter Data
             </div>
@@ -273,22 +277,35 @@
                     <div class="form-group">
                         <label for="organization">Unit / Divisi</label>
                         <select name="organization" id="organization">
-                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit</option>
-                            @foreach($organizations as $org)
-                                <option value="{{ $org->id }}" {{ $filterOrganization == $org->id ? 'selected' : '' }}>
+                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit
+                            </option>
+                            @foreach ($organizations as $org)
+                                <option value="{{ $org->id }}"
+                                    {{ $filterOrganization == $org->id ? 'selected' : '' }}>
                                     {{ $org->nama_organization }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
 
-                    <div class="form-group">
+                    {{-- <div class="form-group">
                         <label for="tahun_ajaran">Tahun Ajaran</label>
                         <select name="tahun_ajaran" id="tahun_ajaran">
                             <option value="all" {{ $filterTahunAjaran == 'all' ? 'selected' : '' }}>Semua Tahun Ajaran</option>
-                            @foreach($tahunAjarans as $tahun)
+                            @foreach ($tahunAjarans as $tahun)
                                 <option value="{{ $tahun->id }}" {{ $filterTahunAjaran == $tahun->id ? 'selected' : '' }}>
                                     {{ $tahun->tahun_pelajaran }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div> --}}
+                    <div class="form-group">
+                        <label for="status_approval">Status Approval</label>
+                        <select name="status_approval" id="status_approval">
+                            <option value="all" {{ $filterStatus == 'all' ? 'selected' : '' }}>Semua Status</option>
+                            @foreach ($statusApproval as $value => $label)
+                                <option value="{{ $value }}" {{ $filterStatus == $value ? 'selected' : '' }}>
+                                    {{ $label }}
                                 </option>
                             @endforeach
                         </select>
@@ -298,19 +315,24 @@
                 <div class="btn-container">
                     <button type="button" class="btn btn-secondary" onclick="resetForm()">
                         <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                            </path>
                         </svg>
                         Reset
                     </button>
                     <button type="submit" class="btn btn-primary">
                         <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                         </svg>
                         Terapkan Filter
                     </button>
                     <button type="button" class="btn btn-success" onclick="cetakPDF()">
                         <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
+                            </path>
                         </svg>
                         Cetak PDF
                     </button>
@@ -332,6 +354,7 @@
                             <th style="width: 50px;">No</th>
                             <th style="width: 120px;">Unit / Divisi</th>
                             <th>Project</th>
+                            <th>Budget Project</th>
                             <th style="width: 100px;">Tanggal Mulai</th>
                             <th style="width: 100px;">Tanggal Selesai</th>
                             <th style="width: 150px;">Sasaran Peserta</th>
@@ -345,20 +368,26 @@
                                 <td class="text-center">{{ $index + 1 }}</td>
                                 <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                                 <td>{{ $programKerja->nama_program_kerja }}</td>
+                                @php
+                                    $formatBudget = 'Rp ' . number_format($programKerja->anggaran_project, 0, ',', '.');
+                                @endphp
+                                <td>{{ $formatBudget }}</td>
                                 <td class="text-center">
-                                    {{ $programKerja->tanggal_mulai_rentang_program 
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y') 
+                                    {{ $programKerja->tanggal_mulai_rentang_program
+                                        ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
                                         : '-' }}
                                 </td>
                                 <td class="text-center">
-                                    {{ $programKerja->tanggal_selesai_rentang_program 
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y') 
+                                    {{ $programKerja->tanggal_selesai_rentang_program
+                                        ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
                                         : '-' }}
                                 </td>
                                 <td>
-                                    @if($programKerja->sasaranPeserta->isNotEmpty())
-                                        @foreach($programKerja->sasaranPeserta as $sasaran)
-                                            {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }} {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
+                                    @if ($programKerja->sasaranPeserta->isNotEmpty())
+                                        @foreach ($programKerja->sasaranPeserta as $sasaran)
+                                            {{ $sasaran->jumlah_peserta }}
+                                            {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
+                                            {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
                                         @endforeach
                                     @else
                                         -
@@ -372,13 +401,13 @@
                                 </td>
                                 <td>
                                     @php
-                                        $raciGroups = $programKerja->aktor->groupBy(function($item) {
+                                        $raciGroups = $programKerja->aktor->groupBy(function ($item) {
                                             return $item->darci->darci ?? 'Unknown';
                                         });
 
                                         $raciText = [];
-                                        foreach($raciGroups as $darciCode => $aktors) {
-                                            if($darciCode != 'Unknown') {
+                                        foreach ($raciGroups as $darciCode => $aktors) {
+                                            if ($darciCode != 'Unknown') {
                                                 $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
                                                 $raciText[] = $aktors->count() . ' ' . $darciName;
                                             }
@@ -390,8 +419,11 @@
                         @empty
                             <tr>
                                 <td colspan="8" class="no-data">
-                                    <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.3;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+                                    <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.3;"
+                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4">
+                                        </path>
                                     </svg>
                                     <br>
                                     Tidak ada data untuk ditampilkan
@@ -407,24 +439,28 @@
     <script>
         function resetForm() {
             document.getElementById('organization').value = 'all';
-            document.getElementById('tahun_ajaran').value = 'all';
+            document.getElementById('status_approval').value = 'all';
+            // document.getElementById('tahun_ajaran').value = 'all';
             document.getElementById('filterForm').submit();
         }
 
         function cetakPDF() {
             const form = document.getElementById('filterForm');
             const organization = document.getElementById('organization').value;
-            const tahunAjaran = document.getElementById('tahun_ajaran').value;
-            
+            const statusApproval = document.getElementById('status_approval').value;
+            // const tahunAjaran = document.getElementById('tahun_ajaran').value;
+
             // Buat URL dengan parameter cetak=pdf
             const url = new URL(form.action);
             url.searchParams.set('organization', organization);
-            url.searchParams.set('tahun_ajaran', tahunAjaran);
+            url.searchParams.set('status_approval', statusApproval);
+            // url.searchParams.set('tahun_ajaran', tahunAjaran);
             url.searchParams.set('cetak', 'pdf');
-            
+
             // Buka di tab baru
             window.open(url.toString(), '_blank');
         }
     </script>
 </body>
+
 </html>

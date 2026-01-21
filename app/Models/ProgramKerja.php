@@ -19,6 +19,19 @@ enum StatusApproval: int
     case DIAJUKAN_KE_PLH = 4;
     case DIREJECT_PLH = 5;
     case DIAPPROVE_PLH = 6;
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::PENDING => 'Pending',
+            self::DIAPPROVE_KEPALA_UNIT => 'Diapprove Kepala Unit',
+            self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
+            self::DIAJUKAN => 'Diajukan',
+            self::DIAJUKAN_KE_PLH => 'Diajukan ke PLH',
+            self::DIREJECT_PLH => 'Direject PLH',
+            self::DIAPPROVE_PLH => 'Diapprove PLH',
+        };
+    }
 }
 
 class ProgramKerja extends Model
@@ -507,5 +520,12 @@ class ProgramKerja extends Model
     public function catatanProgramKerja()
     {
         return $this->hasMany(CatatanProgramKerja::class, 'id_program_kerja', 'id');
+    }
+
+    public static function getStatusOptions()
+    {
+        return collect(StatusApproval::cases())->mapWithKeys(function ($status) {
+            return [$status->value => $status->label()];
+        });
     }
 }

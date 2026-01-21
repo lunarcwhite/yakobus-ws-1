@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
     <title>Rekap PROJECT Santo Yakobus</title>
@@ -64,7 +65,8 @@
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 30px;
-            table-layout: fixed; /* Menjaga layout konsisten */
+            table-layout: fixed;
+            /* Menjaga layout konsisten */
         }
 
         table.main-table th {
@@ -90,14 +92,29 @@
             background-color: #f8fafc;
         }
 
-        .text-left { text-align: left; }
-        .text-center { text-align: center; }
+        .text-left {
+            text-align: left;
+        }
 
-        Column Widths
-        .col-no { width: 8px; }
-        .col-unit { width: 80px; }
-        .col-date { width: 75px; }
-        .col-pic { width: 100px; }
+        .text-center {
+            text-align: center;
+        }
+
+        Column Widths .col-no {
+            width: 8px;
+        }
+
+        .col-unit {
+            width: 80px;
+        }
+
+        .col-date {
+            width: 75px;
+        }
+
+        .col-pic {
+            width: 100px;
+        }
 
         /* ================= SIGNATURE SECTION ================= */
         .signature-container {
@@ -127,7 +144,8 @@
 
         .signature-table td {
             border: 1px solid #cbd5e1;
-            height: 80px; /* Ruang tanda tangan */
+            height: 80px;
+            /* Ruang tanda tangan */
             vertical-align: bottom;
             padding: 10px;
             text-align: center;
@@ -140,14 +158,32 @@
         }
 
         @media print {
-            body { padding: 0; }
-            .header { border-bottom-color: #000; }
-            table.main-table th { background-color: #eee !important; color: #000 !important; border: 1px solid #000; }
-            table.main-table td { border: 1px solid #000; }
-            .signature-table th, .signature-table td { border: 1px solid #000; }
+            body {
+                padding: 0;
+            }
+
+            .header {
+                border-bottom-color: #000;
+            }
+
+            table.main-table th {
+                background-color: #eee !important;
+                color: #000 !important;
+                border: 1px solid #000;
+            }
+
+            table.main-table td {
+                border: 1px solid #000;
+            }
+
+            .signature-table th,
+            .signature-table td {
+                border: 1px solid #000;
+            }
         }
     </style>
 </head>
+
 <body>
 
     <div class="header">
@@ -165,6 +201,7 @@
                 <th class="col-no">No</th>
                 <th class="col-unit">Unit / Divisi</th>
                 <th>Project</th>
+                <th>Budget Project</th>
                 <th class="col-date">Tanggal Mulai</th>
                 <th class="col-date">Tanggal Selesai</th>
                 <th>Sasaran Peserta</th>
@@ -176,22 +213,27 @@
             @forelse($programKerjas as $index => $programKerja)
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
-                    <td class="text-left">{{ $programKerja->organization->nama_organization }}</td>
+                    <td class="text-center">{{ $programKerja->organization->nama_organization }}</td>
                     <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
+                    @php
+                        $formatBudget = 'Rp ' . number_format($programKerja->anggaran_project, 0, ',', '.');
+                    @endphp
+                    <td class="text-center">{{ $formatBudget }}</td>
                     <td class="text-center">
-                        {{ $programKerja->tanggal_mulai_rentang_program 
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y') 
+                        {{ $programKerja->tanggal_mulai_rentang_program
+                            ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
                             : '-' }}
                     </td>
                     <td class="text-center">
-                        {{ $programKerja->tanggal_selesai_rentang_program 
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y') 
+                        {{ $programKerja->tanggal_selesai_rentang_program
+                            ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
                             : '-' }}
                     </td>
                     <td class="text-left">
-                        @if($programKerja->sasaranPeserta->isNotEmpty())
-                            @foreach($programKerja->sasaranPeserta as $sasaran)
-                                {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }} {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
+                        @if ($programKerja->sasaranPeserta->isNotEmpty())
+                            @foreach ($programKerja->sasaranPeserta as $sasaran)
+                                {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
+                                {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
                             @endforeach
                         @else
                             -
@@ -205,13 +247,13 @@
                     </td>
                     <td class="text-left" style="font-size: 10pt; color: #444;">
                         @php
-                            $raciGroups = $programKerja->aktor->groupBy(function($item) {
+                            $raciGroups = $programKerja->aktor->groupBy(function ($item) {
                                 return $item->darci->darci ?? 'Unknown';
                             });
 
                             $raciText = [];
-                            foreach($raciGroups as $darciCode => $aktors) {
-                                if($darciCode != 'Unknown') {
+                            foreach ($raciGroups as $darciCode => $aktors) {
+                                if ($darciCode != 'Unknown') {
                                     $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
                                     $raciText[] = $aktors->count() . ' ' . $darciName;
                                 }
@@ -259,4 +301,5 @@
     </div>
 
 </body>
+
 </html>
