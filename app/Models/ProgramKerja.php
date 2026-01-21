@@ -56,6 +56,24 @@ class ProgramKerja extends Model
 
     ];
 
+    public function getAnggaranProjectAttribute()
+    {
+        // Pastikan relasi ada, jika null maka gunakan koleksi kosong agar reduce() tidak error
+        $anggaran = $this->anggaranProgramKerja ?? collect();
+
+        $totalBudget = $anggaran->reduce(function ($carry, $item) {
+            // Tambahkan pengaman tambahan di sini
+            $q1 = $item->q1_kuantitas ?? 0;
+            $q2 = $item->q2_frekuensi ?? 1;
+            $q3 = $item->q3_volume ?? 1;
+            $harga = $item->harga_satuan ?? 0;
+
+            return $carry + ($q1 * $q2 * $q3 * $harga);
+        }, 0);
+
+        return $totalBudget;
+    }
+
     public function getIncompleteFields(): array
     {
         $missing = [];
@@ -104,16 +122,16 @@ class ProgramKerja extends Model
         foreach ($this->outcomes()->get() as $outcome) {
             if (
                 $outcome->indikatorOutcome()
-                    ->whereNull('indikator_outcome')
-                    ->exists()
+                ->whereNull('indikator_outcome')
+                ->exists()
             ) {
                 $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
             if (
                 $outcome->outputOutcome()
-                    ->whereNull('output_outcome')
-                    ->exists()
+                ->whereNull('output_outcome')
+                ->exists()
             ) {
                 $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }

@@ -13,53 +13,50 @@ class ItemAnggaranImport implements ToCollection, WithHeadingRow
 {
     public function collection(Collection $collection)
     {
+        // Ambil semua kategori sekali saja untuk menghemat query ke database (Performance Optimization)
+        $categories = KategoriItemAnggaran::pluck('id', 'nama_kategori_item_anggaran')->toArray();
 
         foreach ($collection as $index => $row) {
             try {
+                // 1. Ekstraksi dan Pembersihan Data
+                $nama      = trim($row['nama_item_anggaran'] ?? '');
+                $satuan    = trim($row['satuan_item_anggaran'] ?? '');
+                $kategori  = trim($row['kategori_item_anggaran'] ?? '');
 
-                $kode_item_anggaran = trim($row['kode_item_anggaran'] ?? '') ?: null;
-                $kode_kategori_item_anggaran = trim($row['kode_kategori_item_anggaran'] ?? '') ?: null;
-                $nama_item_anggaran = trim($row['nama_item_anggaran'] ?? '') ?: null;
-                $besaran = is_numeric($row['besaran'] ?? null) ? (float) $row['besaran'] : null;
-                $satuan = trim($row['satuan'] ?? '') ?: null;
-                $keterangan = trim($row['keterangan'] ?? '') ?: null;
-
-                if (! $kode_item_anggaran || ! $kode_kategori_item_anggaran || ! $nama_item_anggaran) {
-                    Log::warning("Skipping row {$index}: Missing required fields.", [
-                        'row' => $row->toArray(),
-                    ]);
-
+                // 2. Validasi Kolom Wajib
+                if (empty($nama) || empty($satuan)) {
+                    Log::warning("Baris {$index} dilewati: Nama atau Satuan kosong.");
                     continue;
                 }
 
-                $kategoriAnggaran = KategoriItemAnggaran::where('kode_kategori_item_anggaran', $kode_kategori_item_anggaran)->first();
+                // 3. Cari ID Kategori dari Array
+                $kategoriId = $categories[$kategori] ?? null;
 
-                if (! $kategoriAnggaran) {
-                    Log::warning("Skipping row {$index}: Kategori with kode '{$kode_kategori_item_anggaran}' not found.", [
-                        'row' => $row->toArray(),
-                    ]);
-
+                if (!$kategoriId) {
+                    Log::warning("Baris {$index} dilewati: Kategori '{$kategori}' tidak ditemukan.");
                     continue;
                 }
 
+                // 4. Mapping Data
+                $data = [
+                    'kategori_item_anggaran_id' => $kategoriId,
+                    'satuan_item_anggaran'      => $satuan,
+                    'volume_durasi'             => $row['volume_durasi'] ?? null,
+                    'satuan_durasi'             => trim($row['satuan_durasi'] ?? '') ?: null,
+                    'budget_item_anggaran'      => is_numeric($row['budget_item_anggaran'] ?? null) ? (float) $row['budget_item_anggaran'] : 0,
+                    'isEditable'                => strtolower(trim($row['is_editable'] ?? '')) === 'yes',
+                    'keterangan'                => trim($row['keterangan'] ?? '') ?: null,
+                ];
+
+                // 5. Eksekusi Simpan/Update
                 ItemAnggaran::updateOrCreate(
-                    ['kode_item_anggaran' => $kode_item_anggaran],
-                    [
-                        'kategori_item_anggaran_id' => $kategoriAnggaran->id,
-                        'kode_kategori_item_anggaran' => $kode_kategori_item_anggaran,
-                        'nama_item_anggaran' => $nama_item_anggaran,
-                        'besaran' => $besaran,
-                        'satuan' => $satuan,
-                        'keterangan' => $keterangan,
-                    ]
+                    ['nama_item_anggaran' => $nama],
+                    $data
                 );
             } catch (\Throwable $e) {
-                Log::error("Error importing row {$index}: {$e->getMessage()}", [
-                    'row' => $row->toArray(),
-                    'trace' => $e->getTraceAsString(),
+                Log::error("Error pada baris {$index}: " . $e->getMessage(), [
+                    'row' => $row->toArray()
                 ]);
-
-                continue;
             }
         }
     }

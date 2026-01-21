@@ -27,9 +27,9 @@ class AnggaranProgramKerjaResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
 
-    protected static ?string $pluralModelLabel = 'Anggaran Program Kerja';
+    protected static ?string $pluralModelLabel = 'Budget Project';
 
-    protected static ?string $pluralLabel = 'Anggaran Program Kerja';
+    protected static ?string $pluralLabel = 'Budget Project';
 
     public static function form(Schema $schema): Schema
     {

@@ -17,18 +17,33 @@ class ItemAnggaranForm
             ->components([
                 Section::make()->schema([
                     Select::make('kategori_item_anggaran_id')->label('Kategori Item Anggaran')
-                        ->searchable()
-                        ->preload()
-
                         ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran'),
                     Group::make()->schema([
-                        TextInput::make('kode_item_anggaran')->label('Kode')->required(),
-                        TextInput::make('nama_item_anggaran')->label('Nama')->required(),
+                        TextInput::make('nama_item_anggaran')->label('Nama')
+                            ->required(),
+                        TextInput::make('satuan_item_anggaran')->label('Satuan')
+                            ->placeholder('Contoh: Kegiatan')
+                            ->required(),
                     ])->columns(2),
                     Group::make()->schema([
 
-                        TextInput::make('besaran'),
-                        TextInput::make('satuan'),
+                        TextInput::make('volume_durasi')
+                            ->numeric()
+                            ->placeholder('Contoh: 2'),
+                        TextInput::make('satuan_durasi')
+                            ->placeholder('Contoh: Menit'),
+                    ])->columns(2),
+                    Group::make()->schema([
+
+                        TextInput::make('budget_item_anggaran')
+                            ->numeric()
+                            ->placeholder('Contoh: 100000'),
+                        Select::make('isEditable')
+                            ->label('Budget item anggaran dapat diubah?')
+                            ->options([
+                                1 => 'Yes',
+                                0 => 'No',
+                            ])
                     ])->columns(2),
                     Textarea::make('keterangan')->rows(4),
                 ])->columnSpanFull(),

@@ -23,12 +23,12 @@ class ScheduleConflictChecker
     {
 
         if ($activities instanceof Collection) {
-            $this->activities = $activities->map(fn ($item) => [
+            $this->activities = $activities->map(fn($item) => [
                 'start' => Carbon::parse($item->tanggal_mulai_kegiatan),
                 'end' => Carbon::parse($item->tanggal_selesai_kegiatan),
             ])->toArray();
         } else {
-            $this->activities = array_map(fn ($item) => [
+            $this->activities = array_map(fn($item) => [
                 'start' => Carbon::parse($item['tanggal_mulai_kegiatan']),
                 'end' => Carbon::parse($item['tanggal_selesai_kegiatan']),
             ], $activities);
@@ -73,7 +73,7 @@ class ScheduleConflictChecker
             'foundations' => collect(),
             'programs' => collect(),
             'holidays' => collect(),
-            'range_string' => $minDate->translatedFormat('d F Y H:i').' s/d '.$maxDate->translatedFormat('d F Y H:i'),
+            'range_string' => $minDate->translatedFormat('d F Y H:i') . ' s/d ' . $maxDate->translatedFormat('d F Y H:i'),
         ];
 
         $results['foundations'] = PenjadwalanHariPondasi::query()
@@ -89,8 +89,8 @@ class ScheduleConflictChecker
         if ($this->organizationId) {
             $results['programs'] = ProgramKerja::query()
                 ->select('program_kerja.*')
-                ->when($this->excludeRecordId, fn ($q) => $q->where('id', '!=', $this->excludeRecordId))
-                ->when(! empty($this->statusScopes), fn ($q) => $q->whereIn('status_approval', $this->statusScopes))
+                ->when($this->excludeRecordId, fn($q) => $q->where('id', '!=', $this->excludeRecordId))
+                ->when(! empty($this->statusScopes), fn($q) => $q->whereIn('status_approval', $this->statusScopes))
 
                 ->addSelect([
                     'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
@@ -112,7 +112,7 @@ class ScheduleConflictChecker
 
                 ->where(function ($query) {
                     $query->where('id_organization', $this->organizationId)
-                        ->orWhereHas('programOrganization', fn ($q) => $q->where('id_organization', $this->organizationId));
+                        ->orWhereHas('programOrganization', fn($q) => $q->where('id_organization', $this->organizationId));
                 })
                 ->get();
         }
@@ -136,25 +136,25 @@ class ScheduleConflictChecker
         $html = '';
 
         // Helper to format dates
-        $fmt = fn ($s, $e) => Carbon::parse($s)->isSameDay($e)
+        $fmt = fn($s, $e) => Carbon::parse($s)->isSameDay($e)
             ? Carbon::parse($s)->translatedFormat('d M Y')
-            : Carbon::parse($s)->translatedFormat('d M').' - '.Carbon::parse($e)->translatedFormat('d M Y');
+            : Carbon::parse($s)->translatedFormat('d M') . ' - ' . Carbon::parse($e)->translatedFormat('d M Y');
 
         // Render Foundation
         if ($data['foundations']->isNotEmpty()) {
-            $items = $data['foundations']->map(fn ($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date, $i->end_date)}</span></li>")->implode('');
-            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Tanggal Penting Yayasan:</span><ul style='{$listStyle}'>$items</ul></div>";
+            $items = $data['foundations']->map(fn($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date)}</span></li>")->implode('');
+            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Tanggal Penting Foundation Board:</span><ul style='{$listStyle}'>$items</ul></div>";
         }
 
         // Render Programs
         if ($data['programs']->isNotEmpty()) {
-            $items = $data['programs']->map(fn ($i) => "<li style='white-space: nowrap;'><span>{$i->nama_program_kerja}</span><span style='{$dateStyle}'>{$fmt($i->real_start_date, $i->real_end_date)}</span></li>")->implode('');
-            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Program Kerja:</span><ul style='{$listStyle}'>$items</ul></div>";
+            $items = $data['programs']->map(fn($i) => "<li style='white-space: nowrap;'><span>{$i->nama_program_kerja}</span><span style='{$dateStyle}'>{$fmt($i->real_start_date,$i->real_end_date)}</span></li>")->implode('');
+            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Project:</span><ul style='{$listStyle}'>$items</ul></div>";
         }
 
         // Render Holidays
         if ($data['holidays']->isNotEmpty()) {
-            $items = $data['holidays']->map(fn ($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date, $i->end_date)}</span></li>")->implode('');
+            $items = $data['holidays']->map(fn($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date)}</span></li>")->implode('');
             $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Hari Libur / Cuti Bersama:</span><ul style='{$listStyle}'>$items</ul></div>";
         }
 

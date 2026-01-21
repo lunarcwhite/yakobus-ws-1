@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Models\KategoriItemAnggaran;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -11,37 +12,27 @@ class KategoriItemAnggaranImport implements ToCollection, WithHeadingRow
 {
     public function collection(Collection $collection)
     {
+        foreach ($collection as $index => $row) {
+            // 1. Ambil dan bersihkan data
+            $nama = trim($row['nama_kategori_item_anggaran'] ?? '');
 
-        foreach ($collection as $row) {
-
-            if ($row->filter()->isEmpty()) {
-                continue;
-            }
-
-            $kode = $row['kode_kategori_item_anggaran'] ?? null;
-            $nama = $row['nama_kategori_item_anggaran'] ?? null;
-            $keterangan = $row['keterangan'] ?? null;
-
-            if (blank($kode) || blank($nama)) {
+            // 2. Skip jika baris atau kolom nama kosong
+            if (empty($nama)) {
                 continue;
             }
 
             try {
-                \App\Models\KategoriItemAnggaran::updateOrCreate(
-                    ['kode_kategori_item_anggaran' => $kode],
-                    [
-                        'kode_kategori_item_anggaran' => $kode,
-                        'nama_kategori_item_anggaran' => $nama,
-                        'keterangan' => $keterangan,
-                    ]
-                );
-            } catch (\Throwable $e) {
-
-                Log::error('Failed importing row: '.json_encode($row->toArray()), [
-                    'error' => $e->getMessage(),
+                // 3. Gunakan firstOrCreate (lebih tepat karena field pencarian & input sama)
+                // Memperbaiki typo $$nama menjadi $nama
+                KategoriItemAnggaran::firstOrCreate([
+                    'nama_kategori_item_anggaran' => $nama
                 ]);
-
-                continue;
+            } catch (\Throwable $e) {
+                // 4. Log error dengan context yang lebih rapi
+                Log::error("Gagal impor Kategori pada baris ke-{$index}", [
+                    'row_data' => $row->toArray(),
+                    'message'  => $e->getMessage(),
+                ]);
             }
         }
     }

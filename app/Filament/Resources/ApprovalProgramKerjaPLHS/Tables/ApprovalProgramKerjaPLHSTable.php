@@ -23,9 +23,9 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
-use PHPUnit\Logging\OpenTestReporting\Status;
 
 class ApprovalProgramKerjaPLHSTable
 {
@@ -54,23 +54,31 @@ class ApprovalProgramKerjaPLHSTable
                             $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                         },
                     ])
+                    ->withSum(['anggaranUnit as total_diajukan' => function ($query) {
+                        $query->whereHas('programKerja', fn($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH));
+                    }], DB::raw('q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan'))
             )
             ->columns([
                 TextColumn::make('nama_organization')
-                    ->label('Nama unit/division')
+                    ->label('Unit/division')
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('program_kerja_count')
-                    ->label('Total project unit/division')
+                    ->label('Total project')
                     ->badge()
                     ->color('gray')
                     ->alignCenter(),
 
                 TextColumn::make('belum_diapprove_count')
-                    ->label('Project unit/division yang perlu di approve')
+                    ->label('Project yang perlu di approve')
                     ->badge()
                     ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                    ->alignCenter(),
+                TextColumn::make('total_diajukan')
+                    ->label('Budget dari project yang perlu diapprove')
+                    ->color('gray')
+                    ->money('IDR')
                     ->alignCenter(),
 
                 // TextColumn::make('validasi_isu')

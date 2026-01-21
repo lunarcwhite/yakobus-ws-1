@@ -9,7 +9,7 @@ class KategoriItemAnggaran extends Model
     protected $table = 'kategori_item_anggaran';
 
     protected $fillable = [
-        'kode_kategori_item_anggaran',
+        // 'kode_kategori_item_anggaran', deleted
         'nama_kategori_item_anggaran',
         'keterangan',
     ];

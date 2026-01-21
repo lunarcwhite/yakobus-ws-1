@@ -6,37 +6,51 @@ use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class CreateAnggaranProgramKerja extends CreateRecord
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
+    protected static ?string $title = 'Buat budget project';
+
     protected function handleRecordCreation(array $data): Model
     {
+        return DB::transaction(function () use ($data) {
+            $idProgram = $data['id_program_kerja'];
+            $items = $data['items'] ?? [];
+            $recordsToInsert = [];
 
-        $idProgram = $data['id_program_kerja'];
+            foreach ($items as $item) {
+                $idItemAnggaran = $item['id_item_anggaran'] ?? null;
 
-        $items = $data['items'] ?? [];
+                // Pastikan budgetLine ada dan merupakan array
+                $budgetLines = $item['budgetLine'] ?? [];
 
-        foreach ($items as $item) {
-            AnggaranProgramKerja::create([
-                'id_program_kerja' => $idProgram,
-                'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
-                'keterangan' => $item['keterangan'] ?? null,
-                'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
-                'id_satuan_kuantitas' => $item['id_satuan_kuantitas'] ?? null,
-                'q2_frekuensi' => $item['q2_frekuensi'] ?? 0,
-                'id_satuan_frekuensi' => $item['id_satuan_frekuensi'] ?? null,
-                'q3_volume' => $item['q3_volume'] ?? 0,
-                'id_satuan_volume' => $item['id_satuan_volume'] ?? null,
-                'jumlah_q1_q2_q3' => $item['jumlah_q1_q2_q3'] ?? 0,
-                'harga_satuan' => $item['harga_satuan'] ?? 0,
-                'total' => $item['total'] ?? 0,
-                'jenis_pembayaran' => $item['jenis_pembayaran'] ?? null,
-            ]);
-        }
+                foreach ($budgetLines as $budgetLine) {
+                    $recordsToInsert[] = [
+                        'id_program_kerja'    => $idProgram,
+                        'id_item_anggaran'    => $idItemAnggaran,
+                        'keterangan'          => $budgetLine['keterangan'] ?? null,
+                        'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 0,
+                        'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
+                        'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 0,
+                        'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
+                        'q3_volume'           => $budgetLine['q3_volume'] ?? 0,
+                        'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
+                        'harga_satuan'        => $budgetLine['harga_satuan'] ?? 0,
+                        'created_at'          => now(),
+                        'updated_at'          => now(),
+                    ];
+                }
+            }
 
-        return new AnggaranProgramKerja;
+            if (!empty($recordsToInsert)) {
+                AnggaranProgramKerja::insert($recordsToInsert);
+            }
+
+            return AnggaranProgramKerja::where('id_program_kerja', $idProgram)->first() ?? new AnggaranProgramKerja;
+        });
     }
 
     protected function getRedirectUrl(): string

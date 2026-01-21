@@ -18,12 +18,19 @@ class AnggaranProgramKerja extends Model
         'id_satuan_frekuensi',
         'q3_volume',
         'id_satuan_volume',
-        'jumlah_q1_q2_q3',
         'harga_satuan',
-        'total',
-        'jenis_pembayaran',
-        'status_anggaran',
+        // 'jenis_pembayaran', deleted
+        // 'status_anggaran', deleted
     ];
+
+    public function getTotalBudgetLineAttribute()
+    {
+        $q1 = $this->q1_kuantitas ?? 1;
+        $q2 = $this->q2_frekuensi ?? 1;
+        $q3 = $this->q3_volume ?? 1;
+        $harga = $this->harga_satuan ?? 0;
+        return $q1 * $q2 * $q3 * $harga;
+    }
 
     public function programKerja()
     {

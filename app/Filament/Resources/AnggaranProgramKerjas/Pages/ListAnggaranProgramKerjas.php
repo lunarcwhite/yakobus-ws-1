@@ -13,7 +13,7 @@ class ListAnggaranProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Anggaran Program Kerja'),
+            CreateAction::make()->label('Buat budget project'),
         ];
     }
 }
