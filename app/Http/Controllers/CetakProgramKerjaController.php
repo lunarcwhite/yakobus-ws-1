@@ -44,7 +44,7 @@ class CetakProgramKerjaController extends Controller
         // }
 
         // Apply filter status jika ada
-        if ($filterStatus && $filterStatus != 'all') {
+        if (filled($filterStatus) && $filterStatus != 'all') {
             $query->where('status_approval', $filterStatus);
         }
 
