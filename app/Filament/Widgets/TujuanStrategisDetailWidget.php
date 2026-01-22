@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use App\Models\TujuanStrategis;
+use App\Utils\QueryUtils;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
 use Illuminate\Support\Facades\Auth;
@@ -26,26 +27,10 @@ class TujuanStrategisDetailWidget extends BaseWidget
     public function table(Table $table): Table
     {
         $user = Auth::user();
-        $isPlh = $user->hasRole('PLH');
-        $isSuperAdmin = $user->hasRole('SUPER_ADMIN');
+        $isPrivileged = $user->hasRole(['PLH', 'SUPER_ADMIN']);
 
         return $table
-            ->query(
-                fn() =>
-                TujuanStrategis::query()
-                    ->withCount(['programKerja' => function ($query) use ($user, $isPlh, $isSuperAdmin) {
-                        if (!$isPlh && !$isSuperAdmin) {
-                            $query->where('id_organization', $user->id_organization);
-                        }
-                    }])
-                    ->when($isPlh || $isSuperAdmin, function ($query) {
-                        $query->with(['programKerja.organization' => function ($q) {
-                            $q->select('id', 'nama_organization');
-                        }]);
-                    })
-                    ->orderByDesc('program_kerja_count')
-            )
-
+            ->query(fn() => QueryUtils::getTujuanStrategisStats()) // Panggil Utility
             ->searchable(false)
             ->columns([
                 TextColumn::make('tujuan_strategis')
@@ -67,14 +52,8 @@ class TujuanStrategisDetailWidget extends BaseWidget
                     })
                     ->icon(fn(int $state): string => $state > 0 ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                     // Tooltip untuk preview cepat
-                    ->tooltip(function (TujuanStrategis $record) use ($isPlh, $isSuperAdmin): ?string {
-                        if (!$isPlh && !$isSuperAdmin) {
-                            return null;
-                        }
-
-                        if ($record->program_kerja_count === 0) {
-                            return null;
-                        }
+                    ->tooltip(function (TujuanStrategis $record) use ($isPrivileged): ?string {
+                        if (!$isPrivileged || $record->program_kerja_count === 0) return null;
 
                         $distribution = $record->programKerja
                             ->groupBy('id_organization')
@@ -161,7 +140,7 @@ class TujuanStrategisDetailWidget extends BaseWidget
                             })
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
-                            ->visible(fn(TujuanStrategis $record) => ($isPlh || $isSuperAdmin) && $record->program_kerja_count > 0)
+                            ->visible(fn(TujuanStrategis $record) => $isPrivileged && $record->program_kerja_count > 0)
                     ),
             ])
             ->defaultSort('program_kerja_count', 'desc')

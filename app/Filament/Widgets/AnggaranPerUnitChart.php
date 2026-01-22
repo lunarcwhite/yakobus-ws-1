@@ -1,11 +1,10 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Filament\Widgets;
 
-use App\Models\Organization;
-use App\Models\ProgramKerja;
+use App\Enums\StatusApproval;
+use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
@@ -33,12 +32,12 @@ class AnggaranPerUnitChart extends ApexChartWidget
         // Tambahkan opsi "Pilih Semua" di awal array
         return [
             '' => 'Pilih Semua',
-        ] + ProgramKerja::getStatusOptions()->toArray();
+        ] + StatusApproval::getOptions();
     }
 
     protected function getSubheading(): ?string
     {
-        $options = ProgramKerja::getStatusOptions();
+        $options = StatusApproval::getOptions();
         // Jika filter ada di dalam daftar opsi, tampilkan labelnya, jika tidak tampilkan 'All Status'
         $statusLabel = isset($options[$this->filter]) ? $options[$this->filter] : 'Semua Status';
 
@@ -47,45 +46,15 @@ class AnggaranPerUnitChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $activeStatus = $this->filter;
+        // TINGGAL PANGGIL: Masukkan filter status dari dropdown ke dalam utility
+        $distribusiUnit = QueryUtils::getBudgetPerUnit([
+            'status_approval' => $this->filter
+        ]);
 
-        $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
-            ->get()
-            ->map(function ($org) use ($activeStatus) {
-                $query = $org->anggaranUnit();
-
-                // Jika activeStatus memiliki nilai (0, 1, 2, dst), jalankan filter.
-                // Jika activeStatus kosong (''), maka query whereHas tidak dijalankan (ambil semua).
-                if (filled($activeStatus)) {
-                    $query->whereHas('programKerja', function ($q) use ($activeStatus) {
-                        $q->where('status_approval', $activeStatus);
-                    });
-                }
-
-                $total = $query->sum(DB::raw('q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan'));
-
-                return [
-                    'name' => $org->nama_organization,
-                    'total' => (float) $total
-                ];
-            })
-            ->sortByDesc('total')
-            ->values();
-
-        $labels = $organizations->pluck('name')->toArray();
-        $counts = $organizations->pluck('total')->map(fn($v) => (float) $v)->toArray();
-
-        $grandTotal = $organizations->sum('total');
+        // Update Heading
+        $grandTotal = $distribusiUnit->sum('total');
         $formattedTotal = 'Rp ' . number_format($grandTotal, 0, ',', '.');
-
-        // Update Heading secara dinamis melalui properti static (opsional) atau gunakan variabel
         static::$heading = "Budget Overview - Total: $formattedTotal";
-
-        // Jika tidak ada data, berikan data dummy untuk testing
-        if (empty($labels)) {
-            $labels = ['No Data'];
-            $counts = [0];
-        }
 
         return [
             'chart' => [
@@ -96,16 +65,13 @@ class AnggaranPerUnitChart extends ApexChartWidget
             'series' => [
                 [
                     'name' => 'Total budget',
-                    'data' => $counts,
+                    'data' => $distribusiUnit->pluck('total')->toArray(),
                 ],
             ],
             'xaxis' => [
-                'categories' => $labels,
+                'categories' => $distribusiUnit->pluck('name')->toArray(),
             ],
-
-            'tooltip' => [
-                'theme' => 'light',
-            ],
+            'tooltip' => ['theme' => 'light'],
         ];
     }
 

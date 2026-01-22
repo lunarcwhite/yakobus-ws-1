@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ApprovalProgramKerjas;
 
+use App\Enums\StatusApproval;
 use App\Filament\Resources\ApprovalProgramKerjas\Pages\CreateApprovalProgramKerja;
 use App\Filament\Resources\ApprovalProgramKerjas\Pages\EditApprovalProgramKerja;
 use App\Filament\Resources\ApprovalProgramKerjas\Pages\ListApprovalProgramKerjas;
@@ -11,7 +12,6 @@ use App\Filament\Resources\ApprovalProgramKerjas\Schemas\ApprovalProgramKerjaInf
 use App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
-use App\Models\StatusApproval;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

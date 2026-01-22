@@ -8,7 +8,7 @@ use App\Models\AnggaranProgramKerja;
 use App\Models\CatatanProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
-use App\Models\StatusApproval;
+use App\Enums\StatusApproval;
 use App\Utils\QueryUtils;
 use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
@@ -32,9 +32,29 @@ class ProgramKerjasTable
     public static function configure(Table $table): Table
     {
         $user = Auth::user();
-        $level = $user->level;
+        // 1. Hitung Total Budget sesuai hak akses user (Unit atau Global)
+        $totalBudget = QueryUtils::getGrandTotal();
+        $formattedTotal = 'Rp ' . number_format($totalBudget, 0, ',', '.');
+
+        // 2. Tentukan teks deskripsi berdasarkan Role
+        $scopeText = $user->hasRole(['PLH', 'SUPER_ADMIN'])
+            ? "Total Budget Seluruh Unit/division"
+            : "Total Budget " . ($user->organization->nama_organization ?? 'Unit/division');
+
+        $headerText = "
+    <div style='display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px;'>
+        <span style='font-size: 0.875rem; color: #6b7280; line-height: 1.25rem;'>
+            {$scopeText}: 
+            <strong style='color: #0284c7; font-weight: 700; font-size: 1rem;'>
+                {$formattedTotal}
+            </strong>
+        </span>
+    </div>
+";
 
         return $table
+            ->description(new HtmlString($headerText))
+
             ->modifyQueryUsing(function (Builder $query) {
                 return QueryUtils::applyAccessControl($query);
             })
@@ -106,91 +126,39 @@ class ProgramKerjasTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
+                    ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
                     ->money('IDR')
                     ->label('Budget')
                     ->default(0)
-                    ->description(function ($state, $record) {
-                        $user = auth()->user();
+                    ->description(function (ProgramKerja $record) {
+                        $label = $record->anggaranProgramKerja ? ' Lihat Budget' : '+ Input Budget';
 
-                        // 1. Cek apakah user memiliki role KEPALA_UNIT atau Unit
-                        $hasRightRole = $user && $user->hasRole(['KEPALA_UNIT', 'UNIT']);
-
-                        // 2. Tampilkan hanya jika role sesuai DAN budget 0
-                        if ($hasRightRole && $state == 0) {
-                            return new HtmlString(
-                                '<a href="' . AnggaranProgramKerjaResource::getUrl('create', ['record' => $record->id]) . '" 
-                style="color: #d97706; text-decoration: none; font-weight: 500;"
-                onmouseover="this.style.textDecoration=\'underline\'" 
-                onmouseout="this.style.textDecoration=\'none\'">
-                + Input Budget
-            </a>'
-                            );
-                        }
-                        $idAnggaran = AnggaranProgramKerja::where('id_program_kerja', $record->id)->first();
-                        if (! $idAnggaran) {
+                        // Sembunyikan link input jika bukan role yang berhak
+                        if (!$record->anggaranProgramKerja && !$record->canInputBudget()) {
                             return null;
                         }
-                        return new HtmlString(
-                            '<a href="' . AnggaranProgramKerjaResource::getUrl('view', [
-                                'record' => $idAnggaran->id,
-                            ]) . '" 
-                style="color: #d97706; text-decoration: none; font-weight: 500;"
-                onmouseover="this.style.textDecoration=\'underline\'" 
-                onmouseout="this.style.textDecoration=\'none\'">
-                + Lihat Budget
-            </a>'
-                        );
+
+                        return new HtmlString("
+            <a href='{$record->getAnggaranUrl()}' 
+               style='color: #d97706; text-decoration: none; font-weight: 500;'
+               onmouseover='this.style.textDecoration=\"underline\"' 
+               onmouseout='this.style.textDecoration=\"none\"'>
+               {$label}
+            </a>
+        ");
                     }),
                 TextColumn::make('status_approval')
                     ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
-                    ->sortable()
-                    ->formatStateUsing(fn($state) => match ($state) {
-                        StatusApproval::PENDING => 'Pending',
-                        StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
-                        StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
-                        StatusApproval::DIAJUKAN => 'Diajukan',
-                        StatusApproval::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
-                        StatusApproval::DIREJECT_PLH => 'Ditolak oleh Executive Director',
-                        StatusApproval::DIAPPROVE_PLH => 'Approved oleh Executive Director',
-                        default => '-',
-                    })
-
-                    ->color(fn($state) => match ($state) {
-                        StatusApproval::PENDING => 'gray',
-                        StatusApproval::DIAPPROVE_KEPALA_UNIT => 'success',
-                        StatusApproval::DIREJECT_KEPALA_UNIT => 'danger',
-                        StatusApproval::DIAJUKAN => 'info',
-                        StatusApproval::DIAJUKAN_KE_PLH => 'info',
-                        StatusApproval::DIREJECT_PLH => 'danger',
-                        StatusApproval::DIAPPROVE_PLH => 'success',
-                        default => 'gray',
-                    }),
+                    ->sortable(),
 
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
-                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
-                    ->color(fn(string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
-                    ->icon(fn(string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                    ->tooltip(function ($record): ?string {
-                        $missing = $record->getIncompleteFields();
-
-                        if (empty($missing)) {
-                            return '✓ Data sudah lengkap';
-                        }
-
-                        // Header dengan pembatas visual
-                        $header = '⚠ Data yang belum terisi (' . count($missing) . ' data)';
-                        $divider = str_repeat('─', 30); // Garis horizontal sederhana
-
-                        // Format setiap item dengan bullet point unicode
-                        $list = collect($missing)
-                            ->map(fn($item) => '• ' . trim($item))
-                            ->implode("\n");
-
-                        return "{$header}\n{$divider}\n{$list}";
-                    }),
+                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                    ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                    ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->tooltip(fn($record) => $record->getIncompleteTooltip()),
             ])
             ->headerActions([
                 Action::make('executive_director_notes')
@@ -250,42 +218,52 @@ class ProgramKerjasTable
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan Project?')
                     ->schema(function (ProgramKerja $record) {
-                        $checker = new ScheduleConflictChecker;
+                        // $checker = new ScheduleConflictChecker;
 
-                        $conflictHTML = $checker
-                            ->setActivities($record->tanggalPelaksanaanKegiatan)
-                            ->setOrganizationId($record->id_organization)
-                            ->ignoreRecordId($record->id)
-                            ->getFormattedHtmlResult();
+                        // $conflictHTML = $checker
+                        //     ->setActivities($record->tanggalPelaksanaanKegiatan)
+                        //     ->setOrganizationId($record->id_organization)
+                        //     ->ignoreRecordId($record->id)
+                        //     ->getFormattedHtmlResult();
+
+                        // Ambil HTML bentrok dari Model Program Kerja
+                        $conflictHTML = $record->getScheduleConflictAlert();
+                        $hasConflict = !empty($conflictHTML);
 
                         return [
                             // Flag to tell the action a conflict exists
-                            Hidden::make('has_conflict')
-                                ->default(! empty($conflictHTML)),
+                            // Hidden::make('has_conflict')
+                            //     ->default(! empty($conflictHTML)),
+                            Hidden::make('has_conflict')->default($hasConflict),
 
                             // The Warning UI
+                            // Tampilkan alert hanya jika ada bentrok
                             TextEntry::make('conflict_alert')
                                 ->hiddenLabel()
-                                ->color('warning')
-                                ->icon('heroicon-o-exclamation-triangle')
-                                ->state(new HtmlString("<p style='font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;'>Terdapat bentrok jadwal. Jika ingin melanjutkan, mohon isi catatan di bawah ini.</p>" . $conflictHTML))
-                                ->visible(! empty($conflictHTML)),
+                                ->visible($hasConflict)
+                                ->state(new HtmlString("
+                    <div style='margin-bottom: 15px;'>
+                        <p style='font-size: 0.875rem; color: #b45309; background-color: #fffbeb; padding: 10px; border-radius: 6px; border: 1px solid #fcd34d;'>
+                            <strong>⚠️ Perhatian:</strong> Ditemukan jadwal yang bersamaan pada rentang waktu ini. Anda tetap dapat mengajukan, namun wajib memberikan alasan.
+                        </p>
+                        {$conflictHTML}
+                    </div>
+                ")),
 
-                            // The Note Input
                             Textarea::make('catatan_bentrok')
-                                ->label('Catatan Pengajuan (Wajib)')
-                                ->placeholder('Jelaskan alasan pengajuan meskipun jadwal bentrok...')
-                                ->rows(3)
-                                ->required(fn() => ! empty($conflictHTML))
-                                ->visible(fn() => ! empty($conflictHTML)),
+                                ->label('Alasan/Catatan Pengajuan')
+                                ->placeholder('Contoh: Event tetap dilaksanakan karena ruang lingkup berbeda...')
+                                ->required($hasConflict) // Wajib diisi jika ada bentrok
+                                ->visible($hasConflict)
+                                ->rows(3),
                         ];
                     })
                     // ->modalSubheading('Ajukan project untuk diapprove?')
                     ->action(function ($record, array $data) use ($user) {
 
-                        if (! empty($data['has_conflict']) && ! empty($data['catatan_bentrok'])) {
-                            CatatanProgramKerja::create([
-                                'id_program_kerja' => $record->id,
+                        // Simpan catatan jika ada bentrok
+                        if (!empty($data['has_conflict']) && !empty($data['catatan_bentrok'])) {
+                            $record->catatanProgramKerja()->create([
                                 'catatan' => $data['catatan_bentrok'],
                                 'created_by' => $user->id,
                             ]);

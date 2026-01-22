@@ -6,6 +6,7 @@ use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use App\Models\TujuanStrategis;
 use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
 use Filament\Schemas\Components\Group;
 
@@ -18,46 +19,24 @@ class TujuanStrategisOverviewWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $user = Auth::user();
-        $isPlh = $user->hasRole('PLH');
-        $isSuperAdmin = $user->hasRole('SUPER_ADMIN');
+        // 1. Total Objectives (Tetap sama karena ini master data)
+        $totalTujuan = TujuanStrategis::count();
 
-        // Query untuk ProgramKerja berdasarkan role
-        $queryProgramKerja = ProgramKerja::query();
-        if (!$isPlh && !$isSuperAdmin) {
-            $queryProgramKerja->where('id_organization', $user->id_organization);
-        }
-
-        // Query untuk TujuanStrategis
-        $queryTujuanStrategis = TujuanStrategis::query()
-            ->withCount(['programKerja' => function ($query) use ($user, $isPlh, $isSuperAdmin) {
-                if (!$isPlh && !$isSuperAdmin) {
-                    $query->where('id_organization', $user->id_organization);
-                }
-            }]);
-
-        // Ambil data statistik
-        $totalProgramKerja = $queryProgramKerja->count();
-        $totalTujuanStrategis = $queryTujuanStrategis->count();
-        $tujuanStrategisWithPrograms = $queryTujuanStrategis->having('program_kerja_count', '>', 0)->count();
+        // 2. Objectives yang ada project-nya (Gunakan Utility untuk ACL)
+        $tujuanWithPrograms = QueryUtils::getCountTujuanWithPrograms();
 
         return [
             Group::make([
 
-                Stat::make('Total strategic objectives', $totalTujuanStrategis)
+                Stat::make('Total strategic objectives', $totalTujuan)
                     ->description('Seluruh strategic objectives')
                     ->descriptionIcon('heroicon-m-flag')
                     ->color('primary'),
 
-                // Stat::make('Total project', $totalProgramKerja)
-                //     ->description('Project aktif')
-                //     ->descriptionIcon('heroicon-m-briefcase')
-                //     ->color('success'),
-
-                Stat::make('Strategic objectives dengan project', $tujuanStrategisWithPrograms)
+                Stat::make('Strategic objectives dengan project', $tujuanWithPrograms)
                     ->description('Strategic objectives yang memiliki project')
                     ->descriptionIcon('heroicon-m-check-circle')
-                    ->color('warning'),
+                    ->color($tujuanWithPrograms > 0 ? 'success' : 'warning'),
             ])->columns(2)->columnSpanFull(),
         ];
     }

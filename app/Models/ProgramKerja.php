@@ -9,30 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
-
-enum StatusApproval: int
-{
-    case PENDING = 0;
-    case DIAPPROVE_KEPALA_UNIT = 1;
-    case DIREJECT_KEPALA_UNIT = 2;
-    case DIAJUKAN = 3;
-    case DIAJUKAN_KE_PLH = 4;
-    case DIREJECT_PLH = 5;
-    case DIAPPROVE_PLH = 6;
-
-    public function label(): string
-    {
-        return match ($this) {
-            self::PENDING => 'Pending',
-            self::DIAPPROVE_KEPALA_UNIT => 'Diapprove Kepala Unit',
-            self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
-            self::DIAJUKAN => 'Diajukan',
-            self::DIAJUKAN_KE_PLH => 'Diajukan ke PLH',
-            self::DIREJECT_PLH => 'Direject PLH',
-            self::DIAPPROVE_PLH => 'Diapprove PLH',
-        };
-    }
-}
+use App\Enums\StatusApproval;
+use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
+use App\Utils\ScheduleConflictChecker;
 
 class ProgramKerja extends Model
 {
@@ -68,24 +47,6 @@ class ProgramKerja extends Model
         'batas_waktu_diapprove',
 
     ];
-
-    public function getAnggaranProjectAttribute()
-    {
-        // Pastikan relasi ada, jika null maka gunakan koleksi kosong agar reduce() tidak error
-        $anggaran = $this->anggaranProgramKerja ?? collect();
-
-        $totalBudget = $anggaran->reduce(function ($carry, $item) {
-            // Tambahkan pengaman tambahan di sini
-            $q1 = $item->q1_kuantitas ?? 0;
-            $q2 = $item->q2_frekuensi ?? 1;
-            $q3 = $item->q3_volume ?? 1;
-            $harga = $item->harga_satuan ?? 0;
-
-            return $carry + ($q1 * $q2 * $q3 * $harga);
-        }, 0);
-
-        return $totalBudget;
-    }
 
     public function getIncompleteFields(): array
     {
@@ -182,6 +143,21 @@ class ProgramKerja extends Model
     public function isComplete(): bool
     {
         return empty($this->getIncompleteFields());
+    }
+
+    public function getIncompleteTooltip(): ?string
+    {
+        $missing = $this->getIncompleteFields();
+
+        if (empty($missing)) {
+            return '✓ Data sudah lengkap';
+        }
+
+        $header = '⚠ Data belum terisi (' . count($missing) . ' item):';
+        $divider = str_repeat('─', 25);
+        $list = collect($missing)->map(fn($item) => "• {$item}")->implode("\n");
+
+        return "{$header}\n{$divider}\n{$list}";
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -522,10 +498,43 @@ class ProgramKerja extends Model
         return $this->hasMany(CatatanProgramKerja::class, 'id_program_kerja', 'id');
     }
 
-    public static function getStatusOptions()
+    public function getAnggaranUrl(): string
     {
-        return collect(StatusApproval::cases())->mapWithKeys(function ($status) {
-            return [$status->value => $status->label()];
-        });
+        if ($this->anggaranProgramKerja) {
+            return AnggaranProgramKerjaResource::getUrl('view', ['record' => $this->anggaranProgramKerja->first()->id]);
+        }
+
+        return AnggaranProgramKerjaResource::getUrl('create', ['record' => $this->id]);
+    }
+
+    public function canInputBudget(): bool
+    {
+        $user = auth()->user();
+        return $user &&
+            $user->hasRole(['KEPALA_UNIT', 'UNIT']) &&
+            !$this->anggaranProgramKerja;
+    }
+
+    /**
+     * Mendapatkan hasil pengecekan bentrok jadwal dalam bentuk HTML
+     */
+    public function getScheduleConflictAlert(): string
+    {
+        // Cek apakah ada tanggal pelaksanaan
+        if ($this->tanggalPelaksanaanKegiatan()->doesntExist()) {
+            return '';
+        }
+
+        return (new ScheduleConflictChecker())
+            ->setActivities($this->tanggalPelaksanaanKegiatan)
+            ->setOrganizationId($this->id_organization)
+            ->ignoreRecordId($this->id)
+            // Kita bisa tambahkan scope status, misal: hanya bandingkan dengan project yang sudah diajukan/approved
+            ->setStatusScopes([
+                StatusApproval::DIAJUKAN->value,
+                StatusApproval::DIAPPROVE_KEPALA_UNIT->value,
+                StatusApproval::DIAPPROVE_PLH->value,
+            ])
+            ->getFormattedHtmlResult();
     }
 }

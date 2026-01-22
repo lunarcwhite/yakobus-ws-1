@@ -2,7 +2,7 @@
 
 namespace App\Filament\Widgets;
 
-use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Schemas\Components\Group;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -16,76 +16,55 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $user = Auth::user();
-        $isPlh = $user->hasRole('PLH');
-        $isSuperAdmin = $user->hasRole('SUPER_ADMIN');
 
-        $queryTotal = ProgramKerja::query();
-        if (! $isPlh && ! $isSuperAdmin) {
-            // Regular User: Limit to their Org
-            $queryTotal->where('id_organization', $user->id_organization);
+        // 1. Query Total
+        $totalQuery = QueryUtils::getProgramKerjaStats();
+
+        // 2. Query Approval (Gunakan logika status yang Anda miliki)
+        $approvalParams = [
+            'label' => 'Menunggu Approval',
+            'url'   => '/admin/approval-program-kerjas',
+            'color' => 'danger',
+            'icon'  => 'heroicon-m-exclamation-circle',
+            'status' => 3
+        ];
+
+        if ($user->hasRole('PLH')) {
+            $approvalParams['status'] = 4;
+            $approvalParams['label']  = 'Menunggu Approval (PLH)';
+            $approvalParams['url']    = '/admin/approval-program-kerja-p-l-h-s';
+            $approvalParams['icon']   = 'heroicon-m-bell-alert';
+        } elseif ($user->hasRole('SUPER_ADMIN')) {
+            $approvalParams['status'] = [3, 4];
+            $approvalParams['label']  = 'Total Menunggu Approval';
+            $approvalParams['color']  = 'warning';
+            $approvalParams['icon']   = 'heroicon-m-clipboard-document-check';
         }
 
-        // B. Query for "Butuh Approval"
-        $queryApproval = ProgramKerja::query();
-        $approvalLabel = 'Menunggu Approval';
-        $approvalUrl = '/admin/approval-program-kerjas';
-        $approvalColor = 'success';
-        $approvalIcon = 'heroicon-m-check-circle';
+        $approvalQuery = QueryUtils::getProgramKerjaStats(['status_approval' => $approvalParams['status']]);
 
-        if ($isPlh) {
-            // PLH: Check Status 4 (Global)
-            $queryApproval->where('status_approval', 4);
-            $approvalLabel = 'Menunggu Approval (PLH)';
-            $approvalUrl = '/admin/approval-program-kerja-p-l-h-s';
-            $approvalColor = 'danger'; // Default to danger for PLH
-            $approvalIcon = 'heroicon-m-bell-alert';
-        } elseif ($isSuperAdmin) {
-            // Superadmin: Check Status 3 & 4
-            $queryApproval->whereIn('status_approval', [3, 4]);
-            $approvalLabel = 'Total Menunggu Approval';
-            $approvalColor = 'warning';
-            $approvalIcon = 'heroicon-m-clipboard-document-check';
-        } else {
-            // Regular User: Check Status 3 (Own Org)
-            $queryApproval->where('id_organization', $user->id_organization)
-                ->where('status_approval', 3);
-            $approvalLabel = 'Menunggu Approval Kepala Unit';
-            $approvalColor = 'danger';
-            $approvalIcon = 'heroicon-m-exclamation-circle';
-        }
+        // 3. Execution
+        $countApproval = $approvalQuery->count();
 
-        // Get Counts
-        $countTotal = $queryTotal->count();
-        $countApproval = $queryApproval->count();
-
-        // Get Trends (Sparklines) - Last 7 Days
-        $trendTotal = $this->getTrendData(clone $queryTotal);
-        $trendApproval = $this->getTrendData(clone $queryApproval);
-
-        // Adjust Approval Color based on count
+        // Jika nol, ubah ke sukses
         if ($countApproval === 0) {
-            $approvalColor = 'success';
-            $approvalIcon = 'heroicon-m-check-badge';
+            $approvalParams['color'] = 'success';
+            $approvalParams['icon']  = 'heroicon-m-check-badge';
         }
-
-        // --- 3. RETURN STATS ---
-
         return [
             Group::make([
-
-                Stat::make('Total project', $countTotal)
-                    ->description('7 hari terakhir')
-                    ->descriptionIcon('heroicon-m-arrow-trending-up')
-                    ->chart($trendTotal) // REAL DATA
+                Stat::make('Total Project', $totalQuery->count())
+                    ->chart(QueryUtils::getTrendData($totalQuery))
                     ->color('primary')
-                    ->url('/admin/approval-program-kerjas'),
+                    ->description('7 hari terakhir')
+                    ->url('/admin/program-kerjas'),
 
                 Stat::make('Butuh Approval', $countApproval)
-                    ->description($approvalLabel)
-                    ->descriptionIcon($approvalIcon)
-                    ->chart($trendApproval) // REAL DATA
-                    ->color($approvalColor)
-                    ->url($approvalUrl),
+                    ->chart(QueryUtils::getTrendData($approvalQuery))
+                    ->color($approvalParams['color'])
+                    ->description($approvalParams['label'])
+                    ->descriptionIcon($approvalParams['icon'])
+                    ->url($approvalParams['url']),
             ])->columns(2)->columnSpanFull(),
         ];
     }
