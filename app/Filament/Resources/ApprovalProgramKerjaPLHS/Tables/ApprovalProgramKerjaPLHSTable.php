@@ -12,8 +12,7 @@ use App\Models\RevisiProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalTerakhirApprovalPlh;
 use App\Models\TujuanStrategis;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\ProgramKerjaStatusUpdater;
+use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -27,7 +26,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -632,7 +630,7 @@ class ApprovalProgramKerjaPLHSTable
                                 $updater->update(
                                     record: $proker,
                                     toStatus: StatusApproval::DIREJECT_PLH,
-                                    phase: null,                // kode asli tidak set phase
+                                    phase: null,
                                     actor: auth()->user(),
                                     enforceTransition: true
                                 );
