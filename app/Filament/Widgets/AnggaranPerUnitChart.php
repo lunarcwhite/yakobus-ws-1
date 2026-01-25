@@ -3,8 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\StatusApproval;
+use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
@@ -53,8 +55,8 @@ class AnggaranPerUnitChart extends ApexChartWidget
 
         // Update Heading
         $grandTotal = $distribusiUnit->sum('total');
-        $formattedTotal = 'Rp ' . number_format($grandTotal, 0, ',', '.');
-        static::$heading = "Budget Overview - Total: $formattedTotal";
+        $formattedTotal = FormatAngkaJadiMataUang::rupiah($grandTotal);
+        static::$heading = "Budget Overview - : $formattedTotal";
 
         return [
             'chart' => [

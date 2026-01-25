@@ -15,23 +15,17 @@ use Carbon\Carbon;
 
 class QueryUtils
 {
-    /**
-     * FORMULA: Konstanta rumus agar jika rumus berubah (misal ditambah pajak), 
-     * Anda cukup ubah di satu tempat ini saja.
-     */
     protected const BUDGET_FORMULA = "q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan";
 
     /**
-     * MASTER FILTER: Pusat logika query dengan Security (ACL) otomatis.
+     * MASTER FILTER: Dasar query anggaran
      */
     public static function getBudgetStats(array $filters = []): Builder
     {
         $query = AnggaranProgramKerja::query();
 
-        // Terapkan keamanan otomatis
         self::applyAccessControl($query, 'programKerja');
 
-        // Filter berbasis relasi Program Kerja
         $query->whereHas('programKerja', function ($q) use ($filters) {
             if (!empty($filters['organization_id'])) {
                 $q->where('id_organization', $filters['organization_id']);
@@ -42,15 +36,17 @@ class QueryUtils
             if (!empty($filters['id_program_kerja'])) {
                 $q->where('program_kerja.id', $filters['id_program_kerja']);
             }
-            if (!empty($filters['tahun'])) {
-                $q->where('tahun_anggaran', $filters['tahun']);
-            }
         });
 
-        // Filter berbasis relasi Kategori Item
         if (!empty($filters['kategori_id'])) {
             $query->whereHas('itemAnggaran', function ($q) use ($filters) {
                 $q->where('kategori_item_anggaran_id', $filters['kategori_id']);
+            });
+        }
+
+        if (!empty($filters['bulan'])) {
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($filters) {
+                $q->whereMonth('tanggal_mulai_kegiatan', $filters['bulan']);
             });
         }
 
@@ -68,16 +64,96 @@ class QueryUtils
     }
 
     /**
+     * OPTIMASI 1: getBudgetPerCategory
+     * Menggunakan with() dan sum() manual dari collection agar hanya 2 query ke DB.
+     */
+    public static function getBudgetPerCategory(array $filters = []): Collection
+    {
+        // Eager load anggaran yang sudah terfilter ACL
+        return KategoriItemAnggaran::with(['itemAnggaran.anggaranProgramKerja' => function ($q) use ($filters) {
+            // Terapkan filter yang sama pada relasi agar totalnya akurat
+            self::applyAccessControl($q, 'programKerja');
+        }])
+            ->get()
+            ->map(function ($kategori) {
+                $total = $kategori->itemAnggaran->flatMap->anggaranProgramKerja->sum(function ($anggaran) {
+                    return $anggaran->q1_kuantitas * $anggaran->q2_frekuensi * $anggaran->q3_volume * $anggaran->harga_satuan;
+                });
+
+                return [
+                    'name'  => $kategori->nama_kategori_item_anggaran,
+                    'total' => (float) $total,
+                ];
+            })->sortByDesc('total')->values();
+    }
+
+    /**
+     * OPTIMASI 2: getBudgetPerUnit
+     * Menggunakan query tunggal dengan GROUP BY untuk efisiensi maksimal.
+     */
+    public static function getBudgetPerUnit(array $filters = []): Collection
+    {
+        return self::getBudgetStats($filters)
+            ->join('program_kerja', 'anggaran_program_kerja.id_program_kerja', '=', 'program_kerja.id')
+            ->join('organization', 'program_kerja.id_organization', '=', 'organization.id')
+            ->select(
+                'organization.nama_organization as name',
+                DB::raw("SUM(" . self::BUDGET_FORMULA . ") as total")
+            )
+            ->whereNotIn('organization.nama_organization', ['Executive Director', 'FO'])
+            ->groupBy('organization.id', 'organization.nama_organization')
+            ->orderByDesc('total')
+            ->get();
+    }
+
+    /**
+     * OPTIMASI 3: getProkerPerUnit
+     * Menggunakan withCount() agar hanya 1 query untuk seluruh organisasi.
+     */
+    public static function getProkerPerUnit(array $filters = []): Collection
+    {
+        $user = auth()->user();
+
+        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
+            ->withCount(['programKerja' => function ($q) use ($filters, $user) {
+                // Terapkan filter status jika ada
+                if (isset($filters['status_approval'])) {
+                    $q->where('status_approval', $filters['status_approval']);
+                }
+
+                // Jika bukan admin, pastikan hanya menghitung milik sendiri atau undangan
+                if (!$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                    $q->where('id_organization', $user->id_organization);
+                }
+            }])
+            ->get()
+            ->map(fn($org) => [
+                'name'  => $org->nama_organization,
+                'count' => $org->program_kerja_count,
+            ])
+            ->sortByDesc('count')
+            ->values();
+    }
+
+    /**
      * ACCESS CONTROL LOGIC (ACL)
      */
-    public static function applyAccessControl(Builder $query, ?string $relationToProgram = null): Builder
+    /**
+     * ACCESS CONTROL LOGIC (ACL)
+     * Ubah Builder menjadi mixed atau gunakan interface yang lebih luas
+     */
+    public static function applyAccessControl($query, ?string $relationToProgram = null)
     {
+        // Pastikan kita bekerja dengan query builder dari relasi jika yang diberikan adalah relasi
+        // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
+
         $user = Auth::user();
         if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN'])) return $query;
 
         $userOrgId = $user->id_organization;
 
-        $query->where(function (Builder $group) use ($userOrgId, $relationToProgram, $user) {
+        // Tambahkan pengecekan ini untuk keamanan
+        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user) {
             if ($user->hasRole('PIC')) {
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
                 $group->whereHas($path, fn($q) => $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id)));
@@ -99,32 +175,14 @@ class QueryUtils
         return $query;
     }
 
-    // --- FUNGSI DISTRIBUSI UNTUK CHART ---
-
-    public static function getBudgetPerCategory(array $filters = []): Collection
-    {
-        return KategoriItemAnggaran::all()->map(fn($kategori) => [
-            'name'  => $kategori->nama_kategori_item_anggaran,
-            'total' => self::calculateTotal(self::getBudgetStats(array_merge($filters, ['kategori_id' => $kategori->id]))),
-        ])->sortByDesc('total')->values();
-    }
-
-    public static function getBudgetPerUnit(array $filters = []): Collection
-    {
-        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
-            ->get()
-            ->map(fn($org) => [
-                'name'  => $org->nama_organization,
-                'total' => self::calculateTotal(self::getBudgetStats(array_merge($filters, ['organization_id' => $org->id]))),
-            ])->sortByDesc('total')->values();
-    }
+    // Fungsi getBudgetPerMonth dan getBudgetPerProject sudah cukup optimal karena menggunakan DB Select & GroupBy.
 
     public static function getBudgetPerMonth(array $filters = []): Collection
     {
         return self::getBudgetStats($filters)
-            ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan', '=', 'tanggal_pelaksanaan_kegiatan.id')
+            ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
             ->select(
-                DB::raw("MONTH(tanggal_pelaksanaan_kegiatan.tanggal) as bulan"),
+                DB::raw("MONTH(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan) as bulan"),
                 DB::raw("SUM(" . self::BUDGET_FORMULA . ") as total")
             )
             ->groupBy('bulan')->orderBy('bulan')->get()
@@ -150,25 +208,17 @@ class QueryUtils
         ]);
     }
 
-    /**
-     * Mengambil Query Program Kerja dengan filter ACL
-     */
     public static function getProgramKerjaStats(array $filters = []): Builder
     {
         $user = auth()->user();
         $query = ProgramKerja::query();
 
-        // 1. Logika ACL
-        // Jika ada organization_id di filter, gunakan itu (untuk kebutuhan Chart per Unit)
         if (!empty($filters['organization_id'])) {
             $query->where('id_organization', $filters['organization_id']);
-        }
-        // Jika tidak ada filter org, baru cek Role untuk keamanan dashboard utama
-        else if (!$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        } else if (!$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             $query->where('id_organization', $user->id_organization);
         }
 
-        // 2. Filter Status Approval (Tetap sama)
         if (isset($filters['status_approval'])) {
             if (is_array($filters['status_approval'])) {
                 $query->whereIn('status_approval', $filters['status_approval']);
@@ -180,9 +230,32 @@ class QueryUtils
         return $query;
     }
 
-    /**
-     * Helper untuk mendapatkan trend data (Sparkline Chart)
-     */
+    public static function getTujuanStrategisStats(): Builder
+    {
+        $user = auth()->user();
+        $isPrivileged = $user->hasRole(['PLH', 'SUPER_ADMIN']);
+
+        return TujuanStrategis::query()
+            ->withCount(['programKerja' => function ($query) use ($user, $isPrivileged) {
+                if (!$isPrivileged) {
+                    $query->where('id_organization', $user->id_organization);
+                }
+            }])
+            ->when($isPrivileged, function ($query) {
+                $query->with(['programKerja.organization' => function ($q) {
+                    $q->select('id', 'nama_organization');
+                }]);
+            });
+    }
+
+    public static function getCountTujuanWithPrograms(): int
+    {
+        return self::getTujuanStrategisStats()
+            ->having('program_kerja_count', '>', 0)
+            ->get() // Dapatkan collection dulu untuk menghitung count dari query withCount + having
+            ->count();
+    }
+
     public static function getTrendData(Builder $query, int $days = 7): array
     {
         $data = $query->clone()
@@ -202,60 +275,28 @@ class QueryUtils
     }
 
     /**
-     * Mengambil jumlah Program Kerja per Unit/Organization.
+     * KHUSUS: Total budget milik unit (owner only).
+     * Tidak memakai ACL undangan. Angka mentah saja.
      */
-    public static function getProkerPerUnit(array $filters = []): Collection
+    public static function getBudgetStatsOwnerUnit(array $filters = []): Builder
     {
-        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
-            ->get()
-            ->map(function ($org) use ($filters) {
-                // Kita panggil getProgramKerjaStats yang sudah kita buat sebelumnya
-                // Ini memastikan ACL tetap terjaga
-                $count = self::getProgramKerjaStats(array_merge($filters, [
-                    'organization_id' => $org->id
-                ]))->count();
-
-                return [
-                    'name'  => $org->nama_organization,
-                    'count' => $count,
-                ];
-            })
-            ->sortByDesc('count')
-            ->values();
-    }
-
-    /**
-     * Mengambil Query Tujuan Strategis dengan Count Program Kerja yang ter-filter ACL.
-     */
-    public static function getTujuanStrategisStats(): Builder
-    {
-        $user = auth()->user();
-        $isPrivileged = $user->hasRole(['PLH', 'SUPER_ADMIN']);
-
-        return TujuanStrategis::query()
-            ->withCount(['programKerja' => function ($query) use ($user, $isPrivileged) {
-                // Gunakan logika yang sama: Jika bukan PLH/Admin, filter berdasarkan Organisasi
-                if (!$isPrivileged) {
-                    $query->where('id_organization', $user->id_organization);
+        return AnggaranProgramKerja::query()
+            ->whereHas('programKerja', function ($q) use ($filters) {
+                // wajib orgId (owner)
+                if (! empty($filters['organization_id'])) {
+                    $q->where('id_organization', $filters['organization_id']);
                 }
-            }])
-            ->when($isPrivileged, function ($query) {
-                // Eager load untuk keperluan distribusi di modal/tooltip
-                $query->with(['programKerja.organization' => function ($q) {
-                    $q->select('id', 'nama_organization');
-                }]);
+
+
+                // exclude statuses (bukan pending + bukan reject)
+                if (! empty($filters['exclude_statuses'])) {
+                    $q->whereIn('status_approval', $filters['exclude_statuses']);
+                }
             });
     }
 
-    /**
-     * Menghitung jumlah Tujuan Strategis yang memiliki minimal satu Program Kerja
-     * berdasarkan hak akses (ACL).
-     */
-    public static function getCountTujuanWithPrograms(): int
+    public static function getGrandTotalOwnerUnit(array $filters = []): float
     {
-        // Kita panggil fungsi stats yang sudah ada agar ACL-nya konsisten
-        return self::getTujuanStrategisStats()
-            ->having('program_kerja_count', '>', 0)
-            ->count();
+        return self::calculateTotal(self::getBudgetStatsOwnerUnit($filters));
     }
 }

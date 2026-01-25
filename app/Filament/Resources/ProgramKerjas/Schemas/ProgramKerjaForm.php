@@ -49,15 +49,15 @@ class ProgramKerjaForm
                 //     ->hiddenLabel(),
 
                 // 3. Notifikasi Draft Tersimpan (kiri bawah, popup)
-                Placeholder::make('draft_notification')
-                    ->view('filament.components.draft-saved-notification')
-                    ->columnSpanFull()
-                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
-                    ->hiddenLabel(),
+                // Placeholder::make('draft_notification')
+                //     ->view('filament.components.draft-saved-notification')
+                //     ->columnSpanFull()
+                //     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                //     ->hiddenLabel(),
 
                 // 4. Form Persistence Logic
-                Placeholder::make('form_persistence')
-                    ->view('filament.components.form-persistence')
+                Placeholder::make('draft_manager')
+                    ->view('filament.components.draft-manager')
                     ->columnSpanFull()
                     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                     ->hiddenLabel(),
@@ -366,7 +366,7 @@ class ProgramKerjaForm
 
                                         $component->state($state);
                                     })
-                                    ->defaultItems(3)
+                                    ->defaultItems(0)
                                     ->deleteAction(
                                         fn(Action $action) => $action
                                             ->action(function (array $arguments, Repeater $component): void {

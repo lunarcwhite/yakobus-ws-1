@@ -43,8 +43,6 @@ class EditOrganization extends EditRecord
         $employeeId = $data['kepala_unit_id'] ?? null;
         unset($data['kepala_unit_id']);
 
-        $originalName = $record->nama_organization;
-
         return DB::transaction(function () use ($record, $data, $employeeId) {
 
             $record->update($data);
@@ -59,25 +57,4 @@ class EditOrganization extends EditRecord
             return $record;
         });
     }
-
-    // protected function handleRecordUpdate(Model $record, array $data): Model
-    // {
-    //     $record->update($data);
-
-    //     if (! empty($data['nama_organization'])) {
-    //         $oldRole = Role::where('name', $record->getOriginal('nama_organization'))->first();
-
-    //         if ($oldRole && $oldRole->name !== $data['nama_organization']) {
-    //             $oldRole->update(['name' => $data['nama_organization']]);
-    //         } else {
-    //             // In case the role doesn’t exist yet
-    //             Role::firstOrCreate([
-    //                 'name' => $data['nama_organization'],
-    //                 'guard_name' => 'web',
-    //             ]);
-    //         }
-    //     }
-
-    //     return $record;
-    // }
 }

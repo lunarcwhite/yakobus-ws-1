@@ -5,7 +5,7 @@ namespace App\Utils;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
-class QueryUtils
+class QueryUtilsOri
 {
     /**
      * Apply the access control filter.

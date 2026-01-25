@@ -16,9 +16,20 @@ class OrganizationForm
             ->components([
                 Section::make('Informasi Organisasi')
                     ->schema([
+                        TextInput::make('nama_organization_full')
+                            ->label('Full name'),
                         TextInput::make('nama_organization')
-                            ->label('Nama')
+                            ->label('Nama singkatan')
                             ->required(),
+                        TextInput::make('anggaran_organization')
+                            ->label('Budget')
+                            ->numeric()
+                            ->required(),
+                        TextInput::make('jumlah_siswa')
+                            ->numeric(),
+                        TextInput::make('anggaran_per_siswa')
+                            ->label('Budget per siswa')
+                            ->numeric()
                     ])->columnSpanFull(),
 
                 Section::make('Kepala Unit')

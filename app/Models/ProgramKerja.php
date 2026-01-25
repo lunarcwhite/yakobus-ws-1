@@ -500,8 +500,10 @@ class ProgramKerja extends Model
 
     public function getAnggaranUrl(): string
     {
-        if ($this->anggaranProgramKerja) {
-            return AnggaranProgramKerjaResource::getUrl('view', ['record' => $this->anggaranProgramKerja->first()->id]);
+        $anggaranId = $this->anggaranProgramKerja()->value('id');
+
+        if ($anggaranId) {
+            return AnggaranProgramKerjaResource::getUrl('view', ['record' => $anggaranId]);
         }
 
         return AnggaranProgramKerjaResource::getUrl('create', ['record' => $this->id]);
@@ -529,12 +531,6 @@ class ProgramKerja extends Model
             ->setActivities($this->tanggalPelaksanaanKegiatan)
             ->setOrganizationId($this->id_organization)
             ->ignoreRecordId($this->id)
-            // Kita bisa tambahkan scope status, misal: hanya bandingkan dengan project yang sudah diajukan/approved
-            ->setStatusScopes([
-                StatusApproval::DIAJUKAN->value,
-                StatusApproval::DIAPPROVE_KEPALA_UNIT->value,
-                StatusApproval::DIAPPROVE_PLH->value,
-            ])
             ->getFormattedHtmlResult();
     }
 }

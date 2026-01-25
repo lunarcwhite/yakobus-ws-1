@@ -18,40 +18,63 @@ class EditAnggaranProgramKerja extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $idProgram = $this->record->id_program_kerja;
+        $idProgram = $data['id_program_kerja'];
 
-        // Pastikan relasi diload dengan lengkap untuk menghindari N+1 query
-        $allAnggaran = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
-            ->with(['itemAnggaran.kategoriItemAnggaran'])
+        // 1. Ambil semua baris anggaran untuk program ini
+        $anggaranRows = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
+            ->with([
+                'itemAnggaran',
+                'tanggalPelaksanaanKegiatan',
+                'programKerja',
+                'satuanKuantitas',
+                'satuanFrekuensi',
+                'satuanVolume',
+            ])
             ->get();
 
-        $data['items'] = $allAnggaran->groupBy('id_item_anggaran')
-            ->map(function ($itemsByGroup, $idItemAnggaran) {
-                // AMBIL ITEM PERTAMA dari grup untuk mendapatkan data kategori
-                $firstItem = $itemsByGroup->first();
+        $formattedEvents = [];
 
-                return [
-                    // Akses relasi melalui $firstItem
-                    'id_kategori_item_anggaran' => $firstItem->itemAnggaran?->kategori_item_anggaran_id,
-                    'id_item_anggaran' => $idItemAnggaran,
+        // 2. Kelompokkan berdasarkan id_tanggal_pelaksanaan_kegiatan (Event)
+        $groupedByEvent = $anggaranRows->groupBy('id_tanggal_pelaksanaan_kegiatan');
 
-                    'budgetLine' => $itemsByGroup->map(function ($item) {
-                        return [
-                            'id' => $item->id,
-                            'keterangan' => $item->keterangan,
-                            'q1_kuantitas' => $item->q1_kuantitas,
-                            'id_satuan_kuantitas' => $item->id_satuan_kuantitas,
-                            'q2_frekuensi' => $item->q2_frekuensi,
-                            'id_satuan_frekuensi' => $item->id_satuan_frekuensi,
-                            'q3_volume' => $item->q3_volume,
-                            'id_satuan_volume' => $item->id_satuan_volume,
-                            'harga_satuan' => $item->harga_satuan,
-                        ];
-                    })->toArray(),
+        foreach ($groupedByEvent as $eventId => $rowsInEvent) {
+            $items = [];
+
+            // 3. Di dalam event, kelompokkan lagi berdasarkan id_item_anggaran
+            $groupedByItem = $rowsInEvent->groupBy('id_item_anggaran');
+
+            foreach ($groupedByItem as $itemId => $rowsInItem) {
+                $budgetLines = [];
+
+                // 4. Masukkan baris-baris budget ke dalam budgetLine
+                foreach ($rowsInItem as $row) {
+                    $budgetLines[] = [
+                        'id' => $row->id, // Penting jika menggunakan metode updateOrCreate
+                        'harga_satuan' => $row->harga_satuan,
+                        'keterangan' => $row->keterangan,
+                        'q1_kuantitas' => $row->q1_kuantitas,
+                        'id_satuan_kuantitas' => $row->id_satuan_kuantitas,
+                        'q2_frekuensi' => $row->q2_frekuensi,
+                        'id_satuan_frekuensi' => $row->id_satuan_frekuensi,
+                        'q3_volume' => $row->q3_volume,
+                        'id_satuan_volume' => $row->id_satuan_volume,
+                    ];
+                }
+
+                $items[] = [
+                    'id_item_anggaran' => $itemId,
+                    'budgetLine' => $budgetLines,
                 ];
-            })
-            ->values() // Sangat disarankan untuk tetap diaktifkan agar index array berurutan (0,1,2...)
-            ->toArray();
+            }
+
+            $formattedEvents[] = [
+                'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+                'items' => $items,
+            ];
+        }
+
+        // 5. Masukkan kembali ke dalam key yang dikenali oleh Repeater di form
+        $data['tanggalPelaksanaanKegiatan'] = $formattedEvents;
 
         return $data;
     }
@@ -59,57 +82,52 @@ class EditAnggaranProgramKerja extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         return DB::transaction(function () use ($record, $data) {
-            // Ambil ID Program dari data hasil dd (id_program_kerja => 3)
             $idProgram = $data['id_program_kerja'];
-            $items = $data['items'] ?? [];
+            $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
 
-            $allSubmittedIds = [];
-            $recordsToUpsert = [];
+            $keptIds = []; // Tempat menyimpan ID yang masih ada di form
 
-            // 1. Iterasi sesuai hasil dd
-            foreach ($items as $itemGroup) {
-                $idItemAnggaran = $itemGroup['id_item_anggaran'] ?? null;
+            foreach ($events as $event) {
+                $idEvent = $event['id_tanggal_pelaksanaan_kegiatan'] ?? null;
+                $items = $event['items'] ?? [];
 
-                // Masuk ke budgetLine (array didalam items)
-                foreach ($itemGroup['budgetLine'] ?? [] as $line) {
+                foreach ($items as $item) {
+                    $idItemAnggaran = $item['id_item_anggaran'] ?? null;
+                    $budgetLines = $item['budgetLine'] ?? [];
 
-                    // Ambil ID jika ada (seperti id: 3, 6, 4, 5 di dd Anda)
-                    if (!empty($line['id'])) {
-                        $allSubmittedIds[] = $line['id'];
+                    foreach ($budgetLines as $budgetLine) {
+                        // Cari apakah baris ini sudah ada di database sebelumnya
+                        // Kita asumsikan ada kolom 'id' di tabel AnggaranProgramKerja
+                        $existingRecord = AnggaranProgramKerja::updateOrCreate(
+                            [
+                                // Kriteria pencarian (kombinasi unik atau pakai ID jika ada di state)
+                                'id' => $budgetLine['id'] ?? null,
+                            ],
+                            [
+                                'id_program_kerja'                => $idProgram,
+                                'id_item_anggaran'                => $idItemAnggaran,
+                                'id_tanggal_pelaksanaan_kegiatan' => $idEvent,
+                                'keterangan'                      => $budgetLine['keterangan'] ?? null,
+                                'q1_kuantitas'                    => $budgetLine['q1_kuantitas'] ?? 0,
+                                'id_satuan_kuantitas'             => $budgetLine['id_satuan_kuantitas'] ?? null,
+                                'q2_frekuensi'                    => $budgetLine['q2_frekuensi'] ?? 1,
+                                'id_satuan_frekuensi'             => $budgetLine['id_satuan_frekuensi'] ?? null,
+                                'q3_volume'                       => $budgetLine['q3_volume'] ?? 1,
+                                'id_satuan_volume'                => $budgetLine['id_satuan_volume'] ?? null,
+                                'harga_satuan'                    => $budgetLine['harga_satuan'] ?? 0,
+                            ]
+                        );
+
+                        $keptIds[] = $existingRecord->id;
                     }
-
-                    $recordsToUpsert[] = [
-                        'id' => $line['id'] ?? null,
-                        'id_program_kerja' => $idProgram,
-                        'id_item_anggaran' => $idItemAnggaran,
-                        'keterangan' => $line['keterangan'] ?? null,
-                        'q1_kuantitas' => $line['q1_kuantitas'] ?? 0,
-                        'id_satuan_kuantitas' => $line['id_satuan_kuantitas'] ?? null,
-                        'q2_frekuensi' => $line['q2_frekuensi'] ?? 1,
-                        'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
-                        'q3_volume' => $line['q3_volume'] ?? 1,
-                        'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
-                        'harga_satuan' => $line['harga_satuan'] ?? 0,
-                        'updated_at' => now(),
-                    ];
                 }
             }
 
-            // 2. Hapus data di database yang TIDAK ADA di array dd (karena sudah dihapus user di form)
+            // Hapus baris di database yang ID-nya tidak ada dalam list keptIds
+            // (Berarti user menghapus baris tersebut di form repeater)
             AnggaranProgramKerja::where('id_program_kerja', $idProgram)
-                ->whereNotIn('id', $allSubmittedIds)
+                ->whereNotIn('id', $keptIds)
                 ->delete();
-
-            // 3. Simpan atau Update baris per baris
-            foreach ($recordsToUpsert as $recordData) {
-                $id = $recordData['id'];
-
-                // Jika ID null, Eloquent akan melakukan INSERT. Jika ada, akan melakukan UPDATE.
-                AnggaranProgramKerja::updateOrCreate(
-                    ['id' => $id],
-                    collect($recordData)->except('id')->toArray()
-                );
-            }
 
             return $record;
         });

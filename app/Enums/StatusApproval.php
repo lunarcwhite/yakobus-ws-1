@@ -47,4 +47,53 @@ enum StatusApproval: int implements HasLabel, HasColor
             $status->value => $status->getLabel()
         ])->toArray();
     }
+
+    public static function hiddenForEditable(): array
+    {
+        return [
+            self::DIAJUKAN,
+            self::DIAJUKAN_KE_PLH,
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_PLH,
+        ];
+    }
+
+    public static function showForEditable(): array
+    {
+        return [
+            StatusApproval::PENDING,
+            StatusApproval::DIREJECT_KEPALA_UNIT,
+            StatusApproval::DIREJECT_PLH
+        ];
+    }
+
+    public static function showInApprovalKepalaUnit(): array
+    {
+        return [
+            StatusApproval::DIREJECT_KEPALA_UNIT,
+            StatusApproval::DIREJECT_PLH,
+            StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN
+        ];
+    }
+
+    public static function showInApprovalPLH(): array
+    {
+        return [
+            StatusApproval::DIREJECT_KEPALA_UNIT,
+            StatusApproval::DIREJECT_PLH,
+            StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN
+        ];
+    }
+
+    public static function canCalculateAnggaran(): array
+    {
+        return [
+            StatusApproval::DIAJUKAN_KE_PLH,
+            StatusApproval::DIAPPROVE_PLH,
+            StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN
+        ];
+    }
 }

@@ -2,16 +2,18 @@
 
 namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 
+use App\Enums\StatusApproval;
+use App\Filament\Components\StatusKepemilikanText;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
+use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 class AnggaranProgramKerjasTable
 {
@@ -23,44 +25,27 @@ class AnggaranProgramKerjasTable
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja'), null)
             )
+            ->description(fn() =>
+            new HtmlString(FormatAngkaJadiMataUang::rupiahHtml(
+                amount: QueryUtils::getGrandTotal(),
+                label: $user->hasRole(['PLH', 'SUPER_ADMIN']) ? "Total Budget Seluruh Unit" : "Total Budget " . ($user->organization->nama_organization ?? 'Unit'),
+            ))) // Panggil utils
             ->columns([
-                TextColumn::make('status_kepemilikan')
-                    ->label('Status Kepemilikan')
-                    ->hidden(function () use ($user) {
-                        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                            return true;
-                        }
-                    })
-                    ->badge()
-                    ->getStateUsing(function (ProgramKerja $record) use ($user) {
-                        // Safe check for PLH who might not have organization
-                        if (! $user->id_organization) {
-                            return 'Terhubung';
-                        }
-
-                        return $record->id_organization == $user->id_organization
-                            ? 'Milik Unit/division'
-                            : 'Project Undangan';
-                    })
-                    ->color(fn(string $state): string => match ($state) {
-                        'Milik Unit/division' => 'success',
-                        'Project Undangan' => 'warning',
-                        default => 'gray',
-                    })
-                    ->icon(fn(string $state): string => match ($state) {
-                        'Milik Unit/division' => 'heroicon-m-home',
-                        'Project Undangan' => 'heroicon-m-user-group',
-                        default => 'heroicon-m-eye',
-                    }),
+                StatusKepemilikanText::textColumn($user),
                 TextColumn::make('nama_program_kerja')
                     ->label('Project')
                     ->searchable()
-
+                    ->wrap()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->default(0)
-                    ->label('Budget')
+                    ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
                     ->money('IDR')
+                    ->label('Budget')
+                    ->default(0)
+                    ->sortable(),
+                TextColumn::make('status_approval')
+                    ->label('Status approval')
+                    ->badge() // Made this a badge too for consistency
                     ->sortable(),
 
                 TextColumn::make('created_at')
@@ -91,7 +76,13 @@ class AnggaranProgramKerjasTable
                             'record' => $record->id,
                         ]),
                     )
-                    ->visible(fn($record) => is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn($record) => is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')))
+                    ->hidden(
+                        fn($record) => in_array(
+                            $record->status_approval,
+                            StatusApproval::hiddenForEditable()
+                        )
+                    ),
                 ViewAction::make()
                     ->url(
                         fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
@@ -112,6 +103,12 @@ class AnggaranProgramKerjasTable
                         $record->id_organization == auth()->user()->id_organization
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
                             && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                    )
+                    ->hidden(
+                        fn($record) => in_array(
+                            $record->status_approval,
+                            StatusApproval::hiddenForEditable()
+                        )
                     ),
             ])
             ->toolbarActions([

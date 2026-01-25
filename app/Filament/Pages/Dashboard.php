@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\AnggaranPerBulanChart;
 use App\Filament\Widgets\ProgramKerjaStatsOverview;
 use App\Filament\Widgets\TujuanStrategisOverviewWidget;
 use App\Filament\Widgets\TujuanStrategisDetailWidget;
@@ -38,6 +39,7 @@ class Dashboard extends BaseDashboard
             ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,
             AnggaranPerUnitChart::class,
+            AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
         ];
     }

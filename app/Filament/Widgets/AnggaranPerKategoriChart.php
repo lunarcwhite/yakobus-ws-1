@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Organization;
+use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
@@ -45,11 +46,11 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     protected function getHeading(): string
     {
         // Menggunakan GrandTotal dari QueryUtils untuk heading dinamis
-        $total = QueryUtils::getGrandTotal([
+        $total = QueryUtils::getGrandTotalOwnerUnit([
             'organization_id' => $this->filter
         ]);
 
-        return "Budget Overview - Total: Rp " . number_format($total, 0, ',', '.');
+        return "Budget Overview - " . FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string

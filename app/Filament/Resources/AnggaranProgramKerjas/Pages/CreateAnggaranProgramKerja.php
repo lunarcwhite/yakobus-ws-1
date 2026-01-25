@@ -18,30 +18,34 @@ class CreateAnggaranProgramKerja extends CreateRecord
     {
         return DB::transaction(function () use ($data) {
             $idProgram = $data['id_program_kerja'];
-            $items = $data['items'] ?? [];
+            $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
             $recordsToInsert = [];
 
-            foreach ($items as $item) {
-                $idItemAnggaran = $item['id_item_anggaran'] ?? null;
+            foreach ($events as $event) {
+                $idEvent = $event['id_tanggal_pelaksanaan_kegiatan'] ?? null;
+                $items = $event['items'] ?? [];
+                foreach ($items as $item) {
+                    $idItemAnggaran = $item['id_item_anggaran'] ?? null;
 
-                // Pastikan budgetLine ada dan merupakan array
-                $budgetLines = $item['budgetLine'] ?? [];
+                    $budgetLines = $item['budgetLine'] ?? [];
 
-                foreach ($budgetLines as $budgetLine) {
-                    $recordsToInsert[] = [
-                        'id_program_kerja'    => $idProgram,
-                        'id_item_anggaran'    => $idItemAnggaran,
-                        'keterangan'          => $budgetLine['keterangan'] ?? null,
-                        'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 0,
-                        'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
-                        'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 0,
-                        'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
-                        'q3_volume'           => $budgetLine['q3_volume'] ?? 0,
-                        'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
-                        'harga_satuan'        => $budgetLine['harga_satuan'] ?? 0,
-                        'created_at'          => now(),
-                        'updated_at'          => now(),
-                    ];
+                    foreach ($budgetLines as $budgetLine) {
+                        $recordsToInsert[] = [
+                            'id_program_kerja'    => $idProgram,
+                            'id_item_anggaran'    => $idItemAnggaran,
+                            'id_tanggal_pelaksanaan_kegiatan'    => $idEvent,
+                            'keterangan'          => $budgetLine['keterangan'] ?? null,
+                            'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 1,
+                            'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
+                            'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 1,
+                            'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
+                            'q3_volume'           => $budgetLine['q3_volume'] ?? 1,
+                            'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
+                            'harga_satuan'        => $budgetLine['harga_satuan'] ?? 1,
+                            'created_at'          => now(),
+                            'updated_at'          => now(),
+                        ];
+                    }
                 }
             }
 

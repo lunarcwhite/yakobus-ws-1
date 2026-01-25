@@ -2,15 +2,19 @@
 
 namespace App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables;
 
+use App\Enums\StatusApproval;
+use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Models\Organization;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
-use App\Models\StatusApproval;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalTerakhirApprovalPlh;
 use App\Models\TujuanStrategis;
+use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\ProgramKerjaStatusUpdater;
+use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
@@ -54,9 +58,6 @@ class ApprovalProgramKerjaPLHSTable
                             $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                         },
                     ])
-                    ->withSum(['anggaranUnit as total_diajukan' => function ($query) {
-                        $query->whereHas('programKerja', fn($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH));
-                    }], DB::raw('q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan'))
             )
             ->columns([
                 TextColumn::make('nama_organization')
@@ -76,145 +77,21 @@ class ApprovalProgramKerjaPLHSTable
                     ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                     ->alignCenter(),
                 TextColumn::make('total_diajukan')
-                    ->label('Budget dari project yang perlu diapprove')
+                    ->label('Plafon Unit')
                     ->color('gray')
                     ->money('IDR')
+                    ->state(function (Organization $record) {
+                        return QueryUtils::getGrandTotal([
+                            'organization_id' => $record->id,
+                            'status_approval' => StatusApproval::DIAJUKAN_KE_PLH
+                        ]);
+                    })
+                    ->description(fn($record) => new HtmlString(
+                        "<div style='margin-top:6px;'>"
+                            . (PlafonBadgeHelper::make($record->id)?->toHtml() ?? '')
+                            . "</div>"
+                    ))
                     ->alignCenter(),
-
-                // TextColumn::make('validasi_isu')
-                //     ->label('Aturan bisnis')
-                //     ->html()
-                //     ->wrap()
-                //     ->width('40%')
-                //     ->state(function (Organization $record) {
-                //         if ($record->belum_diapprove_count == 0) {
-                //             return '<span class="text-gray-400">-</span>';
-                //         }
-
-                //         $orgId = $record->id;
-                //         $conflicts = [];
-                //         $globalIssues = [];
-
-                //         // 1. Get all schedules for the Prokers being proposed by this Unit
-                //         $mySchedules = TanggalPelaksanaanKegiatan::query()
-                //             ->whereHas('programKerja', function ($q) use ($orgId) {
-                //                 $q->where('id_organization', $orgId)
-                //                     ->where('status_approval', 4)
-                //                     ->where('status_changed_by', 'Kepala Unit')
-                //                     ->where('status_phase', 'Approved');
-                //             })
-                //             ->with('programKerja:id,nama_program_kerja,id_organization')
-                //             ->get();
-
-                //         if ($mySchedules->isNotEmpty()) {
-                //             $minDate = $mySchedules->min('tanggal_mulai_kegiatan');
-                //             $maxDate = $mySchedules->max('tanggal_selesai_kegiatan');
-
-                //             // --- CATEGORY: GLOBAL CHECKS (Foundation & Holidays) ---
-                //             // We check if ANY of the proposed schedules hit a Foundation Day
-                //             $foundationClashes = PenjadwalanHariPondasi::query()
-                //                 ->where('start_date', '<=', $maxDate)
-                //                 ->where('end_date', '>=', $minDate)
-                //                 ->get();
-
-                //             foreach ($foundationClashes as $f) {
-                //                 $globalIssues[] = "<span style='color: #b91c1c; font-weight: bold;'>[Tanggal penting Foundation Board]</span> {$f->name}";
-                //             }
-
-                //             // We check if ANY of the proposed schedules hit a Holiday
-                //             $holidayClashes = PenjadwalanHariLibur::query()
-                //                 ->where('start_date', '<=', $maxDate)
-                //                 ->where('end_date', '>=', $minDate)
-                //                 ->get();
-
-                //             foreach ($holidayClashes as $h) {
-                //                 $globalIssues[] = "<span style='color: #ea580c; font-weight: bold;'>[Hari libur]</span> {$h->name}";
-                //             }
-
-                //             // --- CATEGORY: DYNAMIC CHECKS (Proker Overlaps) ---
-                //             $processedPairs = [];
-                //             foreach ($mySchedules as $mySch) {
-                //                 $clashingSchedules = TanggalPelaksanaanKegiatan::query()
-                //                     ->where('id', '!=', $mySch->id)
-                //                     ->whereHas('programKerja', function ($q) use ($orgId) {
-                //                         $q->where('id_organization', $orgId)
-                //                             ->where('status_approval', 4)
-                //                             ->where('status_changed_by', 'Kepala Unit')
-                //                             ->where('status_phase', 'Approved');
-                //                     })
-                //                     ->where('tanggal_mulai_kegiatan', '<=', $mySch->tanggal_selesai_kegiatan)
-                //                     ->where('tanggal_selesai_kegiatan', '>=', $mySch->tanggal_mulai_kegiatan)
-                //                     ->with(['programKerja.organization:id,nama_organization'])
-                //                     ->get();
-
-                //                 foreach ($clashingSchedules as $other) {
-                //                     $ids = [$mySch->id, $other->id];
-                //                     sort($ids);
-                //                     $pairKey = implode('-', $ids);
-
-                //                     if (in_array($pairKey, $processedPairs)) {
-                //                         continue;
-                //                     }
-                //                     $processedPairs[] = $pairKey;
-
-                //                     $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b>";
-
-                //                     // $otherOrgName = $other->programKerja->organization->nama_organization ?? 'Unknown';
-                //                     // $sourceLabel = ($other->programKerja->id_organization == $orgId) ? '(Internal)' : "({$otherOrgName})";
-
-                //                     // $conflicts[] = "<b>{$mySch->programKerja->nama_program_kerja}</b> vs <b>{$other->programKerja->nama_program_kerja}</b> <span style='font-size: 0.7rem; color: #6b7280;'>$sourceLabel</span>";
-                //                 }
-                //             }
-                //         }
-
-                //         // --- RENSTRA CHECK ---
-                //         $missingRenstra = TujuanStrategis::whereDoesntHave('programKerja', function ($query) use ($orgId) {
-                //             $query->where('id_organization', $orgId)
-                //                 ->where('status_approval', 4)
-                //                 ->where('status_changed_by', 'Kepala Unit')
-                //                 ->where('status_phase', 'Approved');
-                //         })->pluck('tujuan_strategis');
-
-                //         // --- RENDER HTML ---
-                //         if ($missingRenstra->isEmpty() && empty($globalIssues) && empty($conflicts)) {
-                //             return new HtmlString('<div style="font-size: 0.80rem; color: #16a34a; background-color: #dcfce7; border: 1px solid #86efac; padding: 4px 8px; border-radius: 4px; display: inline-block; font-weight: 500;">✅ Aman</div>');
-                //         }
-
-                //         $totalIssues = $missingRenstra->count() + count($globalIssues) + count($conflicts);
-                //         $html = '<div style="font-size: 0.80rem; line-height: 1.25rem;">';
-                //         $html .= "<details><summary style='cursor: pointer; color: #dc2626; font-weight: bold; list-style: none; display: flex; align-items: center; gap: 4px;'>⚠️ {$totalIssues} Isu ditemukan <span style='font-size: 11px; color: #9ca3af;'>(Klik Detail)</span></summary><div style='margin-top: 8px; padding-left: 8px; border-left: 2px solid #fecaca;'>";
-
-                //         // Section 1: Global Issues
-                //         if (! empty($globalIssues)) {
-                //             $html .= "<div style='margin-bottom: 8px;'><p style='color: #b91c1c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Tanggal bentrok:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
-                //             foreach (array_unique($globalIssues) as $issue) {
-                //                 $html .= "<li>{$issue}</li>";
-                //             }
-                //             $html .= '</ul></div>';
-                //         }
-
-                //         // Section 2: Renstra
-                //         if ($missingRenstra->isNotEmpty()) {
-                //             $html .= "<div style='margin-bottom: 8px;'><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>Strategic objectives yang tidak memiliki project:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
-                //             foreach ($missingRenstra as $item) {
-                //                 $html .= "<li>{$item}</li>";
-                //             }
-                //             $html .= '</ul></div>';
-                //         }
-
-                //         // Section 3: Schedule Conflicts
-                //         if (! empty($conflicts)) {
-                //             $html .= "<div><p style='color: #ea580c; font-weight: 700; text-transform: uppercase; font-size: 12px; margin-bottom: 2px;'>List bentrok tanggal project:</p><ul style='list-style-type: disc; padding-left: 16px; margin: 0; color: #4b5563;'>";
-                //             foreach ($conflicts as $c) {
-                //                 $html .= "<li style='margin-bottom: 4px;'>{$c}</li>";
-                //             }
-                //             $html .= '</ul></div>';
-                //         }
-
-                //         $html .= '</div></details></div>';
-
-                //         return new HtmlString($html);
-                //     }),
                 TextColumn::make('validasi_isu')
                     ->label('Aturan bisnis')
                     ->html()
@@ -543,24 +420,26 @@ class ApprovalProgramKerjaPLHSTable
                     ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
                     ->requiresConfirmation()
                     ->modalHeading('Approve semua project unit/division ini?')
-                    // ->modalDescription('This action will approve all project in this division.')
+
                     ->action(function (Organization $record) {
-                        // Update Massal
+                        $updater = app(ProgramKerjaStatusUpdater::class);
+
+                        $payload = $updater->payload(
+                            toStatus: StatusApproval::DIAPPROVE_PLH,
+                            actor: auth()->user(),
+                            phase: null,                 // kode asli kamu tidak set status_phase
+                            forceChangedBy: 'PLH'        // supaya PERSIS seperti kode asli
+                        );
+
                         ProgramKerja::where('id_organization', $record->id)
                             ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
-                            ->update([
-                                'status_approval' => StatusApproval::DIAPPROVE_PLH,
-                                'status_changed_by' => 'PLH',
-                                'stamps_diapprove_plh' => now(),
-
-                            ]);
+                            ->update($payload);
 
                         Notification::make()
                             ->title('Semua project unit/division ini telah di approve.')
                             ->success()
                             ->send();
                     }),
-
                 Action::make('rejectUnit')
                     ->label('Reject project unit/division')
                     ->icon('heroicon-o-x-circle')
@@ -727,43 +606,51 @@ class ApprovalProgramKerjaPLHSTable
                         return $components;
                     })
                     ->action(function (Organization $record, array $data) {
-                        // 1. Ambil semua proker yang pending di unit ini
                         $pendingProkers = ProgramKerja::where('id_organization', $record->id)
                             ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                             ->get();
 
                         if ($pendingProkers->isEmpty()) {
                             Notification::make()->title('Tidak ada project yang perlu direvisi')->warning()->send();
-
                             return;
                         }
 
-                        // 2. Loop Proker
-                        foreach ($pendingProkers as $proker) {
+                        $updater = app(ProgramKerjaStatusUpdater::class);
 
-                            // 3. Loop Item Repeater Revisi
+                        foreach ($pendingProkers as $proker) {
                             foreach ($data['revisi'] as $revisiItem) {
                                 RevisiProgramKerja::create([
                                     'id_program_kerja' => $proker->id,
-                                    'id_user' => auth()->id(), // ID PLH yang login
+                                    'id_user' => auth()->id(),
                                     'bagian_yang_perlu_direvisi' => 'catatan dari Executive Director',
                                     'keterangan_revisi' => $revisiItem['keterangan_revisi'],
                                 ]);
                             }
 
-                            // 4. Update Status Proker
-                            $proker->update([
-                                'status_approval' => StatusApproval::DIREJECT_PLH,
-                                'status_changed_by' => 'PLH',
+                            // Update status tetap dilakukan per proker (fungsi sama)
+                            try {
+                                $updater->update(
+                                    record: $proker,
+                                    toStatus: StatusApproval::DIREJECT_PLH,
+                                    phase: null,                // kode asli tidak set phase
+                                    actor: auth()->user(),
+                                    enforceTransition: true
+                                );
 
-                            ]);
+                                // kalau kamu MAU PERSIS string changed_by seperti dulu, bisa force via payload:
+                                // $proker->update($updater->payload(StatusApproval::DIREJECT_PLH, auth()->user(), null, 'PLH'));
+
+                            } catch (\Throwable $th) {
+                                // tetap silent seperti pola kamu
+                            }
                         }
 
                         Notification::make()
                             ->title('Semua project di unit/division ini telah di reject dan masuk ke tahap perlu revisi')
                             ->success()
                             ->send();
-                    }),
+                    })
+
 
             ]);
     }

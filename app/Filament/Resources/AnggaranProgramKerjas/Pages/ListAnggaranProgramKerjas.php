@@ -10,10 +10,10 @@ class ListAnggaranProgramKerjas extends ListRecords
 {
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
-    protected function getHeaderActions(): array
-    {
-        return [
-            CreateAction::make()->label('Buat budget project'),
-        ];
-    }
+    // protected function getHeaderActions(): array
+    // {
+    //     return [
+    //         CreateAction::make()->label('Buat budget project'),
+    //     ];
+    // }
 }

@@ -14,8 +14,18 @@ class OrganizationsTable
     {
         return $table
             ->columns([
-                TextColumn::make('nama_organization')->label('Nama')
+                TextColumn::make('nama_organization')
+                    ->label('Nama')
                     ->searchable(),
+                TextColumn::make('nama_organization_full')
+                    ->label('Full name'),
+                TextColumn::make('anggaran_organization')
+                    ->label('Budget')
+                    ->money('IDR'),
+                TextColumn::make('jumlah_siswa'),
+                TextColumn::make('anggaran_per_siswa')
+                    ->label('Budget per siswa')
+                    ->money('IDR'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -33,9 +43,7 @@ class OrganizationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()->after(function () {
-                        
-                    }),
+                    DeleteBulkAction::make()->after(function () {}),
                 ]),
             ]);
     }

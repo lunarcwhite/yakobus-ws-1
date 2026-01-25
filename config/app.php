@@ -127,5 +127,6 @@ return [
     'ws4_client_id' => env('WS4_CLIENT_ID', ''),
     'ws4_client_secret' => env('WS4_CLIENT_SECRET', ''),
     'penjadwalanroute' => env('PENJADWALAN_ROUTE', 'https://penjadwalan-yakobus.theprime.id'),
+    'default_employee_password' => env('DEFAULT_EMPLOYEE_PASSWORD', '12345678'),
 
 ];
