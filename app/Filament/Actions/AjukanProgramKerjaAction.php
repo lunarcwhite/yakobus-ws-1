@@ -16,7 +16,7 @@ use Illuminate\Support\HtmlString;
 
 class AjukanProgramKerjaAction
 {
-    public static function make(): Action
+    public static function make($idProgram = null): Action
     {
         return Action::make('ajukanProgram')
             ->label('Ajukan Project')
@@ -24,9 +24,12 @@ class AjukanProgramKerjaAction
             ->color('info')
             ->requiresConfirmation()
             ->modalWidth('2xl')
+            // KUNCINYA: Paksa record menjadi ProgramKerja jika idProgram disediakan
+            ->record(fn() => $idProgram ? ProgramKerja::find($idProgram) : null)
             ->visible(
-                fn(ProgramKerja $record) =>
-                $record->id_organization == auth()->user()->id_organization &&
+                fn(?ProgramKerja $record) =>
+                $record &&
+                    $record->id_organization == auth()->user()->id_organization &&
                     in_array(
                         $record->status_approval,
                         StatusApproval::showForEditable()
@@ -43,13 +46,13 @@ class AjukanProgramKerjaAction
                     Hidden::make('has_conflict')->default($hasConflict),
                     TextEntry::make('nama_program_kerja')
                         ->label('Nama project')
-                        ->formatStateUsing(fn(ProgramKerja $record) => $record->nama_program_kerja),
+                        ->formatStateUsing(fn() => $record->nama_program_kerja),
                     TextEntry::make('anggaran_project')
-                        ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
+                        ->getStateUsing(fn() => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
                         ->label('Budget project')
                         ->money('IDR', locale: 'id')
                         ->default(0)
-                        ->belowContent(function ($record) {
+                        ->belowContent(function () use ($record) {
                             return AnggaranLinkHelper::make($record);
                         }),
                     TextEntry::make('conflict_alert')
@@ -67,7 +70,6 @@ class AjukanProgramKerjaAction
             ->action(function (ProgramKerja $record, array $data) {
                 $user = auth()->user();
 
-                // 1. Simpan catatan bentrok jika ada
                 if (!empty($data['has_conflict']) && !empty($data['catatan_bentrok'])) {
                     $record->catatanProgramKerja()->create([
                         'catatan' => $data['catatan_bentrok'],
@@ -75,7 +77,6 @@ class AjukanProgramKerjaAction
                     ]);
                 }
 
-                // 2. Update Status (Logika Terpusat)
                 app(ProgramKerjaStatusUpdater::class)->update(
                     record: $record,
                     toStatus: StatusApproval::DIAJUKAN,

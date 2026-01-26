@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Enums\StatusApproval;
 use App\Filament\Resources\FaseProgramKerjas\FaseProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
@@ -9,7 +10,6 @@ use App\Models\ApprovalProposal;
 use App\Models\CatatanProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
-use App\Models\StatusApproval;
 use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;

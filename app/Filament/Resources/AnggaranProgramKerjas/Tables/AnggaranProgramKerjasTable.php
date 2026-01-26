@@ -4,6 +4,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 
 use App\Enums\StatusApproval;
 use App\Filament\Components\StatusKepemilikanText;
+use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Utils\FormatAngkaJadiMataUang;
@@ -25,11 +26,21 @@ class AnggaranProgramKerjasTable
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja'), null)
             )
-            ->description(fn() =>
-            new HtmlString(FormatAngkaJadiMataUang::rupiahHtml(
-                amount: QueryUtils::getGrandTotal(),
-                label: $user->hasRole(['PLH', 'SUPER_ADMIN']) ? "Total Budget Seluruh Unit" : "Total Budget " . ($user->organization->nama_organization ?? 'Unit'),
-            ))) // Panggil utils
+            ->description(fn() => new HtmlString(
+                FormatAngkaJadiMataUang::rupiahHtml(
+                    amount: QueryUtils::getGrandTotal([
+                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                            ? null
+                            : $user->id_organization,
+                    ]),
+                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                        ? 'Total Budget Seluruh Unit'
+                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                )
+                    . "<div style='margin-top:6px;'>"
+                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . "</div>"
+            ))
             ->columns([
                 StatusKepemilikanText::textColumn($user),
                 TextColumn::make('nama_program_kerja')

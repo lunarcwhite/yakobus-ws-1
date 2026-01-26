@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Enums\StatusApproval;
 use App\Filament\Actions\AjukanProgramKerjaAction;
+use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\ProgramKerjaStatusUpdater;
@@ -23,6 +24,7 @@ class ViewProgramKerja extends ViewRecord
 
         return [
             AjukanProgramKerjaAction::make(),
+            ExecutiveDirectorNotesAction::make(),
             Action::make('approveProgramKU')
                 ->label('Approve Project')
                 ->color('info')

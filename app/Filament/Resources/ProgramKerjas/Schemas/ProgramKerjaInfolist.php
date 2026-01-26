@@ -34,6 +34,7 @@ class ProgramKerjaInfolist
                         'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
                     ])
                     ->collapsible()
+                    ->collapsed()
                     ->schema([
                         RepeatableEntry::make('catatanProgramKerja')
                             ->hiddenLabel()
@@ -324,9 +325,9 @@ class ProgramKerjaInfolist
     protected static function layoutWithRevision(string $title, string $revisionKey, array $schema): Group
     {
         return Group::make()->schema([
-            // 1. REVISION ALERT (Full Width, appearing above the section)
+            // 1. REVISION ALERT
             Section::make()
-                ->visible(fn($record) => self::hasRevision($record, $revisionKey))
+                ->visible(fn($record) => self::hasRevision($record, $revisionKey)) // Aktifkan kembali visibility
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
@@ -337,12 +338,12 @@ class ProgramKerjaInfolist
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/division head'))
+                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/Division Head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),
 
-                                // A "See History" Action button inside the alert
+                                // Perbaikan pada View History Action
                                 Action::make('viewHistory')
                                     ->label('Lihat riwayat perubahan ' . $title)
                                     ->icon('heroicon-m-clock')
@@ -350,22 +351,21 @@ class ProgramKerjaInfolist
                                     ->size('sm')
                                     ->modalSubmitAction(false)
                                     ->modalContent(function ($record) use ($revisionKey) {
-                                        $programKerja = $record->programKerja ?? ProgramKerja::find($record->id_program_kerja);
+                                        // Mengambil model ProgramKerja utama secara konsisten
 
-                                        // FILTER LOGS HERE
+                                        $programKerja = $record instanceof ProgramKerja
+                                            ? $record
+                                            : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
+
+                                        if (!$programKerja) return "Data tidak ditemukan.";
+
+                                        // Filter logs berdasarkan 'section' di activity log properties
                                         $activities = $programKerja->activities()
-                                            ->where('event', ['updated', 'deleted'])
+                                            ->whereIn('event', ['updated', 'deleted'])
                                             ->latest()
                                             ->get()
                                             ->filter(function ($activity) use ($revisionKey) {
-
-                                                // if ($revisionKey == 'Informasi program kerja' && $activity->subject_type == ProgramKerja::class) {
-                                                //     // Check if any of the changed keys belong to the main table
-                                                //     return true;
-                                                // }
-
-                                                // 2. Check the 'section' property we added in tapActivity
-
+                                                // Memastikan property section sesuai dengan revisionKey
                                                 return ($activity->properties['section'] ?? null) == $revisionKey;
                                             });
 
@@ -373,12 +373,11 @@ class ProgramKerjaInfolist
                                             'activities' => $activities,
                                         ]);
                                     }),
-
                             ]),
                         ]),
                 ]),
 
-            // 2. MAIN CONTENT SECTION (Full Width)
+            // 2. MAIN CONTENT SECTION
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)

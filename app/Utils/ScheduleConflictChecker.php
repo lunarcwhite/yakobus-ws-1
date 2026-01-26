@@ -147,8 +147,7 @@ class ScheduleConflictChecker
         return $results;
     }
 
-    // getFormattedHtmlResult() biarkan seperti punyamu sekarang (tidak perlu diubah)
-    public function getFormattedHtmlResult(): string
+    public function renderHtml(array $data): string
     {
         $data = $this->check();
         if (empty($data) || ($data['foundations']->isEmpty() && $data['programs']->isEmpty() && $data['holidays']->isEmpty())) {
@@ -194,5 +193,20 @@ class ScheduleConflictChecker
                                 ";
 
         return $final;
+    }
+
+    public function getFormattedHtmlResult(): string
+    {
+        $data = $this->check();
+
+        if (empty($data) || (
+            $data['foundations']->isEmpty()
+            && $data['programs']->isEmpty()
+            && $data['holidays']->isEmpty()
+        )) {
+            return '';
+        }
+
+        return $this->renderHtml($data);
     }
 }

@@ -20,7 +20,7 @@ class ExecutiveDirectorNotesAction
         return $action
             ->label('Catatan dari Executive Director')
             ->icon('heroicon-m-clipboard-document-list')
-            ->color('danger')
+            ->color('gray')
             ->visible(function (): bool {
                 $user = auth()->user();
                 if (!$user || !$user->id_organization) return false;

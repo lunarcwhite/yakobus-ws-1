@@ -226,13 +226,7 @@ class ProgramKerja extends Model
         ];
 
         if (array_key_exists('status_approval', $attributes)) {
-            $statusMap = [
-                0 => 'Pending',
-                1 => 'Approved',
-                2 => 'Perlu Revisi',
-                3 => 'Diajukan',
-                4 => 'Diajukan Ke Executive Director',
-            ];
+            $statusMap = StatusApproval::allStatus();
 
             // Swap New Value
             $attributes['Status Approval'] = $statusMap[$attributes['status_approval']] ?? '-';
@@ -415,57 +409,6 @@ class ProgramKerja extends Model
     public function daftarKebutuhan(): HasMany
     {
         return $this->hasMany(DaftarKebutuhan::class, 'id_program_kerja', 'id');
-    }
-
-    public function outputOutcome()
-    {
-        return $this->hasManyThrough(
-            OutputOutcome::class,
-            Outcome::class,
-            'id_program_kerja', // Foreign key di Outcome
-            'id_outcome', // Foreign key di OutputOutcome
-            'id', // Local key di ProgramKerja
-            'id', // Local key di Outcome
-        );
-    }
-
-    public function aktivitasKunci()
-    {
-        return $this->hasManyThrough(
-            AktivitasKunci::class,
-            FaseProgramKerja::class,
-            'id_program_kerja', // Foreign key di fase program kerja
-            'id_fase_program_kerja', // Foreign key di aktifitas kunci
-            'id', // Local key di ProgramKerja
-            'id', // Local key di fase program kerja
-        );
-    }
-
-    public function aktorPanitiaProgramKerja()
-    {
-        return $this->hasManyThrough(
-            AktorPanitiaProgramKerja::class,
-            PanitiaProgramKerja::class,
-            'id_program_kerja', // Foreign key di fase program kerja
-            'id_panitia_program_kerja', // Foreign key di aktifitas kunci
-            'id', // Local key di ProgramKerja
-            'id', // Local key di fase program kerja
-        );
-    }
-
-    public function linimasaProgramKerja()
-    {
-        return $this->hasManyThrough(
-            LinimasaProgramKerja::class,
-            AktivitasKunci::class,
-            // AktivitasKunci belongsTo FaseProgramKerja
-            'id_fase_program_kerja',
-            // Linimasa belongsTo AktivitasKunci
-            'id_aktivitas_kunci',
-            // ProgramKerja -> FaseProgramKerja
-            'id',
-            'id',
-        );
     }
 
     public function tujuanStrategis()

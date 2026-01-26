@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Enums\StatusApproval;
+use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
+use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -92,8 +94,9 @@ class ViewAnggaranProgramKerja extends ViewRecord
     protected function getHeaderActions(): array
     {
         $record = parent::getRecord();
-
+        $idProgramKerja = $record->id_program_kerja;
         return [
+            AjukanProgramKerjaAction::make($idProgramKerja),
             EditAction::make()
                 ->visible(function () use ($record) {
                     return $record->programKerja->id_organization == auth()->user()->id_organization && in_array(

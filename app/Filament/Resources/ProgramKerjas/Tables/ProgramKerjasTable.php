@@ -19,6 +19,7 @@ use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
 
 class ProgramKerjasTable
@@ -28,11 +29,21 @@ class ProgramKerjasTable
         $user = Auth::user();
 
         return $table
-            ->description(fn() =>
-            new HtmlString(FormatAngkaJadiMataUang::rupiahHtml(
-                amount: QueryUtils::getGrandTotalOwnerUnit(),
-                label: $user->hasRole(['PLH', 'SUPER_ADMIN']) ? "Total Budget Seluruh Unit" : "Total Budget " . ($user->organization->nama_organization ?? 'Unit'),
-            ))) // Panggil utils
+            ->description(fn() => new HtmlString(
+                FormatAngkaJadiMataUang::rupiahHtml(
+                    amount: QueryUtils::getGrandTotal([
+                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                            ? null
+                            : $user->id_organization,
+                    ]),
+                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                        ? 'Total Budget Seluruh Unit'
+                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                )
+                    . "<div style='margin-top:6px;'>"
+                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . "</div>"
+            ))
 
             ->modifyQueryUsing(function (Builder $query) {
                 $query->with(['sasaranPeserta.satuanPeserta', 'sasaranPeserta.jenjang', 'anggaranProgramKerja', 'organization']);
@@ -52,7 +63,9 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->searchable()->wrap(), // Wrap long names
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(), // Wrap long names
                 TextColumn::make('kriteria_sasaran_peserta')
                     ->label('Sasaran Peserta')
                     ->state(function ($record) {

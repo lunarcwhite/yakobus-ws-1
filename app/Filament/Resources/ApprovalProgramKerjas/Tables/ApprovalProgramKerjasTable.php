@@ -58,7 +58,7 @@ class ApprovalProgramKerjasTable
                         : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
                 )
                     . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user)?->toHtml() ?? '')
+                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
                     . "</div>"
             ))
             ->query($baseQuery)
