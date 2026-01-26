@@ -369,7 +369,7 @@
                                 <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                                 <td>{{ $programKerja->nama_program_kerja }}</td>
                                 @php
-                                    $formatBudget = 'Rp ' . number_format($programKerja->anggaran_project, 0, ',', '.');
+                                    $formatBudget = 'Rp ' . number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
                                 @endphp
                                 <td>{{ $formatBudget }}</td>
                                 <td class="text-center">

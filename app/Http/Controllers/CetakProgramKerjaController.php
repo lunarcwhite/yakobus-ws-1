@@ -8,6 +8,7 @@ use App\Models\ProgramKerja;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\TahunPelajaran;
 use App\Models\Organization;
+use App\Utils\QueryUtils;
 
 class CetakProgramKerjaController extends Controller
 {
@@ -32,6 +33,7 @@ class CetakProgramKerjaController extends Controller
             'sasaranPeserta.satuanPeserta',
             'aktor.employee',
             'aktor.darci',
+            'anggaranProgramKerja',
         ]);
 
         // Apply filter organization jika ada
@@ -93,7 +95,7 @@ class CetakProgramKerjaController extends Controller
             'filterOrganization' => $filterOrganization,
             // 'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
-            'statusApproval' => $statusApproval
+            'statusApproval' => $statusApproval,
         ]);
     }
 }
