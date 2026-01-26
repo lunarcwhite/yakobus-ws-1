@@ -23,7 +23,7 @@ class OrganizationResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
-    protected static ?string $pluralModelLabel = 'Organisasi';
+    protected static ?string $pluralModelLabel = 'Unit/division';
 
     protected static ?int $navigationSort = 1;
 
@@ -39,7 +39,7 @@ class OrganizationResource extends Resource
         return OrganizationsTable::configure($table);
     }
 
-    
+
 
     public static function getRelations(): array
     {

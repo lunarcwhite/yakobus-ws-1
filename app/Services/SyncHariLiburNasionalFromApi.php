@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Services;
 
 use App\Models\PenjadwalanHariLibur;
 use Illuminate\Support\Facades\Http;
@@ -11,7 +11,7 @@ use Exception;
 
 class SyncHariLiburNasionalFromApi
 {
-    public static function syncData(): array
+    public static function execute(): array
     {
         try {
             $apiUrl = config('services.endpoint_hari_libur_nasional');

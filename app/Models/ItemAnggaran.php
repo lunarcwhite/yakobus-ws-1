@@ -2,14 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\EditableItemAnggaran;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
-enum isEditable: int
-{
-    case No = 0;
-    case Yes = 1;
-}
 class ItemAnggaran extends Model
 {
     protected $table = 'item_anggaran';
@@ -30,7 +26,7 @@ class ItemAnggaran extends Model
     ];
 
     protected $casts = [
-        'isEditable' => isEditable::class,
+        'isEditable' => EditableItemAnggaran::class,
     ];
 
     protected function durasi(): Attribute

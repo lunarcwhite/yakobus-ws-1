@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use App\Filament\Components\StatusKepemilikanText;
+use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
-use App\Models\StatusApproval;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -22,8 +24,6 @@ class ProgramKerjaInfolist
     public static function configure(Schema $schema): Schema
     {
         $user = Auth::user();
-        $level = $user->level;
-
         return $schema
 
             ->schema([
@@ -34,6 +34,7 @@ class ProgramKerjaInfolist
                         'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
                     ])
                     ->collapsible()
+                    ->collapsed()
                     ->schema([
                         RepeatableEntry::make('catatanProgramKerja')
                             ->hiddenLabel()
@@ -79,105 +80,28 @@ class ProgramKerjaInfolist
                             ->label('Latar belakang kebutuhan / isu'),
                         TextEntry::make('latar_belakang_konteks')
                             ->label('Latar belakang konteks'),
-                        TextEntry::make('status_kepemilikan')
-                            ->label('Status kepemilikan project')
-                            ->hidden(function () use ($user) {
-                                if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                                    return true;
-                                }
-                            })
-                            ->badge()
-                            ->getStateUsing(function (ProgramKerja $record) use ($user) {
-                                // Safe check for PLH who might not have organization
-
-                                if (! $user->id_organization) {
-                                    return 'Connected';
-                                }
-
-                                return $record->id_organization == $user->id_organization
-                                    ? 'Project Internal'
-                                    : 'Project Undangan';
-                            })
-                            ->color(fn(string $state): string => match ($state) {
-                                'Project Internal' => 'success',
-                                'Project Undangan' => 'warning',
-                                default => 'gray',
-                            })
-                            ->icon(fn(string $state): string => match ($state) {
-                                'Project Internal' => 'heroicon-m-home',
-                                'Project Undangan' => 'heroicon-m-user-group',
-                                default => 'heroicon-m-eye',
-                            }),
+                        StatusKepemilikanText::textEntry($user),
                     ])->columns(3),
                     Group::make()->schema([
 
                         TextEntry::make('kelengkapan_data')
                             ->label('Status draft project')
                             ->badge()
-                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum lengkap')
-                            ->color(fn(string $state): string => $state === 'Lengkap' ? 'success' : 'warning')
-                            ->icon(fn(string $state): string => $state === 'Lengkap' ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                            ->tooltip(function ($record): ?string {
-                                $missing = $record->getIncompleteFields();
-
-                                if (empty($missing)) {
-                                    return '✓ Data sudah lengkap';
-                                }
-
-                                // Header dengan pembatas visual
-                                $header = '⚠ Data yang belum terisi (' . count($missing) . ' data)';
-                                $divider = str_repeat('─', 30); // Garis horizontal sederhana
-
-                                // Format setiap item dengan bullet point unicode
-                                $list = collect($missing)
-                                    ->map(fn($item) => '• ' . trim($item))
-                                    ->implode("\n");
-
-                                return "{$header}\n{$divider}\n{$list}";
-                            }),
+                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                            ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                            ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                            ->tooltip(fn($record) => $record->getIncompleteTooltip()),
 
                         TextEntry::make('status_approval')
-                            ->label('Status approval project')
-                            ->formatStateUsing(fn($state) => match ($state) {
-                                StatusApproval::PENDING => 'Pending',
-                                StatusApproval::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
-                                StatusApproval::DIREJECT_KEPALA_UNIT => 'Perlu revisi dari Kepala Unit',
-                                StatusApproval::DIAJUKAN => 'Diajukan',
-                                StatusApproval::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
-                                StatusApproval::DIREJECT_PLH => 'Ditolak oleh Executive Director',
-                                StatusApproval::DIAPPROVE_PLH => 'Approved oleh Executive Director',
-                                default => '-',
-                            }),
+                            ->badge()
+                            ->label('Status approval project'),
                         TextEntry::make('anggaran_project')
-                            ->label('Anggaran project')
+                            ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
+                            ->label('Budget project')
                             ->money('IDR', locale: 'id')
                             ->default(0)
-                            ->belowContent(function ($state, $record) {
-
-                                if ((int) $state === 0) {
-                                    return null;
-                                }
-
-                                $anggaran = AnggaranProgramKerja::where(
-                                    'id_program_kerja',
-                                    $record->id
-                                )->first();
-
-                                if (! $anggaran) {
-                                    return null;
-                                }
-
-                                return new HtmlString(
-                                    '<a href="' .
-                                        AnggaranProgramKerjaResource::getUrl('view', [
-                                            'record' => $anggaran->id,
-                                        ]) .
-                                        '" style="color:#d97706;font-weight:500;text-decoration:none"
-               onmouseover="this.style.textDecoration=\'underline\'"
-               onmouseout="this.style.textDecoration=\'none\'">
-                Lihat budget project
-             </a>'
-                                );
+                            ->belowContent(function ($record) {
+                                return AnggaranLinkHelper::make($record);
                             }),
 
                     ])->columns(3),
@@ -362,61 +286,6 @@ class ProgramKerjaInfolist
                         ->label('')
                         ->placeholder('Project ini tidak memiliki aktor (RACI)'),
                 ])->columnSpanFull(),
-                Section::make('Budget Project')
-                    ->icon('heroicon-m-banknotes')
-                    ->visible(fn($record) => $record->anggaranProgramKerja->isNotEmpty())
-                    ->collapsible()
-                    ->schema([
-                        RepeatableEntry::make('kategoriItemAnggaran')
-                            ->hiddenLabel()
-                            ->schema([
-                                TextEntry::make('nama_kategori')
-                                    ->label('Budget kategori')
-                                    ->weight('bold')
-                                    ->color('primary'),
-                                RepeatableEntry::make('items')
-                                    ->hiddenLabel()
-                                    ->table([
-                                        TableColumn::make('Budget item'),
-                                        TableColumn::make('Rate'),
-                                        TableColumn::make('Keterangan'),
-                                        TableColumn::make('Qty'),
-                                        TableColumn::make('Freq'),
-                                        TableColumn::make('Vol'),
-                                        TableColumn::make('Total'),
-                                    ])
-                                    ->schema([
-                                        TextEntry::make('nama_item_anggaran')
-                                            ->label('Item Anggaran')
-                                            ->placeholder('-'),
-                                        TextEntry::make('harga_satuan')
-                                            ->label('Rate')
-                                            // ->money('IDR', locale: 'id')
-                                            ->placeholder('-'),
-                                        TextEntry::make('keterangan')
-                                            ->label('Keterangan')
-                                            ->placeholder('-'),
-
-                                        TextEntry::make('qty')->label('Q1')
-                                            ->numeric()
-                                            ->placeholder('-'),
-
-                                        TextEntry::make('freq')->label('Q2')
-                                            ->numeric()
-                                            ->placeholder('-'),
-
-                                        TextEntry::make('vol')->label('Q3')
-                                            ->numeric()
-                                            ->placeholder('-'),
-
-                                        TextEntry::make('total_budget_line')
-                                            ->label('Total')
-                                            ->money('IDR', locale: 'id')
-                                            ->placeholder('-')
-                                    ]),
-                            ])
-                            ->columnSpanFull()
-                    ])->columnSpanFull(),
                 // Section::make('Aktor')
                 //     ->collapsible()
                 //     ->schema([
@@ -456,9 +325,9 @@ class ProgramKerjaInfolist
     protected static function layoutWithRevision(string $title, string $revisionKey, array $schema): Group
     {
         return Group::make()->schema([
-            // 1. REVISION ALERT (Full Width, appearing above the section)
+            // 1. REVISION ALERT
             Section::make()
-                ->visible(fn($record) => self::hasRevision($record, $revisionKey))
+                ->visible(fn($record) => self::hasRevision($record, $revisionKey)) // Aktifkan kembali visibility
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
@@ -469,12 +338,12 @@ class ProgramKerjaInfolist
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/division head'))
+                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/Division Head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),
 
-                                // A "See History" Action button inside the alert
+                                // Perbaikan pada View History Action
                                 Action::make('viewHistory')
                                     ->label('Lihat riwayat perubahan ' . $title)
                                     ->icon('heroicon-m-clock')
@@ -482,22 +351,21 @@ class ProgramKerjaInfolist
                                     ->size('sm')
                                     ->modalSubmitAction(false)
                                     ->modalContent(function ($record) use ($revisionKey) {
-                                        $programKerja = $record->programKerja ?? ProgramKerja::find($record->id_program_kerja);
+                                        // Mengambil model ProgramKerja utama secara konsisten
 
-                                        // FILTER LOGS HERE
+                                        $programKerja = $record instanceof ProgramKerja
+                                            ? $record
+                                            : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
+
+                                        if (!$programKerja) return "Data tidak ditemukan.";
+
+                                        // Filter logs berdasarkan 'section' di activity log properties
                                         $activities = $programKerja->activities()
-                                            ->where('event', ['updated', 'deleted'])
+                                            ->whereIn('event', ['updated', 'deleted'])
                                             ->latest()
                                             ->get()
                                             ->filter(function ($activity) use ($revisionKey) {
-
-                                                // if ($revisionKey == 'Informasi program kerja' && $activity->subject_type == ProgramKerja::class) {
-                                                //     // Check if any of the changed keys belong to the main table
-                                                //     return true;
-                                                // }
-
-                                                // 2. Check the 'section' property we added in tapActivity
-
+                                                // Memastikan property section sesuai dengan revisionKey
                                                 return ($activity->properties['section'] ?? null) == $revisionKey;
                                             });
 
@@ -505,12 +373,11 @@ class ProgramKerjaInfolist
                                             'activities' => $activities,
                                         ]);
                                     }),
-
                             ]),
                         ]),
                 ]),
 
-            // 2. MAIN CONTENT SECTION (Full Width)
+            // 2. MAIN CONTENT SECTION
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)

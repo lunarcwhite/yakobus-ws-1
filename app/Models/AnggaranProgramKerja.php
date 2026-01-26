@@ -19,6 +19,7 @@ class AnggaranProgramKerja extends Model
         'q3_volume',
         'id_satuan_volume',
         'harga_satuan',
+        'id_tanggal_pelaksanaan_kegiatan'
         // 'jenis_pembayaran', deleted
         // 'status_anggaran', deleted
     ];
@@ -65,5 +66,15 @@ class AnggaranProgramKerja extends Model
     public function daftarKebutuhan()
     {
         return $this->hasMany(DaftarKebutuhan::class, 'id_anggaran_program_kerja', 'id');
+    }
+
+    /**
+     * Get the user that owns the AnggaranProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

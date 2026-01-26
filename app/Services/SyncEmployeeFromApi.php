@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Utils;
+namespace App\Services;
 
 use App\Models\Employee;
+use App\Utils\Ws4Client;
 use Illuminate\Support\Facades\Log;
 
 class SyncEmployeeFromApi
 {
-    public static function syncData()
+    public static function execute()
     {
 
         try {
@@ -53,10 +54,9 @@ class SyncEmployeeFromApi
                             ]
                         );
                         $syncedCount++;
-
                     } catch (\Exception $e) {
                         $errorCount++;
-                        Log::error('Failed to sync employee: '.($employeeData['employee_code'] ?? 'unknown'), [
+                        Log::error('Failed to sync employee: ' . ($employeeData['employee_code'] ?? 'unknown'), [
                             'error' => $e->getMessage(),
                             'data' => $employeeData,
                         ]);
@@ -71,7 +71,6 @@ class SyncEmployeeFromApi
                     'errors' => $errorCount,
                     'total_in_api' => count($employees),
                 ];
-
             } else {
                 Log::error('Failed to fetch employees from API', [
                     'status' => $response->status(),
@@ -80,12 +79,11 @@ class SyncEmployeeFromApi
 
                 return [
                     'success' => false,
-                    'error' => 'API request failed with status: '.$response->status(),
+                    'error' => 'API request failed with status: ' . $response->status(),
                 ];
             }
-
         } catch (\Exception $e) {
-            Log::error('Employee sync failed: '.$e->getMessage());
+            Log::error('Employee sync failed: ' . $e->getMessage());
 
             return [
                 'success' => false,

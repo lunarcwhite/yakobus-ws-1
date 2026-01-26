@@ -16,7 +16,6 @@ class AnggaranProgramKerjaInfolist
             ->components([
                 Section::make('Project')
                     ->schema([
-
                         TextEntry::make('nama_project')
                             ->label('Nama project')
                             ->placeholder('-'),
@@ -24,23 +23,23 @@ class AnggaranProgramKerjaInfolist
                             ->money('IDR')
                             ->label('Total budget project')
                             ->default(0),
-
                     ])
                     ->columns(2)
                     ->columnSpanFull()
                     ->collapsible(),
                 Section::make('Rincian budget project')
                     ->schema([
-                        RepeatableEntry::make('kategoriItemAnggaran')
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
+                            ->contained(false)
                             ->schema([
-                                TextEntry::make('nama_kategori')
-                                    ->label('Budget kategori')
+                                TextEntry::make('nama_kegiatan')
+                                    ->hiddenLabel()
                                     ->weight('bold')
-                                    ->color('primary')
-                                    ->money('IDR'),
+                                    ->color('primary'),
                                 RepeatableEntry::make('items')
                                     ->hiddenLabel()
+                                    ->contained(false)
                                     ->table([
                                         TableColumn::make('Budget item'),
                                         TableColumn::make('Rate'),

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Filament\Widgets;
 
 // use App\Filament\Resources\LinimasaProgramKerjas\Pages\ViewLinimasaProgramKerja;
 use Carbon\Carbon;
@@ -30,75 +30,6 @@ class FaseProgramKerjaGantt extends ApexChartWidget
      * https://apexcharts.com/docs/options
      */
     protected int|string|array $columnSpan = 'full';
-
-    // protected static ?int $contentHeight = 400; // Set height in pixels
-
-    // protected function getTablePage(): string
-    // {
-    //     return ViewLinimasaProgramKerja::class;
-    // }
-
-    // protected function getOptions(): array
-    // {
-    //     // Fetch data
-    //     $data = $this->getPageTableQuery()
-    //         ->with(['programKerja', 'aktifitasKunci']) // Re-add eager loading just in case
-    //         ->whereNotNull('rencana_mulai')
-    //         ->whereNotNull('rencana_selesai')
-    //         ->get() // Execute the query
-    //         ->map(function ($item) {
-    //             $activityList = $item->aktifitasKunci->pluck('aktivitas_kunci')->join(', ');
-    //             $programName = '';
-
-    //             return [
-    //                 'x' => $programName . '^' . $item->id,
-    //                 'y' => [
-    //                     Carbon::parse($item->rencana_mulai)->startOfDay()->timestamp * 1000,
-    //                     Carbon::parse($item->rencana_selesai)->endOfDay()->timestamp * 1000,
-    //                 ],
-    //                 'fillColor' => $item->status ? '#10B981' : '#3B82F6',
-    //                 'customLabel' => $activityList ?: 'Tidak ada kegiatan',
-    //             ];
-    //         });
-
-    //     return [
-    //         'chart' => [
-    //             'type' => 'rangeBar',
-    //             'height' => 400,
-    //         ],
-    //         'plotOptions' => [
-    //             'bar' => [
-    //                 'horizontal' => true,
-    //                 'barHeight' => '60%', // Adjusted for better spacing
-    //                 'borderRadius' => 4,
-    //             ],
-    //         ],
-    //         'series' => [
-    //             [
-    //                 'name' => 'Program',
-    //                 'data' => $data->toArray(),
-    //             ],
-    //         ],
-    //         'xaxis' => [
-    //             'type' => 'datetime',
-    //         ],
-    //         'yaxis' => [
-    //             'show' => true,
-    //             'labels' => [
-    //                 'style' => [
-    //                     'maxWidth' => 200,
-    //                     'fontSize' => '12px',
-    //                 ],
-    //                 // NOTE: We moved the formatter to extraJsOptions to handle the string splitting
-    //             ],
-    //         ],
-    //         'grid' => [
-    //             'xaxis' => ['lines' => ['show' => true]],
-    //         ],
-    //         'legend' => ['show' => false],
-    //     ];
-    // }
-
 
     protected function getOptions(): array
     {

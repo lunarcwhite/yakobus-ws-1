@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Filament\Actions;
+
+use App\Models\RevisiProgramKerja;
+use Filament\Actions\Action;
+use Filament\Actions\Action as HeaderAction;
+
+class ExecutiveDirectorNotesAction
+{
+    /**
+     * Karena Action ini bisa dipanggil di Header (Halaman List/View) 
+     * atau di Baris Tabel, kita buat logic-nya fleksibel.
+     */
+    public static function make(string $type = 'table'): mixed
+    {
+        // Mendukung dua tipe action Filament
+        $action = $type === 'header' ? HeaderAction::make('executive_director_notes') : Action::make('executive_director_notes');
+
+        return $action
+            ->label('Catatan dari Executive Director')
+            ->icon('heroicon-m-clipboard-document-list')
+            ->color('gray')
+            ->visible(function (): bool {
+                $user = auth()->user();
+                if (!$user || !$user->id_organization) return false;
+
+                return RevisiProgramKerja::query()
+                    ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
+                    ->whereHas('programKerja', function ($q) use ($user) {
+                        $q->where('id_organization', $user->id_organization);
+                    })
+                    ->exists();
+            })
+            ->modalHeading('Catatan dari Executive Director')
+            ->modalSubmitAction(false)
+            ->modalCancelAction(fn($action) => $action->label('Tutup'))
+            ->modalContent(function () {
+                $organizationId = auth()->user()->id_organization;
+
+                $revisions = RevisiProgramKerja::query()
+                    ->with('user')
+                    ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
+                    ->whereHas('programKerja', function ($q) use ($organizationId) {
+                        $q->where('id_organization', $organizationId);
+                    })
+                    ->latest()
+                    ->get()
+                    ->unique('keterangan_revisi');
+
+                return view('filament.components.project-executive-notes', [
+                    'revisions' => $revisions,
+                ]);
+            });
+    }
+}

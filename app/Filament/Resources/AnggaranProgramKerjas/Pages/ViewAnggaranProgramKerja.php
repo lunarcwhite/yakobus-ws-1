@@ -2,8 +2,12 @@
 
 namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
+use App\Enums\StatusApproval;
+use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
+use App\Models\ProgramKerja;
+use App\Utils\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +25,9 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
         $allAnggaran = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
             ->with([
-                'itemAnggaran.kategoriItemAnggaran',
+                'itemAnggaran',
+                'tanggalPelaksanaanKegiatan',
+                'programKerja',
                 'satuanKuantitas',
                 'satuanFrekuensi',
                 'satuanVolume',
@@ -29,14 +35,14 @@ class ViewAnggaranProgramKerja extends ViewRecord
             ->get();
 
         $record->nama_project = $allAnggaran->first()->programKerja->nama_program_kerja;
-        $record->anggaran_project = $allAnggaran->first()->programKerja->anggaran_project;
+        $record->anggaran_project = QueryUtils::getGrandTotal(['id_program_kerja' => $idProgram]);
 
-        $record->kategoriItemAnggaran = $allAnggaran
-            ->groupBy(fn($item) => $item->itemAnggaran?->kategoriItemAnggaran?->id)
+        $record->tanggalPelaksanaanKegiatan = $allAnggaran
+            ->groupBy(fn($item) => $item->tanggalPelaksanaanKegiatan?->id)
             ->map(function ($itemsInGroup) {
 
                 $firstItem = $itemsInGroup->first();
-                $kategori = $firstItem->itemAnggaran?->kategoriItemAnggaran;
+                $event = $firstItem?->tanggalPelaksanaanKegiatan;
                 $formatQty = fn($value, $unit) =>
                 $value !== null
                     ? trim($value . ' ' . ($unit ?? ''))
@@ -44,22 +50,17 @@ class ViewAnggaranProgramKerja extends ViewRecord
                 $formatRupiah = fn($value) =>
                 'Rp ' . number_format($value ?? 0, 0, ',', '.');
 
-
                 return [
-                    'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-')
-                        . ' (' . $formatRupiah(
+                    'nama_kegiatan' => 'Total budget dari ' . ($event?->nama_event_dengan_tanggal ?? '-')
+                        . ' : ' . $formatRupiah(
                             $itemsInGroup->sum('total_budget_line')
-                        ) . ')',
-
-
-
+                        ),
                     'items' => $itemsInGroup->map(function ($item) use ($formatQty) {
                         $satuanItem = $item->itemAnggaran?->satuan_item_anggaran ?? '';
                         $formatRate = 'Rp ' . number_format($item->harga_satuan, 0, ',', '.') . ($satuanItem ? ' / ' . $satuanItem : '');
                         return [
 
                             'nama_item_anggaran' => $item->itemAnggaran?->nama_item_anggaran ?? '-',
-
                             'harga_satuan' => $formatRate,
                             'keterangan' => $item->keterangan,
 
@@ -93,11 +94,16 @@ class ViewAnggaranProgramKerja extends ViewRecord
     protected function getHeaderActions(): array
     {
         $record = parent::getRecord();
-
+        $idProgramKerja = $record->id_program_kerja;
         return [
-            EditAction::make()->visible(function () use ($record) {
-                return $record->programKerja->id_organization == auth()->user()->id_organization;
-            }),
+            AjukanProgramKerjaAction::make($idProgramKerja),
+            EditAction::make()
+                ->visible(function () use ($record) {
+                    return $record->programKerja->id_organization == auth()->user()->id_organization && in_array(
+                        $record->status_approval,
+                        StatusApproval::showForEditable()
+                    );
+                })
         ];
     }
 }

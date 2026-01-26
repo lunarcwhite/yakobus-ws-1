@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Filament\Widgets;
 
 use App\Models\Organization;
+use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
@@ -25,12 +26,10 @@ class ProkerPerUnitChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->withCount('programKerja')
-            ->orderByDesc('program_kerja_count')
-            ->get();
+        $data = QueryUtils::getProkerPerUnit();
 
-        $labels = $organizations->pluck('nama_organization')->toArray();
-        $counts = $organizations->pluck('program_kerja_count')->map(fn($v) => (int) $v)->toArray();
+        $labels = $data->pluck('name')->toArray();
+        $counts = $data->pluck('count')->toArray();
 
         // Aesthetic Color Palette (Matches Filament Default Primary)
         $primaryColor = '#F59E0B'; // Amber (or change to '#3b82f6' for Blue)
@@ -51,7 +50,7 @@ class ProkerPerUnitChart extends ApexChartWidget
 
             'series' => [
                 [
-                    'name' => 'Program Kerja',
+                    'name' => 'Total project',
                     'data' => $counts,
                 ],
             ],

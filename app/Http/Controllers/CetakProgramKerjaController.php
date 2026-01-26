@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusApproval;
 use Illuminate\Http\Request;
 use App\Models\ProgramKerja;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -18,7 +19,7 @@ class CetakProgramKerjaController extends Controller
     {
         $tahunAjarans = TahunPelajaran::all();
         $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
-        $statusApproval = ProgramKerja::getStatusOptions();
+        $statusApproval = StatusApproval::getOptions();
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');

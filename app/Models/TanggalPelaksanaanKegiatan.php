@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
@@ -69,8 +70,25 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected $fillable = ['id_program_kerja', 'nama_kegiatan', 'tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
 
+    protected $appends = ['nama_event_dengan_tanggal'];
+
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+    }
+
+    /**
+     * Get all of the comments for the TanggalPelaksanaanKegiatan
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     */
+    public function anggaranProgramKerja()
+    {
+        return $this->hasMany(AnggaranProgramKerja::class, foreignKey: 'id_tanggal_pelaksanaan_kegiatan',);
+    }
+
+    protected function namaEventDenganTanggal(): Attribute
+    {
+        return Attribute::get(fn() => "{$this->nama_kegiatan} ({$this->tanggal_mulai_kegiatan} sampai {$this->tanggal_selesai_kegiatan})");
     }
 }

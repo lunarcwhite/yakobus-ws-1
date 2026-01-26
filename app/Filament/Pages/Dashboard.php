@@ -2,13 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\AnggaranPerBulanChart;
 use App\Filament\Widgets\ProgramKerjaStatsOverview;
 use App\Filament\Widgets\TujuanStrategisOverviewWidget;
 use App\Filament\Widgets\TujuanStrategisDetailWidget;
 use App\Imports\DatabaseImport;
-use App\Livewire\AnggaranPerUnitChart;
-use App\Livewire\ProkerPerUnitChart;
-use App\Livewire\AnggaranPerKategoriChart;
+use App\Filament\Widgets\AnggaranPerUnitChart;
+use App\Filament\Widgets\ProkerPerUnitChart;
+use App\Filament\Widgets\AnggaranPerKategoriChart;
 use EightyNine\ExcelImport\ExcelImportAction;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -38,6 +39,7 @@ class Dashboard extends BaseDashboard
             ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,
             AnggaranPerUnitChart::class,
+            AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
         ];
     }
