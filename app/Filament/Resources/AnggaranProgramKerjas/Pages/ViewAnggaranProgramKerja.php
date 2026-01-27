@@ -31,6 +31,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
                 'satuanKuantitas',
                 'satuanFrekuensi',
                 'satuanVolume',
+                'itemAnggaran.kategoriItemAnggaran',
             ])
             ->get();
 
@@ -39,51 +40,74 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
         $record->tanggalPelaksanaanKegiatan = $allAnggaran
             ->groupBy(fn($item) => $item->tanggalPelaksanaanKegiatan?->id)
-            ->map(function ($itemsInGroup) {
+            ->map(function ($itemsInEvent) {
 
-                $firstItem = $itemsInGroup->first();
+                $firstItem = $itemsInEvent->first();
                 $event = $firstItem?->tanggalPelaksanaanKegiatan;
+
                 $formatQty = fn($value, $unit) =>
                 $value !== null
                     ? trim($value . ' ' . ($unit ?? ''))
                     : '-';
+
                 $formatRupiah = fn($value) =>
                 'Rp ' . number_format($value ?? 0, 0, ',', '.');
 
                 return [
-                    'nama_kegiatan' => 'Total budget dari ' . ($event?->nama_event_dengan_tanggal ?? '-')
-                        . ' : ' . $formatRupiah(
-                            $itemsInGroup->sum('total_budget_line')
-                        ),
-                    'items' => $itemsInGroup->map(function ($item) use ($formatQty) {
-                        $satuanItem = $item->itemAnggaran?->satuan_item_anggaran ?? '';
-                        $formatRate = 'Rp ' . number_format($item->harga_satuan, 0, ',', '.') . ($satuanItem ? ' / ' . $satuanItem : '');
-                        return [
+                    'nama_kegiatan' =>
+                    'Total budget dari ' .
+                        ($event?->nama_event_dengan_tanggal ?? '-') .
+                        ' : ' .
+                        $formatRupiah($itemsInEvent->sum('total_budget_line')),
 
-                            'nama_item_anggaran' => $item->itemAnggaran?->nama_item_anggaran ?? '-',
-                            'harga_satuan' => $formatRate,
-                            'keterangan' => $item->keterangan,
+                    // ✔ Sesuaikan dengan Infolist: event → budgetCategories
+                    'budgetCategories' => $itemsInEvent
+                        ->groupBy(fn($item) => $item->itemAnggaran?->kategoriItemAnggaran?->id)
+                        ->map(function ($itemsInCategory) use ($formatQty) {
 
-                            'qty' => $formatQty(
-                                $item->q1_kuantitas,
-                                $item->satuanKuantitas?->satuan_kuantitas
-                            ),
+                            $first = $itemsInCategory->first();
+                            $kategori = $first?->itemAnggaran?->kategoriItemAnggaran;
 
-                            'freq' => $formatQty(
-                                $item->q2_frekuensi,
-                                $item->satuanFrekuensi?->satuan_frekuensi
-                            ),
+                            return [
+                                // ✔ sesuai Infolist
+                                'nama_kategori' => $kategori?->nama_kategori_item_anggaran ?? '-',
 
-                            'vol' => $formatQty(
-                                $item->q3_volume,
-                                $item->satuanVolume?->satuan_volume
-                            ),
+                                // ✔ Items (list of budget lines)
+                                'items' => $itemsInCategory->map(function ($item) use ($formatQty) {
 
-                            'total_budget_line' => $item->total_budget_line,
-                        ];
-                    })
+                                    $satuanItem = $item->itemAnggaran?->satuan_item_anggaran ?? '';
+                                    $rateFormatted =
+                                        'Rp ' .
+                                        number_format($item->harga_satuan, 0, ',', '.') .
+                                        ($satuanItem ? ' / ' . $satuanItem : '');
 
-                        ->values()->toArray(),
+                                    return [
+                                        'nama_item_anggaran' => $item->itemAnggaran?->nama_item_anggaran ?? '-',
+                                        'harga_satuan' => $rateFormatted,
+                                        'keterangan' => $item->keterangan,
+
+                                        'qty' => $formatQty(
+                                            $item->q1_kuantitas,
+                                            $item->satuanKuantitas?->satuan_kuantitas
+                                        ),
+
+                                        'freq' => $formatQty(
+                                            $item->q2_frekuensi,
+                                            $item->satuanFrekuensi?->satuan_frekuensi
+                                        ),
+
+                                        'vol' => $formatQty(
+                                            $item->q3_volume,
+                                            $item->satuanVolume?->satuan_volume
+                                        ),
+
+                                        'total_budget_line' => $item->total_budget_line,
+                                    ];
+                                })->values()->toArray(),
+                            ];
+                        })
+                        ->values()
+                        ->toArray(),
                 ];
             })
             ->values()
@@ -91,6 +115,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
         return $record;
     }
+
     protected function getHeaderActions(): array
     {
         $record = parent::getRecord();
@@ -98,9 +123,9 @@ class ViewAnggaranProgramKerja extends ViewRecord
         return [
             AjukanProgramKerjaAction::make($idProgramKerja),
             EditAction::make()
-                ->visible(function () use ($record) {
-                    return $record->programKerja->id_organization == auth()->user()->id_organization && in_array(
-                        $record->status_approval,
+                ->visible(function () use ($idProgramKerja, $record) {
+                    return $idProgramKerja == auth()->user()->id_organization || in_array(
+                        $record->programKerja->status_approval,
                         StatusApproval::showForEditable()
                     );
                 })

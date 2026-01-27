@@ -37,46 +37,54 @@ class AnggaranProgramKerjaInfolist
                                     ->hiddenLabel()
                                     ->weight('bold')
                                     ->color('primary'),
-                                RepeatableEntry::make('items')
+                                RepeatableEntry::make('budgetCategories')
                                     ->hiddenLabel()
-                                    ->contained(false)
-                                    ->table([
-                                        TableColumn::make('Budget item'),
-                                        TableColumn::make('Rate'),
-                                        TableColumn::make('Keterangan'),
-                                        TableColumn::make('Qty'),
-                                        TableColumn::make('Freq'),
-                                        TableColumn::make('Vol'),
-                                        TableColumn::make('Total'),
-                                    ])
                                     ->schema([
-                                        TextEntry::make('nama_item_anggaran')
-                                            ->label('Item Anggaran')
-                                            ->placeholder('-'),
-                                        TextEntry::make('harga_satuan')
-                                            ->label('Rate')
-                                            ->money('IDR', locale: 'id')
-                                            ->placeholder('-'),
-                                        TextEntry::make('keterangan')
-                                            ->label('Keterangan')
-                                            ->placeholder('-'),
+                                        TextEntry::make(name: 'nama_kategori')
+                                            ->hiddenLabel()
+                                            ->weight('bold')
+                                            ->color('info'),
+                                        RepeatableEntry::make('items')
+                                            ->hiddenLabel()
+                                            ->contained(false)
+                                            ->table([
+                                                TableColumn::make('Budget item'),
+                                                TableColumn::make('Rate'),
+                                                TableColumn::make('Keterangan'),
+                                                TableColumn::make('Qty'),
+                                                TableColumn::make('Freq'),
+                                                TableColumn::make('Vol'),
+                                                TableColumn::make('Total'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('nama_item_anggaran')
+                                                    ->label('Item Anggaran')
+                                                    ->placeholder('-'),
+                                                TextEntry::make('harga_satuan')
+                                                    ->label('Rate')
+                                                    ->money('IDR', locale: 'id')
+                                                    ->placeholder('-'),
+                                                TextEntry::make('keterangan')
+                                                    ->label('Keterangan')
+                                                    ->placeholder('-'),
 
-                                        TextEntry::make('qty')->label('Q1')
-                                            ->numeric()
-                                            ->placeholder('-'),
+                                                TextEntry::make('qty')->label('Q1')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
 
-                                        TextEntry::make('freq')->label('Q2')
-                                            ->numeric()
-                                            ->placeholder('-'),
+                                                TextEntry::make('freq')->label('Q2')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
 
-                                        TextEntry::make('vol')->label('Q3')
-                                            ->numeric()
-                                            ->placeholder('-'),
+                                                TextEntry::make('vol')->label('Q3')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
 
-                                        TextEntry::make('total_budget_line')
-                                            ->label('Total')
-                                            ->money('IDR', locale: 'id')
-                                            ->placeholder('-')
+                                                TextEntry::make('total_budget_line')
+                                                    ->label('Total')
+                                                    ->money('IDR', locale: 'id')
+                                                    ->placeholder('-')
+                                            ]),
                                     ]),
                             ])
                             ->columnSpanFull()

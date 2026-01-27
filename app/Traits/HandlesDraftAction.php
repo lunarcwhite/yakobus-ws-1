@@ -45,7 +45,8 @@ trait HandlesDraftAction
             ->action(function () {
                 $this->clearDraftScript();
                 Notification::make()->success()->title('Draft Berhasil Dihapus')->send();
-                return redirect()->to($this->getResource()::getUrl('create'));
+                return redirect()->to(url()->previous());
+                // return redirect()->to($this->getResource()::getUrl('create'));
             })
             ->extraAttributes([
                 'x-data' => '{ hasDraft: false }',
@@ -55,5 +56,37 @@ trait HandlesDraftAction
                 'x-on:draft-cleared.window' => "hasDraft = false",
                 'x-on:clear-draft.window' => "hasDraft = false",
             ]);
+    }
+
+    /** ----------------------------------------------
+     *  AUTO-INJECT HEADER ACTION
+     * ---------------------------------------------- */
+    public function getHeaderActions(): array
+    {
+        $actions = [];
+
+        // Jika class utama punya method getHeaderActions() → gabungkan
+        if (method_exists(get_parent_class($this), 'getHeaderActions')) {
+            $actions = parent::getHeaderActions();
+        }
+
+        // Tambahkan action clear draft
+        $actions[] = $this->getClearDraftAction();
+
+        return $actions;
+    }
+
+    /** ----------------------------------------------
+     *  AUTO-RUN afterCreate()
+     * ---------------------------------------------- */
+    protected function afterCreate(): void
+    {
+        // Jalankan original afterCreate() jika ada
+        if (method_exists(get_parent_class($this), 'afterCreate')) {
+            parent::afterCreate();
+        }
+
+        // Tambahkan behavior trait
+        $this->clearDraftScript();
     }
 }

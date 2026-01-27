@@ -6,13 +6,16 @@ use App\Models\ItemAnggaran;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\BudgetCalculation;
 use App\Utils\QueryUtils;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -28,6 +31,11 @@ class AnggaranProgramKerjaForm
 
         return $schema
             ->components([
+                Placeholder::make('draft_manager')
+                    ->view('filament.components.draft-manager')
+                    ->columnSpanFull()
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                    ->hiddenLabel(),
                 Section::make()->schema([
 
                     Select::make('id_program_kerja')
@@ -37,13 +45,11 @@ class AnggaranProgramKerjaForm
                             return QueryUtils::applyAccessControl(ProgramKerja::query())->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                         })
                         ->preload()
+                        ->live(true)
                         ->default(function () use ($recordId) {
-                            if ($recordId && ProgramKerja::where('id', $recordId)->exists()) {
-                                return $recordId;
-                            }
-                            return null;
+                            return $recordId ?? null;
                         })
-                        ->disabled(fn() => filled($recordId))
+                        ->disabled(fn(Get $get) => $get('id_program_kerja') !== null)
                         ->dehydrated(true)
                         ->required()
                 ])->columnSpanFull(),
@@ -54,256 +60,262 @@ class AnggaranProgramKerjaForm
                             ->reorderable(false)
                             ->collapsible()
                             ->addActionLabel('Buat budget untuk event project yang lain')
-                            ->live()
-                            ->itemLabel(function (array $state): ?string {
-                                // 1. Ambil Nama Event
-                                $namaEvent = null;
+                            ->itemLabel(function (array $state): string {
+                                $namaEvent = '';
                                 if (!empty($state['id_tanggal_pelaksanaan_kegiatan'])) {
                                     $event = TanggalPelaksanaanKegiatan::find($state['id_tanggal_pelaksanaan_kegiatan']);
-                                    $namaEvent = $event?->nama_kegiatan;
+                                    $namaEvent = $event?->nama_event_dengan_tanggal ?? '';
                                 }
 
-                                // 2. Kalkulasi Total Budget (Iterasi tingkat 1: items, tingkat 2: budgetLine)
-                                $totalKeseluruhan = 0;
+                                // Perbaikan Logika Kalkulasi: Harus lewat budgetCategory
+                                $total = BudgetCalculation::calculateEvent($state);
 
-                                if (!empty($state['items'])) {
-                                    foreach ($state['items'] as $item) {
-                                        if (!empty($item['budgetLine'])) {
-                                            foreach ($item['budgetLine'] as $line) {
-                                                $harga = (float)($line['harga_satuan'] ?? 0);
-                                                $q1 = (float)($line['q1_kuantitas'] ?? 0);
-                                                $q2 = (float)($line['q2_frekuensi'] ?? 1);
-                                                $q3 = (float)($line['q3_volume'] ?? 1);
 
-                                                $totalKeseluruhan += ($harga * $q1 * $q2 * $q3);
-                                            }
-                                        }
-                                    }
-                                }
-
-                                $labelName = $namaEvent ?? 'Nama event';
-                                $formattedTotal = 'Rp ' . number_format($totalKeseluruhan, 0, ',', '.');
-
-                                return "Total budget dari event project {$labelName} : {$formattedTotal}";
+                                return "Total budget event {$namaEvent} : Rp " . number_format($total, 0, ',', '.');
                             })
                             ->schema([
-                                Group::make()->schema([
-                                    Select::make('id_tanggal_pelaksanaan_kegiatan')
-                                        ->label('Nama event project')
-                                        ->options(function (Get $get) {
-                                            $idProgram = $get('../../id_program_kerja');
+                                Select::make('id_tanggal_pelaksanaan_kegiatan')
+                                    ->label('Nama event project')
+                                    ->options(function (Get $get) {
+                                        $idProgram = $get('../../id_program_kerja');
 
-                                            if (!$idProgram) return [];
+                                        if (!$idProgram) return [];
 
-                                            return TanggalPelaksanaanKegiatan::where('id_program_kerja', $idProgram)
-                                                ->get()
-                                                ->pluck('nama_event_dengan_tanggal', 'id')
-                                                ->toArray();
-                                        })
-                                        ->required()
-                                        ->live()
-                                ]),
-                                Repeater::make('items')
-                                    ->hiddenLabel()
-                                    ->reorderable(false)
-                                    ->collapsed(true)
-                                    ->collapsible(true)
-                                    ->defaultItems(0)
-                                    ->itemLabel(function (array $state): ?string {
-                                        // Ambil nama item dari model berdasarkan id yang dipilih
-                                        $itemName = null;
-                                        if (!empty($state['id_item_anggaran'])) {
-                                            $itemName = ItemAnggaran::where('id', $state['id_item_anggaran'])->first() ?? 'Nama item';
-                                        }
-
-                                        // Kalkulasi total dari semua budgetLine yang ada di item ini
-                                        $total = 0;
-                                        if (!empty($state['budgetLine'])) {
-                                            foreach ($state['budgetLine'] as $line) {
-                                                $harga = (float)($line['harga_satuan'] ?? 0);
-                                                $q1 = (float)($line['q1_kuantitas'] ?? 0);
-                                                $q2 = (float)($line['q2_frekuensi'] ?? 1);
-                                                $q3 = (float)($line['q3_volume'] ?? 1);
-                                                $total += ($harga * $q1 * $q2 * $q3);
-                                            }
-                                        }
-                                        $namaItem = $itemName->nama_item_anggaran ?? null;
-                                        $labelName = $namaItem ?? 'Budget item';
-                                        $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
-                                        return "{$labelName} : {$formattedTotal}";
+                                        return TanggalPelaksanaanKegiatan::where('id_program_kerja', $idProgram)
+                                            ->get()
+                                            ->pluck('nama_event_dengan_tanggal', 'id')
+                                            ->toArray();
                                     })
+                                    ->required()
+                                    ->live(),
+                                Repeater::make('budgetCategory')
+                                    ->label('Budget category')
+                                    ->reorderable(false)
                                     ->collapsible()
-                                    ->addActionLabel('Tambah budget item baru')
-                                    ->live()
+                                    ->addActionLabel('Buat budget item dengan category lain')
+                                    ->itemLabel(function (array $state): ?string {
+
+                                        $kategoriName = null;
+                                        if (!empty($state['id_kategori_item_anggaran'])) {
+                                            $kategori = KategoriItemAnggaran::find($state['id_kategori_item_anggaran']);
+                                            $kategoriName = $kategori?->nama_kategori_item_anggaran;
+                                        }
+
+                                        $total = BudgetCalculation::calculateCategory($state);
+
+                                        $labelName = $kategoriName ?? 'Budget Category';
+                                        $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
+
+                                        return "Total budget category {$labelName} : {$formattedTotal}";
+                                    })
                                     ->schema([
-                                        Group::make()->schema([
-                                            Select::make('id_item_anggaran')
-                                                ->label('Budget item')
-                                                ->options(function () {
-                                                    return ItemAnggaran::orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id')->toArray();
-                                                })
-                                                ->required()
-                                                ->live()
-                                                ->afterStateUpdated(function ($state, Set $set) {
-                                                    $item = ItemAnggaran::find($state);
-                                                    $harga = $item ? $item->budget_item_anggaran : 0;
-
-                                                    // Set default budget line
-                                                    $set('budgetLine', [['harga_satuan' => $harga, 'q1_kuantitas' => 1, 'id_satuan_kuantitas' => null, 'q2_frekuensi' => 1, 'id_satuan_frekuensi' => null, 'q3_volume' => 1, 'id_satuan_volume' => null,]]);
-                                                }),
-                                        ]),
-
-                                        Repeater::make('budgetLine')
-                                            ->label('Budget line')
-                                            ->reorderable(false)
-                                            ->addActionLabel('Tambah budget line')
+                                        Select::make('id_kategori_item_anggaran')
+                                            ->label('Budget kategori')
+                                            ->options(function () {
+                                                return KategoriItemAnggaran::orderBy('nama_kategori_item_anggaran')->pluck('nama_kategori_item_anggaran', 'id');
+                                            })
                                             ->live()
-                                            ->table([
-                                                TableColumn::make('Rate')
-                                                    ->width('150px'),
-                                                TableColumn::make('Notes'),
-                                                TableColumn::make('Qty')
-                                                    ->width('65px'),
-                                                TableColumn::make('Sat. Qty'),
-                                                TableColumn::make('Freq')
-                                                    ->width('65px'),
-                                                TableColumn::make('Sat. Freq'),
-                                                TableColumn::make('Vol')
-                                                    ->width('65px'),
-                                                TableColumn::make('Sat. Vol'),
-                                                TableColumn::make('Total')
-                                            ])
-                                            ->compact()
+                                            ->required(),
+                                        Repeater::make('items')
+                                            ->label('Budget item')
+                                            ->reorderable(false)
+                                            ->itemLabel(function (array $state): ?string {
+                                                // Ambil nama item dari model berdasarkan id yang dipilih
+                                                $itemName = null;
+                                                if (!empty($state['id_item_anggaran'])) {
+                                                    $itemName = ItemAnggaran::where('id', $state['id_item_anggaran'])->first() ?? 'Nama item';
+                                                }
+
+                                                $total = BudgetCalculation::calculateItem($state);
+                                                $labelName = $itemName->nama_item_anggaran ?? 'Budget item';
+                                                $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
+                                                return "{$labelName} : {$formattedTotal}";
+                                            })
+                                            ->defaultItems(1)
+                                            ->collapsible()
+                                            ->addActionLabel('Tambah budget item baru')
+                                            ->live()
                                             ->schema([
-                                                TextInput::make('harga_satuan')
-                                                    ->label('Harga Satuan')
-                                                    ->numeric()
-                                                    ->prefix('Rp')
-                                                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
-                                                        $itemId = $get('../../id_item_anggaran');
-                                                        if (!$itemId) return;
-
-                                                        $item = ItemAnggaran::find($itemId);
-                                                        if (!$item) return;
-
-                                                        $originalPrice = (float) $item->budget_item_anggaran;
-                                                        $maxAllowed = $originalPrice * 1.20; // Batas atas 20%
-                                                        $currentInput = (float) $state;
-
-                                                        if ($currentInput > $maxAllowed) {
-                                                            // 1. Kembalikan ke nilai maksimal yang diizinkan
-                                                            $set('harga_satuan', $maxAllowed);
-
-                                                            // 2. Kirim Notifikasi Warning (Mirip modal/hover alert di Filament)
-                                                            Notification::make()
-                                                                ->title('Batas Perubahan Terlampaui')
-                                                                ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Nilai otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.'))
-                                                                ->warning()
-                                                                ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
-                                                                ->send();
-                                                        }
-                                                    })
-                                                    ->belowContent(function (Get $get) {
-                                                        $itemId = $get('../../id_item_anggaran');
-                                                        if (!$itemId) return null;
-
-                                                        $item = ItemAnggaran::find($itemId);
-                                                        if ($item) {
-                                                            $satuan = $item->satuan_item_anggaran;
-                                                            return " 💡rate per {$satuan}";
-                                                        }
-                                                        return null;
-                                                    })
-                                                    ->required()
-                                                    ->default(function (callable $get) {
-                                                        $itemId = $get('../../id_item_anggaran');
-                                                        if ($itemId) {
-                                                            return ItemAnggaran::find($itemId)?->budget_item_anggaran;
-                                                        }
-                                                        return 0;
-                                                    })
-                                                    ->live(onBlur: true)
-                                                    ->disabled(function (Get $get) {
-                                                        $itemId = $get('../../id_item_anggaran');
-                                                        if (!$itemId) return false;
-
-                                                        $item = ItemAnggaran::find($itemId);
-                                                        return $item ? !$item->isEditable->value : false;
-                                                    })
-                                                    ->hint(function (Get $get) {
-                                                        $itemId = $get('../../id_item_anggaran');
-                                                        if (!$itemId) return null;
-
-                                                        $item = ItemAnggaran::find($itemId);
-                                                        if ($item && $item->isEditable->value) {
-                                                            $currentValue = (float) $get('harga_satuan');
-                                                            $originalValue = (float) $item->budget_item_anggaran;
-
-                                                            // Hanya tampilkan hint jika nilai sudah diubah
-                                                            if ($currentValue != $originalValue) {
-                                                                $original = number_format($originalValue, 0, ',', '.');
-                                                                return "Customized rate. Standard rate: Rp. {$original}";
+                                                Group::make()->schema([
+                                                    Select::make('id_item_anggaran')
+                                                        ->label('Budget item')
+                                                        ->options(function (Get $get) {
+                                                            $idKategori = $get('../../id_kategori_item_anggaran');
+                                                            if (! $idKategori) {
+                                                                return [];
                                                             }
-                                                        }
-                                                        return null;
-                                                    })
-                                                    ->dehydrated(true),
-                                                TextInput::make('keterangan')
-                                                    ->label('Keterangan')
-                                                    ->placeholder('Opsional'),
+                                                            return ItemAnggaran::where('kategori_item_anggaran_id', $idKategori)->orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id');
+                                                        })
+                                                        ->required()
+                                                        ->live()
+                                                        ->afterStateUpdated(function ($state, Set $set) {
+                                                            $item = ItemAnggaran::find($state);
+                                                            $harga = $item?->budget_item_anggaran ?? 0;
 
-                                                TextInput::make('q1_kuantitas')
-                                                    ->label('Qty')
-                                                    ->default(1)
-                                                    ->numeric()
-                                                    ->live(onBlur: true)
-                                                    ->required(),
+                                                            $set('budgetLine', [[
+                                                                'harga_satuan' => $harga,
+                                                                'q1_kuantitas' => 1,
+                                                                'id_satuan_kuantitas' => null,
+                                                                'q2_frekuensi' => 1,
+                                                                'id_satuan_frekuensi' => null,
+                                                                'q3_volume' => 1,
+                                                                'id_satuan_volume' => null,
+                                                            ]]);
+                                                        })
 
-                                                Select::make('id_satuan_kuantitas')
-                                                    ->label('Sat. Q1')
-                                                    ->relationship('satuanKuantitas', 'satuan_kuantitas')
-                                                    ->searchable()
-                                                    ->preload()
-                                                    ->required(),
+                                                ]),
+                                                Repeater::make('budgetLine')
+                                                    ->label('Budget line')
+                                                    ->reorderable(false)
+                                                    ->addActionLabel('Tambah budget line')
+                                                    ->live()
+                                                    ->table([
+                                                        TableColumn::make('Rate')
+                                                            ->width('150px'),
+                                                        TableColumn::make('Notes'),
+                                                        TableColumn::make('Qty')
+                                                            ->width('65px'),
+                                                        TableColumn::make('Sat. Qty'),
+                                                        TableColumn::make('Freq')
+                                                            ->width('65px'),
+                                                        TableColumn::make('Sat. Freq'),
+                                                        TableColumn::make('Vol')
+                                                            ->width('65px'),
+                                                        TableColumn::make('Sat. Vol'),
+                                                        TableColumn::make('Total')
+                                                    ])
+                                                    ->compact()
+                                                    ->schema([
+                                                        TextInput::make('harga_satuan')
+                                                            ->label('Harga Satuan')
+                                                            ->numeric()
+                                                            ->prefix('Rp')
+                                                            ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                                                                $itemId = $get('../../id_item_anggaran');
+                                                                if (!$itemId) return;
 
-                                                TextInput::make('q2_frekuensi')
-                                                    ->label('Fre')
-                                                    ->default(1)
-                                                    ->numeric()
-                                                    ->live(onBlur: true)
-                                                    ->required(),
+                                                                $item = ItemAnggaran::find($itemId);
+                                                                if (!$item || $item->budget_item_anggaran == 0) return;
 
-                                                Select::make('id_satuan_frekuensi')
-                                                    ->label('Sat. Q2')
-                                                    ->relationship('satuanFrekuensi', 'satuan_frekuensi')
-                                                    ->searchable()
-                                                    ->preload()
-                                                    ->required(),
+                                                                $originalPrice = (float) $item->budget_item_anggaran;
+                                                                $maxAllowed = $originalPrice * 1.20; // Batas atas 20%
+                                                                $currentInput = (float) $state;
 
-                                                TextInput::make('q3_volume')
-                                                    ->label('Vol')
-                                                    ->default(1)
-                                                    ->numeric()
-                                                    ->live(onBlur: true)
-                                                    ->required(),
+                                                                if ($currentInput > $maxAllowed) {
+                                                                    // 1. Kembalikan ke nilai maksimal yang diizinkan
+                                                                    $set('harga_satuan', $maxAllowed);
 
-                                                Select::make('id_satuan_volume')
-                                                    ->label('Sat. Q3')
-                                                    ->relationship('satuanVolume', 'satuan_volume')
-                                                    ->searchable()
-                                                    ->preload()
-                                                    ->required(),
-                                                TextEntry::make('total_line')
-                                                    ->money('IDR')
-                                                    ->state(function (Get $get) {
-                                                        return (float)$get('harga_satuan') * (float)$get('q1_kuantitas') * (float)($get('q2_frekuensi') ?: 1) * (float)($get('q3_volume') ?: 1);
-                                                    }),
+                                                                    // 2. Kirim Notifikasi Warning (Mirip modal/hover alert di Filament)
+                                                                    Notification::make()
+                                                                        ->title('Batas Perubahan Terlampaui')
+                                                                        ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.'))
+                                                                        ->warning()
+                                                                        ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
+                                                                        ->send();
+                                                                }
+                                                            })
+                                                            ->belowContent(function (Get $get) {
+                                                                $itemId = $get('../../id_item_anggaran');
+                                                                if (!$itemId) return null;
+
+                                                                $item = ItemAnggaran::find($itemId);
+                                                                if ($item) {
+                                                                    $satuan = $item->satuan_item_anggaran;
+                                                                    return " 💡rate per {$satuan}";
+                                                                }
+                                                                return null;
+                                                            })
+                                                            ->required()
+                                                            ->default(function (callable $get) {
+                                                                $itemId = $get('../../id_item_anggaran');
+                                                                if ($itemId) {
+                                                                    return ItemAnggaran::find($itemId)?->budget_item_anggaran;
+                                                                }
+                                                                return 0;
+                                                            })
+                                                            ->live(onBlur: true)
+                                                            ->disabled(function (Get $get) {
+                                                                $itemId = $get('../../id_item_anggaran');
+                                                                if (!$itemId) return false;
+
+                                                                $item = ItemAnggaran::find($itemId);
+                                                                return $item ? !$item->isEditable->value : false;
+                                                            })
+                                                            ->hint(function (Get $get) {
+                                                                $itemId = $get('../../id_item_anggaran');
+                                                                if (!$itemId) return null;
+
+                                                                $item = ItemAnggaran::find($itemId);
+                                                                if ($item && $item->isEditable->value) {
+                                                                    $currentValue = (float) $get('harga_satuan');
+                                                                    $originalValue = (float) $item->budget_item_anggaran;
+
+                                                                    // Hanya tampilkan hint jika nilai sudah diubah
+                                                                    if ($currentValue != $originalValue) {
+                                                                        $original = number_format($originalValue, 0, ',', '.');
+                                                                        return "Customized rate. Standard rate: Rp. {$original}";
+                                                                    }
+                                                                }
+                                                                return null;
+                                                            })
+                                                            ->dehydrated(true),
+                                                        TextInput::make('keterangan')
+                                                            ->label('Keterangan')
+                                                            ->placeholder('Opsional'),
+
+                                                        TextInput::make('q1_kuantitas')
+                                                            ->label('Qty')
+                                                            ->default(1)
+                                                            ->numeric()
+                                                            ->live(onBlur: true)
+                                                            ->required(),
+
+                                                        Select::make('id_satuan_kuantitas')
+                                                            ->label('Sat. Q1')
+                                                            ->relationship('satuanKuantitas', 'satuan_kuantitas')
+                                                            ->searchable()
+                                                            ->preload()
+                                                            ->required(),
+
+                                                        TextInput::make('q2_frekuensi')
+                                                            ->label('Fre')
+                                                            ->default(1)
+                                                            ->numeric()
+                                                            ->live(onBlur: true)
+                                                            ->required(),
+
+                                                        Select::make('id_satuan_frekuensi')
+                                                            ->label('Sat. Q2')
+                                                            ->relationship('satuanFrekuensi', 'satuan_frekuensi')
+                                                            ->searchable()
+                                                            ->preload()
+                                                            ->required(),
+
+                                                        TextInput::make('q3_volume')
+                                                            ->label('Vol')
+                                                            ->default(1)
+                                                            ->numeric()
+                                                            ->live(onBlur: true)
+                                                            ->required(),
+
+                                                        Select::make('id_satuan_volume')
+                                                            ->label('Sat. Q3')
+                                                            ->relationship('satuanVolume', 'satuan_volume')
+                                                            ->searchable()
+                                                            ->preload()
+                                                            ->required(),
+                                                        TextEntry::make('total_line')
+                                                            ->money('IDR')
+                                                            ->state(function (Get $get) {
+                                                                return (float)$get('harga_satuan') * (float)$get('q1_kuantitas') * (float)($get('q2_frekuensi') ?: 1) * (float)($get('q3_volume') ?: 1);
+                                                            }),
+                                                    ])
+                                                    ->columnSpanFull(),
                                             ])
-
                                             ->columnSpanFull(),
                                     ])
-                                    ->columnSpanFull(),
                             ])
+                            ->cloneable()
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
                 Section::make('Total budget project')
@@ -312,24 +324,9 @@ class AnggaranProgramKerjaForm
                             ->hiddenLabel()
                             ->money('IDR')
                             ->state(function (Get $get) {
-                                // Ambil data dari level paling atas
-                                $events = $get('tanggalPelaksanaanKegiatan') ?? [];
-                                $grandTotal = 0;
-                                foreach ($events as $event) {
-                                    $items = $event['items'] ?? [];
-                                    foreach ($items as $item) {
-                                        $lines = $item['budgetLine'] ?? [];
-                                        foreach ($lines as $line) {
-                                            $harga = (float)($line['harga_satuan'] ?? 0);
-                                            $q1 = (float)($line['q1_kuantitas'] ?? 0);
-                                            $q2 = (float)($line['q2_frekuensi'] ?? 1);
-                                            $q3 = (float)($line['q3_volume'] ?? 1);
-
-                                            $grandTotal += ($harga * $q1 * $q2 * $q3);
-                                        }
-                                    }
-                                }
-                                return $grandTotal;
+                                return BudgetCalculation::calculateGrandTotal(
+                                    $get('tanggalPelaksanaanKegiatan') ?? []
+                                );
                             })
                     ])->columnSpanFull(),
             ]);
