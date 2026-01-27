@@ -30,6 +30,7 @@ class CreateAnggaranProgramKerja extends CreateRecord
                     $budgetLines = $item['budgetLine'] ?? [];
 
                     foreach ($budgetLines as $budgetLine) {
+
                         $recordsToInsert[] = [
                             'id_program_kerja'    => $idProgram,
                             'id_item_anggaran'    => $idItemAnggaran,

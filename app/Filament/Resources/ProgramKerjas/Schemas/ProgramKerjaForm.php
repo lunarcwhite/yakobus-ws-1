@@ -228,11 +228,11 @@ class ProgramKerjaForm
                         ->schema([
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
-                                    ->label('Tanggal Mulai Project')
+                                    ->label('Project start date')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
                                 DatePicker::make('tanggal_selesai_rentang_program')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                    ->label('Tanggal Selesai Project')
+                                    ->label('Project end date')
                                     ->after('tanggal_mulai_rentang_program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
@@ -249,9 +249,9 @@ class ProgramKerjaForm
 
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
                                             ->seconds(false)
-                                            ->label('Tanggal mulai event'),
+                                            ->label('Event start date'),
                                         DateTimePicker::make('tanggal_selesai_kegiatan')
-                                            ->label('Tanggal selesai event')
+                                            ->label('Event end date')
                                             ->after('tanggal_mulai_kegiatan')
                                             ->seconds(false),
                                     ])->columns(2),
