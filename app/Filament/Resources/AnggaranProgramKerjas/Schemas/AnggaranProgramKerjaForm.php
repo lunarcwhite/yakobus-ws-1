@@ -12,6 +12,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -178,6 +179,30 @@ class AnggaranProgramKerjaForm
                                                     ->label('Harga Satuan')
                                                     ->numeric()
                                                     ->prefix('Rp')
+                                                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if (!$itemId) return;
+
+                                                        $item = ItemAnggaran::find($itemId);
+                                                        if (!$item) return;
+
+                                                        $originalPrice = (float) $item->budget_item_anggaran;
+                                                        $maxAllowed = $originalPrice * 1.20; // Batas atas 20%
+                                                        $currentInput = (float) $state;
+
+                                                        if ($currentInput > $maxAllowed) {
+                                                            // 1. Kembalikan ke nilai maksimal yang diizinkan
+                                                            $set('harga_satuan', $maxAllowed);
+
+                                                            // 2. Kirim Notifikasi Warning (Mirip modal/hover alert di Filament)
+                                                            Notification::make()
+                                                                ->title('Batas Perubahan Terlampaui')
+                                                                ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Nilai otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.'))
+                                                                ->warning()
+                                                                ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
+                                                                ->send();
+                                                        }
+                                                    })
                                                     ->belowContent(function (Get $get) {
                                                         $itemId = $get('../../id_item_anggaran');
                                                         if (!$itemId) return null;
