@@ -77,7 +77,7 @@ class ViewAnggaranProgramKerja extends ViewRecord
 
                                     $satuanItem = $item->itemAnggaran?->satuan_item_anggaran ?? '';
                                     $hargaSatuan = $item->harga_satuan;
-                                    $customizedRate = CustomizedRateBadgeHelper::make($item->itemAnggaran?->nama_item_anggaran, $hargaSatuan);
+                                    $customizedRate = CustomizedRateBadgeHelper::make($item->itemAnggaran?->id, $hargaSatuan);
                                     $rateFormatted =
                                         'Rp ' .
                                         number_format($hargaSatuan, 0, ',', '.') .

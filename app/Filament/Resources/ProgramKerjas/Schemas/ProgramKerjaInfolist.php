@@ -4,10 +4,8 @@ namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
-use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
-use App\Models\AnggaranProgramKerja;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Models\ProgramKerja;
-use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -17,7 +15,6 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\HtmlString;
 
 class ProgramKerjaInfolist
 {
@@ -96,13 +93,11 @@ class ProgramKerjaInfolist
                             ->badge()
                             ->label('Status approval project'),
                         TextEntry::make('anggaran_project')
-                            ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
+                            ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                             ->label('Budget project')
+                            ->html()
                             ->money('IDR', locale: 'id')
-                            ->default(0)
-                            ->belowContent(function ($record) {
-                                return AnggaranLinkHelper::make($record);
-                            }),
+                            ->default(0),
 
                     ])->columns(3),
                     Group::make()->schema([
@@ -183,10 +178,10 @@ class ProgramKerjaInfolist
                 self::layoutWithRevision('Tanggal pelaksanaan event', 'Tanggal pelaksanaan event', [
                     Group::make()->schema([
                         TextEntry::make('tanggal_mulai_rentang_program')
-                            ->label('Tanggal mulai project')
+                            ->label('Project start date')
                             ->date(),
                         TextEntry::make('tanggal_selesai_rentang_program')
-                            ->label('Tanggal selesai project')
+                            ->label('Project end date')
                             ->date(),
                     ])->columns(2),
 
@@ -196,8 +191,8 @@ class ProgramKerjaInfolist
                             TextEntry::make('nama_kegiatan')->label('Event'),
                             Group::make()->schema([
 
-                                TextEntry::make('tanggal_mulai_kegiatan')->label('Tanggal mulai event')->date(),
-                                TextEntry::make('tanggal_selesai_kegiatan')->label('Tanggal selesai event')->date(),
+                                TextEntry::make('tanggal_mulai_kegiatan')->label('Event start date')->date(),
+                                TextEntry::make('tanggal_selesai_kegiatan')->label('Event end date')->date(),
                             ])->columns(2),
                         ])
 

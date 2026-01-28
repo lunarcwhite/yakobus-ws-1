@@ -11,14 +11,14 @@ class CustomizedRateBadgeHelper
      * Return HtmlString badge plafon (Aman / Stretching / Over Limit).
      * Universal: bisa dipakai di description(), infolist, view, dll.
      */
-    public static function make($namaItemAnggaran, float $rate)
+    public static function make($idItemAnggaran, float $rate)
     {
-        if (! $namaItemAnggaran) {
+        if (! $idItemAnggaran) {
             return null;
         }
 
         $result = app(CustomizedRateChecker::class)->check(
-            $namaItemAnggaran,
+            $idItemAnggaran,
             $rate
         );
 

@@ -6,9 +6,9 @@ use App\Models\ItemAnggaran;
 
 class CustomizedRateChecker
 {
-    public static function check(string $namaAnggaran, float $rate)
+    public static function check(int $idItemAnggaran, float $rate)
     {
-        $itemAnggaran = ItemAnggaran::where('nama_item_anggaran', $namaAnggaran)->first();
+        $itemAnggaran = ItemAnggaran::where('id', $idItemAnggaran)->first();
 
         $standarRate = $itemAnggaran ? (float) $itemAnggaran->budget_item_anggaran : 0;
         $status = 'tidak_berubah';

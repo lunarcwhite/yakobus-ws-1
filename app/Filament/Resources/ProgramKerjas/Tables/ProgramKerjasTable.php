@@ -18,7 +18,7 @@ use Illuminate\Support\HtmlString;
 use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\StatusKepemilikanText;
-use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
 
@@ -90,13 +90,9 @@ class ProgramKerjasTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
-                    ->money('IDR')
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
-                    ->default(0)
-                    ->description(function (ProgramKerja $record) {
-                        return AnggaranLinkHelper::make($record);
-                    }),
+                    ->default(0),
                 TextColumn::make('status_approval')
                     ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
@@ -113,6 +109,7 @@ class ProgramKerjasTable
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
             ])
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
