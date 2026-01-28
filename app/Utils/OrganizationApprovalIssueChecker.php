@@ -9,9 +9,24 @@ use App\Models\TujuanStrategis;
 
 class OrganizationApprovalIssueChecker
 {
-    public static function execute(int $organizationId, StatusApproval $status): array
+    public static function execute(int $organizationId, StatusApproval $status, ?int $tahun = null): array
     {
-        // schedules milik org + status tertentu (untuk range)
+        /**
+         * ===============================
+         * 1. Cek batas plafon
+         * ===============================
+         */
+        $plafonCheck = UnitBudgetPlafonGuard::check(
+            organizationId: $organizationId,
+            tahun: $tahun,
+            stretchPercent: 5.0,
+        );
+
+        /**
+         * ===============================
+         * 2. Cek jadwal & konflik
+         * ===============================
+         */
         $mySchedules = TanggalPelaksanaanKegiatan::query()
             ->whereHas(
                 'programKerja',
@@ -22,14 +37,12 @@ class OrganizationApprovalIssueChecker
             ->with('programKerja:id,nama_program_kerja,id_organization')
             ->get();
 
-        // ambil semua program yang termasuk status tersebut (untuk mapping dampak holiday/foundation)
         $programs = ProgramKerja::query()
             ->where('id_organization', $organizationId)
             ->where('status_approval', $status)
             ->with('tanggalPelaksanaanKegiatan')
             ->get();
 
-        // default hasil
         $issues = [
             'global' => [
                 'foundation' => [],
@@ -37,19 +50,17 @@ class OrganizationApprovalIssueChecker
             ],
             'conflicts' => [],
             'renstra' => [],
+            'budget' => $plafonCheck,
         ];
 
-        // kalau schedule kosong -> global konflik juga kosong
         if ($mySchedules->isNotEmpty()) {
-            // Pakai ScheduleConflictChecker untuk dapatkan foundations/holidays (global), plus programs (org scope)
             $checker = (new ScheduleConflictChecker())
                 ->setActivities($mySchedules)
                 ->setOrganizationId($organizationId)
-                ->setStatusScopes([$status]); // ini aman karena status_approval sudah cast, tapi tetap normalize di checker
+                ->setStatusScopes([$status]);
 
             $conf = $checker->check();
 
-            // mapping holiday/foundation -> program terdampak
             $impact = ScheduleConflictImpactMapper::execute(
                 foundations: $conf['foundations'] ?? collect(),
                 holidays: $conf['holidays'] ?? collect(),
@@ -59,11 +70,14 @@ class OrganizationApprovalIssueChecker
             $issues['global']['foundation'] = $impact['foundations'] ?? [];
             $issues['global']['holiday'] = $impact['holidays'] ?? [];
 
-            // konflik internal antar proker (pair)
             $issues['conflicts'] = ScheduleConflictPairBuilder::execute($mySchedules);
         }
 
-        // Renstra missing
+        /**
+         * ===============================
+         * 3. Cek Renstra yang belum terisi
+         * ===============================
+         */
         $missingRenstra = TujuanStrategis::whereDoesntHave(
             'programKerja',
             fn($q) => $q
@@ -77,6 +91,11 @@ class OrganizationApprovalIssueChecker
 
         $issues['renstra'] = $missingRenstra;
 
+        /**
+         * ===============================
+         * 4. Total Issues (tanpa budget)
+         * ===============================
+         */
         $total =
             count($issues['global']['foundation'])
             + count($issues['global']['holiday'])
