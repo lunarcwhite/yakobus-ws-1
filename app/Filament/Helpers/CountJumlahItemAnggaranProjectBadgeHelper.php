@@ -4,12 +4,12 @@ namespace App\Filament\Helpers;
 
 use App\Utils\BudgetItemCounter;
 use Illuminate\Support\HtmlString;
+use App\Utils\FormatAngkaJadiMataUang;
 
 class CountJumlahItemAnggaranProjectBadgeHelper
 {
     /**
-     * Return HtmlString badge plafon (Aman / Stretching / Over Limit).
-     * Universal: bisa dipakai di description(), infolist, view, dll.
+     * Badge untuk jumlah kategori, jumlah item, customized rate + detail kategori.
      */
     public static function make($idProgramKerja)
     {
@@ -17,16 +17,51 @@ class CountJumlahItemAnggaranProjectBadgeHelper
             return false;
         }
 
-        $result = app(BudgetItemCounter::class)->count(
-            $idProgramKerja,
-        );
+        $result = app(BudgetItemCounter::class)->count($idProgramKerja);
 
         $cfg = [
             'icon' => '💡',
         ];
 
-        // Tooltip / detail kecil (optional)
-        $detail = "Jumlah budget category: {$result['jumlahKategoriItemAnggaran']} | Jumlah budget item: {$result['jumlahItemAnggaran']} | Jumlah customized rate: {$result['jumlahCustomizedRate']}";
+        /**
+         * -------------------------------------
+         * Tambahan: detail kategori + item
+         * -------------------------------------
+         */
+        $kategoriDetailText = "";
+
+        if (!empty($result['kategoriGrouped'])) {
+
+            foreach ($result['kategoriGrouped'] as $kategori) {
+
+                // Tambahkan nama kategori
+                $kategoriDetailText .= "- {$kategori['nama_kategori_item_anggaran']} (Total: " . FormatAngkaJadiMataUang::rupiah($kategori['total_budget_kategori']) . ")\n";
+
+                // Tambahkan item di bawah kategori
+                foreach ($kategori['items'] as $item) {
+
+                    if ($item['is_customized_rate']) {
+                        $kategoriDetailText .=
+                            "   • {$item['nama_item_anggaran']} : " . FormatAngkaJadiMataUang::rupiah($item['total_budget_line']) . "\n" .
+                            "       (Customized rate! Standar rate: {$item['standar_rate']} | Perubahan: {$item['persentase_perubahan']})\n";
+                    } else {
+                        $kategoriDetailText .=
+                            "   • {$item['nama_item_anggaran']} : " . FormatAngkaJadiMataUang::rupiah($item['total_budget_line']) . "\n";
+                    }
+                }
+
+
+                $kategoriDetailText .= "\n"; // spasi antar kategori
+            }
+        }
+
+        // Tooltip utama tetap seperti sebelumnya + kategori detail
+        $detail =
+            "Jumlah budget category: {$result['jumlahKategoriItemAnggaran']} | " .
+            "Jumlah budget item: {$result['jumlahItemAnggaran']} | " .
+            "Jumlah customized rate: {$result['jumlahCustomizedRate']}\n\n" .
+            "Detail:\n" .
+            $kategoriDetailText;
 
         return new HtmlString("
             <span

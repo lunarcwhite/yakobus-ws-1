@@ -14,7 +14,7 @@ class CustomizedRateChecker
         $status = 'tidak_berubah';
 
         if ($itemAnggaran) {
-            if ($standarRate != $rate) {
+            if ($standarRate != $rate && $standarRate != 0) {
                 $status = 'berubah';
             }
         }

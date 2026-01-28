@@ -104,6 +104,10 @@ class AnggaranProgramKerja extends Model
         // 'status_anggaran', deleted
     ];
 
+    protected $appends = [
+    'total_budget_line',
+];
+
     public function getTotalBudgetLineAttribute()
     {
         $q1 = $this->q1_kuantitas ?? 1;

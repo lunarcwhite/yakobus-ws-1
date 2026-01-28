@@ -15,23 +15,62 @@ class BudgetItemCounter
         $countItemAnggaran = $allItemAnggaran->count();
         $countCustomizedRate = 0;
 
-        // Hitung kategori unik
+        // Kategori ID unik
         $kategoriIds = [];
 
-        foreach ($allItemAnggaran as $itemAnggaran) {
+        // --- Tambahan: Struktur grouping kategori ---
+        $kategoriGrouped = [];
 
-            // Collect kategori
-            if ($itemAnggaran->itemAnggaran->kategoriItemAnggaran) {
-                $kategoriIds[] = $itemAnggaran->itemAnggaran->kategoriItemAnggaran->id;
+        foreach ($allItemAnggaran as $angg) {
+
+            $item = $angg->itemAnggaran;
+
+            if ($item) {
+
+                // --- Kumpulkan kategori unik ---
+                if ($item->kategoriItemAnggaran) {
+
+                    $kategori = $item->kategoriItemAnggaran;
+                    $kategoriIds[] = $kategori->id;
+
+                    // Jika kategori belum ada dalam grouped → inisialisasi
+                    if (!isset($kategoriGrouped[$kategori->id])) {
+                        $kategoriGrouped[$kategori->id] = [
+                            'id_kategori' => $kategori->id,
+                            'nama_kategori_item_anggaran' => $kategori->nama_kategori_item_anggaran,
+                            'items' => [],
+                            'total_budget_kategori' => 0
+                        ];
+                    }
+                    // --- Cek customized rate ---
+                    $checkIfCustomize = CustomizedRateChecker::check(
+                        $item->id,
+                        $angg->harga_satuan
+                    );
+
+                    $isCustomized = $checkIfCustomize['status'] === 'berubah';
+                    // Masukkan item anggaran ke dalam kategori ini
+                    $kategoriGrouped[$kategori->id]['items'][] = [
+                        'id_item_anggaran' => $item->id,
+                        'nama_item_anggaran' => $item->nama_item_anggaran,
+                        'total_budget_line' => $angg->total_budget_line,
+                        'is_customized_rate'      => $isCustomized,
+                        'standar_rate'            => $checkIfCustomize['standarRate'],
+                        'current_rate'            => $checkIfCustomize['rate'],
+                        'persentase_perubahan'    => $checkIfCustomize['persentasePerubahan'],
+                    ];
+
+                    // Tambahkan total budget kategori
+                    $kategoriGrouped[$kategori->id]['total_budget_kategori'] += $angg->total_budget_line;
+                }
             }
 
-            // Cek rate berubah atau tidak
+            // --- Cek customized rate (kode asli tidak saya ubah) ---
             $checkIfCustomize = CustomizedRateChecker::check(
-                $itemAnggaran->itemAnggaran->id,
-                $itemAnggaran->harga_satuan
+                $item->id,
+                $angg->harga_satuan
             );
 
-            // Sesuaikan status sesuai kode Anda (sebelumnya "berubah" tetapi di checker "Customized")
             if ($checkIfCustomize['status'] === 'berubah') {
                 $countCustomizedRate++;
             }
@@ -41,9 +80,10 @@ class BudgetItemCounter
         $jumlahKategori = count(array_unique($kategoriIds));
 
         return [
-            'jumlahItemAnggaran'   => $countItemAnggaran,
-            'jumlahCustomizedRate' => $countCustomizedRate,
-            'jumlahKategoriItemAnggaran' => $jumlahKategori,
+            'jumlahItemAnggaran'           => $countItemAnggaran,
+            'jumlahCustomizedRate'         => $countCustomizedRate,
+            'jumlahKategoriItemAnggaran'   => $jumlahKategori,
+            'kategoriGrouped'              => array_values($kategoriGrouped),
         ];
     }
 }
