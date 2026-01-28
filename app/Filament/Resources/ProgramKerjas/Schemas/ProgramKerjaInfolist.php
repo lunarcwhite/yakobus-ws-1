@@ -356,7 +356,7 @@ class ProgramKerjaInfolist
 
                                         // Filter logs berdasarkan 'section' di activity log properties
                                         $activities = $programKerja->activities()
-                                            ->whereIn('event', ['updated', 'deleted'])
+                                            ->whereIn('event', ['updated', 'deleted', 'created'])
                                             ->latest()
                                             ->get()
                                             ->filter(function ($activity) use ($revisionKey) {

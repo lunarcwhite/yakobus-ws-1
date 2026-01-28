@@ -16,10 +16,10 @@ class EditAnggaranProgramKerja extends EditRecord
 
     protected static ?string $title = 'Edit budget project';
 
+
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $idProgram = $data['id_program_kerja'];
-
         // Ambil seluruh baris anggaran
         $anggaranRows = AnggaranProgramKerja::where('id_program_kerja', $idProgram)
             ->with([
@@ -155,7 +155,7 @@ class EditAnggaranProgramKerja extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('view', ['record' => $this->record->id]);
+        return $this->getResource()::getUrl('index');
     }
 
     protected function getHeaderActions(): array

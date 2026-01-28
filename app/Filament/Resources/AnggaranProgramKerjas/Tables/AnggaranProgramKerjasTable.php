@@ -82,7 +82,7 @@ class AnggaranProgramKerjasTable
 
             ->recordActions([
                 Action::make('Buat')
-                    ->label('Buat budget untuk project ini')
+                    ->label('Buat budget')
                     ->icon('heroicon-m-pencil')
                     ->color('info')
                     ->url(
@@ -106,7 +106,7 @@ class AnggaranProgramKerjasTable
                 //     ->visible(fn($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
                 EditAction::make('editAnggaran') // Good practice to give unique names if multiple EditActions exist
-                    ->label('Ubah Anggaran')
+                    ->label('Ubah budget')
                     ->icon('heroicon-m-banknotes')
                     ->url(fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
                         'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),

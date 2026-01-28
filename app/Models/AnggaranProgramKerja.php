@@ -21,15 +21,11 @@ class AnggaranProgramKerja extends Model
 
     public function tapActivity(Activity $activity, string $eventName)
     {
-
-        // 1. Link to Parent
         $activity->subject_id = $this->id_program_kerja;
         $activity->subject_type = ProgramKerja::class;
         $properties = $activity->properties;
         $attributes = $properties['attributes'] ?? [];
         $old = $properties['old'] ?? [];
-        // 2. Define your mappings here
-        // 'database_column' => ['ModelClass', 'column_to_show', 'Label For UI']
         $replacements = [
             'id_item_anggaran' => [
                 'model' => ItemAnggaran::class,
