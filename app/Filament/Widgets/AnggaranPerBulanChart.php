@@ -20,7 +20,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
 
     public static function canView(): bool
     {
-        return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN']);
+        return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
     }
 
     protected function getFilters(): ?array
@@ -46,9 +46,9 @@ class AnggaranPerBulanChart extends ApexChartWidget
     protected function getHeading(): string
     {
         // Menggunakan GrandTotal dari QueryUtils untuk heading dinamis
-        $total = QueryUtils::getGrandTotalOwnerUnit([
+        $total = QueryUtils::getBudgetPerMonth([
             'organization_id' => $this->filter
-        ]);
+        ])->sum('total');
 
         return "Budget Overview - " . FormatAngkaJadiMataUang::rupiah($total);
     }

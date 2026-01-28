@@ -38,7 +38,7 @@ class ProgramKerjasTable
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Project'),
                 )
                     . "<div style='margin-top:6px;'>"
                     . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
@@ -114,7 +114,7 @@ class ProgramKerjasTable
                 ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn($record) => $record->id_organization == $user->id_organization)
+                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
                     ->hidden(
                         fn($record) => in_array(
                             $record->status_approval,

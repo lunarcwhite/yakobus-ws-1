@@ -90,7 +90,11 @@ class AnggaranProgramKerjasTable
                             'record' => $record->id,
                         ]),
                     )
-                    ->visible(fn($record) => is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')))
+                    ->visible(
+                        fn($record) =>
+                        is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                            && ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
+                    )
                     ->hidden(
                         fn($record) => in_array(
                             $record->status_approval,
@@ -114,7 +118,7 @@ class AnggaranProgramKerjasTable
                     ->visible(
                         fn($record) =>
                         // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
-                        $record->id_organization == auth()->user()->id_organization
+                        ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
                             && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
                     )
