@@ -4,9 +4,9 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Enums\StatusApproval;
 use App\Filament\Actions\AjukanProgramKerjaAction;
+use App\Filament\Helpers\CustomizedRateBadgeHelper;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
-use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -76,10 +76,12 @@ class ViewAnggaranProgramKerja extends ViewRecord
                                 'items' => $itemsInCategory->map(function ($item) use ($formatQty) {
 
                                     $satuanItem = $item->itemAnggaran?->satuan_item_anggaran ?? '';
+                                    $hargaSatuan = $item->harga_satuan;
+                                    $customizedRate = CustomizedRateBadgeHelper::make($item->itemAnggaran?->nama_item_anggaran, $hargaSatuan);
                                     $rateFormatted =
                                         'Rp ' .
-                                        number_format($item->harga_satuan, 0, ',', '.') .
-                                        ($satuanItem ? ' / ' . $satuanItem : '');
+                                        number_format($hargaSatuan, 0, ',', '.') .
+                                        ($satuanItem ? ' / ' . $satuanItem : '') . $customizedRate;
 
                                     return [
                                         'nama_item_anggaran' => $item->itemAnggaran?->nama_item_anggaran ?? '-',

@@ -2,11 +2,13 @@
 
 namespace App\Filament\Resources\AnggaranProgramKerjas\Schemas;
 
+use App\Filament\Helpers\CustomizedRateBadgeHelper;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Schemas\Components\Utilities\Get;
 
 class AnggaranProgramKerjaInfolist
 {
@@ -62,7 +64,7 @@ class AnggaranProgramKerjaInfolist
                                                     ->placeholder('-'),
                                                 TextEntry::make('harga_satuan')
                                                     ->label('Rate')
-                                                    ->money('IDR', locale: 'id')
+                                                    ->html()
                                                     ->placeholder('-'),
                                                 TextEntry::make('keterangan')
                                                     ->label('Keterangan')
