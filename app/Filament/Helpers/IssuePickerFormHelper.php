@@ -97,7 +97,7 @@ class IssuePickerFormHelper
             ->label($repeaterLabel)
             ->compact(true)
             ->defaultItems(0)
-            ->createItemButtonLabel('Tambah catatan manual')
+            ->addActionLabel('Tambah catatan manual')
             ->schema([
                 Textarea::make('keterangan_revisi')
                     ->required()

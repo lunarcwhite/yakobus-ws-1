@@ -22,11 +22,14 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 
 class ProgramKerjaForm
 {
@@ -36,26 +39,7 @@ class ProgramKerjaForm
         return $schema
 
             ->components([
-                // 1. Modal Konfirmasi Hapus Draft
-                // Placeholder::make('draft_modal')
-                //     ->view('filament.components.draft-clear-modal')
-                //     ->columnSpanFull()
-                //     ->hiddenLabel(),
-
-                // 2. Status Indicator Draft (kanan atas, persistent)
-                // Placeholder::make('draft_status')
-                //     ->view('filament.components.draft-status-indicator')
-                //     ->columnSpanFull()
-                //     ->hiddenLabel(),
-
-                // 3. Notifikasi Draft Tersimpan (kiri bawah, popup)
-                // Placeholder::make('draft_notification')
-                //     ->view('filament.components.draft-saved-notification')
-                //     ->columnSpanFull()
-                //     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
-                //     ->hiddenLabel(),
-
-                // 4. Form Persistence Logic
+                // Call drafting manager
                 Placeholder::make('draft_manager')
                     ->view('filament.components.draft-manager')
                     ->columnSpanFull()
@@ -204,7 +188,6 @@ class ProgramKerjaForm
                                             ])
                                             ->schema([
                                                 Textarea::make('target')
-
                                                     ->rows(3)
                                                     ->placeholder('100%')
                                                     ->hiddenLabel(),
@@ -229,7 +212,16 @@ class ProgramKerjaForm
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
                                     ->label('Project start date')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                    ->afterStateUpdated(
+                                        function (Get $get, Set $set) {
+                                            //isi ketika kosong cuy
+                                            if (empty($get('tanggal_selesai_rentang_program'))) {
+                                                $set('tanggal_selesai_rentang_program', $get('tanggal_mulai_rentang_program'));
+                                            }
+                                        }
+                                    )
+                                    ->live(true),
                                 DatePicker::make('tanggal_selesai_rentang_program')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                     ->label('Project end date')
@@ -246,18 +238,28 @@ class ProgramKerjaForm
                                         ->label('Nama event')
                                         ->live(true),
                                     Group::make()->schema([
-
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
                                             ->seconds(false)
-                                            ->label('Event start date'),
+                                            ->label('Event start date')
+                                            ->afterStateUpdated(function (Get $get, Set $set) {
+                                                // Isi tanggal selesai HANYA jika masih kosong
+                                                if (empty($get('tanggal_selesai_kegiatan'))) {
+                                                    $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
+                                                }
+                                            })
+                                            ->live(),
+
                                         DateTimePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Event end date')
                                             ->after('tanggal_mulai_kegiatan')
                                             ->seconds(false),
                                     ])->columns(2),
                                 ])
-                                ->itemNumbers()
-                                ->itemLabel(fn(array $state): ?string => $state['tanggal_mulai_kegiatan'] . ' - Tanggal pelaksanaan event ' ?? 'Tanggal pelaksanaan event ke - '),
+                                ->collapsible()
+                                ->cloneable()
+                                ->itemLabel(function (array $state): string {
+                                    return $state['nama_kegiatan'] . ' dari ' . $state['tanggal_mulai_kegiatan'] . ' sampai ' . $state['tanggal_selesai_kegiatan'] ?? '';
+                                })
                         ]),
                     Step::make('Peserta Project')
                         ->icon(Heroicon::UserGroup)
@@ -319,17 +321,37 @@ class ProgramKerjaForm
                                         Repeater::make("aktivitas_fase_{$fase->id}")
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
                                             ->label("Daftar activity dari - {$fase->fase} phase")
+                                            ->belowContent(function () use ($fase) {
+                                                if ($fase->fase == "Design") {
+                                                    return new HtmlString("<strong>Note: Anda sekarang sedang ada di fase ini.</strong>");
+                                                } else {
+                                                    return null;
+                                                }
+                                            })
                                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->addActionLabel("Tambah activity {$fase->fase} phase")
                                             ->schema([
                                                 Hidden::make('id'),
-
                                                 Textarea::make('aktivitas_kunci')
                                                     ->label('Activity')
-                                                    ->rows(2),
+                                                    ->rows(2)
+                                                    ->default(function () use ($fase) {
+                                                        if ($fase->fase == "Design") {
+                                                            return "Penyusunan Desain Project";
+                                                        } else {
+                                                            return null;
+                                                        }
+                                                    }),
                                                 Textarea::make('output_kunci')
                                                     ->label('Output Activity')
-                                                    ->rows(2),
+                                                    ->rows(2)
+                                                    ->default(function () use ($fase) {
+                                                        if ($fase->fase == "Design") {
+                                                            return "Desain Project";
+                                                        } else {
+                                                            return null;
+                                                        }
+                                                    }),
                                                 // Hidden field untuk menyimpan ID Fase agar tahu aktivitas ini milik fase mana
                                                 Hidden::make('id_fase_aktifitas')
                                                     ->default($fase->id),

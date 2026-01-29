@@ -7,6 +7,7 @@ use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\ValidasiJadwalText;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
@@ -77,8 +78,8 @@ class ApprovalProgramKerjasTable
                     ->label('Budget project')
                     ->default(0)
                     ->money('IDR')
-                    ->state(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
-                    ->description(fn(ProgramKerja $record) => AnggaranLinkHelper::make($record)),
+                    ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->html(),
 
                 TextColumn::make('tanggal_mulai_rentang_program')
                     ->label('Tanggal mulai')
@@ -174,6 +175,7 @@ class ApprovalProgramKerjasTable
                     ->label('Unit/division')
                     ->relationship('organization', 'nama_organization'),
             ])
+            ->recordUrl(null)
             ->recordActions([
                 ViewAction::make()
                     ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.view', [

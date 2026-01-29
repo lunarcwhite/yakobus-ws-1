@@ -3,9 +3,89 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class AnggaranProgramKerja extends Model
 {
+    use LogsActivity;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+        $activity->subject_id = $this->id_program_kerja;
+        $activity->subject_type = ProgramKerja::class;
+        $properties = $activity->properties;
+        $attributes = $properties['attributes'] ?? [];
+        $old = $properties['old'] ?? [];
+        $replacements = [
+            'id_item_anggaran' => [
+                'model' => ItemAnggaran::class,
+                'column' => 'nama_item_anggaran',
+                'label' => 'Budget Item',
+            ],
+            'id_satuan_kuantitas' => [
+                'model' => SatuanKuantitas::class,
+                'column' => 'satuan_kuantitas',
+                'label' => 'Satuan Kuantitas',
+            ],
+            'id_satuan_frekuensi' => [
+                'model' => SatuanFrekuensi::class,
+                'column' => 'satuan_frekuensi',
+                'label' => 'Tujuan Strategis',
+            ],
+            'id_satuan_volume' => [
+                'model' => SatuanVolume::class,
+                'column' => 'satuan_volume',
+                'label' => 'Satuan Volume',
+            ],
+            'id_tanggal_pelaksanaan_kegiatan' => [
+                'model' => TanggalPelaksanaanKegiatan::class,
+                'column' => 'nama_kegiatan',
+                'label' => 'Nama event',
+            ],
+
+        ];
+
+        foreach ($replacements as $foreignKey => $config) {
+
+            if (array_key_exists($foreignKey, $attributes)) {
+
+                $newId = $attributes[$foreignKey];
+                $newModel = $newId ? $config['model']::find($newId) : null;
+                $newValText = $newModel ? $newModel->{$config['column']} : '-';
+
+                $attributes[$config['label']] = $newValText;
+
+                unset($attributes[$foreignKey]);
+
+                if (isset($old[$foreignKey])) {
+                    $oldId = $old[$foreignKey];
+                    $oldModel = $oldId ? $config['model']::find($oldId) : null;
+                    $oldValText = $oldModel ? $oldModel->{$config['column']} : '-';
+
+                    $old[$config['label']] = $oldValText;
+
+                    unset($old[$foreignKey]);
+                }
+            }
+        }
+
+        // 3. Put the modified arrays back into the activity properties
+        $activity->properties = collect([
+            'attributes' => $attributes,
+            'old' => $old,
+            'section' => 'Budget project',
+        ]);
+    }
     protected $table = 'anggaran_program_kerja';
 
     protected $fillable = [
@@ -23,6 +103,10 @@ class AnggaranProgramKerja extends Model
         // 'jenis_pembayaran', deleted
         // 'status_anggaran', deleted
     ];
+
+    protected $appends = [
+    'total_budget_line',
+];
 
     public function getTotalBudgetLineAttribute()
     {

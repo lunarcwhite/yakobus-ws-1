@@ -4,18 +4,22 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
+use App\Traits\HandlesDraftAction;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class CreateAnggaranProgramKerja extends CreateRecord
 {
+    use HandlesDraftAction;
+
     protected static string $resource = AnggaranProgramKerjaResource::class;
 
     protected static ?string $title = 'Buat budget project';
 
     protected function handleRecordCreation(array $data): Model
     {
+        // dd($data);
         return DB::transaction(function () use ($data) {
             $idProgram = $data['id_program_kerja'];
             $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
@@ -23,29 +27,33 @@ class CreateAnggaranProgramKerja extends CreateRecord
 
             foreach ($events as $event) {
                 $idEvent = $event['id_tanggal_pelaksanaan_kegiatan'] ?? null;
-                $items = $event['items'] ?? [];
-                foreach ($items as $item) {
-                    $idItemAnggaran = $item['id_item_anggaran'] ?? null;
 
-                    $budgetLines = $item['budgetLine'] ?? [];
+                $budgetCategories = $event['budgetCategory'] ?? [];
+                foreach ($budgetCategories as $budgetCategory) {
+                    $items = $budgetCategory['items'] ?? [];
+                    foreach ($items as $item) {
+                        $idItemAnggaran = $item['id_item_anggaran'] ?? null;
 
-                    foreach ($budgetLines as $budgetLine) {
+                        $budgetLines = $item['budgetLine'] ?? [];
 
-                        $recordsToInsert[] = [
-                            'id_program_kerja'    => $idProgram,
-                            'id_item_anggaran'    => $idItemAnggaran,
-                            'id_tanggal_pelaksanaan_kegiatan'    => $idEvent,
-                            'keterangan'          => $budgetLine['keterangan'] ?? null,
-                            'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 1,
-                            'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
-                            'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 1,
-                            'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
-                            'q3_volume'           => $budgetLine['q3_volume'] ?? 1,
-                            'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
-                            'harga_satuan'        => $budgetLine['harga_satuan'] ?? 1,
-                            'created_at'          => now(),
-                            'updated_at'          => now(),
-                        ];
+                        foreach ($budgetLines as $budgetLine) {
+
+                            $recordsToInsert[] = [
+                                'id_program_kerja'    => $idProgram,
+                                'id_item_anggaran'    => $idItemAnggaran,
+                                'id_tanggal_pelaksanaan_kegiatan'    => $idEvent,
+                                'keterangan'          => $budgetLine['keterangan'] ?? null,
+                                'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 1,
+                                'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
+                                'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 1,
+                                'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
+                                'q3_volume'           => $budgetLine['q3_volume'] ?? 1,
+                                'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
+                                'harga_satuan'        => $budgetLine['harga_satuan'] ?? 1,
+                                'created_at'          => now(),
+                                'updated_at'          => now(),
+                            ];
+                        }
                     }
                 }
             }

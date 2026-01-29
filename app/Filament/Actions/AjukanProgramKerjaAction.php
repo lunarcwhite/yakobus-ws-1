@@ -3,10 +3,9 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
@@ -48,13 +47,9 @@ class AjukanProgramKerjaAction
                         ->label('Nama project')
                         ->formatStateUsing(fn() => $record->nama_program_kerja),
                     TextEntry::make('anggaran_project')
-                        ->getStateUsing(fn() => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
+                        ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                         ->label('Budget project')
-                        ->money('IDR', locale: 'id')
-                        ->default(0)
-                        ->belowContent(function () use ($record) {
-                            return AnggaranLinkHelper::make($record);
-                        }),
+                        ->default(0),
                     TextEntry::make('conflict_alert')
                         ->hiddenLabel()
                         ->visible($hasConflict)

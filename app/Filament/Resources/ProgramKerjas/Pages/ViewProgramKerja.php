@@ -43,7 +43,7 @@ class ViewProgramKerja extends ViewRecord
                 })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization)
+                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
                 ->hidden(
                     fn($record) => in_array(
                         $record->status_approval,

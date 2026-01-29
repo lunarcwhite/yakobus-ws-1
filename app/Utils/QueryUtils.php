@@ -211,11 +211,12 @@ class QueryUtils
     public static function getProgramKerjaStats(array $filters = []): Builder
     {
         $user = auth()->user();
-        $query = ProgramKerja::query();
+        $programKerja = ProgramKerja::query();
+        $query = self::applyAccessControl($programKerja);
 
         if (!empty($filters['organization_id'])) {
             $query->where('id_organization', $filters['organization_id']);
-        } else if (!$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        } else if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC'])) {
             $query->where('id_organization', $user->id_organization);
         }
 

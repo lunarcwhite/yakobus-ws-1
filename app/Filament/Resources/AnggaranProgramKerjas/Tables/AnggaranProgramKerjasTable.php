@@ -4,6 +4,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 
 use App\Enums\StatusApproval;
 use App\Filament\Components\StatusKepemilikanText;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
@@ -49,9 +50,10 @@ class AnggaranProgramKerjasTable
                     ->wrap()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->money('IDR')
                     ->label('Budget')
+                    ->html()
                     ->default(0)
                     ->sortable(),
                 TextColumn::make('status_approval')
@@ -71,15 +73,16 @@ class AnggaranProgramKerjasTable
             ->filters([
                 //
             ])
-            ->recordUrl(function ($record) {
-                $anggaranId = AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
+            // ->recordUrl(function ($record) {
+            //     $anggaranId = AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
 
-                return $anggaranId ? route('filament.admin.resources.anggaran-program-kerjas.view', ['record' => $anggaranId]) : null;
-            })
+            //     return $anggaranId ? route('filament.admin.resources.anggaran-program-kerjas.view', ['record' => $anggaranId]) : null;
+            // })
+            ->recordUrl(null)
 
             ->recordActions([
                 Action::make('Buat')
-                    ->label('Buat budget untuk project ini')
+                    ->label('Buat budget')
                     ->icon('heroicon-m-pencil')
                     ->color('info')
                     ->url(
@@ -87,23 +90,27 @@ class AnggaranProgramKerjasTable
                             'record' => $record->id,
                         ]),
                     )
-                    ->visible(fn($record) => is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')))
+                    ->visible(
+                        fn($record) =>
+                        is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                            && ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
+                    )
                     ->hidden(
                         fn($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
                         )
                     ),
-                ViewAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
-                            'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                // ViewAction::make()
+                //     ->url(
+                //         fn($record) => route('filament.admin.resources.anggaran-program-kerjas.view', [
+                //             'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                //         ]),
+                //     )
+                //     ->visible(fn($record) => ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
 
                 EditAction::make('editAnggaran') // Good practice to give unique names if multiple EditActions exist
-                    ->label('Ubah Anggaran')
+                    ->label('Ubah budget')
                     ->icon('heroicon-m-banknotes')
                     ->url(fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
                         'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
@@ -111,7 +118,7 @@ class AnggaranProgramKerjasTable
                     ->visible(
                         fn($record) =>
                         // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
-                        $record->id_organization == auth()->user()->id_organization
+                        ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
                             && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
                     )

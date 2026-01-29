@@ -3,10 +3,9 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -16,7 +15,7 @@ use Filament\Notifications\Notification;
 
 class RejectProgramKerjaByKepalaUnitAction
 {
-    public static function make($user = null): Action
+    public static function make($user = null, $idProgram = null): Action
     {
         if (!$user) {
             $user = auth()->user();
@@ -32,13 +31,11 @@ class RejectProgramKerjaByKepalaUnitAction
                     ->label('Nama project')
                     ->formatStateUsing(fn(ProgramKerja $record) => $record->nama_program_kerja),
                 TextEntry::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => QueryUtils::getGrandTotal(['id_program_kerja' => $record->id]))
                     ->label('Budget project')
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->money('IDR', locale: 'id')
                     ->default(0)
-                    ->belowContent(function ($record) {
-                        return AnggaranLinkHelper::make($record);
-                    }),
+                    ->html(),
                 Repeater::make('revisi')
                     ->hiddenLabel()
                     ->schema([
@@ -51,6 +48,7 @@ class RejectProgramKerjaByKepalaUnitAction
                                 'Sasaran peserta' => 'Sasaran peserta',
                                 'Phase project' => 'Project phase',
                                 'Raci' => 'Raci',
+                                'Budget project' => 'Budget project',
                             ])->live()->native(false),
                         Textarea::make('keterangan_revisi')->label('Keterangan revisi'),
                     ])->createItemButtonLabel('Tambah catatan')->itemNumbers(),
