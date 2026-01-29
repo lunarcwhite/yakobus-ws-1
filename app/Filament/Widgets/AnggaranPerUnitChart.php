@@ -56,7 +56,7 @@ class AnggaranPerUnitChart extends ApexChartWidget
         // Update Heading
         $grandTotal = $distribusiUnit->sum('total');
         $formattedTotal = FormatAngkaJadiMataUang::rupiah($grandTotal);
-        static::$heading = "Budget Overview - : $formattedTotal";
+        static::$heading = "Budget Overview : $formattedTotal";
 
         return [
             'chart' => [

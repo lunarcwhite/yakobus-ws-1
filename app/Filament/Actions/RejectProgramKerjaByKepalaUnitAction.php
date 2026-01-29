@@ -48,7 +48,7 @@ class RejectProgramKerjaByKepalaUnitAction
                                 'Sasaran peserta' => 'Sasaran peserta',
                                 'Phase project' => 'Project phase',
                                 'Raci' => 'Raci',
-                                'Budget project' => 'Budget project',
+                                'Budget project' => 'Budget',
                             ])->live()->native(false),
                         Textarea::make('keterangan_revisi')->label('Keterangan revisi'),
                     ])->createItemButtonLabel('Tambah catatan')->itemNumbers(),

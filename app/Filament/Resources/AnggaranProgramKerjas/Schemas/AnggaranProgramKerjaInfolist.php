@@ -36,8 +36,25 @@ class AnggaranProgramKerjaInfolist
                     ->columns(2)
                     ->columnSpanFull()
                     ->collapsible(),
+                Section::make('Budget summary')
+                    ->schema([
+                        TextEntry::make('id_program_kerja')
+                            ->label('Nama project')
+                            ->placeholder('-')
+                            ->hidden(),
+                        TextEntry::make('nama_project')
+                            ->label('Nama project')
+                            ->placeholder('-'),
+                        TextEntry::make('anggaran_project')
+                            ->money('IDR')
+                            ->label('Total budget project')
+                            ->default(0),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull()
+                    ->collapsible(),
                 self::layoutWithRevision('Budget project', 'Budget project', [
-                    Section::make('Rincian budget project')
+                    Section::make('Project budget detail')
                         ->schema([
                             RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                                 ->hiddenLabel()

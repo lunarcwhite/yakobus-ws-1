@@ -76,9 +76,11 @@ class ProgramKerjasTable
                                         ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
                                         ($sasaran->jenjang->jenjang ?? '')
                                 );
-                            })
-                            ->implode(', ');
-                    }),
+                            });
+                    })
+                    ->bulleted()
+                    ->limitList(2)
+                    ->expandableLimitedList(),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Ajaran')
                     ->searchable()

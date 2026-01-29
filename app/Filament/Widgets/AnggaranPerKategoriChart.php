@@ -50,7 +50,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             'organization_id' => $this->filter
         ])->sum('total');
 
-        return "Budget Overview - " . FormatAngkaJadiMataUang::rupiah($total);
+        return "Budget Overview : " . FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string
