@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Filament\Components\StatusKepemilikanText;
+use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
@@ -16,14 +17,16 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Request;
 
 class ProgramKerjaInfolist
 {
     public static function configure(Schema $schema): Schema
     {
         $user = Auth::user();
-        return $schema
+        $tab = Request::query('tab');
 
+        return $schema
             ->schema([
                 Section::make('Catatan Pengajuan')
                     ->icon('heroicon-m-information-circle')
@@ -62,7 +65,11 @@ class ProgramKerjaInfolist
                     ->tabs([
                         Tab::make('Informasi Project')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Informasi project')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Informasi project')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Informasi project', 'Informasi project', [
@@ -100,13 +107,6 @@ class ProgramKerjaInfolist
                                         TextEntry::make('status_approval')
                                             ->badge()
                                             ->label('Status approval project'),
-                                        TextEntry::make('anggaran_project')
-                                            ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
-                                            ->label('Budget project')
-                                            ->html()
-                                            ->money('IDR', locale: 'id')
-                                            ->default(0),
-
                                     ])->columns(3),
                                     Group::make()->schema([
                                         TextEntry::make('tujuanStrategis.tujuan_strategis')
@@ -129,7 +129,11 @@ class ProgramKerjaInfolist
                             ]),
                         Tab::make('Outcome')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Outcome')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Outcome')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Outcome', 'Outcome', [
@@ -178,7 +182,11 @@ class ProgramKerjaInfolist
                             ]),
                         Tab::make('Tanggal pelaksanaan project')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Tanggal pelaksanaan event')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Tanggal pelaksanaan event')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Tanggal pelaksanaan event', 'Tanggal pelaksanaan event', [
@@ -208,7 +216,11 @@ class ProgramKerjaInfolist
                             ]),
                         Tab::make('Sasaran peserta')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Sasaran peserta')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Sasaran peserta')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Sasaran peserta', 'Sasaran peserta', [
@@ -225,7 +237,11 @@ class ProgramKerjaInfolist
                             ]),
                         Tab::make('Project phase')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Phase project')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Phase project')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Project phase', 'Phase project', [
@@ -260,7 +276,11 @@ class ProgramKerjaInfolist
                             ]),
                         Tab::make('RACI')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Raci')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Raci')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
                                 self::layoutWithRevision('Aktor', 'Raci', [
@@ -286,35 +306,152 @@ class ProgramKerjaInfolist
                                         ->placeholder('Project ini tidak memiliki aktor (RACI)'),
                                 ])->columnSpanFull(),
                             ]),
-                        Tab::make('Budget')
+                        Tab::make('Project budget')
+                            ->schema([
+                                Section::make('Project budget summary')
+                                    ->collapsible()
+                                    ->schema([
+                                        TextEntry::make('total_budget')
+                                            ->label('Total budget')
+                                            ->weight('bold')
+                                            ->belowContent(function ($state, $record) {
+                                                if ($state == "Rp 0") {
+                                                    return AnggaranLinkHelper::make($record);
+                                                }
+                                                return null;
+                                            })
+                                            ->color('primary'),
+                                        RepeatableEntry::make('kategoriGroupedDetail')
+                                            ->hiddenLabel()
+                                            ->schema([
+                                                TextEntry::make('nama_kategori')
+                                                    ->hiddenLabel()
+                                                    ->weight('bold')
+                                                    ->color('info'),
+                                                RepeatableEntry::make('items')
+                                                    ->hiddenLabel()
+                                                    ->table([
+                                                        TableColumn::make('Budget item'),
+                                                        TableColumn::make('Rate'),
+                                                        TableColumn::make('Keterangan'),
+                                                        TableColumn::make('Qty'),
+                                                        TableColumn::make('Freq'),
+                                                        TableColumn::make('Vol'),
+                                                        TableColumn::make('Total'),
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('nama_item_anggaran')
+                                                            ->label('Item Anggaran')
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('harga_satuan')
+                                                            ->label('Rate')
+                                                            ->html()
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('keterangan')
+                                                            ->label('Keterangan')
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('qty')->label('Q1')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('freq')->label('Q2')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('vol')->label('Q3')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('total_budget_line')
+                                                            ->label('Total')
+                                                            ->money('IDR', locale: 'id')
+                                                            ->placeholder('-')
+                                                    ]),
+
+                                            ])
+                                            ->columnSpanFull()
+                                    ])->columnSpanFull(),
+                            ]),
+                        Tab::make('Event budget')
                             ->badge(function ($record) {
-                                return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Budget project')->count();
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Budget project')->count();
+                                if ($jumlah > 0) {
+                                    return $jumlah;
+                                }
+                                return null;
                             })
                             ->schema([
-                                self::layoutWithRevision('Aktor', 'Raci', [
-                                    RepeatableEntry::make('aktor')
+                                self::layoutWithRevision('Event budget distribution', 'Budget project', [
+                                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                                         ->hiddenLabel()
-                                        ->table([
-                                            TableColumn::make('Nama'),
-                                            TableColumn::make('RACI')
-                                                ->width(110),
-                                            TableColumn::make('Peran'),
-                                            TableColumn::make('Unit/division terkait'),
-                                            TableColumn::make('Keterangan'),
-                                        ])
+                                        ->contained(false)
                                         ->schema([
-                                            TextEntry::make('employee.nama')->label('Nama pegawai'),
-                                            TextEntry::make('darci.darci')->label('RACI'),
-                                            TextEntry::make('peran.peran')->label('Peran'),
-                                            TextEntry::make('unit_bagian_terkait')->label('Unit/division terkait'),
-                                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
+                                            TextEntry::make('nama_kegiatan')
+                                                ->hiddenLabel()
+                                                ->weight('bold')
+                                                ->color('primary'),
+                                            RepeatableEntry::make('budgetCategories')
+                                                ->hiddenLabel()
+                                                ->schema([
+                                                    TextEntry::make(name: 'nama_kategori')
+                                                        ->hiddenLabel()
+                                                        ->weight('bold')
+                                                        ->color('info'),
+                                                    RepeatableEntry::make('items')
+                                                        ->hiddenLabel()
+                                                        ->contained(false)
+                                                        ->table([
+                                                            TableColumn::make('Budget item'),
+                                                            TableColumn::make('Rate'),
+                                                            TableColumn::make('Keterangan'),
+                                                            TableColumn::make('Qty'),
+                                                            TableColumn::make('Freq'),
+                                                            TableColumn::make('Vol'),
+                                                            TableColumn::make('Total'),
+                                                        ])
+                                                        ->schema([
+                                                            TextEntry::make('nama_item_anggaran')
+                                                                ->label('Item Anggaran')
+                                                                ->placeholder('-'),
+                                                            TextEntry::make('harga_satuan')
+                                                                ->label('Rate')
+                                                                ->html()
+                                                                ->placeholder('-'),
+                                                            TextEntry::make('keterangan')
+                                                                ->label('Keterangan')
+                                                                ->placeholder('-'),
+
+                                                            TextEntry::make('qty')->label('Q1')
+                                                                ->numeric()
+                                                                ->placeholder('-'),
+
+                                                            TextEntry::make('freq')->label('Q2')
+                                                                ->numeric()
+                                                                ->placeholder('-'),
+
+                                                            TextEntry::make('vol')->label('Q3')
+                                                                ->numeric()
+                                                                ->placeholder('-'),
+
+                                                            TextEntry::make('total_budget_line')
+                                                                ->label('Total')
+                                                                ->money('IDR', locale: 'id')
+                                                                ->placeholder('-')
+                                                        ]),
+                                                ]),
                                         ])
-                                        ->columns(2)
-                                        ->label('')
-                                        ->placeholder('Project ini tidak memiliki aktor (RACI)'),
+                                        ->columnSpanFull()
                                 ])->columnSpanFull(),
                             ]),
                     ])
+                    ->activeTab(function () use ($tab) {
+                        if (filled($tab)) {
+                            return 7;
+                        } else {
+                            return 1;
+                        }
+                    })
                     ->columnSpanFull(),
 
                 // Section::make('Revisi')
@@ -336,12 +473,12 @@ class ProgramKerjaInfolist
                 //             ->placeholder('Belum ada data'),
                 //     ])->columnSpanFull(),
 
-                Section::make('Status & Waktu')
-                    ->collapsible()
-                    ->schema([
-                        TextEntry::make('created_at')->label('Created At')->dateTime(),
-                        TextEntry::make('updated_at')->label('Updated At')->dateTime(),
-                    ])->columns(2)->columnSpanFull(),
+                // Section::make('Status & Waktu')
+                //     ->collapsible()
+                //     ->schema([
+                //         TextEntry::make('created_at')->label('Created At')->dateTime(),
+                //         TextEntry::make('updated_at')->label('Updated At')->dateTime(),
+                //     ])->columns(2)->columnSpanFull(),
             ]);
     }
 
