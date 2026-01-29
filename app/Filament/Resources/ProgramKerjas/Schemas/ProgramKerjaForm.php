@@ -298,6 +298,7 @@ class ProgramKerjaForm
                                         ->searchable()
                                         ->label('Jenjang peserta'),
                                 ])
+                                ->cloneable()
                                 ->itemNumbers()
                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                         ]),
