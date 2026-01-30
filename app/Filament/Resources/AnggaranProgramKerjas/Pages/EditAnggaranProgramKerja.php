@@ -4,6 +4,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
+use App\Models\ProgramKerja;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -161,7 +162,11 @@ class EditAnggaranProgramKerja extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make(),
+            ViewAction::make()
+                ->url(
+                    fn(AnggaranProgramKerja $record) =>
+                    $record->programKerja->getAnggaranUrl()
+                ),
             DeleteAction::make()->action(
                 fn(AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()
             ),

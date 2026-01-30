@@ -29,6 +29,7 @@ class ProgramKerjasTable
         $user = Auth::user();
 
         return $table
+            ->striped()
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: QueryUtils::getGrandTotal([
@@ -90,7 +91,15 @@ class ProgramKerjasTable
                 TextColumn::make('organization.nama_organization')
                     ->label('Unit/Division') // Renamed for clarity
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(
+                        function () use ($user) {
+                            if ($user->id_organization != null) {
+                                return  false;
+                            }
+                            return true;
+                        }
+                    ),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')

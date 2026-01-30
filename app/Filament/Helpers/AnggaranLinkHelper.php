@@ -12,41 +12,58 @@ class AnggaranLinkHelper
         ProgramKerja $record,
         array $hiddenStatuses = [],
         array $options = [],
-        array $forceInputStatuses = [StatusApproval::PENDING], // <-- tambahan
+        array $forceInputStatuses = [StatusApproval::PENDING],
+        $isEdit = false
     ): ?HtmlString {
         $hiddenStatuses = empty($hiddenStatuses)
             ? StatusApproval::hiddenForEditable()
             : $hiddenStatuses;
 
-        $status = $record->status_approval; // bisa enum atau int, mengikuti sistem kamu
+        $status     = $record->status_approval;
         $isReadOnly = in_array($status, $hiddenStatuses);
-        $hasBudget = $record->anggaranProgramKerja->isNotEmpty();
+        $hasBudget  = $record->anggaranProgramKerja->isNotEmpty();
 
-        // 1) Read-only: hanya boleh lihat, dan hanya kalau budget sudah ada
+        /**
+         * =========================
+         * READ ONLY MODE
+         * =========================
+         */
         if ($isReadOnly) {
+            // ❗ Tambahan: read-only + edit → sembunyikan
+            if ($isEdit) {
+                return null;
+            }
+
             if (! $hasBudget) {
-                return null; // read-only tapi belum ada budget -> sembunyikan
+                return null;
             }
 
             $label = 'Lihat Budget';
         } else {
-            // 2) Logic label asli
-            $label = $hasBudget ? 'Lihat Budget' : '+ Input Budget';
+            /**
+             * =========================
+             * EDITABLE MODE
+             * =========================
+             */
 
-            // 3) Pengecualian: PENDING + budget kosong harus tetap bisa input
+            if ($hasBudget) {
+                $label = $isEdit ? 'Edit Budget' : 'Lihat Budget';
+            } else {
+                $label = '+ Input Budget';
+            }
+
             $forceInput = (! $hasBudget) && in_array($status, $forceInputStatuses);
 
-            // 4) Guard asli (tetap), kecuali kasus forceInput
             if (! $hasBudget && ! $forceInput && ! $record->canInputBudget()) {
                 return null;
             }
         }
 
-        $color = $options['color'] ?? '#d97706';
+        $color      = $options['color'] ?? '#d97706';
         $fontWeight = $options['fontWeight'] ?? '500';
 
         return new HtmlString("
-            <a href='{$record->getAnggaranUrl()}'
+            <a href='{$record->getAnggaranUrl($isEdit)}'
                style='color: {$color}; text-decoration: none; font-weight: {$fontWeight};'
                onmouseover='this.style.textDecoration=\"underline\"'
                onmouseout='this.style.textDecoration=\"none\"'>

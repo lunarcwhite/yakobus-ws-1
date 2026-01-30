@@ -442,11 +442,14 @@ class ProgramKerja extends Model
         return $this->hasMany(CatatanProgramKerja::class, 'id_program_kerja', 'id');
     }
 
-    public function getAnggaranUrl(): string
+    public function getAnggaranUrl($isEdit = false): string
     {
         $anggaranId = $this->anggaranProgramKerja()->value('id');
 
         if ($anggaranId) {
+            if ($isEdit == true) {
+                return AnggaranProgramKerjaResource::getUrl('edit', ['record' => $anggaranId]);
+            }
             return ProgramKerjaResource::getUrl('view', ['record' => $this->id, 'tab' => "Budget"]);
         }
 
