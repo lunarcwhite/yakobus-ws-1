@@ -158,7 +158,10 @@ class ApprovalProgramKerjasTable
 
                 TextColumn::make('catatanProgramKerja.catatan')
                     ->label('Catatan pengajuan')
-                    ->default('-'),
+                    ->default('-')
+                    ->bulleted()
+                    ->limitList(2)
+                    ->expandableLimitedList(),
 
                 TextColumn::make('created_at')
                     ->dateTime()

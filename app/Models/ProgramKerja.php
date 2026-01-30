@@ -11,6 +11,7 @@ use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Utils\ScheduleConflictChecker;
 
 class ProgramKerja extends Model
@@ -441,12 +442,15 @@ class ProgramKerja extends Model
         return $this->hasMany(CatatanProgramKerja::class, 'id_program_kerja', 'id');
     }
 
-    public function getAnggaranUrl(): string
+    public function getAnggaranUrl($isEdit = false): string
     {
         $anggaranId = $this->anggaranProgramKerja()->value('id');
 
         if ($anggaranId) {
-            return AnggaranProgramKerjaResource::getUrl('view', ['record' => $anggaranId]);
+            if ($isEdit == true) {
+                return AnggaranProgramKerjaResource::getUrl('edit', ['record' => $anggaranId]);
+            }
+            return ProgramKerjaResource::getUrl('view', ['record' => $this->id, 'tab' => "Budget"]);
         }
 
         return AnggaranProgramKerjaResource::getUrl('create', ['record' => $this->id]);
@@ -475,5 +479,10 @@ class ProgramKerja extends Model
             ->setOrganizationId($this->id_organization)
             ->ignoreRecordId($this->id)
             ->getFormattedHtmlResult();
+    }
+
+    public function kategoriOutcome()
+    {
+        return $this->belongsTo(KategoriOutcome::class, 'id_kategori_outcome', 'id');
     }
 }

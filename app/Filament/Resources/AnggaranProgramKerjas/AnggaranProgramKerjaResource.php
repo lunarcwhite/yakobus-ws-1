@@ -58,7 +58,7 @@ class AnggaranProgramKerjaResource extends Resource
         return [
             'index' => ListAnggaranProgramKerjas::route('/'),
             'create' => CreateAnggaranProgramKerja::route('/create'),
-            'view' => ViewAnggaranProgramKerja::route('/{record}'),
+            // 'view' => ViewAnggaranProgramKerja::route('/{record}'),
             'edit' => EditAnggaranProgramKerja::route('/{record}/edit'),
         ];
     }

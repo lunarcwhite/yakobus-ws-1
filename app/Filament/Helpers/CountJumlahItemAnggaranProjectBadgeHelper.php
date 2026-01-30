@@ -20,7 +20,7 @@ class CountJumlahItemAnggaranProjectBadgeHelper
         $result = app(BudgetItemCounter::class)->count($idProgramKerja);
 
         $cfg = [
-            'icon' => '💡',
+            'icon' => '📊',
         ];
 
         /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusRevisi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -15,6 +16,10 @@ class RevisiProgramKerja extends Model
         'keterangan_revisi',
         'status_revisi',
         'id_user'
+    ];
+
+    protected $casts = [
+        'status_revisi' => StatusRevisi::class,
     ];
 
     public function programKerja()

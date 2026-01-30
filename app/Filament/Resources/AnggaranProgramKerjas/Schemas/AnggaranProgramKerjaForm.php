@@ -59,7 +59,7 @@ class AnggaranProgramKerjaForm
                             ->hiddenLabel()
                             ->reorderable(false)
                             ->collapsible()
-                            ->addActionLabel('Buat budget untuk event project yang lain')
+                            ->addActionLabel('Buat budget event lain')
                             ->itemLabel(function (array $state): string {
                                 $namaEvent = '';
                                 if (!empty($state['id_tanggal_pelaksanaan_kegiatan'])) {
@@ -69,7 +69,7 @@ class AnggaranProgramKerjaForm
 
                                 // Perbaikan Logika Kalkulasi: Harus lewat budgetCategory
                                 $total = BudgetCalculation::calculateEvent($state);
-
+                                // return "{$namaEvent}";
 
                                 return "Total budget event {$namaEvent} : Rp " . number_format($total, 0, ',', '.');
                             })
@@ -92,7 +92,8 @@ class AnggaranProgramKerjaForm
                                     ->label('Budget category')
                                     ->reorderable(false)
                                     ->collapsible()
-                                    ->addActionLabel('Buat budget item dengan category lain')
+                                    ->collapsed()
+                                    ->addActionLabel('Tambah budget category')
                                     ->itemLabel(function (array $state): ?string {
 
                                         $kategoriName = null;
@@ -119,6 +120,8 @@ class AnggaranProgramKerjaForm
                                         Repeater::make('items')
                                             ->label('Budget item')
                                             ->reorderable(false)
+                                            ->collapsed()
+
                                             ->itemLabel(function (array $state): ?string {
                                                 // Ambil nama item dari model berdasarkan id yang dipilih
                                                 $itemName = null;
@@ -133,7 +136,7 @@ class AnggaranProgramKerjaForm
                                             })
                                             ->defaultItems(1)
                                             ->collapsible()
-                                            ->addActionLabel('Tambah budget item baru')
+                                            ->addActionLabel('Tambah budget item')
                                             ->live()
                                             ->schema([
                                                 Group::make()->schema([
@@ -169,6 +172,7 @@ class AnggaranProgramKerjaForm
                                                     ->reorderable(false)
                                                     ->addActionLabel('Tambah budget line')
                                                     ->live()
+                                                    ->collapsed()
                                                     ->table([
                                                         TableColumn::make('Rate')
                                                             ->width('150px'),
@@ -313,7 +317,12 @@ class AnggaranProgramKerjaForm
                                                     ->columnSpanFull(),
                                             ])
                                             ->columnSpanFull(),
-                                    ])
+                                    ]),
+                                TextInput::make('total_event')
+                                    ->hiddenLabel()
+                                    ->placeholder('Rp 000')
+                                    ->default('tes')
+                                    ->disabled()
                             ])
                             ->cloneable()
                             ->columnSpanFull(),

@@ -8,10 +8,12 @@ use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\ProgramKerjaStatusUpdater;
+use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 class ViewProgramKerja extends ViewRecord
@@ -51,5 +53,19 @@ class ViewProgramKerja extends ViewRecord
                     )
                 ),
         ];
+    }
+    public function getRecord(): Model
+    {
+        $record = parent::getRecord();
+        $idProgram = $record->id;
+
+        $result = app(BudgetItemCounter::class)->count($idProgram);
+        // dd($result);
+
+        $record->tanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
+        $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
+        $record->total_budget = $result['total_budget'];
+
+        return $record;
     }
 }

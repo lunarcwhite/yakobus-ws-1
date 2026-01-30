@@ -130,6 +130,9 @@ class ProgramKerjaForm
                                 Select::make('id_tujuan_strategis')
                                     ->label('Project Strategic Objectives')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
+                                Select::make('id_kategori_outcome')
+                                    ->label('Kategori Outcome')
+                                    ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Unit/Division?')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
@@ -298,6 +301,7 @@ class ProgramKerjaForm
                                         ->searchable()
                                         ->label('Jenjang peserta'),
                                 ])
+                                ->cloneable()
                                 ->itemNumbers()
                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                         ]),

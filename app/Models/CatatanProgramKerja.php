@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusCatatan;
 use Illuminate\Database\Eloquent\Model;
 
 class CatatanProgramKerja extends Model
@@ -12,6 +13,11 @@ class CatatanProgramKerja extends Model
         'id_program_kerja',
         'catatan',
         'created_by',
+        'status'
+    ];
+
+    protected $casts = [
+        'status_catatan' => StatusCatatan::class,
     ];
 
     public function programKerja()
@@ -23,10 +29,4 @@ class CatatanProgramKerja extends Model
     {
         return $this->belongsTo(User::class, 'created_by', 'id');
     }
-}
-
-enum StatusCatatan: int
-{
-    case AKTIF = 1;
-    case TIDAK_AKTIF = 0;
 }

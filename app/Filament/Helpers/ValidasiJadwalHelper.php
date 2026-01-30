@@ -80,27 +80,69 @@ class ValidasiJadwalHelper
             ->values()
             ->all();
 
-        $html = '<div style="font-size: 0.75rem;">';
-        $html .= '<span style="color: #dc2626; font-weight: bold; display: block; margin-bottom: 2px;">⚠️ Bentrok tanggal:</span>';
-        $html .= '<ul style="list-style-type: disc; padding-left: 14px; margin: 0; color: #7f1d1d;">';
+        // $html = '<div style="font-size: 0.75rem;">';
+        // $html .= '<span style="color: #dc2626; font-weight: bold; display: block; margin-bottom: 2px;">⚠️ Bentrok tanggal:</span>';
+        // $html .= '<ul style="list-style-type: disc; padding-left: 14px; margin: 0; color: #7f1d1d;">';
 
-        // Foundation (priority)
-        foreach ($foundationConflicts as $name) {
-            $html .= "<li style='margin-bottom: 1px; line-height: 1.2; font-weight: 600;'>{$name}</li>";
+        // // Foundation (priority)
+        // foreach ($foundationConflicts as $name) {
+        //     $html .= "<li style='margin-bottom: 1px; line-height: 1.2; font-weight: 600;'>{$name}</li>";
+        // }
+
+        // // Holiday
+        // foreach ($holidayConflicts as $name) {
+        //     $html .= "<li style='margin-bottom: 1px; line-height: 1.2; color: #ea580c;'>{$name}</li>";
+        // }
+
+        // // Programs
+        // foreach ($conflictNames as $name) {
+        //     $html .= "<li style='margin-bottom: 1px; line-height: 1.2;'>{$name}</li>";
+        // }
+
+        // $html .= '</ul></div>';
+
+        // return new HtmlString($html);
+        // Bangun teks multiline untuk tooltip
+        $detailText = "Detail:\n";
+
+        foreach ($foundationConflicts as $item) {
+            $detailText .= "- {$item}\n";
         }
 
-        // Holiday
-        foreach ($holidayConflicts as $name) {
-            $html .= "<li style='margin-bottom: 1px; line-height: 1.2; color: #ea580c;'>{$name}</li>";
+        foreach ($holidayConflicts as $item) {
+            $detailText .= "- {$item}\n";
         }
 
-        // Programs
-        foreach ($conflictNames as $name) {
-            $html .= "<li style='margin-bottom: 1px; line-height: 1.2;'>{$name}</li>";
+        foreach ($conflictNames as $item) {
+            // hilangkan tag HTML karena title="" tidak boleh mengandung markup
+            $plain = strip_tags($item);
+            $detailText .= "- {$plain}\n";
         }
 
-        $html .= '</ul></div>';
+        // Escape untuk atribut title
+        $detailEscaped = e($detailText);
 
-        return new HtmlString($html);
+        // Kembalikan komponen tooltip
+        return new HtmlString("
+            <span
+                title=\"{$detailEscaped}\"
+                style=\"
+                    display:inline-flex;
+                    align-items:center;
+                    gap:6px;
+                    padding:2px 8px;
+                    font-size:12px;
+                    font-weight:700;
+                    cursor:help;
+                    background:#fee2e2;
+                    color:#b91c1c;
+                    border:1px solid #fca5a5;
+                    border-radius:4px;
+                \"
+            >
+                <span style=\"font-size:12px;\">⚠</span>
+                Bentrok
+            </span>
+        ");
     }
 }
