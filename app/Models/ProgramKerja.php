@@ -480,4 +480,9 @@ class ProgramKerja extends Model
             ->ignoreRecordId($this->id)
             ->getFormattedHtmlResult();
     }
+
+    public function kategoriOutcome()
+    {
+        return $this->belongsTo(KategoriOutcome::class, 'id_kategori_outcome', 'id');
+    }
 }

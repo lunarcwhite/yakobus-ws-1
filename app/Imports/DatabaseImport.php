@@ -29,6 +29,7 @@ class DatabaseImport implements WithMultipleSheets
             'akun_kepala_unit' => new AkunKepalaUnitImport,
             'tujuan_strategis' => new TujuanStrategisImport,
             'kategori_penjadwalan' => new KategoriBakuImport,
+            'kategori_outcome' => new KategoriOutcomeImport,
         ];
     }
 }
