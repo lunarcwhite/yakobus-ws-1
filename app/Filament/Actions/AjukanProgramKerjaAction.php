@@ -28,12 +28,12 @@ class AjukanProgramKerjaAction
             ->visible(
                 fn(?ProgramKerja $record) =>
                 $record &&
-                    $record->id_organization == auth()->user()->id_organization &&
+                    // $record->id_organization == auth()->user()->id_organization &&
                     in_array(
                         $record->status_approval,
                         StatusApproval::showForEditable()
                     ) &&
-                    !auth()->user()->hasRole('PLH') &&
+                    !auth()->user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT']) &&
                     $record->isComplete()
             )
             ->modalHeading('Ajukan Project?')

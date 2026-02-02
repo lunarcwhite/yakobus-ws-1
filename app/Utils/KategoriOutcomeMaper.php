@@ -19,10 +19,10 @@ class KategoriOutcomeMaper
          * Silakan sesuaikan ke database kamu.
          */
         $mapUnit = [
-            'tk'  => 'TK',
-            'sd'  => 'SD',
-            'smp' => 'SMP',
-            'sma' => 'SMA',
+            'TK'  => 'TK',
+            'SD'  => 'SD',
+            'SMP' => 'SMP',
+            'SMA' => 'SMA',
         ];
 
         // Tentukan unit organisasi

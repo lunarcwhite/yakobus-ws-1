@@ -53,13 +53,13 @@ class AnggaranProgramKerjaForm
                         ->dehydrated(true)
                         ->required()
                 ])->columnSpanFull(),
-                Section::make('Budget Project')
+                Section::make('Project budget')
                     ->schema([
                         Repeater::make('tanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
                             ->reorderable(false)
                             ->collapsible()
-                            ->addActionLabel('Buat budget untuk event project yang lain')
+                            ->addActionLabel('Buat budget event lain')
                             ->itemLabel(function (array $state): string {
                                 $namaEvent = '';
                                 if (!empty($state['id_tanggal_pelaksanaan_kegiatan'])) {
@@ -69,7 +69,7 @@ class AnggaranProgramKerjaForm
 
                                 // Perbaikan Logika Kalkulasi: Harus lewat budgetCategory
                                 $total = BudgetCalculation::calculateEvent($state);
-
+                                // return "{$namaEvent}";
 
                                 return "Total budget event {$namaEvent} : Rp " . number_format($total, 0, ',', '.');
                             })
@@ -92,7 +92,9 @@ class AnggaranProgramKerjaForm
                                     ->label('Budget category')
                                     ->reorderable(false)
                                     ->collapsible()
-                                    ->addActionLabel('Buat budget item dengan category lain')
+                                    ->live()
+                                    ->collapsed()
+                                    ->addActionLabel('Tambah budget category')
                                     ->itemLabel(function (array $state): ?string {
 
                                         $kategoriName = null;
@@ -119,6 +121,8 @@ class AnggaranProgramKerjaForm
                                         Repeater::make('items')
                                             ->label('Budget item')
                                             ->reorderable(false)
+                                            ->collapsed()
+                                            ->live()
                                             ->itemLabel(function (array $state): ?string {
                                                 // Ambil nama item dari model berdasarkan id yang dipilih
                                                 $itemName = null;
@@ -133,7 +137,7 @@ class AnggaranProgramKerjaForm
                                             })
                                             ->defaultItems(1)
                                             ->collapsible()
-                                            ->addActionLabel('Tambah budget item baru')
+                                            ->addActionLabel('Tambah budget item')
                                             ->live()
                                             ->schema([
                                                 Group::make()->schema([
@@ -169,6 +173,7 @@ class AnggaranProgramKerjaForm
                                                     ->reorderable(false)
                                                     ->addActionLabel('Tambah budget line')
                                                     ->live()
+                                                    ->collapsed()
                                                     ->table([
                                                         TableColumn::make('Rate')
                                                             ->width('150px'),
@@ -311,9 +316,72 @@ class AnggaranProgramKerjaForm
                                                             }),
                                                     ])
                                                     ->columnSpanFull(),
+                                                TextEntry::make('total_item')
+                                                    ->hiddenLabel()
+                                                    ->disabled()
+                                                    ->reactive()
+                                                    ->color('gray')
+                                                    ->state(function (Get $get) {
+
+                                                        $itemId = $get('id_item_anggaran');
+                                                        $itemName = '';
+                                                        if ($itemId) {
+                                                            $item = ItemAnggaran::find($itemId);
+                                                            $itemName = $item?->nama_item_anggaran ?? '';
+                                                        }
+
+                                                        // Hitung total event
+                                                        $total = BudgetCalculation::calculateItem($get());
+
+                                                        return "Total budget item {$itemName}: Rp " . number_format($total, 0, ',', '.');
+                                                    })
                                             ])
                                             ->columnSpanFull(),
-                                    ])
+                                        TextEntry::make('total_kategori')
+                                            ->hiddenLabel()
+                                            ->disabled()
+                                            ->reactive()
+                                            ->color('info')
+                                            ->state(function (Get $get) {
+
+                                                $kategoriId = $get('id_kategori_item_anggaran');
+
+                                                // Ambil nama event
+                                                $kategoriName = '';
+                                                if ($kategoriId) {
+                                                    $kategori = KategoriItemAnggaran::find($kategoriId);
+                                                    $kategoriName = $kategori?->nama_kategori_item_anggaran ?? '';
+                                                }
+
+                                                // Hitung total event
+                                                $total = BudgetCalculation::calculateCategory($get());
+
+                                                return "Total budget category {$kategoriName}: Rp " . number_format($total, 0, ',', '.');
+                                            })
+                                    ]),
+                                TextEntry::make('total_event')
+                                    ->hiddenLabel()
+                                    ->disabled()
+                                    ->reactive()
+                                    ->color('primary')
+                                    ->state(function (Get $get) {
+
+                                        $eventId = $get('id_tanggal_pelaksanaan_kegiatan');
+
+                                        // Ambil nama event
+                                        $namaEvent = '';
+                                        if ($eventId) {
+                                            $event = TanggalPelaksanaanKegiatan::find($eventId);
+                                            $namaEvent = $event?->nama_event_dengan_tanggal ?? '';
+                                        }
+
+                                        // Hitung total event
+                                        $total = BudgetCalculation::calculateEvent($get());
+
+                                        return "Total budget event {$namaEvent}: Rp " . number_format($total, 0, ',', '.');
+                                    })
+
+
                             ])
                             ->cloneable()
                             ->columnSpanFull(),

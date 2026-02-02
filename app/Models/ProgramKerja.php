@@ -46,6 +46,7 @@ class ProgramKerja extends Model
         'stamps_diapprove_kepala_unit',
         'stamps_diapprove_plh',
         'batas_waktu_diapprove',
+        'id_kategori_outcome'
 
     ];
 
@@ -460,7 +461,7 @@ class ProgramKerja extends Model
     {
         $user = auth()->user();
         return $user &&
-            $user->hasRole(['KEPALA_UNIT', 'UNIT']) &&
+            $user->hasRole(['PIC', 'UNIT']) &&
             !$this->anggaranProgramKerja;
     }
 

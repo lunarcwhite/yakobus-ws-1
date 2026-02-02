@@ -108,6 +108,9 @@ class ProgramKerjaInfolist
                                         TextEntry::make('status_approval')
                                             ->badge()
                                             ->label('Status approval project'),
+                                        TextEntry::make('kategoriOutcome.kategori_outcome')
+                                            ->badge()
+                                            ->label('Kategori Outcome'),
                                     ])->columns(3),
                                     Group::make()->schema([
                                         TextEntry::make('tujuanStrategis.tujuan_strategis')

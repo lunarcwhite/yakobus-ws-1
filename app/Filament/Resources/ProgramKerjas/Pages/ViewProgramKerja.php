@@ -66,6 +66,8 @@ class ViewProgramKerja extends ViewRecord
         $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
 
+        $record->syncOriginal(); // Sync original agar atribut tambahan diatas tidak masuk ke database jika ada update data
+
         return $record;
     }
 }
