@@ -6,7 +6,6 @@ use App\Enums\StatusApproval;
 use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\ValidasiJadwalText;
-use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
@@ -83,12 +82,12 @@ class ApprovalProgramKerjasTable
 
                 TextColumn::make('tanggal_mulai_rentang_program')
                     ->label('Tanggal mulai')
-                    ->date()
+                    ->date('d F Y')
                     ->sortable(),
 
                 TextColumn::make('tanggal_selesai_rentang_program')
                     ->label('Tanggal selesai')
-                    ->date()
+                    ->date('d F Y')
                     ->sortable(),
 
                 TextColumn::make('status_approval')

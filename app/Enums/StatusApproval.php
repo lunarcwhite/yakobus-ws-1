@@ -51,10 +51,10 @@ enum StatusApproval: int implements HasLabel, HasColor
     public static function hiddenForEditable(): array
     {
         return [
-            self::DIAJUKAN,
-            self::DIAJUKAN_KE_PLH,
-            self::DIAPPROVE_KEPALA_UNIT,
-            self::DIAPPROVE_PLH,
+            StatusApproval::DIAJUKAN,
+            StatusApproval::DIAJUKAN_KE_PLH,
+            StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAPPROVE_PLH,
         ];
     }
 
@@ -70,8 +70,8 @@ enum StatusApproval: int implements HasLabel, HasColor
     public static function showInApprovalKepalaUnit(): array
     {
         return [
-            StatusApproval::DIREJECT_KEPALA_UNIT,
-            StatusApproval::DIREJECT_PLH,
+            // StatusApproval::DIREJECT_KEPALA_UNIT,
+            // StatusApproval::DIREJECT_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
             StatusApproval::DIAJUKAN
         ];

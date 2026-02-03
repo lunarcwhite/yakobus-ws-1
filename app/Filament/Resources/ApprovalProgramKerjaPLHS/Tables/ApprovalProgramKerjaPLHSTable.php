@@ -53,14 +53,10 @@ class ApprovalProgramKerjaPLHSTable
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->alignCenter(),
 
-            TextColumn::make('total_diajukan')
+            TextColumn::make('anggaran_organization')
                 ->label('Plafon Unit')
                 ->color('gray')
                 ->money('IDR')
-                ->state(fn(Organization $record) => QueryUtils::getGrandTotal([
-                    'organization_id' => $record->id,
-                    'status_approval' => StatusApproval::DIAJUKAN_KE_PLH,
-                ]))
                 ->description(fn(Organization $record) => new HtmlString(
                     "<div style='margin-top:6px;'>" . (OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '') . "</div>"
                 ))

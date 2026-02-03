@@ -27,6 +27,7 @@ class IssuePickerFormHelper
         string $repeaterName = 'revisi',
         string $repeaterLabel = 'Keterangan revisi',
         int $maxHeight = 300,
+        bool $canAdd = true
     ): array {
         $components = [];
 
@@ -104,6 +105,9 @@ class IssuePickerFormHelper
                     ->rows(2)
                     ->placeholder('Detail masalah...'),
             ])
+            ->addable(function () use ($canAdd) {
+                return $canAdd;
+            })
             ->itemNumbers();
 
         return $components;

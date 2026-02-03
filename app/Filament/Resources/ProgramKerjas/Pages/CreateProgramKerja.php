@@ -79,10 +79,6 @@ class CreateProgramKerja extends CreateRecord
         $data = $this->data;
         $faseState = $this->form->getRawState();
 
-        // 1. Clear Draft Script
-        $this->clearDraftScript();
-
-        // 2. Simpan Fase & Aktivitas
         foreach ($faseState as $key => $items) {
             if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
                 $faseId = str_replace('aktivitas_fase_', '', $key);
@@ -98,7 +94,6 @@ class CreateProgramKerja extends CreateRecord
             }
         }
 
-        // 3. Logic Aktor & User Creation
         if (!empty($data['aktor']) && is_array($data['aktor'])) {
             foreach ($data['aktor'] as $item) {
                 if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
@@ -116,13 +111,6 @@ class CreateProgramKerja extends CreateRecord
         }
 
         Notification::make()->success()->title('Program Kerja & Jadwal Berhasil Dibuat')->send();
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            $this->getClearDraftAction(), // Panggil Action hapus draft dari Trait
-        ];
     }
 
     protected function getRedirectUrl(): string

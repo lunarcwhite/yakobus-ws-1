@@ -466,21 +466,35 @@ class ProgramKerja extends Model
     }
 
     /**
-     * Mendapatkan hasil pengecekan bentrok jadwal dalam bentuk HTML
+     * Mendapatkan hasil pengecekan bentrok jadwal dalam bentuk HTML atau RAW data
      */
-    public function getScheduleConflictAlert(): string
+    public function getScheduleConflictAlert(bool $global = false, bool $asHtml = true)
     {
-        // Cek apakah ada tanggal pelaksanaan
+        // Tidak ada tanggal pelaksanaan → tidak ada bentrok
         if ($this->tanggalPelaksanaanKegiatan()->doesntExist()) {
-            return '';
+            return $asHtml ? '' : [];
         }
 
-        return (new ScheduleConflictChecker())
+        $checker = (new ScheduleConflictChecker())
             ->setActivities($this->tanggalPelaksanaanKegiatan)
-            ->setOrganizationId($this->id_organization)
-            ->ignoreRecordId($this->id)
-            ->getFormattedHtmlResult();
+            ->ignoreRecordId($this->id);
+
+        // Mode global / non-global
+        if ($global) {
+            $checker->checkProgramsGlobally();
+        } else {
+            $checker->setOrganizationId($this->id_organization);
+        }
+
+        // Return raw data
+        if (! $asHtml) {
+            return $checker->check(); // raw array
+        }
+
+        // Return HTML
+        return $checker->getFormattedHtmlResult();
     }
+
 
     public function kategoriOutcome()
     {

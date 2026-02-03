@@ -81,11 +81,10 @@ class EditProgramKerja extends EditRecord
         $orgId = $this->data['id_organization'] ?? auth()->user()?->id_organization;
 
         // Cek konflik jadwal via utils 
-        $conflictMessage = (new ScheduleConflictChecker())
-            ->setActivities($activities)
-            ->setOrganizationId($orgId)
-            ->ignoreRecordId($this->record->id)
-            ->getFormattedHtmlResult();
+        $conflictMessage = $this->record?->getScheduleConflictAlert(
+            global: false,
+            asHtml: true
+        );
 
         if ($conflictMessage) {
             $this->mountAction('openConflictConfirmation', ['message' => $conflictMessage]);

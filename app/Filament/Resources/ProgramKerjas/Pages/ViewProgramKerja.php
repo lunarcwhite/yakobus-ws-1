@@ -43,7 +43,7 @@ class ViewProgramKerja extends ViewRecord
                     );
                     Notification::make()->title('Project Approved')->success()->send();
                 })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
-            RejectProgramKerjaByKepalaUnitAction::make($user),
+            RejectProgramKerjaByKepalaUnitAction::make($user, $this->record->id),
             EditAction::make()
                 ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
                 ->hidden(
@@ -62,7 +62,7 @@ class ViewProgramKerja extends ViewRecord
         $result = app(BudgetItemCounter::class)->count($idProgram);
         // dd($result);
 
-        $record->tanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
+        $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
 
