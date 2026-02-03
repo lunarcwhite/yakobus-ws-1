@@ -46,6 +46,7 @@ class ProgramKerja extends Model
         'stamps_diapprove_kepala_unit',
         'stamps_diapprove_plh',
         'batas_waktu_diapprove',
+        'id_kategori_outcome'
 
     ];
 
@@ -124,17 +125,44 @@ class ProgramKerja extends Model
             $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
         }
 
-        foreach (FaseAktifitas::all() as $fase) {
-            $exists = $this->faseProgramKerja()
-                ->where('id_fase_aktifitas', $fase->id)
-                ->whereHas('aktivitasKunci', function ($query) {
-                    // Cek jika ada baris yang kolom spesifiknya null
-                    $query->whereNull('aktivitas_kunci');
-                })
-                ->exists();
+        // Eager load semua relasi sekaligus
+        $faseProgramKerja = $this->faseProgramKerja()
+            ->with('aktivitasKunci')
+            ->get()
+            ->groupBy('id_fase_aktifitas');
 
-            if ($exists) {
-                $missing[] = "Ada data kosong pada Activity di {$fase->fase} phase";
+        // Loop semua fase
+        foreach (FaseAktifitas::all() as $fase) {
+
+            // Ambil data faseProgramKerja untuk fase ini
+            $faseItems = $faseProgramKerja->get($fase->id);
+
+            // 1. Tidak punya faseProgramKerja
+            if (empty($faseItems) || $faseItems->isEmpty()) {
+                $missing[] = "Project tidak memiliki {$fase->fase} phase";
+                continue;
+            }
+
+            // 2. Punya faseProgramKerja tapi tidak punya aktivitasKunci
+            $hasNoAktivitasKunci = $faseItems->filter(function ($item) {
+                return $item->aktivitasKunci->isEmpty();
+            });
+
+            if ($hasNoAktivitasKunci->isNotEmpty()) {
+                $missing[] = "Tidak ada aktivitas kunci di {$fase->fase} phase";
+                continue;
+            }
+
+            // 3. Ada aktivitasKunci tapi kolom 'aktivitas_kunci' NULL
+            $hasNullField = $faseItems->filter(function ($item) {
+                return $item->aktivitasKunci->contains(function ($ak) {
+                    return empty($ak->aktivitas_kunci);
+                });
+            });
+
+            if ($hasNullField->isNotEmpty()) {
+                $missing[] = "Ada aktivitas kunci yang kosong (NULL) di {$fase->fase} phase";
+                continue;
             }
         }
 
@@ -155,7 +183,7 @@ class ProgramKerja extends Model
         }
 
         $header = '⚠ Data belum terisi (' . count($missing) . ' item):';
-        $divider = str_repeat('─', 25);
+        $divider = str_repeat('─', 34);
         $list = collect($missing)->map(fn($item) => "• {$item}")->implode("\n");
 
         return "{$header}\n{$divider}\n{$list}";
@@ -460,26 +488,40 @@ class ProgramKerja extends Model
     {
         $user = auth()->user();
         return $user &&
-            $user->hasRole(['KEPALA_UNIT', 'UNIT']) &&
+            $user->hasRole(['PIC', 'UNIT']) &&
             !$this->anggaranProgramKerja;
     }
 
     /**
-     * Mendapatkan hasil pengecekan bentrok jadwal dalam bentuk HTML
+     * Mendapatkan hasil pengecekan bentrok jadwal dalam bentuk HTML atau RAW data
      */
-    public function getScheduleConflictAlert(): string
+    public function getScheduleConflictAlert(bool $global = false, bool $asHtml = true)
     {
-        // Cek apakah ada tanggal pelaksanaan
+        // Tidak ada tanggal pelaksanaan → tidak ada bentrok
         if ($this->tanggalPelaksanaanKegiatan()->doesntExist()) {
-            return '';
+            return $asHtml ? '' : [];
         }
 
-        return (new ScheduleConflictChecker())
+        $checker = (new ScheduleConflictChecker())
             ->setActivities($this->tanggalPelaksanaanKegiatan)
-            ->setOrganizationId($this->id_organization)
-            ->ignoreRecordId($this->id)
-            ->getFormattedHtmlResult();
+            ->ignoreRecordId($this->id);
+
+        // Mode global / non-global
+        if ($global) {
+            $checker->checkProgramsGlobally();
+        } else {
+            $checker->setOrganizationId($this->id_organization);
+        }
+
+        // Return raw data
+        if (! $asHtml) {
+            return $checker->check(); // raw array
+        }
+
+        // Return HTML
+        return $checker->getFormattedHtmlResult();
     }
+
 
     public function kategoriOutcome()
     {

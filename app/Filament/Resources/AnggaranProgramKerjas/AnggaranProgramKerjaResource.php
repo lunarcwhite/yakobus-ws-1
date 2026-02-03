@@ -31,6 +31,8 @@ class AnggaranProgramKerjaResource extends Resource
 
     protected static ?string $pluralLabel = 'Budget Project';
 
+    protected static bool $shouldRegisterNavigation = false; //biar tidak muncul di sidebar
+
     public static function form(Schema $schema): Schema
     {
         return AnggaranProgramKerjaForm::configure($schema);

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Traits\HandlesDraftAction;
 use Filament\Resources\Pages\CreateRecord;
@@ -17,11 +18,17 @@ class CreateAnggaranProgramKerja extends CreateRecord
 
     protected static ?string $title = 'Buat budget project';
 
+    // 1. Deklarasikan properti untuk menampung ID
+    protected ?int $idProgramKerja = null;
+
     protected function handleRecordCreation(array $data): Model
     {
         // dd($data);
         return DB::transaction(function () use ($data) {
-            $idProgram = $data['id_program_kerja'];
+            // 2. Simpan ID ke properti class agar bisa diakses di luar method ini
+            $this->idProgramKerja = $data['id_program_kerja'];
+
+            $idProgram = $this->idProgramKerja;
             $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
             $recordsToInsert = [];
 
@@ -68,6 +75,6 @@ class CreateAnggaranProgramKerja extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return ProgramKerjaResource::getUrl('view', ['record' => $this->idProgramKerja, 'tab' => "Budget"]);
     }
 }

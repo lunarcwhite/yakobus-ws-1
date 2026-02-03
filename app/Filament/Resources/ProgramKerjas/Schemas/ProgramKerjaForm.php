@@ -7,6 +7,7 @@ use App\Models\FaseAktifitas;
 use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\Peran;
+use App\Utils\KategoriOutcomeMaper;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -35,6 +36,7 @@ class ProgramKerjaForm
 {
     public static function configure(Schema $schema): Schema
     {
+        $user = Auth::user();
 
         return $schema
 
@@ -132,7 +134,14 @@ class ProgramKerjaForm
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
                                     ->label('Kategori Outcome')
-                                    ->relationship('tujuanStrategis', 'tujuan_strategis'),
+                                    ->options(function () use ($user) {
+                                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization);
+                                    })
+                                    ->default(function () use ($user) {
+                                        if (!in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
+                                            return 5 ?? null;
+                                        }
+                                    }),
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Unit/Division?')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
@@ -150,7 +159,7 @@ class ProgramKerjaForm
                                     ->collapsible()
                                     ->label('Outcomes')
                                     ->relationship()
-                                    ->createItemButtonLabel('Tambah Outcome')
+                                    ->addActionLabel('Tambah Outcome')
                                     ->schema([
                                         TextInput::make('outcome')
                                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
@@ -182,7 +191,7 @@ class ProgramKerjaForm
                                             ->label('Output kunci')
                                             ->relationship()
                                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                            ->createItemButtonLabel('Tambah output kunci')
+                                            ->addActionLabel('Tambah output kunci')
                                             ->columns(3)
                                             ->table([
                                                 TableColumn::make('Target output kunci'),
@@ -231,7 +240,7 @@ class ProgramKerjaForm
                                     ->after('tanggal_mulai_rentang_program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
-                                ->createItemButtonLabel('Tambah tanggal pelaksanaan event')
+                                ->addActionLabel('Tambah tanggal pelaksanaan event')
                                 ->label('Tanggal pelaksanaan event')
                                 ->relationship('tanggalPelaksanaanKegiatan')
                                 ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
@@ -269,7 +278,7 @@ class ProgramKerjaForm
                         ->completedIcon(Heroicon::UserGroup)
                         ->schema([
                             Repeater::make('sasaran_Peserta')
-                                ->createItemButtonLabel('Tambah target peserta')
+                                ->addActionLabel('Tambah target peserta')
                                 ->label('Target peserta')
                                 ->relationship('sasaranPeserta')
                                 ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
@@ -305,7 +314,7 @@ class ProgramKerjaForm
                                 ->itemNumbers()
                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                         ]),
-                    Step::make('Phase Project')
+                    Step::make('Project phase')
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)
                         ->schema(function () {
@@ -468,7 +477,7 @@ class ProgramKerjaForm
                                             ],
                                         ];
                                     })
-                                    ->createItemButtonLabel('Tambah RACI')
+                                    ->addActionLabel('Tambah RACI')
                                     ->schema([
                                         Group::make()->schema([
 

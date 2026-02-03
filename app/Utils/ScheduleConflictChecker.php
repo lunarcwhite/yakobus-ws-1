@@ -85,7 +85,7 @@ class ScheduleConflictChecker
             'foundations'   => collect(),
             'programs'      => collect(),
             'holidays'      => collect(),
-            'range_string'  => $minDate->translatedFormat('d F Y H:i') . ' s/d ' . $maxDate->translatedFormat('d F Y H:i'),
+            'range_string' => $this->formatRange($minDate, $maxDate),
         ];
 
         // Foundations (global)
@@ -142,6 +142,18 @@ class ScheduleConflictChecker
                 )
                 ->with('organization:id,nama_organization')
                 ->get();
+
+            $results['programs']->transform(function ($p) {
+                $currentOrg = $this->organizationId; // yg sedang dicek
+                $otherOrgId = $p->id_organization;
+
+                $p->origin_type  = $otherOrgId == $currentOrg ? 'internal' : 'external';
+                $p->origin_label = $otherOrgId == $currentOrg
+                    ? 'Internal'
+                    : "Unit/division: " . ($p->organization->nama_organization ?? '-');
+
+                return $p;
+            });
         }
 
         return $results;
@@ -162,9 +174,11 @@ class ScheduleConflictChecker
         // Teks Header sesuai permintaan Anda
         $html = "<p style='margin-bottom: 10px;'>Pada rentang tanggal <strong>{$data['range_string']}</strong> terdapat bentrok jadwal:</p>";
 
-        $fmt = fn($s, $e) => Carbon::parse($s)->isSameDay($e)
-            ? Carbon::parse($s)->translatedFormat('d M Y')
-            : Carbon::parse($s)->translatedFormat('d M') . ' - ' . Carbon::parse($e)->translatedFormat('d M Y');
+        // $fmt = fn($s, $e) => Carbon::parse($s)->isSameDay($e)
+        //     ? Carbon::parse($s)->translatedFormat('d M Y')
+        //     : Carbon::parse($s)->translatedFormat('d M') . ' - ' . Carbon::parse($e)->translatedFormat('d M Y');
+
+        $fmt = fn($s, $e) => $this->formatRange($s, $e);
 
         if ($data['foundations']->isNotEmpty()) {
             $items = $data['foundations']->map(fn($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date)}</span></li>")->implode('');
@@ -208,5 +222,17 @@ class ScheduleConflictChecker
         }
 
         return $this->renderHtml($data);
+    }
+
+    public static function formatRange($start, $end): string
+    {
+        $s = Carbon::parse($start);
+        $e = Carbon::parse($end);
+
+        if ($s->isSameDay($e)) {
+            return $s->translatedFormat('d F Y H:i');
+        }
+
+        return $s->translatedFormat('d F Y H:i') . ' s/d ' . $e->translatedFormat('d F Y H:i');
     }
 }

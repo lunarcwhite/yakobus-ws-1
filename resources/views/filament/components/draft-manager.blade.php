@@ -61,7 +61,7 @@
             try {
                 this.$wire.data = { ...this.$wire.data, ...JSON.parse(saved) };
                 this.$wire.$refresh();
-                
+
                 new FilamentNotification()
                     .title('Draft Dipulihkan')
                     .success()
@@ -75,7 +75,7 @@
 
         try {
             localStorage.setItem(this.storageKey, JSON.stringify(this.$wire.data));
-            
+
             // Set Expiry
             const exp = new Date();
             exp.setDate(exp.getDate() + this.expiryDays);
@@ -89,7 +89,7 @@
 
     showNotification() {
         this.showNotif = true;
-        this.lastSaved = new Date().toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+        this.lastSaved = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         setTimeout(() => { this.showNotif = false; }, 3000);
     },
 
@@ -103,17 +103,12 @@
     }
 }" x-on:clear-draft.window="clearDraft()">
 
-    <div 
-        style="position: fixed; bottom: 24px; left: 24px; z-index: 99999; pointer-events: none;"
-    >
-        <div 
-            x-show="showNotif"
-            x-transition:enter="transition ease-out duration-300"
+    <div style="position: fixed; bottom: 24px; left: 24px; z-index: 99999; pointer-events: none;">
+        <div x-show="showNotif" x-transition:enter="transition ease-out duration-300"
             x-transition:enter-start="opacity-0 transform translate-y-4"
             x-transition:enter-end="opacity-100 transform translate-y-0"
             x-transition:leave="transition ease-in duration-200"
-            style="background: #10b981; color: white; padding: 12px 20px; border-radius: 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); pointer-events: auto; border: 1px solid #059669;"
-        >
+            style="background: #10b981; color: white; padding: 12px 20px; border-radius: 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3); pointer-events: auto; border: 1px solid #059669;">
             <svg style="width: 18px; height: 18px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
             </svg>

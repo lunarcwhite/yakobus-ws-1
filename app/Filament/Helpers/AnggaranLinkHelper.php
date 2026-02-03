@@ -52,10 +52,10 @@ class AnggaranLinkHelper
                 $label = '+ Input Budget';
             }
 
-            $forceInput = (! $hasBudget) && in_array($status, $forceInputStatuses);
+            $forceInput = in_array($status, $forceInputStatuses);
 
             if (! $hasBudget && ! $forceInput && ! $record->canInputBudget()) {
-                return null;
+                $label = '+ Input Budget';
             }
         }
 

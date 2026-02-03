@@ -108,6 +108,9 @@ class ProgramKerjaInfolist
                                         TextEntry::make('status_approval')
                                             ->badge()
                                             ->label('Status approval project'),
+                                        TextEntry::make('kategoriOutcome.kategori_outcome')
+                                            ->badge()
+                                            ->label('Kategori Outcome'),
                                     ])->columns(3),
                                     Group::make()->schema([
                                         TextEntry::make('tujuanStrategis.tujuan_strategis')
@@ -194,21 +197,27 @@ class ProgramKerjaInfolist
                                     Group::make()->schema([
                                         TextEntry::make('tanggal_mulai_rentang_program')
                                             ->label('Project start date')
-                                            ->date(),
+                                            ->date('d F Y'),
                                         TextEntry::make('tanggal_selesai_rentang_program')
                                             ->label('Project end date')
-                                            ->date(),
+                                            ->date('d F Y'),
                                     ])->columns(2),
 
                                     RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                                         ->hiddenLabel()
+                                        ->table([
+                                            TableColumn::make('Nama event'),
+                                            TableColumn::make('Event start date'),
+                                            TableColumn::make('Event end date'),
+                                        ])
                                         ->schema([
                                             TextEntry::make('nama_kegiatan')->label('Event'),
-                                            Group::make()->schema([
-
-                                                TextEntry::make('tanggal_mulai_kegiatan')->label('Event start date')->date(),
-                                                TextEntry::make('tanggal_selesai_kegiatan')->label('Event end date')->date(),
-                                            ])->columns(2),
+                                            TextEntry::make('tanggal_mulai_kegiatan')
+                                                ->label('Event start date')
+                                                ->dateTime('d F Y H:i'),
+                                            TextEntry::make('tanggal_selesai_kegiatan')
+                                                ->label('Event end date')
+                                                ->dateTime('d F Y H:i'),
                                         ])
 
                                         ->label('')
@@ -389,7 +398,7 @@ class ProgramKerjaInfolist
                                                 ])->columnSpanFull(),
                                         ])
                                         ->columnSpanFull(),
-                                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                                    RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
                                         ->hiddenLabel()
                                         ->schema([
                                             Section::make(fn($get) => $get('nama_kegiatan') ?? 'Event')
