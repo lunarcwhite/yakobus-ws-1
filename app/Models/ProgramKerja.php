@@ -125,17 +125,44 @@ class ProgramKerja extends Model
             $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
         }
 
-        foreach (FaseAktifitas::all() as $fase) {
-            $exists = $this->faseProgramKerja()
-                ->where('id_fase_aktifitas', $fase->id)
-                ->whereHas('aktivitasKunci', function ($query) {
-                    // Cek jika ada baris yang kolom spesifiknya null
-                    $query->whereNull('aktivitas_kunci');
-                })
-                ->exists();
+        // Eager load semua relasi sekaligus
+        $faseProgramKerja = $this->faseProgramKerja()
+            ->with('aktivitasKunci')
+            ->get()
+            ->groupBy('id_fase_aktifitas');
 
-            if ($exists) {
-                $missing[] = "Ada data kosong pada Activity di {$fase->fase} phase";
+        // Loop semua fase
+        foreach (FaseAktifitas::all() as $fase) {
+
+            // Ambil data faseProgramKerja untuk fase ini
+            $faseItems = $faseProgramKerja->get($fase->id);
+
+            // 1. Tidak punya faseProgramKerja
+            if (empty($faseItems) || $faseItems->isEmpty()) {
+                $missing[] = "Project tidak memiliki {$fase->fase} phase";
+                continue;
+            }
+
+            // 2. Punya faseProgramKerja tapi tidak punya aktivitasKunci
+            $hasNoAktivitasKunci = $faseItems->filter(function ($item) {
+                return $item->aktivitasKunci->isEmpty();
+            });
+
+            if ($hasNoAktivitasKunci->isNotEmpty()) {
+                $missing[] = "Tidak ada aktivitas kunci di {$fase->fase} phase";
+                continue;
+            }
+
+            // 3. Ada aktivitasKunci tapi kolom 'aktivitas_kunci' NULL
+            $hasNullField = $faseItems->filter(function ($item) {
+                return $item->aktivitasKunci->contains(function ($ak) {
+                    return empty($ak->aktivitas_kunci);
+                });
+            });
+
+            if ($hasNullField->isNotEmpty()) {
+                $missing[] = "Ada aktivitas kunci yang kosong (NULL) di {$fase->fase} phase";
+                continue;
             }
         }
 
@@ -156,7 +183,7 @@ class ProgramKerja extends Model
         }
 
         $header = '⚠ Data belum terisi (' . count($missing) . ' item):';
-        $divider = str_repeat('─', 25);
+        $divider = str_repeat('─', 34);
         $list = collect($missing)->map(fn($item) => "• {$item}")->implode("\n");
 
         return "{$header}\n{$divider}\n{$list}";

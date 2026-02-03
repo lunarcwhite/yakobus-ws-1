@@ -8,8 +8,6 @@ use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\BudgetCalculation;
 use App\Utils\QueryUtils;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -89,7 +87,9 @@ class AnggaranProgramKerjaForm
                             ->required()
                             ->live(),
                         Repeater::make('budgetCategory')
-                            ->label('🟠 Budget Category')
+                            // ->label('🟠 Budget Category')
+                            ->hiddenLabel(true)
+
                             ->reorderable(false)
                             ->collapsible()
                             ->live()
@@ -118,7 +118,9 @@ class AnggaranProgramKerjaForm
                                     ->live()
                                     ->required(),
                                 Repeater::make('items')
-                                    ->label('🟢 Budget Items')
+                                    ->hiddenLabel(true)
+
+                                    // ->label('🟢 Budget Items')
                                     ->reorderable(false)
                                     ->collapsed()
                                     ->live()
@@ -133,7 +135,7 @@ class AnggaranProgramKerjaForm
                                         $labelName = $itemName ?? 'Item';
                                         $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
-                                        return "🟢 Item: {$labelName} — Total {$formattedTotal}";
+                                        return "🟢 Budget item: {$labelName} — Total {$formattedTotal}";
                                     })
                                     ->defaultItems(1)
                                     ->collapsible()
@@ -169,14 +171,16 @@ class AnggaranProgramKerjaForm
 
                                         ]),
                                         Repeater::make('budgetLine')
-                                            ->label('🔴 Budget Line')
+                                            // ->label('🔴 Budget Line')
+                                            ->hiddenLabel(true)
+
                                             ->reorderable(false)
                                             ->addActionLabel('🔴 Tambah budget line')
                                             ->live()
                                             ->reactive()
                                             ->collapsed()
                                             ->table([
-                                                TableColumn::make('Rate')
+                                                TableColumn::make('Rate 🔴')
                                                     ->width('150px'),
                                                 TableColumn::make('Notes'),
                                                 TableColumn::make('Qty')

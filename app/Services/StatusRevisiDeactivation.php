@@ -19,9 +19,6 @@ class StatusRevisiDeactivation
             $record->revisiProgramKerja?->update([
                 'status_revisi' => 0
             ]);
-
-            // Anda bisa menambahkan logika update lain di sini
-            // Jika terjadi error di baris manapun, semua perubahan akan dibatalkan
         });
     }
 }

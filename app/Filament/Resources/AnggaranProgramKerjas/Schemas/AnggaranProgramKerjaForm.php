@@ -180,7 +180,7 @@ class AnggaranProgramKerjaForm
                                             ->reactive()
                                             ->collapsed()
                                             ->table([
-                                                TableColumn::make('Rate 🔴')
+                                                TableColumn::make('🔴 Rate')
                                                     ->width('150px'),
                                                 TableColumn::make('Notes'),
                                                 TableColumn::make('Qty')
