@@ -45,10 +45,10 @@ class ValidasiJadwalHelper
             </div>';
         }
 
-        // 🔥 Ambil semua isu konflik lewat converter
+        //Ambil semua isu konflik lewat converter
         $issuesList = ProjectIssueListMapper::make($data);
 
-        // 🔥 Build tooltip text
+        //Build tooltip text
         $detailText = "Detail overlap: {$data['range_string']}\n";
 
         foreach ($issuesList as $issue) {
@@ -57,7 +57,7 @@ class ValidasiJadwalHelper
 
         $detailEscaped = e($detailText);
 
-        // 🔥 HTML Tooltip final
+        //HTML Tooltip
         return new HtmlString("
         <span
             title=\"{$detailEscaped}\"
