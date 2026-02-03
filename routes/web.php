@@ -20,6 +20,18 @@ Route::get('/excel/seeder', function () {
     ]);
 });
 
+Route::get('/excel/hari_libur', function () {
+    $path = public_path('excel/hari_libur.xlsx');
+
+    if (! file_exists($path)) {
+        abort(404, 'File not found.');
+    }
+
+    return Response::download($path, 'hari_libur.xlsx', [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ]);
+});
+
 Route::get('/cetak-anggaran/{record}', function (ProgramKerja $record) {
 
     $record->load('updateAnggaranProgramKerja');

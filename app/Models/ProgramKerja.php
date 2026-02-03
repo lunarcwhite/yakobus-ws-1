@@ -90,6 +90,10 @@ class ProgramKerja extends Model
             $missing[] = 'Strategic Objectives';
         }
 
+        if (is_null($this->id_kategori_outcome)) {
+            $missing[] = 'Kategori outcome';
+        }
+
         // Outcome wajib ada
         if ($this->outcomes()->whereNotNull('outcome')->count() == 0) {
             $missing[] = 'Outcome';

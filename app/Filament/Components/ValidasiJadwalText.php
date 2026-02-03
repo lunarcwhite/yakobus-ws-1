@@ -36,7 +36,7 @@ class ValidasiJadwalText
     public static function textEntry(
         $user,
         string $name = 'validasi_jadwal',
-        string $label = 'Aturan bisnis',
+        string $label = 'Business Rules',
         array $options = []
     ): TextEntry {
         return TextEntry::make($name)

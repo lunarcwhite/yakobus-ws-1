@@ -61,7 +61,6 @@ class Dashboard extends BaseDashboard
                 ->modalDescription('Import data ke database dari file Excel.')
                 ->color('success')
                 ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN')),
-
         ];
     }
 }

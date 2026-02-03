@@ -31,7 +31,7 @@ class ProgramKerjaInfolist
             ->schema([
                 Section::make('Catatan Pengajuan')
                     ->icon('heroicon-m-information-circle')
-                    ->visible(fn($record) => $record->catatanProgramKerja->isNotEmpty())
+                    ->visible(fn($record) => $record->catatanProgramKerja->where('status', 1)->isNotEmpty())
                     ->extraAttributes([
                         'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
                     ])
@@ -39,6 +39,11 @@ class ProgramKerjaInfolist
                     ->collapsed()
                     ->schema([
                         RepeatableEntry::make('catatanProgramKerja')
+                            ->state(
+                                fn($record) => $record->catatanProgramKerja()
+                                    ->where('status', 1)
+                                    ->get()
+                            )
                             ->hiddenLabel()
                             ->contained(false)
                             ->schema([
@@ -114,7 +119,7 @@ class ProgramKerjaInfolist
                                     ])->columns(3),
                                     Group::make()->schema([
                                         TextEntry::make('tujuanStrategis.tujuan_strategis')
-                                            ->label('Project Strategic Objectives'),
+                                            ->label('Strategic Objectives Terkait'),
                                     ])->columnSpanFull(),
                                     // TextEntry::make('latar_belakang_konteks')
                                     //     ->label('Latar belakang konteks')
@@ -122,7 +127,7 @@ class ProgramKerjaInfolist
                                     TextEntry::make('proker_pembinaan')
                                         ->hiddenLabel()
                                         ->state(
-                                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Unit/Division'
+                                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Division'
                                         )
                                         ->visible(
                                             fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
@@ -236,6 +241,11 @@ class ProgramKerjaInfolist
                                 self::layoutWithRevision('Sasaran peserta', 'Sasaran peserta', [
                                     RepeatableEntry::make('sasaranPeserta')
                                         ->hiddenLabel()
+                                        ->table([
+                                            TableColumn::make('Jumlah peserta'),
+                                            TableColumn::make('Satuan peserta'),
+                                            TableColumn::make('Jenjang peserta'),
+                                        ])
                                         ->schema([
                                             TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
                                             TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
@@ -256,12 +266,12 @@ class ProgramKerjaInfolist
                             ->schema([
                                 self::layoutWithRevision('Project phase', 'Phase project', [
                                     RepeatableEntry::make('faseProgramKerja')
-                                        ->label('Project phase')
-                                        ->grid(2)
+                                        // ->label('Project phase')
+                                        ->hiddenLabel()
                                         ->schema([
                                             Group::make()->schema([
                                                 TextEntry::make('faseAktifitas.fase')
-                                                    ->label('Phase'),
+                                                    ->label('Phase : '),
                                                 // TextEntry::make('keterangan')
                                                 //     ->label('Keterangan Fase'),
                                             ])->columns(1),
@@ -269,11 +279,15 @@ class ProgramKerjaInfolist
                                             RepeatableEntry::make('aktivitasKunci')
                                                 ->columns(2)
                                                 ->hiddenLabel()
+                                                ->table([
+                                                    TableColumn::make('Activity'),
+                                                    TableColumn::make('Activity Output'),
+                                                ])
                                                 ->schema([
                                                     TextEntry::make('aktivitas_kunci')
                                                         ->label('Activity'),
                                                     TextEntry::make('output_kunci')
-                                                        ->label('Output Activity'),
+                                                        ->label('Activity Output'),
                                                     // TextEntry::make('keterangan')
                                                     //     ->label('Keterangan')
                                                     //     ->default('-'),
@@ -515,7 +529,7 @@ class ProgramKerjaInfolist
                 ])
                 ->schema([
                     RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
-                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey))
+                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->where('status_revisi', 1))
                         ->hiddenLabel()
                         ->schema([
                             Grid::make(2)->schema([
@@ -572,7 +586,7 @@ class ProgramKerjaInfolist
 
     protected static function hasRevision($record, $sectionName): bool
     {
-        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->isNotEmpty();
+        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->where('status_revisi', 1)->isNotEmpty();
     }
 
     protected static function formatLog($state): ?string

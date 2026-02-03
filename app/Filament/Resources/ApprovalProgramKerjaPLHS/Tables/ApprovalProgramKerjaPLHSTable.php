@@ -63,7 +63,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->alignCenter(),
 
             TextColumn::make('validasi_isu')
-                ->label('Aturan bisnis')
+                ->label('Business Rules')
                 ->html()
                 ->wrap()
                 ->width('40%')
@@ -89,7 +89,7 @@ class ApprovalProgramKerjaPLHSTable
     {
         return [
             Action::make('lihatProker')
-                ->label('Lihat project unit/division')
+                ->label('Lihat unit/division projects')
                 ->icon('heroicon-m-arrow-right-circle')
                 ->button()
                 ->outlined()
@@ -99,7 +99,7 @@ class ApprovalProgramKerjaPLHSTable
                 )),
 
             Action::make('approveUnit')
-                ->label('Approve Unit/division Project')
+                ->label('Approve unit/division projects')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->button()

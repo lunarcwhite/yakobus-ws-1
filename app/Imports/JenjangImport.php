@@ -22,7 +22,6 @@ class JenjangImport implements ToCollection, WithHeadingRow
             Jenjang::firstOrCreate([
                 'jenjang' => $jenjang,
             ]);
-
         }
     }
 }
