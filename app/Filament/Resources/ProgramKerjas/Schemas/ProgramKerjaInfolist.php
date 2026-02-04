@@ -265,39 +265,88 @@ class ProgramKerjaInfolist
                             })
                             ->schema([
                                 self::layoutWithRevision('Project phase', 'Phase project', [
-                                    RepeatableEntry::make('faseProgramKerja')
-                                        // ->label('Project phase')
-                                        ->hiddenLabel()
-                                        ->schema([
-                                            Group::make()->schema([
-                                                TextEntry::make('faseAktifitas.fase')
-                                                    ->label('Phase : '),
-                                                // TextEntry::make('keterangan')
-                                                //     ->label('Keterangan Fase'),
-                                            ])->columns(1),
+                                    Tabs::make('fase_tabs')
+                                        ->tabs(function ($record) {
+                                            // ambil relasi faseProgramKerja milik ProgramKerja
+                                            $fases = $record->faseProgramKerja ?? collect();
 
-                                            RepeatableEntry::make('aktivitasKunci')
-                                                ->columns(2)
-                                                ->hiddenLabel()
-                                                ->table([
-                                                    TableColumn::make('Activity'),
-                                                    TableColumn::make('Activity Output'),
-                                                ])
-                                                ->schema([
-                                                    TextEntry::make('aktivitas_kunci')
-                                                        ->label('Activity'),
-                                                    TextEntry::make('output_kunci')
-                                                        ->label('Activity Output'),
-                                                    // TextEntry::make('keterangan')
-                                                    //     ->label('Keterangan')
-                                                    //     ->default('-'),
-                                                ])
-                                                ->placeholder('Phase ini tidak memiliki activity'),
-                                        ])
-                                        ->columns(1)
-                                        ->placeholder('Project tidak memiliki phase'),
+                                            // kalau kosong, tetap render 1 tab biar tidak blank (opsional)
+                                            if ($fases->isEmpty()) {
+                                                return [
+                                                    Tab::make('Tidak ada phase')
+                                                        ->schema([
+                                                            TextEntry::make('dummy')
+                                                                ->label('')
+                                                                ->state('Project tidak memiliki phase'),
+                                                        ]),
+                                                ];
+                                            }
+
+                                            return $fases->map(function ($faseProgramKerja, $idx) {
+                                                // label tab dari nama fase (fallback kalau null)
+                                                $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
+
+                                                return Tab::make($idx + 1 . ". " . $faseLabel . " Phase")
+                                                    ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
+                                                    ->schema([
+
+                                                        // aktivitasKunci milik fase ini
+                                                        RepeatableEntry::make('aktivitasKunci')
+                                                            // ambil state dari $faseProgramKerja, bukan dari $record
+                                                            ->state(fn() => $faseProgramKerja->aktivitasKunci ?? [])
+                                                            ->columns(2)
+                                                            ->hiddenLabel()
+                                                            ->table([
+                                                                TableColumn::make('Activity'),
+                                                                TableColumn::make('Activity Output'),
+                                                            ])
+                                                            ->schema([
+                                                                TextEntry::make('aktivitas_kunci')
+                                                                    ->label('Activity'),
+                                                                TextEntry::make('output_kunci')
+                                                                    ->label('Activity Output'),
+                                                            ])
+                                                            ->placeholder("{$faseLabel} phase tidak memiliki activity"),
+                                                    ]);
+                                            })->values()->all();
+                                        }),
                                 ])->columnSpanFull(),
                             ]),
+                        // ->schema([
+                        //     self::layoutWithRevision('Project phase', 'Phase project', [
+                        //         RepeatableEntry::make('faseProgramKerja')
+                        //             // ->label('Project phase')
+                        //             ->hiddenLabel()
+                        //             ->schema([
+                        //                 Group::make()->schema([
+                        //                     TextEntry::make('faseAktifitas.fase')
+                        //                         ->label('Phase : '),
+                        //                     // TextEntry::make('keterangan')
+                        //                     //     ->label('Keterangan Fase'),
+                        //                 ])->columns(1),
+
+                        //                 RepeatableEntry::make('aktivitasKunci')
+                        //                     ->columns(2)
+                        //                     ->hiddenLabel()
+                        //                     ->table([
+                        //                         TableColumn::make('Activity'),
+                        //                         TableColumn::make('Activity Output'),
+                        //                     ])
+                        //                     ->schema([
+                        //                         TextEntry::make('aktivitas_kunci')
+                        //                             ->label('Activity'),
+                        //                         TextEntry::make('output_kunci')
+                        //                             ->label('Activity Output'),
+                        //                         // TextEntry::make('keterangan')
+                        //                         //     ->label('Keterangan')
+                        //                         //     ->default('-'),
+                        //                     ])
+                        //                     ->placeholder('Phase ini tidak memiliki activity'),
+                        //             ])
+                        //             ->columns(1)
+                        //             ->placeholder('Project tidak memiliki phase'),
+                        //     ])->columnSpanFull(),
+                        // ]),
                         Tab::make('RACI')
                             ->badge(function ($record) {
                                 $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Raci')->count();
