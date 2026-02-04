@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 use App\Enums\StatusApproval;
 use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
+use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Components\ValidasiJadwalText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
@@ -226,6 +227,8 @@ class ApprovalProgramKerjasTable
                         Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
                     })
                     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+                RejectProgramKerjaByKepalaUnitAction::make($user),
+
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
