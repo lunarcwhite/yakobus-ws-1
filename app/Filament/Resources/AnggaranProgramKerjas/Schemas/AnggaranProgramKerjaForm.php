@@ -93,7 +93,7 @@ class AnggaranProgramKerjaForm
                             ->reorderable(false)
                             ->collapsible()
                             ->live()
-                            ->collapsed()
+
                             ->addActionLabel('🟠 Tambah Category')
                             ->itemLabel(function (array $state): ?string {
                                 $kategoriName = null;
@@ -122,7 +122,7 @@ class AnggaranProgramKerjaForm
 
                                     // ->label('🟢 Budget Items')
                                     ->reorderable(false)
-                                    ->collapsed()
+
                                     ->live()
                                     ->itemLabel(function (array $state): ?string {
                                         $itemName = null;
@@ -178,7 +178,7 @@ class AnggaranProgramKerjaForm
                                             ->addActionLabel('🔴 Tambah budget line')
                                             ->live()
                                             ->reactive()
-                                            ->collapsed()
+
                                             ->table([
                                                 TableColumn::make('🔴 Rate')
                                                     ->width('150px'),
