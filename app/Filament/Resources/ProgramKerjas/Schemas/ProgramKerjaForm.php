@@ -249,8 +249,8 @@ class ProgramKerjaForm
                                 ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
-                                        ->placeholder('Opsional')
                                         ->label('Nama event')
+                                        ->required()
                                         ->live(true),
                                     Group::make()->schema([
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
