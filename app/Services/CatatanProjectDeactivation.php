@@ -15,8 +15,7 @@ class CatatanProjectDeactivation
     public function update($record): void
     {
         DB::transaction(function () use ($record) {
-            // Menggunakan null-safe operator agar tidak error jika relasi null
-            $record->catatanProgramKerja?->update([
+            $record->catatanProgramKerja()->update([
                 'status' => 0
             ]);
         });

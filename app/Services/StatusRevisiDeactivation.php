@@ -15,8 +15,7 @@ class StatusRevisiDeactivation
     public function update($record): void
     {
         DB::transaction(function () use ($record) {
-            // Menggunakan null-safe operator agar tidak error jika relasi null
-            $record->revisiProgramKerja?->update([
+            $record->revisiProgramKerja()->update([
                 'status_revisi' => 0
             ]);
         });

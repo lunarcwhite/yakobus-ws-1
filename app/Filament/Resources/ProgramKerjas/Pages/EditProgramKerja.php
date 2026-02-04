@@ -134,14 +134,14 @@ class EditProgramKerja extends EditRecord
                         );
                         $processedAktivitasIds[] = $updatedActivity->id;
                     } else {
-                        $updatedActivity = $faseProgram->aktivitasKunci()->create(
-                            [
-                                'id' => $item['id'] ?? null,
-                                'aktivitas_kunci' => $item['aktivitas_kunci'],
-                                'output_kunci' => $item['output_kunci'],
-                                'id_fase_aktifitas' => $faseId,
-                            ]
-                        );
+                        $createdActivity = $faseProgram->aktivitasKunci()->create([
+                            // jangan kirim 'id' => null
+                            'aktivitas_kunci' => $item['aktivitas_kunci'],
+                            'output_kunci' => $item['output_kunci'],
+                            'id_fase_aktifitas' => $faseId,
+                        ]);
+
+                        $processedAktivitasIds[] = $createdActivity->id; // ✅ penting
                     }
                 }
             }
