@@ -14,6 +14,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 
 class EditProgramKerja extends EditRecord
@@ -116,46 +117,56 @@ class EditProgramKerja extends EditRecord
         $faseState = $this->form->getRawState();
         $processedAktivitasIds = [];
 
-        // 1. Sinkronisasi Fase dan Aktivitas Kunci
-        foreach ($faseState as $key => $items) {
-            if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
-                $faseId = str_replace('aktivitas_fase_', '', $key);
-                $faseProgram = $record->faseProgramKerja()->firstOrCreate(['id_fase_aktifitas' => $faseId]);
+        DB::transaction(function () {
+            $record = $this->record;
+            $data = $this->data;
+            $faseState = $this->form->getRawState();
+            $processedAktivitasIds = [];
 
-                foreach ($items as $item) {
-                    if (!empty($item['id'])) {
-                        $updatedActivity = $faseProgram->aktivitasKunci()->updateOrCreate(
-                            ['id' => $item['id'] ?? null],
-                            [
+            // 1. Sinkronisasi Fase dan Aktivitas Kunci
+            foreach ($faseState as $key => $items) {
+                if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
+                    $faseId = str_replace('aktivitas_fase_', '', $key);
+                    $faseProgram = $record->faseProgramKerja()
+                        ->firstOrCreate(['id_fase_aktifitas' => $faseId]);
+
+                    foreach ($items as $item) {
+                        if (!empty($item['id'])) {
+                            $activity = $faseProgram->aktivitasKunci()->updateOrCreate(
+                                ['id' => $item['id']],
+                                [
+                                    'aktivitas_kunci' => $item['aktivitas_kunci'],
+                                    'output_kunci' => $item['output_kunci'],
+                                    'id_fase_aktifitas' => $faseId,
+                                ]
+                            );
+                        } else {
+                            $activity = $faseProgram->aktivitasKunci()->create([
+                                // jangan kirim 'id' => null
                                 'aktivitas_kunci' => $item['aktivitas_kunci'],
                                 'output_kunci' => $item['output_kunci'],
                                 'id_fase_aktifitas' => $faseId,
-                            ]
-                        );
-                        $processedAktivitasIds[] = $updatedActivity->id;
-                    } else {
-                        $createdActivity = $faseProgram->aktivitasKunci()->create([
-                            // jangan kirim 'id' => null
-                            'aktivitas_kunci' => $item['aktivitas_kunci'],
-                            'output_kunci' => $item['output_kunci'],
-                            'id_fase_aktifitas' => $faseId,
-                        ]);
+                            ]);
+                        }
 
-                        $processedAktivitasIds[] = $createdActivity->id; // ✅ penting
+                        $processedAktivitasIds[] = $activity->id;
                     }
                 }
             }
-        }
 
-        // Hapus Aktivitas yang dibuang dari form
-        AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
-            ->whereNotIn('id', $processedAktivitasIds)
-            ->delete();
+            // Hapus Aktivitas yang dibuang dari form
+            AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
+                ->whereNotIn('id', $processedAktivitasIds)
+                ->delete();
 
-        // Bersihkan Fase yang sudah tidak punya aktivitas
-        $record->faseProgramKerja->each(fn($fase) => $fase->aktivitasKunci()->count() === 0 ? $fase->delete() : null);
-
-        // 2. Sinkronisasi Kalender & Approval via services
+            // Bersihkan Fase yang sudah tidak punya aktivitas
+            $record->faseProgramKerja->each(function ($fase) {
+                if ($fase->aktivitasKunci()->count() === 0) {
+                    $fase->delete();
+                }
+            });
+        });
+        // Sinkronisasi Kalender & Approval via services
         app(SyncToCalendar::class)->execute($record);
 
 
@@ -192,3 +203,46 @@ class EditProgramKerja extends EditRecord
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
     }
 }
+
+
+// use Illuminate\Support\Facades\DB;
+
+
+// 1. Sinkronisasi Fase dan Aktivitas Kunci
+// foreach ($faseState as $key => $items) {
+//     if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
+//         $faseId = str_replace('aktivitas_fase_', '', $key);
+//         $faseProgram = $record->faseProgramKerja()->firstOrCreate(['id_fase_aktifitas' => $faseId]);
+
+//         foreach ($items as $item) {
+//             if (!empty($item['id'])) {
+//                 $updatedActivity = $faseProgram->aktivitasKunci()->updateOrCreate(
+//                     ['id' => $item['id'] ?? null],
+//                     [
+//                         'aktivitas_kunci' => $item['aktivitas_kunci'],
+//                         'output_kunci' => $item['output_kunci'],
+//                         'id_fase_aktifitas' => $faseId,
+//                     ]
+//                 );
+//                 $processedAktivitasIds[] = $updatedActivity->id;
+//             } else {
+//                 $createdActivity = $faseProgram->aktivitasKunci()->create([
+//                     // jangan kirim 'id' => null
+//                     'aktivitas_kunci' => $item['aktivitas_kunci'],
+//                     'output_kunci' => $item['output_kunci'],
+//                     'id_fase_aktifitas' => $faseId,
+//                 ]);
+
+//                 $processedAktivitasIds[] = $createdActivity->id; // ✅ penting
+//             }
+//         }
+//     }
+// }
+
+// // Hapus Aktivitas yang dibuang dari form
+// AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
+//     ->whereNotIn('id', $processedAktivitasIds)
+//     ->delete();
+
+// // Bersihkan Fase yang sudah tidak punya aktivitas
+// $record->faseProgramKerja->each(fn($fase) => $fase->aktivitasKunci()->count() === 0 ? $fase->delete() : null);
