@@ -67,7 +67,7 @@ class AnggaranProgramKerjaForm
 
                         $total = BudgetCalculation::calculateEvent($state);
 
-                        return "🔵 Event: {$namaEvent} — Total Rp " . number_format($total, 0, ',', '.');
+                        return "🔵 Total {$namaEvent} Budget : Rp " . number_format($total, 0, ',', '.');
                     })
                     ->reorderable(false)
                     ->collapsible()
@@ -107,11 +107,11 @@ class AnggaranProgramKerjaForm
                                 $labelName = $kategoriName ?? 'Kategori';
                                 $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
-                                return "🟠 Category: {$labelName} — Total {$formattedTotal}";
+                                return "🟠 Total budget {$labelName} : {$formattedTotal}";
                             })
                             ->schema([
                                 Select::make('id_kategori_item_anggaran')
-                                    ->label('Budget kategori')
+                                    ->label('Budget category')
                                     ->options(function () {
                                         return KategoriItemAnggaran::orderBy('nama_kategori_item_anggaran')->pluck('nama_kategori_item_anggaran', 'id');
                                     })
@@ -135,7 +135,7 @@ class AnggaranProgramKerjaForm
                                         $labelName = $itemName ?? 'Item';
                                         $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
-                                        return "🟢 Budget item: {$labelName} — Total {$formattedTotal}";
+                                        return "🟢 Total budget {$labelName} : {$formattedTotal}";
                                     })
                                     ->defaultItems(1)
                                     ->collapsible()
@@ -192,7 +192,7 @@ class AnggaranProgramKerjaForm
                                                 TableColumn::make('Vol')
                                                     ->width('65px'),
                                                 TableColumn::make('Sat. Vol'),
-                                                TableColumn::make('Total')
+                                                TableColumn::make('🔴 Total')
                                             ])
                                             ->compact()
                                             ->schema([
@@ -343,7 +343,7 @@ class AnggaranProgramKerjaForm
                                                 // Hitung total event
                                                 $total = BudgetCalculation::calculateItem($get());
 
-                                                return "Total budget item {$itemName}: Rp " . number_format($total, 0, ',', '.');
+                                                return "Total budget {$itemName}: Rp " . number_format($total, 0, ',', '.');
                                             }),
                                     ])
                                     ->columnSpanFull(),
@@ -367,7 +367,7 @@ class AnggaranProgramKerjaForm
                                         // Hitung total event
                                         $total = BudgetCalculation::calculateCategory($get());
 
-                                        return "Total budget category {$kategoriName}: Rp " . number_format($total, 0, ',', '.');
+                                        return "Total budget {$kategoriName}: Rp " . number_format($total, 0, ',', '.');
                                     })
                             ]),
                         TextEntry::make('total_event')
@@ -389,14 +389,14 @@ class AnggaranProgramKerjaForm
                                 // Hitung total event
                                 $total = BudgetCalculation::calculateEvent($get());
 
-                                return "Total budget event {$namaEvent}: Rp " . number_format($total, 0, ',', '.');
+                                return "Total budget {$namaEvent}: Rp " . number_format($total, 0, ',', '.');
                             })
 
 
                     ])
                     ->cloneable()
                     ->columnSpanFull(),
-                Section::make('Total budget project')
+                Section::make('Total project budget')
                     ->schema([
                         TextEntry::make('grand_total_display')
                             ->hiddenLabel()

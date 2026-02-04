@@ -35,6 +35,6 @@ return [
         ],
     ],
 
-    'endpoint_hari_libur_nasional' => env('API_HARI_LIBUR_NASIONAL', 'https://api-harilibur.vercel.app/api'),
+    'endpoint_hari_libur_nasional' => env('API_HARI_LIBUR_NASIONAL', 'https://libur.deno.dev/api'),
 
 ];

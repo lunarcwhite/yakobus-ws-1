@@ -11,6 +11,7 @@ use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
+use App\Services\StatusRevisiDeactivation;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Carbon\Carbon;
@@ -96,7 +97,7 @@ class ApprovalProgramKerjasTable
 
                 TextColumn::make('batas_waktu_diapprove')
                     ->hidden(fn() => $user->hasRole('PLH'))
-                    ->label('Hari tersisa untuk approval')
+                    ->label('Sisa Hari Approval')
                     ->badge()
                     ->formatStateUsing(function ($state, ProgramKerja $record) {
                         if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
@@ -199,6 +200,10 @@ class ApprovalProgramKerjasTable
                             actor: auth()->user(),
                         );
 
+                        app(StatusRevisiDeactivation::class)->update(
+                            record: $record
+                        );
+
                         Notification::make()->title('Project Approved')->success()->send();
                     })
                     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
@@ -275,8 +280,9 @@ class ApprovalProgramKerjasTable
                         ->action(function (Collection $records) {
                             $updatedCount = 0;
                             $updater = app(ProgramKerjaStatusUpdater::class);
+                            $revisiDeactivation = app(StatusRevisiDeactivation::class);
 
-                            $records->each(function ($record) use (&$updatedCount, $updater) {
+                            $records->each(function ($record) use ($revisiDeactivation, &$updatedCount, $updater) {
                                 if ($record->status_approval == StatusApproval::DIAJUKAN) {
                                     try {
                                         $updater->update(
@@ -285,6 +291,10 @@ class ApprovalProgramKerjasTable
                                             phase: 'Approved',
                                             actor: auth()->user(),
                                             enforceTransition: true
+                                        );
+
+                                        $revisiDeactivation->update(
+                                            record: $record
                                         );
 
                                         $updatedCount++;

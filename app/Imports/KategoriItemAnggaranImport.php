@@ -23,7 +23,6 @@ class KategoriItemAnggaranImport implements ToCollection, WithHeadingRow
 
             try {
                 // 3. Gunakan firstOrCreate (lebih tepat karena field pencarian & input sama)
-                // Memperbaiki typo $$nama menjadi $nama
                 KategoriItemAnggaran::firstOrCreate([
                     'nama_kategori_item_anggaran' => $nama
                 ]);

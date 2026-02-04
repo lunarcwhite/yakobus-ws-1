@@ -27,7 +27,7 @@ class ApprovalProgramKerjaResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval';
 
-    protected static ?string $pluralModelLabel = 'Approval Project';
+    protected static ?string $pluralModelLabel = 'Project Approval';
 
     protected static ?int $navigationSort = 1;
 

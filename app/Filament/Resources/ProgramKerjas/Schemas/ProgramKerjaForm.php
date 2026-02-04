@@ -130,7 +130,7 @@ class ProgramKerjaForm
                                     ->label('Kriteria Sasaran Peserta')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
                                 Select::make('id_tujuan_strategis')
-                                    ->label('Project Strategic Objectives')
+                                    ->label('Strategic Objectives Terkait')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
                                     ->label('Kategori Outcome')
@@ -143,7 +143,7 @@ class ProgramKerjaForm
                                         }
                                     }),
                                 Checkbox::make(name: 'proker_pembinaan')
-                                    ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Unit/Division?')
+                                    ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Division?')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
                             ])->columnSpanFull(),
                         ]),
@@ -212,7 +212,8 @@ class ProgramKerjaForm
                                                 //     ->hiddenLabel()
                                                 //     ->rows(3)
                                                 //     ->nullable(),
-                                            ]),
+                                            ])
+                                            ->cloneable(),
                                     ]),
                             ])->columnSpanFull(),
                         ]),
@@ -342,7 +343,7 @@ class ProgramKerjaForm
                                                 }
                                             })
                                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                            ->addActionLabel("Tambah activity {$fase->fase} phase")
+                                            ->addActionLabel("Tambah {$fase->fase} phase activity")
                                             ->schema([
                                                 Hidden::make('id'),
                                                 Textarea::make('aktivitas_kunci')
@@ -356,7 +357,7 @@ class ProgramKerjaForm
                                                         }
                                                     }),
                                                 Textarea::make('output_kunci')
-                                                    ->label('Output Activity')
+                                                    ->label('Activity Output')
                                                     ->rows(2)
                                                     ->default(function () use ($fase) {
                                                         if ($fase->fase == "Design") {

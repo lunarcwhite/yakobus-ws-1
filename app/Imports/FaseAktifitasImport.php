@@ -22,7 +22,6 @@ class FaseAktifitasImport implements ToCollection, WithHeadingRow
             FaseAktifitas::firstOrCreate([
                 'fase' => $fase,
             ]);
-
         }
     }
 }

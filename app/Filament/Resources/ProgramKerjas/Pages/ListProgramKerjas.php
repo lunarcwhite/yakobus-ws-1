@@ -14,9 +14,9 @@ class ListProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Buat design project')
+            CreateAction::make()->label('Buat project design')
                 ->visible(function () {
-                    return Auth::user()->hasRole(['KEPALA_UNIT', 'UNIT', 'SUPER_ADMIN']);
+                    return Auth::user()->hasRole(['UNIT']);
                 }),
         ];
     }

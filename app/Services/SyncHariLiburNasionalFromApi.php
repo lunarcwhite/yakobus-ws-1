@@ -13,6 +13,8 @@ class SyncHariLiburNasionalFromApi
 {
     public static function execute(): array
     {
+        DB::beginTransaction();
+
         try {
             $apiUrl = config('services.endpoint_hari_libur_nasional');
             $response = Http::timeout(30)->get($apiUrl);
@@ -21,44 +23,65 @@ class SyncHariLiburNasionalFromApi
                 throw new Exception("API Request gagal.");
             }
 
-            // 1. Filter hanya hari libur nasional & urutkan berdasarkan tanggal
+            /**
+             * [
+             *   { "date": "2026-01-01", "name": "Tahun Baru 2026 Masehi" },
+             *   ...
+             * ]
+             */
+
+            // 1) Ambil & urutkan data berdasarkan date
             $holidays = collect($response->json())
-                ->where('is_national_holiday', true)
-                ->sortBy('holiday_date');
+                ->filter(fn($row) => !empty($row['date']) && !empty($row['name']))
+                ->sortBy('date')
+                ->values();
 
-            // 2. Kelompokkan data berdasarkan nama yang sama & tanggal berdekatan
+            // 2) Grouping: nama sama + tanggal berurutan (selisih 1 hari)
             $groupedHolidays = [];
+            $currentGroup = null;
 
-            foreach ($holidays as $item) {
-                $name = $item['holiday_name'];
-                $date = Carbon::parse($item['holiday_date']);
+            foreach ($holidays as $row) {
+                $name = trim((string) $row['name']);
+                $date = Carbon::parse($row['date'])->startOfDay();
 
-                $found = false;
-                // Cek apakah sudah ada grup dengan nama yang sama
-                foreach ($groupedHolidays as $key => $group) {
-                    if ($group['name'] === $name) {
-                        $lastDate = Carbon::parse($group['end_date']);
-
-                        // Jika selisih tanggal kurang dari atau sama dengan 7 hari
-                        if ($date->diffInDays($lastDate) <= 7) {
-                            $groupedHolidays[$key]['end_date'] = $date->format('Y-m-d');
-                            $found = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (!$found) {
-                    $groupedHolidays[] = [
+                if ($currentGroup === null) {
+                    $currentGroup = [
                         'name'       => $name,
                         'start_date' => $date->format('Y-m-d'),
                         'end_date'   => $date->format('Y-m-d'),
+                        '_last_date' => $date, // internal helper
+                    ];
+                    continue;
+                }
+
+                $lastDate = $currentGroup['_last_date'];
+                $isSameName = $currentGroup['name'] === $name;
+                $isConsecutive = $date->diffInDays($lastDate) === 1;
+
+                if ($isSameName && $isConsecutive) {
+                    // lanjutkan range
+                    $currentGroup['end_date'] = $date->format('Y-m-d');
+                    $currentGroup['_last_date'] = $date;
+                } else {
+                    // tutup group lama, mulai group baru
+                    unset($currentGroup['_last_date']);
+                    $groupedHolidays[] = $currentGroup;
+
+                    $currentGroup = [
+                        'name'       => $name,
+                        'start_date' => $date->format('Y-m-d'),
+                        'end_date'   => $date->format('Y-m-d'),
+                        '_last_date' => $date,
                     ];
                 }
             }
 
-            // 3. Simpan ke Database dengan Transaction
-            DB::beginTransaction();
+            if ($currentGroup !== null) {
+                unset($currentGroup['_last_date']);
+                $groupedHolidays[] = $currentGroup;
+            }
+
+            // 3) Simpan ke DB
             foreach ($groupedHolidays as $data) {
                 PenjadwalanHariLibur::updateOrCreate(
                     [
@@ -66,21 +89,27 @@ class SyncHariLiburNasionalFromApi
                         'start_date' => $data['start_date'],
                     ],
                     [
-                        'end_date'    => $data['end_date'],
+                        'end_date' => $data['end_date'],
                         // 'description' => 'Sinkronisasi Otomatis API',
                     ]
                 );
             }
+
             DB::commit();
 
             return [
                 'success' => true,
                 'message' => "Berhasil menyinkronkan " . count($groupedHolidays) . " grup hari libur.",
+                'data'    => $groupedHolidays,
             ];
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Sync Hari Libur Gagal: ' . $e->getMessage());
-            return ['success' => false, 'message' => $e->getMessage()];
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
+            ];
         }
     }
 }
