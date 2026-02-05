@@ -2,16 +2,13 @@
 
 namespace App\Filament\Helpers;
 
-use App\Models\ProgramKerja; // Tambahkan import model
+use App\Models\ProgramKerja;
 use App\Utils\FormatAngkaJadiMataUang;
 use Illuminate\Support\HtmlString;
 
 class DisplayBudgetProjectHelper
 {
-    /**
-     * Return HtmlString badge plafon (Aman / Stretching / Over Limit).
-     * Universal: bisa dipakai di description(), infolist, view, dll.
-     */
+
     public static function make($idProgramKerja)
     {
         if (! $idProgramKerja) {
@@ -26,8 +23,6 @@ class DisplayBudgetProjectHelper
             return false;
         }
 
-        // Menghormati kode asli dengan menggunakan $record yang sudah didefinisikan di atas
-        // Pastikan relasi 'anggaranProgramKerja' ada di model ProgramKerja
         $content = "<p>" . FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja->sum('total_budget_line'))
             . CountJumlahItemAnggaranProjectBadgeHelper::make($record->id) . "</p>"
             . AnggaranLinkHelper::make($record);

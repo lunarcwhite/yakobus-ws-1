@@ -19,10 +19,10 @@ class TujuanStrategisDetailWidget extends BaseWidget
 
     protected static ?int $sort = 2;
 
-    public static function canView(): bool
-    {
-        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
-    }
+    // public static function canView(): bool
+    // {
+    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
+    // }
 
     public function table(Table $table): Table
     {
