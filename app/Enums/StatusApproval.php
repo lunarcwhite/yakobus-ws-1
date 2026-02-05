@@ -5,7 +5,7 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
-enum StatusApproval: int implements HasLabel, HasColor
+enum StatusApproval: int implements HasColor, HasLabel
 {
     case PENDING = 0;
     case DIAPPROVE_KEPALA_UNIT = 1;
@@ -43,8 +43,8 @@ enum StatusApproval: int implements HasLabel, HasColor
      */
     public static function getOptions(): array
     {
-        return collect(self::cases())->mapWithKeys(fn($status) => [
-            $status->value => $status->getLabel()
+        return collect(self::cases())->mapWithKeys(fn ($status) => [
+            $status->value => $status->getLabel(),
         ])->toArray();
     }
 
@@ -63,7 +63,7 @@ enum StatusApproval: int implements HasLabel, HasColor
         return [
             StatusApproval::PENDING,
             StatusApproval::DIREJECT_KEPALA_UNIT,
-            StatusApproval::DIREJECT_PLH
+            StatusApproval::DIREJECT_PLH,
         ];
     }
 
@@ -73,7 +73,22 @@ enum StatusApproval: int implements HasLabel, HasColor
             // StatusApproval::DIREJECT_KEPALA_UNIT,
             // StatusApproval::DIREJECT_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
-            StatusApproval::DIAJUKAN
+            StatusApproval::DIAJUKAN,
+        ];
+    }
+
+    public static function showInRejectedNotification()
+    {
+        return [
+            StatusApproval::DIREJECT_KEPALA_UNIT,
+            StatusApproval::DIREJECT_PLH,
+        ];
+    }
+
+    public static function showInDashboardRejectedWarning()
+    {
+        return [
+            StatusApproval::DIREJECT_PLH,
         ];
     }
 
@@ -83,7 +98,7 @@ enum StatusApproval: int implements HasLabel, HasColor
             StatusApproval::DIREJECT_KEPALA_UNIT,
             StatusApproval::DIREJECT_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
-            StatusApproval::DIAJUKAN
+            StatusApproval::DIAJUKAN,
         ];
     }
 
@@ -93,7 +108,7 @@ enum StatusApproval: int implements HasLabel, HasColor
             StatusApproval::DIAJUKAN_KE_PLH,
             StatusApproval::DIAPPROVE_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
-            StatusApproval::DIAJUKAN
+            StatusApproval::DIAJUKAN,
         ];
     }
 
@@ -106,7 +121,7 @@ enum StatusApproval: int implements HasLabel, HasColor
             StatusApproval::DIAJUKAN,
             StatusApproval::DIREJECT_KEPALA_UNIT,
             StatusApproval::DIREJECT_PLH,
-            StatusApproval::PENDING
+            StatusApproval::PENDING,
         ];
     }
 }
