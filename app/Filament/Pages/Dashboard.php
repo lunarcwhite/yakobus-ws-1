@@ -10,6 +10,7 @@ use App\Imports\DatabaseImport;
 use App\Filament\Widgets\AnggaranPerUnitChart;
 use App\Filament\Widgets\ProkerPerUnitChart;
 use App\Filament\Widgets\AnggaranPerKategoriChart;
+use App\Filament\Widgets\RejectedByExecutiveDirectorWarning;
 use EightyNine\ExcelImport\ExcelImportAction;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -33,6 +34,7 @@ class Dashboard extends BaseDashboard
     protected function getHeaderWidgets(): array
     {
         return [
+            RejectedByExecutiveDirectorWarning::class,
             AccountWidget::class,
             ProgramKerjaStatsOverview::class,
             TujuanStrategisOverviewWidget::class,
