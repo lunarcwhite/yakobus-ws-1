@@ -120,18 +120,19 @@ class ProgramKerjaForm
                                 Group::make()->schema([
                                     Textarea::make('latar_belakang_kebutuhan_isu')
                                         ->rows(5)
-                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Apa masalah/isu yang sedang dihadapi?')
                                         ->label('Latar belakang kebutuhan / isu'),
                                     Textarea::make('latar_belakang_konteks')
                                         ->label('Latar belakang konteks')
-                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Mengapa isu ini menjadi penting sekarang? atau Apa faktor pendukung dan lingkungan yang melatarbelakangi?')
                                         ->rows(5),
 
                                 ])->columns(2),
                                 TextInput::make('kriteria_sasaran_peserta')
                                     ->label('Kriteria Sasaran Peserta')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Syarat atau karakteristik tertentu yang harus dimiliki peserta agar sesuai dengan tujuan program, misalnya pernah mengikuti lomba sains, belum memiliki catatan perilaku berat, dst'),
                                 Select::make('id_tujuan_strategis')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
                                     ->label('Strategic Objectives Terkait')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
@@ -146,7 +147,7 @@ class ProgramKerjaForm
                                     }),
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Division?')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?'),
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Outcome')
@@ -164,7 +165,7 @@ class ProgramKerjaForm
                                     ->addActionLabel('Tambah Outcome')
                                     ->schema([
                                         TextInput::make('outcome')
-                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Dampak atau perubahan yang diharapkan terjadi setelah program berlangsung. Fokus pada hasil jangka menengah–panjang.')
                                             ->live(true)->live()
                                             ->label('Outcome'),
 
@@ -176,7 +177,7 @@ class ProgramKerjaForm
                                             ->itemLabel(fn(array $state): ?string => $state['indikator_outcome'] ?? 'Indikator outcome baru') // Nama dinamis
                                             ->collapsible()
                                             ->label('Indikator outcome')
-                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->relationship()
                                             ->addActionLabel('Tambah indikator outcome')
                                             ->table([
@@ -192,7 +193,7 @@ class ProgramKerjaForm
                                         Repeater::make('outputOutcome')
                                             ->label('Output kunci')
                                             ->relationship()
-                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                            ->hintIcon('heroicon-m-information-circle', tooltip: '(Target & Satuan): Hasil konkret atau produk langsung dari pelaksanaan program. Fokus pada kuantitas yang bisa dihitung (terukur)')
                                             ->addActionLabel('Tambah output kunci')
                                             ->columns(3)
                                             ->table([
@@ -227,7 +228,7 @@ class ProgramKerjaForm
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
                                     ->label('Project start date')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->afterStateUpdated(
                                         function (Get $get, Set $set) {
                                             //isi ketika kosong cuy
@@ -238,7 +239,7 @@ class ProgramKerjaForm
                                     )
                                     ->live(true),
                                 DatePicker::make('tanggal_selesai_rentang_program')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->label('Project end date')
                                     ->after('tanggal_mulai_rentang_program'),
                             ])->columns(2),
@@ -246,7 +247,7 @@ class ProgramKerjaForm
                                 ->addActionLabel('Tambah tanggal pelaksanaan event')
                                 ->label('Tanggal pelaksanaan event')
                                 ->relationship('tanggalPelaksanaanKegiatan')
-                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Tanggal Hari H pelaksanaan Kegiatan Program Kerja. Bisa diisi lebih dari 1x untuk program kerja yang Pelaksanaan kegiatannya nya lebih dari 1x')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
@@ -284,7 +285,7 @@ class ProgramKerjaForm
                                 ->addActionLabel('Tambah target peserta')
                                 ->label('Target peserta')
                                 ->relationship('sasaranPeserta')
-                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                 ->columns(3)
                                 ->schema([
                                     TextInput::make('jumlah_peserta')
@@ -345,7 +346,7 @@ class ProgramKerjaForm
                                                     return null;
                                                 }
                                             })
-                                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                                             ->addActionLabel("Tambah {$fase->fase} phase activity")
                                             ->schema([
                                                 Hidden::make('id'),
@@ -451,6 +452,7 @@ class ProgramKerjaForm
                         ->description('Aktor yang terlibat')
                         ->icon(Heroicon::Star)
                         ->completedIcon(Heroicon::Star)
+                        ->description('⚠️Ingat, bagian ini bukan mendaftarkan nama panitia, namun aktor kunci di unit dan unit kerja lain yang akan mendukung eksekusi program. ')
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('aktor')
