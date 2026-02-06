@@ -18,7 +18,8 @@ class KategoriOutcomeImport implements ToCollection, WithHeadingRow
                 KategoriOutcome::updateOrCreate(
                     ['kategori_outcome' => $kategori_outcome],
                     [
-                        'id_statis' => $row['id_statis'] ?? null
+                        'id_statis' => $row['id_statis'] ?? null,
+                        'id_pj_categories' => $row['id_pj_categories'] ?? null
                     ]
                 );
             }

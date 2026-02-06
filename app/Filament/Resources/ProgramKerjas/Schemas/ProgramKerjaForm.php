@@ -452,7 +452,7 @@ class ProgramKerjaForm
                         ->description('Aktor yang terlibat')
                         ->icon(Heroicon::Star)
                         ->completedIcon(Heroicon::Star)
-                        ->description('⚠️Ingat, bagian ini bukan mendaftarkan nama panitia, namun aktor kunci di unit dan unit kerja lain yang akan mendukung eksekusi program. ')
+                        // ->description('⚠️Ingat, bagian ini bukan mendaftarkan nama panitia, namun aktor kunci di unit dan unit kerja lain yang akan mendukung eksekusi program. ')
                         ->schema([
                             Section::make('')->schema([
                                 Repeater::make('aktor')

@@ -69,38 +69,10 @@ class QueryUtils
      */
     public static function getBudgetPerCategory(array $filters = []): Collection
     {
-        $id_organization = $filters['id_organization'] ?? null;
-
-        return KategoriItemAnggaran::query()
-            // 1. Filter Kategori: Hanya ambil kategori yang punya program kerja di organisasi tersebut
-            ->when($id_organization, function ($query) use ($id_organization) {
-                $query->whereHas('itemAnggaran.anggaranProgramKerja.programKerja', function ($q) use ($id_organization) {
-                    $q->where('id_organization', $id_organization);
-                });
-            })
-            // 2. Eager Load: Ambil data terkait dengan filter yang sama agar kalkulasi sum() akurat
-            ->with(['itemAnggaran.anggaranProgramKerja' => function ($q) use ($id_organization) {
-                // Filter AnggaranProgramKerja berdasarkan relasi programKerja.id_organization
-                $q->whereHas('programKerja', function ($query) use ($id_organization) {
-                    if ($id_organization) {
-                        $query->where('id_organization', $id_organization);
-                    }
-                })->with('programKerja'); // Load juga model program kerjanya jika diperlukan
-            }])
-            ->get()
-            ->map(function ($kategori) {
-                // 3. Kalkulasi Total: Hanya menjumlahkan data yang lolos filter di atas
-                $total = $kategori->itemAnggaran->flatMap->anggaranProgramKerja->sum(function ($anggaran) {
-                    return $anggaran->q1_kuantitas * $anggaran->q2_frekuensi * $anggaran->q3_volume * $anggaran->harga_satuan;
-                });
-
-                return [
-                    'name'  => $kategori->nama_kategori_item_anggaran,
-                    'total' => (float) $total,
-                ];
-            })
-            ->sortByDesc('total')
-            ->values();
+        return KategoriItemAnggaran::all()->map(fn($kategori) => [
+            'name'  => $kategori->nama_kategori_item_anggaran,
+            'total' => self::calculateTotal(self::getBudgetStats(array_merge($filters, ['kategori_id' => $kategori->id]))),
+        ])->sortByDesc('total')->values();
     }
 
     /**

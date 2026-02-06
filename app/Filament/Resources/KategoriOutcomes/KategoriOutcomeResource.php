@@ -9,6 +9,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -23,7 +24,7 @@ class KategoriOutcomeResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ServerStack;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
+    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
     protected static ?string $pluralModelLabel = 'Kategori Outcome';
 
@@ -33,9 +34,13 @@ class KategoriOutcomeResource extends Resource
             ->components([
                 TextInput::make('kategori_outcome')
                     ->required(),
-                TextInput::make('id_statis')
-                    ->required()
-                    ->numeric(),
+                // TextInput::make('id_statis')
+                //     ->required()
+                //     ->numeric(),
+                Select::make(name: 'id_pj_categories')
+                    ->label('Prioritas')
+                    ->relationship('penjadwalanKategori', 'priority')
+                    ->required(),
             ]);
     }
 
@@ -43,11 +48,13 @@ class KategoriOutcomeResource extends Resource
     {
         return $table
             ->columns([
+                // TextColumn::make('id_statis')
+                //     ->numeric()
+                //     ->sortable(),
                 TextColumn::make('kategori_outcome')
                     ->searchable(),
-                TextColumn::make('id_statis')
-                    ->numeric()
-                    ->sortable(),
+                TextColumn::make('penjadwalanKategori.priority')
+                    ->label('Prioritas'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

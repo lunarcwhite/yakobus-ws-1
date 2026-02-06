@@ -14,6 +14,9 @@ class PenjadwalanKategoriForm
                 TextInput::make('name')
                     ->label('Nama Kategori')
                     ->required(),
+                TextInput::make('contoh_kegiatan')
+                    ->label('Contoh kegiatan')
+                    ->required(),
                 TextInput::make('color')
                     ->label('Warna')
                     ->required(),
@@ -22,6 +25,9 @@ class PenjadwalanKategoriForm
                     ->required()
                     ->numeric()
                     ->default(0),
+                TextInput::make('sifat_waktu')
+                    ->label('Sifat waktu')
+                    ->required(),
             ]);
     }
 }

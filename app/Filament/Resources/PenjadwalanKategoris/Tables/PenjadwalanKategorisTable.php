@@ -21,8 +21,16 @@ class PenjadwalanKategorisTable
                 TextColumn::make('name')
                     ->label('Nama Kategori')
                     ->searchable(),
+                TextColumn::make('contoh_kegiatan')
+                    ->label('Contoh kegiatan')
+                    ->numeric()
+                    ->sortable(),
                 TextColumn::make('priority')
                     ->label('Prioritas')
+                    ->numeric()
+                    ->sortable(),
+                TextColumn::make('sifat_waktu')
+                    ->label('Sifat waktu')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('created_at')
