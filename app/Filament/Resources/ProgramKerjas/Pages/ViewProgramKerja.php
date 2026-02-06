@@ -64,13 +64,13 @@ class ViewProgramKerja extends ViewRecord
         // dd($result);
 
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
-        $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
+        // $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
 
 
         $data = $record->getScheduleConflictAlert(global: false, asHtml: false);
         $issuesList = ProjectIssueListMapper::make($data);
-        // dd($issuesList);
+        // dd($record->budgetGroupedTanggalPelaksanaanKegiatan);
         $record->overlapDate = $issuesList;
 
         $record->syncOriginal(); // Sync original agar atribut tambahan diatas tidak masuk ke database jika ada update data

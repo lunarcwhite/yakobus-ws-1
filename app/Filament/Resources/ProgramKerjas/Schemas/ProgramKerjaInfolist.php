@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -19,7 +20,6 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 
 class ProgramKerjaInfolist
 {
@@ -476,43 +476,7 @@ class ProgramKerjaInfolist
 
                                                 $fullString = $get('nama_kegiatan') ?? 'Event';
 
-                                                if (Str::contains($fullString, ' : ')) {
-                                                    $title = Str::beforeLast($fullString, ' : ');
-                                                    $money = Str::afterLast($fullString, ' : ');
-                                                } else {
-
-                                                    $title = $fullString;
-                                                    $money = '';
-                                                }
-
-                                                return new HtmlString("
-                                                            <div style=\"
-                                                                display: flex; 
-                                                                justify-content: space-between; 
-                                                                align-items: center; 
-                                                                width: 100%; 
-                                                                padding-right: 40px; /* Space for the arrow icon */
-                                                            \">
-                                                                <span style=\"
-                                                                    overflow: hidden; 
-                                                                    text-overflow: ellipsis; 
-                                                                    white-space: nowrap;
-                                                                    margin-right: 15px;
-                                                                \">
-                                                                    {$title} :
-                                                                </span>
-
-                                                                <span style=\"
-                                                                    font-weight: bold; 
-                                                                 
-                                                                    white-space: nowrap; 
-                                                           
-                                                                    flex-shrink: 0; /* Prevents money from shrinking */
-                                                                \">
-                                                                    {$money}
-                                                                </span>
-                                                            </div>
-                                                        ");
+                                                return DisplayBudgetWithJustifyContentHelper::render($fullString);
                                             })
                                                 ->collapsed()
                                                 ->collapsible()
@@ -526,6 +490,9 @@ class ProgramKerjaInfolist
                                                         ->hiddenLabel()
                                                         ->schema([
                                                             TextEntry::make('nama_kategori')
+                                                                ->formatStateUsing(function ($state) {
+                                                                    return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
+                                                                })
                                                                 ->hiddenLabel()
                                                                 ->weight('bold')
                                                                 ->color('info')
