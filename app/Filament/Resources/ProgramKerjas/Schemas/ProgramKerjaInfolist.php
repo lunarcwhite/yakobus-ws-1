@@ -499,7 +499,7 @@ class ProgramKerjaInfolist
                                                                     white-space: nowrap;
                                                                     margin-right: 15px;
                                                                 \">
-                                                                    {$title}
+                                                                    {$title} :
                                                                 </span>
 
                                                                 <span style=\"
@@ -509,7 +509,7 @@ class ProgramKerjaInfolist
                                                            
                                                                     flex-shrink: 0; /* Prevents money from shrinking */
                                                                 \">
-                                                                    : {$money}
+                                                                    {$money}
                                                                 </span>
                                                             </div>
                                                         ");
@@ -528,7 +528,44 @@ class ProgramKerjaInfolist
                                                             TextEntry::make('nama_kategori')
                                                                 ->hiddenLabel()
                                                                 ->weight('bold')
-                                                                ->color('info'),
+                                                                ->color('info')
+                                                                ->formatStateUsing(function ($state) {
+                                                                    $fullString = $state ?? 'Kategori';
+
+                                                                    if (\Illuminate\Support\Str::contains($fullString, ' : ')) {
+                                                                        $title = \Illuminate\Support\Str::beforeLast($fullString, ' : ');
+                                                                        $money = \Illuminate\Support\Str::afterLast($fullString, ' : ');
+                                                                    } else {
+                                                                        $title = $fullString;
+                                                                        $money = '';
+                                                                    }
+
+                                                                    return new HtmlString("
+                                                                                    <div style=\"
+                                                                                        display: flex;
+                                                                                        justify-content: space-between;
+                                                                                        align-items: center;
+                                                                                        width: 100%;
+                                                                                    \">
+                                                                                        <span style=\"
+                                                                                            overflow: hidden;
+                                                                                            text-overflow: ellipsis;
+                                                                                            white-space: nowrap;
+                                                                                            margin-right: 12px;
+                                                                                        \">
+                                                                                            {$title} :
+                                                                                        </span>
+
+                                                                                        <span style=\"
+                                                                                            font-weight: 600;
+                                                                                            white-space: nowrap;
+                                                                                            flex-shrink: 0;
+                                                                                        \">
+                                                                                            ".($money !== '' ? "{$money}" : '').'
+                                                                                        </span>
+                                                                                    </div>
+                                                                                ');
+                                                                }),
                                                             RepeatableEntry::make('items')
                                                                 ->hiddenLabel()
                                                                 ->table([
