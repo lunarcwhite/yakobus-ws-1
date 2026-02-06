@@ -3,7 +3,6 @@
 namespace App\Utils;
 
 use App\Models\ProgramKerja;
-use Illuminate\Support\Collection;
 
 class ProgramKerjaPicPicker
 {
@@ -15,8 +14,7 @@ class ProgramKerjaPicPicker
         return $programKerja->aktor()
             ->whereHas(
                 'peran',
-                fn($q) =>
-                $q->where('nama_peran', 'PIC Project')
+                fn ($q) => $q->where('peran', 'PIC Project')
             )
             ->with('employee')
             ->first();
