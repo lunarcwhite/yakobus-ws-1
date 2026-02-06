@@ -19,6 +19,8 @@ class OrganizationsTable
                     ->searchable(),
                 TextColumn::make('nama_organization_full')
                     ->label('Full name'),
+                TextColumn::make('kategori')
+                    ->formatStateUsing(fn($state) => $state->label()),
                 TextColumn::make('anggaran_organization')
                     ->label('Budget')
                     ->money('IDR'),

@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Enums;
+
+enum KategoriOrganization: string
+{
+    case Pendidikan = 'pendidikan';
+    case NonPendidikan = 'non_pendidikan';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pendidikan    => 'Pendidikan',
+            self::NonPendidikan => 'Non Pendidikan',
+        };
+    }
+}

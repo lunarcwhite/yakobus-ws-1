@@ -57,8 +57,13 @@ class AjukanProgramKerjaAction
                     Textarea::make('catatan_bentrok')
                         ->label('Alasan/Catatan Pengajuan')
                         ->required($hasConflict)
-                        ->visible($hasConflict)
-                        ->placeholder('Project tetap diajukan karena....')
+                        ->visible($hasConflict || in_array(
+                            $record->status_approval,
+                            StatusApproval::showInRejectedNotification()
+                        ))
+                        ->placeholder(function () use ($hasConflict) {
+                            return $hasConflict ? 'Project ini tetap diajukan kareana...' : 'Catatan project';
+                        })
                         ->rows(3),
                 ];
             })

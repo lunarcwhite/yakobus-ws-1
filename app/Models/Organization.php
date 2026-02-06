@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\KategoriOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -14,8 +15,24 @@ class Organization extends Model
         'anggaran_organization',
         'jumlah_siswa',
         'anggaran_per_siswa',
-        'nama_organization_full'
+        'nama_organization_full',
+        'kategori',
     ];
+
+    protected $casts = [
+        'kategori' => KategoriOrganization::class,
+    ];
+
+    public function scopePendidikan($query)
+    {
+        return $query->where('kategori', KategoriOrganization::Pendidikan);
+    }
+
+    public function scopeNonPendidikan($query)
+    {
+        return $query->where('kategori', KategoriOrganization::NonPendidikan);
+    }
+
 
     public function bidang()
     {
@@ -25,5 +42,10 @@ class Organization extends Model
     public function programKerja(): HasMany
     {
         return $this->hasMany(ProgramKerja::class, 'id_organization', 'id');
+    }
+
+    public function kelas(): HasMany
+    {
+        return $this->hasMany(Kelas::class, 'id_kelas', 'id');
     }
 }
