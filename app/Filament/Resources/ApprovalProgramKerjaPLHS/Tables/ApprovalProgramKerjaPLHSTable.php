@@ -13,7 +13,6 @@ use App\Models\RevisiProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\OrganizationApprovalIssueChecker;
 use App\Utils\OrganizationIssueListMapper;
-use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -36,7 +35,7 @@ class ApprovalProgramKerjaPLHSTable
         return Organization::query()
             ->withCount([
                 'programKerja',
-                'programKerja as belum_diapprove_count' => fn($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH),
+                'programKerja as belum_diapprove_count' => fn ($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH),
             ]);
     }
 
@@ -50,15 +49,15 @@ class ApprovalProgramKerjaPLHSTable
             TextColumn::make('belum_diapprove_count')
                 ->label('Project yang perlu di approve')
                 ->badge()
-                ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                ->color(fn ($state) => $state > 0 ? 'danger' : 'success')
                 ->alignCenter(),
 
             TextColumn::make('anggaran_organization')
                 ->label('Plafon Unit')
                 ->color('gray')
                 ->money('IDR')
-                ->description(fn(Organization $record) => new HtmlString(
-                    "<div style='margin-top:6px;'>" . (OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '') . "</div>"
+                ->description(fn (Organization $record) => new HtmlString(
+                    "<div style='margin-top:6px;'>".(OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '').'</div>'
                 ))
                 ->alignCenter(),
 
@@ -67,7 +66,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->html()
                 ->wrap()
                 ->width('40%')
-                ->state(fn(Organization $record) => OrganizationValidationBadgeHelper::issuesBadgeHtml($record))
+                ->state(fn (Organization $record) => OrganizationValidationBadgeHelper::issuesBadgeHtml($record))
                 ->action(self::viewValidationDetailsAction()),
 
         ];
@@ -76,12 +75,12 @@ class ApprovalProgramKerjaPLHSTable
     private static function viewValidationDetailsAction(): Action
     {
         return Action::make('viewValidationDetails')
-            ->modalHeading(fn(Organization $record) => OrganizationValidationModalHelper::heading($record))
-            ->modalContent(fn(Organization $record) => OrganizationValidationModalHelper::content($record))
+            ->modalHeading(fn (Organization $record) => OrganizationValidationModalHelper::heading($record))
+            ->modalContent(fn (Organization $record) => OrganizationValidationModalHelper::content($record))
             ->modalWidth('4xl')
             ->modalCancelAction(false)
             ->modalSubmitActionLabel('Tutup')
-            ->modalSubmitAction(fn($action) => $action->color('gray')->close())
+            ->modalSubmitAction(fn ($action) => $action->color('gray')->close())
             ->closeModalByClickingAway(true);
     }
 
@@ -93,7 +92,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->icon('heroicon-m-arrow-right-circle')
                 ->button()
                 ->outlined()
-                ->url(fn(Organization $record) => route(
+                ->url(fn (Organization $record) => route(
                     'filament.admin.resources.approval-program-kerjas.index',
                     ['filters' => ['id_organization' => ['value' => $record->id]]]
                 )),
@@ -104,7 +103,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->color('success')
                 ->button()
                 // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
-                ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                 ->requiresConfirmation()
                 ->modalHeading('Approve semua project unit/division ini?')
 
@@ -135,7 +134,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->modalWidth('3xl')
 
                 // Logic Visible: Hanya muncul jika ada proker yang pending
-                ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
+                ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                 ->requiresConfirmation()
                 ->modalHeading('Reject semua project unit/division ini?')
                 ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA project yang diajukan oleh unit/division ini.')
@@ -162,6 +161,7 @@ class ApprovalProgramKerjaPLHSTable
 
                     if ($pendingProkers->isEmpty()) {
                         Notification::make()->title('Tidak ada project yang perlu direvisi')->warning()->send();
+
                         return;
                     }
 
@@ -199,7 +199,7 @@ class ApprovalProgramKerjaPLHSTable
                         ->title('Semua project di unit/division ini telah di reject dan masuk ke tahap perlu revisi')
                         ->success()
                         ->send();
-                })
+                }),
         ];
     }
 }

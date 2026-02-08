@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use App\Enums\StatusRevisi;
+use App\Filament\Actions\CatatanProgramKerjaByExecutiveDirector;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
@@ -10,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -17,6 +20,7 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\HtmlString;
@@ -608,6 +612,11 @@ class ProgramKerjaInfolist
                         }
                     })
                     ->columnSpanFull(),
+                Actions::make([
+                    CatatanProgramKerjaByExecutiveDirector::make(),
+                ])
+                    ->alignment(Alignment::End) // This pushes the button to the right
+                    ->columnSpanFull(),
 
                 // Section::make('Revisi')
                 //     ->collapsible()
@@ -634,6 +643,7 @@ class ProgramKerjaInfolist
                 //         TextEntry::make('created_at')->label('Created At')->dateTime(),
                 //         TextEntry::make('updated_at')->label('Updated At')->dateTime(),
                 //     ])->columns(2)->columnSpanFull(),
+
             ]);
     }
 
@@ -650,7 +660,7 @@ class ProgramKerjaInfolist
                 ])
                 ->schema([
                     RepeatableEntry::make('revisi_notes_'.str($revisionKey)->slug())
-                        ->state(fn ($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->where('status_revisi', 1))
+                        ->state(fn ($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector]))
                         ->hiddenLabel()
                         ->schema([
                             Grid::make(2)->schema([
@@ -709,7 +719,7 @@ class ProgramKerjaInfolist
 
     protected static function hasRevision($record, $sectionName): bool
     {
-        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->where('status_revisi', 1)->isNotEmpty();
+        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector])->isNotEmpty();
     }
 
     protected static function formatLog($state): ?string
