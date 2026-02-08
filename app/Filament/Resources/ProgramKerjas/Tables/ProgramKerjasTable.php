@@ -68,21 +68,21 @@ class ProgramKerjasTable
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
                     ->wrap(), // Wrap long names
-                TextColumn::make('kriteria_sasaran_peserta')
-                    ->label('Sasaran Peserta')
-                    ->state(function ($record) {
-                        return $record->sasaranPeserta
-                            ->map(function ($sasaran) {
-                                return trim(
-                                    $sasaran->jumlah_peserta . ' ' .
-                                        ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
-                                        ($sasaran->jenjang->jenjang ?? '')
-                                );
-                            });
-                    })
-                    ->bulleted()
-                    ->limitList(2)
-                    ->expandableLimitedList(),
+                // TextColumn::make('kriteria_sasaran_peserta')
+                //     ->label('Sasaran Peserta')
+                //     ->state(function ($record) {
+                //         return $record->sasaranPeserta
+                //             ->map(function ($sasaran) {
+                //                 return trim(
+                //                     $sasaran->jumlah_peserta . ' ' .
+                //                         ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
+                //                         ($sasaran->jenjang->jenjang ?? '')
+                //                 );
+                //             });
+                //     })
+                //     ->bulleted()
+                //     ->limitList(2)
+                //     ->expandableLimitedList(),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Ajaran')
                     ->searchable()
@@ -123,7 +123,7 @@ class ProgramKerjasTable
             ])
             ->recordUrl(null)
             ->recordActions([
-                ViewAction::make(),
+                // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
                     ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))

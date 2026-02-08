@@ -25,7 +25,7 @@
 
                 {{-- Main Title --}}
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h3 style="font-weight: 700; font-size: 18px; color: #1f2937;">Project Direject</h3>
+                    <h3 style="font-weight: 700; font-size: 18px; color: #1f2937;">Rejected Project</h3>
                     <button x-on:click="close" style="color: #9ca3af; cursor: pointer;">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width: 20px; height: 20px;">
                             <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
@@ -48,6 +48,13 @@
                                     Unit: <strong>{{ $project->organization->nama_organization ?? '-' }}</strong>
                                 </span>
                             </div>
+                            @if (! Auth::user()->hasRole('PIC'))
+                            <div class="pic-project">
+                                <span style="font-size: 13px; color: #4b5563;">
+                                    PIC: <strong>{{ $this->picProject($project) ?? '-' }}</strong>
+                                </span>
+                            </div>
+                            @endif
                             <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
                                 {{-- Bidang Badge --}}
                                 @if($project->bidang)

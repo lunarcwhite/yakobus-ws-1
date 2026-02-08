@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\IssuePickerFormHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
@@ -47,8 +48,7 @@ class RejectProgramKerjaByKepalaUnitAction
                 return [
                     TextEntry::make('nama_program_kerja')
                         ->label('Nama project')
-                        ->formatStateUsing(fn() => $record->nama_program_kerja),
-
+                        ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id)),
                     TextEntry::make('anggaran_project')
                         ->label('Budget project')
                         ->getStateUsing(fn() => DisplayBudgetProjectHelper::make($record->id))
