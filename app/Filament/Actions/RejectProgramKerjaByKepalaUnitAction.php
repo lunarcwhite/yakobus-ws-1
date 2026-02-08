@@ -3,17 +3,10 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\DisplayProjectHelper;
-use App\Filament\Helpers\IssuePickerFormHelper;
+use App\Filament\Components\ProjectRevisionSchema;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\ProjectIssueListMapper;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 
 class RejectProgramKerjaByKepalaUnitAction
@@ -36,55 +29,10 @@ class RejectProgramKerjaByKepalaUnitAction
             )
             ->requiresConfirmation()
             ->modalHeading('Reject Project?')
-            ->schema(function (ProgramKerja $record) {
-                // ✅ konflik & issuesList dihitung dari record yang sedang diklik
-                $conflicts = $record->getScheduleConflictAlert(
-                    global: true,
-                    asHtml: false
-                );
-
-                $issuesList = ProjectIssueListMapper::make($conflicts ?? []);
-
-                return [
-                    TextEntry::make('nama_program_kerja')
-                        ->label('Nama project')
-                        ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id)),
-                    TextEntry::make('anggaran_project')
-                        ->label('Budget project')
-                        ->getStateUsing(fn() => DisplayBudgetProjectHelper::make($record->id))
-                        ->money('IDR', locale: 'id')
-                        ->html(),
-
-                    ...IssuePickerFormHelper::schema(
-                        issuesList: $issuesList,
-                        repeaterName: 'revisi_issue_picker',
-                        repeaterLabel: 'Catatan revisi otomatis',
-                        canAdd: false
-                    ),
-
-                    Repeater::make('revisi')
-                        ->label('Catatan revisi tambahan')
-                        ->schema([
-                            Select::make('bagian_yang_perlu_direvisi')
-                                ->label('Bagian yang perlu perbaikan')
-                                ->options([
-                                    'Informasi project' => 'Informasi project',
-                                    'Outcome' => 'Outcome',
-                                    'Tanggal pelaksanaan event' => 'Tanggal pelaksanaan event',
-                                    'Sasaran peserta' => 'Sasaran peserta',
-                                    'Phase project' => 'Project phase',
-                                    'Raci' => 'Raci',
-                                    'Budget project' => 'Project budget',
-                                ])
-                                ->native(false),
-
-                            Textarea::make('keterangan_revisi')
-                                ->label('Keterangan revisi'),
-                        ])
-                        ->addActionLabel('Tambah catatan manual')
-                        ->itemNumbers(),
-                ];
-            })
+            ->schema(
+                fn(ProgramKerja $record) =>
+                ProjectRevisionSchema::make($record)
+            )
             ->action(function (ProgramKerja $record, array $data) {
                 foreach (($data['revisi'] ?? []) as $revisi) {
                     $record->revisiProgramKerja()->create([

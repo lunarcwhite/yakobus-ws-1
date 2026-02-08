@@ -22,6 +22,7 @@ use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\SasaranPesertaFormatter;
 
 class ProgramKerjasTable
 {
@@ -71,14 +72,7 @@ class ProgramKerjasTable
                 // TextColumn::make('kriteria_sasaran_peserta')
                 //     ->label('Sasaran Peserta')
                 //     ->state(function ($record) {
-                //         return $record->sasaranPeserta
-                //             ->map(function ($sasaran) {
-                //                 return trim(
-                //                     $sasaran->jumlah_peserta . ' ' .
-                //                         ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
-                //                         ($sasaran->jenjang->jenjang ?? '')
-                //                 );
-                //             });
+                //         return SasaranPesertaFormatter::format($record->sasaranPeserta);
                 //     })
                 //     ->bulleted()
                 //     ->limitList(2)
