@@ -2,6 +2,7 @@
 
 namespace App\Filament\Actions;
 
+use App\Enums\StatusApproval;
 use App\Enums\StatusRevisi;
 use App\Filament\Components\ProjectRevisionSchema;
 use App\Models\ProgramKerja;
@@ -23,6 +24,9 @@ class CatatanProgramKerjaByExecutiveDirector
             ->color('info')
             ->requiresConfirmation()
             ->modalHeading('Buat project notes')
+            ->visible(function ($record) {
+                return $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH;
+            })
             ->schema(
                 fn(ProgramKerja $record) =>
                 ProjectRevisionSchema::make($record)

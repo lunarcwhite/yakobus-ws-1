@@ -36,7 +36,7 @@ class ProjectIssueListMapper
 
         // Holiday
         foreach ($conflicts['holidays'] ?? [] as $item) {
-            $range = ScheduleConflictChecker::formatRange($item->start_date, $item->end_date);
+            $range = FormatRangeTanggal::format($item->start_date, $item->end_date);
 
             $issues[] = [
                 'label' => "Hari Libur: {$item->name}",

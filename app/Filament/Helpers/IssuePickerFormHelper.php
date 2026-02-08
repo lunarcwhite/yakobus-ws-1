@@ -42,7 +42,6 @@ class IssuePickerFormHelper
                 ));
 
             return $components;
-
         }
 
         $components[] = TextEntry::make('header_issues')
@@ -109,7 +108,8 @@ class IssuePickerFormHelper
         $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
 
         $components[] = Repeater::make($repeaterName)
-            ->label($repeaterLabel)
+            ->hiddenLabel()
+            // ->label($repeaterLabel)
             ->compact(true)
             ->defaultItems(0)
             ->addActionLabel('Tambah catatan manual')
