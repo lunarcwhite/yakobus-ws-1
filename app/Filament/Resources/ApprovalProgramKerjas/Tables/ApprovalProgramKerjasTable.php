@@ -201,9 +201,9 @@ class ApprovalProgramKerjasTable
                             actor: auth()->user(),
                         );
 
-                        app(StatusRevisiDeactivation::class)->update(
-                            record: $record
-                        );
+                        // app(StatusRevisiDeactivation::class)->update(
+                        //     record: $record
+                        // );
 
                         Notification::make()->title('Project Approved')->success()->send();
                     })

@@ -16,7 +16,7 @@ class ProgramKerjaPicPicker
             ->whereHas(
                 'peran',
                 fn($q) =>
-                $q->where('nama_peran', 'PIC Project')
+                $q->where('peran', 'PIC Project')
             )
             ->with('employee')
             ->first();
