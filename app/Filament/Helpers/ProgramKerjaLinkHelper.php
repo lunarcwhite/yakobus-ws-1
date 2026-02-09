@@ -10,7 +10,7 @@ class ProgramKerjaLinkHelper
     public static function make(
         int $idProgramKerja,
     ): ?HtmlString {
-        $linkProject = ProgramKerjaResource::getUrl('view', ['record' => $idProgramKerja, 'tab' => "Budget"]);
+        $linkProject = ProgramKerjaResource::getUrl('view', ['record' => $idProgramKerja]);
         $color      = $options['color'] ?? '#d97706';
         $fontWeight = $options['fontWeight'] ?? '500';
         $label = "Lihat project";

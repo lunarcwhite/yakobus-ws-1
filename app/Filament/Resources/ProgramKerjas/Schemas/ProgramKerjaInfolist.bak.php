@@ -2,260 +2,548 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use App\Enums\StatusRevisi;
+use App\Filament\Actions\CatatanProgramKerjaByExecutiveDirector;
 use App\Filament\Components\StatusKepemilikanText;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Request;
+use App\Enums\StatusApproval;
+use App\Filament\Components\CatatanPengajuanSection;
 
 class ProgramKerjaInfolist
 {
     public static function configure(Schema $schema): Schema
     {
         $user = Auth::user();
+        $tab = Request::query('tab');
+
         return $schema
-
             ->schema([
-                Section::make('Catatan Pengajuan')
-                    ->icon('heroicon-m-information-circle')
-                    ->visible(fn($record) => $record->catatanProgramKerja->isNotEmpty())
-                    ->extraAttributes([
-                        'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
-                    ])
-                    ->collapsible()
-                    ->collapsed()
-                    ->schema([
-                        RepeatableEntry::make('catatanProgramKerja')
-                            ->hiddenLabel()
-                            ->contained(false)
+                CatatanPengajuanSection::make(),
+                Tabs::make('Tabs')
+                    ->tabs([
+                        Tab::make('Informasi Project')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Informasi project')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
+
+                                return null;
+                            })
                             ->schema([
-                                Group::make([
-                                    TextEntry::make('user.name')
-                                        ->label('Dibuat oleh')
-                                        ->prefix('👤 ')
-                                        ->weight('bold')
-                                        ->color('info'),
+                                self::layoutWithRevision('Informasi project', 'Informasi project', [
+                                    Group::make()->schema([
+                                        TextEntry::make('nama_program_kerja')->label('Nama project'),
+                                        TextEntry::make('pic_project')->label('PIC project')
+                                            ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                                        TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
+                                    ])->columns(3),
+                                    Group::make()->schema([
+                                        // TextEntry::make('bidang.nama_bidang')->label('Sector'),
+                                        TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun ajaran'),
+                                        TextEntry::make('organization.nama_organization')->label('Unit/division'),
+                                        TextEntry::make('programOrganization.nama_organization')->label('Unit/division yang terlibat'),
+                                    ])->columns(3),
 
-                                    TextEntry::make('created_at')
-                                        ->label('Waktu')
-                                        ->since()
-                                        ->color('gray'),
-                                ])->columns(2),
+                                    Group::make()->schema([
+                                        // TextEntry::make('kode_program_kerja')->label('Project Code'),
+                                        TextEntry::make('latar_belakang_kebutuhan_isu')
+                                            ->label('Latar belakang kebutuhan / isu'),
+                                        TextEntry::make('latar_belakang_konteks')
+                                            ->label('Latar belakang konteks'),
+                                        StatusKepemilikanText::textEntry($user),
+                                    ])->columns(3),
+                                    Group::make()->schema([
 
-                                TextEntry::make('catatan')
-                                    ->label('Catatan')
-                                    ->columnSpanFull()
-                                    ->markdown(),
+                                        TextEntry::make('kelengkapan_data')
+                                            ->label('Status draft project')
+                                            ->badge()
+                                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                                            ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                                            ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                                            ->tooltip(fn($record) => $record->getIncompleteTooltip()),
 
+                                        TextEntry::make('status_approval')
+                                            ->badge()
+                                            ->label('Status approval project'),
+                                        TextEntry::make('kategoriOutcome.kategori_outcome')
+                                            ->badge()
+                                            ->label('Kategori Outcome'),
+                                    ])->columns(3),
+                                    Group::make()->schema([
+                                        TextEntry::make('tujuanStrategis.tujuan_strategis')
+                                            ->label('Strategic Objectives Terkait'),
+                                    ])->columnSpanFull(),
+                                    // TextEntry::make('latar_belakang_konteks')
+                                    //     ->label('Latar belakang konteks')
+                                    //     ->columnSpanFull(),
+                                    TextEntry::make('proker_pembinaan')
+                                        ->hiddenLabel()
+                                        ->state(
+                                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Division'
+                                        )
+                                        ->visible(
+                                            fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
+                                        )
+                                        ->color('success')
+                                        ->icon('heroicon-o-check-circle'),
+                                ])->columnSpanFull(),
                             ]),
-                    ])->columnSpanFull(),
-                self::layoutWithRevision('Informasi project', 'Informasi project', [
-                    Group::make()->schema([
-                        TextEntry::make('nama_program_kerja')->label('Nama project'),
-                        TextEntry::make('pic_project')->label('PIC project')
-                            ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
-                        TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
-                    ])->columns(3),
-                    Group::make()->schema([
-                        // TextEntry::make('bidang.nama_bidang')->label('Sector'),
-                        TextEntry::make('tahunPelajaran.tahun_pelajaran')->label('Tahun ajaran'),
-                        TextEntry::make('organization.nama_organization')->label('Unit/division'),
-                        TextEntry::make('programOrganization.nama_organization')->label('Unit/division yang terlibat'),
-                    ])->columns(3),
+                        Tab::make('Outcome')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Outcome')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                    Group::make()->schema([
-                        // TextEntry::make('kode_program_kerja')->label('Project Code'),
-                        TextEntry::make('latar_belakang_kebutuhan_isu')
-                            ->label('Latar belakang kebutuhan / isu'),
-                        TextEntry::make('latar_belakang_konteks')
-                            ->label('Latar belakang konteks'),
-                        StatusKepemilikanText::textEntry($user),
-                    ])->columns(3),
-                    Group::make()->schema([
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Outcome', 'Outcome', [
+                                    RepeatableEntry::make('outcomes')
+                                        ->grid(2)
+                                        ->hiddenLabel()
+                                        ->schema([
+                                            TextEntry::make('outcome')->label('Outcome')
+                                                // TextEntry::make('keterangan')
+                                                //     ->label('Keterangan')
 
-                        TextEntry::make('kelengkapan_data')
-                            ->label('Status draft project')
-                            ->badge()
-                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                            ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
-                            ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                            ->tooltip(fn($record) => $record->getIncompleteTooltip()),
+                                                ->columnSpanFull(),
 
-                        TextEntry::make('status_approval')
-                            ->badge()
-                            ->label('Status approval project'),
-                        TextEntry::make('anggaran_project')
-                            ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
-                            ->label('Budget project')
-                            ->html()
-                            ->money('IDR', locale: 'id')
-                            ->default(0),
+                                            RepeatableEntry::make('indikatorOutcome')
+                                                ->label('Indikator outcome')
+                                                ->table([
+                                                    TableColumn::make('Indikator outcome'),
+                                                ])
+                                                ->schema([
+                                                    // TextEntry::make('target')->label('Target'),
+                                                    TextEntry::make('indikator_outcome')->hiddenLabel(),
+                                                    // TextEntry::make('keterangan')->label('Keterangan'),
+                                                ])
+                                                // ->columns(2)
+                                                ->columnSpanFull()
+                                                ->placeholder('Project tidak memiliki indikator outcome'),
+                                            // nested repeatable entry for outputs
+                                            RepeatableEntry::make('outputOutcome')
+                                                ->label('Output kunci')
+                                                ->table([
+                                                    TableColumn::make('Output kunci'),
+                                                ])
+                                                ->schema([
+                                                    // TextEntry::make('target')->label('Target'),
+                                                    TextEntry::make('output_kunci')->hiddenLabel(),
+                                                    // TextEntry::make('keterangan')->label('Keterangan'),
+                                                ])
+                                                // ->columns(2)
+                                                ->columnSpanFull()
+                                                ->placeholder('Project tidak memiliki output kunci'),
+                                        ])
+                                        ->columns(2)
+                                        ->label('')
+                                        ->placeholder('Project tidak memiliki outcome'),
+                                ])->columnSpanFull(),
+                            ]),
+                        Tab::make('Tanggal pelaksanaan project')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Tanggal pelaksanaan event')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                    ])->columns(3),
-                    Group::make()->schema([
-                        TextEntry::make('tujuanStrategis.tujuan_strategis')
-                            ->label('Project Strategic Objectives'),
-                    ])->columnSpanFull(),
-                    // TextEntry::make('latar_belakang_konteks')
-                    //     ->label('Latar belakang konteks')
-                    //     ->columnSpanFull(),
-                    TextEntry::make('proker_pembinaan')
-                        ->hiddenLabel()
-                        ->state(
-                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Unit/Division'
-                        )
-                        ->visible(
-                            fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
-                        )
-                        ->color('success')
-                        ->icon('heroicon-o-check-circle'),
-                ])->columnSpanFull(),
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Tanggal pelaksanaan event', 'Tanggal pelaksanaan event', [
+                                    Group::make()->schema([
+                                        TextEntry::make('tanggal_mulai_rentang_program')
+                                            ->label('Project start date')
+                                            ->date('d F Y'),
+                                        TextEntry::make('tanggal_selesai_rentang_program')
+                                            ->label('Project end date')
+                                            ->date('d F Y'),
+                                    ])->columns(2),
 
-                self::layoutWithRevision('Outcome', 'Outcome', [
-                    RepeatableEntry::make('outcomes')
-                        ->grid(2)
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('outcome')->label('Outcome')
-                                // TextEntry::make('keterangan')
-                                //     ->label('Keterangan')
+                                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                                        ->hiddenLabel()
+                                        ->table([
+                                            TableColumn::make('Nama event'),
+                                            TableColumn::make('Event start date'),
+                                            TableColumn::make('Event end date'),
+                                        ])
+                                        ->schema([
+                                            TextEntry::make('nama_kegiatan')->label('Event'),
+                                            TextEntry::make('tanggal_mulai_kegiatan')
+                                                ->label('Event start date')
+                                                ->dateTime('d F Y H:i'),
+                                            TextEntry::make('tanggal_selesai_kegiatan')
+                                                ->label('Event end date')
+                                                ->dateTime('d F Y H:i'),
+                                        ])
 
-                                ->columnSpanFull(),
+                                        ->label('')
+                                        ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
+                                ]),
+                            ]),
+                        Tab::make('Sasaran peserta')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Sasaran peserta')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                            RepeatableEntry::make('indikatorOutcome')
-                                ->label('Indikator outcome')
-                                ->table([
-                                    TableColumn::make('Indikator outcome'),
-                                ])
-                                ->schema([
-                                    // TextEntry::make('target')->label('Target'),
-                                    TextEntry::make('indikator_outcome')->hiddenLabel(),
-                                    // TextEntry::make('keterangan')->label('Keterangan'),
-                                ])
-                                // ->columns(2)
-                                ->columnSpanFull()
-                                ->placeholder('Project tidak memiliki indikator outcome'),
-                            // nested repeatable entry for outputs
-                            RepeatableEntry::make('outputOutcome')
-                                ->label('Output kunci')
-                                ->table([
-                                    TableColumn::make('Output kunci'),
-                                ])
-                                ->schema([
-                                    // TextEntry::make('target')->label('Target'),
-                                    TextEntry::make('output_kunci')->hiddenLabel(),
-                                    // TextEntry::make('keterangan')->label('Keterangan'),
-                                ])
-                                // ->columns(2)
-                                ->columnSpanFull()
-                                ->placeholder('Project tidak memiliki output kunci'),
-                        ])
-                        ->columns(2)
-                        ->label('')
-                        ->placeholder('Project tidak memiliki outcome'),
-                ])->columnSpanFull(),
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Sasaran peserta', 'Sasaran peserta', [
+                                    RepeatableEntry::make('sasaranPeserta')
+                                        ->hiddenLabel()
+                                        ->table([
+                                            TableColumn::make('Jumlah peserta'),
+                                            TableColumn::make('Satuan peserta'),
+                                            TableColumn::make('Jenjang peserta'),
+                                        ])
+                                        ->schema([
+                                            TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                                            TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
+                                            TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
+                                        ])
+                                        ->columns(2)
+                                        ->placeholder('Project tidak memiliki peserta'),
+                                ]),
+                            ]),
+                        Tab::make('Project phase')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Phase project')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                self::layoutWithRevision('Tanggal pelaksanaan event', 'Tanggal pelaksanaan event', [
-                    Group::make()->schema([
-                        TextEntry::make('tanggal_mulai_rentang_program')
-                            ->label('Project start date')
-                            ->date(),
-                        TextEntry::make('tanggal_selesai_rentang_program')
-                            ->label('Project end date')
-                            ->date(),
-                    ])->columns(2),
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Project phase', 'Phase project', [
+                                    Tabs::make('fase_tabs')
+                                        ->tabs(function ($record) {
+                                            // ambil relasi faseProgramKerja milik ProgramKerja
+                                            $fases = $record->faseProgramKerja ?? collect();
 
-                    RepeatableEntry::make('tanggalPelaksanaanKegiatan')
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('nama_kegiatan')->label('Event'),
-                            Group::make()->schema([
+                                            // kalau kosong, tetap render 1 tab biar tidak blank (opsional)
+                                            if ($fases->isEmpty()) {
+                                                return [
+                                                    Tab::make('Tidak ada phase')
+                                                        ->schema([
+                                                            TextEntry::make('dummy')
+                                                                ->label('')
+                                                                ->state('Project tidak memiliki phase'),
+                                                        ]),
+                                                ];
+                                            }
 
-                                TextEntry::make('tanggal_mulai_kegiatan')->label('Event start date')->date(),
-                                TextEntry::make('tanggal_selesai_kegiatan')->label('Event end date')->date(),
-                            ])->columns(2),
-                        ])
+                                            return $fases->map(function ($faseProgramKerja, $idx) {
+                                                // label tab dari nama fase (fallback kalau null)
+                                                $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
 
-                        ->label('')
-                        ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
-                ]),
+                                                return Tab::make($idx + 1 . '. ' . $faseLabel . ' Phase')
+                                                    ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
+                                                    ->schema([
 
-                self::layoutWithRevision('Sasaran peserta', 'Sasaran peserta', [
-                    RepeatableEntry::make('sasaranPeserta')
-                        ->hiddenLabel()
-                        ->schema([
-                            TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
-                            TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
-                            TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
-                        ])
-                        ->columns(2)
-                        ->placeholder('Project tidak memiliki peserta'),
-                ]),
+                                                        // aktivitasKunci milik fase ini
+                                                        RepeatableEntry::make('aktivitasKunci')
+                                                            // ambil state dari $faseProgramKerja, bukan dari $record
+                                                            ->state(fn() => $faseProgramKerja->aktivitasKunci ?? [])
+                                                            ->columns(2)
+                                                            ->hiddenLabel()
+                                                            ->table([
+                                                                TableColumn::make('Activity'),
+                                                                TableColumn::make('Activity Output'),
+                                                            ])
+                                                            ->schema([
+                                                                TextEntry::make('aktivitas_kunci')
+                                                                    ->label('Activity'),
+                                                                TextEntry::make('output_kunci')
+                                                                    ->label('Activity Output'),
+                                                            ])
+                                                            ->placeholder("{$faseLabel} phase tidak memiliki activity"),
+                                                    ]);
+                                            })->values()->all();
+                                        }),
+                                ])->columnSpanFull(),
+                            ]),
+                        // ->schema([
+                        //     self::layoutWithRevision('Project phase', 'Phase project', [
+                        //         RepeatableEntry::make('faseProgramKerja')
+                        //             // ->label('Project phase')
+                        //             ->hiddenLabel()
+                        //             ->schema([
+                        //                 Group::make()->schema([
+                        //                     TextEntry::make('faseAktifitas.fase')
+                        //                         ->label('Phase : '),
+                        //                     // TextEntry::make('keterangan')
+                        //                     //     ->label('Keterangan Fase'),
+                        //                 ])->columns(1),
 
-                self::layoutWithRevision('Project phase', 'Phase project', [
-                    RepeatableEntry::make('faseProgramKerja')
-                        ->label('Project phase')
-                        ->grid(2)
-                        ->schema([
-                            Group::make()->schema([
-                                TextEntry::make('faseAktifitas.fase')
-                                    ->label('Phase'),
-                                // TextEntry::make('keterangan')
-                                //     ->label('Keterangan Fase'),
-                            ])->columns(1),
+                        //                 RepeatableEntry::make('aktivitasKunci')
+                        //                     ->columns(2)
+                        //                     ->hiddenLabel()
+                        //                     ->table([
+                        //                         TableColumn::make('Activity'),
+                        //                         TableColumn::make('Activity Output'),
+                        //                     ])
+                        //                     ->schema([
+                        //                         TextEntry::make('aktivitas_kunci')
+                        //                             ->label('Activity'),
+                        //                         TextEntry::make('output_kunci')
+                        //                             ->label('Activity Output'),
+                        //                         // TextEntry::make('keterangan')
+                        //                         //     ->label('Keterangan')
+                        //                         //     ->default('-'),
+                        //                     ])
+                        //                     ->placeholder('Phase ini tidak memiliki activity'),
+                        //             ])
+                        //             ->columns(1)
+                        //             ->placeholder('Project tidak memiliki phase'),
+                        //     ])->columnSpanFull(),
+                        // ]),
+                        Tab::make('RACI')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Raci')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                            RepeatableEntry::make('aktivitasKunci')
-                                ->columns(2)
-                                ->hiddenLabel()
-                                ->schema([
-                                    TextEntry::make('aktivitas_kunci')
-                                        ->label('Activity'),
-                                    TextEntry::make('output_kunci')
-                                        ->label('Output Activity'),
-                                    // TextEntry::make('keterangan')
-                                    //     ->label('Keterangan')
-                                    //     ->default('-'),
-                                ])
-                                ->placeholder('Phase ini tidak memiliki activity'),
-                        ])
-                        ->columns(1)
-                        ->placeholder('Project tidak memiliki phase'),
-                ])->columnSpanFull(),
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Aktor', 'Raci', [
+                                    RepeatableEntry::make('aktor')
+                                        ->hiddenLabel()
+                                        ->table([
+                                            TableColumn::make('Nama'),
+                                            TableColumn::make('RACI')
+                                                ->width(110),
+                                            TableColumn::make('Peran'),
+                                            TableColumn::make('Unit/division terkait'),
+                                            TableColumn::make('Keterangan'),
+                                        ])
+                                        ->schema([
+                                            TextEntry::make('employee.nama')->label('Nama pegawai'),
+                                            TextEntry::make('darci.darci')->label('RACI'),
+                                            TextEntry::make('peran.peran')->label('Peran'),
+                                            TextEntry::make('unit_bagian_terkait')->label('Unit/division terkait'),
+                                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
+                                        ])
+                                        ->columns(2)
+                                        ->label('')
+                                        ->placeholder('Project ini tidak memiliki aktor (RACI)'),
+                                ])->columnSpanFull(),
+                            ]),
+                        Tab::make('Project budget')
+                            ->badge(function ($record) {
+                                $jumlah = $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', 'Budget project')->count();
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
 
-                self::layoutWithRevision('Aktor', 'Raci', [
-                    RepeatableEntry::make('aktor')
-                        ->hiddenLabel()
-                        ->table([
-                            TableColumn::make('Nama'),
-                            TableColumn::make('RACI')
-                                ->width(110),
-                            TableColumn::make('Peran'),
-                            TableColumn::make('Unit/division terkait'),
-                            TableColumn::make('Keterangan'),
-                        ])
-                        ->schema([
-                            TextEntry::make('employee.nama')->label('Nama pegawai'),
-                            TextEntry::make('darci.darci')->label('RACI'),
-                            TextEntry::make('peran.peran')->label('Peran'),
-                            TextEntry::make('unit_bagian_terkait')->label('Unit/division terkait'),
-                            TextEntry::make('keterangan')->label('Keterangan')->placeholder('-'),
-                        ])
-                        ->columns(2)
-                        ->label('')
-                        ->placeholder('Project ini tidak memiliki aktor (RACI)'),
-                ])->columnSpanFull(),
-                // Section::make('Aktor')
-                //     ->collapsible()
-                //     ->schema([
+                                return null;
+                            })
+                            ->schema([
+                                self::layoutWithRevision('Event budget distribution', 'Budget project', [
+                                    TextEntry::make('total_budget')
+                                        ->label('Total budget')
+                                        ->weight('bold')
+                                        ->belowContent(function ($state, $record) {
+                                            if ($state == 'Rp 0') {
+                                                return AnggaranLinkHelper::make($record);
+                                            } else {
+                                                return AnggaranLinkHelper::make(
+                                                    record: $record,
+                                                    isEdit: true
+                                                );
+                                            }
+                                        })
+                                        ->color('primary'),
+                                    // RepeatableEntry::make('kategoriGroupedDetail')
+                                    //     ->hiddenLabel()
+                                    //     ->schema([
+                                    //         Section::make()
+                                    //             ->heading(function (Get $get) {
+                                    //                 return $get('nama_kategori');
+                                    //             })
+                                    //             ->collapsed()
+                                    //             ->collapsible()
+                                    //             ->schema([
+                                    //                 TextEntry::make('nama_kategori')
+                                    //                     ->hiddenLabel()
+                                    //                     ->hidden()
+                                    //                     ->weight('bold')
+                                    //                     ->color('info'),
+                                    //                 RepeatableEntry::make('items')
+                                    //                     ->hiddenLabel()
+                                    //                     ->table([
+                                    //                         TableColumn::make('Budget item'),
+                                    //                         TableColumn::make('Rate'),
+                                    //                         TableColumn::make('Keterangan'),
+                                    //                         TableColumn::make('Qty'),
+                                    //                         TableColumn::make('Freq'),
+                                    //                         TableColumn::make('Vol'),
+                                    //                         TableColumn::make('Total'),
+                                    //                     ])
+                                    //                     ->schema([
+                                    //                         TextEntry::make('nama_item_anggaran')
+                                    //                             ->label('Item Anggaran')
+                                    //                             ->placeholder('-'),
+                                    //                         TextEntry::make('harga_satuan')
+                                    //                             ->label('Rate')
+                                    //                             ->html()
+                                    //                             ->placeholder('-'),
+                                    //                         TextEntry::make('keterangan')
+                                    //                             ->label('Keterangan')
+                                    //                             ->placeholder('-'),
 
-                //     ])->columnSpanFull(),
+                                    //                         TextEntry::make('qty')->label('Q1')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
+
+                                    //                         TextEntry::make('freq')->label('Q2')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
+
+                                    //                         TextEntry::make('vol')->label('Q3')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
+
+                                    //                         TextEntry::make('total_budget_line')
+                                    //                             ->label('Total')
+                                    //                             ->money('IDR', locale: 'id')
+                                    //                             ->placeholder('-')
+                                    //                     ]),
+                                    //             ])->columnSpanFull(),
+                                    //     ])
+                                    //     ->columnSpanFull(),
+                                    RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
+                                        ->hiddenLabel()
+                                        ->schema([
+                                            Section::make(function ($get) {
+
+                                                $fullString = $get('nama_kegiatan') ?? 'Event';
+                                                return DisplayBudgetWithJustifyContentHelper::render($fullString);
+                                            })
+                                                ->collapsed()
+                                                ->collapsible()
+                                                ->schema([
+                                                    TextEntry::make('nama_kegiatan')
+                                                        ->hiddenLabel()
+                                                        ->hidden()
+                                                        ->weight('bold')
+                                                        ->color('primary'),
+                                                    RepeatableEntry::make('budgetCategories')
+                                                        ->hiddenLabel()
+                                                        ->schema([
+                                                            TextEntry::make('nama_kategori')
+                                                                ->formatStateUsing(function ($state) {
+                                                                    return DisplayBudgetWithJustifyContentHelper::render($state, "end");
+                                                                })
+                                                                ->hiddenLabel()
+                                                                ->weight('bold')
+                                                                ->color('info'),
+                                                            RepeatableEntry::make('items')
+                                                                ->hiddenLabel()
+                                                                ->table([
+                                                                    TableColumn::make('Budget item'),
+                                                                    TableColumn::make('Rate'),
+                                                                    TableColumn::make('Keterangan'),
+                                                                    TableColumn::make('Qty'),
+                                                                    TableColumn::make('Freq'),
+                                                                    TableColumn::make('Vol'),
+                                                                    TableColumn::make('Total'),
+                                                                ])
+                                                                ->schema([
+                                                                    TextEntry::make('nama_item_anggaran')
+                                                                        ->label('Item Anggaran')
+                                                                        ->placeholder('-'),
+                                                                    TextEntry::make('harga_satuan')
+                                                                        ->label('Rate')
+                                                                        ->html()
+                                                                        ->placeholder('-'),
+                                                                    TextEntry::make('keterangan')
+                                                                        ->label('Keterangan')
+                                                                        ->placeholder('-'),
+
+                                                                    TextEntry::make('qty')->label('Q1')
+                                                                        ->numeric()
+                                                                        ->placeholder('-'),
+
+                                                                    TextEntry::make('freq')->label('Q2')
+                                                                        ->numeric()
+                                                                        ->placeholder('-'),
+
+                                                                    TextEntry::make('vol')->label('Q3')
+                                                                        ->numeric()
+                                                                        ->placeholder('-'),
+
+                                                                    TextEntry::make('total_budget_line')
+                                                                        ->label('Total')
+                                                                        ->money('IDR', locale: 'id')
+                                                                        ->placeholder('-'),
+                                                                ]),
+                                                        ]),
+                                                ])
+                                                ->columnSpanFull(),
+                                        ])
+                                        ->columnSpanFull(),
+                                ])->columnSpanFull(),
+                            ]),
+                        Tab::make('Overlap date')
+                            ->badge(function ($record) {
+                                $jumlah = count($record->overlapDate ?? []);
+
+                                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                                    return $jumlah;
+                                }
+                            })
+
+                            ->schema([
+                                RepeatableEntry::make('overlapDate')
+                                    ->hiddenLabel()
+                                    ->table([
+                                        TableColumn::make('Overlap date'),
+                                    ])
+                                    ->schema([
+                                        TextEntry::make('text'),
+                                    ])
+                                    ->columns(2)
+                                    ->placeholder('Project ini tidak memiliki tanggal event yang overlap'),
+                            ]),
+                    ])
+                    ->activeTab(function () use ($tab) {
+                        if (filled($tab)) {
+                            return 7;
+                        } else {
+                            return 1;
+                        }
+                    })
+                    ->columnSpanFull(),
+                Actions::make([
+                    CatatanProgramKerjaByExecutiveDirector::make(),
+                ])
+                    ->alignment(Alignment::End) // This pushes the button to the right
+                    ->columnSpanFull(),
 
                 // Section::make('Revisi')
                 //     ->collapsible()
@@ -276,12 +564,13 @@ class ProgramKerjaInfolist
                 //             ->placeholder('Belum ada data'),
                 //     ])->columnSpanFull(),
 
-                Section::make('Status & Waktu')
-                    ->collapsible()
-                    ->schema([
-                        TextEntry::make('created_at')->label('Created At')->dateTime(),
-                        TextEntry::make('updated_at')->label('Updated At')->dateTime(),
-                    ])->columns(2)->columnSpanFull(),
+                // Section::make('Status & Waktu')
+                //     ->collapsible()
+                //     ->schema([
+                //         TextEntry::make('created_at')->label('Created At')->dateTime(),
+                //         TextEntry::make('updated_at')->label('Updated At')->dateTime(),
+                //     ])->columns(2)->columnSpanFull(),
+
             ]);
     }
 
@@ -298,7 +587,7 @@ class ProgramKerjaInfolist
                 ])
                 ->schema([
                     RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
-                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey))
+                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector]))
                         ->hiddenLabel()
                         ->schema([
                             Grid::make(2)->schema([
@@ -322,7 +611,9 @@ class ProgramKerjaInfolist
                                             ? $record
                                             : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
 
-                                        if (!$programKerja) return "Data tidak ditemukan.";
+                                        if (! $programKerja) {
+                                            return 'Data tidak ditemukan.';
+                                        }
 
                                         // Filter logs berdasarkan 'section' di activity log properties
                                         $activities = $programKerja->activities()
@@ -355,7 +646,7 @@ class ProgramKerjaInfolist
 
     protected static function hasRevision($record, $sectionName): bool
     {
-        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->isNotEmpty();
+        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector])->isNotEmpty();
     }
 
     protected static function formatLog($state): ?string

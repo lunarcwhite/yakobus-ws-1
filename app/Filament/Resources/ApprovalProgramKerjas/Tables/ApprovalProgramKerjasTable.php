@@ -85,15 +85,15 @@ class ApprovalProgramKerjasTable
                     ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->html(),
 
-                TextColumn::make('tanggal_mulai_rentang_program')
-                    ->label('Tanggal mulai')
-                    ->date('d F Y')
-                    ->sortable(),
+                // TextColumn::make('tanggal_mulai_rentang_program')
+                //     ->label('Tanggal mulai')
+                //     ->date('d F Y')
+                //     ->sortable(),
 
-                TextColumn::make('tanggal_selesai_rentang_program')
-                    ->label('Tanggal selesai')
-                    ->date('d F Y')
-                    ->sortable(),
+                // TextColumn::make('tanggal_selesai_rentang_program')
+                //     ->label('Tanggal selesai')
+                //     ->date('d F Y')
+                //     ->sortable(),
 
                 TextColumn::make('status_approval')
                     ->label('Status approval')
