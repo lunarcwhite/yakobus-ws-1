@@ -18,7 +18,6 @@ use Illuminate\Support\HtmlString;
 
 class EditProgramKerja extends EditRecord
 {
-    
     protected static string $resource = ProgramKerjaResource::class;
 
     protected static ?string $title = 'Ubah Desain Project';
@@ -175,7 +174,6 @@ class EditProgramKerja extends EditRecord
          */
         app(SyncToCalendar::class)->execute($record);
 
-
         // Update Status Pembinaan HR
         if ($data['proker_pembinaan'] ?? false) {
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
@@ -211,9 +209,7 @@ class EditProgramKerja extends EditRecord
     }
 }
 
-
 // use Illuminate\Support\Facades\DB;
-
 
 // 1. Sinkronisasi Fase dan Aktivitas Kunci
 // foreach ($faseState as $key => $items) {
