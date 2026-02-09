@@ -103,8 +103,6 @@ class IssuePickerFormHelper
             'style' => "max-height: {$maxHeight}px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px; margin-bottom: 12px;",
         ]);
 
-        $components[] = TextEntry::make('Catatan yang anda tambahkan:');
-
         $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
 
         $components[] = Repeater::make($repeaterName)

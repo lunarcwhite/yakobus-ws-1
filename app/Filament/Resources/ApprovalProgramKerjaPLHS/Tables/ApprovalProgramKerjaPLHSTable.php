@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\IssuePickerFormHelper;
+use App\Filament\Helpers\ListOfCatatanExecutiveDirectorForIssuePickerFormHelper;
 use App\Filament\Helpers\OrganizationApprovalHeaderHelper;
 use App\Filament\Helpers\OrganizationValidationBadgeHelper;
 use App\Filament\Helpers\OrganizationValidationModalHelper;
@@ -106,7 +107,10 @@ class ApprovalProgramKerjaPLHSTable
                 ->visible(fn (Organization $record) => $record->belum_diapprove_count > 0)
                 ->requiresConfirmation()
                 ->modalHeading('Approve semua project unit/division ini?')
-
+                ->schema(fn () => [
+                    ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make(),
+                ]   
+                )
                 ->action(function (Organization $record) {
                     $updater = app(ProgramKerjaStatusUpdater::class);
 
