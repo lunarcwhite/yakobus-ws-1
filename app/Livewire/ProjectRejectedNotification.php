@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\StatusApproval;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
+use App\Utils\ProgramKerjaPicPicker;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -16,7 +17,6 @@ class ProjectRejectedNotification extends Component
     {
 
         $this->neccesarryRoleCheck = $this->checkUserRole();
-
     }
 
     private function checkUserRole()
@@ -31,9 +31,13 @@ class ProjectRejectedNotification extends Component
         }
 
         return true;
-
     }
 
+
+    /**
+     * Computed property:
+     * $this->rejectedProjects
+     */
     public function getRejectedProjectsProperty()
     {
         $user = Auth::user();
@@ -82,5 +86,10 @@ class ProjectRejectedNotification extends Component
     public function render()
     {
         return view('livewire.project-rejected-notification');
+    }
+
+    public function picProject($idProgramKerja)
+    {
+        return ProgramKerjaPicPicker::get($idProgramKerja);
     }
 }

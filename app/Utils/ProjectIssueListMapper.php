@@ -12,7 +12,7 @@ class ProjectIssueListMapper
 
         // Foundation
         foreach ($conflicts['foundations'] ?? [] as $item) {
-            $range = ScheduleConflictChecker::formatRange($item->start_date, $item->end_date);
+            $range = FormatRangeTanggal::format($item->start_date, $item->end_date);
 
             $issues[] = [
                 'label' => "Foundation board important day: {$item->name}",
@@ -23,7 +23,7 @@ class ProjectIssueListMapper
 
         // Program
         foreach ($conflicts['programs'] ?? [] as $item) {
-            $range = ScheduleConflictChecker::formatRange($item->real_start_date, $item->real_end_date);
+            $range = FormatRangeTanggal::format($item->real_start_date, $item->real_end_date);
             $orgLabel = $item->origin_label;  // sudah dibawa dari checker
             $text = "Tanggal event overlap dengan project '{$item->nama_program_kerja}' ({$range}) [{$orgLabel}]";
 
@@ -36,7 +36,7 @@ class ProjectIssueListMapper
 
         // Holiday
         foreach ($conflicts['holidays'] ?? [] as $item) {
-            $range = ScheduleConflictChecker::formatRange($item->start_date, $item->end_date);
+            $range = FormatRangeTanggal::format($item->start_date, $item->end_date);
 
             $issues[] = [
                 'label' => "Hari Libur: {$item->name}",

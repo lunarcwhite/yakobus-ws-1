@@ -24,7 +24,7 @@ class DisplayBudgetProjectHelper
         }
 
         $content = "<p>" . FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja->sum('total_budget_line'))
-            . CountJumlahItemAnggaranProjectBadgeHelper::make($record->id) . "</p>"
+            . CountJumlahItemAnggaranProjectTooltipHelper::make($record->id) . "</p>"
             . AnggaranLinkHelper::make($record);
 
         return new HtmlString($content);

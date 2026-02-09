@@ -6,10 +6,10 @@ use App\Utils\BudgetItemCounter;
 use Illuminate\Support\HtmlString;
 use App\Utils\FormatAngkaJadiMataUang;
 
-class CountJumlahItemAnggaranProjectBadgeHelper
+class CountJumlahItemAnggaranProjectTooltipHelper
 {
     /**
-     * Badge untuk jumlah kategori, jumlah item, customized rate + detail kategori.
+     * Tooltip untuk jumlah kategori, jumlah item, customized rate + detail kategori.
      */
     public static function make($idProgramKerja)
     {
@@ -35,7 +35,7 @@ class CountJumlahItemAnggaranProjectBadgeHelper
             foreach ($result['kategoriGrouped'] as $kategori) {
 
                 // Tambahkan nama kategori
-                $kategoriDetailText .= "- {$kategori['nama_kategori_item_anggaran']} (Total: " . FormatAngkaJadiMataUang::rupiah($kategori['total_budget_kategori']) . ")\n";
+                $kategoriDetailText .= "- {$kategori['nama_kategori_item_anggaran']} (Total : " . FormatAngkaJadiMataUang::rupiah($kategori['total_budget_kategori']) . ")\n";
 
                 // Tambahkan item di bawah kategori
                 foreach ($kategori['items'] as $item) {

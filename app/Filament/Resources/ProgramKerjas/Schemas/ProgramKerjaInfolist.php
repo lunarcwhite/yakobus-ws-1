@@ -2,13 +2,17 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
+use App\Enums\StatusRevisi;
+use App\Filament\Actions\CatatanProgramKerjaByExecutiveDirector;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -16,10 +20,10 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 
 class ProgramKerjaInfolist
 {
@@ -32,7 +36,7 @@ class ProgramKerjaInfolist
             ->schema([
                 Section::make('Catatan Pengajuan')
                     ->icon('heroicon-m-information-circle')
-                    ->visible(fn ($record) => $record->catatanProgramKerja->where('status', 1)->isNotEmpty())
+                    ->visible(fn($record) => $record->catatanProgramKerja->where('status', 1)->isNotEmpty())
                     ->extraAttributes([
                         'style' => 'background-color: #eff6ff; border: 1px solid #dbeafe; border-left: 6px solid #3b82f6;',
                     ])
@@ -41,7 +45,7 @@ class ProgramKerjaInfolist
                     ->schema([
                         RepeatableEntry::make('catatanProgramKerja')
                             ->state(
-                                fn ($record) => $record->catatanProgramKerja()
+                                fn($record) => $record->catatanProgramKerja()
                                     ->where('status', 1)
                                     ->get()
                             )
@@ -84,7 +88,7 @@ class ProgramKerjaInfolist
                                     Group::make()->schema([
                                         TextEntry::make('nama_program_kerja')->label('Nama project'),
                                         TextEntry::make('pic_project')->label('PIC project')
-                                            ->state(fn ($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                                            ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
                                         TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                                     ])->columns(3),
                                     Group::make()->schema([
@@ -107,10 +111,10 @@ class ProgramKerjaInfolist
                                         TextEntry::make('kelengkapan_data')
                                             ->label('Status draft project')
                                             ->badge()
-                                            ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                                            ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
-                                            ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                                            ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
+                                            ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                                            ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                                            ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                                            ->tooltip(fn($record) => $record->getIncompleteTooltip()),
 
                                         TextEntry::make('status_approval')
                                             ->badge()
@@ -129,10 +133,10 @@ class ProgramKerjaInfolist
                                     TextEntry::make('proker_pembinaan')
                                         ->hiddenLabel()
                                         ->state(
-                                            fn ($record) => 'Project '.$record->nama_program_kerja.' merupakan project pembinaan dan pengembangan Human Resource Division'
+                                            fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Division'
                                         )
                                         ->visible(
-                                            fn ($record) => $record->prokerPengembanganPembinaanHR()->exists()
+                                            fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
                                         )
                                         ->color('success')
                                         ->icon('heroicon-o-check-circle'),
@@ -290,16 +294,16 @@ class ProgramKerjaInfolist
 
                                             return $fases->map(function ($faseProgramKerja, $idx) {
                                                 // label tab dari nama fase (fallback kalau null)
-                                                $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #'.($idx + 1));
+                                                $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
 
-                                                return Tab::make($idx + 1 .'. '.$faseLabel.' Phase')
-                                                    ->badge(fn () => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
+                                                return Tab::make($idx + 1 . '. ' . $faseLabel . ' Phase')
+                                                    ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
                                                     ->schema([
 
                                                         // aktivitasKunci milik fase ini
                                                         RepeatableEntry::make('aktivitasKunci')
                                                             // ambil state dari $faseProgramKerja, bukan dari $record
-                                                            ->state(fn () => $faseProgramKerja->aktivitasKunci ?? [])
+                                                            ->state(fn() => $faseProgramKerja->aktivitasKunci ?? [])
                                                             ->columns(2)
                                                             ->hiddenLabel()
                                                             ->table([
@@ -475,44 +479,7 @@ class ProgramKerjaInfolist
                                             Section::make(function ($get) {
 
                                                 $fullString = $get('nama_kegiatan') ?? 'Event';
-
-                                                if (Str::contains($fullString, ' : ')) {
-                                                    $title = Str::beforeLast($fullString, ' : ');
-                                                    $money = Str::afterLast($fullString, ' : ');
-                                                } else {
-
-                                                    $title = $fullString;
-                                                    $money = '';
-                                                }
-
-                                                return new HtmlString("
-                                                            <div style=\"
-                                                                display: flex; 
-                                                                justify-content: space-between; 
-                                                                align-items: center; 
-                                                                width: 100%; 
-                                                                padding-right: 40px; /* Space for the arrow icon */
-                                                            \">
-                                                                <span style=\"
-                                                                    overflow: hidden; 
-                                                                    text-overflow: ellipsis; 
-                                                                    white-space: nowrap;
-                                                                    margin-right: 15px;
-                                                                \">
-                                                                    {$title}
-                                                                </span>
-
-                                                                <span style=\"
-                                                                    font-weight: bold; 
-                                                                 
-                                                                    white-space: nowrap; 
-                                                           
-                                                                    flex-shrink: 0; /* Prevents money from shrinking */
-                                                                \">
-                                                                    : {$money}
-                                                                </span>
-                                                            </div>
-                                                        ");
+                                                return DisplayBudgetWithJustifyContentHelper::render($fullString);
                                             })
                                                 ->collapsed()
                                                 ->collapsible()
@@ -526,6 +493,9 @@ class ProgramKerjaInfolist
                                                         ->hiddenLabel()
                                                         ->schema([
                                                             TextEntry::make('nama_kategori')
+                                                                ->formatStateUsing(function ($state) {
+                                                                    return DisplayBudgetWithJustifyContentHelper::render($state, "end");
+                                                                })
                                                                 ->hiddenLabel()
                                                                 ->weight('bold')
                                                                 ->color('info'),
@@ -604,6 +574,11 @@ class ProgramKerjaInfolist
                         }
                     })
                     ->columnSpanFull(),
+                Actions::make([
+                    CatatanProgramKerjaByExecutiveDirector::make(),
+                ])
+                    ->alignment(Alignment::End) // This pushes the button to the right
+                    ->columnSpanFull(),
 
                 // Section::make('Revisi')
                 //     ->collapsible()
@@ -630,6 +605,7 @@ class ProgramKerjaInfolist
                 //         TextEntry::make('created_at')->label('Created At')->dateTime(),
                 //         TextEntry::make('updated_at')->label('Updated At')->dateTime(),
                 //     ])->columns(2)->columnSpanFull(),
+
             ]);
     }
 
@@ -640,25 +616,25 @@ class ProgramKerjaInfolist
         return Group::make()->schema([
             // 1. REVISION ALERT
             Section::make()
-                ->visible(fn ($record) => self::hasRevision($record, $revisionKey)) // Aktifkan kembali visibility
+                ->visible(fn($record) => self::hasRevision($record, $revisionKey)) // Aktifkan kembali visibility
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
                 ->schema([
-                    RepeatableEntry::make('revisi_notes_'.str($revisionKey)->slug())
-                        ->state(fn ($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->where('status_revisi', 1))
+                    RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
+                        ->state(fn($record) => $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $revisionKey)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector]))
                         ->hiddenLabel()
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn ($record) => '⚠️ Catatan dari '.strtoupper($record->user->name ?? 'Unit/Division Head'))
+                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/Division Head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),
 
                                 // Perbaikan pada View History Action
                                 Action::make('viewHistory')
-                                    ->label('Lihat riwayat perubahan '.$title)
+                                    ->label('Lihat riwayat perubahan ' . $title)
                                     ->icon('heroicon-m-clock')
                                     ->color('danger')
                                     ->size('sm')
@@ -696,7 +672,7 @@ class ProgramKerjaInfolist
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)
-                ->extraAttributes(fn ($record) => [
+                ->extraAttributes(fn($record) => [
                     'style' => self::hasRevision($record, $revisionKey)
                         ? 'border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;' : '',
                 ]),
@@ -705,7 +681,7 @@ class ProgramKerjaInfolist
 
     protected static function hasRevision($record, $sectionName): bool
     {
-        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->where('status_revisi', 1)->isNotEmpty();
+        return $record->revisiProgramKerja->where('bagian_yang_perlu_direvisi', $sectionName)->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector])->isNotEmpty();
     }
 
     protected static function formatLog($state): ?string
@@ -716,7 +692,7 @@ class ProgramKerjaInfolist
 
         return collect($state)
             ->forget(['updated_at', 'id', 'id_program_kerja']) // Hide technical fields
-            ->map(fn ($v, $k) => str($k)->replace('_', ' ')->title().': '.(is_array($v) ? json_encode($v) : $v))
+            ->map(fn($v, $k) => str($k)->replace('_', ' ')->title() . ': ' . (is_array($v) ? json_encode($v) : $v))
             ->implode("\n");
     }
 }

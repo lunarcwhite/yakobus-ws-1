@@ -37,9 +37,10 @@ class KategoriBakuImport implements ToCollection, WithHeadingRow
                     'name' => $kategori,
                     'color' => $color,
                     'priority' => $priority,
+                    'sifat_waktu' => $row['sifat_waktu'] ?? null,
+                    'contoh_kegiatan' => $row['contoh_kegiatan'] ?? null
                 ]
             );
-
         }
     }
 }

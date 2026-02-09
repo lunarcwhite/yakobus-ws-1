@@ -59,7 +59,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         $orgId = filled($this->filter) ? $this->filter : $user->id_organization;
 
         if (blank($orgId)) {
-            return "Distribusi budget seluruh unit/division";
+            return "Distribusi budget category seluruh unit/division";
         }
 
         $org = Organization::find($orgId);

@@ -22,6 +22,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Request;
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 
 class AnggaranProgramKerjaForm
 {
@@ -66,7 +67,6 @@ class AnggaranProgramKerjaForm
                         }
 
                         $total = BudgetCalculation::calculateEvent($state);
-
                         return "🔵 Total {$namaEvent} Budget : Rp " . number_format($total, 0, ',', '.');
                     })
                     ->reorderable(false)
@@ -108,6 +108,7 @@ class AnggaranProgramKerjaForm
                                 $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                 return "🟠 Total budget {$labelName} : {$formattedTotal}";
+
                             })
                             ->schema([
                                 Select::make('id_kategori_item_anggaran')
@@ -136,6 +137,7 @@ class AnggaranProgramKerjaForm
                                         $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                         return "🟢 Total budget {$labelName} : {$formattedTotal}";
+
                                     })
                                     ->defaultItems(1)
                                     ->collapsible()
@@ -343,7 +345,8 @@ class AnggaranProgramKerjaForm
                                                 // Hitung total event
                                                 $total = BudgetCalculation::calculateItem($get());
 
-                                                return "Total budget {$itemName}: Rp " . number_format($total, 0, ',', '.');
+                                                $display = "Total budget {$itemName} : Rp " . number_format($total, 0, ',', '.');
+                                                return DisplayBudgetWithJustifyContentHelper::render($display, "end");
                                             }),
                                     ])
                                     ->columnSpanFull(),
@@ -367,7 +370,9 @@ class AnggaranProgramKerjaForm
                                         // Hitung total event
                                         $total = BudgetCalculation::calculateCategory($get());
 
-                                        return "Total budget {$kategoriName}: Rp " . number_format($total, 0, ',', '.');
+                                        $display = "Total budget {$kategoriName} : Rp " . number_format($total, 0, ',', '.');
+                                                return DisplayBudgetWithJustifyContentHelper::render($display, "end");
+
                                     })
                             ]),
                         TextEntry::make('total_event')
@@ -389,7 +394,8 @@ class AnggaranProgramKerjaForm
                                 // Hitung total event
                                 $total = BudgetCalculation::calculateEvent($get());
 
-                                return "Total budget {$namaEvent}: Rp " . number_format($total, 0, ',', '.');
+                                $display = "Total budget {$namaEvent} : Rp " . number_format($total, 0, ',', '.');
+                                return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
                             })
 
 
