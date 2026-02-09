@@ -102,6 +102,12 @@ class CreateProgramKerja extends CreateRecord
             }
         }
 
+        /**
+         * NOTE: JIKA GAGAL SYNC NANTI DI THROW KAN DAN KASIH NOTIFIKASI KALAU SYNC NYA GAGAL
+         * 
+         */
+
+
         // 4. Penjadwalan Otomatis (Menggunakan service)
         app(SyncToCalendar::class)->execute($record);
 
