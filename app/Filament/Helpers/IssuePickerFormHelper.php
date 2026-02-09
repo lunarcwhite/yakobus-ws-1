@@ -31,71 +31,85 @@ class IssuePickerFormHelper
     ): array {
         $components = [];
 
-        if (! empty($issuesList)) {
-            // Header kecil
+        if (empty($issuesList)) {
             $components[] = TextEntry::make('header_issues')
                 ->hiddenLabel()
                 ->state(new HtmlString(
                     "<div style='font-weight:700;color:#374151;font-size:13px;margin-bottom:6px;'>
                         Terdeteksi masalah:
-                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'>(Scroll untuk melihat selengkapnya)</span>
+                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'>(Belum ada masalah terdeteksi)</span>
                     </div>"
                 ));
 
-            // Rows isu
-            $rows = [];
+            return $components;
+        }
 
-            foreach ($issuesList as $index => $issue) {
-                $label = e($issue['label'] ?? '-');
-                $color = $issue['color'] ?? '#374151';
-                $text  = $issue['text'] ?? ($issue['label'] ?? '');
+        $components[] = TextEntry::make('header_issues')
+            ->hiddenLabel()
+            ->state(new HtmlString(
+                "<div style='font-weight:700;color:#374151;font-size:13px;margin-bottom:6px;'>
+                        Terdeteksi masalah:
+                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'>(Scroll untuk melihat selengkapnya)</span>
+                    </div>"
+            ));
 
-                $rows[] = Group::make([
-                    TextEntry::make("issue_text_{$index}")
-                        ->hiddenLabel()
-                        ->state(new HtmlString(
-                            "<span style='color: {$color}; font-size: 13px; font-weight: 600; display: block; overflow: hidden;'>
+        // Rows isu
+        $rows = [];
+
+        foreach ($issuesList as $index => $issue) {
+            $label = e($issue['label'] ?? '-');
+            $color = $issue['color'] ?? '#374151';
+            $text = $issue['text'] ?? ($issue['label'] ?? '');
+
+            $rows[] = Group::make([
+                TextEntry::make("issue_text_{$index}")
+                    ->hiddenLabel()
+                    ->state(new HtmlString(
+                        "<span style='color: {$color}; font-size: 13px; font-weight: 600; display: block; overflow: hidden;'>
                                 {$label}
                             </span>"
-                        ))
-                        ->extraAttributes(['style' => 'flex: 1; overflow: hidden;']),
+                    ))
+                    ->extraAttributes(['style' => 'flex: 1; overflow: hidden;']),
 
-                    Actions::make([
-                        Action::make("add_issue_{$index}")
-                            ->icon('heroicon-m-plus-circle')
-                            ->label('Tambah')
-                            ->size('sm')
-                            ->color('gray')
-                            ->tooltip('Tambahkan ke catatan')
-                            ->action(function (Get $get, Set $set) use ($repeaterName, $text) {
-                                $currentData = $get($repeaterName) ?? [];
-                                $uuid = (string) Str::uuid();
+                Actions::make([
+                    Action::make("add_issue_{$index}")
+                        ->icon('heroicon-m-plus-circle')
+                        ->label('Tambah')
+                        ->size('sm')
+                        ->color('gray')
+                        ->tooltip('Tambahkan ke catatan')
+                        ->action(function (Get $get, Set $set) use ($repeaterName, $text) {
+                            $currentData = $get($repeaterName) ?? [];
+                            $uuid = (string) Str::uuid();
 
-                                // Pastikan format repeater sesuai schema: ['keterangan_revisi' => '...']
-                                $currentData[$uuid] = ['keterangan_revisi' => $text];
+                            // Pastikan format repeater sesuai schema: ['keterangan_revisi' => '...']
+                            $currentData[$uuid] = ['keterangan_revisi' => $text];
 
-                                $set($repeaterName, $currentData);
+                            $set($repeaterName, $currentData);
 
-                                Notification::make()
-                                    ->title('Ditambahkan ke catatan revisi')
-                                    ->success()
-                                    ->duration(1500)
-                                    ->send();
-                            }),
-                    ])->extraAttributes(['style' => 'margin-left: 8px; flex-shrink: 0;']),
-                ])->extraAttributes([
-                    'style' => 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e5e7eb;padding:6px 8px;min-height:34px;',
-                ]);
-            }
-
-            $components[] = Group::make($rows)->extraAttributes([
-                'style' => "max-height: {$maxHeight}px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px; margin-bottom: 12px;",
+                            Notification::make()
+                                ->title('Ditambahkan ke catatan revisi')
+                                ->success()
+                                ->duration(1500)
+                                ->send();
+                        }),
+                ])->extraAttributes(['style' => 'margin-left: 8px; flex-shrink: 0;']),
+            ])->extraAttributes([
+                'style' => 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e5e7eb;padding:6px 8px;min-height:34px;',
             ]);
         }
 
-        // Repeater catatan revisi
+        $components[] = Group::make($rows)->extraAttributes([
+            'style' => "max-height: {$maxHeight}px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px; margin-bottom: 12px;",
+        ]);
+
+        $components[] = TextEntry::make('Catatan yang anda tambahkan:');
+
+        $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
+
         $components[] = Repeater::make($repeaterName)
-            ->label($repeaterLabel)
+            ->hiddenLabel()
+            // ->label($repeaterLabel)
             ->compact(true)
             ->defaultItems(0)
             ->addActionLabel('Tambah catatan manual')
@@ -110,6 +124,7 @@ class IssuePickerFormHelper
             })
             ->itemNumbers();
 
+        // Repeater catatan revisi
         return $components;
     }
 }

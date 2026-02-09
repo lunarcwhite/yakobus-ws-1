@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\ProgramKerja;
+use App\Utils\ProgramKerjaPicPicker;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Action;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use Maatwebsite\Excel\Excel;
+use pxlrbt\FilamentExcel\Actions\ExportAction;
+use pxlrbt\FilamentExcel\Columns\Column;
+use pxlrbt\FilamentExcel\Exports\ExcelExport;
+use UnitEnum;
+
+class PengembanganProject extends Page implements HasActions, HasTable
+{
+    use HasPageShield;
+    use InteractsWithTable;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Briefcase;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
+
+    protected static ?string $navigationLabel = 'Project Pengembangan';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function canAccess(): bool
+    {
+        $userOrg = Auth::user()->organization?->nama_organization;
+
+        if (! isset($userOrg) || in_array($userOrg, ['HR'])) {
+
+            return true;
+        }
+
+        return false;
+    }
+
+    protected string $view = 'filament.pages.pengembangan-project';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(
+                ProgramKerja::whereHas('prokerPengembanganPembinaanHR')->latest()
+            )
+            ->headerActions([
+                ExportAction::make('export_excel')
+                    ->label('Export Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('success')
+                    ->exports([
+                        ExcelExport::make()
+                            ->withFilename('Project_Pengembangan_'.date('Y-m-d'))
+                            ->withWriterType(Excel::XLSX)
+                            ->withColumns([
+                                Column::make('id')
+                                    ->heading('No')
+                                    ->formatStateUsing(function () {
+                                        static $rowNumber = 0;
+                                        $rowNumber++;
+
+                                        return $rowNumber;
+                                    }),
+                                Column::make('nama_program_kerja')->heading('Nama Project'),
+                                Column::make('organization.nama_organization')->heading('Unit'),
+                                Column::make('pic')
+                                    ->heading('PIC')
+                                    ->getStateUsing(function ($record) {
+                                        $actor = ProgramKerjaPicPicker::getPicAktor($record);
+
+                                        return $actor->employee->nama;
+                                    }),
+                            ]),
+                    ]),
+                Action::make('cetak_pdf')
+                    ->label('Cetak PDF')
+                    ->icon('heroicon-o-printer')
+                    ->color('danger')
+                    ->url(fn () => route('program-kerja.cetak-pengembangan-project'))
+                    ->openUrlInNewTab(),
+            ])
+            ->columns([
+                TextColumn::make('No')
+                    ->getStateUsing(fn ($rowLoop): string => $rowLoop->iteration)
+                    ->searchable(),
+
+                TextColumn::make('nama_program_kerja')->label('Nama Project')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('pic')
+                    ->getStateUsing(function (ProgramKerja $record) {
+                        return ProgramKerjaPicPicker::getPicAktor($record)->employee->nama;
+                    })
+                    ->label('PIC'),
+
+            ])->recordActions([
+                Action::make('Lihat Project')
+                    ->button()
+                    ->icon('heroicon-m-eye')
+                    ->action(function ($record) {
+                        redirect(ProgramKerjaResource::getUrl('view', ['record' => $record]));
+                    }),
+            ]);
+    }
+}

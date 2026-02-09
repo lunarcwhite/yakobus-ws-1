@@ -349,6 +349,7 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(Aktor::class, 'id_program_kerja');
     }
+    
 
     public function revisiProgramKerja()
     {

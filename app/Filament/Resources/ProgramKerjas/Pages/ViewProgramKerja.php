@@ -31,7 +31,7 @@ class ViewProgramKerja extends ViewRecord
             Action::make('approveProgramKU')
                 ->label('Approve Project')
                 ->color('info')
-                ->visible(fn($record) => ($user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAJUKAN))
+                ->visible(fn ($record) => ($user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAJUKAN))
                 ->requiresConfirmation()
                 ->modalHeading('Approve Project?')
                 ->action(function ($record) {
@@ -46,15 +46,16 @@ class ViewProgramKerja extends ViewRecord
                 })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
+                ->visible(fn ($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
                 ->hidden(
-                    fn($record) => in_array(
+                    fn ($record) => in_array(
                         $record->status_approval,
                         StatusApproval::hiddenForEditable()
                     )
                 ),
         ];
     }
+
     public function getRecord(): Model
     {
         $record = parent::getRecord();
@@ -66,7 +67,6 @@ class ViewProgramKerja extends ViewRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         // $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
-
 
         $data = $record->getScheduleConflictAlert(global: false, asHtml: false);
         $issuesList = ProjectIssueListMapper::make($data);

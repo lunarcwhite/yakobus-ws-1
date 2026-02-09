@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StatusApproval;
-use Illuminate\Http\Request;
-use App\Models\ProgramKerja;
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Models\TahunPelajaran;
 use App\Models\Organization;
-use App\Utils\QueryUtils;
+use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 
 class CetakProgramKerjaController extends Controller
 {
@@ -84,7 +83,7 @@ class CetakProgramKerjaController extends Controller
                 ->setOption('margin-bottom', 10)
                 ->setOption('margin-left', 10);
 
-            return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
+            return $pdf->stream('Rekap_Program_Kerja_'.date('Y-m-d').'.pdf');
         }
 
         // Tampilkan halaman view dengan filter dan preview
@@ -97,5 +96,21 @@ class CetakProgramKerjaController extends Controller
             'filterStatus' => $filterStatus,
             'statusApproval' => $statusApproval,
         ]);
+    }
+
+    public function cetakPengembanganProject()
+    {
+        $records = ProgramKerja::whereHas('prokerPengembanganPembinaanHR')
+            ->latest()
+            ->get();
+
+        $pdf = Pdf::loadView('pdf.pengembangan-project', [
+            'records' => $records,
+            'title' => 'Laporan Project Pengembangan',
+        ]);
+
+        $pdf->setPaper('a4', 'landscape');
+
+        return $pdf->stream('Laporan-Pengembangan.pdf');
     }
 }

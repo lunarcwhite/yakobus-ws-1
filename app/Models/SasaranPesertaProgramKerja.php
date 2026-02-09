@@ -70,8 +70,6 @@ class SasaranPesertaProgramKerja extends Model
 
     protected $fillable = ['id_program_kerja', 'jumlah_peserta', 'id_jenjang', 'id_satuan_peserta'];
 
-    protected $appends = ['formated_record'];
-
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
@@ -85,17 +83,5 @@ class SasaranPesertaProgramKerja extends Model
     public function satuanPeserta()
     {
         return $this->belongsTo(SatuanPeserta::class, 'id_satuan_peserta');
-    }
-
-    protected function formatedRecord(): Attribute
-    {
-        return $this
-            ->map(function ($sasaran) {
-                return trim(
-                    $sasaran->jumlah_peserta . ' ' .
-                        ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
-                        ($sasaran->jenjang->jenjang ?? '')
-                );
-            });
     }
 }

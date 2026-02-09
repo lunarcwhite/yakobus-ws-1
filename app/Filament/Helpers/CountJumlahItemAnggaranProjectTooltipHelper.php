@@ -9,7 +9,7 @@ use App\Utils\FormatAngkaJadiMataUang;
 class CountJumlahItemAnggaranProjectTooltipHelper
 {
     /**
-     * Badge untuk jumlah kategori, jumlah item, customized rate + detail kategori.
+     * Tooltip untuk jumlah kategori, jumlah item, customized rate + detail kategori.
      */
     public static function make($idProgramKerja)
     {
