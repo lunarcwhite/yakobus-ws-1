@@ -2,14 +2,14 @@
 
 namespace App\Filament\Helpers;
 
-use App\Utils\BudgetItemCounter;
-use Illuminate\Support\HtmlString;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Models\ProgramKerja;
 use App\Utils\ProgramKerjaPicPicker;
+use Illuminate\Support\HtmlString;
 
 class TooltipProgramKerjaHelper
 {
-    public static function make($record)
+    // ONLY WORKS IF PROGRAM KERJA IS THE RECORD MODEL
+    public static function make(ProgramKerja $record, ?bool $noGap = false)
     {
         // Ambil tanggal pelaksanaan event
         $tanggalPelaksanaanEvents = $record
@@ -27,9 +27,34 @@ class TooltipProgramKerjaHelper
         $icon = '📅';
 
         $detail =
-            "PIC Project : {$pic}\n\n" .
-            "Tanggal Pelaksanaan Event:\n" .
+            "PIC Project : {$pic}\n\n".
+            "Tanggal Pelaksanaan Event:\n".
             $namaEvent;
+
+        return self::returnHtml($detail, $icon, $noGap);
+
+        // if you want the icon have no gap
+
+    }
+
+    public static function returnHtml($detail, $icon, bool $noGap = false)
+    {
+        if ($noGap) {
+            return new HtmlString("
+            <span
+                title=\"{$detail}\"
+                style=\"
+                    display:inline-flex;
+                    align-items:center;
+                    font-size:12px;
+                    font-weight:700;
+                    cursor:help;
+                \"
+            >
+                <span style=\"font-size:12px;\">{$icon}</span>
+            </span>
+        ");
+        }
 
         return new HtmlString("
             <span
