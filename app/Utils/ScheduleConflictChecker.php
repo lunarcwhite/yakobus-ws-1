@@ -2,11 +2,11 @@
 
 namespace App\Utils;
 
+use App\Enums\StatusApproval;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Enums\StatusApproval;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
@@ -18,6 +18,9 @@ class ScheduleConflictChecker
 
     /**
      * NEW: kalau true, konflik proker tidak dibatasi org (global)
+     * 
+     * $result = $checker->checkOnly(['foundations']); // hanya pondasi
+
      */
     protected bool $programsGlobal = false;
 
@@ -30,18 +33,7 @@ class ScheduleConflictChecker
 
     public function setActivities($activities): self
     {
-        if ($activities instanceof Collection) {
-            $this->activities = $activities->map(fn($item) => [
-                'start' => Carbon::parse($item->tanggal_mulai_kegiatan),
-                'end'   => Carbon::parse($item->tanggal_selesai_kegiatan),
-            ])->toArray();
-        } else {
-            $this->activities = array_map(fn($item) => [
-                'start' => Carbon::parse($item['tanggal_mulai_kegiatan']),
-                'end'   => Carbon::parse($item['tanggal_selesai_kegiatan']),
-            ], $activities);
-        }
-
+        $this->activities = $this->normalizeActivities($activities);
         return $this;
     }
 
@@ -74,90 +66,170 @@ class ScheduleConflictChecker
 
     public function check(): array
     {
-        if (empty($this->activities)) return [];
+        if (empty($this->activities)) {
+            return [];
+        }
 
-        $starts  = array_column($this->activities, 'start');
-        $ends    = array_column($this->activities, 'end');
-        $minDate = min($starts);
-        $maxDate = max($ends);
+        [$minDate, $maxDate] = $this->getMinMaxDateFromActivities();
 
         $results = [
-            'foundations'   => collect(),
-            'programs'      => collect(),
-            'holidays'      => collect(),
+            'foundations'  => collect(),
+            'programs'     => collect(),
+            'holidays'     => collect(),
             'range_string' => FormatRangeTanggal::format($minDate, $maxDate),
         ];
 
-        // Foundations (global)
-        $results['foundations'] = PenjadwalanHariPondasi::query()
-            ->where('start_date', '<=', $maxDate)
-            ->where('end_date', '>=', $minDate)
-            ->get();
+        // 1) Foundations (global)
+        $results['foundations'] = $this->checkFoundations($minDate, $maxDate);
 
-        // Holidays (global)
-        $results['holidays'] = PenjadwalanHariLibur::query()
-            ->where('start_date', '<=', $maxDate->format('Y-m-d'))
-            ->where('end_date', '>=', $minDate->format('Y-m-d'))
-            ->get();
+        // 2) Holidays (global)
+        $results['holidays'] = $this->checkHolidays($minDate, $maxDate);
 
         /**
-         * Programs conflicts
+         * 3) Programs conflicts
          * - default: hanya jalan kalau orgId ada (behavior lama)
          * - NEW: bisa global jika programsGlobal = true
          */
-        if ($this->programsGlobal || $this->organizationId) {
-            // normalize status scopes: enum -> value
-            $statusValues = array_map(function ($s) {
-                return $s instanceof StatusApproval ? $s->value : (int) $s;
-            }, $this->statusScopes);
-
-            $results['programs'] = ProgramKerja::query()
-                ->select('program_kerja.*')
-                ->when($this->excludeRecordId, fn($q) => $q->where('id', '!=', $this->excludeRecordId))
-                ->when(! empty($statusValues), fn($q) => $q->whereIn('status_approval', $statusValues))
-                ->addSelect([
-                    'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
-                        ->whereColumn('id_program_kerja', 'program_kerja.id'),
-                    'real_end_date' => TanggalPelaksanaanKegiatan::selectRaw('max(tanggal_selesai_kegiatan)')
-                        ->whereColumn('id_program_kerja', 'program_kerja.id'),
-                ])
-                ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
-                    $q->where(function ($sub) {
-                        foreach ($this->activities as $activity) {
-                            $sub->orWhere(
-                                fn($s) => $s
-                                    ->where('tanggal_mulai_kegiatan', '<=', $activity['end'])
-                                    ->where('tanggal_selesai_kegiatan', '>=', $activity['start'])
-                            );
-                        }
-                    });
-                })
-                ->when(
-                    ! $this->programsGlobal && $this->organizationId,
-                    fn($q) => $q->where(
-                        fn($qq) => $qq
-                            ->where('id_organization', $this->organizationId)
-                            ->orWhereHas('programOrganization', fn($x) => $x->where('id_organization', $this->organizationId))
-                    )
-                )
-                ->with('organization:id,nama_organization')
-                ->get();
-
-            $results['programs']->transform(function ($p) {
-                $currentOrg = $this->organizationId; // yg sedang dicek
-                $otherOrgId = $p->id_organization;
-
-                $p->origin_type  = $otherOrgId == $currentOrg ? 'internal' : 'external';
-                $p->origin_label = $otherOrgId == $currentOrg
-                    ? 'Internal'
-                    : "Unit/division: " . ($p->organization->nama_organization ?? '-');
-
-                return $p;
-            });
+        if ($this->shouldCheckPrograms()) {
+            $results['programs'] = $this->checkPrograms();
         }
 
         return $results;
     }
+
+    // =========================================================
+    // Conflict checks (dipisah per fungsi)
+    // =========================================================
+
+    protected function checkFoundations(Carbon $minDate, Carbon $maxDate)
+    {
+        return PenjadwalanHariPondasi::query()
+            ->where('start_date', '<=', $maxDate)
+            ->where('end_date', '>=', $minDate)
+            ->get();
+    }
+
+    protected function checkHolidays(Carbon $minDate, Carbon $maxDate)
+    {
+        return PenjadwalanHariLibur::query()
+            ->where('start_date', '<=', $maxDate->format('Y-m-d'))
+            ->where('end_date', '>=', $minDate->format('Y-m-d'))
+            ->get();
+    }
+
+    protected function checkPrograms()
+    {
+        $statusValues = $this->normalizeStatusScopes($this->statusScopes);
+
+        $programs = ProgramKerja::query()
+            ->select('program_kerja.*')
+            ->when($this->excludeRecordId, fn($q) => $q->where('id', '!=', $this->excludeRecordId))
+            ->when(! empty($statusValues), fn($q) => $q->whereIn('status_approval', $statusValues))
+            ->addSelect($this->programDateSelects())
+            ->whereHas('tanggalPelaksanaanKegiatan', fn($q) => $this->applyActivitiesOverlapWhere($q))
+            ->when(
+                ! $this->programsGlobal && $this->organizationId,
+                fn($q) => $this->applyOrganizationScope($q)
+            )
+            ->with('organization:id,nama_organization')
+            ->get();
+
+        return $this->decorateProgramOrigins($programs);
+    }
+
+    // =========================================================
+    // Helpers (logic kecil dipisah, behaviour sama)
+    // =========================================================
+
+    protected function normalizeActivities($activities): array
+    {
+        if ($activities instanceof Collection) {
+            return $activities->map(fn($item) => [
+                'start' => Carbon::parse($item->tanggal_mulai_kegiatan),
+                'end'   => Carbon::parse($item->tanggal_selesai_kegiatan),
+            ])->toArray();
+        }
+
+        return array_map(fn($item) => [
+            'start' => Carbon::parse($item['tanggal_mulai_kegiatan']),
+            'end'   => Carbon::parse($item['tanggal_selesai_kegiatan']),
+        ], $activities);
+    }
+
+    protected function getMinMaxDateFromActivities(): array
+    {
+        $starts  = array_column($this->activities, 'start');
+        $ends    = array_column($this->activities, 'end');
+
+        $minDate = min($starts);
+        $maxDate = max($ends);
+
+        return [$minDate, $maxDate];
+    }
+
+    protected function shouldCheckPrograms(): bool
+    {
+        return $this->programsGlobal || (bool) $this->organizationId;
+    }
+
+    protected function normalizeStatusScopes(array $scopes): array
+    {
+        // normalize status scopes: enum -> value
+        return array_map(function ($s) {
+            return $s instanceof StatusApproval ? $s->value : (int) $s;
+        }, $scopes);
+    }
+
+    protected function programDateSelects(): array
+    {
+        return [
+            'real_start_date' => TanggalPelaksanaanKegiatan::selectRaw('min(tanggal_mulai_kegiatan)')
+                ->whereColumn('id_program_kerja', 'program_kerja.id'),
+            'real_end_date' => TanggalPelaksanaanKegiatan::selectRaw('max(tanggal_selesai_kegiatan)')
+                ->whereColumn('id_program_kerja', 'program_kerja.id'),
+        ];
+    }
+
+    protected function applyActivitiesOverlapWhere($q): void
+    {
+        $q->where(function ($sub) {
+            foreach ($this->activities as $activity) {
+                $sub->orWhere(
+                    fn($s) => $s
+                        ->where('tanggal_mulai_kegiatan', '<=', $activity['end'])
+                        ->where('tanggal_selesai_kegiatan', '>=', $activity['start'])
+                );
+            }
+        });
+    }
+
+    protected function applyOrganizationScope($q)
+    {
+        return $q->where(
+            fn($qq) => $qq
+                ->where('id_organization', $this->organizationId)
+                ->orWhereHas('programOrganization', fn($x) => $x->where('id_organization', $this->organizationId))
+        );
+    }
+
+    protected function decorateProgramOrigins($programs)
+    {
+        return $programs->transform(function ($p) {
+            $currentOrg = $this->organizationId; // yg sedang dicek
+            $otherOrgId = $p->id_organization;
+
+            $p->origin_type  = $otherOrgId == $currentOrg ? 'internal' : 'external';
+            $p->origin_label = $otherOrgId == $currentOrg
+                ? 'Internal'
+                : "Unit/division: " . ($p->organization->nama_organization ?? '-');
+
+            return $p;
+        });
+    }
+
+    // =========================================================
+    // HTML output (behaviour tetap)
+    // =========================================================
 
     public function renderHtml(array $data): string
     {
@@ -171,12 +243,7 @@ class ScheduleConflictChecker
         $listStyle = 'list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;';
         $dateStyle = 'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px; display: block;';
 
-        // Teks Header sesuai permintaan Anda
         $html = "<p style='margin-bottom: 10px;'>Pada rentang tanggal <strong>{$data['range_string']}</strong> terdapat bentrok jadwal:</p>";
-
-        // $fmt = fn($s, $e) => Carbon::parse($s)->isSameDay($e)
-        //     ? Carbon::parse($s)->translatedFormat('d M Y')
-        //     : Carbon::parse($s)->translatedFormat('d M') . ' - ' . Carbon::parse($e)->translatedFormat('d M Y');
 
         $fmt = fn($s, $e) => FormatRangeTanggal::format($s, $e);
 
@@ -196,15 +263,12 @@ class ScheduleConflictChecker
         $containerStyle = "background-color: #fffaf0; border: 1px solid #fbd38d; padding: 8px; border-radius: 8px; margin-bottom: 8px;";
         $descStyle = "color: #744210; font-size: 13px; margin-bottom: 10px; display: block;";
 
-
-
         $final = "<div style='{$containerStyle}'>
-                                        <span style='{$titleStyle}'>⚠️ Perhatian: Konflik Jadwal Terdeteksi</span>
-                                        <span style='{$descStyle}'>Terdapat bentrok jadwal pada tanggal yang Anda pilih.:</span>
-                                        <hr style='border: 0; border-top: 1px solid #fbd38d; margin: 5px 0;'>
-                                        {$html}
-                                    </div>
-                                ";
+                    <span style='{$titleStyle}'>⚠️ Perhatian: Konflik Jadwal Terdeteksi</span>
+                    <span style='{$descStyle}'>Terdapat bentrok jadwal pada tanggal yang Anda pilih.:</span>
+                    <hr style='border: 0; border-top: 1px solid #fbd38d; margin: 5px 0;'>
+                    {$html}
+                </div>";
 
         return $final;
     }
@@ -222,5 +286,35 @@ class ScheduleConflictChecker
         }
 
         return $this->renderHtml($data);
+    }
+
+    public function checkOnly(array $types): array
+    {
+        if (empty($this->activities)) {
+            return [];
+        }
+
+        [$minDate, $maxDate] = $this->getMinMaxDateFromActivities();
+
+        $results = [
+            'foundations'  => collect(),
+            'programs'     => collect(),
+            'holidays'     => collect(),
+            'range_string' => FormatRangeTanggal::format($minDate, $maxDate),
+        ];
+
+        if (in_array('foundations', $types, true)) {
+            $results['foundations'] = $this->checkFoundations($minDate, $maxDate);
+        }
+
+        if (in_array('holidays', $types, true)) {
+            $results['holidays'] = $this->checkHolidays($minDate, $maxDate);
+        }
+
+        if (in_array('programs', $types, true) && $this->shouldCheckPrograms()) {
+            $results['programs'] = $this->checkPrograms();
+        }
+
+        return $results;
     }
 }
