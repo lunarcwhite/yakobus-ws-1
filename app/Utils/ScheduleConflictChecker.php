@@ -85,7 +85,7 @@ class ScheduleConflictChecker
             'foundations'   => collect(),
             'programs'      => collect(),
             'holidays'      => collect(),
-            'range_string' => $this->formatRange($minDate, $maxDate),
+            'range_string' => FormatRangeTanggal::format($minDate, $maxDate),
         ];
 
         // Foundations (global)
@@ -178,7 +178,7 @@ class ScheduleConflictChecker
         //     ? Carbon::parse($s)->translatedFormat('d M Y')
         //     : Carbon::parse($s)->translatedFormat('d M') . ' - ' . Carbon::parse($e)->translatedFormat('d M Y');
 
-        $fmt = fn($s, $e) => $this->formatRange($s, $e);
+        $fmt = fn($s, $e) => FormatRangeTanggal::format($s, $e);
 
         if ($data['foundations']->isNotEmpty()) {
             $items = $data['foundations']->map(fn($i) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date)}</span></li>")->implode('');
@@ -222,17 +222,5 @@ class ScheduleConflictChecker
         }
 
         return $this->renderHtml($data);
-    }
-
-    public static function formatRange($start, $end): string
-    {
-        $s = Carbon::parse($start);
-        $e = Carbon::parse($end);
-
-        if ($s->isSameDay($e)) {
-            return $s->translatedFormat('d F Y H:i');
-        }
-
-        return $s->translatedFormat('d F Y H:i') . ' s/d ' . $e->translatedFormat('d F Y H:i');
     }
 }

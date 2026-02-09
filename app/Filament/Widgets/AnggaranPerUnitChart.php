@@ -24,10 +24,10 @@ class AnggaranPerUnitChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
-    public static function canView(): bool
-    {
-        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
-    }
+    // public static function canView(): bool
+    // {
+    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
+    // }
 
     protected function getFilters(): ?array
     {

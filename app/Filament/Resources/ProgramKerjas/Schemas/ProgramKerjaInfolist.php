@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
-use App\Enums\StatusApproval;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Models\ProgramKerja;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -19,6 +19,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class ProgramKerjaInfolist
 {
@@ -75,6 +77,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -142,6 +145,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -195,6 +199,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -235,6 +240,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -261,6 +267,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -286,7 +293,7 @@ class ProgramKerjaInfolist
                                                 // label tab dari nama fase (fallback kalau null)
                                                 $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
 
-                                                return Tab::make($idx + 1 . ". " . $faseLabel . " Phase")
+                                                return Tab::make($idx + 1 . '. ' . $faseLabel . ' Phase')
                                                     ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
                                                     ->schema([
 
@@ -353,6 +360,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -385,6 +393,7 @@ class ProgramKerjaInfolist
                                 if ($jumlah > 0) {
                                     return $jumlah;
                                 }
+
                                 return null;
                             })
                             ->schema([
@@ -393,7 +402,7 @@ class ProgramKerjaInfolist
                                         ->label('Total budget')
                                         ->weight('bold')
                                         ->belowContent(function ($state, $record) {
-                                            if ($state == "Rp 0") {
+                                            if ($state == 'Rp 0') {
                                                 return AnggaranLinkHelper::make($record);
                                             } else {
                                                 return AnggaranLinkHelper::make(
@@ -403,68 +412,72 @@ class ProgramKerjaInfolist
                                             }
                                         })
                                         ->color('primary'),
-                                    RepeatableEntry::make('kategoriGroupedDetail')
-                                        ->hiddenLabel()
-                                        ->schema([
-                                            Section::make()
-                                                ->heading(function (Get $get) {
-                                                    return $get('nama_kategori');
-                                                })
-                                                ->collapsed()
-                                                ->collapsible()
-                                                ->schema([
-                                                    TextEntry::make('nama_kategori')
-                                                        ->hiddenLabel()
-                                                        ->hidden()
-                                                        ->weight('bold')
-                                                        ->color('info'),
-                                                    RepeatableEntry::make('items')
-                                                        ->hiddenLabel()
-                                                        ->table([
-                                                            TableColumn::make('Budget item'),
-                                                            TableColumn::make('Rate'),
-                                                            TableColumn::make('Keterangan'),
-                                                            TableColumn::make('Qty'),
-                                                            TableColumn::make('Freq'),
-                                                            TableColumn::make('Vol'),
-                                                            TableColumn::make('Total'),
-                                                        ])
-                                                        ->schema([
-                                                            TextEntry::make('nama_item_anggaran')
-                                                                ->label('Item Anggaran')
-                                                                ->placeholder('-'),
-                                                            TextEntry::make('harga_satuan')
-                                                                ->label('Rate')
-                                                                ->html()
-                                                                ->placeholder('-'),
-                                                            TextEntry::make('keterangan')
-                                                                ->label('Keterangan')
-                                                                ->placeholder('-'),
+                                    // RepeatableEntry::make('kategoriGroupedDetail')
+                                    //     ->hiddenLabel()
+                                    //     ->schema([
+                                    //         Section::make()
+                                    //             ->heading(function (Get $get) {
+                                    //                 return $get('nama_kategori');
+                                    //             })
+                                    //             ->collapsed()
+                                    //             ->collapsible()
+                                    //             ->schema([
+                                    //                 TextEntry::make('nama_kategori')
+                                    //                     ->hiddenLabel()
+                                    //                     ->hidden()
+                                    //                     ->weight('bold')
+                                    //                     ->color('info'),
+                                    //                 RepeatableEntry::make('items')
+                                    //                     ->hiddenLabel()
+                                    //                     ->table([
+                                    //                         TableColumn::make('Budget item'),
+                                    //                         TableColumn::make('Rate'),
+                                    //                         TableColumn::make('Keterangan'),
+                                    //                         TableColumn::make('Qty'),
+                                    //                         TableColumn::make('Freq'),
+                                    //                         TableColumn::make('Vol'),
+                                    //                         TableColumn::make('Total'),
+                                    //                     ])
+                                    //                     ->schema([
+                                    //                         TextEntry::make('nama_item_anggaran')
+                                    //                             ->label('Item Anggaran')
+                                    //                             ->placeholder('-'),
+                                    //                         TextEntry::make('harga_satuan')
+                                    //                             ->label('Rate')
+                                    //                             ->html()
+                                    //                             ->placeholder('-'),
+                                    //                         TextEntry::make('keterangan')
+                                    //                             ->label('Keterangan')
+                                    //                             ->placeholder('-'),
 
-                                                            TextEntry::make('qty')->label('Q1')
-                                                                ->numeric()
-                                                                ->placeholder('-'),
+                                    //                         TextEntry::make('qty')->label('Q1')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
 
-                                                            TextEntry::make('freq')->label('Q2')
-                                                                ->numeric()
-                                                                ->placeholder('-'),
+                                    //                         TextEntry::make('freq')->label('Q2')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
 
-                                                            TextEntry::make('vol')->label('Q3')
-                                                                ->numeric()
-                                                                ->placeholder('-'),
+                                    //                         TextEntry::make('vol')->label('Q3')
+                                    //                             ->numeric()
+                                    //                             ->placeholder('-'),
 
-                                                            TextEntry::make('total_budget_line')
-                                                                ->label('Total')
-                                                                ->money('IDR', locale: 'id')
-                                                                ->placeholder('-')
-                                                        ]),
-                                                ])->columnSpanFull(),
-                                        ])
-                                        ->columnSpanFull(),
+                                    //                         TextEntry::make('total_budget_line')
+                                    //                             ->label('Total')
+                                    //                             ->money('IDR', locale: 'id')
+                                    //                             ->placeholder('-')
+                                    //                     ]),
+                                    //             ])->columnSpanFull(),
+                                    //     ])
+                                    //     ->columnSpanFull(),
                                     RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
                                         ->hiddenLabel()
                                         ->schema([
-                                            Section::make(fn($get) => $get('nama_kegiatan') ?? 'Event')
+                                            Section::make(function ($get) {
+
+                                                $fullString = $get('nama_kegiatan') ?? 'Event';
+                                                return DisplayBudgetWithJustifyContentHelper::render($fullString);
+                                            })
                                                 ->collapsed()
                                                 ->collapsible()
                                                 ->schema([
@@ -477,6 +490,9 @@ class ProgramKerjaInfolist
                                                         ->hiddenLabel()
                                                         ->schema([
                                                             TextEntry::make('nama_kategori')
+                                                                ->formatStateUsing(function ($state) {
+                                                                    return DisplayBudgetWithJustifyContentHelper::render($state, "end");
+                                                                })
                                                                 ->hiddenLabel()
                                                                 ->weight('bold')
                                                                 ->color('info'),
@@ -518,14 +534,33 @@ class ProgramKerjaInfolist
                                                                     TextEntry::make('total_budget_line')
                                                                         ->label('Total')
                                                                         ->money('IDR', locale: 'id')
-                                                                        ->placeholder('-')
+                                                                        ->placeholder('-'),
                                                                 ]),
                                                         ]),
                                                 ])
                                                 ->columnSpanFull(),
                                         ])
-                                        ->columnSpanFull()
+                                        ->columnSpanFull(),
                                 ])->columnSpanFull(),
+                            ]),
+                        Tab::make('Overlap date')
+                            ->badge(function ($record) {
+                                $jumlah = count($record->overlapDate ?? []);
+
+                                return $jumlah > 0 ? $jumlah : null;
+                            })
+
+                            ->schema([
+                                RepeatableEntry::make('overlapDate')
+                                    ->hiddenLabel()
+                                    ->table([
+                                        TableColumn::make('Overlap date'),
+                                    ])
+                                    ->schema([
+                                        TextEntry::make('text'),
+                                    ])
+                                    ->columns(2)
+                                    ->placeholder('Project ini tidak memiliki tanggal event yang overlap'),
                             ]),
                     ])
                     ->activeTab(function () use ($tab) {
@@ -602,7 +637,9 @@ class ProgramKerjaInfolist
                                             ? $record
                                             : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
 
-                                        if (!$programKerja) return "Data tidak ditemukan.";
+                                        if (! $programKerja) {
+                                            return 'Data tidak ditemukan.';
+                                        }
 
                                         // Filter logs berdasarkan 'section' di activity log properties
                                         $activities = $programKerja->activities()

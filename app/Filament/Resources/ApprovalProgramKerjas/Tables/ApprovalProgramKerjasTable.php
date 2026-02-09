@@ -5,8 +5,10 @@ namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 use App\Enums\StatusApproval;
 use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
+use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Components\ValidasiJadwalText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
@@ -71,6 +73,8 @@ class ApprovalProgramKerjasTable
                 ValidasiJadwalText::textColumn($user),
 
                 TextColumn::make('nama_program_kerja')
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+
                     ->label('Nama project')
                     ->searchable(),
 
@@ -180,10 +184,10 @@ class ApprovalProgramKerjasTable
             ])
             ->recordUrl(null)
             ->recordActions([
-                ViewAction::make()
-                    ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.view', [
-                        'record' => ProgramKerja::where('id', $record->id)->value('id'),
-                    ])),
+                // ViewAction::make()
+                //     ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.view', [
+                //         'record' => ProgramKerja::where('id', $record->id)->value('id'),
+                //     ])),
 
                 Action::make('approveProgram')
                     ->label('Approve Project')
@@ -200,9 +204,9 @@ class ApprovalProgramKerjasTable
                             actor: auth()->user(),
                         );
 
-                        app(StatusRevisiDeactivation::class)->update(
-                            record: $record
-                        );
+                        // app(StatusRevisiDeactivation::class)->update(
+                        //     record: $record
+                        // );
 
                         Notification::make()->title('Project Approved')->success()->send();
                     })
@@ -226,6 +230,8 @@ class ApprovalProgramKerjasTable
                         Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
                     })
                     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+                RejectProgramKerjaByKepalaUnitAction::make($user),
+
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -21,6 +21,8 @@ class OrganizationForm
                         TextInput::make('nama_organization')
                             ->label('Nama singkatan')
                             ->required(),
+                        TextInput::make('kategori')
+                            ->default('Non Pendidikan'),
                         TextInput::make('anggaran_organization')
                             ->label('Budget')
                             ->numeric()

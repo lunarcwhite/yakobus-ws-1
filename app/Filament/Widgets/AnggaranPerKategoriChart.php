@@ -18,10 +18,10 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     public ?string $filter = '';
     protected string|int|array $columnSpan = 'full';
 
-    public static function canView(): bool
-    {
-        return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
-    }
+    // public static function canView(): bool
+    // {
+    //     return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
+    // }
 
     protected function getFilters(): ?array
     {
@@ -59,7 +59,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         $orgId = filled($this->filter) ? $this->filter : $user->id_organization;
 
         if (blank($orgId)) {
-            return "Distribusi budget seluruh unit/division";
+            return "Distribusi budget category seluruh unit/division";
         }
 
         $org = Organization::find($orgId);

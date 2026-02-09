@@ -4,6 +4,7 @@ namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Filament\Helpers\DisplayProjectHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use Filament\Actions\Action;
@@ -45,7 +46,7 @@ class AjukanProgramKerjaAction
                     Hidden::make('has_conflict')->default($hasConflict),
                     TextEntry::make('nama_program_kerja')
                         ->label('Nama project')
-                        ->formatStateUsing(fn() => $record->nama_program_kerja),
+                        ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id)),
                     TextEntry::make('anggaran_project')
                         ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                         ->label('Budget project')
@@ -57,8 +58,13 @@ class AjukanProgramKerjaAction
                     Textarea::make('catatan_bentrok')
                         ->label('Alasan/Catatan Pengajuan')
                         ->required($hasConflict)
-                        ->visible($hasConflict)
-                        ->placeholder('Project tetap diajukan karena....')
+                        ->visible($hasConflict || in_array(
+                            $record->status_approval,
+                            StatusApproval::showInRejectedNotification()
+                        ))
+                        ->placeholder(function () use ($hasConflict) {
+                            return $hasConflict ? 'Project ini tetap diajukan kareana...' : 'Catatan project';
+                        })
                         ->rows(3),
                 ];
             })

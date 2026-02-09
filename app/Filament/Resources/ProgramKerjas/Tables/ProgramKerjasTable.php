@@ -19,6 +19,7 @@ use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
 
@@ -64,24 +65,24 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->searchable()
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
                     ->wrap(), // Wrap long names
-                TextColumn::make('kriteria_sasaran_peserta')
-                    ->label('Sasaran Peserta')
-                    ->state(function ($record) {
-                        return $record->sasaranPeserta
-                            ->map(function ($sasaran) {
-                                return trim(
-                                    $sasaran->jumlah_peserta . ' ' .
-                                        ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
-                                        ($sasaran->jenjang->jenjang ?? '')
-                                );
-                            });
-                    })
-                    ->bulleted()
-                    ->limitList(2)
-                    ->expandableLimitedList(),
+                // TextColumn::make('kriteria_sasaran_peserta')
+                //     ->label('Sasaran Peserta')
+                //     ->state(function ($record) {
+                //         return $record->sasaranPeserta
+                //             ->map(function ($sasaran) {
+                //                 return trim(
+                //                     $sasaran->jumlah_peserta . ' ' .
+                //                         ($sasaran->satuanPeserta->satuan_peserta ?? '') . ' ' .
+                //                         ($sasaran->jenjang->jenjang ?? '')
+                //                 );
+                //             });
+                //     })
+                //     ->bulleted()
+                //     ->limitList(2)
+                //     ->expandableLimitedList(),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Ajaran')
                     ->searchable()
@@ -122,7 +123,7 @@ class ProgramKerjasTable
             ])
             ->recordUrl(null)
             ->recordActions([
-                ViewAction::make(),
+                // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
                     ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Utils\FormatRangeTanggal;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -89,6 +90,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected function namaEventDenganTanggal(): Attribute
     {
-        return Attribute::get(fn() => "{$this->nama_kegiatan} ({$this->tanggal_mulai_kegiatan} sampai {$this->tanggal_selesai_kegiatan})");
+        $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan);
+        return Attribute::get(fn() => "{$this->nama_kegiatan} dari {$formatedTanggal}");
     }
 }

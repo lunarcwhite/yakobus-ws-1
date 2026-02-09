@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PenjadwalanKategori extends Model
 {
@@ -19,5 +20,12 @@ class PenjadwalanKategori extends Model
         'name',
         'color',
         'priority',
+        'contoh_kegiatan',
+        'sifat_waktu'
     ];
+
+    public function penjadwalanKategori(): HasMany
+    {
+        return $this->hasMany(KategoriOutcome::class, 'id_pj_categories', 'id');
+    }
 }

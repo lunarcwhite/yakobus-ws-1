@@ -9,6 +9,7 @@ use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\BudgetItemCounter;
+use App\Utils\ProjectIssueListMapper;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
@@ -43,7 +44,7 @@ class ViewProgramKerja extends ViewRecord
                     );
                     Notification::make()->title('Project Approved')->success()->send();
                 })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
-            RejectProgramKerjaByKepalaUnitAction::make($user, $this->record->id),
+            RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
                 ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
                 ->hidden(
@@ -63,8 +64,14 @@ class ViewProgramKerja extends ViewRecord
         // dd($result);
 
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
-        $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
+        // $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
+
+
+        $data = $record->getScheduleConflictAlert(global: false, asHtml: false);
+        $issuesList = ProjectIssueListMapper::make($data);
+        // dd($record->budgetGroupedTanggalPelaksanaanKegiatan);
+        $record->overlapDate = $issuesList;
 
         $record->syncOriginal(); // Sync original agar atribut tambahan diatas tidak masuk ke database jika ada update data
 

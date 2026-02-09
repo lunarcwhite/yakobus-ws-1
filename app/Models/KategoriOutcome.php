@@ -3,13 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class KategoriOutcome extends Model
 {
     protected $fillable = [
         'kategori_outcome',
-        'id_statis'
+        'id_statis',
+        'id_pj_categories'
     ];
 
     /**
@@ -20,5 +22,10 @@ class KategoriOutcome extends Model
     public function programKerja(): HasMany
     {
         return $this->hasMany(ProgramKerja::class, 'id_kategori_outcome', 'id');
+    }
+
+    public function penjadwalanKategori(): BelongsTo
+    {
+        return $this->belongsTo(PenjadwalanKategori::class, 'id_pj_categories', 'id');
     }
 }
