@@ -27,7 +27,7 @@ class CatatanProgramKerjaByExecutiveDirector
                 return $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH;
             })
             ->schema(
-                fn (ProgramKerja $record) => ProjectRevisionSchema::make($record)
+                fn(ProgramKerja $record) => ProjectRevisionSchema::make($record, false)
             )
             ->action(function (ProgramKerja $record, array $data) {
                 app(BuatCatatanRevisi::class)

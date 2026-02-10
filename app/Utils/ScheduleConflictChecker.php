@@ -137,7 +137,6 @@ class ScheduleConflictChecker
                 $maxDate,
                 $kategoriBakuPriority,
             );
-
         }
 
         return $results;
@@ -171,20 +170,20 @@ class ScheduleConflictChecker
             ->select('program_kerja.*')
             ->when(
                 $this->excludeRecordId,
-                fn ($q) => $q->where('id', '!=', $this->excludeRecordId),
+                fn($q) => $q->where('id', '!=', $this->excludeRecordId),
             )
             ->when(
                 ! empty($statusValues),
-                fn ($q) => $q->whereIn('status_approval', $statusValues),
+                fn($q) => $q->whereIn('status_approval', $statusValues),
             )
             ->addSelect($this->programDateSelects())
             ->whereHas(
                 'tanggalPelaksanaanKegiatan',
-                fn ($q) => $this->applyActivitiesOverlapWhere($q),
+                fn($q) => $this->applyActivitiesOverlapWhere($q),
             )
             ->when(
                 ! $this->programsGlobal && $this->organizationId,
-                fn ($q) => $this->applyOrganizationScope($q),
+                fn($q) => $this->applyOrganizationScope($q),
             )
             ->with('organization:id,nama_organization')
             ->get();
@@ -214,7 +213,7 @@ class ScheduleConflictChecker
             ->whereIn('kategori', $kategoriIds)
             ->when(
                 $this->excludeRecordId,
-                fn ($q) => $q->where('id', '!=', $this->excludeRecordId),
+                fn($q) => $q->where('id', '!=', $this->excludeRecordId),
             )
             ->where(function ($query) use ($minDate, $maxDate) {
                 // Using raw timestamp comparison to match date + time overlap
@@ -225,7 +224,6 @@ class ScheduleConflictChecker
                     ->whereRaw('TIMESTAMP(tanggal_selesai, jam_selesai) >= ?', [
                         $minDate,
                     ]);
-
             })
             ->when(! $this->eventsGlobal, function ($query) {
                 $query->where(function ($query) {
@@ -259,7 +257,7 @@ class ScheduleConflictChecker
         if ($activities instanceof Collection) {
             return $activities
                 ->map(
-                    fn ($item) => [
+                    fn($item) => [
                         'start' => Carbon::parse($item->tanggal_mulai_kegiatan),
                         'end' => Carbon::parse($item->tanggal_selesai_kegiatan),
                     ],
@@ -268,7 +266,7 @@ class ScheduleConflictChecker
         }
 
         return array_map(
-            fn ($item) => [
+            fn($item) => [
                 'start' => Carbon::parse($item['tanggal_mulai_kegiatan']),
                 'end' => Carbon::parse($item['tanggal_selesai_kegiatan']),
             ],
@@ -317,7 +315,7 @@ class ScheduleConflictChecker
         $q->where(function ($sub) {
             foreach ($this->activities as $activity) {
                 $sub->orWhere(
-                    fn ($s) => $s
+                    fn($s) => $s
                         ->where(
                             'tanggal_mulai_kegiatan',
                             '<=',
@@ -336,11 +334,11 @@ class ScheduleConflictChecker
     protected function applyOrganizationScope($q)
     {
         return $q->where(
-            fn ($qq) => $qq
+            fn($qq) => $qq
                 ->where('id_organization', $this->organizationId)
                 ->orWhereHas(
                     'programOrganization',
-                    fn ($x) => $x->where(
+                    fn($x) => $x->where(
                         'id_organization',
                         $this->organizationId,
                     ),
@@ -358,9 +356,9 @@ class ScheduleConflictChecker
                 $otherOrgId == $currentOrg ? 'internal' : 'external';
             $p->origin_label =
                 $otherOrgId == $currentOrg
-                    ? 'Internal'
-                    : 'Unit/division: '.
-                        ($p->organization->nama_organization ?? '-');
+                ? 'Internal'
+                : 'Unit/division: ' .
+                ($p->organization->nama_organization ?? '-');
 
             return $p;
         });
@@ -394,16 +392,14 @@ class ScheduleConflictChecker
 
         $html = "<p style='margin-bottom: 10px;'>Pada rentang tanggal <strong>{$data['range_string']}</strong> terdapat bentrok jadwal:</p>";
 
-        $fmt = fn ($s, $e) => FormatRangeTanggal::format($s, $e);
+        $fmt = fn($s, $e) => FormatRangeTanggal::format($s, $e);
 
         if ($data['foundations']->isNotEmpty()) {
             $items = $data['foundations']
                 ->map(
-                    fn (
+                    fn(
                         $i,
-                    ) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt(
-                        $i->start_date,
-                        $i->end_date,
+                    ) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date,
                     )}</span></li>",
                 )
                 ->implode('');
@@ -412,11 +408,9 @@ class ScheduleConflictChecker
         if ($data['programs']->isNotEmpty()) {
             $items = $data['programs']
                 ->map(
-                    fn (
+                    fn(
                         $i,
-                    ) => "<li style='white-space: nowrap;'><span>{$i->nama_program_kerja}</span><span style='{$dateStyle}'>{$fmt(
-                        $i->real_start_date,
-                        $i->real_end_date,
+                    ) => "<li style='white-space: nowrap;'><span>{$i->nama_program_kerja}</span><span style='{$dateStyle}'>{$fmt($i->real_start_date,$i->real_end_date,
                     )}</span></li>",
                 )
                 ->implode('');
@@ -427,14 +421,12 @@ class ScheduleConflictChecker
             $items = $data['other_activities']
                 ->map(function ($i) use ($fmt, $dateStyle) {
                     // Convert separate date/time columns to Carbon for formatting
-                    $s = Carbon::parse($i->tanggal_mulai.' '.$i->jam_mulai);
+                    $s = Carbon::parse($i->tanggal_mulai . ' ' . $i->jam_mulai);
                     $e = Carbon::parse(
-                        $i->tanggal_selesai.' '.$i->jam_selesai,
+                        $i->tanggal_selesai . ' ' . $i->jam_selesai,
                     );
 
-                    return "<li style='white-space: nowrap;'><span>{$i->nama}</span><span style='{$dateStyle}'>{$fmt(
-                        $s,
-                        $e,
+                    return "<li style='white-space: nowrap;'><span>{$i->nama}</span><span style='{$dateStyle}'>{$fmt($s,$e,
                     )}</span></li>";
                 })
                 ->implode('');
@@ -444,11 +436,9 @@ class ScheduleConflictChecker
         if ($data['holidays']->isNotEmpty()) {
             $items = $data['holidays']
                 ->map(
-                    fn (
+                    fn(
                         $i,
-                    ) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt(
-                        $i->start_date,
-                        $i->end_date,
+                    ) => "<li style='white-space: nowrap;'><span>{$i->name}</span><span style='{$dateStyle}'>{$fmt($i->start_date,$i->end_date,
                     )}</span></li>",
                 )
                 ->implode('');

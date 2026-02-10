@@ -18,11 +18,39 @@ class LayoutWithRevisionSection
         return Group::make()->schema([
             // 1. REVISION ALERT
             Section::make()
+                ->collapsible()
+                ->collapsed(true)
+                ->heading('Catatan revisi')
                 ->visible(fn($record) => self::hasRevision($record, $revisionKey))
                 ->extraAttributes([
                     'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
                 ->schema([
+                    Action::make('viewHistory_' . str($revisionKey)->slug()) // wajib unik per tab
+                        ->label('Lihat riwayat perubahan ' . $title)
+                        ->icon('heroicon-m-clock')
+                        ->color('danger')
+                        ->size('sm')
+                        ->modalSubmitAction(false)
+                        ->modalContent(function ($record) use ($revisionKey) {
+                            $programKerja = $record instanceof ProgramKerja
+                                ? $record
+                                : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
+
+                            if (! $programKerja) {
+                                return 'Data tidak ditemukan.';
+                            }
+
+                            $activities = $programKerja->activities()
+                                ->whereIn('event', ['updated', 'deleted', 'created'])
+                                ->latest()
+                                ->get()
+                                ->filter(fn($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
+
+                            return view('filament.components.history-table', [
+                                'activities' => $activities,
+                            ]);
+                        }),
                     RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
                         ->state(
                             fn($record) => $record->revisiProgramKerja
@@ -41,31 +69,7 @@ class LayoutWithRevisionSection
                                     ->weight('bold')
                                     ->columnSpan(1),
 
-                                Action::make('viewHistory_' . str($revisionKey)->slug()) // wajib unik per tab
-                                    ->label('Lihat riwayat perubahan ' . $title)
-                                    ->icon('heroicon-m-clock')
-                                    ->color('danger')
-                                    ->size('sm')
-                                    ->modalSubmitAction(false)
-                                    ->modalContent(function ($record) use ($revisionKey) {
-                                        $programKerja = $record instanceof ProgramKerja
-                                            ? $record
-                                            : ($record->programKerja ?? ProgramKerja::find($record->id_program_kerja));
 
-                                        if (! $programKerja) {
-                                            return 'Data tidak ditemukan.';
-                                        }
-
-                                        $activities = $programKerja->activities()
-                                            ->whereIn('event', ['updated', 'deleted', 'created'])
-                                            ->latest()
-                                            ->get()
-                                            ->filter(fn($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
-
-                                        return view('filament.components.history-table', [
-                                            'activities' => $activities,
-                                        ]);
-                                    }),
                             ]),
                         ]),
                 ]),
