@@ -3,11 +3,10 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Enums\StatusRevisi;
 use App\Filament\Components\ProjectRevisionSchema;
 use App\Models\ProgramKerja;
+use App\Services\BuatCatatanRevisi;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 
 class CatatanProgramKerjaByExecutiveDirector
 {
@@ -32,28 +31,11 @@ class CatatanProgramKerjaByExecutiveDirector
                 ProjectRevisionSchema::make($record)
             )
             ->action(function (ProgramKerja $record, array $data) {
-                foreach (($data['revisi'] ?? []) as $revisi) {
-                    $record->revisiProgramKerja()->create([
-                        'id_user' => auth()->id(),
-                        'bagian_yang_perlu_direvisi' => $revisi['bagian_yang_perlu_direvisi'] ?? null,
-                        'keterangan_revisi' => $revisi['keterangan_revisi'] ?? null,
-                        'status_revisi' => StatusRevisi::CatatanExecutiveDirector,
-                    ]);
-                }
-
-                foreach (($data['revisi_issue_picker'] ?? []) as $revisiAuto) {
-                    $record->revisiProgramKerja()->create([
-                        'id_user' => auth()->id(),
-                        'bagian_yang_perlu_direvisi' => 'Tanggal pelaksanaan event',
-                        'keterangan_revisi' => $revisiAuto['keterangan_revisi'] ?? null,
-                        'status_revisi' => StatusRevisi::CatatanExecutiveDirector,
-                    ]);
-                }
-
-                Notification::make()
-                    ->title('Berhasil memberi catatan ke project')
-                    ->success()
-                    ->send();
+                app(BuatCatatanRevisi::class)
+                    ->execute(
+                        record: $record,
+                        data: $data,
+                    );
             });
     }
 }

@@ -38,12 +38,15 @@ class ProgramKerjaTabs
     ->columnSpanFull();
 
      */
-    public static function make($user = null, $tab = null): Tabs
+    public static function make($user = null, $tab = null, $vertical = false): Tabs
     {
         return Tabs::make('Tabs')
             ->tabs(self::tabs($user))
             ->activeTab(fn() => filled($tab) ? 7 : 1)
-            ->columnSpanFull();
+            ->columnSpanFull()
+            ->vertical(function () use ($vertical) {
+                return $vertical;
+            });
     }
 
     public static function tabs($user = null): array

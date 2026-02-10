@@ -11,6 +11,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -27,7 +28,7 @@ class IssuePickerFormHelper
         string $repeaterName = 'revisi',
         string $repeaterLabel = 'Keterangan revisi',
         int $maxHeight = 300,
-        bool $canAdd = true
+        bool $canAddManually = true
     ): array {
         $components = [];
 
@@ -102,12 +103,13 @@ class IssuePickerFormHelper
         $components[] = Group::make($rows)->extraAttributes([
             'style' => "max-height: {$maxHeight}px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px; margin-bottom: 12px;",
         ]);
-
-        $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
+        if (Auth::user()->hasRole('PLH')) {
+            $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
+        }
 
         $components[] = Repeater::make($repeaterName)
             ->hiddenLabel()
-            // ->label($repeaterLabel)
+            ->label($repeaterLabel)
             ->compact(true)
             ->defaultItems(0)
             ->addActionLabel('Tambah catatan manual')
@@ -117,8 +119,8 @@ class IssuePickerFormHelper
                     ->rows(2)
                     ->placeholder('Detail masalah...'),
             ])
-            ->addable(function () use ($canAdd) {
-                return $canAdd;
+            ->addable(function () use ($canAddManually) {
+                return $canAddManually;
             })
             ->itemNumbers();
 
