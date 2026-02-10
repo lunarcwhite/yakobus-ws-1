@@ -9,7 +9,7 @@ class PenjadwalanEfektif extends Model
     protected $table = 'penjadwalan_efektif';
 
     protected $fillable = [
-        'id_kelas',
+        'id_unit',
         'nama',
         'kategori',
         'tanggal_mulai',
@@ -17,8 +17,8 @@ class PenjadwalanEfektif extends Model
         'created_by',
     ];
 
-    public function kelas()
+    public function organization()
     {
-        return $this->belongsTo(Kelas::class, 'id_kelas', 'id');
+        return $this->belongsTo(Organization::class, 'id_unit', 'id');
     }
 }

@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::table('penjadwalan_efektif', function (Blueprint $table) {
             $table
-                ->foreign('id_kelas', 'penjadwalan_efektif_kelas_foreign')
-                ->references(['id'])->on('kelas')->cascadeOnDelete()->cascadeOnUpdate();
+                ->foreign('id_unit', 'penjadwalan_efektif_organization_foreign')
+                ->references(['id'])->on('organization')->cascadeOnDelete()->cascadeOnUpdate();
         });
     }
 
@@ -24,7 +24,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('penjadwalan_efektif', function (Blueprint $table) {
-            $table->dropForeign('penjadwalan_efektif_kelas_foreign');
+            $table->dropForeign('penjadwalan_efektif_organization_foreign');
         });
     }
 };

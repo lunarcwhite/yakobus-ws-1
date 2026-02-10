@@ -2,10 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\AktivitasOrganisasi;
-use App\Models\Kelas;
-use App\Models\PenjadwalanAktivitasApproval;
-use App\Models\PenjadwalanAktivitasUnit;
 use App\Models\PenjadwalanEfektif;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -13,11 +9,9 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -29,10 +23,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -61,19 +52,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         return $table
             ->query(
                 PenjadwalanEfektif::query()
-                    ->with('kelas')
-                    ->whereHas('kelas', function (Builder $query) {
-                        $user = Auth::user();
-                        $query->where('id_organization', $user->id_organization ?? $user->id_organization);
-                    })
-
+                    ->where('nama', 'Pembelajaran Efektif')
+                    ->latest('tanggal_mulai')
             )
-            ->groups([
-                Group::make('kelas.nama_kelas')
-                    ->label('Kelas')
-                    ->collapsible(),
-            ])
-            ->defaultGroup('kelas.nama_kelas')
             ->columns([
                 TextColumn::make('tanggal_mulai')
                     ->label('Tanggal')
@@ -82,12 +63,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 TextColumn::make('nama')
                     ->label('Nama Aktivitas')
                     ->searchable(),
-                // Since we are grouping by class, this column is technically redundant,
-                // but you can keep it if you want.
-                TextColumn::make('kelas.nama_kelas')
-                    ->label('Kelas')
-                    ->badge()
-                    ->toggleable(),
+                TextColumn::make('kategori')
+                    ->label('Kategori')
+                    ->badge(),
                 TextColumn::make('created_at')
                     ->label('Dibuat Pada')
                     ->dateTime('d M Y H:i')
@@ -95,15 +73,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_kelas')
-                    ->label('Filter Kelas')
-                    ->relationship('kelas', 'nama_kelas', function ($query) {
-
-                        $user = Auth::user();
-                        $orgId = $user->id_organization ?? $user->id_organization;
-
-                        return $query->where('id_organization', $orgId);
-                    }),
+                // Add filters here if needed (e.g. by Year)
             ])
             ->headerActions([
                 Action::make('manage_weeks')
@@ -126,25 +96,6 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         // 1. Year Selector with Arrows
                         Section::make()
                             ->schema([
-                                Select::make('id_kelas')
-                                    ->label('Pilih Kelas')
-                                    ->options(function () {
-                                        $user = Auth::user();
-                                        $orgId = $user->id_organization ?? $user->id_organization;
-
-                                        return Kelas::where('id_organization', $orgId)
-                                            ->pluck('nama_kelas', 'id');
-                                    })
-                                    ->searchable()
-                                    ->multiple()
-                                    ->preload()
-                                    ->required()
-                                    ->live()
-                                    ->afterStateUpdated(function ($state, Set $set, Get $get) {
-
-                                        $this->refreshCheckboxes($set, (int) $get('year'), $state);
-                                    }),
-
                                 TextInput::make('year')
                                     ->label('Tahun Pelajaran')
                                     ->default(now()->year)
@@ -159,7 +110,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                                 $newYear = intval($get('year')) - 1;
                                                 $set('year', $newYear);
                                                 // Clear all week checkboxes when year changes
-                                                $this->refreshCheckboxes($set, $newYear, $get('id_kelas'));
+                                                $this->clearWeekCheckboxes($set, $newYear);
                                             })
                                     )
                                     // Arrow Forward (Next Year)
@@ -170,7 +121,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                                 $newYear = intval($get('year')) + 1;
                                                 $set('year', $newYear);
                                                 // Clear all week checkboxes when year changes
-                                                $this->refreshCheckboxes($set, $newYear, $get('id_kelas'));
+                                                $this->clearWeekCheckboxes($set, $newYear);
                                             })
 
                                     )
@@ -183,9 +134,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
                         // 2. Dynamic Grid of Months/Weeks
                         Grid::make(2)
-                            ->schema(fn (Get $get) => $this->generateMonthSchemas((int) $get('year'), $get('id_kelas')))
-                            // Key helps re-render if year changes. We don't key by class ID anymore to avoid heavy dom thrashing on multiselect
-                            ->key(fn (Get $get) => 'weeks_grid_'.((int) $get('year') ?: now()->year)),
+                            ->schema(fn (Get $get) => $this->generateMonthSchemas((int) $get('year')))
+                            ->key(fn (Get $get) => 'weeks_grid_'.((int) $get('year') ?: now()->year)), // Unique key to help Livewire diffing
                     ])
                     ->action(function (array $data) {
                         $this->saveWeeks($data);
@@ -196,7 +146,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
     /**
      * Dynamically generate Sections for each Month containing CheckboxLists for Weeks.
      */
-    protected function generateMonthSchemas(int $year, $classIds): array
+    protected function generateMonthSchemas(int $year): array
     {
         $schemas = [];
 
@@ -204,20 +154,18 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $year = now()->year;
         }
 
-        $singleClassId = (is_array($classIds) && count($classIds) === 1) ? $classIds[0] : null;
-
-        $existingDates = [];
-        if ($singleClassId) {
-            $existingDates = PenjadwalanEfektif::query()
-                ->where('nama', 'Pembelajaran Efektif')
-                ->where('id_kelas', $singleClassId)
-                ->whereYear('tanggal_mulai', $year)
-                ->pluck('tanggal_mulai')
-                ->map(fn ($date) => substr((string) $date, 0, 10))
-                ->toArray();
-        }
-
         Carbon::setLocale('id');
+
+        $user = Auth::user();
+        $unitId = $user->id_organization ?? $user->id_organization;
+
+        $existingDates = PenjadwalanEfektif::query()
+            ->where('nama', 'Pembelajaran Efektif')
+            ->where('id_unit', $unitId)
+            ->whereYear('tanggal_mulai', $year)
+            ->pluck('tanggal_mulai')
+            ->map(fn ($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
+            ->toArray();
 
         $startDate = Carbon::createFromDate($year, 1, 1);
         if (! $startDate->isMonday()) {
@@ -252,18 +200,17 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
             $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
-            if ($singleClassId) {
-                $isWeekActive = false;
-                $period = CarbonPeriod::create($weekStart, $weekEnd);
-                foreach ($period as $date) {
-                    if (in_array($date->format('Y-m-d'), $existingDates)) {
-                        $isWeekActive = true;
-                        break;
-                    }
+            $isWeekActive = false;
+            $period = CarbonPeriod::create($weekStart, $weekEnd);
+            foreach ($period as $date) {
+                if (in_array($date->format('Y-m-d'), $existingDates)) {
+                    $isWeekActive = true;
+                    break;
                 }
-                if ($isWeekActive) {
-                    $defaultChecked[$monthLabel][] = $value;
-                }
+            }
+
+            if ($isWeekActive) {
+                $defaultChecked[$monthLabel][] = $value;
             }
 
             $startLabel = $weekStart->translatedFormat('d F');
@@ -282,69 +229,49 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
         foreach ($weeks as $monthName => $weekOptions) {
             $options = collect($weekOptions)->pluck('label', 'value')->toArray();
-            $defaults = $defaultChecked[$monthName] ?? [];
+            $defaultsForThisMonth = $defaultChecked[$monthName] ?? [];
             $slug = Str::slug($monthName);
 
             $schemas[] = Section::make($monthName)
                 ->compact()
-                ->key("section-{$slug}-{$year}")
+                ->key("section-{$slug}-{$year}") // Include year in key
                 ->schema([
                     CheckboxList::make('weeks_'.$slug)
                         ->label('')
                         ->hiddenLabel()
                         ->options($options)
-                        ->default($defaults)
+                        ->default($defaultsForThisMonth)
                         ->columns(1)
                         ->bulkToggleable()
-                        ->key("chk-{$slug}-{$year}"),
+                        ->key("chk-{$slug}-{$year}"), // Include year in key
                 ]);
         }
 
         if (empty($schemas)) {
             $schemas[] = Section::make('Info')
                 ->schema([
-                    TextEntry::make('empty')
-                        ->state('Tidak ada minggu efektif yang ditemukan untuk tahun ini (cek tanggal Senin pertama).'),
+                    \Filament\Forms\Components\Placeholder::make('empty')
+                        ->content('Tidak ada minggu efektif yang ditemukan untuk tahun ini (cek tanggal Senin pertama).'),
                 ]);
         }
 
         return $schemas;
     }
 
-    protected function refreshCheckboxes(Set $set, int $year, $classIds): void
+    protected function clearWeekCheckboxes(Set $set, int $year): void
     {
-        // 1. If 0 classes selected: Clear everything.
-        // 2. If 1 class selected: Load its schedule from DB.
-        // 3. If >1 classes selected: DO NOTHING.
-        //    (This allows user to select Class A [loads schedule], then select Class B [keeps A's schedule visible], then Save [applies to both])
-
-        if (empty($classIds)) {
-            // Clear all
-            $indoMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-            foreach ($indoMonths as $month) {
-                $slug = Str::slug($month.' '.$year);
-                $set('weeks_'.$slug, []);
-            }
-
-            return;
-        }
-
-        // If multiple, preserve current state (don't overwrite from DB)
-        if (count($classIds) > 1) {
-            return;
-        }
-
-        // Exact 1 class selected: Load from DB
-        $classId = $classIds[0];
-
         Carbon::setLocale('id');
 
+        $user = Auth::user();
+        $unitId = $user->id_organization ?? $user->id_organization;
+
+        // Get existing dates for this year
         $existingDates = PenjadwalanEfektif::query()
             ->where('nama', 'Pembelajaran Efektif')
-            ->where('id_kelas', $classId)
+            ->where('id_unit', $unitId)
             ->whereYear('tanggal_mulai', $year)
             ->pluck('tanggal_mulai')
-            ->map(fn ($date) => substr((string) $date, 0, 10))
+            ->map(fn ($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
             ->toArray();
 
         $startDate = Carbon::createFromDate($year, 1, 1);
@@ -353,10 +280,18 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         }
 
         $indoMonths = [
-            'January' => 'Januari',   'February' => 'Februari', 'March' => 'Maret',
-            'April' => 'April',       'May' => 'Mei',           'June' => 'Juni',
-            'July' => 'Juli',         'August' => 'Agustus',    'September' => 'September',
-            'October' => 'Oktober',   'November' => 'November', 'December' => 'Desember',
+            'January' => 'Januari',
+            'February' => 'Februari',
+            'March' => 'Maret',
+            'April' => 'April',
+            'May' => 'Mei',
+            'June' => 'Juni',
+            'July' => 'Juli',
+            'August' => 'Agustus',
+            'September' => 'September',
+            'October' => 'Oktober',
+            'November' => 'November',
+            'December' => 'Desember',
         ];
 
         $currentDate = $startDate->copy();
@@ -369,7 +304,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
             $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
-            // Check if active
+            // Check if this week is active in DB
             $isWeekActive = false;
             $period = CarbonPeriod::create($weekStart, $weekEnd);
             foreach ($period as $date) {
@@ -386,14 +321,27 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $currentDate->addWeek();
         }
 
-        // Apply state
+        // Set the state for each month's checkbox list
         foreach ($monthWeeks as $monthName => $weeks) {
             $slug = Str::slug($monthName);
             $set('weeks_'.$slug, $weeks);
         }
 
-        // Clear empty months
-        $allMonths = array_values($indoMonths);
+        // For months with no active weeks, explicitly set empty array
+        $allMonths = [
+            'Januari',
+            'Februari',
+            'Maret',
+            'April',
+            'Mei',
+            'Juni',
+            'Juli',
+            'Agustus',
+            'September',
+            'Oktober',
+            'November',
+            'Desember',
+        ];
         foreach ($allMonths as $month) {
             $monthLabel = $month.' '.$year;
             $slug = Str::slug($monthLabel);
@@ -406,16 +354,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
     public function saveWeeks(array $data): void
     {
         $user = Auth::user();
+        $unitId = $user->id_organization ?? null;
         $year = intval($data['year']);
-        $classIds = $data['id_kelas'] ?? [];
 
-        if (empty($classIds)) {
-            Notification::make()->title('Error')->body('Pilih minimal satu kelas.')->danger()->send();
-
-            return;
-        }
-
-        // 1. Identify SELECTED ranges
         $selectedRanges = [];
         foreach ($data as $key => $values) {
             if (Str::startsWith($key, 'weeks_') && is_array($values)) {
@@ -423,105 +364,68 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             }
         }
 
-        // 2. Identify ALL POSSIBLE ranges for this year (Universe of weeks)
-        $allYearWeeks = [];
-        $startDate = Carbon::createFromDate($year, 1, 1);
-        if (! $startDate->isMonday()) {
-            $startDate->next(Carbon::MONDAY);
-        }
-        $currentDate = $startDate->copy();
-        while ($currentDate->year == $year) {
-            $weekStart = $currentDate->copy();
-            $weekEnd = $currentDate->copy()->addDays(4);
-            $val = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
-            $allYearWeeks[] = $val;
-            $currentDate->addWeek();
-        }
-
         DB::beginTransaction();
-
         try {
             $createdCount = 0;
             $deletedCount = 0;
 
-            // Iterate over the weeks of class
-            foreach ($classIds as $classId) {
-                foreach ($allYearWeeks as $weekRange) {
-                    [$startStr, $endStr] = explode('|', $weekRange);
-                    $period = CarbonPeriod::create($startStr, $endStr);
+            $startDate = Carbon::createFromDate($year, 1, 1);
+            if (! $startDate->isMonday()) {
+                $startDate->next(Carbon::MONDAY);
+            }
+            $currentDate = $startDate->copy();
 
-                    // Is this week in the selected list?
-                    if (in_array($weekRange, $selectedRanges)) {
-                        // --- CASE: CHECKED (Create/Ensure Exists) ---
-                        foreach ($period as $date) {
-                            $dateStr = $date->format('Y-m-d');
+            while ($currentDate->year == $year) {
+                $weekStart = $currentDate->copy();
+                $weekEnd = $currentDate->copy()->addDays(4);
+                $weekRange = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
+                $period = CarbonPeriod::create($weekStart, $weekEnd);
 
-                            $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_kelas', $classId)
-                                ->where('tanggal_mulai', $dateStr)
-                                ->exists();
+                if (in_array($weekRange, $selectedRanges)) {
+                    // Create if not exists
+                    foreach ($period as $date) {
+                        $formattedDate = $date->format('Y-m-d');
+                        $exists = PenjadwalanEfektif::where('id_unit', $unitId)
+                            ->where('tanggal_mulai', $formattedDate)
+                            ->exists();
 
-                            if ($exists) {
-                                continue;
-                            }
-
-                            $aktivitas = PenjadwalanEfektif::create([
-                                'id_kelas' => $classId,
+                        if (! $exists) {
+                            PenjadwalanEfektif::create([
+                                'id_unit' => $unitId,
                                 'nama' => 'Pembelajaran Efektif',
                                 'kategori' => 'cat-1',
-                                'tanggal_mulai' => $dateStr,
-                                'tanggal_selesai' => $dateStr,
-                                'created_by' => $user->id_organization ?? $user->id_organization ?? null,
+                                'tanggal_mulai' => $formattedDate,
+                                'tanggal_selesai' => $formattedDate,
+                                'created_by' => $user->id,
                             ]);
-
-                            // PenjadwalanAktivitasApproval::create([
-                            //     'activity_id' => $aktivitas->id,
-                            //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                            //     'status' => 'approved',
-                            // ]);
-
-                            // PenjadwalanAktivitasUnit::create([
-                            //     'activity_id' => $aktivitas->id,
-                            //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                            // ]);
-
-                            // AktivitasOrganisasi::create([
-                            //     'id_aktivitas' => $aktivitas->id,
-                            //     'id_organization' => $user->id_organization ?? $user->id_organization ?? null,
-                            // ]);
-
                             $createdCount++;
                         }
-                    } else {
-                        // --- CASE: UNCHECKED (Delete if Exists) ---
-                        foreach ($period as $date) {
-                            $deleted = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_kelas', $classId)
-                                ->where('tanggal_mulai', $date->format('Y-m-d'))
-                                ->delete();
+                    }
+                } else {
+                    // Delete if exists (Unchecked)
+                    $deleted = PenjadwalanEfektif::where('id_unit', $unitId)
+                        ->whereBetween('tanggal_mulai', [$weekStart->format('Y-m-d'), $weekEnd->format('Y-m-d')])
+                        ->where('nama', 'Pembelajaran Efektif')
+                        ->delete();
 
-                            if ($deleted) {
-                                $deletedCount++;
-                            }
-                        }
+                    if ($deleted) {
+                        $deletedCount += $deleted;
                     }
                 }
+                $currentDate->addWeek();
             }
+
             DB::commit();
 
             Notification::make()
-                ->title('Berhasil')
-                ->body($createdCount.'Jadwal disimpan untuk '.count($classIds).' kelas.')
+                ->title('Berhasil!')
+                ->body("Dibuat: {$createdCount} hari. Dihapus: {$deletedCount} hari.")
                 ->success()
                 ->send();
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Notification::make()
-                ->title('Terjadi Kesalahan')
-                ->body($e->getMessage())
-                ->danger()
-                ->send();
+            Notification::make()->title('Kesalahan')->body($e->getMessage())->danger()->send();
         }
     }
 }

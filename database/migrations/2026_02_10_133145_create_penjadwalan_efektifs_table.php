@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('penjadwalan_efektif', function (Blueprint $table) {
             $table->id();
 
-            $table->unsignedBigInteger('id_kelas')->nullable();
+            $table->unsignedBigInteger('id_unit')->nullable();
             $table->unsignedBigInteger('created_by')->nullable()->index();
 
             $table->string('nama')->nullable();
