@@ -1,29 +1,42 @@
 @php
-    $draftConfig = $this->getDraftConfig();
+$draftConfig = $this->getDraftConfig();
 @endphp
 
 <div x-data="{
     // --- Data Logic (Auto-Save) ---
-    storageKey: '{{ $draftConfig['storageKey'] }}',
-    expiryKey: '{{ $draftConfig['expiryKey'] }}',
+   prefix: '{{ $draftConfig['prefix'] }}',
+    expirySuffix: '{{ $draftConfig['expirySuffix'] }}',
+
+    storageKey: null,
+    expiryKey: null,
+
     expiryDays: 7,
     saveInterval: null,
     isSubmitting: false,
 
-    // --- UI Logic (Notification) ---
     showNotif: false,
     lastSaved: null,
 
     init() {
+        // FULL URL termasuk query string
+        var fullUrl = window.location.href || '';
+
+        var urlKey = fullUrl
+            .toLowerCase()
+            .replace(/^https?:\/\//, '')
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+
+        this.storageKey = this.prefix + '_' + urlKey;
+        this.expiryKey  = this.storageKey + this.expirySuffix;
+
         this.checkExpiry();
         this.loadDraft();
 
-        // Interval Auto-Save 5 detik
         this.saveInterval = setInterval(() => {
             if (!this.isSubmitting) this.saveDraft();
         }, 7000);
 
-        // Save saat user pergi
         window.addEventListener('beforeunload', () => {
             if (!this.isSubmitting) this.saveDraft();
         });

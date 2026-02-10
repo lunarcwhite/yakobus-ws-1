@@ -47,7 +47,8 @@ class CreateProgramKerja extends CreateRecord
         foreach ($activities as $item) {
             if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
                 Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                $this->halt();
+                // $this->halt();
+                return;
             }
         }
 
@@ -69,7 +70,7 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -119,7 +120,7 @@ class CreateProgramKerja extends CreateRecord
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         }
 
-        Notification::make()->success()->title('Program Kerja & Jadwal Berhasil Dibuat')->send();
+        Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();
     }
 
     protected function getRedirectUrl(): string

@@ -77,7 +77,8 @@ class EditProgramKerja extends EditRecord
         foreach ($activities as $item) {
             if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
                 Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                $this->halt();
+                // $this->halt();
+                return;
             }
         }
 

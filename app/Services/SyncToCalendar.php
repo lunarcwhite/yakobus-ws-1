@@ -16,13 +16,16 @@ class SyncToCalendar
     public function execute(ProgramKerja $record): void
     {
         $dates = $record->tanggalPelaksanaanKegiatan;
-        if ($dates->isEmpty()) {
+        if ($dates->isEmpty() || $dates->where('tanggal_mulai_kegiatan', null)->count() > 0) {
             return;
         }
 
-        $getPjKategoriId = $record->kategoriOutcome->id_pj_categories;
+        $getPjKategoriId = $record->id_kategori_outcome;
         if ($getPjKategoriId == null) {
+            Notification::make()->warning()->title('Kategori outcome project belum diisi')->send();
             return;
+        } else {
+            $getPjKategoriId = $record->kategoriOutcome->id_pj_categories;
         }
 
         DB::transaction(function () use ($getPjKategoriId, $record, $dates) {
@@ -47,7 +50,7 @@ class SyncToCalendar
             $targetUnitIds = array_values(array_unique(array_filter(array_merge(
                 $record->programOrganization()->pluck('id_organization')->toArray(),
                 [$record->id_organization]
-            )))); 
+            ))));
 
             AktivitasOrganisasi::where('id_aktivitas', $pj_activity->id)
                 ->whereNotIn('id_organization', $targetUnitIds)

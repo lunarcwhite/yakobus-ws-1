@@ -184,9 +184,11 @@ class ApprovalProgramKerjasTable
             ->recordActions([
                 Action::make('Reject project')
                     ->color('danger')
-                    ->visible(function () {
-                        return auth()->user()->hasRole('KEPALA_UNIT');
-                    })
+                    ->visible(
+                        fn(ProgramKerja $record) =>
+                        $user->hasRole('KEPALA_UNIT')
+                            && $record->status_approval == StatusApproval::DIAJUKAN
+                    )
                     ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
                         'record' => $record->id,
                     ])),

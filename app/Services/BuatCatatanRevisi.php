@@ -33,12 +33,14 @@ class BuatCatatanRevisi
     protected function storeManualRevisi(ProgramKerja $record, array $data, Authenticatable $actor, int $statusRevisi): void
     {
         foreach (($data['revisi'] ?? []) as $revisi) {
-            $record->revisiProgramKerja()->create([
-                'id_user' => $actor->getAuthIdentifier(),
-                'bagian_yang_perlu_direvisi' => $revisi['bagian_yang_perlu_direvisi'] ?? null,
-                'keterangan_revisi' => $revisi['keterangan_revisi'] ?? null,
-                'status_revisi' => $statusRevisi,
-            ]);
+            if ($revisi['bagian_yang_perlu_direvisi']) {
+                $record->revisiProgramKerja()->create([
+                    'id_user' => $actor->getAuthIdentifier(),
+                    'bagian_yang_perlu_direvisi' => $revisi['bagian_yang_perlu_direvisi'] ?? null,
+                    'keterangan_revisi' => $revisi['keterangan_revisi'] ?? null,
+                    'status_revisi' => $statusRevisi,
+                ]);
+            }
         }
     }
 

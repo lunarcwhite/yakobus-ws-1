@@ -50,8 +50,9 @@ class IssuePickerFormHelper
             ->state(new HtmlString(
                 "<div style='font-weight:700;color:#374151;font-size:13px;margin-bottom:6px;'>
                         Terdeteksi masalah:
-                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'>(Scroll untuk melihat selengkapnya)</span>
+                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'></span>
                     </div>"
+                // (Scroll untuk melihat selengkapnya)
             ));
 
         // Rows isu

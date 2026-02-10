@@ -5,6 +5,7 @@ namespace App\Filament\Components;
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -443,6 +444,7 @@ class ProgramKerjaTabs
                         TextEntry::make('total_budget')
                             ->label('Total budget')
                             ->weight('bold')
+                            ->default('Rp 0')
                             ->belowContent(function ($state, $record) {
                                 if ($state == 'Rp 0') {
                                     return AnggaranLinkHelper::make($record);
@@ -518,7 +520,18 @@ class ProgramKerjaTabs
                                                         TextEntry::make('total_budget_line')
                                                             ->label('Total')
                                                             ->money('IDR', locale: 'id')
-                                                            ->placeholder('-'),
+                                                            ->placeholder('-')
+                                                        // ->suffixAction(
+                                                        //     Action::make('delete_note_')
+                                                        //         ->icon('heroicon-m-trash')
+                                                        //         ->color('danger')
+                                                        //         ->tooltip('Hapus catatan ini')
+                                                        //         ->requiresConfirmation()
+                                                        //         ->modalHeading('Hapus Catatan?')
+                                                        //         ->action(function ($state) {
+                                                        //             dd($state);
+                                                        //         })
+                                                        // )
                                                     ]),
                                             ]),
                                     ])

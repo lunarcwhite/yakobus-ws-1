@@ -12,6 +12,7 @@ use App\Services\ProgramKerjaStatusUpdater;
 use App\Traits\HandlesDraftAction;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -102,5 +103,10 @@ class RejectProgramKerja extends EditRecord
     protected function getRedirectUrl(): string
     {
         return ApprovalProgramKerjaResource::getUrl('index');
+    }
+
+    protected function getSavedNotificationTitle(): ?string
+    {
+        return 'Project rejected';
     }
 }
