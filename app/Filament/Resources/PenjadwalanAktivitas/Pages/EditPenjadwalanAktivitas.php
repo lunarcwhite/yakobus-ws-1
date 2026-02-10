@@ -28,7 +28,11 @@ class EditPenjadwalanAktivitas extends EditRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(
+                fn (array $arguments) => new HtmlString(
+                    $arguments['message'] ?? '',
+                ),
+            )
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->color('warning')
             ->action(function () {
@@ -80,11 +84,9 @@ class EditPenjadwalanAktivitas extends EditRecord
 
     protected function afterSave(): void
     {
-
         $attachedUnits = $this->record->organisasi;
 
         foreach ($attachedUnits as $unit) {
-
             PenjadwalanAktivitasApproval::firstOrCreate(
                 [
                     'activity_id' => $this->record->id,
@@ -92,7 +94,7 @@ class EditPenjadwalanAktivitas extends EditRecord
                 ],
                 [
                     'status' => 'pending', // Default status for new additions
-                ]
+                ],
             );
         }
 
@@ -110,7 +112,12 @@ class EditPenjadwalanAktivitas extends EditRecord
                 ->visible(function (PenjadwalanAktivitas $record) {
                     return $record->id_program_kerja != null;
                 })
-                ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
+                ->url(
+                    fn (PenjadwalanAktivitas $record): string => route(
+                        'filament.admin.resources.program-kerjas.view',
+                        ['record' => $record->id_program_kerja],
+                    ),
+                ),
             DeleteAction::make(),
         ];
     }

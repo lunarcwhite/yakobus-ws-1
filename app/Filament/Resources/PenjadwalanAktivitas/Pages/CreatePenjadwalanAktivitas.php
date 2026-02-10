@@ -20,22 +20,26 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        return $this->getResource()::getUrl("index");
     }
 
     public function getHeading(): string|Htmlable
     {
-        return 'Tambah Event';
+        return "Tambah Event";
     }
 
     public function openConflictConfirmationAction(): Action
     {
-        return Action::make('openConflictConfirmation')
+        return Action::make("openConflictConfirmation")
             ->requiresConfirmation()
-            ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
-            ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
-            ->color('warning')
+            ->modalHeading("Konflik Jadwal Terdeteksi")
+            ->modalDescription(
+                fn(array $arguments) => new HtmlString(
+                    $arguments["message"] ?? "",
+                ),
+            )
+            ->modalSubmitActionLabel("Tetap Buat (Abaikan Konflik)")
+            ->color("warning")
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->create();
@@ -49,32 +53,32 @@ class CreatePenjadwalanAktivitas extends CreateRecord
         }
 
         $data = $this->data;
-        $tglMulai = $data['tanggal_mulai'] ?? null;
-        $jamMulai = $data['jam_mulai'] ?? '00:00:00';
-        $tglSelesai = $data['tanggal_selesai'] ?? null;
-        $jamSelesai = $data['jam_selesai'] ?? '23:59:59';
-        $kategoriId = $data['kategori'] ?? null;
+        $tglMulai = $data["tanggal_mulai"] ?? null;
+        $jamMulai = $data["jam_mulai"] ?? "00:00:00";
+        $tglSelesai = $data["tanggal_selesai"] ?? null;
+        $jamSelesai = $data["jam_selesai"] ?? "23:59:59";
+        $kategoriId = $data["kategori"] ?? null;
 
-        if (! $tglMulai || ! $tglSelesai) {
+        if (!$tglMulai || !$tglSelesai) {
             return;
         }
 
-        $checker = new ScheduleConflictChecker;
+        $checker = new ScheduleConflictChecker();
 
         $htmlResult = $checker
             ->setOrganizationId(Auth::user()->id_organization)
             ->setKategoriBakuId($kategoriId)
             ->setActivities([
                 [
-                    'tanggal_mulai_kegiatan' => "$tglMulai $jamMulai",
-                    'tanggal_selesai_kegiatan' => "$tglSelesai $jamSelesai",
+                    "tanggal_mulai_kegiatan" => "$tglMulai $jamMulai",
+                    "tanggal_selesai_kegiatan" => "$tglSelesai $jamSelesai",
                 ],
             ])
             ->getFormattedHtmlResult();
 
-        if (! empty($htmlResult)) {
-            $this->mountAction('openConflictConfirmation', [
-                'message' => $htmlResult,
+        if (!empty($htmlResult)) {
+            $this->mountAction("openConflictConfirmation", [
+                "message" => $htmlResult,
             ]);
 
             $this->halt();
@@ -83,35 +87,32 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-
-        $data['created_by'] = Auth::user()->id_organization;
+        $data["created_by"] = Auth::user()->id_organization;
 
         // Ensure id_program_kerja is explicitly null (optional, depending on DB default)
-        $data['id_program_kerja'] = null;
+        $data["id_program_kerja"] = null;
 
         return $data;
     }
 
     protected function afterCreate(): void
     {
-
         $attachedUnits = $this->record->organisasi;
         $currentUserOrgId = Auth::user()->id_organization;
 
         foreach ($attachedUnits as $unit) {
-
-            $status = ($unit->id == $currentUserOrgId) ? 'approved' : 'pending';
+            $status = $unit->id == $currentUserOrgId ? "approved" : "pending";
 
             PenjadwalanAktivitasApproval::create([
-                'activity_id' => $this->record->id,
-                'unit_id' => $unit->id,
-                'status' => $status,
+                "activity_id" => $this->record->id,
+                "unit_id" => $unit->id,
+                "status" => $status,
             ]);
 
-            if ($status == 'approved') {
+            if ($status == "approved") {
                 PenjadwalanAktivitasUnit::create([
-                    'activity_id' => $this->record->id,
-                    'unit_id' => $unit->id,
+                    "activity_id" => $this->record->id,
+                    "unit_id" => $unit->id,
                 ]);
             }
         }
