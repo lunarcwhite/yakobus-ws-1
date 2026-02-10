@@ -5,18 +5,27 @@ namespace App\Services;
 use App\Models\AktivitasOrganisasi;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\ProgramKerja;
 use Carbon\Carbon;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 
 class SyncToCalendar
 {
-    public function execute($record): void
+    // ONLY WORKS IF PROGRAM KERJA IS THE RECORD
+    public function execute(ProgramKerja $record): void
     {
         $dates = $record->tanggalPelaksanaanKegiatan;
-        if ($dates->isEmpty()) return;
+        if ($dates->isEmpty()) {
+            return;
+        }
 
-        DB::transaction(function () use ($record, $dates) {
+        $getPjKategoriId = $record->kategoriOutcome->id_pj_categories;
+        if ($getPjKategoriId == null) {
+            return;
+        }
+
+        DB::transaction(function () use ($getPjKategoriId, $record, $dates) {
             $minDate = Carbon::parse($dates->min('tanggal_mulai_kegiatan'));
             $maxDate = Carbon::parse($dates->max('tanggal_selesai_kegiatan'));
 
@@ -24,7 +33,7 @@ class SyncToCalendar
                 ['id_program_kerja' => $record->id],
                 [
                     'nama' => $record->nama_program_kerja,
-                    'kategori' => 'cat-2',
+                    'kategori' => $getPjKategoriId,
                     'created_by' => auth()->user()?->id_organization,
                     'tanggal_mulai' => $minDate->format('Y-m-d'),
                     'jam_mulai' => $minDate->format('H:i:s'),
@@ -33,10 +42,12 @@ class SyncToCalendar
                 ]
             );
 
+            // Dapatkan daftar ID organisasi yang unik dari program organizations dan ID organisasi sendiri
+            // Hal ini untuk memastikan agar tidak ada ID organisasi yang terlibat dalam program yang terlewatkan
             $targetUnitIds = array_values(array_unique(array_filter(array_merge(
                 $record->programOrganization()->pluck('id_organization')->toArray(),
                 [$record->id_organization]
-            ))));
+            )))); 
 
             AktivitasOrganisasi::where('id_aktivitas', $pj_activity->id)
                 ->whereNotIn('id_organization', $targetUnitIds)

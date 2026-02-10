@@ -18,7 +18,7 @@ class CatatanProgramKerjaByExecutiveDirector
             return;
         }
 
-        return Action::make('rejectProgram')
+        return Action::make('catatanProgramKerjaByExecutiveDirector')
             ->label('Buat project notes')
             ->color('info')
             ->requiresConfirmation()
@@ -27,8 +27,7 @@ class CatatanProgramKerjaByExecutiveDirector
                 return $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH;
             })
             ->schema(
-                fn(ProgramKerja $record) =>
-                ProjectRevisionSchema::make($record)
+                fn (ProgramKerja $record) => ProjectRevisionSchema::make($record)
             )
             ->action(function (ProgramKerja $record, array $data) {
                 app(BuatCatatanRevisi::class)
