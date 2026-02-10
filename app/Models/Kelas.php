@@ -16,7 +16,7 @@ class Kelas extends Model
         'jam_selesai_sekolah',
         'jam_efektif_mulai_pembelajaran',
         'jam_efektif_selesai_pembelajaran',
-        'id_organization'
+        'id_organization',
     ];
 
     public function organization(): BelongsTo
@@ -27,5 +27,10 @@ class Kelas extends Model
     public function jamIstirahat(): HasMany
     {
         return $this->hasMany(JamIstirahat::class, 'id_kelas', 'id');
+    }
+
+    public function penjadwalanEfektif(): HasMany
+    {
+        return $this->hasMany(PenjadwalanEfektif::class, 'id_kelas', 'id');
     }
 }
