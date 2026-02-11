@@ -21,7 +21,7 @@ class ProgramKerjaResource extends Resource
 {
     protected static ?string $model = ProgramKerja::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Rencana Kerja Tahunan';
+    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Briefcase;
 
@@ -63,6 +63,7 @@ class ProgramKerjaResource extends Resource
             'view' => ViewProgramKerja::route('/{record}'),
             'edit' => EditProgramKerja::route('/{record}/edit'),
             'reject' => Pages\RejectProgramKerja::route('/{record}/edit/reject'),
+            'catatan' => Pages\CatatanExecutiveProgramKerja::route('/{record}/edit/catatan'),
         ];
     }
 }

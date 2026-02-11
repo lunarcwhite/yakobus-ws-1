@@ -19,9 +19,9 @@ class ProgramKerjaTabs
 {
     /**
      * @param  mixed  $user  (kalau dipakai StatusKepemilikanText::textEntry($user))
-     * @param  mixed  $tab   (untuk activeTab logic kamu sekarang)
-     * Panggil satu
-     * Tabs::make('Tabs')
+     * @param  mixed  $tab  (untuk activeTab logic kamu sekarang)
+     *                      Panggil satu
+     *                      Tabs::make('Tabs')
     ->tabs([
         ProgramKerjaTabs::only('outcome'),
     ])
@@ -37,13 +37,12 @@ class ProgramKerjaTabs
         ], $user)
     )
     ->columnSpanFull();
-
      */
     public static function make($user = null, $tab = null, $vertical = false): Tabs
     {
         return Tabs::make('Tabs')
             ->tabs(self::tabs($user))
-            ->activeTab(fn() => filled($tab) ? 7 : 1)
+            ->activeTab(fn () => filled($tab) ? 7 : 1)
             ->columnSpanFull()
             ->vertical(function () use ($vertical) {
                 return $vertical;
@@ -93,7 +92,7 @@ class ProgramKerjaTabs
                         Group::make()->schema([
                             TextEntry::make('nama_program_kerja')->label('Nama project'),
                             TextEntry::make('pic_project')->label('PIC project')
-                                ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                                ->state(fn ($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
                             TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                         ])->columns(3),
                         Group::make()->schema([
@@ -116,10 +115,10 @@ class ProgramKerjaTabs
                             TextEntry::make('kelengkapan_data')
                                 ->label('Status draft project')
                                 ->badge()
-                                ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                                ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
-                                ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                                ->tooltip(fn($record) => $record->getIncompleteTooltip()),
+                                ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                                ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
+                                ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                                ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
 
                             TextEntry::make('status_approval')
                                 ->badge()
@@ -138,10 +137,10 @@ class ProgramKerjaTabs
                         TextEntry::make('proker_pembinaan')
                             ->hiddenLabel()
                             ->state(
-                                fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Division'
+                                fn ($record) => 'Project '.$record->nama_program_kerja.' merupakan project pembinaan dan pengembangan Human Resource Division'
                             )
                             ->visible(
-                                fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
+                                fn ($record) => $record->prokerPengembanganPembinaanHR()->exists()
                             )
                             ->color('success')
                             ->icon('heroicon-o-check-circle'),
@@ -345,16 +344,16 @@ class ProgramKerjaTabs
 
                                 return $fases->map(function ($faseProgramKerja, $idx) {
                                     // label tab dari nama fase (fallback kalau null)
-                                    $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
+                                    $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #'.($idx + 1));
 
-                                    return Tab::make($idx + 1 . '. ' . $faseLabel . ' Phase')
-                                        ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
+                                    return Tab::make($idx + 1 .'. '.$faseLabel.' Phase')
+                                        ->badge(fn () => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
                                         ->schema([
 
                                             // aktivitasKunci milik fase ini
                                             RepeatableEntry::make('aktivitasKunci')
                                                 // ambil state dari $faseProgramKerja, bukan dari $record
-                                                ->state(fn() => $faseProgramKerja->aktivitasKunci ?? [])
+                                                ->state(fn () => $faseProgramKerja->aktivitasKunci ?? [])
                                                 ->columns(2)
                                                 ->hiddenLabel()
                                                 ->table([
@@ -462,6 +461,7 @@ class ProgramKerjaTabs
                                 Section::make(function ($get) {
 
                                     $fullString = $get('nama_kegiatan') ?? 'Event';
+
                                     return DisplayBudgetWithJustifyContentHelper::render($fullString);
                                 })
                                     ->collapsed()
@@ -477,7 +477,7 @@ class ProgramKerjaTabs
                                             ->schema([
                                                 TextEntry::make('nama_kategori')
                                                     ->formatStateUsing(function ($state) {
-                                                        return DisplayBudgetWithJustifyContentHelper::render($state, "end");
+                                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
                                                     })
                                                     ->hiddenLabel()
                                                     ->weight('bold')
@@ -520,7 +520,7 @@ class ProgramKerjaTabs
                                                         TextEntry::make('total_budget_line')
                                                             ->label('Total')
                                                             ->money('IDR', locale: 'id')
-                                                            ->placeholder('-')
+                                                            ->placeholder('-'),
                                                         // ->suffixAction(
                                                         //     Action::make('delete_note_')
                                                         //         ->icon('heroicon-m-trash')
@@ -584,11 +584,10 @@ class ProgramKerjaTabs
         };
     }
 
-
     public static function subset(array $tabs, $user = null): array
     {
         return collect($tabs)
-            ->map(fn($tab) => self::only($tab, $user))
+            ->map(fn ($tab) => self::only($tab, $user))
             ->values()
             ->all();
     }

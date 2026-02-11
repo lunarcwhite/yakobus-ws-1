@@ -9,7 +9,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 class BuatCatatanRevisi
 {
     /**
-     * @param bool $updateStatus apakah status program kerja ikut di-update
+     * @param  bool  $updateStatus  apakah status program kerja ikut di-update
      */
     public function execute(
         ProgramKerja $record,
@@ -51,7 +51,7 @@ class BuatCatatanRevisi
                 'id_user' => $actor->getAuthIdentifier(),
                 'bagian_yang_perlu_direvisi' => 'Tanggal pelaksanaan event',
                 'keterangan_revisi' => $revisiAuto['keterangan_revisi'] ?? null,
-                'status_revisi' => $statusRevisi
+                'status_revisi' => $statusRevisi,
             ]);
         }
     }
