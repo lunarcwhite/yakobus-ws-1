@@ -37,6 +37,7 @@ class DurasiKategoriBarChart extends ApexChartWidget
             Select::make('kelas_id')
                 ->label('Kelas')
                 ->options(fn() => $this->getKelasOptions())
+                ->default(fn() => (string) ($this->getDefaultKelasId() ?? ''))
                 ->live(),
         ]);
     }

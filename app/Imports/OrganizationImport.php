@@ -29,7 +29,8 @@ class OrganizationImport implements ToCollection, WithHeadingRow
                         'anggaran_organization' => $anggaran_organization,
                         'jumlah_siswa' => $jumlah_siswa,
                         'anggaran_per_siswa' => $anggaran_per_siswa,
-                        'nama_organization_full' => $nama_organization_full
+                        'nama_organization_full' => $nama_organization_full,
+                        'kategori' => $row['kategori']
                     ]
                 );
             }
