@@ -478,7 +478,7 @@ class PenjadwalanApiController extends Controller
             ];
         });
 
-        return response()->json([
+    return response()->json([
             'success' => true,
             'message' => 'Get units successfully',
             'data' => $mapped,

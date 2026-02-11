@@ -43,11 +43,11 @@ class ApprovalProgramKerjasTable
             })
             ->when(
                 $user && ! $user->hasRole('SUPER_ADMIN') && ! $isPlh,
-                fn($query) => $query->where('id_organization', $user->id_organization)
+                fn ($query) => $query->where('id_organization', $user->id_organization)
             );
 
         return $table
-            ->description(fn() => new HtmlString(
+            ->description(fn () => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: QueryUtils::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
@@ -56,11 +56,11 @@ class ApprovalProgramKerjasTable
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                        : 'Total Budget '.($user->organization->nama_organization ?? 'Unit'),
                 )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
-                    . "</div>"
+                    ."<div style='margin-top:6px;'>"
+                    .(PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    .'</div>'
             ))
             ->query($baseQuery)
             ->headerActions([
@@ -71,7 +71,7 @@ class ApprovalProgramKerjasTable
                 ValidasiJadwalText::textColumn($user),
 
                 TextColumn::make('nama_program_kerja')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn (ProgramKerja $record) => DisplayProjectHelper::make($record->id))
 
                     ->label('Nama project')
                     ->searchable(),
@@ -80,7 +80,7 @@ class ApprovalProgramKerjasTable
                     ->label('Budget project')
                     ->default(0)
                     ->money('IDR')
-                    ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->state(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->html(),
 
                 // TextColumn::make('tanggal_mulai_rentang_program')
@@ -98,7 +98,7 @@ class ApprovalProgramKerjasTable
                     ->badge(),
 
                 TextColumn::make('batas_waktu_diapprove')
-                    ->hidden(fn() => $user->hasRole('PLH'))
+                    ->hidden(fn () => $user->hasRole('PLH'))
                     ->label('Sisa Hari Approval')
                     ->badge()
                     ->formatStateUsing(function ($state, ProgramKerja $record) {
@@ -123,14 +123,14 @@ class ApprovalProgramKerjasTable
                         $diff = $now->diffInWeekdays($targetDate, false);
 
                         if ($diff < 0) {
-                            return 'Terlewat ' . abs($diff) . ' hari kerja';
+                            return 'Terlewat '.abs($diff).' hari kerja';
                         }
 
                         if ($diff === 0) {
                             return $now->isWeekend() ? 'Libur' : 'Hari ini';
                         }
 
-                        return $diff . ' Hari tersisa';
+                        return $diff.' Hari tersisa';
                     })
                     ->color(function ($state, ProgramKerja $record) {
                         if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
@@ -185,11 +185,20 @@ class ApprovalProgramKerjasTable
                 Action::make('Reject project')
                     ->color('danger')
                     ->visible(
-                        fn(ProgramKerja $record) =>
-                        $user->hasRole('KEPALA_UNIT')
+                        fn (ProgramKerja $record) => $user->hasRole('KEPALA_UNIT')
                             && $record->status_approval == StatusApproval::DIAJUKAN
                     )
-                    ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
+                    ->url(fn (ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
+                        'record' => $record->id,
+                    ])),
+                Action::make('Beri catatan')
+                    ->color('info')
+                    ->button()
+                    ->visible(
+                        fn (ProgramKerja $record) => $user->hasRole('PLH')
+                            && $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH
+                    )
+                    ->url(fn (ProgramKerja $record) => route('filament.admin.resources.program-kerjas.catatan', [
                         'record' => $record->id,
                     ])),
 
@@ -198,7 +207,7 @@ class ApprovalProgramKerjasTable
                     ->label('Ajukan project')
                     ->icon('heroicon-s-check-circle')
                     ->color('primary')
-                    ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
+                    ->visible(fn (ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan project ke Executive Director?')
                     ->action(function (ProgramKerja $record) {
@@ -219,7 +228,7 @@ class ApprovalProgramKerjasTable
                         ->label('Ajukan project')
                         ->icon('heroicon-s-check-circle')
                         ->color('warning')
-                        ->visible(fn() => $user->hasRole('KEPALA_UNIT'))
+                        ->visible(fn () => $user->hasRole('KEPALA_UNIT'))
                         ->requiresConfirmation()
                         ->modalHeading('Ajukan project ke Executive Director?')
                         ->action(function (Collection $records) {
@@ -260,7 +269,7 @@ class ApprovalProgramKerjasTable
                         ->label('Approve Project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => $user->hasRole('KEPALA_UNIT'))
+                        ->visible(fn () => $user->hasRole('KEPALA_UNIT'))
                         ->requiresConfirmation()
                         ->modalHeading('Approve Project?')
                         ->action(function (Collection $records) {

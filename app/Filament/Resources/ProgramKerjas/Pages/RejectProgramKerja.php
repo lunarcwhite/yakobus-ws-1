@@ -12,7 +12,6 @@ use App\Services\ProgramKerjaStatusUpdater;
 use App\Traits\HandlesDraftAction;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -24,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 class RejectProgramKerja extends EditRecord
 {
     use HandlesDraftAction;
+
     protected static string $resource = ProgramKerjaResource::class;
 
     public function form(Schema $schema): Schema
@@ -33,7 +33,7 @@ class RejectProgramKerja extends EditRecord
                 TextEntry::make('draft_manager')
                     ->view('filament.components.draft-manager')
                     ->columnSpanFull()
-                    ->visible(fn($livewire) => $livewire instanceof EditRecord)
+                    ->visible(fn ($livewire) => $livewire instanceof EditRecord)
                     ->hiddenLabel(),
                 Grid::make(2) // Membuat grid dengan 2 kolom
                     ->schema([
@@ -45,17 +45,17 @@ class RejectProgramKerja extends EditRecord
                             ->schema([
                                 Group::make()
                                     ->schema(ProjectRevisionSchema::make($this->record, false)),
-                            ])
+                            ]),
 
                     ])
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 
     protected function getFormActions(): array
     {
         return [
-            // Kita definisikan ulang tombol 'Save'
+
             Action::make('save')
                 ->label('Reject Project') // Ubah label
                 ->requiresConfirmation() // Menampilkan modal konfirmasi
@@ -72,12 +72,11 @@ class RejectProgramKerja extends EditRecord
                 ->icon('heroicon-o-arrow-left') // Tambah ikon panah kiri
                 ->color('gray') // Ubah warna jadi abu-abu
                 ->outlined() // Membuat tombol gaya outline
-                ->url(fn(): string => route('filament.admin.resources.approval-program-kerjas.index')),
+                ->url(fn (): string => route('filament.admin.resources.approval-program-kerjas.index')),
         ];
     }
 
-    // 2. Mengatur Posisi ke Kanan
-    public function getFormActionsAlignment(): string | Alignment
+    public function getFormActionsAlignment(): string|Alignment
     {
         return Alignment::Right;
     }
