@@ -29,47 +29,67 @@ class SyncToCalendar
         }
 
         DB::transaction(function () use ($getPjKategoriId, $record, $dates) {
-            $minDate = Carbon::parse($dates->min('tanggal_mulai_kegiatan'));
-            $maxDate = Carbon::parse($dates->max('tanggal_selesai_kegiatan'));
 
-            $pj_activity = PenjadwalanAktivitas::updateOrCreate(
-                ['id_program_kerja' => $record->id],
-                [
-                    'nama' => $record->nama_program_kerja,
-                    'kategori' => $getPjKategoriId,
-                    'created_by' => auth()->user()?->id_organization,
-                    'tanggal_mulai' => $minDate->format('Y-m-d'),
-                    'jam_mulai' => $minDate->format('H:i:s'),
-                    'tanggal_selesai' => $maxDate->format('Y-m-d'),
-                    'jam_selesai' => $maxDate->format('H:i:s'),
-                ]
-            );
+            // 1. Kumpulkan semua ID tanggal pelaksanaan yang valid saat ini
+            $currentDateIds = $dates->pluck('id')->toArray();
 
-            // Dapatkan daftar ID organisasi yang unik dari program organizations dan ID organisasi sendiri
-            // Hal ini untuk memastikan agar tidak ada ID organisasi yang terlibat dalam program yang terlewatkan
-            $targetUnitIds = array_values(array_unique(array_filter(array_merge(
-                $record->programOrganization()->pluck('id_organization')->toArray(),
-                [$record->id_organization]
-            ))));
-
-            AktivitasOrganisasi::where('id_aktivitas', $pj_activity->id)
-                ->whereNotIn('id_organization', $targetUnitIds)
+            // 2. HAPUS data yang ID tanggal pelaksanaannya sudah tidak ada di input terbaru
+            PenjadwalanAktivitas::where('id_program_kerja', $record->id)
+                ->whereNotIn('id_tanggal_pelaksanaan_kegiatan', $currentDateIds)
                 ->delete();
+            // Note: Pastikan model PenjadwalanAktivitas memiliki cascading delete untuk 
+            // AktivitasOrganisasi dan PenjadwalanAktivitasApproval agar data relasi ikut terhapus.
 
-            PenjadwalanAktivitasApproval::where('activity_id', $pj_activity->id)
-                ->whereNotIn('unit_id', $targetUnitIds)
-                ->delete();
+            foreach ($dates as $date) {
 
-            foreach ($targetUnitIds as $unitId) {
-                AktivitasOrganisasi::firstOrCreate([
-                    'id_aktivitas' => $pj_activity->id,
-                    'id_organization' => $unitId,
-                ]);
+                if ($date['nama_kegiatan']) {
+                    $pj_activity = PenjadwalanAktivitas::updateOrCreate(
+                        [
+                            'id_program_kerja' => $record->id,
+                            'id_tanggal_pelaksanaan_kegiatan' => $date['id'],
+                        ],
+                        [
+                            'nama' => $date['nama_kegiatan'],
+                            'kategori' => $getPjKategoriId,
+                            'created_by' => auth()->user()?->id_organization,
+                            'tanggal_mulai' => $date['tanggal_mulai_kegiatan']->format('Y-m-d'),
+                            'jam_mulai' => $date['tanggal_mulai_kegiatan']->format('H:i:s'),
+                            'tanggal_selesai' => $date['tanggal_selesai_kegiatan']->format('Y-m-d'),
+                            'jam_selesai' => $date['tanggal_selesai_kegiatan']->format('H:i:s'),
+                        ]
+                    );
 
-                PenjadwalanAktivitasApproval::firstOrCreate(
-                    ['activity_id' => $pj_activity->id, 'unit_id' => $unitId],
-                    ['status' => ($unitId == $record->id_organization) ? 'approved' : 'pending']
-                );
+                    // --- LOGIKA APPROVAL DAN ORGANISASI DIPINDAH KE DALAM FOREACH ---
+                    // Logika ini harus ada di dalam loop foreach agar setiap aktivitas 
+                    // memiliki organisasi dan approval yang sesuai.
+
+                    $targetUnitIds = array_values(array_unique(array_filter(array_merge(
+                        $record->programOrganization()->pluck('id_organization')->toArray(),
+                        [$record->id_organization]
+                    ))));
+
+                    // Hapus data organisasi/approval yang sudah tidak relevan untuk aktivitas ini
+                    AktivitasOrganisasi::where('id_aktivitas', $pj_activity->id)
+                        ->whereNotIn('id_organization', $targetUnitIds)
+                        ->delete();
+
+                    PenjadwalanAktivitasApproval::where('activity_id', $pj_activity->id)
+                        ->whereNotIn('unit_id', $targetUnitIds)
+                        ->delete();
+
+                    foreach ($targetUnitIds as $unitId) {
+                        AktivitasOrganisasi::firstOrCreate([
+                            'id_aktivitas' => $pj_activity->id,
+                            'id_organization' => $unitId,
+                        ]);
+
+                        PenjadwalanAktivitasApproval::firstOrCreate(
+                            ['activity_id' => $pj_activity->id, 'unit_id' => $unitId],
+                            ['status' => ($unitId == $record->id_organization) ? 'approved' : 'pending']
+                        );
+                    }
+                    // ----------------------------------------------------------------
+                }
             }
         });
 
