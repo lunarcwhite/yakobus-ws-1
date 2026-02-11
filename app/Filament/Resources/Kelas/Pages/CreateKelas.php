@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Kelas\Pages;
 
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
+use App\Models\Jenjang;
 use App\Traits\HandlesDraftAction;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Schema;
@@ -40,6 +41,8 @@ class CreateKelas extends CreateRecord
                 unset($item['jamIstirahat']);
 
                 $item['id_organization'] = $id_organization;
+                $namaKelas = Jenjang::find($item['id_jenjang']);
+                $item['nama_kelas'] = $namaKelas->jenjang;
 
                 $record = $this->getModel()::create($item);
 
