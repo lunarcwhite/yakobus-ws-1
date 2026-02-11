@@ -15,7 +15,7 @@ class KategoriOutcomeMaper
     public static function fetch($idOrganization)
     {
         /**
-         * Mapping organisasi ke unit pendidikan.
+         * Mapping organisasi ke unit pendidikan.   
          * Silakan sesuaikan ke database kamu.
          */
         $mapUnit = [

@@ -71,6 +71,6 @@ class KelasResource extends Resource
         $userOrgId = auth()->user()?->id_organization;
 
         return parent::getEloquentQuery()
-            ->when($userOrgId, fn(Builder $q) => $q->where('id_organization', $userOrgId));
+            ->when($userOrgId, fn (Builder $q) => $q->where('id_organization', $userOrgId));
     }
 }

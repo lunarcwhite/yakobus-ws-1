@@ -251,7 +251,6 @@ class ProgramKerjaForm
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
-                                        ->required()
                                         ->live(true),
                                     Group::make()->schema([
                                         DateTimePicker::make('tanggal_mulai_kegiatan')
@@ -631,7 +630,6 @@ class ProgramKerjaForm
                 ])
                     ->skippable()
                     ->columnSpanFull()
-                    ->persistStepInQueryString(), // Jika user refresh, mereka tetap di step yang sama,
             ]);
     }
 }

@@ -15,7 +15,7 @@ class ListOfExistingNotesFromExecutiveDirectorHelper
 {
     public static function make(RevisiProgramKerja $note): TextEntry
     {
-        return TextEntry::make('view_note_'.$note->id)
+        return TextEntry::make('view_note_' . $note->id)
 
             ->hiddenLabel()
             ->state(function () use ($note) {
@@ -42,10 +42,9 @@ class ListOfExistingNotesFromExecutiveDirectorHelper
                         {$projectNameAndRevisionNotes}
                     </div>
                 ");
-
             })
             ->suffixAction(
-                Action::make('delete_note_'.$note->id)
+                Action::make('delete_note_' . $note->id)
                     ->icon('heroicon-m-trash')
                     ->color('danger')
                     ->tooltip('Hapus catatan ini')

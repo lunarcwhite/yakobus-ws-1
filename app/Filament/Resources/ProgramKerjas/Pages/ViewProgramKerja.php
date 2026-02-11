@@ -4,15 +4,12 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Enums\StatusApproval;
 use App\Filament\Actions\AjukanProgramKerjaAction;
+use App\Filament\Actions\ApproveProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
-use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\BudgetItemCounter;
 use App\Utils\ProjectIssueListMapper;
-use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -28,27 +25,12 @@ class ViewProgramKerja extends ViewRecord
         return [
             AjukanProgramKerjaAction::make(),
             ExecutiveDirectorNotesAction::make(),
-            Action::make('approveProgramKU')
-                ->label('Approve Project')
-                ->color('info')
-                ->visible(fn ($record) => ($user->hasRole('KEPALA_UNIT') && $record->status_approval == StatusApproval::DIAJUKAN))
-                ->requiresConfirmation()
-                ->modalHeading('Approve Project?')
-                ->action(function ($record) {
-                    // Menggunakan services
-                    app(ProgramKerjaStatusUpdater::class)->update(
-                        record: $record,
-                        toStatus: StatusApproval::DIAPPROVE_KEPALA_UNIT,
-                        phase: 'Approved',
-                        actor: auth()->user(),
-                    );
-                    Notification::make()->title('Project Approved')->success()->send();
-                })->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
-            RejectProgramKerjaByKepalaUnitAction::make($user),
+            ApproveProgramKerjaAction::make(),
+            // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn ($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
+                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
                 ->hidden(
-                    fn ($record) => in_array(
+                    fn($record) => in_array(
                         $record->status_approval,
                         StatusApproval::hiddenForEditable()
                     )

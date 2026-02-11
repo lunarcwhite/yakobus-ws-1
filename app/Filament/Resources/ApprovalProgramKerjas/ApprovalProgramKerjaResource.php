@@ -84,9 +84,9 @@ class ApprovalProgramKerjaResource extends Resource
     {
         return [
             'index' => ListApprovalProgramKerjas::route('/'),
-            'create' => CreateApprovalProgramKerja::route('/create'),
-            'view' => ViewApprovalProgramKerja::route('/{record}'),
-            'edit' => EditApprovalProgramKerja::route('/{record}/edit'),
+            // 'create' => CreateApprovalProgramKerja::route('/create'),
+            // 'view' => ViewApprovalProgramKerja::route('/{record}'),
+            // 'edit' => EditApprovalProgramKerja::route('/{record}/edit'),
         ];
     }
 

@@ -125,7 +125,7 @@ class ProgramKerjasTable
                         fn($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
-                        )
+                        ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
                     ),
                 AjukanProgramKerjaAction::make()->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])

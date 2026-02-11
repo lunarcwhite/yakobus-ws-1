@@ -6,7 +6,6 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasKunci;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
-use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -19,9 +18,10 @@ use Illuminate\Support\HtmlString;
 
 class EditProgramKerja extends EditRecord
 {
-
     protected static string $resource = ProgramKerjaResource::class;
+
     protected static ?string $title = 'Ubah Desain Project';
+
     public $ignoreConflicts = false;
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -67,7 +67,9 @@ class EditProgramKerja extends EditRecord
 
     protected function beforeSave(): void
     {
-        if ($this->ignoreConflicts) return;
+        if ($this->ignoreConflicts) {
+            return;
+        }
 
         $activities = $this->data['tanggal_pelaksanaan_kegiatan'] ?? [];
 
@@ -75,13 +77,14 @@ class EditProgramKerja extends EditRecord
         foreach ($activities as $item) {
             if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
                 Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                $this->halt();
+                // $this->halt();
+                return;
             }
         }
 
         $orgId = $this->data['id_organization'] ?? auth()->user()?->id_organization;
 
-        // Cek konflik jadwal via utils 
+        // Cek konflik jadwal via utils
         $conflictMessage = $this->record?->getScheduleConflictAlert(
             global: false,
             asHtml: true
@@ -99,7 +102,7 @@ class EditProgramKerja extends EditRecord
 
         // Logic Aktor & User Creation via Trait
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
-        if (!empty($repeaterAktor) && is_array($repeaterAktor)) {
+        if (! empty($repeaterAktor) && is_array($repeaterAktor)) {
             foreach ($repeaterAktor as $item) {
                 if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
                     app(CreateUserForEmployee::class)->execute($item['id_employee']);
@@ -131,7 +134,7 @@ class EditProgramKerja extends EditRecord
                         ->firstOrCreate(['id_fase_aktifitas' => $faseId]);
 
                     foreach ($items as $item) {
-                        if (!empty($item['id'])) {
+                        if (! empty($item['id'])) {
                             $activity = $faseProgram->aktivitasKunci()->updateOrCreate(
                                 ['id' => $item['id']],
                                 [
@@ -167,8 +170,10 @@ class EditProgramKerja extends EditRecord
             });
         });
         // Sinkronisasi Kalender & Approval via services
+        /**
+         * NOTE: JIKA GAGAL SYNC NANTI DI THROW KAN DAN KASIH NOTIFIKASI KALAU SYNC NYA GAGAL
+         */
         app(SyncToCalendar::class)->execute($record);
-
 
         // Update Status Pembinaan HR
         if ($data['proker_pembinaan'] ?? false) {
@@ -190,6 +195,7 @@ class EditProgramKerja extends EditRecord
                     } catch (QueryException $exception) {
                         if ($exception->getCode() === '23000') {
                             Notification::make()->danger()->title('Gagal Menghapus')->body('Data terkait masih ada.')->persistent()->send();
+
                             return;
                         }
                         throw $exception;
@@ -203,46 +209,3 @@ class EditProgramKerja extends EditRecord
         return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
     }
 }
-
-
-// use Illuminate\Support\Facades\DB;
-
-
-// 1. Sinkronisasi Fase dan Aktivitas Kunci
-// foreach ($faseState as $key => $items) {
-//     if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
-//         $faseId = str_replace('aktivitas_fase_', '', $key);
-//         $faseProgram = $record->faseProgramKerja()->firstOrCreate(['id_fase_aktifitas' => $faseId]);
-
-//         foreach ($items as $item) {
-//             if (!empty($item['id'])) {
-//                 $updatedActivity = $faseProgram->aktivitasKunci()->updateOrCreate(
-//                     ['id' => $item['id'] ?? null],
-//                     [
-//                         'aktivitas_kunci' => $item['aktivitas_kunci'],
-//                         'output_kunci' => $item['output_kunci'],
-//                         'id_fase_aktifitas' => $faseId,
-//                     ]
-//                 );
-//                 $processedAktivitasIds[] = $updatedActivity->id;
-//             } else {
-//                 $createdActivity = $faseProgram->aktivitasKunci()->create([
-//                     // jangan kirim 'id' => null
-//                     'aktivitas_kunci' => $item['aktivitas_kunci'],
-//                     'output_kunci' => $item['output_kunci'],
-//                     'id_fase_aktifitas' => $faseId,
-//                 ]);
-
-//                 $processedAktivitasIds[] = $createdActivity->id; // ✅ penting
-//             }
-//         }
-//     }
-// }
-
-// // Hapus Aktivitas yang dibuang dari form
-// AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
-//     ->whereNotIn('id', $processedAktivitasIds)
-//     ->delete();
-
-// // Bersihkan Fase yang sudah tidak punya aktivitas
-// $record->faseProgramKerja->each(fn($fase) => $fase->aktivitasKunci()->count() === 0 ? $fase->delete() : null);

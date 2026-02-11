@@ -27,8 +27,8 @@ class TooltipProgramKerjaHelper
         $icon = '📅';
 
         $detail =
-            "PIC Project : {$pic}\n\n".
-            "Tanggal Pelaksanaan Event:\n".
+            "PIC Project : {$pic}\n\n" .
+            "Tanggal Pelaksanaan Event:\n" .
             $namaEvent;
 
         return self::returnHtml($detail, $icon, $noGap);

@@ -3,8 +3,6 @@
 namespace App\Filament\Components;
 
 use App\Filament\Helpers\CountJumlahItemAnggaranProjectTooltipHelper;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\IssuePickerFormHelper;
 use App\Filament\Helpers\TooltipProgramKerjaHelper;
 use App\Models\ProgramKerja;
@@ -16,7 +14,7 @@ use Filament\Infolists\Components\TextEntry;
 
 class ProjectRevisionSchema
 {
-    public static function make(ProgramKerja $record): array
+    public static function make(ProgramKerja $record, $canAddManually = true): array
     {
         $conflicts = $record->getScheduleConflictAlert(
             global: true,
@@ -43,6 +41,7 @@ class ProjectRevisionSchema
                         return $format;
                     }
                 )
+                ->default(0)
                 ->money('IDR', locale: 'id')
                 ->html(),
 
@@ -50,11 +49,11 @@ class ProjectRevisionSchema
                 issuesList: $issuesList,
                 repeaterName: 'revisi_issue_picker',
                 repeaterLabel: 'Catatan revisi otomatis',
-                canAdd: false
+                canAddManually: $canAddManually
             ),
 
             Repeater::make('revisi')
-                ->label('Catatan revisi tambahan')
+                ->label('Catatan revisi manual')
                 ->schema([
                     Select::make('bagian_yang_perlu_direvisi')
                         ->label('Bagian yang perlu perbaikan')

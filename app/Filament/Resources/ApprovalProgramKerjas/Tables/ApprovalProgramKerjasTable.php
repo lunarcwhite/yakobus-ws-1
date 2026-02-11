@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\ApprovalProgramKerjas\Tables;
 
 use App\Enums\StatusApproval;
+use App\Filament\Actions\ApproveProgramKerjaAction;
 use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
-use App\Filament\Actions\RejectProgramKerjaByKepalaUnitAction;
 use App\Filament\Components\ValidasiJadwalText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
@@ -13,14 +13,12 @@ use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Services\StatusRevisiDeactivation;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -85,15 +83,15 @@ class ApprovalProgramKerjasTable
                     ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->html(),
 
-                TextColumn::make('tanggal_mulai_rentang_program')
-                    ->label('Tanggal mulai')
-                    ->date('d F Y')
-                    ->sortable(),
+                // TextColumn::make('tanggal_mulai_rentang_program')
+                //     ->label('Tanggal mulai')
+                //     ->date('d F Y')
+                //     ->sortable(),
 
-                TextColumn::make('tanggal_selesai_rentang_program')
-                    ->label('Tanggal selesai')
-                    ->date('d F Y')
-                    ->sortable(),
+                // TextColumn::make('tanggal_selesai_rentang_program')
+                //     ->label('Tanggal selesai')
+                //     ->date('d F Y')
+                //     ->sortable(),
 
                 TextColumn::make('status_approval')
                     ->label('Status approval')
@@ -184,38 +182,22 @@ class ApprovalProgramKerjasTable
             ])
             ->recordUrl(null)
             ->recordActions([
-                // ViewAction::make()
-                //     ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.view', [
-                //         'record' => ProgramKerja::where('id', $record->id)->value('id'),
-                //     ])),
+                Action::make('Reject project')
+                    ->color('danger')
+                    ->visible(
+                        fn(ProgramKerja $record) =>
+                        $user->hasRole('KEPALA_UNIT')
+                            && $record->status_approval == StatusApproval::DIAJUKAN
+                    )
+                    ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
+                        'record' => $record->id,
+                    ])),
 
-                Action::make('approveProgram')
-                    ->label('Approve Project')
-                    ->icon('heroicon-s-check-circle')
-                    ->color('info')
-                    ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAJUKAN)
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve Project?')
-                    ->action(function (ProgramKerja $record) {
-                        app(ProgramKerjaStatusUpdater::class)->update(
-                            record: $record,
-                            toStatus: StatusApproval::DIAPPROVE_KEPALA_UNIT,
-                            phase: 'Approved',
-                            actor: auth()->user(),
-                        );
-
-                        // app(StatusRevisiDeactivation::class)->update(
-                        //     record: $record
-                        // );
-
-                        Notification::make()->title('Project Approved')->success()->send();
-                    })
-                    ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
-
+                ApproveProgramKerjaAction::make(),
                 Action::make('ajukanProgramKU')
                     ->label('Ajukan project')
                     ->icon('heroicon-s-check-circle')
-                    ->color('warning')
+                    ->color('primary')
                     ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
                     ->requiresConfirmation()
                     ->modalHeading('Ajukan project ke Executive Director?')
@@ -230,8 +212,6 @@ class ApprovalProgramKerjasTable
                         Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
                     })
                     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
-                RejectProgramKerjaByKepalaUnitAction::make($user),
-
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -286,9 +266,8 @@ class ApprovalProgramKerjasTable
                         ->action(function (Collection $records) {
                             $updatedCount = 0;
                             $updater = app(ProgramKerjaStatusUpdater::class);
-                            $revisiDeactivation = app(StatusRevisiDeactivation::class);
 
-                            $records->each(function ($record) use ($revisiDeactivation, &$updatedCount, $updater) {
+                            $records->each(function ($record) use (&$updatedCount, $updater) {
                                 if ($record->status_approval == StatusApproval::DIAJUKAN) {
                                     try {
                                         $updater->update(
@@ -299,9 +278,9 @@ class ApprovalProgramKerjasTable
                                             enforceTransition: true
                                         );
 
-                                        $revisiDeactivation->update(
-                                            record: $record
-                                        );
+                                        // $revisiDeactivation->update(
+                                        //     record: $record
+                                        // );
 
                                         $updatedCount++;
                                     } catch (\Throwable $th) {

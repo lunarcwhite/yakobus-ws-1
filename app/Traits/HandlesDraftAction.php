@@ -7,36 +7,79 @@ use Filament\Notifications\Notification;
 
 trait HandlesDraftAction
 {
-    protected function getDraftKey(): string
+    protected function getDraftPrefix(): string
     {
-        $resourceName = str($this->getResource()::getSlug())->replace('-', '_');
+        $resource = str($this->getResource()::getSlug())->replace('-', '_');
         $userId = auth()->id();
-        return "{$resourceName}_draft_{$userId}";
+
+        return "draft_{$resource}_user_{$userId}";
     }
 
-    // Tambahkan ini untuk disisipkan ke view Blade
     protected function getDraftConfig(): array
     {
-        $storageKey = $this->getDraftKey();
         return [
-            'storageKey' => $storageKey,
-            'expiryKey' => str_replace('_draft_', '_draft_expiry_', $storageKey),
+            'prefix' => $this->getDraftPrefix(),
+            'expirySuffix' => '_expiry',
         ];
     }
 
     protected function clearDraftScript(): void
     {
         $config = $this->getDraftConfig();
+
+        $prefix = json_encode($config['prefix']);
+        $expirySuffix = json_encode($config['expirySuffix']);
+
         $this->js("
-            localStorage.removeItem('{$config['storageKey']}');
-            localStorage.removeItem('{$config['expiryKey']}');
-            window.dispatchEvent(new CustomEvent('clear-draft'));
+            (function () {
+                var prefix = {$prefix};
+                var expirySuffix = {$expirySuffix};
+
+                // FULL URL termasuk query string
+                var fullUrl = window.location.href || '';
+
+                // slugify agar aman untuk key localStorage
+                var urlKey = fullUrl
+                    .toLowerCase()
+                    .replace(/^https?:\\/\\//, '')
+                    .replace(/[^a-z0-9]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+
+                var storageKey = prefix + '_' + urlKey;
+                var expiryKey  = storageKey + expirySuffix;
+
+                localStorage.removeItem(storageKey);
+                localStorage.removeItem(expiryKey);
+
+                window.dispatchEvent(new CustomEvent('clear-draft'));
+            })();
         ");
     }
 
     protected function getClearDraftAction(): Action
     {
         $config = $this->getDraftConfig();
+
+        $prefix = json_encode($config['prefix']);
+        $expirySuffix = json_encode($config['expirySuffix']);
+
+        $hasDraftInit = "
+            (function () {
+                var prefix = {$prefix};
+                var expirySuffix = {$expirySuffix};
+
+                var fullUrl = window.location.href || '';
+                var urlKey = fullUrl
+                    .toLowerCase()
+                    .replace(/^https?:\\/\\//, '')
+                    .replace(/[^a-z0-9]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+
+                var storageKey = prefix + '_' + urlKey;
+                return localStorage.getItem(storageKey) !== null;
+            })()
+        ";
+
         return Action::make('clear_draft')
             ->label('Hapus Draft')
             ->icon('heroicon-o-trash')
@@ -46,11 +89,10 @@ trait HandlesDraftAction
                 $this->clearDraftScript();
                 Notification::make()->success()->title('Draft Berhasil Dihapus')->send();
                 return redirect()->to(url()->previous());
-                // return redirect()->to($this->getResource()::getUrl('create'));
             })
             ->extraAttributes([
                 'x-data' => '{ hasDraft: false }',
-                'x-init' => "hasDraft = localStorage.getItem('{$config['storageKey']}') !== null",
+                'x-init' => "hasDraft = {$hasDraftInit}",
                 'x-show' => 'hasDraft',
                 'x-on:draft-saved.window' => "hasDraft = true",
                 'x-on:draft-cleared.window' => "hasDraft = false",
@@ -58,35 +100,25 @@ trait HandlesDraftAction
             ]);
     }
 
-    /** ----------------------------------------------
-     *  AUTO-INJECT HEADER ACTION
-     * ---------------------------------------------- */
     public function getHeaderActions(): array
     {
         $actions = [];
 
-        // Jika class utama punya method getHeaderActions() → gabungkan
         if (method_exists(get_parent_class($this), 'getHeaderActions')) {
             $actions = parent::getHeaderActions();
         }
 
-        // Tambahkan action clear draft
         $actions[] = $this->getClearDraftAction();
 
         return $actions;
     }
 
-    /** ----------------------------------------------
-     *  AUTO-RUN afterCreate()
-     * ---------------------------------------------- */
     protected function afterCreate(): void
     {
-        // Jalankan original afterCreate() jika ada
         if (method_exists(get_parent_class($this), 'afterCreate')) {
             parent::afterCreate();
         }
 
-        // Tambahkan behavior trait
         $this->clearDraftScript();
     }
 }

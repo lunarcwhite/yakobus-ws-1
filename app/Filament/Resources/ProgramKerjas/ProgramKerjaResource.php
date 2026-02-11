@@ -62,6 +62,7 @@ class ProgramKerjaResource extends Resource
             'create' => CreateProgramKerja::route('/create'),
             'view' => ViewProgramKerja::route('/{record}'),
             'edit' => EditProgramKerja::route('/{record}/edit'),
+            'reject' => Pages\RejectProgramKerja::route('/{record}/edit/reject'),
         ];
     }
 }

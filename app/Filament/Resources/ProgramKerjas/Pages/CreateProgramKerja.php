@@ -18,7 +18,9 @@ class CreateProgramKerja extends CreateRecord
     use HandlesDraftAction;
 
     protected static string $resource = ProgramKerjaResource::class;
+
     protected static ?string $title = 'Buat Desain Project';
+
     public $ignoreConflicts = false;
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -30,25 +32,29 @@ class CreateProgramKerja extends CreateRecord
             $data['id_organization'] = Organization::where('nama_organization', 'SUPER_ADMIN')->value('id')
                 ?? Organization::inRandomOrder()->value('id');
         }
+
         return $data;
     }
 
     protected function beforeCreate(): void
     {
-        if ($this->ignoreConflicts) return;
+        if ($this->ignoreConflicts) {
+            return;
+        }
 
         $activities = $this->data['tanggal_pelaksanaan_kegiatan'] ?? [];
 
         foreach ($activities as $item) {
             if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
                 Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                $this->halt();
+                // $this->halt();
+                return;
             }
         }
 
         $orgId = $this->data['id_organization'] ?? auth()->user()?->id_organization;
 
-        $conflictMessage = (new ScheduleConflictChecker())
+        $conflictMessage = (new ScheduleConflictChecker)
             ->setActivities($activities)
             ->setOrganizationId($orgId)
             ->getFormattedHtmlResult();
@@ -94,13 +100,17 @@ class CreateProgramKerja extends CreateRecord
             }
         }
 
-        if (!empty($data['aktor']) && is_array($data['aktor'])) {
+        if (! empty($data['aktor']) && is_array($data['aktor'])) {
             foreach ($data['aktor'] as $item) {
                 if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
                     app(CreateUserForEmployee::class)->execute($item['id_employee']);
                 }
             }
         }
+
+        /**
+         * NOTE: JIKA GAGAL SYNC NANTI DI THROW KAN DAN KASIH NOTIFIKASI KALAU SYNC NYA GAGAL
+         */
 
         // 4. Penjadwalan Otomatis (Menggunakan service)
         app(SyncToCalendar::class)->execute($record);
@@ -110,7 +120,7 @@ class CreateProgramKerja extends CreateRecord
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         }
 
-        Notification::make()->success()->title('Program Kerja & Jadwal Berhasil Dibuat')->send();
+        Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();
     }
 
     protected function getRedirectUrl(): string
