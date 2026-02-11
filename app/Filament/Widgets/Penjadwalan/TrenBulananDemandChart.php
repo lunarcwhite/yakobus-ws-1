@@ -2,18 +2,20 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use App\Models\Kelas;
+use App\Traits\HasKelasFilter;
+use App\Traits\UpdatesChartOnFilterChange;
 use App\Utils\DemandJpFromActivities;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget\Concerns\HasFiltersSchema;
-use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class TrenBulananDemandChart extends ApexChartWidget
 {
     use HasFiltersSchema;
+    use HasKelasFilter;
+    use UpdatesChartOnFilterChange;
 
     protected static ?string $chartId = 'trenBulananDemandChart';
     protected static ?string $heading = 'Tren Bulanan Beban JP (Overlap P2–P4)';
@@ -22,52 +24,30 @@ class TrenBulananDemandChart extends ApexChartWidget
 
     public function filters(): array
     {
-        $orgId = Auth::user()->id_organization;
-
-        $defaultKelasId = Kelas::query()
-            ->where('id_organization', $orgId)
-            ->orderBy('nama_kelas')
-            ->value('id');
-
         return [
-            'kelas_id' => $defaultKelasId,
+            'kelas_id' => $this->getDefaultKelasId(),
         ];
     }
 
     public function filtersSchema(Schema $schema): Schema
     {
-        $orgId = Auth::user()->id_organization;
-
         return $schema->components([
             Select::make('kelas_id')
                 ->label('Kelas')
-                ->options(
-                    fn() => Kelas::query()
-                        ->where('id_organization', $orgId)
-                        ->orderBy('nama_kelas')
-                        ->pluck('nama_kelas', 'id')
-                        ->toArray()
-                )
+                ->options(fn() => $this->getKelasOptions())
                 ->live(),
         ]);
     }
 
-    public function updatedFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected function getOptions(): array
     {
-        $orgId = Auth::user()->id_organization;
-        $kelasId = $this->filters['kelas_id'] ?? null;
-
-        $kelas = $kelasId ? Kelas::query()->find($kelasId) : null;
+        $orgId = $this->getOrgId();
+        $kelas = $this->getSelectedKelas(with: []); // cukup
 
         if (! $kelas) {
             return [
-                'chart' => ['type' => 'line', 'height' => 320],
-                'series' => [['name' => 'JP', 'data' => []]],
+                'chart' => ['type' => 'line', 'height' => 320, 'toolbar' => ['show' => false]],
+                'series' => [['name' => 'Overlap JP (P2–P4)', 'data' => []]],
                 'xaxis' => ['categories' => []],
             ];
         }
@@ -79,6 +59,7 @@ class TrenBulananDemandChart extends ApexChartWidget
             jamMulaiP1: (string) $kelas->jam_efektif_mulai_pembelajaran,
             jamSelesaiP1: (string) $kelas->jam_efektif_selesai_pembelajaran,
             durasiPerJpMenit: $durasiPerJp,
+            jenjangId: $kelas->id_jenjang ? (int) $kelas->id_jenjang : null,
         );
 
         $monthly = $overlap['monthly'] ?? [];
@@ -93,7 +74,10 @@ class TrenBulananDemandChart extends ApexChartWidget
             'series' => [
                 [
                     'name' => 'Overlap JP (P2–P4)',
-                    'data' => array_map(fn($v) => round((float) $v, 2), array_values($monthly)),
+                    'data' => array_map(
+                        fn($v) => round((float) $v, 2),
+                        array_values($monthly)
+                    ),
                 ],
             ],
             'xaxis' => [
@@ -103,8 +87,9 @@ class TrenBulananDemandChart extends ApexChartWidget
                 'curve' => 'smooth',
                 'width' => 3,
             ],
-            'dataLabels' => ['enabled' => false],
-
+            'dataLabels' => [
+                'enabled' => false,
+            ],
         ];
     }
 

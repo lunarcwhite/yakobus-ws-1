@@ -8,96 +8,109 @@ use Carbon\CarbonPeriod;
 
 class DemandJpFromActivities
 {
-    /**
-     * Return:
-     * - total_overlap_jp (float)
-     * - by_priority [2=>float,3=>float,4=>float]
-     * - monthly ['YYYY-MM'=>float]
-     */
     public function calculate(
         int $organizationId,
-        string $jamMulaiP1,   // dari Kelas: jam_efektif_mulai_pembelajaran
-        string $jamSelesaiP1, // dari Kelas: jam_efektif_selesai_pembelajaran
-        int $durasiPerJpMenit
+        string $jamMulaiP1,
+        string $jamSelesaiP1,
+        int $durasiPerJpMenit,
+        ?int $jenjangId = null,
     ): array {
-        $durasiPerJp = max(1, $durasiPerJpMenit);
+        $durasiPerJpMenit = max(1, (int) $durasiPerJpMenit);
 
-        $rows = PenjadwalanAktivitas::query()
+        $calendar = app(AcademicCalendar::class);
+        [$minDate, $maxDate] = $calendar->getYearRange($organizationId);
+
+        if (! $minDate || ! $maxDate) {
+            return [
+                'total_overlap_jp' => 0.0,
+                'by_priority' => [2 => 0.0, 3 => 0.0, 4 => 0.0],
+                'monthly' => [],
+            ];
+        }
+
+        $holidaySet = $calendar->buildHolidaySet($minDate, $maxDate);
+
+        $p1Start = TimeMath::parseTimeToMinutes($jamMulaiP1);
+        $p1End   = TimeMath::parseTimeToMinutes($jamSelesaiP1);
+
+        if ($p1End <= $p1Start) {
+            return [
+                'total_overlap_jp' => 0.0,
+                'by_priority' => [2 => 0.0, 3 => 0.0, 4 => 0.0],
+                'monthly' => [],
+            ];
+        }
+
+        $totalOverlapMinutes = 0;
+        $byPriorityMinutes = [2 => 0, 3 => 0, 4 => 0];
+        $monthlyMinutes = [];
+
+        $activities = PenjadwalanAktivitas::query()
             ->with('kategori:id,priority')
-            // kalau ProgramKerja ada id_organization:
             ->whereHas('programKerja', fn($q) => $q->where('id_organization', $organizationId))
-            ->whereNotNull('tanggal_mulai')
-            ->whereNotNull('tanggal_selesai')
-            ->whereNotNull('jam_mulai')
-            ->whereNotNull('jam_selesai')
+            ->when($jenjangId, function ($q) use ($jenjangId) {
+                $q->whereHas('programKerja.sasaranPeserta', fn($qq) => $qq->where('id_jenjang', $jenjangId));
+            })
+            ->whereDate('tanggal_mulai', '<=', $maxDate)
+            ->whereDate('tanggal_selesai', '>=', $minDate)
             ->get();
 
-        $total = 0.0;
-        $byPriority = [2 => 0.0, 3 => 0.0, 4 => 0.0];
-        $monthly = [];
+        $rangeStart = Carbon::parse($minDate)->startOfDay();
+        $rangeEnd   = Carbon::parse($maxDate)->startOfDay();
 
-        foreach ($rows as $act) {
-            $priority = (int) optional($act->kategori)->priority;
-            if (!in_array($priority, [2, 3, 4], true)) {
-                continue;
-            }
+        foreach ($activities as $act) {
+            $priority = (int) ($act->kategori?->priority ?? 0);
+            if (! in_array($priority, [2, 3, 4], true)) continue;
 
-            $startDate = Carbon::parse($act->tanggal_mulai)->startOfDay();
-            $endDate   = Carbon::parse($act->tanggal_selesai)->startOfDay();
+            if (! $act->tanggal_mulai || ! $act->tanggal_selesai || ! $act->jam_mulai || ! $act->jam_selesai) continue;
 
-            // iterasi per hari (potong per hari)
-            foreach (CarbonPeriod::create($startDate, $endDate) as $day) {
-                $dateStr = $day->toDateString();
+            $actStartDate = Carbon::parse($act->tanggal_mulai)->startOfDay();
+            $actEndDate   = Carbon::parse($act->tanggal_selesai)->startOfDay();
 
-                $overlapMenit = $this->overlapMinutes(
-                    aStart: $dateStr . ' ' . $act->jam_mulai,
-                    aEnd: $dateStr . ' ' . $act->jam_selesai,
-                    bStart: $dateStr . ' ' . $jamMulaiP1,
-                    bEnd: $dateStr . ' ' . $jamSelesaiP1,
-                );
+            if ($actEndDate->lt($rangeStart) || $actStartDate->gt($rangeEnd)) continue;
 
-                if ($overlapMenit <= 0) {
-                    continue;
-                }
+            if ($actStartDate->lt($rangeStart)) $actStartDate = $rangeStart->copy();
+            if ($actEndDate->gt($rangeEnd))     $actEndDate   = $rangeEnd->copy();
 
-                $jp = $overlapMenit / $durasiPerJp;
+            $aStart = TimeMath::parseTimeToMinutes($act->jam_mulai);
+            $aEnd   = TimeMath::parseTimeToMinutes($act->jam_selesai);
 
-                $total += $jp;
-                $byPriority[$priority] += $jp;
+            if ($aEnd <= $aStart) continue;
 
-                $key = $day->format('Y-m');
-                $monthly[$key] = ($monthly[$key] ?? 0) + $jp;
+            foreach (CarbonPeriod::create($actStartDate, $actEndDate) as $d) {
+                $dateStr = $d->toDateString();
+
+                if (isset($holidaySet[$dateStr])) continue;
+
+                $overlap = TimeMath::overlapMinutes($p1Start, $p1End, $aStart, $aEnd);
+                if ($overlap <= 0) continue;
+
+                $totalOverlapMinutes += $overlap;
+                $byPriorityMinutes[$priority] += $overlap;
+
+                $monthKey = $d->format('Y-m');
+                $monthlyMinutes[$monthKey] = ($monthlyMinutes[$monthKey] ?? 0) + $overlap;
             }
         }
 
-        ksort($monthly);
+        $totalOverlapJp = $totalOverlapMinutes / $durasiPerJpMenit;
+
+        $byPriorityJp = [
+            2 => $byPriorityMinutes[2] / $durasiPerJpMenit,
+            3 => $byPriorityMinutes[3] / $durasiPerJpMenit,
+            4 => $byPriorityMinutes[4] / $durasiPerJpMenit,
+        ];
+
+        $monthlyJp = [];
+        foreach ($monthlyMinutes as $k => $m) {
+            $monthlyJp[$k] = $m / $durasiPerJpMenit;
+        }
+        ksort($monthlyJp);
 
         return [
-            'total_overlap_jp' => $total,
-            'by_priority' => $byPriority,
-            'monthly' => $monthly,
+            'total_overlap_jp' => $totalOverlapJp,
+            'by_priority' => $byPriorityJp,
+            'monthly' => $monthlyJp,
         ];
-    }
-
-    private function overlapMinutes(string $aStart, string $aEnd, string $bStart, string $bEnd): int
-    {
-        $as = Carbon::parse($aStart);
-        $ae = Carbon::parse($aEnd);
-        $bs = Carbon::parse($bStart);
-        $be = Carbon::parse($bEnd);
-
-        // normalisasi kalau input kebalik
-        if ($ae->lte($as) || $be->lte($bs)) {
-            return 0;
-        }
-
-        $start = $as->greaterThan($bs) ? $as : $bs;
-        $end   = $ae->lessThan($be) ? $ae : $be;
-
-        if ($end->lte($start)) {
-            return 0;
-        }
-
-        return $start->diffInMinutes($end);
     }
 }

@@ -2,66 +2,47 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use App\Models\Kelas;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanKategori;
-use App\Models\PenjadwalanEfektif;
-use Carbon\Carbon;
-use Carbon\CarbonPeriod;
+use App\Traits\HasKelasFilter;
+use App\Traits\UpdatesChartOnFilterChange;
+use App\Utils\AcademicCalendar;
+use App\Utils\JpCalculator;
+use App\Utils\TimeMath;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget\Concerns\HasFiltersSchema;
-use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class DurasiKategoriBarChart extends ApexChartWidget
 {
     use HasFiltersSchema;
+    use HasKelasFilter;
+    use UpdatesChartOnFilterChange;
 
     protected static ?string $chartId = 'durasiKategoriBarChart';
     protected static ?string $heading = 'Durasi Total Tiap Kategori (Menit)';
 
     public function filters(): array
     {
-        $orgId = Auth::user()->id_organization;
-
-        $defaultKelasId = Kelas::query()
-            ->where('id_organization', $orgId)
-            ->orderBy('nama_kelas')
-            ->value('id');
-
         return [
-            'kelas_id' => $defaultKelasId,
+            'kelas_id' => $this->getDefaultKelasId(),
         ];
     }
 
     public function filtersSchema(Schema $schema): Schema
     {
-        $orgId = Auth::user()->id_organization;
-
         return $schema->components([
             Select::make('kelas_id')
                 ->label('Kelas')
-                ->options(
-                    fn() => Kelas::query()
-                        ->where('id_organization', $orgId)
-                        ->orderBy('nama_kelas')
-                        ->pluck('nama_kelas', 'id')
-                        ->toArray()
-                )
+                ->options(fn() => $this->getKelasOptions())
                 ->live(),
         ]);
     }
 
-    public function updatedFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected function extraJsOptions(): ?RawJs
     {
-        // format angka menit biar rapih (seperti spreadsheet)
         return RawJs::make(<<<'JS'
 {
     dataLabels: {
@@ -91,74 +72,43 @@ JS);
 
     protected function getOptions(): array
     {
-        $orgId = Auth::user()->id_organization;
-        $kelasId = $this->filters['kelas_id'] ?? null;
-        $kelas = $kelasId ? Kelas::query()->with('jamIstirahat')->find($kelasId) : null;
+        $orgId = $this->getOrgId();
 
-        [$minDate, $maxDate] = $this->getYearRange($orgId);
+        // butuh jamIstirahat untuk baseline durasi pembelajaran bersih
+        $kelas = $this->getSelectedKelas(with: ['jamIstirahat']);
+        $jenjangId = $kelas?->id_jenjang;
 
-        // hari efektif raw
-        $hariEfektifRaw = PenjadwalanEfektif::query()
-            ->where('id_unit', $orgId)
-            ->distinct('tanggal_mulai')
-            ->count('tanggal_mulai');
+        // range & holidayDays
+        $calendar = app(AcademicCalendar::class);
+        [$minDate, $maxDate] = $calendar->getYearRange($orgId);
+        $holidayDays = $calendar->countHolidayDays($minDate, $maxDate);
 
-        // hari libur (hari)
-        $holidayDays = $this->countHolidayDaysInRange($minDate, $maxDate);
-        $hariEfektif = max(0, $hariEfektifRaw - $holidayDays);
-
-        // durasi pembelajaran bersih per hari (menit) -> seperti sheet kamu (455)
-        $durasiPembelajaranBersih = 0;
-        if ($kelas) {
-            $istirahatMenit = 0;
-            foreach ($kelas->jamIstirahat ?? [] as $ist) {
-                $istirahatMenit += $this->minutesDiff($ist->jam_mulai, $ist->jam_selesai);
-            }
-
-            $durasiBelajar = $this->minutesDiff($kelas->jam_efektif_mulai_pembelajaran, $kelas->jam_efektif_selesai_pembelajaran);
-            $durasiPembelajaranBersih = max(0, $durasiBelajar - $istirahatMenit);
-        }
+        // baseline dari JpCalculator
+        $jp = app(JpCalculator::class)->calcAll($orgId, $kelas);
+        $hariEfektif = (int) ($jp['kalkulasi']['hari_efektif'] ?? 0);
+        $durasiPembelajaranBersih = (int) ($jp['durasi']['pembelajaran_bersih'] ?? 0);
 
         // 1) Seed durasi kategori: Hari Libur & Akademik Inti
         $durasiPerKategori = [
             'Hari Libur' => (int) ($holidayDays * $durasiPembelajaranBersih),
+            'cat-1'      => (int) ($hariEfektif * $durasiPembelajaranBersih),
         ];
 
-        // Akademik Inti (cat-1) = hari efektif * durasi pembelajaran bersih
-        $durasiPerKategori['cat-1'] = (int) ($hariEfektif * $durasiPembelajaranBersih);
-
-        // 2) tambah aktivitas kategori 2–4
-        $activities = PenjadwalanAktivitas::query()
-            ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
-            ->when($minDate && $maxDate, function ($q) use ($minDate, $maxDate) {
-                $q->whereDate('tanggal_mulai', '<=', $maxDate)
-                    ->whereDate('tanggal_selesai', '>=', $minDate);
-            })
-            ->get();
-
-        foreach ($activities as $act) {
+        // 2) Tambah aktivitas kategori lainnya (durasi menit total)
+        foreach ($this->getActivities($orgId, $minDate, $maxDate, $jenjangId) as $act) {
             $catId = (string) $act->kategori;
+
+            // cat-1 sudah dihitung dari hari efektif (biar sesuai sheet)
             if ($catId === 'cat-1') {
-                // akademik inti sudah dihitung dari hari efektif (supaya sesuai sheet)
                 continue;
             }
 
-            $totalMenit = $this->calcActivityTotalMinutes($act);
+            $totalMenit = $this->calcActivityTotalMinutesInRange($act, $minDate, $maxDate);
             $durasiPerKategori[$catId] = ($durasiPerKategori[$catId] ?? 0) + $totalMenit;
         }
 
-        // 3) susun labels & values: Hari Libur + master kategori (priority)
-        $cats = PenjadwalanKategori::query()
-            ->orderBy('priority')
-            ->get(['id', 'name']);
-
-        $labels = ['Hari Libur'];
-        $values = [(int) ($durasiPerKategori['Hari Libur'] ?? 0)];
-
-        foreach ($cats as $cat) {
-            $labels[] = $cat->name;
-            $values[] = (int) ($durasiPerKategori[$cat->id] ?? 0);
-        }
+        // 3) Labels & values: Hari Libur + master kategori (priority)
+        [$labels, $values] = $this->buildLabelsAndValues($durasiPerKategori);
 
         return [
             'chart' => [
@@ -179,76 +129,60 @@ JS);
         ];
     }
 
-    private function calcActivityTotalMinutes($act): int
+    private function getActivities(int $orgId, ?string $minDate, ?string $maxDate, ?int $jenjangId)
     {
+        return PenjadwalanAktivitas::query()
+            ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
+            ->when($jenjangId, function ($q) use ($jenjangId) {
+                $q->whereHas('programKerja.sasaranPeserta', fn($qq) => $qq->where('id_jenjang', $jenjangId));
+            })
+            ->when($minDate && $maxDate, function ($q) use ($minDate, $maxDate) {
+                $q->whereDate('tanggal_mulai', '<=', $maxDate)
+                    ->whereDate('tanggal_selesai', '>=', $minDate);
+            })
+            ->get(['kategori', 'tanggal_mulai', 'tanggal_selesai', 'jam_mulai', 'jam_selesai']);
+    }
+
+    private function buildLabelsAndValues(array $durasiPerKategori): array
+    {
+        $cats = PenjadwalanKategori::query()
+            ->orderBy('priority')
+            ->get(['id', 'name']);
+
+        $labels = ['Hari Libur'];
+        $values = [(int) ($durasiPerKategori['Hari Libur'] ?? 0)];
+
+        foreach ($cats as $cat) {
+            $labels[] = $cat->name;
+            $values[] = (int) ($durasiPerKategori[$cat->id] ?? 0);
+        }
+
+        return [$labels, $values];
+    }
+
+    /**
+     * Event lintas hari dipotong per hari, dan di-clamp ke range tahun ajaran.
+     */
+    private function calcActivityTotalMinutesInRange($act, ?string $minDate, ?string $maxDate): int
+    {
+        if (! $minDate || ! $maxDate) return 0;
+
         if (! $act->tanggal_mulai || ! $act->tanggal_selesai || ! $act->jam_mulai || ! $act->jam_selesai) {
             return 0;
         }
 
-        $startDate = Carbon::parse($act->tanggal_mulai)->startOfDay();
-        $endDate   = Carbon::parse($act->tanggal_selesai)->startOfDay();
-
-        $perDay = $this->minutesDiff($act->jam_mulai, $act->jam_selesai);
+        $perDay = TimeMath::minutesDiff($act->jam_mulai, $act->jam_selesai);
         if ($perDay <= 0) return 0;
 
-        $days = 0;
-        foreach (CarbonPeriod::create($startDate, $endDate) as $d) {
-            $days++;
-        }
+        // clamp tanggal aktivitas ke range tahun ajaran (tanpa CarbonPeriod)
+        $start = max((string) $act->tanggal_mulai, $minDate);
+        $end   = min((string) $act->tanggal_selesai, $maxDate);
 
-        return $perDay * $days;
-    }
+        if ($end < $start) return 0;
 
-    private function minutesDiff(string $mulai, string $selesai): int
-    {
-        $m = Carbon::parse($mulai);
-        $s = Carbon::parse($selesai);
+        // hitung hari inclusive tanpa loop harian: diff days + 1
+        $days = \Carbon\Carbon::parse($start)->diffInDays(\Carbon\Carbon::parse($end)) + 1;
 
-        $diff = $m->diffInMinutes($s, false);
-        return $diff > 0 ? $diff : 0;
-    }
-
-    private function getYearRange(int $orgId): array
-    {
-        $range = PenjadwalanEfektif::query()
-            ->where('id_unit', $orgId)
-            ->selectRaw('MIN(tanggal_mulai) as min_date, MAX(tanggal_mulai) as max_date')
-            ->first();
-
-        return [
-            $range?->min_date ? Carbon::parse($range->min_date)->toDateString() : null,
-            $range?->max_date ? Carbon::parse($range->max_date)->toDateString() : null,
-        ];
-    }
-
-    private function countHolidayDaysInRange(?string $minDate, ?string $maxDate): int
-    {
-        if (! $minDate || ! $maxDate) return 0;
-
-        $min = Carbon::parse($minDate)->startOfDay();
-        $max = Carbon::parse($maxDate)->startOfDay();
-
-        $dates = collect();
-
-        foreach ([\App\Models\PenjadwalanHariLibur::class, \App\Models\PenjadwalanHariPondasi::class] as $model) {
-            $model::query()
-                ->get(['start_date', 'end_date'])
-                ->each(function ($row) use (&$dates, $min, $max) {
-                    $start = Carbon::parse($row->start_date)->startOfDay();
-                    $end   = Carbon::parse($row->end_date ?? $row->start_date)->startOfDay();
-
-                    // clamp ke range tahun ajaran
-                    if ($end->lt($min) || $start->gt($max)) return;
-                    if ($start->lt($min)) $start = $min->copy();
-                    if ($end->gt($max))   $end   = $max->copy();
-
-                    $dates = $dates->merge(
-                        collect(CarbonPeriod::create($start, $end))
-                            ->map(fn($d) => $d->toDateString())
-                    );
-                });
-        }
-
-        return $dates->unique()->count();
+        return $perDay * max(0, $days);
     }
 }

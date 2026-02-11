@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Kelas\Pages;
 
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
+use App\Models\Jenjang;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
@@ -40,6 +41,9 @@ class EditKelas extends EditRecord
         return DB::transaction(function () use ($record, $data) {
             $jamIstirahatRows = $data['jamIstirahat'] ?? [];
             unset($data['jamIstirahat']);
+
+            $namaKelas = Jenjang::find($data['id_jenjang']);
+            $data['nama_kelas'] = $namaKelas->jenjang;
 
             // 1) Update field utama kelas
             $record->update($data);

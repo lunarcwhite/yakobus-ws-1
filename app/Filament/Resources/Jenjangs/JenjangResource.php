@@ -15,12 +15,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class JenjangResource extends Resource
 {
     protected static ?string $model = Jenjang::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
     protected static ?string $recordTitleAttribute = 'jenjang';
 

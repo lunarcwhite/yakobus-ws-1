@@ -2,65 +2,46 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use App\Models\PenjadwalanEfektif;
-use App\Models\PenjadwalanHariLibur;
-use App\Models\PenjadwalanHariPondasi;
+use App\Traits\HasKelasFilter;
+use App\Utils\AcademicCalendar;
 use App\Utils\FormatRangeTanggal;
-use Carbon\Carbon;
-use Carbon\CarbonPeriod;
+use App\Utils\JpCalculator;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\Auth;
 
 class ModalWaktuOverview extends StatsOverviewWidget
 {
+    use HasKelasFilter;
 
     protected function getStats(): array
     {
-        $user = Auth::user();
-        $idOrganization = $user->id_organization;
-        $range = PenjadwalanEfektif::query()
-            ->where('id_unit', $idOrganization)
-            ->selectRaw('MIN(tanggal_mulai) as min_date, MAX(tanggal_mulai) as max_date')
-            ->first();
-        $hariEfektif = PenjadwalanEfektif::query()
-            ->where('id_unit', $idOrganization)
+        $orgId = $this->getOrgId();
+
+        $calendar = app(AcademicCalendar::class);
+        [$minDate, $maxDate] = $calendar->getYearRange($orgId);
+
+        // Total hari kalender = distinct tanggal_mulai (sesuai pola kamu)
+        $totalHariKalender = \App\Models\PenjadwalanEfektif::query()
+            ->where('id_unit', $orgId)
             ->distinct('tanggal_mulai')
             ->count('tanggal_mulai');
-        $nationalDates = PenjadwalanHariLibur::query()
-            ->get(['start_date', 'end_date'])
-            ->flatMap(function ($row) {
-                $start = Carbon::parse($row->start_date)->startOfDay();
-                $end   = Carbon::parse($row->end_date ?? $row->start_date)->startOfDay();
 
-                // hasilkan list tanggal (Y-m-d) untuk tiap hari dalam range
-                return collect(CarbonPeriod::create($start, $end))
-                    ->map(fn($d) => $d->toDateString());
-            })
-            ->unique()
-            ->count();
+        // Split libur
+        $nationalDates = $calendar->countNationalHolidayDays($minDate, $maxDate);
+        $foundationDates = $calendar->countFoundationHolidayDays($minDate, $maxDate);
 
-        $foundationDates = PenjadwalanHariPondasi::query()
-            ->get(['start_date', 'end_date'])
-            ->flatMap(function ($row) {
-                $start = Carbon::parse($row->start_date)->startOfDay();
-                $end   = Carbon::parse($row->end_date ?? $row->start_date)->startOfDay();
-
-                // hasilkan list tanggal (Y-m-d) untuk tiap hari dalam range
-                return collect(CarbonPeriod::create($start, $end))
-                    ->map(fn($d) => $d->toDateString());
-            })
-            ->unique()
-            ->count();
-
-        $totalEfektif = $hariEfektif - ($nationalDates + $foundationDates);
+        // Hari efektif sekolah (biar konsisten dengan Tahap 1–2)
+        $hariEfektifSekolah = app(JpCalculator::class)->calcHariEfektifSekolah($orgId);
 
         return [
-            Stat::make('Total Hari Kalender', $hariEfektif)
-                ->description(FormatRangeTanggal::format($range['min_date'], $range['max_date'], false)),
+            Stat::make('Total Hari Kalender', $totalHariKalender)
+                ->description(FormatRangeTanggal::format($minDate, $maxDate, false)),
+
             Stat::make('Hari Libur Nasional', $nationalDates),
+
             Stat::make('Foundation Board Day', $foundationDates),
-            Stat::make('Hari Efektif Sekolah', $totalEfektif)
+
+            Stat::make('Hari Efektif Sekolah', $hariEfektifSekolah)
                 ->description('Total kalender - total libur'),
         ];
     }

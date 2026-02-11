@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Kelas\Schemas;
 
+use App\Models\Jenjang;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Resources\Pages\CreateRecord;
@@ -25,8 +27,17 @@ class KelasForm
             Repeater::make('Kelas')
                 ->hiddenLabel()
                 ->itemLabel(function (array $state): string {
-                    return !empty($state['nama_kelas']) ? $state['nama_kelas'] : '';
+                    $namaKelas = '';
+                    if (!empty($state['id_jenjang'])) {
+                        $kelas = Jenjang::find($state['id_jenjang']);
+                        $namaKelas = $kelas->jenjang ?? '';
+                    }
+
+                    return "{$namaKelas}";
                 })
+                // ->itemLabel(function (array $state): string {
+                //     return !empty($state['nama_kelas']) ? $state['nama_kelas'] : '';
+                // })
                 ->collapsible()
                 ->reorderable(false)
                 ->cloneable()
@@ -56,9 +67,14 @@ class KelasForm
         return [
             Group::make()
                 ->schema([
-                    TextInput::make('nama_kelas')
+                    // TextInput::make('nama_kelas')
+                    //     ->required()
+                    //     ->live(true),
+                    Select::make('id_jenjang')
+                        ->label('Nama kelas')
                         ->required()
-                        ->live(true),
+                        ->live(true)
+                        ->relationship('jenjang', 'jenjang'),
 
                     TextInput::make('jumlah_jp_per_minggu')
                         ->numeric(),
