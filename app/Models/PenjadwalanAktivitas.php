@@ -17,6 +17,7 @@ class PenjadwalanAktivitas extends Model
         'jam_mulai',
         'jam_selesai',
         'created_by',
+        'id_tanggal_pelaksanaan_kegiatan'
     ];
 
     public function programKerja()
@@ -47,6 +48,11 @@ class PenjadwalanAktivitas extends Model
     public function approvals()
     {
         return $this->hasMany(PenjadwalanAktivitasApproval::class, 'activity_id', 'id');
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }
 
