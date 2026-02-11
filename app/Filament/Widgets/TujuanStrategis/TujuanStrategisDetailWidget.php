@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Widgets;
+namespace App\Filament\Widgets\TujuanStrategis;
 
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;

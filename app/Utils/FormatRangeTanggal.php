@@ -6,15 +6,23 @@ use Carbon\Carbon;
 
 class FormatRangeTanggal
 {
-    public static function format($start, $end): string
+    public static function format($start, $end, $time = true): string
     {
         $s = Carbon::parse($start);
         $e = Carbon::parse($end);
 
         if ($s->isSameDay($e)) {
-            return $s->translatedFormat('d F Y H:i');
+            if ($time) {
+                return $s->translatedFormat('d F Y H:i');
+            } else {
+                return $s->translatedFormat('d F Y');
+            }
         }
 
-        return $s->translatedFormat('d F Y H:i') . ' s/d ' . $e->translatedFormat('d F Y H:i');
+        if ($time) {
+            return $s->translatedFormat('d F Y H:i') . ' s/d ' . $e->translatedFormat('d F Y H:i');
+        } else {
+            return $s->translatedFormat('d F Y') . ' s/d ' . $e->translatedFormat('d F Y');
+        }
     }
 }

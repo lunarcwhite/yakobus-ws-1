@@ -28,9 +28,4 @@ class Kelas extends Model
     {
         return $this->hasMany(JamIstirahat::class, 'id_kelas', 'id');
     }
-
-    public function penjadwalanEfektif(): HasMany
-    {
-        return $this->hasMany(PenjadwalanEfektif::class, 'id_kelas', 'id');
-    }
 }

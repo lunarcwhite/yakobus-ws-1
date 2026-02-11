@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Widgets;
+namespace App\Filament\Widgets\Anggaran;
 
 use App\Models\Organization;
 use App\Utils\FormatAngkaJadiMataUang;
