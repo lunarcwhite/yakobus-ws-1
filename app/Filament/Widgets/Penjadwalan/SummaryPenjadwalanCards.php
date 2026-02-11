@@ -35,6 +35,7 @@ class SummaryPenjadwalanCards extends StatsOverviewWidget
             Select::make('kelas_id')
                 ->label('Kelas')
                 ->options(fn() => $this->getKelasOptions())
+                ->default(fn() => (string) ($this->getDefaultKelasId() ?? ''))
                 ->live(),
         ]);
     }
