@@ -38,7 +38,7 @@ class ApprovalProgramKerjasTable
                 if ($isPlh) {
                     $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
                 } else {
-                    $query->whereIn('status_approval', StatusApproval::showInApprovalKepalaUnit());
+                    $query->where('status_approval', StatusApproval::DIAJUKAN);
                 }
             })
             ->when(
@@ -158,12 +158,12 @@ class ApprovalProgramKerjasTable
                     })
                     ->sortable(),
 
-                TextColumn::make('catatanProgramKerja.catatan')
-                    ->label('Catatan pengajuan')
-                    ->default('-')
-                    ->bulleted()
-                    ->limitList(2)
-                    ->expandableLimitedList(),
+                // TextColumn::make('catatanProgramKerja.catatan')
+                //     ->label('Catatan pengajuan')
+                //     ->default('-')
+                //     ->bulleted()
+                //     ->limitList(2)
+                //     ->expandableLimitedList(),
 
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -203,67 +203,67 @@ class ApprovalProgramKerjasTable
                     ])),
 
                 ApproveProgramKerjaAction::make(),
-                Action::make('ajukanProgramKU')
-                    ->label('Ajukan project')
-                    ->icon('heroicon-s-check-circle')
-                    ->color('primary')
-                    ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
-                    ->requiresConfirmation()
-                    ->modalHeading('Ajukan project ke Executive Director?')
-                    ->action(function (ProgramKerja $record) {
-                        app(ProgramKerjaStatusUpdater::class)->update(
-                            record: $record,
-                            toStatus: StatusApproval::DIAJUKAN_KE_PLH,
-                            phase: 'Approved',
-                            actor: auth()->user(),
-                        );
+                // Action::make('ajukanProgramKU')
+                //     ->label('Ajukan project')
+                //     ->icon('heroicon-s-check-circle')
+                //     ->color('primary')
+                //     ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
+                //     ->requiresConfirmation()
+                //     ->modalHeading('Ajukan project ke Executive Director?')
+                //     ->action(function (ProgramKerja $record) {
+                //         app(ProgramKerjaStatusUpdater::class)->update(
+                //             record: $record,
+                //             toStatus: StatusApproval::DIAJUKAN_KE_PLH,
+                //             phase: 'Approved',
+                //             actor: auth()->user(),
+                //         );
 
-                        Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
-                    })
-                    ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+                //         Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
+                //     })
+                //     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('ajukanProgramKU')
-                        ->label('Ajukan project')
-                        ->icon('heroicon-s-check-circle')
-                        ->color('warning')
-                        ->visible(fn() => $user->hasRole('KEPALA_UNIT'))
-                        ->requiresConfirmation()
-                        ->modalHeading('Ajukan project ke Executive Director?')
-                        ->action(function (Collection $records) {
-                            $updatedCount = 0;
-                            $updater = app(ProgramKerjaStatusUpdater::class);
+                    // BulkAction::make('ajukanProgramKU')
+                    //     ->label('Ajukan project')
+                    //     ->icon('heroicon-s-check-circle')
+                    //     ->color('warning')
+                    //     ->visible(fn() => $user->hasRole('KEPALA_UNIT'))
+                    //     ->requiresConfirmation()
+                    //     ->modalHeading('Ajukan project ke Executive Director?')
+                    //     ->action(function (Collection $records) {
+                    //         $updatedCount = 0;
+                    //         $updater = app(ProgramKerjaStatusUpdater::class);
 
-                            $records->each(function ($record) use (&$updatedCount, $updater) {
-                                if ($record->status_approval == StatusApproval::DIAPPROVE_KEPALA_UNIT) {
-                                    try {
-                                        $updater->update(
-                                            record: $record,
-                                            toStatus: StatusApproval::DIAJUKAN_KE_PLH,
-                                            phase: 'Approved',
-                                            actor: auth()->user(),
-                                            enforceTransition: true
-                                        );
+                    //         $records->each(function ($record) use (&$updatedCount, $updater) {
+                    //             if ($record->status_approval == StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                    //                 try {
+                    //                     $updater->update(
+                    //                         record: $record,
+                    //                         toStatus: StatusApproval::DIAJUKAN_KE_PLH,
+                    //                         phase: 'Approved',
+                    //                         actor: auth()->user(),
+                    //                         enforceTransition: true
+                    //                     );
 
-                                        $updatedCount++;
-                                    } catch (\Throwable $th) {
-                                        // tetap silent seperti kode asli
-                                    }
-                                }
-                            });
+                    //                     $updatedCount++;
+                    //                 } catch (\Throwable $th) {
+                    //                     // tetap silent seperti kode asli
+                    //                 }
+                    //             }
+                    //         });
 
-                            Notification::make()
-                                ->title(
-                                    $updatedCount > 0
-                                        ? "{$updatedCount} Project diajukan ke Executive Director"
-                                        : 'Tidak ada project yang diajukan ke Executive Director'
-                                )
-                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
-                                ->send();
-                        })
-                        ->deselectRecordsAfterCompletion()
-                        ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+                    //         Notification::make()
+                    //             ->title(
+                    //                 $updatedCount > 0
+                    //                     ? "{$updatedCount} Project diajukan ke Executive Director"
+                    //                     : 'Tidak ada project yang diajukan ke Executive Director'
+                    //             )
+                    //             ->{$updatedCount > 0 ? 'success' : 'warning'}()
+                    //             ->send();
+                    //     })
+                    //     ->deselectRecordsAfterCompletion()
+                    //     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
 
                     BulkAction::make('approveProgramKU')
                         ->label('Approve Project')
