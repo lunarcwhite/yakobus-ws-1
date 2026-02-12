@@ -117,13 +117,19 @@ class ProgramKerja extends Model
             }
         }
 
-        if ($this->sasaranPeserta()->whereNotNull('jumlah_peserta')->count() == 0) {
-            $missing[] = 'Target Peserta';
-        }
-
         if ($this->tanggalPelaksanaanKegiatan()->where('tanggal_mulai_kegiatan', '!=', null)->count() == 0) {
             $missing[] = 'Tanggal Pelaksanaan Event';
         }
+        foreach ($this->tanggalPelaksanaanKegiatan()->get() as $event) {
+            if (
+                $event->sasaranPeserta()
+                ->whereNull('jumlah_peserta')
+                ->exists() || $event->sasaranPeserta()->count() == 0
+            ) {
+                $missing[] = "Peserta '{$event->nama_event}' Belum Terisi";
+            }
+        }
+
 
         if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
             $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
@@ -325,11 +331,6 @@ class ProgramKerja extends Model
         return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
     }
 
-    public function sasaranPeserta()
-    {
-        return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_program_kerja');
-    }
-
     public function outcomes()
     {
         return $this->hasMany(Outcome::class, 'id_program_kerja');
@@ -349,7 +350,7 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(Aktor::class, 'id_program_kerja');
     }
-    
+
 
     public function revisiProgramKerja()
     {

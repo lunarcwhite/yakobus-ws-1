@@ -23,7 +23,7 @@ class ApprovalProgramKerjaResource extends Resource
 {
     protected static ?string $model = RevisiProgramKerja::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentPlus;
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval';
 

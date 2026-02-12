@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusFrekuensi;
 use App\Utils\FormatRangeTanggal;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -67,9 +68,19 @@ class TanggalPelaksanaanKegiatan extends Model
     protected $casts = [
         'tanggal_mulai_kegiatan' => 'datetime',
         'tanggal_selesai_kegiatan' => 'datetime',
+        'frekuensi' => StatusFrekuensi::class,
     ];
 
-    protected $fillable = ['id_program_kerja', 'nama_kegiatan', 'tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
+    protected $fillable = [
+        'id_program_kerja',
+        'nama_kegiatan',
+        'tanggal_mulai_kegiatan',
+        'tanggal_selesai_kegiatan',
+        'jam_mulai',
+        'jam_selesai',
+        'frekuensi',
+        'pelaksanaan_termasuk_hari_weekend'
+    ];
 
     protected $appends = ['nama_event_dengan_tanggal'];
 
@@ -77,20 +88,19 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
     }
-
-    /**
-     * Get all of the comments for the TanggalPelaksanaanKegiatan
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
     public function anggaranProgramKerja()
     {
         return $this->hasMany(AnggaranProgramKerja::class, foreignKey: 'id_tanggal_pelaksanaan_kegiatan',);
     }
 
+    public function sasaranPeserta()
+    {
+        return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_tgl_event');
+    }
+
     protected function namaEventDenganTanggal(): Attribute
     {
-        $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan);
+        $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan, false);
         return Attribute::get(fn() => "{$this->nama_kegiatan} dari {$formatedTanggal}");
     }
 }

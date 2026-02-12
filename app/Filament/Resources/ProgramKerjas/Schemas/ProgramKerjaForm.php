@@ -33,6 +33,9 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
+use Closure;
+use Filament\Forms\Components\TimePicker;
+use App\Enums\StatusFrekuensi;
 
 class ProgramKerjaForm
 {
@@ -241,7 +244,7 @@ class ProgramKerjaForm
                                 DatePicker::make('tanggal_selesai_rentang_program')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->label('Project end date')
-                                    ->after('tanggal_mulai_rentang_program'),
+                                    ->afterOrEqual('tanggal_mulai_rentang_program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
                                 ->addActionLabel('Tambah tanggal pelaksanaan event')
@@ -252,9 +255,25 @@ class ProgramKerjaForm
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
                                         ->live(true),
+                                    // Group::make()->schema([
+                                    //     DateTimePicker::make('tanggal_mulai_kegiatan')
+                                    //         ->seconds(false)
+                                    //         ->label('Event start date')
+                                    //         ->afterStateUpdated(function (Get $get, Set $set) {
+                                    //             // Isi tanggal selesai HANYA jika masih kosong
+                                    //             if (empty($get('tanggal_selesai_kegiatan'))) {
+                                    //                 $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
+                                    //             }
+                                    //         })
+                                    //         ->live(),
+                                    //     DateTimePicker::make('tanggal_selesai_kegiatan')
+                                    //         ->label('Event end date')
+                                    //         ->after('tanggal_mulai_kegiatan')
+                                    //         ->seconds(false),
+                                    // ])->columns(2),
                                     Group::make()->schema([
-                                        DateTimePicker::make('tanggal_mulai_kegiatan')
-                                            ->seconds(false)
+
+                                        DatePicker::make('tanggal_mulai_kegiatan')
                                             ->label('Event start date')
                                             ->afterStateUpdated(function (Get $get, Set $set) {
                                                 // Isi tanggal selesai HANYA jika masih kosong
@@ -264,11 +283,97 @@ class ProgramKerjaForm
                                             })
                                             ->live(),
 
-                                        DateTimePicker::make('tanggal_selesai_kegiatan')
+                                        DatePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Event end date')
-                                            ->after('tanggal_mulai_kegiatan')
-                                            ->seconds(false),
+                                            ->afterOrEqual('tanggal_mulai_kegiatan')
+                                            ->live(),
+
+                                        TimePicker::make('jam_mulai')
+                                            ->label('Jam mulai')
+
+                                            ->seconds(false)
+                                            ->live(),
+
+                                        TimePicker::make('jam_selesai')
+                                            ->label('Jam selesai')
+
+                                            ->seconds(false)
+
+                                            ->rules([
+                                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                                    $tanggalMulai = $get('tanggal_mulai');
+                                                    $tanggalSelesai = $get('tanggal_selesai');
+                                                    $jamMulai = $get('jam_mulai');
+
+                                                    // Pastikan semua data ada sebelum validasi
+                                                    if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
+                                                        return;
+                                                    }
+
+                                                    // Logika Utama:
+                                                    // Jika Tanggalnya SAMA, maka Jam Selesai harus > Jam Mulai
+                                                    if ($tanggalMulai === $tanggalSelesai) {
+                                                        // Kita bisa bandingkan string waktu langsung (format H:i)
+                                                        if ($value <= $jamMulai) {
+                                                            $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
+                                                        }
+                                                    }
+
+                                                    // Jika tanggal selesai > tanggal mulai, jam berapapun valid
+                                                    // (Contoh: Mulai 1 Jan 23:00, Selesai 2 Jan 01:00 -> Valid)
+                                                },
+                                            ]),
                                     ])->columns(2),
+                                    Section::make()
+                                        ->collapsible()
+                                        ->heading('Peserta event')
+                                        ->schema([
+                                            Repeater::make('sasaran_Peserta')
+                                                ->addActionLabel('Tambah target peserta')
+                                                ->label('Target peserta')
+                                                ->relationship('sasaranPeserta')
+                                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                                ->columns(3)
+                                                ->schema([
+                                                    TextInput::make('jumlah_peserta')
+                                                        ->label('Jumlah peserta')
+                                                        ->numeric()
+
+                                                        ->live(true)->live(),
+                                                    Select::make('id_satuan_peserta')
+                                                        ->relationship('satuanPeserta', 'satuan_peserta')
+                                                        ->createOptionModalHeading('Peserta')
+                                                        ->createOptionForm([
+                                                            TextInput::make('satuan_peserta')->label('Peserta'),
+                                                        ])
+
+                                                        ->preload()
+                                                        ->searchable()
+                                                        ->label('Peserta'),
+                                                    Select::make('id_jenjang')
+                                                        ->relationship('jenjang', 'jenjang')
+                                                        ->createOptionModalHeading('Tambah jenjang peserta')
+                                                        ->createOptionForm([
+                                                            TextInput::make('jenjang'),
+                                                        ])
+
+                                                        ->preload()
+                                                        ->searchable()
+                                                        ->label('Jenjang peserta'),
+                                                ])
+                                                ->cloneable()
+                                                ->itemNumbers()
+                                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                                        ]),
+                                    Select::make('frekuensi')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                        ->label('Frekuensi pelaksanaan event')
+                                        ->options(function () {
+                                            return StatusFrekuensi::getOptions();
+                                        }),
+                                    Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
+                                        ->label('Pelaksanaan event ini termasuk hari weekend?')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                                 ])
                                 ->collapsible()
                                 ->cloneable()
@@ -276,47 +381,12 @@ class ProgramKerjaForm
                                     return $state['nama_kegiatan'] . ' dari ' . $state['tanggal_mulai_kegiatan'] . ' sampai ' . $state['tanggal_selesai_kegiatan'] ?? '';
                                 })
                         ]),
-                    Step::make('Peserta Project')
-                        ->icon(Heroicon::UserGroup)
-                        ->completedIcon(Heroicon::UserGroup)
-                        ->schema([
-                            Repeater::make('sasaran_Peserta')
-                                ->addActionLabel('Tambah target peserta')
-                                ->label('Target peserta')
-                                ->relationship('sasaranPeserta')
-                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                ->columns(3)
-                                ->schema([
-                                    TextInput::make('jumlah_peserta')
-                                        ->label('Jumlah peserta')
-                                        ->numeric()
+                    // Step::make('Peserta Project')
+                    //     ->icon(Heroicon::UserGroup)
+                    //     ->completedIcon(Heroicon::UserGroup)
+                    //     ->schema([
 
-                                        ->live(true)->live(),
-                                    Select::make('id_satuan_peserta')
-                                        ->relationship('satuanPeserta', 'satuan_peserta')
-                                        ->createOptionModalHeading('Peserta')
-                                        ->createOptionForm([
-                                            TextInput::make('satuan_peserta')->label('Peserta'),
-                                        ])
-
-                                        ->preload()
-                                        ->searchable()
-                                        ->label('Peserta'),
-                                    Select::make('id_jenjang')
-                                        ->relationship('jenjang', 'jenjang')
-                                        ->createOptionModalHeading('Tambah jenjang peserta')
-                                        ->createOptionForm([
-                                            TextInput::make('jenjang'),
-                                        ])
-
-                                        ->preload()
-                                        ->searchable()
-                                        ->label('Jenjang peserta'),
-                                ])
-                                ->cloneable()
-                                ->itemNumbers()
-                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
-                        ]),
+                    //     ]),
                     Step::make('Project phase')
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)

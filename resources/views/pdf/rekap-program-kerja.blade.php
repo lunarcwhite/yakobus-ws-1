@@ -204,71 +204,71 @@
                 <th>Budget Project</th>
                 <th class="col-date">Tanggal Mulai</th>
                 <th class="col-date">Tanggal Selesai</th>
-                <th>Sasaran Peserta</th>
+                <!-- <th>Sasaran Peserta</th> -->
                 <th class="col-pic">PIC Project</th>
                 <th style="width: 120px;">Aktor (RACI)</th>
             </tr>
         </thead>
         <tbody>
             @forelse($programKerjas as $index => $programKerja)
-                <tr>
-                    <td class="text-center">{{ $index + 1 }}</td>
-                    <td class="text-center">{{ $programKerja->organization->nama_organization }}</td>
-                    <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
-                    @php
-                        $formatBudget =
-                            'Rp ' .
-                            number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
+            <tr>
+                <td class="text-center">{{ $index + 1 }}</td>
+                <td class="text-center">{{ $programKerja->organization->nama_organization }}</td>
+                <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
+                @php
+                $formatBudget =
+                'Rp ' .
+                number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
 
-                    @endphp
-                    <td class="text-center">{{ $formatBudget }}</td>
-                    <td class="text-center">
-                        {{ $programKerja->tanggal_mulai_rentang_program
+                @endphp
+                <td class="text-center">{{ $formatBudget }}</td>
+                <td class="text-center">
+                    {{ $programKerja->tanggal_mulai_rentang_program
                             ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
                             : '-' }}
-                    </td>
-                    <td class="text-center">
-                        {{ $programKerja->tanggal_selesai_rentang_program
+                </td>
+                <td class="text-center">
+                    {{ $programKerja->tanggal_selesai_rentang_program
                             ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
                             : '-' }}
-                    </td>
-                    <td class="text-left">
-                        @if ($programKerja->sasaranPeserta->isNotEmpty())
-                            @foreach ($programKerja->sasaranPeserta as $sasaran)
-                                {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
-                                {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
-                            @endforeach
-                        @else
-                            -
-                        @endif
-                    </td>
-                    <td class="text-left">
-                        @php
-                            $pic = $programKerja->aktor->where('id_peran', 16)->first();
-                        @endphp
-                        {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
-                    </td>
-                    <td class="text-left" style="font-size: 10pt; color: #444;">
-                        @php
-                            $raciGroups = $programKerja->aktor->groupBy(function ($item) {
-                                return $item->darci->darci ?? 'Unknown';
-                            });
+                </td>
+                <!-- <td class="text-left">
+                    @if ($programKerja->sasaranPeserta->isNotEmpty())
+                    @foreach ($programKerja->sasaranPeserta as $sasaran)
+                    {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
+                    {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
+                    @endforeach
+                    @else
+                    -
+                    @endif
+                </td> -->
+                <td class="text-left">
+                    @php
+                    $pic = $programKerja->aktor->where('id_peran', 16)->first();
+                    @endphp
+                    {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
+                </td>
+                <td class="text-left" style="font-size: 10pt; color: #444;">
+                    @php
+                    $raciGroups = $programKerja->aktor->groupBy(function ($item) {
+                    return $item->darci->darci ?? 'Unknown';
+                    });
 
-                            $raciText = [];
-                            foreach ($raciGroups as $darciCode => $aktors) {
-                                if ($darciCode != 'Unknown') {
-                                    $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
-                                    $raciText[] = $aktors->count() . ' ' . $darciName;
-                                }
-                            }
-                        @endphp
-                        {{ implode(', ', $raciText) ?: '-' }}
-                    </td>
-                </tr>
+                    $raciText = [];
+                    foreach ($raciGroups as $darciCode => $aktors) {
+                    if ($darciCode != 'Unknown') {
+                    $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
+                    $raciText[] = $aktors->count() . ' ' . $darciName;
+                    }
+                    }
+                    @endphp
+                    {{ implode(', ', $raciText) ?: '-' }}
+                </td>
+            </tr>
             @empty
-                <tr>
-                    <td colspan="8" class="text-center">Tidak ada data untuk ditampilkan</td>
-                </tr>
+            <tr>
+                <td colspan="8" class="text-center">Tidak ada data untuk ditampilkan</td>
+            </tr>
             @endforelse
         </tbody>
     </table>

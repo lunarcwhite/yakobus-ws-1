@@ -22,7 +22,7 @@ use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\SasaranPesertaFormatter;
+use Filament\Tables\Filters\SelectFilter;
 
 class ProgramKerjasTable
 {
@@ -31,6 +31,13 @@ class ProgramKerjasTable
         $user = Auth::user();
 
         return $table
+            ->filters([
+                SelectFilter::make('status_approval')
+                    ->options(function () {
+                        return StatusApproval::getOptions();
+                    })
+                    ->attribute('status_approval'),
+            ])
             ->striped()
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
@@ -49,7 +56,7 @@ class ProgramKerjasTable
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
-                $query->with(['sasaranPeserta.satuanPeserta', 'sasaranPeserta.jenjang', 'anggaranProgramKerja', 'organization']);
+                $query->with(['anggaranProgramKerja', 'organization']);
                 return QueryUtils::applyAccessControl($query);
             })
             // Optional: Sort so "Owned" programs appear first
