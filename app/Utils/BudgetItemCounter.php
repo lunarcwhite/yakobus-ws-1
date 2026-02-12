@@ -190,7 +190,7 @@ class BudgetItemCounter
 
                 return [
                     'nama_kegiatan' =>
-                    "Total budget dari " .
+                    "Total budget event " .
                         ($event?->nama_event_dengan_tanggal ?? '-') .
                         " : " . self::rupiah($total),
 

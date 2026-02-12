@@ -28,8 +28,6 @@ class CetakProgramKerjaController extends Controller
 
         $query = ProgramKerja::with([
             'organization',
-            'sasaranPeserta.jenjang',
-            'sasaranPeserta.satuanPeserta',
             'aktor.employee',
             'aktor.darci',
             'anggaranProgramKerja',
@@ -83,7 +81,7 @@ class CetakProgramKerjaController extends Controller
                 ->setOption('margin-bottom', 10)
                 ->setOption('margin-left', 10);
 
-            return $pdf->stream('Rekap_Program_Kerja_'.date('Y-m-d').'.pdf');
+            return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
         }
 
         // Tampilkan halaman view dengan filter dan preview

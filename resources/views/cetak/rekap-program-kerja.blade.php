@@ -280,10 +280,10 @@
                             <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit
                             </option>
                             @foreach ($organizations as $org)
-                                <option value="{{ $org->id }}"
-                                    {{ $filterOrganization == $org->id ? 'selected' : '' }}>
-                                    {{ $org->nama_organization }}
-                                </option>
+                            <option value="{{ $org->id }}"
+                                {{ $filterOrganization == $org->id ? 'selected' : '' }}>
+                                {{ $org->nama_organization }}
+                            </option>
                             @endforeach
                         </select>
                     </div>
@@ -292,148 +292,148 @@
                         <label for="tahun_ajaran">Tahun Ajaran</label>
                         <select name="tahun_ajaran" id="tahun_ajaran">
                             <option value="all" {{ $filterTahunAjaran == 'all' ? 'selected' : '' }}>Semua Tahun Ajaran</option>
-                            @foreach ($tahunAjarans as $tahun)
-                                <option value="{{ $tahun->id }}" {{ $filterTahunAjaran == $tahun->id ? 'selected' : '' }}>
-                                    {{ $tahun->tahun_pelajaran }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div> --}}
-                    <div class="form-group">
-                        <label for="status_approval">Status Approval</label>
-                        <select name="status_approval" id="status_approval">
-                            <option value="all" {{ $filterStatus == 'all' ? 'selected' : '' }}>Semua Status</option>
-                            @foreach ($statusApproval as $value => $label)
-                                <option value="{{ $value }}" {{ $filterStatus == $value ? 'selected' : '' }}>
-                                    {{ $label }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @foreach ($tahunAjarans as $tahun)
+                    <option value="{{ $tahun->id }}" {{ $filterTahunAjaran == $tahun->id ? 'selected' : '' }}>
+                        {{ $tahun->tahun_pelajaran }}
+                    </option>
+                    @endforeach
+                    </select>
+                </div> --}}
+                <div class="form-group">
+                    <label for="status_approval">Status Approval</label>
+                    <select name="status_approval" id="status_approval">
+                        <option value="all" {{ $filterStatus == 'all' ? 'selected' : '' }}>Semua Status</option>
+                        @foreach ($statusApproval as $value => $label)
+                        <option value="{{ $value }}" {{ $filterStatus == $value ? 'selected' : '' }}>
+                            {{ $label }}
+                        </option>
+                        @endforeach
+                    </select>
                 </div>
-
-                <div class="btn-container">
-                    <button type="button" class="btn btn-secondary" onclick="resetForm()">
-                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
-                            </path>
-                        </svg>
-                        Reset
-                    </button>
-                    <button type="submit" class="btn btn-primary">
-                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                        </svg>
-                        Terapkan Filter
-                    </button>
-                    <button type="button" class="btn btn-success" onclick="cetakPDF()">
-                        <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
-                            </path>
-                        </svg>
-                        Cetak PDF
-                    </button>
-                </div>
-            </form>
         </div>
 
-        <!-- Preview Section -->
-        <div class="preview-section">
-            <div class="preview-header">
-                <div class="preview-title">Preview Data</div>
-                <div class="data-count">{{ $programKerjas->count() }} Data</div>
-            </div>
+        <div class="btn-container">
+            <button type="button" class="btn btn-secondary" onclick="resetForm()">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                    </path>
+                </svg>
+                Reset
+            </button>
+            <button type="submit" class="btn btn-primary">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                Terapkan Filter
+            </button>
+            <button type="button" class="btn btn-success" onclick="cetakPDF()">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z">
+                    </path>
+                </svg>
+                Cetak PDF
+            </button>
+        </div>
+        </form>
+    </div>
 
-            <div class="table-container">
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width: 50px;">No</th>
-                            <th style="width: 120px;">Unit / Divisi</th>
-                            <th>Project</th>
-                            <th>Budget Project</th>
-                            <th style="width: 100px;">Tanggal Mulai</th>
-                            <th style="width: 100px;">Tanggal Selesai</th>
-                            <th style="width: 150px;">Sasaran Peserta</th>
-                            <th style="width: 120px;">PIC Project</th>
-                            <th style="width: 120px;">Aktor (RACI)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($programKerjas as $index => $programKerja)
-                            <tr>
-                                <td class="text-center">{{ $index + 1 }}</td>
-                                <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
-                                <td>{{ $programKerja->nama_program_kerja }}</td>
-                                @php
-                                    $formatBudget = 'Rp ' . number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
-                                @endphp
-                                <td>{{ $formatBudget }}</td>
-                                <td class="text-center">
-                                    {{ $programKerja->tanggal_mulai_rentang_program
+    <!-- Preview Section -->
+    <div class="preview-section">
+        <div class="preview-header">
+            <div class="preview-title">Preview Data</div>
+            <div class="data-count">{{ $programKerjas->count() }} Data</div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">No</th>
+                        <th style="width: 120px;">Unit / Divisi</th>
+                        <th>Project</th>
+                        <th>Budget Project</th>
+                        <th style="width: 100px;">Tanggal Mulai</th>
+                        <th style="width: 100px;">Tanggal Selesai</th>
+                        <!-- <th style="width: 150px;">Sasaran Peserta</th> -->
+                        <th style="width: 120px;">PIC Project</th>
+                        <th style="width: 120px;">Aktor (RACI)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($programKerjas as $index => $programKerja)
+                    <tr>
+                        <td class="text-center">{{ $index + 1 }}</td>
+                        <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
+                        <td>{{ $programKerja->nama_program_kerja }}</td>
+                        @php
+                        $formatBudget = 'Rp ' . number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
+                        @endphp
+                        <td>{{ $formatBudget }}</td>
+                        <td class="text-center">
+                            {{ $programKerja->tanggal_mulai_rentang_program
                                         ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
                                         : '-' }}
-                                </td>
-                                <td class="text-center">
-                                    {{ $programKerja->tanggal_selesai_rentang_program
+                        </td>
+                        <td class="text-center">
+                            {{ $programKerja->tanggal_selesai_rentang_program
                                         ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
                                         : '-' }}
-                                </td>
-                                <td>
-                                    @if ($programKerja->sasaranPeserta->isNotEmpty())
-                                        @foreach ($programKerja->sasaranPeserta as $sasaran)
-                                            {{ $sasaran->jumlah_peserta }}
-                                            {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
-                                            {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
-                                        @endforeach
-                                    @else
-                                        -
-                                    @endif
-                                </td>
-                                <td>
-                                    @php
-                                        $pic = $programKerja->aktor->where('id_peran', 16)->first();
-                                    @endphp
-                                    {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
-                                </td>
-                                <td>
-                                    @php
-                                        $raciGroups = $programKerja->aktor->groupBy(function ($item) {
-                                            return $item->darci->darci ?? 'Unknown';
-                                        });
+                        </td>
+                        <!-- <td>
+                            @if ($programKerja->sasaranPeserta->isNotEmpty())
+                            @foreach ($programKerja->sasaranPeserta as $sasaran)
+                            {{ $sasaran->jumlah_peserta }}
+                            {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
+                            {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
+                            @endforeach
+                            @else
+                            -
+                            @endif
+                        </td> -->
+                        <td>
+                            @php
+                            $pic = $programKerja->aktor->where('id_peran', 16)->first();
+                            @endphp
+                            {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
+                        </td>
+                        <td>
+                            @php
+                            $raciGroups = $programKerja->aktor->groupBy(function ($item) {
+                            return $item->darci->darci ?? 'Unknown';
+                            });
 
-                                        $raciText = [];
-                                        foreach ($raciGroups as $darciCode => $aktors) {
-                                            if ($darciCode != 'Unknown') {
-                                                $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
-                                                $raciText[] = $aktors->count() . ' ' . $darciName;
-                                            }
-                                        }
-                                    @endphp
-                                    {{ implode(', ', $raciText) ?: '-' }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="no-data">
-                                    <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.3;"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4">
-                                        </path>
-                                    </svg>
-                                    <br>
-                                    Tidak ada data untuk ditampilkan
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+                            $raciText = [];
+                            foreach ($raciGroups as $darciCode => $aktors) {
+                            if ($darciCode != 'Unknown') {
+                            $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
+                            $raciText[] = $aktors->count() . ' ' . $darciName;
+                            }
+                            }
+                            @endphp
+                            {{ implode(', ', $raciText) ?: '-' }}
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="8" class="no-data">
+                            <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.3;"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4">
+                                </path>
+                            </svg>
+                            <br>
+                            Tidak ada data untuk ditampilkan
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
+    </div>
     </div>
 
     <script>

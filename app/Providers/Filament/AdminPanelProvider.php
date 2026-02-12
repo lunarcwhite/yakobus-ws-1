@@ -77,27 +77,31 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('17rem')
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('@livewire(\'topbar.current-date-time\')')
+                fn(): string => Blade::render('@livewire(\'topbar.current-date-time\')')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
 
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn (): string => Blade::render('@livewire(\App\Livewire\ProjectRejectedNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProjectRejectedNotification::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProjectDiajukanNotification::class)')
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
-                    ->url(fn () => route('go.penjadwalan'))
+                    ->url(fn() => route('go.penjadwalan'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-calendar')
                     ->group('Penjadwalan')
                     ->sort(1),
                 NavigationItem::make('Cetak Rekap Project')
-                    ->visible(fn () => auth()->check() && auth()->user()->hasRole(['PLH', 'SUPER_ADMIN']))
-                    ->url(fn () => route('program-kerja.cetak-rekap'))
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['PLH', 'SUPER_ADMIN']))
+                    ->url(fn() => route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
                     ->group('Pelaporan')

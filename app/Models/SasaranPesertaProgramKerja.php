@@ -68,11 +68,16 @@ class SasaranPesertaProgramKerja extends Model
 
     protected $table = 'sasaran_peserta_program_kerja';
 
-    protected $fillable = ['id_program_kerja', 'jumlah_peserta', 'id_jenjang', 'id_satuan_peserta'];
+    protected $fillable = [
+        'id_tgl_event',
+        'jumlah_peserta',
+        'id_jenjang',
+        'id_satuan_peserta'
+    ];
 
-    public function programKerja()
+    public function tanggalPelaksanaanKegiatan()
     {
-        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event');
     }
 
     public function jenjang()

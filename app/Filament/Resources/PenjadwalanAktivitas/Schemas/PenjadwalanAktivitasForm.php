@@ -33,7 +33,7 @@ class PenjadwalanAktivitasForm
 
                                 ->when(
                                     $operation == 'create',
-                                    fn ($query) => $query->where('id', '!=', 'cat-2')
+                                    fn($query) => $query->where('id', '!=', 'cat-2')
                                 )
 
                                 ->pluck('name', 'id');
@@ -80,7 +80,7 @@ class PenjadwalanAktivitasForm
                             ->seconds(false)
 
                             ->rules([
-                                fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                                     $tanggalMulai = $get('tanggal_mulai');
                                     $tanggalSelesai = $get('tanggal_selesai');
                                     $jamMulai = $get('jam_mulai');
