@@ -204,7 +204,6 @@
                 <th>Budget Project</th>
                 <th class="col-date">Tanggal Mulai</th>
                 <th class="col-date">Tanggal Selesai</th>
-                <!-- <th>Sasaran Peserta</th> -->
                 <th class="col-pic">PIC Project</th>
                 <th style="width: 120px;">Aktor (RACI)</th>
             </tr>
@@ -232,16 +231,7 @@
                             ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
                             : '-' }}
                 </td>
-                <!-- <td class="text-left">
-                    @if ($programKerja->sasaranPeserta->isNotEmpty())
-                    @foreach ($programKerja->sasaranPeserta as $sasaran)
-                    {{ $sasaran->jumlah_peserta }} {{ $sasaran->satuanPeserta->satuan_peserta ?? '' }}
-                    {{ $sasaran->jenjang->jenjang ?? '' }}{{ !$loop->last ? ',' : '' }}
-                    @endforeach
-                    @else
-                    -
-                    @endif
-                </td> -->
+
                 <td class="text-left">
                     @php
                     $pic = $programKerja->aktor->where('id_peran', 16)->first();
