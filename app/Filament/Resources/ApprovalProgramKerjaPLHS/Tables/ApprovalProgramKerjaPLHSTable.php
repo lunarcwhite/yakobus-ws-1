@@ -28,6 +28,7 @@ class ApprovalProgramKerjaPLHSTable
             ->description(new HtmlString(OrganizationApprovalHeaderHelper::deadlineHtml()))
             ->query(self::baseQuery())
             ->columns(self::columns())
+            ->defaultPaginationPageOption(25)
             ->recordActions(self::recordActions());
     }
 
@@ -37,7 +38,7 @@ class ApprovalProgramKerjaPLHSTable
             ->withCount([
                 'programKerja',
                 'programKerja as belum_diapprove_count' => fn ($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH),
-            ]);
+            ])->orderBy('belum_diapprove_count', 'desc');
     }
 
     private static function columns(): array
@@ -109,7 +110,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->modalHeading('Approve semua project unit/division ini?')
                 ->schema(fn () => [
                     ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make(),
-                ]   
+                ]
                 )
                 ->action(function (Organization $record) {
                     $updater = app(ProgramKerjaStatusUpdater::class);

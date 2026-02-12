@@ -19,9 +19,9 @@ class ProgramKerjaTabs
 {
     /**
      * @param  mixed  $user  (kalau dipakai StatusKepemilikanText::textEntry($user))
-     * @param  mixed  $tab   (untuk activeTab logic kamu sekarang)
-     * Panggil satu
-     * Tabs::make('Tabs')
+     * @param  mixed  $tab  (untuk activeTab logic kamu sekarang)
+     *                      Panggil satu
+     *                      Tabs::make('Tabs')
     ->tabs([
         ProgramKerjaTabs::only('outcome'),
     ])
@@ -37,7 +37,6 @@ class ProgramKerjaTabs
         ], $user)
     )
     ->columnSpanFull();
-
      */
     public static function make($user = null, $tab = null, $vertical = false): Tabs
     {
@@ -498,6 +497,7 @@ class ProgramKerjaTabs
                                 Section::make(function ($get) {
 
                                     $fullString = $get('nama_kegiatan') ?? 'Event';
+
                                     return DisplayBudgetWithJustifyContentHelper::render($fullString);
                                 })
                                     ->collapsed()
@@ -513,7 +513,7 @@ class ProgramKerjaTabs
                                             ->schema([
                                                 TextEntry::make('nama_kategori')
                                                     ->formatStateUsing(function ($state) {
-                                                        return DisplayBudgetWithJustifyContentHelper::render($state, "end");
+                                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
                                                     })
                                                     ->hiddenLabel()
                                                     ->weight('bold')
@@ -556,7 +556,7 @@ class ProgramKerjaTabs
                                                         TextEntry::make('total_budget_line')
                                                             ->label('Total')
                                                             ->money('IDR', locale: 'id')
-                                                            ->placeholder('-')
+                                                            ->placeholder('-'),
                                                         // ->suffixAction(
                                                         //     Action::make('delete_note_')
                                                         //         ->icon('heroicon-m-trash')
@@ -619,7 +619,6 @@ class ProgramKerjaTabs
             default => throw new InvalidArgumentException("Tab {$tab} tidak dikenal"),
         };
     }
-
 
     public static function subset(array $tabs, $user = null): array
     {
