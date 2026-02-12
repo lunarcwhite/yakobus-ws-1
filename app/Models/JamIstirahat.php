@@ -10,11 +10,11 @@ class JamIstirahat extends Model
     protected $fillable = [
         'jam_mulai',
         'jam_selesai',
-        'id_kelas'
+        'id_penjadwalan_kelas',
     ];
 
-    public function kelas(): BelongsTo
+    public function penjadwalanKelas(): BelongsTo
     {
-        return $this->belongsTo(Kelas::class, 'id_kelas', 'id');
+        return $this->belongsTo(PenjadwalanKelas::class, 'id_penjadwalan_kelas', 'id');
     }
 }
