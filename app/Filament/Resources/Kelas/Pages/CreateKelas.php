@@ -4,8 +4,11 @@ namespace App\Filament\Resources\Kelas\Pages;
 
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
+use App\Models\JamIstirahat;
 use App\Models\Jenjang;
+use App\Models\Kelas;
 use App\Traits\HandlesDraftAction;
+use App\Utils\JamPelajaranDaysAndWeekCalc;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
@@ -15,58 +18,77 @@ use Illuminate\Support\Facades\DB;
 class CreateKelas extends CreateRecord
 {
     use HandlesDraftAction;
-    protected static string $resource = KelasResource::class;
 
+    protected static string $resource = KelasResource::class;
 
     public function form(Schema $schema): Schema
     {
         return KelasForm::configureCreate($schema);
     }
+
     protected function handleRecordCreation(array $data): Model
     {
-        $id_organization = Auth::user()->id_organization;
-        return DB::transaction(function () use ($data, $id_organization) {
-            $items = $data['Kelas'] ?? [];
 
-            if (!is_array($items) || count($items) === 0) {
-                throw new \InvalidArgumentException('Payload "Kelas" tidak valid atau kosong.');
-            }
+        $calculator = app(JamPelajaranDaysAndWeekCalc::class);
 
-            $firstRecord = null;
+        return DB::transaction(function () use ($calculator, $data) {
+            $id_organization = Auth::user()->id_organization;
+            $lastCreatedKelas = null;
 
-            foreach ($items as $item) {
-                if (!is_array($item)) continue;
+            foreach ($data['Kelas'] as $kelasItem) {
 
-                $jamIstirahatRows = $item['jamIstirahat'] ?? [];
-                unset($item['jamIstirahat']);
+                $durasiPerJp = (float) ($kelasItem['durasi_per_jp'] ?? 0);
 
-                $item['id_organization'] = $id_organization;
-                $namaKelas = Jenjang::find($item['id_jenjang']);
-                $item['nama_kelas'] = $namaKelas->jenjang;
+                $calculatedWeeklyJp = $calculator->calculateWeeklyJp($kelasItem['jamPembelajaran'] ?? [], $durasiPerJp);
 
-                $record = $this->getModel()::create($item);
+                $jenjang = Jenjang::find($kelasItem['id_jenjang']);
+                $nama_kelas = $jenjang ? $jenjang->jenjang : '-';
 
-                if (is_array($jamIstirahatRows) && count($jamIstirahatRows) > 0) {
-                    $record->jamIstirahat()->createMany(
-                        collect($jamIstirahatRows)
-                            ->filter(fn($row) => is_array($row) && !empty($row['jam_mulai']) && !empty($row['jam_selesai']))
-                            ->values()
-                            ->all()
-                    );
+                $kelas = Kelas::create([
+                    'nama_kelas' => $nama_kelas,
+                    'id_organization' => $id_organization,
+                    'id_jenjang' => $kelasItem['id_jenjang'],
+                    'jumlah_jp_per_minggu' => $calculatedWeeklyJp,
+                    'durasi_per_jp' => $durasiPerJp,
+                ]);
+
+                if (! empty($kelasItem['jamPembelajaran'])) {
+                    foreach ($kelasItem['jamPembelajaran'] as $scheduleItem) {
+
+                        $penjadwalan = $kelas->penjadwalanKelas()->create([
+                            'nama_hari' => $scheduleItem['nama_hari'],
+                            'jam_mulai_sekolah' => $scheduleItem['jam_mulai_sekolah'],
+                            'jam_selesai_sekolah' => $scheduleItem['jam_selesai_sekolah'],
+                            'jam_efektif_mulai_pembelajaran' => $scheduleItem['jam_efektif_mulai_pembelajaran'] ?? null,
+                            'jam_efektif_selesai_pembelajaran' => $scheduleItem['jam_efektif_selesai_pembelajaran'] ?? null,
+                            'durasi_per_jp' => $scheduleItem['durasi_per_jp'] ?? 0,
+                        ]);
+
+                        if (! empty($scheduleItem['jamIstirahat'])) {
+                            foreach ($scheduleItem['jamIstirahat'] as $breakItem) {
+                                JamIstirahat::create([
+                                    'id_penjadwalan_kelas' => $penjadwalan->id,
+                                    'jam_mulai' => $breakItem['jam_mulai'],
+                                    'jam_selesai' => $breakItem['jam_selesai'],
+                                ]);
+                            }
+                        }
+                    }
                 }
 
-                $firstRecord ??= $record;
+                $lastCreatedKelas = $kelas;
             }
 
-            return $firstRecord ?? throw new \RuntimeException('Tidak ada record Kelas yang berhasil dibuat.');
+            return $lastCreatedKelas;
         });
     }
+
     protected function getCreatedNotificationTitle(): ?string
     {
         $count = is_array($this->data['Kelas'] ?? null) ? count($this->data['Kelas']) : 1;
+
         return "Berhasil menambahkan {$count} kelas";
     }
-
 
     protected function getRedirectUrl(): string
     {

@@ -4,20 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Kelas extends Model
 {
     protected $fillable = [
         'nama_kelas',
+        'id_organization',
         'jumlah_jp_per_minggu',
         'durasi_per_jp',
-        'jam_mulai_sekolah',
-        'jam_selesai_sekolah',
-        'jam_efektif_mulai_pembelajaran',
-        'jam_efektif_selesai_pembelajaran',
-        'id_organization',
-        'id_jenjang'
+        'id_jenjang',
     ];
 
     public function organization(): BelongsTo
@@ -25,13 +20,13 @@ class Kelas extends Model
         return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
 
-    public function jamIstirahat(): HasMany
-    {
-        return $this->hasMany(JamIstirahat::class, 'id_kelas', 'id');
-    }
-
     public function jenjang()
     {
         return $this->belongsTo(Jenjang::class, 'id_jenjang', 'id');
+    }
+
+    public function penjadwalanKelas()
+    {
+        return $this->hasMany(PenjadwalanKelas::class, 'id_kelas', 'id');
     }
 }
