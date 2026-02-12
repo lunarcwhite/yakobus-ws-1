@@ -28,7 +28,7 @@ class KelasInfolist
                             ->icon('heroicon-m-academic-cap'),
 
                         TextEntry::make('durasi_per_jp') // Assuming relationship
-                            ->label('Durasi per JP (Menit)d')
+                            ->label('Durasi per JP (Menit)')
                             ->weight(FontWeight::Bold)
                             ->size('lg'),
 
