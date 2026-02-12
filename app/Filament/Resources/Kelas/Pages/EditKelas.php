@@ -5,12 +5,12 @@ namespace App\Filament\Resources\Kelas\Pages;
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
 use App\Models\Jenjang;
+use App\Utils\JamPelajaranDaysAndWeekCalc;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class EditKelas extends EditRecord
@@ -24,73 +24,164 @@ class EditKelas extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // isi repeater jamIstirahat dari relasi record
-        $data['jamIstirahat'] = $this->record->jamIstirahat()
-            ->get(['jam_mulai', 'jam_selesai'])
-            ->map(fn($r) => [
-                'jam_mulai' => $r->jam_mulai,
-                'jam_selesai' => $r->jam_selesai,
-            ])
-            ->all();
+        $record = $this->record;
+        $record->load(['penjadwalanKelas.jamIstirahat']);
+
+        $data['jamPembelajaran'] = $this->transformSchedulesForForm($record->penjadwalanKelas, $record->durasi_per_jp);
 
         return $data;
     }
 
+    /**
+     * Transforms the Database Collection into the Form Repeater Array
+     */
+    private function transformSchedulesForForm($schedules, $durasiPerJp): array
+    {
+
+        $calculator = app(JamPelajaranDaysAndWeekCalc::class);
+
+        return $schedules->map(function ($schedule) use ($calculator, $durasiPerJp) {
+
+            // Calculate stats (Duration & JP) for this specific schedule
+            $stats = $calculator->calculateDailyStats(
+                $schedule->jam_efektif_mulai_pembelajaran,
+                $schedule->jam_efektif_selesai_pembelajaran,
+                $schedule->jamIstirahat,
+                $durasiPerJp
+            );
+
+            return [
+                'id' => $schedule->id, // Important for updating existing rows
+                'nama_hari' => $schedule->nama_hari,
+                'jam_mulai_sekolah' => $schedule->jam_mulai_sekolah,
+                'jam_selesai_sekolah' => $schedule->jam_selesai_sekolah,
+                'jam_efektif_mulai_pembelajaran' => $schedule->jam_efektif_mulai_pembelajaran,
+                'jam_efektif_selesai_pembelajaran' => $schedule->jam_efektif_selesai_pembelajaran,
+
+                // Inject the calculated values
+                'total_durasi' => $stats['total_durasi'],
+                'temp_total_jp' => $stats['daily_jp'],
+
+                // Map nested breaks
+                'jamIstirahat' => $schedule->jamIstirahat->map(function ($break) {
+                    return [
+                        'id' => $break->id,
+                        'jam_mulai' => $break->jam_mulai,
+                        'jam_selesai' => $break->jam_selesai,
+                    ];
+                })->toArray(),
+            ];
+        })->toArray();
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return DB::transaction(function () use ($record, $data) {
-            $jamIstirahatRows = $data['jamIstirahat'] ?? [];
-            unset($data['jamIstirahat']);
 
-            $namaKelas = Jenjang::find($data['id_jenjang']);
-            $data['nama_kelas'] = $namaKelas->jenjang;
+        $calculator = app(JamPelajaranDaysAndWeekCalc::class);
 
-            // 1) Update field utama kelas
-            $record->update($data);
+        return DB::transaction(function () use ($calculator, $record, $data) {
 
-            // 2) Normalisasi rows (buang yang kosong)
-            $jamIstirahatRows = collect($jamIstirahatRows)
-                ->filter(
-                    fn($row) =>
-                    is_array($row)
-                        && (!empty($row['jam_mulai']) || !empty($row['jam_selesai']) || !empty($row['id']))
-                )
-                ->values();
+            $durasiPerJp = (float) ($data['durasi_per_jp'] ?? 0);
+            $calculatedWeeklyJp = $calculator->calculateWeeklyJp($data['jamPembelajaran'] ?? [], $durasiPerJp);
 
-            // 3) Ambil id yang masih dipertahankan dari form
-            $keepIds = $jamIstirahatRows
-                ->pluck('id')
-                ->filter()
-                ->map(fn($id) => (int) $id)
-                ->values()
-                ->all();
+            $jenjang = Jenjang::find($data['id_jenjang']);
+            $nama_kelas = $jenjang ? $jenjang->jenjang : $record->nama_kelas;
 
-            // 4) Delete yang tidak ada lagi di form
-            $record->jamIstirahat()
-                ->when(
-                    count($keepIds) > 0,
-                    fn($q) => $q->whereNotIn('id', $keepIds),
-                    fn($q) => $q // kalau form kosong, delete semua
-                )
-                ->delete();
+            $record->update([
+                'id_jenjang' => $data['id_jenjang'],
+                'nama_kelas' => $nama_kelas,
+                'jumlah_jp_per_minggu' => $calculatedWeeklyJp,
+                'durasi_per_jp' => $durasiPerJp,
+            ]);
 
-            // 5) Upsert: update yang ada id, create yang baru
-            foreach ($jamIstirahatRows as $row) {
-                $payload = Arr::only($row, ['jam_mulai', 'jam_selesai']);
+            // 2. Sync Schedules (With Duplicate Protection)
+            $this->syncSchedules($record, $data['jamPembelajaran'] ?? []);
 
-                if (!empty($row['id'])) {
-                    // Update existing (pastikan milik record ini)
-                    $record->jamIstirahat()
-                        ->whereKey($row['id'])
-                        ->update($payload);
-                } else {
-                    // Create new (foreign key id_kelas otomatis lewat relasi)
-                    $record->jamIstirahat()->create($payload);
-                }
+            return $record;
+        });
+    }
+
+    private function syncSchedules(Model $record, array $submittedSchedules): void
+    {
+        // 1. Extract valid IDs for deletion logic
+        // We use array_unique because duplicate IDs (from cloning) shouldn't break the query
+        $submittedScheduleIds = collect($submittedSchedules)
+            ->pluck('id')
+            ->filter()
+            ->unique()
+            ->toArray();
+
+        // 2. Delete removed schedules
+        $record->penjadwalanKelas()->whereNotIn('id', $submittedScheduleIds)->delete();
+
+        // 3. Create or Update (With Duplicate ID Detection)
+        $processedIds = [];
+
+        foreach ($submittedSchedules as $scheduleData) {
+            $id = $scheduleData['id'] ?? null;
+
+            // Check if we have already processed this ID in this loop.
+            // If yes, it means this is a "Cloned" item sharing the same ID.
+            // We force ID to null so it creates a NEW record.
+            if ($id && in_array($id, $processedIds)) {
+                $id = null;
             }
 
-            return $record->refresh();
-        });
+            // Track the ID if it's not null
+            if ($id) {
+                $processedIds[] = $id;
+            }
+
+            $penjadwalan = $record->penjadwalanKelas()->updateOrCreate(
+                ['id' => $id], // If null, it creates. If ID exists, it updates.
+                [
+                    'nama_hari' => $scheduleData['nama_hari'],
+                    'jam_mulai_sekolah' => $scheduleData['jam_mulai_sekolah'],
+                    'jam_selesai_sekolah' => $scheduleData['jam_selesai_sekolah'],
+                    'jam_efektif_mulai_pembelajaran' => $scheduleData['jam_efektif_mulai_pembelajaran'],
+                    'jam_efektif_selesai_pembelajaran' => $scheduleData['jam_efektif_selesai_pembelajaran'],
+                ]
+            );
+
+            // Sync Nested Breaks (Recursively apply the same fix)
+            $this->syncBreaks($penjadwalan, $scheduleData['jamIstirahat'] ?? []);
+        }
+    }
+
+    private function syncBreaks(Model $penjadwalan, array $submittedBreaks): void
+    {
+        $submittedBreakIds = collect($submittedBreaks)
+            ->pluck('id')
+            ->filter()
+            ->unique()
+            ->toArray();
+
+        // Delete removed breaks
+        $penjadwalan->jamIstirahat()->whereNotIn('id', $submittedBreakIds)->delete();
+
+        // Sync Breaks with Duplicate Protection
+        $processedIds = [];
+
+        foreach ($submittedBreaks as $breakData) {
+            $id = $breakData['id'] ?? null;
+
+            // BUG FIX: If ID was already processed in this loop (cloned break), treat as new.
+            if ($id && in_array($id, $processedIds)) {
+                $id = null;
+            }
+
+            if ($id) {
+                $processedIds[] = $id;
+            }
+
+            $penjadwalan->jamIstirahat()->updateOrCreate(
+                ['id' => $id],
+                [
+                    'jam_mulai' => $breakData['jam_mulai'],
+                    'jam_selesai' => $breakData['jam_selesai'],
+                ]
+            );
+        }
     }
 
     protected function getHeaderActions(): array
