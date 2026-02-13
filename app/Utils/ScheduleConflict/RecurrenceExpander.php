@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Utils\ScheduleConflict;
+
+use App\Models\BiWeeklyDates;
+use App\Models\TanggalPelaksanaanKegiatan;
+use Carbon\Carbon;
+
+class RecurrenceExpander
+{
+    /**
+     * Ganti ini sesuai nama model config kamu.
+     * Model harus punya kolom: id_tgl_event, hari1, hari2
+     */
+    public string $biWeeklyConfigModel = BiWeeklyDates::class;
+
+    /**
+     * Return list Slot untuk event (sourceType=event).
+     */
+    public function expandEventSlots(TanggalPelaksanaanKegiatan $event): array
+    {
+        $startDate = Carbon::parse($event->tanggal_mulai_kegiatan)->startOfDay();
+        $endDate   = Carbon::parse($event->tanggal_selesai_kegiatan)->startOfDay();
+
+        $startTime = $event->jam_mulai;   // "HH:MM" atau "HH:MM:SS"
+        $endTime   = $event->jam_selesai;
+
+        $freq = (int) $event->frekuensi->value;
+        $includeWeekend = (bool) $event->pelaksanaan_termasuk_hari_weekend;
+
+        // Sekali (0) = KONTINU dari start_date+jam_mulai s/d end_date+jam_selesai
+        if ($freq === 0) {
+            $startAt = Carbon::parse($startDate->toDateString() . ' ' . $startTime);
+            $endAt   = Carbon::parse($endDate->toDateString() . ' ' . $endTime);
+
+            // kalau endAt < startAt (mis jam_selesai lebih kecil), anggap lanjut hari berikutnya
+            if ($endAt->lte($startAt)) {
+                $endAt->addDay();
+            }
+
+            return [
+                new Slot(
+                    startAt: $startAt,
+                    endAt: $endAt,
+                    sourceType: 'event',
+                    sourceId: $event->id,
+                    participantJenjangId: null,
+                    meta: ['event_id' => $event->id],
+                ),
+            ];
+        }
+
+        // Non-sekali: generate occurrence dates
+        $dates = match ($freq) {
+            1 => $this->dailyDates($startDate, $endDate, $includeWeekend),
+            2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
+            3 => $this->monthlyDates($startDate, $endDate, $includeWeekend),
+            4 => $this->biWeeklyDates($event, $startDate, $endDate, $includeWeekend),
+            default => $this->dailyDates($startDate, $endDate, $includeWeekend),
+        };
+
+        $slots = [];
+        foreach ($dates as $d) {
+            $startAt = Carbon::parse($d->toDateString() . ' ' . $startTime);
+            $endAt   = Carbon::parse($d->toDateString() . ' ' . $endTime);
+
+            if ($endAt->lte($startAt)) {
+                $endAt->addDay();
+            }
+
+            $slots[] = new Slot(
+                startAt: $startAt,
+                endAt: $endAt,
+                sourceType: 'event',
+                sourceId: $event->id,
+                participantJenjangId: null,
+                meta: ['event_id' => $event->id],
+            );
+        }
+
+        return $slots;
+    }
+
+    private function dailyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $out = [];
+        $cur = $start->copy();
+        while ($cur->lte($end)) {
+            if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
+                $out[] = $cur->copy();
+            }
+            $cur->addDay();
+        }
+        return $out;
+    }
+
+    private function weeklyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $targetDow = $start->dayOfWeek;
+        $out = [];
+        $cur = $start->copy();
+
+        // pastikan cur berada di targetDow (start pasti targetDow)
+        while ($cur->lte($end)) {
+            if ($cur->dayOfWeek === $targetDow) {
+                if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
+                    $out[] = $cur->copy();
+                }
+                $cur->addWeek();
+                continue;
+            }
+            $cur->addDay();
+        }
+
+        return $out;
+    }
+
+    private function monthlyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $dayOfMonth = (int) $start->day;
+        $out = [];
+
+        $cur = $start->copy()->startOfMonth();
+        while ($cur->lte($end)) {
+            // coba buat tanggal dayOfMonth pada bulan ini
+            $candidate = $cur->copy();
+            $daysInMonth = $candidate->daysInMonth;
+
+            if ($dayOfMonth <= $daysInMonth) {
+                $candidate->day($dayOfMonth);
+
+                if ($candidate->betweenIncluded($start, $end)) {
+                    if ($includeWeekend || !DayNameMapper::isWeekend($candidate)) {
+                        $out[] = $candidate->copy();
+                    }
+                }
+            }
+
+            $cur->addMonthNoOverflow()->startOfMonth();
+        }
+
+        return $out;
+    }
+
+    private function biWeeklyDates(TanggalPelaksanaanKegiatan $event, Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        // Ambil hari1/hari2 dari config, fallback Senin & Rabu
+        $days = $this->resolveBiWeeklyDays($event->id) ?: ['Senin', 'Rabu'];
+
+        $targetDows = array_unique(array_map(
+            fn($d) => DayNameMapper::carbonDowFromIndo($d),
+            $days
+        ));
+
+        $out = [];
+        $cur = $start->copy();
+        while ($cur->lte($end)) {
+            if (in_array($cur->dayOfWeek, $targetDows, true)) {
+                if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
+                    $out[] = $cur->copy();
+                }
+            }
+            $cur->addDay();
+        }
+
+        return $out;
+    }
+
+    private function resolveBiWeeklyDays(int $eventId): ?array
+    {
+        $modelClass = $this->biWeeklyConfigModel;
+        if (!class_exists($modelClass)) {
+            return null;
+        }
+
+        $row = $modelClass::query()
+            ->where('id_tgl_event', $eventId)
+            ->first();
+
+        if (!$row) {
+            return null;
+        }
+
+        $hari1 = $row->hari1 ?? null;
+        $hari2 = $row->hari2 ?? null;
+
+        $days = array_values(array_filter([$hari1, $hari2]));
+        return count($days) ? $days : null;
+    }
+}

@@ -13,6 +13,13 @@ class DisplayProjectHelper
             return false;
         }
 
+        $color = [
+            1 => 'green',
+            2 => 'blue',
+            3 => 'yellow',
+            4 => 'red',
+        ];
+
         // Ambil data Program Kerja
         $record = ProgramKerja::find($idProgramKerja);
 
@@ -20,13 +27,15 @@ class DisplayProjectHelper
             return false;
         }
 
+        $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority]}'>{$record->nama_program_kerja}</span>";
+
         $tooltip = TooltipProgramKerjaHelper::make($record);
 
         $link = ProgramKerjaLinkHelper::make($idProgramKerja);
 
         $content =
             '<p>' .
-            $record->nama_program_kerja .
+            $namaProject .
             $tooltip .
             '</p>' .
             $link;

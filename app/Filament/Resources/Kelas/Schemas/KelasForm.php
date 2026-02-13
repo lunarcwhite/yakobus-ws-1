@@ -26,7 +26,7 @@ class KelasForm
             Placeholder::make('draft_manager')
                 ->view('filament.components.draft-manager')
                 ->columnSpanFull()
-                ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
+                ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                 ->hiddenLabel(),
             Repeater::make('Kelas')
                 ->hiddenLabel()
@@ -113,6 +113,7 @@ class KelasForm
                 })
                 ->reorderable(false)
                 ->cloneable()
+                ->live()
                 ->addActionLabel('Tambah jam pembelajaran')
                 ->collapsible()
                 ->schema([
@@ -174,7 +175,7 @@ class KelasForm
                         ])->columns(2),
                     Repeater::make('jamIstirahat')
                         ->live(debounce: 300)
-                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calcStats($get, $set))
+                        ->afterStateUpdated(fn(Get $get, Set $set) => self::calcStats($get, $set))
                         ->hiddenLabel()
                         ->reorderable(false)
                         ->addActionLabel('Tambah jam istirahat')

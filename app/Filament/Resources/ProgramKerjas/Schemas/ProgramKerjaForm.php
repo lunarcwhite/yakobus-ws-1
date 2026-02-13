@@ -372,36 +372,31 @@ class ProgramKerjaForm
                                         ->options(function () {
                                             return StatusFrekuensi::getOptions();
                                         })
-                                        ->live()
-                                        ->afterStateUpdated(
-                                            fn(Select $component) => $component
-                                                ->getContainer()
-                                                ->getComponent('dynamicTypeFields')
-                                                ->getChildSchema()
-                                                ->fill()
-                                        )
+                                        ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
                                         ->required(),
+
                                     Group::make()
                                         ->relationship('biWeeklyDates')
-                                        ->schema(fn(Get $get): array => match ($get('frekuensi')) {
-                                            '4' => [
-                                                Select::make('hari1')
-                                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
-                                                    ->label('Hari 1')
-                                                    ->options(function () {
-                                                        return Hari::getOptions();
-                                                    }),
-                                                Select::make('hari2')
-                                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
-                                                    ->label('Hari')
-                                                    ->options(function () {
-                                                        return Hari::getOptions();
-                                                    }),
-                                            ],
-                                            default => [],
-                                        })
+                                        ->schema([
+                                            Select::make('hari1')
+                                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
+                                                ->label('Hari 1')
+                                                ->options(function () {
+                                                    return Hari::getOptions();
+                                                })
+                                                ->required(),
+                                            Select::make('hari2')
+                                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
+                                                ->label('Hari 2')
+                                                ->options(function () {
+                                                    return Hari::getOptions();
+                                                })
+                                                ->required(),
+                                        ])
                                         ->columns(2)
-                                        ->key('dynamicTypeFields'),
+                                        // TAMPILKAN HANYA JIKA frekuensi == '4'
+                                        ->visible(fn(Get $get): bool => $get('frekuensi') == '4')
+                                        ->disabled(fn(Get $get): bool => $get('frekuensi') != '4'),
                                     Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
                                         ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),

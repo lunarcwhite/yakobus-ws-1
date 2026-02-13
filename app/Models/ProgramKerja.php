@@ -12,6 +12,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\ScheduleConflictChecker;
 
 class ProgramKerja extends Model
@@ -131,7 +132,7 @@ class ProgramKerja extends Model
         }
 
 
-        if ($this->aktor()->where('id_peran', 16)->where('id_employee', '!=', null)->count() == 0) {
+        if (!ProgramKerjaPicPicker::get($this)) {
             $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
         }
 

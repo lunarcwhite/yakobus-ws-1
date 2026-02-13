@@ -4,7 +4,10 @@ namespace App\Filament\Components;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\ColoringNamaProgramKerjaBasedOnPriority;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
+use App\Models\BiWeeklyDates;
+use App\Utils\ProgramKerjaPicPicker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -13,6 +16,8 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 
 class ProgramKerjaTabs
@@ -90,9 +95,11 @@ class ProgramKerjaTabs
                     'Informasi project',
                     [
                         Group::make()->schema([
-                            TextEntry::make('nama_program_kerja')->label('Nama project'),
+                            TextEntry::make('nama_program_kerja')
+                                ->state(fn($record) => ColoringNamaProgramKerjaBasedOnPriority::make($record))
+                                ->label('Nama project'),
                             TextEntry::make('pic_project')->label('PIC project')
-                                ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                                ->state(fn($record) => ProgramKerjaPicPicker::get($record) ?? 'Belum ada PIC project'),
                             TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                         ])->columns(3),
                         Group::make()->schema([
@@ -252,10 +259,22 @@ class ProgramKerjaTabs
                             ->schema([
                                 Group::make()
                                     ->schema([
+                                        TextEntry::make('id')
+                                            ->hidden(),
                                         TextEntry::make('nama_kegiatan')
                                             ->label('Event'),
                                         TextEntry::make('frekuensi')
-                                            ->label('Frekuensi pelaksanaan event'),
+                                            ->label('Frekuensi pelaksanaan event')
+                                            ->belowContent(function ($state, Get $get) {
+                                                $idEvent = $get('id');
+                                                if ($state->value == 4) {
+                                                    $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                                    if ($biWeeklyDate) {
+                                                        return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
+                                                    }
+                                                }
+                                                return null;
+                                            }),
                                     ])->columns(2),
                                 Group::make()
                                     ->schema([
@@ -283,6 +302,12 @@ class ProgramKerjaTabs
                                     TextEntry::make('tanggal_selesai_kegiatan')
                                         ->label('Event end date')
                                         ->date('d F Y'),
+                                ])->columns(2),
+                                Group::make()->schema([
+                                    TextEntry::make('jam_mulai')
+                                        ->label('Jam mulai event'),
+                                    TextEntry::make('jam_selesai')
+                                        ->label('Jam selesai event'),
                                 ])->columns(2),
                                 RepeatableEntry::make('sasaranPeserta')
                                     ->hiddenLabel()

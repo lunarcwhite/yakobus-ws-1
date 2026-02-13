@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Filament\Helpers;
+
+use App\Models\ProgramKerja;
+use Illuminate\Support\HtmlString;
+
+class ColoringNamaProgramKerjaBasedOnPriority
+{
+    public static function make(ProgramKerja $record)
+    {
+        $color = [
+            1 => 'green',
+            2 => 'blue',
+            3 => 'yellow',
+            4 => 'red',
+        ];
+
+        if (! $record) {
+            return false;
+        }
+
+        $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority]}'>{$record->nama_program_kerja}</span>";
+
+
+        return new HtmlString($namaProject);
+    }
+}
