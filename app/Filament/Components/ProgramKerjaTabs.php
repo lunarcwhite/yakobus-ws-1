@@ -250,28 +250,32 @@ class ProgramKerjaTabs
                             //     TableColumn::make('Event end date'),
                             // ])
                             ->schema([
-                                Group::make()->schema([
-                                    TextEntry::make('nama_kegiatan')
-                                        ->label('Event'),
-                                    TextEntry::make('frekuensi')
-                                        ->label('Frekuensi pelaksanaan event'),
-                                    TextEntry::make('pelaksanaan_termasuk_hari_weekend')
-                                        ->hiddenLabel()
-                                        ->formatStateUsing(
-                                            fn() => 'Pelaksanaan event termasuk di hari weekend'
-                                        )
-                                        ->visible(
-                                            function ($state) {
-                                                if ($state === 1) {
-                                                    return true;
-                                                } else {
-                                                    return false;
+                                Group::make()
+                                    ->schema([
+                                        TextEntry::make('nama_kegiatan')
+                                            ->label('Event'),
+                                        TextEntry::make('frekuensi')
+                                            ->label('Frekuensi pelaksanaan event'),
+                                    ])->columns(2),
+                                Group::make()
+                                    ->schema([
+                                        TextEntry::make('pelaksanaan_termasuk_hari_weekend')
+                                            ->hiddenLabel()
+                                            ->formatStateUsing(
+                                                fn() => 'Pelaksanaan event termasuk di hari weekend'
+                                            )
+                                            ->visible(
+                                                function ($state) {
+                                                    if ($state === 1) {
+                                                        return true;
+                                                    } else {
+                                                        return false;
+                                                    }
                                                 }
-                                            }
-                                        )
-                                        ->color('info')
-                                        ->icon('heroicon-o-check-circle'),
-                                ])->columns(3),
+                                            )
+                                            ->color('info')
+                                            ->icon('heroicon-o-check-circle'),
+                                    ])->columns(2),
                                 Group::make()->schema([
                                     TextEntry::make('tanggal_mulai_kegiatan')
                                         ->label('Event start date')

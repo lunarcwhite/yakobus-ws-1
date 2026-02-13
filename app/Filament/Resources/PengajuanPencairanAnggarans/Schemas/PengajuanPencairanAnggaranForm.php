@@ -94,7 +94,7 @@ class PengajuanPencairanAnggaranForm
                                         ->unique()
                                         ->all();
                                 })
-                                ->disabled(fn (Get $get) => blank($get('../../id_program_kerja')))
+                                ->disabled(fn(Get $get) => blank($get('../../id_program_kerja')))
                                 ->required(),
                         ]),
                 ])->columnSpanFull(),
@@ -106,16 +106,17 @@ class PengajuanPencairanAnggaranForm
                             'Cash' => 'Cash',
                         ])
                         ->live()
-                        ->afterStateUpdated(fn (Select $component) => $component
-                            ->getContainer()
-                            ->getComponent('dynamicTypeFields')
-                            ->getChildSchema()
-                            ->fill()
+                        ->afterStateUpdated(
+                            fn(Select $component) => $component
+                                ->getContainer()
+                                ->getComponent('dynamicTypeFields')
+                                ->getChildSchema()
+                                ->fill()
                         )
                         ->required(),
                     Group::make()
                         ->relationship('ifJenisPengajuanPencairanAnggaranIsTransfer')
-                        ->schema(fn (Get $get): array => match ($get('jenis_pencairan_anggaran')) {
+                        ->schema(fn(Get $get): array => match ($get('jenis_pencairan_anggaran')) {
                             'Transfer Langsung', 'Transfer PIC' => [
                                 TextInput::make('nama_bank')
                                     ->label('Nama bank')

@@ -36,6 +36,7 @@ use Illuminate\Support\HtmlString;
 use Closure;
 use Filament\Forms\Components\TimePicker;
 use App\Enums\StatusFrekuensi;
+use App\Enums\Hari;
 
 class ProgramKerjaForm
 {
@@ -370,9 +371,39 @@ class ProgramKerjaForm
                                         ->label('Frekuensi pelaksanaan event')
                                         ->options(function () {
                                             return StatusFrekuensi::getOptions();
-                                        }),
+                                        })
+                                        ->live()
+                                        ->afterStateUpdated(
+                                            fn(Select $component) => $component
+                                                ->getContainer()
+                                                ->getComponent('dynamicTypeFields')
+                                                ->getChildSchema()
+                                                ->fill()
+                                        )
+                                        ->required(),
+                                    Group::make()
+                                        ->relationship('biWeeklyDates')
+                                        ->schema(fn(Get $get): array => match ($get('frekuensi')) {
+                                            '4' => [
+                                                Select::make('hari1')
+                                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
+                                                    ->label('Hari 1')
+                                                    ->options(function () {
+                                                        return Hari::getOptions();
+                                                    }),
+                                                Select::make('hari2')
+                                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
+                                                    ->label('Hari')
+                                                    ->options(function () {
+                                                        return Hari::getOptions();
+                                                    }),
+                                            ],
+                                            default => [],
+                                        })
+                                        ->columns(2)
+                                        ->key('dynamicTypeFields'),
                                     Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
-                                        ->label('Pelaksanaan event ini termasuk hari weekend?')
+                                        ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                                 ])
                                 ->collapsible()

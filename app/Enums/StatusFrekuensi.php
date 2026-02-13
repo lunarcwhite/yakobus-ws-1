@@ -20,7 +20,7 @@ enum StatusFrekuensi: int implements HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::Sekali => 'Sekali',
+            self::Sekali => 'Sekali Secara Kontinu',
             self::Harian => 'Harian',
             self::BiWeekly => '2 kali seminggu',
             self::Mingguan => 'Mingguan',
