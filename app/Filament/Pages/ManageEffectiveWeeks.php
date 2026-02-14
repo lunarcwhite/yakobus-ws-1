@@ -8,7 +8,12 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Filament\Actions\Action;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -29,7 +34,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use UnitEnum;
 
-class ManageEffectiveWeeks extends Page implements HasForms, HasTable
+class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTable
 {
     use HasPageShield;
     use InteractsWithForms;
@@ -52,7 +57,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         return $table
             ->query(
                 PenjadwalanEfektif::query()
-                    ->where('nama', 'Pembelajaran Efektif')
+
                     ->latest('tanggal_mulai')
             )
             ->columns([
@@ -74,6 +79,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             ])
             ->filters([
                 // Add filters here if needed (e.g. by Year)
+            ])
+            ->recordActions([
+                DeleteAction::make(),
             ])
             ->headerActions([
                 Action::make('manage_weeks')
@@ -140,6 +148,57 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->action(function (array $data) {
                         $this->saveWeeks($data);
                     }),
+                CreateAction::make('tambah_penjadwalan')
+                    ->model(PenjadwalanEfektif::class)
+                    ->label('Tambah Penjadwalan')
+                    ->icon('heroicon-o-plus')
+                    ->schema([
+                        Section::make()->schema([
+                            // Select::make('id_unit')
+                            //     ->relationship('organization', 'nama_organization')
+                            //     ->label('Unit / Organization')
+                            //     ->searchable()
+                            //     ->preload()
+                            //     ->required(),
+
+                            TextInput::make('nama')
+                                ->default('Pembelajaran Efektif')
+                                ->label('Nama Penjadwalan')
+                                ->required()
+                                ->maxLength(255),
+
+                            Select::make('kategori')
+                                ->relationship('kategoriPenjadwalan', 'name')
+                                ->label('Kategori')
+                                ->default(0)
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+
+                            DatePicker::make('tanggal_mulai')
+                                ->label('Tanggal Mulai')
+                                ->required(),
+                            DatePicker::make('tanggal_selesai')
+                                ->label('Tanggal Selesai')
+
+                                ->afterOrEqual('tanggal_mulai')
+                                ->required(),
+                        ])
+                            ->compact()
+                            ->columns(2)
+                            ->columnSpanFull(),
+
+                    ])
+                    ->action(function (array $data) {
+                        $user = Auth::user();
+
+                        $data['id_unit'] = $user->id_organization;
+                        $data['created_by'] = $user->id;
+
+                        PenjadwalanEfektif::create($data);
+                    })
+                    ->successNotificationTitle('Jadwal efektif berhasil ditambahkan!'),
+
             ]);
     }
 

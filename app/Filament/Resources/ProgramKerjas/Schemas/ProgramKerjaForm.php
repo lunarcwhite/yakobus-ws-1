@@ -19,6 +19,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Group;
@@ -34,7 +35,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Closure;
-use Filament\Forms\Components\TimePicker;
 use App\Enums\StatusFrekuensi;
 use App\Enums\Hari;
 
@@ -145,7 +145,7 @@ class ProgramKerjaForm
                                         return KategoriOutcomeMaper::fetch($user->organization->nama_organization);
                                     })
                                     ->default(function () use ($user) {
-                                        if (!in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
+                                        if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
                                             return 5 ?? null;
                                         }
                                     }),
@@ -235,7 +235,7 @@ class ProgramKerjaForm
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->afterStateUpdated(
                                         function (Get $get, Set $set) {
-                                            //isi ketika kosong cuy
+                                            // isi ketika kosong cuy
                                             if (empty($get('tanggal_selesai_rentang_program'))) {
                                                 $set('tanggal_selesai_rentang_program', $get('tanggal_mulai_rentang_program'));
                                             }
@@ -405,7 +405,7 @@ class ProgramKerjaForm
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {
                                     return $state['nama_kegiatan'] . ' dari ' . $state['tanggal_mulai_kegiatan'] . ' sampai ' . $state['tanggal_selesai_kegiatan'] ?? '';
-                                })
+                                }),
                         ]),
                     // Step::make('Peserta Project')
                     //     ->icon(Heroicon::UserGroup)
@@ -435,8 +435,8 @@ class ProgramKerjaForm
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
                                             ->label("Daftar activity dari : {$fase->fase} phase")
                                             ->belowContent(function () use ($fase) {
-                                                if ($fase->fase == "Design") {
-                                                    return new HtmlString("<strong>Note: Anda sekarang sedang ada di fase ini.</strong>");
+                                                if ($fase->fase == 'Design') {
+                                                    return new HtmlString('<strong>Note: Anda sekarang sedang ada di fase ini.</strong>');
                                                 } else {
                                                     return null;
                                                 }
@@ -449,8 +449,8 @@ class ProgramKerjaForm
                                                     ->label('Activity')
                                                     ->rows(2)
                                                     ->default(function () use ($fase) {
-                                                        if ($fase->fase == "Design") {
-                                                            return "Penyusunan Desain Project";
+                                                        if ($fase->fase == 'Design') {
+                                                            return 'Penyusunan Desain Project';
                                                         } else {
                                                             return null;
                                                         }
@@ -459,8 +459,8 @@ class ProgramKerjaForm
                                                     ->label('Activity Output')
                                                     ->rows(2)
                                                     ->default(function () use ($fase) {
-                                                        if ($fase->fase == "Design") {
-                                                            return "Desain Project";
+                                                        if ($fase->fase == 'Design') {
+                                                            return 'Desain Project';
                                                         } else {
                                                             return null;
                                                         }
@@ -725,7 +725,7 @@ class ProgramKerjaForm
                         ]),
                 ])
                     ->skippable()
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 }
