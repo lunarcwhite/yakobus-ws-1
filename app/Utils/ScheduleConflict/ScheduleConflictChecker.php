@@ -2,6 +2,7 @@
 
 namespace App\Utils\ScheduleConflict;
 
+use App\Models\KategoriOutcome;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 
@@ -17,7 +18,7 @@ class ScheduleConflictChecker
     /**
      * @return array{has_conflict: bool, conflicts: array<int, array>}
      */
-    public function check(TanggalPelaksanaanKegiatan $event, int $bufferMinutes = 0): array
+    public function check(TanggalPelaksanaanKegiatan $event, int $bufferMinutes = 0, ?array $allowedProgramStatuses = null): array
     {
         // Load relasi yang dibutuhkan untuk label & priority
         $event->loadMissing([
@@ -41,7 +42,7 @@ class ScheduleConflictChecker
         [$minDt, $maxDt] = $this->minMaxFromSlots($eventSlots);
 
         // 2) Kandidat event lain: priority <= currentPriority + share peserta + exclude pk
-        $candidateEvents = $this->queryCandidateEvents($event, $priority, $participantJenjangIds);
+        $candidateEvents = $this->queryCandidateEvents($event, $priority, $participantJenjangIds, $allowedProgramStatuses);
 
         // Eager load untuk label & expander BiWeekly (kalau perlu relasi lain nanti)
         $candidateEvents->loadMissing([
@@ -126,9 +127,15 @@ class ScheduleConflictChecker
         ];
     }
 
-    protected function queryCandidateEvents(TanggalPelaksanaanKegiatan $event, int $priority, array $participantJenjangIds)
-    {
+    protected function queryCandidateEvents(
+        TanggalPelaksanaanKegiatan $event,
+        int $priority,
+        array $participantJenjangIds,
+        ?array $allowedProgramStatuses = null
+    ) {
         // NOTE: Ini versi simple (tanpa filter tanggal). Nanti bisa dioptimasi.
+        $statusValues = $this->normalizeStatusValues($allowedProgramStatuses);
+
         return TanggalPelaksanaanKegiatan::query()
             ->whereKeyNot($event->id)
             ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
@@ -136,6 +143,15 @@ class ScheduleConflictChecker
             })
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
                 $q->where('priority', '<=', $priority);
+            })
+            ->when($statusValues !== null, function ($q) use ($statusValues) {
+                // kalau empty array => abaikan semua event lain
+                if (empty($statusValues)) {
+                    $q->whereRaw('1=0');
+                    return;
+                }
+
+                $q->whereHas('programKerja', fn($pq) => $pq->whereIn('status_approval', $statusValues));
             })
             ->get();
     }
@@ -247,5 +263,151 @@ class ScheduleConflictChecker
         }
 
         return $out;
+    }
+
+    public function checkDraft(array $payload, ?int $excludeEventId = null, int $bufferMinutes = 0, ?array $allowedProgramStatuses = null): array
+    {
+        $statusValues = $this->normalizeStatusValues($allowedProgramStatuses);
+
+        $priority = (int) ($payload['priority'] ?? 999999);
+
+        $participantJenjangIds = array_values(array_unique(array_filter(
+            $payload['participant_jenjang_ids'] ?? []
+        )));
+
+        $eventSlots = $this->expander->expandEventSlotsFromPayload($payload);
+        [$minDt, $maxDt] = $this->minMaxFromSlots($eventSlots);
+
+        $candidateEvents = TanggalPelaksanaanKegiatan::query()
+            ->when($excludeEventId, fn($q) => $q->whereKeyNot($excludeEventId))
+            ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
+            ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
+            ->when($statusValues !== null, function ($q) use ($statusValues) {
+                if (empty($statusValues)) {
+                    $q->whereRaw('1=0');
+                    return;
+                }
+                $q->whereHas('programKerja', fn($pq) => $pq->whereIn('status_approval', $statusValues));
+            })
+            ->get();
+
+
+        $candidateEvents->loadMissing([
+            'programKerja.kategoriOutcome.penjadwalanKategori',
+            'sasaranPeserta.jenjang',
+        ]);
+
+        $candidateSlots = [];
+        foreach ($candidateEvents as $cand) {
+            foreach ($this->expander->expandEventSlots($cand) as $slot) {
+                $slot->meta['candidate_event'] = $cand;
+                $candidateSlots[] = $slot;
+            }
+        }
+
+        $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
+        $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+
+        $conflicts = [];
+
+        // event vs event
+        foreach ($eventSlots as $es) {
+            foreach ($candidateSlots as $cs) {
+                /** @var TanggalPelaksanaanKegiatan $candEvent */
+                $candEvent = $cs->meta['candidate_event'];
+
+                $candJenjangIds = $candEvent->sasaranPeserta
+                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
+
+                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+                if (empty($intersect)) continue;
+
+                if (!OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
+
+                foreach ($intersect as $jid) {
+                    $conflicts[] = $this->makeEventConflictItemFromDraft($payload, $candEvent, $cs, (int) $jid);
+                }
+            }
+        }
+
+        // event vs global blockers + school hours
+        foreach ($eventSlots as $es) {
+            foreach ($holidaySlots as $hs) {
+                if (OverlapEngine::overlaps($es, $hs, $bufferMinutes)) {
+                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es);
+                }
+            }
+            foreach ($foundationSlots as $fs) {
+                if (OverlapEngine::overlaps($es, $fs, $bufferMinutes)) {
+                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es);
+                }
+            }
+            foreach ($schoolSlots as $ss) {
+                if (OverlapEngine::overlaps($es, $ss, $bufferMinutes)) {
+                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es);
+                }
+            }
+        }
+
+        $conflicts = $this->dedup($conflicts);
+
+        return [
+            'has_conflict' => count($conflicts) > 0,
+            'conflicts' => $conflicts,
+        ];
+    }
+
+    protected function makeEventConflictItemFromDraft(array $payload, TanggalPelaksanaanKegiatan $other, Slot $otherSlot, int $participantJenjangId): array
+    {
+        $mainLabel = ($payload['program_name'] ?? 'Program Kerja') . ' — ' . ($payload['nama_kegiatan'] ?? 'Kegiatan');
+        $otherLabel = $this->labelProgramAndEvent($other);
+
+        $draftKey = $payload['draft_key'] ?? null;
+        $draftPrefix = $draftKey ? "[Draft Event] " : "[Draft Event] ";
+
+        return [
+            'source_type' => 'event',
+            'source_id' => $other->id,
+            'participant_jenjang_id' => $participantJenjangId,
+            'label' => $draftPrefix . $otherLabel,
+            'color' => '#1d4ed8',
+            'text' => "{$mainLabel} bertabrakan dengan {$otherLabel} (" .
+                OverlapEngine::fmt($otherSlot->startAt) . " s/d " . OverlapEngine::fmt($otherSlot->endAt) .
+                ").",
+        ];
+    }
+
+    /**
+     * Helper untuk ambil priority dari id_kategori_outcome (draft ProgramKerja).
+     */
+    public function resolvePriorityFromKategoriOutcomeId(int $kategoriOutcomeId): int
+    {
+        if ($kategoriOutcomeId <= 0) return 999999;
+
+        $ko = KategoriOutcome::query()
+            ->with('penjadwalanKategori')
+            ->find($kategoriOutcomeId);
+
+        return (int) ($ko?->penjadwalanKategori?->priority ?? 999999);
+    }
+
+    protected function normalizeStatusValues(?array $allowedProgramStatuses): ?array
+    {
+        if ($allowedProgramStatuses === null) {
+            return null;
+        }
+
+        $values = [];
+        foreach ($allowedProgramStatuses as $s) {
+            if (is_object($s) && property_exists($s, 'value')) {
+                $values[] = (int) $s->value; // enum backed value
+            } else {
+                $values[] = (int) $s;
+            }
+        }
+
+        $values = array_values(array_unique(array_filter($values, fn($v) => $v !== null)));
+        return $values ?: []; // kalau kosong, berarti "tidak ada blocker status"
     }
 }

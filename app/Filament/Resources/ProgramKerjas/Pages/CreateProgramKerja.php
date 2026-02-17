@@ -5,12 +5,13 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Services\CreateUserForEmployee;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use App\Services\SyncToCalendar;
 use App\Traits\HandlesDraftAction;
-use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\HtmlString;
 
 class CreateProgramKerja extends CreateRecord
@@ -21,7 +22,18 @@ class CreateProgramKerja extends CreateRecord
 
     protected static ?string $title = 'Buat Desain Project';
 
-    public $ignoreConflicts = false;
+    public bool $ignoreConflicts = false;
+
+    /**
+     * Format:
+     * [
+     *   $draftKey => [
+     *      'title' => 'Program — Kegiatan',
+     *      'items' => [ conflict1, conflict2, ... ],
+     *   ],
+     * ]
+     */
+    protected array $draftConflicts = [];
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
@@ -36,34 +48,36 @@ class CreateProgramKerja extends CreateRecord
         return $data;
     }
 
+    /**
+     * Pastikan action modal ini "terdaftar" agar bisa di-mount dari beforeCreate(),
+     * tapi tidak perlu ditampilkan sebagai tombol.
+     */
+    protected function getFormActions(): array
+    {
+        return [
+            ...parent::getFormActions(),
+            $this->openConflictConfirmationAction()
+                ->hidden(), // supaya tidak muncul sebagai tombol
+        ];
+    }
+
     protected function beforeCreate(): void
     {
         if ($this->ignoreConflicts) {
             return;
         }
 
-        $activities = $this->data['tanggal_pelaksanaan_kegiatan'] ?? [];
+        $state = $this->form->getRawState();
 
-        foreach ($activities as $item) {
-            if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
-                Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                // $this->halt();
-                return;
-            }
-        }
+        $message = app(DraftProgramKerjaScheduleConflict::class)
+            ->execute(state: $state, excludeEventId: null, bufferMinutes: 0);
 
-        $orgId = $this->data['id_organization'] ?? auth()->user()?->id_organization;
-
-        $conflictMessage = (new ScheduleConflictChecker)
-            ->setActivities($activities)
-            ->setOrganizationId($orgId)
-            ->getFormattedHtmlResult();
-
-        if ($conflictMessage) {
-            $this->mountAction('openConflictConfirmation', ['message' => $conflictMessage]);
-            $this->halt();
+        if ($message) {
+            $this->mountAction('openConflictConfirmation', ['message' => $message]);
+            throw new Halt();
         }
     }
+
 
     public function openConflictConfirmationAction(): Action
     {
@@ -72,6 +86,7 @@ class CreateProgramKerja extends CreateRecord
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
+            ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
@@ -108,14 +123,8 @@ class CreateProgramKerja extends CreateRecord
             }
         }
 
-        /**
-         * NOTE: JIKA GAGAL SYNC NANTI DI THROW KAN DAN KASIH NOTIFIKASI KALAU SYNC NYA GAGAL
-         */
-
-        // 4. Penjadwalan Otomatis (Menggunakan service)
         app(SyncToCalendar::class)->execute($record);
 
-        // 5. Checkbox Pembinaan
         if ($data['proker_pembinaan'] ?? false) {
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         }

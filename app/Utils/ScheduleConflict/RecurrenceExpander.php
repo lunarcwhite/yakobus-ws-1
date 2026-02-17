@@ -187,4 +187,100 @@ class RecurrenceExpander
         $days = array_values(array_filter([$hari1, $hari2]));
         return count($days) ? $days : null;
     }
+
+    /**
+     * Expand slot dari payload draft (data form), bukan model DB.
+     *
+     * Payload minimal:
+     * - tanggal_mulai_kegiatan, tanggal_selesai_kegiatan, jam_mulai, jam_selesai
+     * - frekuensi, pelaksanaan_termasuk_hari_weekend
+     * - biweekly_days (opsional) => ['Selasa','Jumat'] atau null
+     */
+    public function expandEventSlotsFromPayload(array $payload): array
+    {
+        $startDate = Carbon::parse($payload['tanggal_mulai_kegiatan'])->startOfDay();
+        $endDate   = Carbon::parse($payload['tanggal_selesai_kegiatan'])->startOfDay();
+
+        $startTime = $payload['jam_mulai'];
+        $endTime   = $payload['jam_selesai'];
+
+        $freq = (int) ($payload['frekuensi'] ?? 0);
+        $includeWeekend = (bool) ($payload['pelaksanaan_termasuk_hari_weekend'] ?? false);
+
+        // Sekali (0) = kontinu start_date+jam_mulai s/d end_date+jam_selesai
+        if ($freq === 0) {
+            $startAt = Carbon::parse($startDate->toDateString() . ' ' . $startTime);
+            $endAt   = Carbon::parse($endDate->toDateString() . ' ' . $endTime);
+
+            if ($endAt->lte($startAt)) {
+                $endAt->addDay();
+            }
+
+            return [
+                new Slot(
+                    startAt: $startAt,
+                    endAt: $endAt,
+                    sourceType: 'event',
+                    sourceId: null,
+                    participantJenjangId: null,
+                    meta: ['draft' => true, 'draft_key' => $payload['draft_key'] ?? null],
+                ),
+            ];
+        }
+
+        $dates = match ($freq) {
+            1 => $this->dailyDates($startDate, $endDate, $includeWeekend),
+            2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
+            3 => $this->monthlyDates($startDate, $endDate, $includeWeekend),
+            4 => $this->biWeeklyDatesFromPayload($payload, $startDate, $endDate, $includeWeekend),
+            default => $this->dailyDates($startDate, $endDate, $includeWeekend),
+        };
+
+        $slots = [];
+        foreach ($dates as $d) {
+            $startAt = Carbon::parse($d->toDateString() . ' ' . $startTime);
+            $endAt   = Carbon::parse($d->toDateString() . ' ' . $endTime);
+
+            if ($endAt->lte($startAt)) {
+                $endAt->addDay();
+            }
+
+            $slots[] = new Slot(
+                startAt: $startAt,
+                endAt: $endAt,
+                sourceType: 'event',
+                sourceId: null,
+                participantJenjangId: null,
+                meta: ['draft' => true, 'draft_key' => $payload['draft_key'] ?? null],
+            );
+        }
+
+        return $slots;
+    }
+
+    private function biWeeklyDatesFromPayload(array $payload, Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $days = $payload['biweekly_days'] ?? null;
+        if (!$days || !is_array($days) || count($days) === 0) {
+            $days = ['Senin', 'Rabu'];
+        }
+
+        $targetDows = array_unique(array_map(
+            fn($d) => DayNameMapper::carbonDowFromIndo((string) $d),
+            $days
+        ));
+
+        $out = [];
+        $cur = $start->copy();
+        while ($cur->lte($end)) {
+            if (in_array($cur->dayOfWeek, $targetDows, true)) {
+                if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
+                    $out[] = $cur->copy();
+                }
+            }
+            $cur->addDay();
+        }
+
+        return $out;
+    }
 }

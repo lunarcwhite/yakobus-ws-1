@@ -612,27 +612,133 @@ class ProgramKerjaTabs
     {
         return Tab::make('Overlap date')
             ->badge(function ($record) {
-                $jumlah = count($record->overlapDate ?? []);
+                $groups = $record->overlapDate ?? [];
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
-                    return $jumlah;
+                $jumlah = 0;
+                foreach ($groups as $g) {
+                    foreach (($g['categories'] ?? []) as $cat) {
+                        $jumlah += is_array($cat['items'] ?? null) ? count($cat['items']) : 0;
+                    }
                 }
 
-                return null;
+                return $jumlah > 0 ? $jumlah : null;
             })
             ->schema([
-                RepeatableEntry::make('overlapDate')
-                    ->hiddenLabel()
-                    ->table([
-                        TableColumn::make('Overlap date'),
-                    ])
-                    ->schema([
-                        TextEntry::make('text'),
-                    ])
-                    ->columns(2)
-                    ->placeholder('Project ini tidak memiliki tanggal event yang overlap'),
+                Tabs::make('overlap_categories_tabs')
+                    ->tabs(function ($record) {
+                        $groups = $record->overlapDate ?? [];
+
+                        // Map label & urutan tab
+                        $catMeta = [
+                            'event' => 'Event',
+                            'school_hours' => 'Jam Sekolah',
+                            'holiday' => 'Hari Libur',
+                            'foundation' => 'Hari Pondasi',
+                            'other' => 'Lainnya',
+                        ];
+
+                        // siapkan bucket per kategori
+                        $bucket = [];
+                        foreach (array_keys($catMeta) as $k) {
+                            $bucket[$k] = [
+                                'count' => 0,
+                                'rows' => [], // per event yang punya konflik di kategori ini
+                            ];
+                        }
+
+                        // Distribusikan event-group ke bucket kategori
+                        foreach ($groups as $g) {
+                            $title = $g['title'] ?? '-';
+                            $meta = $g['meta'] ?? [];
+
+                            $tglMulai = $meta['tanggal_mulai_kegiatan'] ?? '-';
+                            $tglSelesai = $meta['tanggal_selesai_kegiatan'] ?? '-';
+                            $jamMulai = $meta['jam_mulai'] ?? '-';
+                            $jamSelesai = $meta['jam_selesai'] ?? '-';
+
+                            $peserta = $meta['participant_jenjang_names'] ?? [];
+                            $pesertaLine = is_array($peserta) && count($peserta) ? implode(', ', $peserta) : '-';
+
+                            $metaLine = "{$tglMulai} {$jamMulai} — {$tglSelesai} {$jamSelesai}\nPeserta: {$pesertaLine}";
+
+                            foreach (($g['categories'] ?? []) as $cat) {
+                                $key = $cat['key'] ?? null;
+                                $items = $cat['items'] ?? [];
+
+                                if (!$key || !isset($bucket[$key])) {
+                                    $key = 'other';
+                                }
+
+                                if (!is_array($items) || count($items) === 0) {
+                                    continue;
+                                }
+
+                                $bucket[$key]['count'] += count($items);
+
+                                $bucket[$key]['rows'][] = [
+                                    'event_title' => $title,
+                                    'event_meta_line' => $metaLine,
+                                    'items' => array_values($items),
+                                ];
+                            }
+                        }
+
+                        // Render tabs
+                        return collect($catMeta)->map(function ($label, $key) use ($bucket) {
+                            $rows = $bucket[$key]['rows'] ?? [];
+                            $count = (int) ($bucket[$key]['count'] ?? 0);
+
+                            return Tab::make($label)
+                                ->badge($count > 0 ? $count : null)
+                                ->schema([
+                                    Section::make("Konflik: {$label}")
+                                        ->schema([
+                                            // per event yang punya konflik di kategori ini
+                                            RepeatableEntry::make("overlap_cat_rows_{$key}")
+                                                ->hiddenLabel()
+                                                ->state(fn() => $rows)
+                                                ->schema([
+                                                    TextEntry::make('event_title')
+                                                        ->hiddenLabel()
+                                                        ->weight('bold')
+                                                        ->columnSpanFull(),
+
+                                                    TextEntry::make('event_meta_line')
+                                                        ->hiddenLabel()
+                                                        ->formatStateUsing(fn($state) => $state ?? '')
+                                                        ->columnSpanFull(),
+
+                                                    RepeatableEntry::make('items')
+                                                        ->hiddenLabel()
+                                                        ->schema([
+                                                            TextEntry::make('label')
+                                                                ->hiddenLabel()
+                                                                ->weight('bold')
+                                                                ->columnSpanFull(),
+
+                                                            TextEntry::make('text')
+                                                                ->hiddenLabel()
+                                                                ->columnSpanFull(),
+
+                                                            TextEntry::make('participant_jenjang_name')
+                                                                ->hiddenLabel()
+                                                                ->visible(fn($state) => !empty($state))
+                                                                ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
+                                                                ->columnSpanFull(),
+                                                        ])
+                                                        ->columnSpanFull(),
+                                                ])
+                                                ->placeholder("Tidak ada konflik untuk kategori {$label}.")
+                                                ->columnSpanFull(),
+                                        ])
+                                        ->columns(1)
+                                        ->columnSpanFull(),
+                                ]);
+                        })->values()->all();
+                    }),
             ]);
     }
+
 
     public static function only(string $tab, $user = null): Tab
     {

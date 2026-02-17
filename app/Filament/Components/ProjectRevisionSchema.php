@@ -7,6 +7,7 @@ use App\Filament\Helpers\IssuePickerFormHelper;
 use App\Filament\Helpers\TooltipProgramKerjaHelper;
 use App\Models\ProgramKerja;
 use App\Utils\ProjectIssueListMapper;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -16,12 +17,14 @@ class ProjectRevisionSchema
 {
     public static function make(ProgramKerja $record, $canAddManually = true): array
     {
-        $conflicts = $record->getScheduleConflictAlert(
-            global: true,
-            asHtml: false
-        );
+        $state = $record->toScheduleConflictState();
 
-        $issuesList = ProjectIssueListMapper::make($conflicts ?? []);
+        $raw = app(DraftProgramKerjaScheduleConflict::class)
+            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0);
+
+        // $raw sudah format v2: ['has_conflict' => bool, 'conflicts' => [...]]
+        $issuesList = ProjectIssueListMapper::make($raw);
+
 
         return [
             TextEntry::make('nama_program_kerja')

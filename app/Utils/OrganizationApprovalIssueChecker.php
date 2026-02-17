@@ -2,14 +2,13 @@
 
 namespace App\Utils;
 
-use App\Enums\StatusApproval;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanStrategis;
 
 class OrganizationApprovalIssueChecker
 {
-    public static function execute(int $organizationId, StatusApproval $status, ?int $tahun = null): array
+    public static function execute(int $organizationId, array $status, ?int $tahun = null): array
     {
         /**
          * ===============================
@@ -39,7 +38,7 @@ class OrganizationApprovalIssueChecker
 
         $programs = ProgramKerja::query()
             ->where('id_organization', $organizationId)
-            ->where('status_approval', $status)
+            ->whereIn('status_approval', $status)
             ->with('tanggalPelaksanaanKegiatan')
             ->get();
 

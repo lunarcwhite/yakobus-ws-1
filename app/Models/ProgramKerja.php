@@ -534,4 +534,60 @@ class ProgramKerja extends Model
     {
         return $this->belongsTo(KategoriOutcome::class, 'id_kategori_outcome', 'id');
     }
+
+
+    public function toScheduleConflictState(): array
+    {
+        // eager-load biar tidak N+1
+        $events = $this->tanggalPelaksanaanKegiatan()
+            ->with(['sasaranPeserta', 'biWeeklyDates'])
+            ->get();
+
+        // Bentuk seperti raw state form
+        $tanggalPelaksanaan = [];
+
+        foreach ($events as $event) {
+            // sasaran_Peserta di form berbentuk array keyed UUID,
+            // di sini cukup array list, service kamu hanya butuh pluck('id_jenjang')
+            $sasaran = $event->sasaranPeserta
+                ->map(function ($sp) {
+                    return [
+                        'id_jenjang' => $sp->id_jenjang,
+                        // field lain boleh ada/tidak, tidak dipakai oleh service
+                        'jumlah_peserta' => $sp->jumlah_peserta ?? null,
+                        'id_satuan_peserta' => $sp->id_satuan_peserta ?? null,
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $biWeeklyDates = null;
+            if ($event->biWeeklyDates && $event->frekuensi->value == 4) {
+                $biWeeklyDates = [
+                    'hari1' => $event->biWeeklyDates->hari1,
+                    'hari2' => $event->biWeeklyDates->hari2,
+                ];
+            }
+
+            // Penting: key numeric = id event -> service bisa exclude dirinya sendiri (edit-safe)
+            $tanggalPelaksanaan[(string) $event->id] = [
+                'id' => $event->id,
+                'nama_kegiatan' => $event->nama_kegiatan,
+                'tanggal_mulai_kegiatan' => $event->tanggal_mulai_kegiatan,
+                'tanggal_selesai_kegiatan' => $event->tanggal_selesai_kegiatan,
+                'jam_mulai' => $event->jam_mulai,
+                'jam_selesai' => $event->jam_selesai,
+                'frekuensi' => (int) $event->frekuensi->value,
+                'pelaksanaan_termasuk_hari_weekend' => (bool) $event->pelaksanaan_termasuk_hari_weekend,
+                'sasaran_Peserta' => $sasaran,
+                'biWeeklyDates' => $biWeeklyDates,
+            ];
+        }
+
+        return [
+            'id_kategori_outcome' => $this->id_kategori_outcome,
+            'nama_program_kerja' => $this->nama_program_kerja,
+            'tanggal_pelaksanaan_kegiatan' => $tanggalPelaksanaan,
+        ];
+    }
 }

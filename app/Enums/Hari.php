@@ -2,52 +2,84 @@
 
 namespace App\Enums;
 
-// use Filament\Support\Contracts\HasColor;
+use Carbon\Carbon;
 use Filament\Support\Contracts\HasLabel;
 
 enum Hari: string implements HasLabel
 {
     case Senin = "Senin";
     case Selasa = "Selasa";
-
     case Rabu = "Rabu";
-
     case Kamis = "Kamis";
-
     case Jumat = "Jumat";
-
     case Sabtu = "Sabtu";
-
     case Minggu = "Minggu";
 
     public function getLabel(): ?string
     {
-        return match ($this) {
-            self::Senin => 'Senin',
-            self::Selasa => 'Selasa',
-            self::Rabu => 'Rabu',
-            self::Kamis => 'Kamis',
-            self::Jumat => 'Jumat',
-            self::Sabtu => 'Sabtu',
-            self::Minggu => 'Minggu',
-        };
+        return $this->value; // Nilai enum sudah sama dengan label
     }
 
-    // public function getColor(): string|array|null
-    // {
-    //     return match ($this) {
-    //         self::No => 'warning',
-    //         self::Yes => 'success',
-    //     };
-    // }
-
     /**
-     * Helper untuk mendapatkan opsi di Select Filter atau Form
+     * Mendapatkan opsi untuk dropdown/select
      */
     public static function getOptions(): array
     {
-        return collect(self::cases())->mapWithKeys(fn($status) => [
-            $status->value => $status->getLabel()
+        return collect(self::cases())->mapWithKeys(fn($day) => [
+            $day->value => $day->getLabel()
         ])->toArray();
+    }
+
+    /**
+     * Konversi dari Carbon object ke Enum Hari
+     */
+    public static function fromCarbon(Carbon $date): self
+    {
+        return match ($date->dayOfWeek) {
+            Carbon::MONDAY    => self::Senin,
+            Carbon::TUESDAY   => self::Selasa,
+            Carbon::WEDNESDAY => self::Rabu,
+            Carbon::THURSDAY  => self::Kamis,
+            Carbon::FRIDAY    => self::Jumat,
+            Carbon::SATURDAY  => self::Sabtu,
+            default           => self::Minggu,
+        };
+    }
+
+    /**
+     * Konversi dari Enum Hari ke angka Carbon::dayOfWeek
+     */
+    public function toCarbonDow(): int
+    {
+        return match ($this) {
+            self::Senin  => Carbon::MONDAY,
+            self::Selasa => Carbon::TUESDAY,
+            self::Rabu   => Carbon::WEDNESDAY,
+            self::Kamis  => Carbon::THURSDAY,
+            self::Jumat  => Carbon::FRIDAY,
+            self::Sabtu  => Carbon::SATURDAY,
+            self::Minggu => Carbon::SUNDAY,
+        };
+    }
+
+    public static function carbonDowFromIndo(string $indo): int
+    {
+        return match ($indo) {
+            'Senin'  => Carbon::MONDAY,
+            'Selasa' => Carbon::TUESDAY,
+            'Rabu'   => Carbon::WEDNESDAY,
+            'Kamis'  => Carbon::THURSDAY,
+            'Jumat'  => Carbon::FRIDAY,
+            'Sabtu'  => Carbon::SATURDAY,
+            default  => Carbon::SUNDAY,
+        };
+    }
+
+    /**
+     * Cek apakah Enum hari ini adalah akhir pekan
+     */
+    public function isWeekend(): bool
+    {
+        return in_array($this, [self::Sabtu, self::Minggu], true);
     }
 }

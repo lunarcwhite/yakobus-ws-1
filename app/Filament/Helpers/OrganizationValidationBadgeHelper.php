@@ -15,9 +15,14 @@ class OrganizationValidationBadgeHelper
             return '<span style="color:#9ca3af;">-</span>';
         }
 
+        $status = [
+            StatusApproval::DIAJUKAN_KE_PLH,
+            StatusApproval::DIAPPROVE_PLH
+        ];
+
         $result = OrganizationApprovalIssueChecker::execute(
             organizationId: (int) $record->id,
-            status: StatusApproval::DIAJUKAN_KE_PLH
+            status: $status
         );
 
         if (($result['total'] ?? 0) === 0) {

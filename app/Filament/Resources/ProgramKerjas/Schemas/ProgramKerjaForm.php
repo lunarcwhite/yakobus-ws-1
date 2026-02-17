@@ -325,53 +325,13 @@ class ProgramKerjaForm
                                                 },
                                             ]),
                                     ])->columns(2),
-                                    Section::make()
-                                        ->collapsible()
-                                        ->heading('Peserta event')
-                                        ->schema([
-                                            Repeater::make('sasaran_Peserta')
-                                                ->addActionLabel('Tambah target peserta')
-                                                ->label('Target peserta')
-                                                ->relationship('sasaranPeserta')
-                                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                                ->columns(3)
-                                                ->schema([
-                                                    TextInput::make('jumlah_peserta')
-                                                        ->label('Jumlah peserta')
-                                                        ->numeric()
-
-                                                        ->live(true)->live(),
-                                                    Select::make('id_satuan_peserta')
-                                                        ->relationship('satuanPeserta', 'satuan_peserta')
-                                                        ->createOptionModalHeading('Peserta')
-                                                        ->createOptionForm([
-                                                            TextInput::make('satuan_peserta')->label('Peserta'),
-                                                        ])
-
-                                                        ->preload()
-                                                        ->searchable()
-                                                        ->label('Peserta'),
-                                                    Select::make('id_jenjang')
-                                                        ->relationship('jenjang', 'jenjang')
-                                                        ->createOptionModalHeading('Tambah jenjang peserta')
-                                                        ->createOptionForm([
-                                                            TextInput::make('jenjang'),
-                                                        ])
-
-                                                        ->preload()
-                                                        ->searchable()
-                                                        ->label('Jenjang peserta'),
-                                                ])
-                                                ->cloneable()
-                                                ->itemNumbers()
-                                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
-                                        ]),
                                     Select::make('frekuensi')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
                                         ->label('Frekuensi pelaksanaan event')
                                         ->options(function () {
                                             return StatusFrekuensi::getOptions();
                                         })
+                                        ->default(0)
                                         ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
                                         ->required(),
 
@@ -400,6 +360,54 @@ class ProgramKerjaForm
                                     Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
                                         ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
+                                    Section::make()
+                                        ->collapsible()
+                                        ->heading(function (Get $get) {
+
+                                            $items = $get('sasaran_Peserta');
+
+                                            $total = collect($items)->sum('jumlah_peserta');
+
+                                            return "Total peserta: {$total} Peserta";
+                                        })
+                                        ->schema([
+                                            Repeater::make('sasaran_Peserta')
+                                                ->addActionLabel('Tambah target peserta')
+                                                ->label('Target peserta')
+                                                ->relationship('sasaranPeserta')
+                                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                                ->columns(3)
+                                                ->schema([
+                                                    TextInput::make('jumlah_peserta')
+                                                        ->label('Jumlah peserta')
+                                                        ->numeric()
+
+                                                        ->live(true),
+                                                    Select::make('id_satuan_peserta')
+                                                        ->relationship('satuanPeserta', 'satuan_peserta')
+                                                        ->createOptionModalHeading('Peserta')
+                                                        ->createOptionForm([
+                                                            TextInput::make('satuan_peserta')->label('Peserta'),
+                                                        ])
+
+                                                        ->preload()
+                                                        ->searchable()
+                                                        ->label('Peserta'),
+                                                    Select::make('id_jenjang')
+                                                        ->relationship('jenjang', 'jenjang')
+                                                        ->createOptionModalHeading('Tambah jenjang peserta')
+                                                        ->createOptionForm([
+                                                            TextInput::make('jenjang'),
+                                                        ])
+
+                                                        ->preload()
+                                                        ->searchable()
+                                                        ->label('Jenjang peserta'),
+                                                ])
+                                                ->cloneable()
+                                                ->itemNumbers()
+                                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                                        ]),
                                 ])
                                 ->collapsible()
                                 ->cloneable()

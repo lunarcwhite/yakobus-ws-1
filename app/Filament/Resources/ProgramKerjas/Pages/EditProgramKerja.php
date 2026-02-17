@@ -6,11 +6,13 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasKunci;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +24,10 @@ class EditProgramKerja extends EditRecord
 
     protected static ?string $title = 'Ubah Desain Project';
 
-    public $ignoreConflicts = false;
+    public bool $ignoreConflicts = false;
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // Ambil data relasi saat ini untuk mengisi form repeater dinamis
         $faseProgramKerjas = $this->record->faseProgramKerja()->with('aktivitasKunci')->get();
 
         foreach ($faseProgramKerjas as $faseProgram) {
@@ -47,8 +48,19 @@ class EditProgramKerja extends EditRecord
 
     protected function afterFill(): void
     {
-        // Inisialisasi status checkbox pembinaan
         $this->data['proker_pembinaan'] = $this->record->prokerPengembanganPembinaanHR()->exists();
+    }
+
+    /**
+     * Pastikan action modal ini terdaftar agar bisa di-mount dari beforeSave().
+     * Tidak perlu ditampilkan sebagai tombol.
+     */
+    protected function getFormActions(): array
+    {
+        return [
+            ...parent::getFormActions(),
+            $this->openConflictConfirmationAction()->hidden(),
+        ];
     }
 
     public function openConflictConfirmationAction(): Action
@@ -58,6 +70,7 @@ class EditProgramKerja extends EditRecord
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
+            ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
@@ -71,28 +84,34 @@ class EditProgramKerja extends EditRecord
             return;
         }
 
-        $activities = $this->data['tanggal_pelaksanaan_kegiatan'] ?? [];
+        // ✅ gunakan raw state (penting untuk nested repeater/relationship)
+        $state = $this->form->getRawState();
 
-        // Validasi input tanggal
-        foreach ($activities as $item) {
-            if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
-                Notification::make()->warning()->title('Tanggal mulai / selesai kegiatan belum diisi.')->send();
-                // $this->halt();
-                return;
+        $events = $state['tanggal_pelaksanaan_kegiatan'] ?? [];
+        if (!empty($events) && is_array($events)) {
+            // Validasi input tanggal minimal (biar UX tetap seperti versi lama)
+            foreach ($events as $item) {
+                if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
+                    Notification::make()
+                        ->warning()
+                        ->title('Tanggal mulai / selesai kegiatan belum diisi.')
+                        ->send();
+                    return;
+                }
             }
         }
 
-        $orgId = $this->data['id_organization'] ?? auth()->user()?->id_organization;
+        // ✅ cek konflik draft (service baru kamu)
+        $message = app(DraftProgramKerjaScheduleConflict::class)
+            /**
+             * excludeEventId: null
+             * Karena service sudah kita buat support exclude per item (draftKey numeric / item['id']).
+             */
+            ->execute(state: $state, excludeEventId: null, bufferMinutes: 0);
 
-        // Cek konflik jadwal via utils
-        $conflictMessage = $this->record?->getScheduleConflictAlert(
-            global: false,
-            asHtml: true
-        );
-
-        if ($conflictMessage) {
-            $this->mountAction('openConflictConfirmation', ['message' => $conflictMessage]);
-            $this->halt();
+        if ($message) {
+            $this->mountAction('openConflictConfirmation', ['message' => $message]);
+            throw new Halt();
         }
     }
 
@@ -100,7 +119,6 @@ class EditProgramKerja extends EditRecord
     {
         $record->update($data);
 
-        // Logic Aktor & User Creation via Trait
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
         if (! empty($repeaterAktor) && is_array($repeaterAktor)) {
             foreach ($repeaterAktor as $item) {
@@ -117,16 +135,11 @@ class EditProgramKerja extends EditRecord
     {
         $record = $this->record;
         $data = $this->data;
-        $faseState = $this->form->getRawState();
-        $processedAktivitasIds = [];
 
-        DB::transaction(function () {
-            $record = $this->record;
-            $data = $this->data;
+        DB::transaction(function () use ($record) {
             $faseState = $this->form->getRawState();
             $processedAktivitasIds = [];
 
-            // 1. Sinkronisasi Fase dan Aktivitas Kunci
             foreach ($faseState as $key => $items) {
                 if (str_starts_with($key, 'aktivitas_fase_') && is_array($items)) {
                     $faseId = str_replace('aktivitas_fase_', '', $key);
@@ -145,7 +158,6 @@ class EditProgramKerja extends EditRecord
                             );
                         } else {
                             $activity = $faseProgram->aktivitasKunci()->create([
-                                // jangan kirim 'id' => null
                                 'aktivitas_kunci' => $item['aktivitas_kunci'],
                                 'output_kunci' => $item['output_kunci'],
                                 'id_fase_aktifitas' => $faseId,
@@ -157,25 +169,19 @@ class EditProgramKerja extends EditRecord
                 }
             }
 
-            // Hapus Aktivitas yang dibuang dari form
             AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
                 ->whereNotIn('id', $processedAktivitasIds)
                 ->delete();
 
-            // Bersihkan Fase yang sudah tidak punya aktivitas
             $record->faseProgramKerja->each(function ($fase) {
                 if ($fase->aktivitasKunci()->count() === 0) {
                     $fase->delete();
                 }
             });
         });
-        // Sinkronisasi Kalender & Approval via services
-        /**
-         * NOTE: JIKA GAGAL SYNC NANTI DI THROW KAN DAN KASIH NOTIFIKASI KALAU SYNC NYA GAGAL
-         */
+
         app(SyncToCalendar::class)->execute($record);
 
-        // Update Status Pembinaan HR
         if ($data['proker_pembinaan'] ?? false) {
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         } else {
@@ -194,7 +200,12 @@ class EditProgramKerja extends EditRecord
                         $action->success();
                     } catch (QueryException $exception) {
                         if ($exception->getCode() === '23000') {
-                            Notification::make()->danger()->title('Gagal Menghapus')->body('Data terkait masih ada.')->persistent()->send();
+                            Notification::make()
+                                ->danger()
+                                ->title('Gagal Menghapus')
+                                ->body('Data terkait masih ada.')
+                                ->persistent()
+                                ->send();
 
                             return;
                         }
