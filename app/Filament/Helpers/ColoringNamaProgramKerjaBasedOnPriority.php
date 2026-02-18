@@ -12,8 +12,8 @@ class ColoringNamaProgramKerjaBasedOnPriority
         $color = [
             1 => 'green',
             2 => 'blue',
-            3 => 'yellow',
-            4 => 'red',
+            3 => 'gray',
+            4 => 'purple',
         ];
 
         if (! $record) {

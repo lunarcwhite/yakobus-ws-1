@@ -633,7 +633,7 @@ class ProgramKerjaTabs
                             'event' => 'Event',
                             'school_hours' => 'Jam Sekolah',
                             'holiday' => 'Hari Libur',
-                            'foundation' => 'Hari Pondasi',
+                            'foundation' => 'Foundation Board Days',
                             'other' => 'Lainnya',
                         ];
 

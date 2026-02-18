@@ -148,9 +148,12 @@ class ApprovalProgramKerjaPLHSTable
                 ->schema(function (Organization $record) {
                     $result = OrganizationApprovalIssueChecker::execute(
                         organizationId: (int) $record->id,
-                        status: StatusApproval::DIAJUKAN_KE_PLH
+                        status: [
+                            StatusApproval::DIAJUKAN_KE_PLH,
+                            StatusApproval::DIAPPROVE_PLH,
+                        ],
                     );
-
+                    // dd($result);
                     $issuesList = OrganizationIssueListMapper::make($result);
 
                     return IssuePickerFormHelper::schema(

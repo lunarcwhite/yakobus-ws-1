@@ -52,8 +52,8 @@ enum StatusApproval: int implements HasColor, HasLabel
     {
         return [
             StatusApproval::DIAJUKAN,
-            StatusApproval::DIAJUKAN_KE_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN_KE_PLH,
             StatusApproval::DIAPPROVE_PLH,
         ];
     }

@@ -99,12 +99,12 @@ class ScheduleConflictChecker
         foreach ($eventSlots as $es) {
             foreach ($holidaySlots as $hs) {
                 if (OverlapEngine::overlaps($es, $hs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es);
+                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es, $event);
                 }
             }
             foreach ($foundationSlots as $fs) {
                 if (OverlapEngine::overlaps($es, $fs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es);
+                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es, $event);
                 }
             }
         }
@@ -113,10 +113,11 @@ class ScheduleConflictChecker
         foreach ($eventSlots as $es) {
             foreach ($schoolSlots as $ss) {
                 if (OverlapEngine::overlaps($es, $ss, $bufferMinutes)) {
-                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es);
+                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es, $event);
                 }
             }
         }
+
 
         // Optional: dedup sederhana (kalau slot expand banyak bisa dobel persis)
         $conflicts = $this->dedup($conflicts);
@@ -178,10 +179,19 @@ class ScheduleConflictChecker
         ];
     }
 
-    protected function makeGlobalBlockerItem(string $type, Slot $blockerSlot, Slot $eventSlot): array
-    {
+    protected function makeGlobalBlockerItem(
+        string $type,
+        Slot $blockerSlot,
+        Slot $eventSlot,
+        ?TanggalPelaksanaanKegiatan $event = null,
+        ?array $payload = null,
+    ): array {
         $name = $blockerSlot->meta['name'] ?? '-';
         $labelPrefix = $type === 'holiday' ? '[Hari Libur]' : '[Hari Pondasi]';
+
+        $eventLabel = $event
+            ? $this->labelProgramAndEvent($event)
+            : (($payload['program_name'] ?? 'Program Kerja') . ' — ' . ($payload['nama_kegiatan'] ?? 'Kegiatan'));
 
         return [
             'source_type' => $type,
@@ -189,16 +199,25 @@ class ScheduleConflictChecker
             'participant_jenjang_id' => null,
             'label' => $labelPrefix . ' ' . $name,
             'color' => $type === 'holiday' ? '#dc2626' : '#ea580c',
-            'text' => "Event bertabrakan dengan {$labelPrefix} {$name} (" .
+            'text' => "{$eventLabel} bertabrakan dengan {$labelPrefix} {$name} (" .
                 OverlapEngine::fmt($blockerSlot->startAt) . " s/d " . OverlapEngine::fmt($blockerSlot->endAt) .
                 ").",
         ];
     }
 
-    protected function makeSchoolHoursItem(Slot $schoolSlot, Slot $eventSlot): array
-    {
+
+    protected function makeSchoolHoursItem(
+        Slot $schoolSlot,
+        Slot $eventSlot,
+        ?TanggalPelaksanaanKegiatan $event = null,
+        ?array $payload = null,
+    ): array {
         $jenjangName = $schoolSlot->meta['jenjang'] ?? ('Jenjang #' . $schoolSlot->participantJenjangId);
         $hari = $schoolSlot->meta['nama_hari'] ?? '-';
+
+        $eventLabel = $event
+            ? $this->labelProgramAndEvent($event)
+            : (($payload['program_name'] ?? 'Program Kerja') . ' — ' . ($payload['nama_kegiatan'] ?? 'Kegiatan'));
 
         return [
             'source_type' => 'school_hours',
@@ -206,11 +225,12 @@ class ScheduleConflictChecker
             'participant_jenjang_id' => $schoolSlot->participantJenjangId,
             'label' => "[Jam Sekolah] {$jenjangName}",
             'color' => '#7c3aed',
-            'text' => "Event jatuh di jam sekolah ({$hari}) " .
+            'text' => "{$eventLabel} jatuh di jam sekolah ({$hari}) " .
                 OverlapEngine::fmt($schoolSlot->startAt) . " s/d " . OverlapEngine::fmt($schoolSlot->endAt) .
                 ".",
         ];
     }
+
 
     protected function labelProgramAndEvent(TanggalPelaksanaanKegiatan $event): string
     {
@@ -335,17 +355,17 @@ class ScheduleConflictChecker
         foreach ($eventSlots as $es) {
             foreach ($holidaySlots as $hs) {
                 if (OverlapEngine::overlaps($es, $hs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es);
+                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es, null, $payload);
                 }
             }
             foreach ($foundationSlots as $fs) {
                 if (OverlapEngine::overlaps($es, $fs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es);
+                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es, null, $payload);
                 }
             }
             foreach ($schoolSlots as $ss) {
                 if (OverlapEngine::overlaps($es, $ss, $bufferMinutes)) {
-                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es);
+                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es, null, $payload);
                 }
             }
         }
