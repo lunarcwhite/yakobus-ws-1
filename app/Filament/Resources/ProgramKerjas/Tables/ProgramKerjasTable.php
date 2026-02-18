@@ -22,6 +22,7 @@ use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\KategoriOutcomeMaper;
 use Filament\Tables\Filters\SelectFilter;
 
 class ProgramKerjasTable
@@ -37,6 +38,11 @@ class ProgramKerjasTable
                         return StatusApproval::getOptions();
                     })
                     ->attribute('status_approval'),
+                SelectFilter::make('id_kategori_outcome')
+                    ->label('Kategori Outcome')
+                    ->options(function () use ($user) {
+                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? null);
+                    })
             ])
             ->striped()
             ->description(fn() => new HtmlString(
