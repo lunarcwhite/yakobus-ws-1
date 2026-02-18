@@ -14,13 +14,14 @@ class ColoringNamaProgramKerjaBasedOnPriority
             2 => 'blue',
             3 => 'gray',
             4 => 'purple',
+            5 => 'black',
         ];
 
         if (! $record) {
             return false;
         }
 
-        $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority ?? 1]}'>{$record->nama_program_kerja}</span>";
+        $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority ?? 5]}'>{$record->nama_program_kerja}</span>";
 
 
         return new HtmlString($namaProject);
