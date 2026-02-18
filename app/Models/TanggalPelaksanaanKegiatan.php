@@ -103,7 +103,8 @@ class TanggalPelaksanaanKegiatan extends Model
     protected function namaEventDenganTanggal(): Attribute
     {
         $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan, false);
-        return Attribute::get(fn() => "{$this->nama_kegiatan} dari {$formatedTanggal}");
+        $namaKegiatan = $this->nama_kegiatan ?? 'Belum di isi';
+        return Attribute::get(fn() => "{$namaKegiatan} dari {$formatedTanggal}");
     }
 
     public function biWeeklyDates()

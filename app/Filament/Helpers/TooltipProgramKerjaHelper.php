@@ -24,10 +24,12 @@ class TooltipProgramKerjaHelper
 
         $pic = ProgramKerjaPicPicker::get($record);
 
+        $priority = $record->kategoriOutcome->penjadwalanKategori->priority ?? 'Belum di isi';
+
         $icon = '📅';
 
         $detail =
-            "Priority : {$record->kategoriOutcome->penjadwalanKategori->priority}\n" .
+            "Priority : {$priority}\n" .
             "PIC Project : {$pic}\n\n" .
             "Tanggal Pelaksanaan Event:\n" .
             $namaEvent;
