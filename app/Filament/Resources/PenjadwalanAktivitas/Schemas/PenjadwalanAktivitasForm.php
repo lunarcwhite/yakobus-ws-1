@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Schemas;
 use App\Models\PenjadwalanKategori;
 use Closure;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -20,38 +21,88 @@ class PenjadwalanAktivitasForm
         return $schema
             ->components([
                 Section::make('Event')->schema([
+                    Group::make()->schema([
+                        TextInput::make('nama')
+                            ->label('Nama event')
+                            ->placeholder('Contoh: Upacara Bendera')
+                            ->required(),
+                        Select::make('kategori')
+                            ->label('Kategori')
+                            ->required()
+                            ->options(function (string $operation) {
+                                return PenjadwalanKategori::query()
 
-                    TextInput::make('nama')
-                        ->label('Nama event')
-                        ->placeholder('Contoh: Upacara Bendera')
-                        ->required(),
-                    Select::make('kategori')
-                        ->label('Kategori')
-                        ->required()
-                        ->options(function (string $operation) {
-                            return PenjadwalanKategori::query()
+                                    ->when(
+                                        $operation == 'create',
+                                        fn($query) => $query->where('id', '!=', 'cat-2')
+                                    )
 
-                                ->when(
-                                    $operation == 'create',
-                                    fn($query) => $query->where('id', '!=', 'cat-2')
-                                )
+                                    ->pluck('name', 'id');
+                            })
+                            ->required(),
+                        Select::make('aktivitasOrganisasi')
+                            ->relationship('organisasi', 'nama_organization')
+                            ->label('Unit/division')
+                            ->placeholder('Pilih Unit/division')
+                            ->preload()
+                            ->multiple()
+                            ->default(function () {
+                                $user = auth()->user();
 
-                                ->pluck('name', 'id');
-                        })
-                        ->required(),
-                    Select::make('aktivitasOrganisasi')
-                        ->relationship('organisasi', 'nama_organization')
-                        ->label('Unit/division')
-                        ->placeholder('Pilih Unit/division')
-                        ->preload()
-                        ->multiple()
-                        ->default(function () {
-                            $user = auth()->user();
+                                return $user?->id_organization ? [$user->id_organization] : [];
+                            })
+                            ->required(),
+                    ])
+                        ->columns(3)
+                        ->columnSpanFull(),
 
-                            return $user?->id_organization ? [$user->id_organization] : [];
-                        })
-                        ->required(),
                 ])->columnSpanFull(),
+                Section::make('Sasaran peserta')
+                    ->heading(function (Get $get) {
+
+                        $items = $get('sasaranPesertaEvent');
+
+                        $total = collect($items)->sum('jumlah_peserta');
+
+                        return "Sasaran peserta: {$total} Peserta";
+                    })
+                    ->schema([
+                        Repeater::make('sasaranPesertaEvent')
+                            ->addActionLabel('Tambah target peserta')
+                            ->label('Target peserta')
+                            ->relationship('sasaranPesertaEvent')
+                            ->columns(3)
+                            ->schema([
+                                TextInput::make('jumlah_peserta')
+                                    ->label('Jumlah peserta')
+                                    ->numeric()
+                                    ->minValue(1)
+                                    ->live(debounce: 300),
+                                Select::make('id_satuan_peserta')
+                                    ->relationship('satuanPeserta', 'satuan_peserta')
+                                    ->createOptionModalHeading('Peserta')
+                                    ->createOptionForm([
+                                        TextInput::make('satuan_peserta')->label('Peserta'),
+                                    ])
+
+                                    ->preload()
+                                    ->searchable()
+                                    ->label('Peserta'),
+                                Select::make('id_jenjang')
+                                    ->relationship('jenjang', 'jenjang')
+                                    ->createOptionModalHeading('Tambah jenjang peserta')
+                                    ->createOptionForm([
+                                        TextInput::make('jenjang'),
+                                    ])
+
+                                    ->preload()
+                                    ->searchable()
+                                    ->label('Jenjang peserta'),
+                            ])
+                            ->cloneable()
+                            ->itemNumbers()
+                            ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                    ])->columnSpanFull(),
                 Section::make('Waktu')->schema([
                     Group::make()->schema([
 

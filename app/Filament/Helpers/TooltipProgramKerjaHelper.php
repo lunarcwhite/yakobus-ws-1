@@ -27,6 +27,7 @@ class TooltipProgramKerjaHelper
         $icon = '📅';
 
         $detail =
+            "Priority : {$record->kategoriOutcome->penjadwalanKategori->priority}\n" .
             "PIC Project : {$pic}\n\n" .
             "Tanggal Pelaksanaan Event:\n" .
             $namaEvent;

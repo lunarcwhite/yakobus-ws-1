@@ -17,6 +17,11 @@ class Jenjang extends Model
         return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_jenjang');
     }
 
+    public function sasaranPesertaEvent()
+    {
+        return $this->hasMany(SasaranPesertaEvent::class, 'id_jenjang');
+    }
+
     public function kelas()
     {
         return $this->hasOne(Kelas::class, 'id_jenjang');

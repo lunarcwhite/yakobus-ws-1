@@ -17,8 +17,12 @@ class OrganizationValidationBadgeHelper
 
         $result = OrganizationApprovalIssueChecker::execute(
             organizationId: (int) $record->id,
-            status: StatusApproval::DIAJUKAN_KE_PLH
+            status: [
+                StatusApproval::DIAJUKAN_KE_PLH,
+                StatusApproval::DIAPPROVE_PLH,
+            ],
         );
+
 
         if (($result['total'] ?? 0) === 0) {
             return new HtmlString(

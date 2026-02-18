@@ -19,6 +19,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Group;
@@ -34,8 +35,8 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Closure;
-use Filament\Forms\Components\TimePicker;
 use App\Enums\StatusFrekuensi;
+use App\Enums\Hari;
 
 class ProgramKerjaForm
 {
@@ -144,7 +145,7 @@ class ProgramKerjaForm
                                         return KategoriOutcomeMaper::fetch($user->organization->nama_organization);
                                     })
                                     ->default(function () use ($user) {
-                                        if (!in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
+                                        if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
                                             return 5 ?? null;
                                         }
                                     }),
@@ -234,7 +235,7 @@ class ProgramKerjaForm
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->afterStateUpdated(
                                         function (Get $get, Set $set) {
-                                            //isi ketika kosong cuy
+                                            // isi ketika kosong cuy
                                             if (empty($get('tanggal_selesai_rentang_program'))) {
                                                 $set('tanggal_selesai_rentang_program', $get('tanggal_mulai_rentang_program'));
                                             }
@@ -324,9 +325,51 @@ class ProgramKerjaForm
                                                 },
                                             ]),
                                     ])->columns(2),
+                                    Select::make('frekuensi')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                        ->label('Frekuensi pelaksanaan event')
+                                        ->options(function () {
+                                            return StatusFrekuensi::getOptions();
+                                        })
+                                        ->default(0)
+                                        ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
+                                        ->required(),
+
+                                    Group::make()
+                                        ->relationship('biWeeklyDates')
+                                        ->schema([
+                                            Select::make('hari1')
+                                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
+                                                ->label('Hari 1')
+                                                ->options(function () {
+                                                    return Hari::getOptions();
+                                                })
+                                                ->required(),
+                                            Select::make('hari2')
+                                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
+                                                ->label('Hari 2')
+                                                ->options(function () {
+                                                    return Hari::getOptions();
+                                                })
+                                                ->required(),
+                                        ])
+                                        ->columns(2)
+                                        // TAMPILKAN HANYA JIKA frekuensi == '4'
+                                        ->visible(fn(Get $get): bool => $get('frekuensi') == '4')
+                                        ->disabled(fn(Get $get): bool => $get('frekuensi') != '4'),
+                                    Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
+                                        ->label('Pelaksanaan event ini dilakukan di hari weekend?')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                                     Section::make()
                                         ->collapsible()
-                                        ->heading('Peserta event')
+                                        ->heading(function (Get $get) {
+
+                                            $items = $get('sasaran_Peserta');
+
+                                            $total = collect($items)->sum('jumlah_peserta');
+
+                                            return "Total peserta: {$total} Peserta";
+                                        })
                                         ->schema([
                                             Repeater::make('sasaran_Peserta')
                                                 ->addActionLabel('Tambah target peserta')
@@ -339,7 +382,7 @@ class ProgramKerjaForm
                                                         ->label('Jumlah peserta')
                                                         ->numeric()
 
-                                                        ->live(true)->live(),
+                                                        ->live(true),
                                                     Select::make('id_satuan_peserta')
                                                         ->relationship('satuanPeserta', 'satuan_peserta')
                                                         ->createOptionModalHeading('Peserta')
@@ -365,21 +408,12 @@ class ProgramKerjaForm
                                                 ->itemNumbers()
                                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                                         ]),
-                                    Select::make('frekuensi')
-                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
-                                        ->label('Frekuensi pelaksanaan event')
-                                        ->options(function () {
-                                            return StatusFrekuensi::getOptions();
-                                        }),
-                                    Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
-                                        ->label('Pelaksanaan event ini termasuk hari weekend?')
-                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                                 ])
                                 ->collapsible()
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {
                                     return $state['nama_kegiatan'] . ' dari ' . $state['tanggal_mulai_kegiatan'] . ' sampai ' . $state['tanggal_selesai_kegiatan'] ?? '';
-                                })
+                                }),
                         ]),
                     // Step::make('Peserta Project')
                     //     ->icon(Heroicon::UserGroup)
@@ -409,8 +443,8 @@ class ProgramKerjaForm
                                             // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
                                             ->label("Daftar activity dari : {$fase->fase} phase")
                                             ->belowContent(function () use ($fase) {
-                                                if ($fase->fase == "Design") {
-                                                    return new HtmlString("<strong>Note: Anda sekarang sedang ada di fase ini.</strong>");
+                                                if ($fase->fase == 'Design') {
+                                                    return new HtmlString('<strong>Note: Anda sekarang sedang ada di fase ini.</strong>');
                                                 } else {
                                                     return null;
                                                 }
@@ -423,8 +457,8 @@ class ProgramKerjaForm
                                                     ->label('Activity')
                                                     ->rows(2)
                                                     ->default(function () use ($fase) {
-                                                        if ($fase->fase == "Design") {
-                                                            return "Penyusunan Desain Project";
+                                                        if ($fase->fase == 'Design') {
+                                                            return 'Penyusunan Desain Project';
                                                         } else {
                                                             return null;
                                                         }
@@ -433,8 +467,8 @@ class ProgramKerjaForm
                                                     ->label('Activity Output')
                                                     ->rows(2)
                                                     ->default(function () use ($fase) {
-                                                        if ($fase->fase == "Design") {
-                                                            return "Desain Project";
+                                                        if ($fase->fase == 'Design') {
+                                                            return 'Desain Project';
                                                         } else {
                                                             return null;
                                                         }
@@ -699,7 +733,7 @@ class ProgramKerjaForm
                         ]),
                 ])
                     ->skippable()
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 }

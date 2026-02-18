@@ -79,10 +79,10 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_mulai',
         'jam_selesai',
         'frekuensi',
-        'pelaksanaan_termasuk_hari_weekend'
+        'pelaksanaan_termasuk_hari_weekend',
+        'cross_day'
     ];
 
-    protected $appends = ['nama_event_dengan_tanggal'];
 
     public function programKerja()
     {
@@ -98,9 +98,16 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_tgl_event');
     }
 
+    protected $appends = ['nama_event_dengan_tanggal'];
+
     protected function namaEventDenganTanggal(): Attribute
     {
         $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan, false);
         return Attribute::get(fn() => "{$this->nama_kegiatan} dari {$formatedTanggal}");
+    }
+
+    public function biWeeklyDates()
+    {
+        return $this->hasOne(BiWeeklyDates::class, "id_tgl_event");
     }
 }

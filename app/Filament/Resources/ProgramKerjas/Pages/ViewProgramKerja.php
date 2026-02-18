@@ -7,8 +7,11 @@ use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ApproveProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\ProgramKerja;
 use App\Utils\BudgetItemCounter;
 use App\Utils\ProjectIssueListMapper;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +28,15 @@ class ViewProgramKerja extends ViewRecord
         return [
             AjukanProgramKerjaAction::make(),
             ExecutiveDirectorNotesAction::make(),
+            Action::make('Reject project')
+                ->color('danger')
+                ->visible(
+                    fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT')
+                        && $record->status_approval == StatusApproval::DIAJUKAN
+                )
+                ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
+                    'record' => $record->id,
+                ])),
             ApproveProgramKerjaAction::make(),
             // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
@@ -44,18 +56,20 @@ class ViewProgramKerja extends ViewRecord
         $idProgram = $record->id;
 
         $result = app(BudgetItemCounter::class)->count($idProgram);
-        // dd($result);
 
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
-        // $record->kategoriGroupedDetail = $result['kategoriGroupedDetail'];
         $record->total_budget = $result['total_budget'];
 
-        $data = $record->getScheduleConflictAlert(global: false, asHtml: false);
-        $issuesList = ProjectIssueListMapper::make($data);
-        // dd($record->budgetGroupedTanggalPelaksanaanKegiatan);
-        $record->overlapDate = $issuesList;
+        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
+        $state = $record->toScheduleConflictState();
 
-        $record->syncOriginal(); // Sync original agar atribut tambahan diatas tidak masuk ke database jika ada update data
+        $raw = app(DraftProgramKerjaScheduleConflict::class)
+            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+
+        $record->overlapDate = $raw;
+
+
+        $record->syncOriginal();
 
         return $record;
     }

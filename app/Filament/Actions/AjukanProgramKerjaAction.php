@@ -7,6 +7,7 @@ use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
@@ -39,7 +40,11 @@ class AjukanProgramKerjaAction
             )
             ->modalHeading('Ajukan Project?')
             ->schema(function (ProgramKerja $record) {
-                $conflictHTML = $record->getScheduleConflictAlert();
+                $state = $record->toScheduleConflictState();
+
+                $conflictHTML = app(DraftProgramKerjaScheduleConflict::class)
+                    // excludeEventId: null (service harus exclude per item jika key numeric)
+                    ->execute(state: $state, excludeEventId: null, bufferMinutes: 0);
                 $hasConflict = !empty($conflictHTML);
 
                 return [

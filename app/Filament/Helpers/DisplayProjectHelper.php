@@ -20,13 +20,15 @@ class DisplayProjectHelper
             return false;
         }
 
+        $namaProject = ColoringNamaProgramKerjaBasedOnPriority::make($record);
+
         $tooltip = TooltipProgramKerjaHelper::make($record);
 
         $link = ProgramKerjaLinkHelper::make($idProgramKerja);
 
         $content =
             '<p>' .
-            $record->nama_program_kerja .
+            $namaProject .
             $tooltip .
             '</p>' .
             $link;

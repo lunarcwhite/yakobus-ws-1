@@ -4,7 +4,10 @@ namespace App\Filament\Components;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\AnggaranLinkHelper;
+use App\Filament\Helpers\ColoringNamaProgramKerjaBasedOnPriority;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
+use App\Models\BiWeeklyDates;
+use App\Utils\ProgramKerjaPicPicker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -13,6 +16,8 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 
 class ProgramKerjaTabs
@@ -90,9 +95,11 @@ class ProgramKerjaTabs
                     'Informasi project',
                     [
                         Group::make()->schema([
-                            TextEntry::make('nama_program_kerja')->label('Nama project'),
+                            TextEntry::make('nama_program_kerja')
+                                ->state(fn($record) => ColoringNamaProgramKerjaBasedOnPriority::make($record))
+                                ->label('Nama project'),
                             TextEntry::make('pic_project')->label('PIC project')
-                                ->state(fn($record) => $record->aktor->where('id_peran', 16)->first()->employee->nama ?? 'Belum ada PIC project'),
+                                ->state(fn($record) => ProgramKerjaPicPicker::get($record) ?? 'Belum ada PIC project'),
                             TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                         ])->columns(3),
                         Group::make()->schema([
@@ -250,28 +257,44 @@ class ProgramKerjaTabs
                             //     TableColumn::make('Event end date'),
                             // ])
                             ->schema([
-                                Group::make()->schema([
-                                    TextEntry::make('nama_kegiatan')
-                                        ->label('Event'),
-                                    TextEntry::make('frekuensi')
-                                        ->label('Frekuensi pelaksanaan event'),
-                                    TextEntry::make('pelaksanaan_termasuk_hari_weekend')
-                                        ->hiddenLabel()
-                                        ->formatStateUsing(
-                                            fn() => 'Pelaksanaan event termasuk di hari weekend'
-                                        )
-                                        ->visible(
-                                            function ($state) {
-                                                if ($state === 1) {
-                                                    return true;
-                                                } else {
-                                                    return false;
+                                Group::make()
+                                    ->schema([
+                                        TextEntry::make('id')
+                                            ->hidden(),
+                                        TextEntry::make('nama_kegiatan')
+                                            ->label('Event'),
+                                        TextEntry::make('frekuensi')
+                                            ->label('Frekuensi pelaksanaan event')
+                                            ->belowContent(function ($state, Get $get) {
+                                                $idEvent = $get('id');
+                                                if ($state->value == 4) {
+                                                    $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                                    if ($biWeeklyDate) {
+                                                        return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
+                                                    }
                                                 }
-                                            }
-                                        )
-                                        ->color('info')
-                                        ->icon('heroicon-o-check-circle'),
-                                ])->columns(3),
+                                                return null;
+                                            }),
+                                    ])->columns(2),
+                                Group::make()
+                                    ->schema([
+                                        TextEntry::make('pelaksanaan_termasuk_hari_weekend')
+                                            ->hiddenLabel()
+                                            ->formatStateUsing(
+                                                fn() => 'Pelaksanaan event termasuk di hari weekend'
+                                            )
+                                            ->visible(
+                                                function ($state) {
+                                                    if ($state === 1) {
+                                                        return true;
+                                                    } else {
+                                                        return false;
+                                                    }
+                                                }
+                                            )
+                                            ->color('info')
+                                            ->icon('heroicon-o-check-circle'),
+                                    ])->columns(2),
                                 Group::make()->schema([
                                     TextEntry::make('tanggal_mulai_kegiatan')
                                         ->label('Event start date')
@@ -279,6 +302,12 @@ class ProgramKerjaTabs
                                     TextEntry::make('tanggal_selesai_kegiatan')
                                         ->label('Event end date')
                                         ->date('d F Y'),
+                                ])->columns(2),
+                                Group::make()->schema([
+                                    TextEntry::make('jam_mulai')
+                                        ->label('Jam mulai event'),
+                                    TextEntry::make('jam_selesai')
+                                        ->label('Jam selesai event'),
                                 ])->columns(2),
                                 RepeatableEntry::make('sasaranPeserta')
                                     ->hiddenLabel()
@@ -583,27 +612,133 @@ class ProgramKerjaTabs
     {
         return Tab::make('Overlap date')
             ->badge(function ($record) {
-                $jumlah = count($record->overlapDate ?? []);
+                $groups = $record->overlapDate ?? [];
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
-                    return $jumlah;
+                $jumlah = 0;
+                foreach ($groups as $g) {
+                    foreach (($g['categories'] ?? []) as $cat) {
+                        $jumlah += is_array($cat['items'] ?? null) ? count($cat['items']) : 0;
+                    }
                 }
 
-                return null;
+                return $jumlah > 0 ? $jumlah : null;
             })
             ->schema([
-                RepeatableEntry::make('overlapDate')
-                    ->hiddenLabel()
-                    ->table([
-                        TableColumn::make('Overlap date'),
-                    ])
-                    ->schema([
-                        TextEntry::make('text'),
-                    ])
-                    ->columns(2)
-                    ->placeholder('Project ini tidak memiliki tanggal event yang overlap'),
+                Tabs::make('overlap_categories_tabs')
+                    ->tabs(function ($record) {
+                        $groups = $record->overlapDate ?? [];
+
+                        // Map label & urutan tab
+                        $catMeta = [
+                            'event' => 'Event',
+                            'school_hours' => 'Jam Sekolah',
+                            'holiday' => 'Hari Libur',
+                            'foundation' => 'Foundation Board Days',
+                            'other' => 'Lainnya',
+                        ];
+
+                        // siapkan bucket per kategori
+                        $bucket = [];
+                        foreach (array_keys($catMeta) as $k) {
+                            $bucket[$k] = [
+                                'count' => 0,
+                                'rows' => [], // per event yang punya konflik di kategori ini
+                            ];
+                        }
+
+                        // Distribusikan event-group ke bucket kategori
+                        foreach ($groups as $g) {
+                            $title = $g['title'] ?? '-';
+                            $meta = $g['meta'] ?? [];
+
+                            $tglMulai = $meta['tanggal_mulai_kegiatan'] ?? '-';
+                            $tglSelesai = $meta['tanggal_selesai_kegiatan'] ?? '-';
+                            $jamMulai = $meta['jam_mulai'] ?? '-';
+                            $jamSelesai = $meta['jam_selesai'] ?? '-';
+
+                            $peserta = $meta['participant_jenjang_names'] ?? [];
+                            $pesertaLine = is_array($peserta) && count($peserta) ? implode(', ', $peserta) : '-';
+
+                            $metaLine = "{$tglMulai} {$jamMulai} — {$tglSelesai} {$jamSelesai}\nPeserta: {$pesertaLine}";
+
+                            foreach (($g['categories'] ?? []) as $cat) {
+                                $key = $cat['key'] ?? null;
+                                $items = $cat['items'] ?? [];
+
+                                if (!$key || !isset($bucket[$key])) {
+                                    $key = 'other';
+                                }
+
+                                if (!is_array($items) || count($items) === 0) {
+                                    continue;
+                                }
+
+                                $bucket[$key]['count'] += count($items);
+
+                                $bucket[$key]['rows'][] = [
+                                    'event_title' => $title,
+                                    'event_meta_line' => $metaLine,
+                                    'items' => array_values($items),
+                                ];
+                            }
+                        }
+
+                        // Render tabs
+                        return collect($catMeta)->map(function ($label, $key) use ($bucket) {
+                            $rows = $bucket[$key]['rows'] ?? [];
+                            $count = (int) ($bucket[$key]['count'] ?? 0);
+
+                            return Tab::make($label)
+                                ->badge($count > 0 ? $count : null)
+                                ->schema([
+                                    Section::make("Konflik: {$label}")
+                                        ->schema([
+                                            // per event yang punya konflik di kategori ini
+                                            RepeatableEntry::make("overlap_cat_rows_{$key}")
+                                                ->hiddenLabel()
+                                                ->state(fn() => $rows)
+                                                ->schema([
+                                                    TextEntry::make('event_title')
+                                                        ->hiddenLabel()
+                                                        ->weight('bold')
+                                                        ->columnSpanFull(),
+
+                                                    TextEntry::make('event_meta_line')
+                                                        ->hiddenLabel()
+                                                        ->formatStateUsing(fn($state) => $state ?? '')
+                                                        ->columnSpanFull(),
+
+                                                    RepeatableEntry::make('items')
+                                                        ->hiddenLabel()
+                                                        ->schema([
+                                                            TextEntry::make('label')
+                                                                ->hiddenLabel()
+                                                                ->weight('bold')
+                                                                ->columnSpanFull(),
+
+                                                            TextEntry::make('text')
+                                                                ->hiddenLabel()
+                                                                ->columnSpanFull(),
+
+                                                            TextEntry::make('participant_jenjang_name')
+                                                                ->hiddenLabel()
+                                                                ->visible(fn($state) => !empty($state))
+                                                                ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
+                                                                ->columnSpanFull(),
+                                                        ])
+                                                        ->columnSpanFull(),
+                                                ])
+                                                ->placeholder("Tidak ada konflik untuk kategori {$label}.")
+                                                ->columnSpanFull(),
+                                        ])
+                                        ->columns(1)
+                                        ->columnSpanFull(),
+                                ]);
+                        })->values()->all();
+                    }),
             ]);
     }
+
 
     public static function only(string $tab, $user = null): Tab
     {

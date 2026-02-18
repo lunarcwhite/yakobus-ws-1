@@ -16,4 +16,9 @@ class SatuanPeserta extends Model
     {
         return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_satuan_peserta');
     }
+
+    public function sasaranPesertaEvent()
+    {
+        return $this->hasMany(SasaranPesertaEvent::class, 'id_satuan_peserta');
+    }
 }

@@ -43,7 +43,7 @@ enum StatusApproval: int implements HasColor, HasLabel
      */
     public static function getOptions(): array
     {
-        return collect(self::cases())->mapWithKeys(fn ($status) => [
+        return collect(self::cases())->mapWithKeys(fn($status) => [
             $status->value => $status->getLabel(),
         ])->toArray();
     }
@@ -52,8 +52,8 @@ enum StatusApproval: int implements HasColor, HasLabel
     {
         return [
             StatusApproval::DIAJUKAN,
-            StatusApproval::DIAJUKAN_KE_PLH,
             StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN_KE_PLH,
             StatusApproval::DIAPPROVE_PLH,
         ];
     }
@@ -122,6 +122,16 @@ enum StatusApproval: int implements HasColor, HasLabel
             StatusApproval::DIREJECT_KEPALA_UNIT,
             StatusApproval::DIREJECT_PLH,
             StatusApproval::PENDING,
+        ];
+    }
+
+    public static function conflictBlockers(): array
+    {
+        return [
+            StatusApproval::DIAJUKAN_KE_PLH,
+            StatusApproval::DIAPPROVE_PLH,
+            StatusApproval::DIAPPROVE_KEPALA_UNIT,
+            StatusApproval::DIAJUKAN,
         ];
     }
 }

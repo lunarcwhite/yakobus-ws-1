@@ -10,7 +10,7 @@ use App\Enums\StatusApproval;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
-class ScheduleConflictCheckerBak
+class ScheduleConflictChecker
 {
     protected array $activities = [];
     protected ?int $organizationId = null;
