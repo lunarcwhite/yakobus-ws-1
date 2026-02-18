@@ -84,6 +84,7 @@ class CreateProgramKerja extends CreateRecord
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
+            ->modalWidth('2xl')
             ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')

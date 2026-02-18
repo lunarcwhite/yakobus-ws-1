@@ -47,11 +47,12 @@ class KategoriOutcomeMaper
          * Tetapi gunakan id (PK) sebagai key akhir
          */
         return KategoriOutcome::whereIn('id_statis', $allowedStaticIds)
+            ->with('penjadwalanKategori')
             ->orderBy('id_statis')
             ->get()
             ->mapWithKeys(function ($item) {
                 return [
-                    $item->id => $item->kategori_outcome
+                    $item->id => $item->kategori_outcome . ' (Prioritas ' . $item->penjadwalanKategori->priority . ')',
                 ];
             })
             ->toArray();
