@@ -3,6 +3,7 @@
 namespace App\Utils\ScheduleConflict;
 
 use App\Models\BiWeeklyDates;
+use App\Models\PenjadwalanAktivitas;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 
@@ -282,5 +283,43 @@ class RecurrenceExpander
         }
 
         return $out;
+    }
+
+    /**
+     * Expand slot untuk PenjadwalanAktivitas.
+     * Reuse engine payload expander agar konsisten dengan event TanggalPelaksanaanKegiatan.
+     *
+     * @return Slot[]
+     */
+    public function expandActivitySlots(PenjadwalanAktivitas $activity): array
+    {
+        // Normalisasi payload agar bisa reuse expandEventSlotsFromPayload()
+        $payload = [
+            // Untuk label di conflict item (opsional dipakai checker)
+            'program_name' => $activity->unit?->nama_organization ?? 'Unit',
+            'nama_kegiatan' => $activity->nama ?? 'Aktivitas',
+
+            // Mapping field aktivitas -> field event payload
+            'tanggal_mulai_kegiatan' => $activity->tanggal_mulai ?? null,
+            'tanggal_selesai_kegiatan' => $activity->tanggal_selesai ?? null,
+            'jam_mulai' => $activity->jam_mulai ?? null,
+            'jam_selesai' => $activity->jam_selesai ?? null,
+
+            // frekuensi (enum/int)
+            'frekuensi' => (int) ($activity->frekuensi?->value ?? $activity->frekuensi ?? 0),
+
+            // default weekend: ikut aturan event (kalau aktivitas belum punya field weekend)
+            'pelaksanaan_termasuk_hari_weekend' => true,
+        ];
+
+        // BiWeekly (kalau ada)
+        $hari1 = $activity->biWeeklyDatesEvent?->hari1 ?? null;
+        $hari2 = $activity->biWeeklyDatesEvent?->hari2 ?? null;
+        $biweeklyDays = array_values(array_filter([$hari1, $hari2]));
+        if (!empty($biweeklyDays)) {
+            $payload['biweekly_days'] = $biweeklyDays;
+        }
+
+        return $this->expandEventSlotsFromPayload($payload);
     }
 }

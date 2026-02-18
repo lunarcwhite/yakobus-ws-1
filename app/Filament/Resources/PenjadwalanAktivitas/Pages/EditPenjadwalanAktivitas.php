@@ -89,7 +89,7 @@ class EditPenjadwalanAktivitas extends EditRecord
 
         $frekuensi = $this->record->frekuensi;
 
-        if ($frekuensi != 4) {
+        if ($frekuensi->value != 4) {
             BiWeeklyDatesEvent::where('id_tgl_penjadwalan', $this->record->id)->delete();
         }
 
