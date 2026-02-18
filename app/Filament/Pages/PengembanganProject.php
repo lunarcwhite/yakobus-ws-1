@@ -39,7 +39,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
     {
         $userOrg = Auth::user()->organization?->nama_organization;
 
-        if (! isset($userOrg) || in_array($userOrg, ['HR'])) {
+        if (! isset($userOrg) && !Auth::user()->hasRole('PIC') || in_array($userOrg, ['HR'])) {
 
             return true;
         }

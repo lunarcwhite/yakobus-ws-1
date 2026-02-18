@@ -141,8 +141,8 @@ class ProgramKerjaForm
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
                                     ->label('Kategori Outcome')
-                                    ->options(function () use ($user) {
-                                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization);
+                                    ->options(function ($record) use ($user) {
+                                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? $record->organization->nama_organization);
                                     })
                                     ->default(function () use ($user) {
                                         if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
