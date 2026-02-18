@@ -98,6 +98,11 @@ class ScheduleConflictChecker
             participantJenjangIds: $participantJenjangIds
         );
 
+        $candidateActivities->loadMissing([
+            'kategori_relation',
+            'sasaranPesertaEvent.jenjang',
+        ]);
+
         $activitySlots = [];
         foreach ($candidateActivities as $act) {
             foreach ($this->expander->expandActivitySlots($act) as $slot) {
@@ -587,7 +592,8 @@ class ScheduleConflictChecker
         array $payload,
         ?int $excludeEventId = null,
         int $bufferMinutes = 0,
-        array $allowedProgramStatuses = []
+        array $allowedProgramStatuses = [],
+        ?int $excludeActivityId = null,
     ): array {
         $priority = (int) ($payload['priority'] ?? 999999);
 
@@ -624,7 +630,7 @@ class ScheduleConflictChecker
 
         // ✅ kandidat aktivitas (draft proker juga cek aktivitas)
         $candidateActivities = $this->queryCandidateActivities(
-            excludeActivityId: null,
+            excludeActivityId: $excludeActivityId,
             priority: $priority,
             participantJenjangIds: $participantJenjangIds
         );

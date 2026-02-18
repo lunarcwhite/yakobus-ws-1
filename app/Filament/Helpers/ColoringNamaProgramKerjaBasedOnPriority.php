@@ -21,8 +21,9 @@ class ColoringNamaProgramKerjaBasedOnPriority
             return false;
         }
 
-        $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority ?? 5]}'>{$record->nama_program_kerja}</span>";
+        // $namaProject = "<span style='color: {$color[$record->kategoriOutcome->penjadwalanKategori->priority ?? 5]}'>{$record->nama_program_kerja}</span>";
 
+        $namaProject = $record->nama_program_kerja;
 
         return new HtmlString($namaProject);
     }

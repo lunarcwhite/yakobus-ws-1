@@ -320,6 +320,17 @@ class RecurrenceExpander
             $payload['biweekly_days'] = $biweeklyDays;
         }
 
-        return $this->expandEventSlotsFromPayload($payload);
+        // return $this->expandEventSlotsFromPayload($payload);
+
+        // reuse logic payload expander yang sudah ada
+        $slots = $this->expandEventSlotsFromPayload($payload);
+
+        // tempel meta penting
+        foreach ($slots as $s) {
+            $s->sourceType = 'activity';
+            $s->sourceId = $activity->id;
+        }
+
+        return $slots;
     }
 }

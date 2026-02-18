@@ -123,6 +123,7 @@ class DraftProgramKerjaScheduleConflict
      *     'categories' => [
      *       'event' => [...],
      *       'school_hours' => [...],
+     *         'activity' => [], 
      *       'holiday' => [...],
      *       'foundation' => [...],
      *       'other' => [...],
@@ -178,6 +179,7 @@ class DraftProgramKerjaScheduleConflict
                 ],
                 'categories' => [
                     'event' => [],
+                    'activity' => [],
                     'school_hours' => [],
                     'holiday' => [],
                     'foundation' => [],
@@ -215,6 +217,7 @@ class DraftProgramKerjaScheduleConflict
 
         $categoryMeta = [
             'event' => ['label' => 'Event', 'accent' => '#1d4ed8'],
+            'activity' => ['label' => 'Aktivitas', 'accent' => '#0f766e'],
             'school_hours' => ['label' => 'Jam Sekolah', 'accent' => '#7c3aed'],
             'holiday' => ['label' => 'Hari Libur', 'accent' => '#dc2626'],
             'foundation' => ['label' => 'Hari Pondasi', 'accent' => '#ea580c'],
@@ -254,7 +257,7 @@ class DraftProgramKerjaScheduleConflict
             $html .= "<div style=\"{$badgeStyle}\">{$totalCount} konflik</div>";
             $html .= "</div>";
 
-            $orderedKeys = ['event', 'school_hours', 'holiday', 'foundation', 'other'];
+            $orderedKeys = ['event', 'activity', 'school_hours', 'holiday', 'foundation', 'other'];
 
             foreach ($orderedKeys as $key) {
                 $items = $categories[$key] ?? [];
@@ -366,7 +369,7 @@ class DraftProgramKerjaScheduleConflict
                 $cats = $g['categories'] ?? [];
 
                 $catList = [];
-                foreach (['event', 'school_hours', 'holiday', 'foundation', 'other'] as $k) {
+                foreach (['event', 'activity', 'school_hours', 'holiday', 'foundation', 'other'] as $k) {
                     $items = $cats[$k] ?? [];
                     if (!empty($items)) {
                         $catList[] = ['key' => $k, 'items' => array_values($items)];

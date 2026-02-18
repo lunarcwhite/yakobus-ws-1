@@ -631,6 +631,7 @@ class ProgramKerjaTabs
                         // Map label & urutan tab
                         $catMeta = [
                             'event' => 'Event',
+                            'activity' => 'Activity',
                             'school_hours' => 'Jam Sekolah',
                             'holiday' => 'Hari Libur',
                             'foundation' => 'Foundation Board Days',

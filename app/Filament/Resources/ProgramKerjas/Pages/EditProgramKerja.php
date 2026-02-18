@@ -51,18 +51,6 @@ class EditProgramKerja extends EditRecord
         $this->data['proker_pembinaan'] = $this->record->prokerPengembanganPembinaanHR()->exists();
     }
 
-    /**
-     * Pastikan action modal ini terdaftar agar bisa di-mount dari beforeSave().
-     * Tidak perlu ditampilkan sebagai tombol.
-     */
-    protected function getFormActions(): array
-    {
-        return [
-            ...parent::getFormActions(),
-            $this->openConflictConfirmationAction()->hidden(),
-        ];
-    }
-
     public function openConflictConfirmationAction(): Action
     {
         return Action::make('openConflictConfirmation')
@@ -86,7 +74,6 @@ class EditProgramKerja extends EditRecord
         }
 
         // ✅ gunakan raw state (penting untuk nested repeater/relationship)
-        $state = $this->form->getRawState();
 
         $events = $state['tanggal_pelaksanaan_kegiatan'] ?? [];
         if (!empty($events) && is_array($events)) {
@@ -101,6 +88,7 @@ class EditProgramKerja extends EditRecord
                 }
             }
         }
+        $state = $this->form->getRawState();
 
         // ✅ cek konflik draft (service baru kamu)
         $message = app(DraftProgramKerjaScheduleConflict::class)

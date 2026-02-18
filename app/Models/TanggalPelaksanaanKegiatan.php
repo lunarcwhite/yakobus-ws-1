@@ -66,8 +66,6 @@ class TanggalPelaksanaanKegiatan extends Model
     protected $table = 'tanggal_pelaksanaan_kegiatan';
 
     protected $casts = [
-        'tanggal_mulai_kegiatan' => 'datetime',
-        'tanggal_selesai_kegiatan' => 'datetime',
         'frekuensi' => StatusFrekuensi::class,
     ];
 
