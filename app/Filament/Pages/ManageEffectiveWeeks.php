@@ -194,14 +194,29 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
                     ->action(function (array $data) {
                         $user = Auth::user();
 
+                        // 1. Tambahkan data sistem
                         $data['id_unit'] = $user->id_organization;
                         $data['created_by'] = $user->id;
                         $data['nama'] = 'Pembelajaran Efektif';
                         $data['kategori'] = 'cat-1';
-                        $data['tanggal_selesai'] = $data['tanggal_mulai'];
 
+                        // Pastikan tanggal_selesai diisi jika perlu disamakan
+                        if (!isset($data['tanggal_selesai'])) {
+                            $data['tanggal_selesai'] = $data['tanggal_mulai'];
+                        }
+
+                        // 2. Definisikan Key untuk Pencarian (Attributes)
+                        // UPDATE: UpdateOrCreate membutuhkan key unik untuk mencari data.
+                        // Apakah hanya 'tanggal_mulai'? Atau kombinasi dengan 'id_unit'?
+                        $attributes = [
+                            'tanggal_mulai' => $data['tanggal_mulai'],
+                            'id_unit'       => $data['id_unit'], // Tambahkan ini agar tidak update jadwal unit lain di tanggal yg sama
+                            'nama'          => $data['nama'],    // Opsional, tergantung bisnis proses
+                        ];
+
+                        // 3. Eksekusi
                         PenjadwalanEfektif::updateOrCreate(
-                            ['tanggal_mulai' => $data['tanggal_mulai']],
+                            $attributes,
                             $data
                         );
                     })

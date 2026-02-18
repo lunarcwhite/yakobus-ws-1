@@ -2,8 +2,11 @@
 
 namespace App\Filament\Resources\PenjadwalanAktivitas\Schemas;
 
+use App\Enums\Hari;
+use App\Enums\StatusFrekuensi;
 use App\Models\PenjadwalanKategori;
 use Closure;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -155,6 +158,41 @@ class PenjadwalanAktivitasForm
                                 },
                             ]),
                     ])->columns(2),
+                    Select::make('frekuensi')
+                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                        ->label('Frekuensi pelaksanaan event')
+                        ->options(function () {
+                            return StatusFrekuensi::getOptions();
+                        })
+                        ->default(0)
+                        ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
+                        ->required(),
+
+                    Group::make()
+                        ->relationship('biWeeklyDatesEvent')
+                        ->schema([
+                            Select::make('hari1')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
+                                ->label('Hari 1')
+                                ->options(function () {
+                                    return Hari::getOptions();
+                                })
+                                ->required(),
+                            Select::make('hari2')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
+                                ->label('Hari 2')
+                                ->options(function () {
+                                    return Hari::getOptions();
+                                })
+                                ->required(),
+                        ])
+                        ->columns(2)
+                        // TAMPILKAN HANYA JIKA frekuensi == '4'
+                        ->visible(fn(Get $get): bool => $get('frekuensi') == '4')
+                        ->disabled(fn(Get $get): bool => $get('frekuensi') != '4'),
+                    Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
+                        ->label('Pelaksanaan event ini dilakukan di hari weekend?')
+                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                 ])->columnSpanFull(),
             ]);
     }

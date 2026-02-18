@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusFrekuensi;
 use Illuminate\Database\Eloquent\Model;
 
 class PenjadwalanAktivitas extends Model
@@ -18,6 +19,11 @@ class PenjadwalanAktivitas extends Model
         'jam_selesai',
         'created_by',
         'id_tanggal_pelaksanaan_kegiatan',
+        'frekuensi'
+    ];
+
+    protected $casts = [
+        'frekuensi' => StatusFrekuensi::class,
     ];
 
     public function programKerja()
@@ -58,6 +64,11 @@ class PenjadwalanAktivitas extends Model
     public function sasaranPesertaEvent()
     {
         return $this->hasMany(SasaranPesertaEvent::class, 'id_activities');
+    }
+
+    public function biWeeklyDatesEvent()
+    {
+        return $this->hasOne(BiWeeklyDatesEvent::class, "id_tgl_penjadwalan");
     }
 }
 

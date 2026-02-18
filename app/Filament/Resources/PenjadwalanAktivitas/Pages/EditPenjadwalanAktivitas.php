@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
+use App\Models\BiWeeklyDatesEvent;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Utils\ScheduleConflictChecker;
@@ -29,7 +30,7 @@ class EditPenjadwalanAktivitas extends EditRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalDescription(
-                fn (array $arguments) => new HtmlString(
+                fn(array $arguments) => new HtmlString(
                     $arguments['message'] ?? '',
                 ),
             )
@@ -86,6 +87,12 @@ class EditPenjadwalanAktivitas extends EditRecord
     {
         $attachedUnits = $this->record->organisasi;
 
+        $frekuensi = $this->record->frekuensi;
+
+        if ($frekuensi != 4) {
+            BiWeeklyDatesEvent::where('id_tgl_penjadwalan', $this->record->id)->delete();
+        }
+
         foreach ($attachedUnits as $unit) {
             PenjadwalanAktivitasApproval::firstOrCreate(
                 [
@@ -113,7 +120,7 @@ class EditPenjadwalanAktivitas extends EditRecord
                     return $record->id_program_kerja != null;
                 })
                 ->url(
-                    fn (PenjadwalanAktivitas $record): string => route(
+                    fn(PenjadwalanAktivitas $record): string => route(
                         'filament.admin.resources.program-kerjas.view',
                         ['record' => $record->id_program_kerja],
                     ),
