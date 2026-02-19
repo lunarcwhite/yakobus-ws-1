@@ -20,12 +20,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // datanyah
     Route::get('/categories', [PenjadwalanApiController::class, 'getCategories']);
     Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
+    Route::get('/project-activities', [PenjadwalanApiController::class, 'getProject']);
+    Route::get('/penjadwalan-kelas', [PenjadwalanApiController::class, 'getPenjadwalanKelas']);
     Route::get('/activities/conflicted/count', [PenjadwalanApiController::class, 'getConflictedCount']);
     Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
     Route::get('/holidays', [PenjadwalanApiController::class, 'getHolidays']);
     Route::get('/foundations', [PenjadwalanApiController::class, 'getFoundationDays']);
     Route::get('/units', [PenjadwalanApiController::class, 'getUnits']);
     Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
+    Route::get('/units/{unit_name}/projects', [PenjadwalanApiController::class, 'getProjectByUnit']);
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);
 });
 

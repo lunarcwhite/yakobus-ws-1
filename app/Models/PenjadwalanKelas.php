@@ -12,7 +12,6 @@ class PenjadwalanKelas extends Model
         'id',
         'nama_hari',
         'id_kelas',
-        'durasi_per_jp',
         'jam_mulai_sekolah',
         'jam_selesai_sekolah',
         'jam_efektif_mulai_pembelajaran',

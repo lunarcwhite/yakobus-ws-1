@@ -14,12 +14,12 @@ class PenjadwalanAktivitas extends Model
         'nama',
         'kategori',
         'tanggal_mulai',
-        'tanggal_selesai',
+        'tanggal_selesai',  
         'jam_mulai',
         'jam_selesai',
         'created_by',
         'id_tanggal_pelaksanaan_kegiatan',
-        'frekuensi'
+        'frekuensi',
     ];
 
     protected $casts = [
@@ -68,7 +68,7 @@ class PenjadwalanAktivitas extends Model
 
     public function biWeeklyDatesEvent()
     {
-        return $this->hasOne(BiWeeklyDatesEvent::class, "id_tgl_penjadwalan");
+        return $this->hasOne(BiWeeklyDatesEvent::class, 'id_tgl_penjadwalan');
     }
 }
 
