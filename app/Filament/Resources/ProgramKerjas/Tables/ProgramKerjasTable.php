@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Tables;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
+use App\Models\Organization;
 use App\Enums\StatusApproval;
 use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
@@ -42,6 +43,14 @@ class ProgramKerjasTable
                     ->label('Kategori Outcome')
                     ->options(function () use ($user) {
                         return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? null);
+                    }),
+                SelectFilter::make('id_organization')
+                    ->label('Unit/division')
+                    ->options(function () {
+                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+                    })
+                    ->visible(function () use ($user) {
+                        return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
                     })
             ])
             ->striped()

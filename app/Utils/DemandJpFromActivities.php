@@ -45,11 +45,21 @@ class DemandJpFromActivities
         $byPriorityMinutes = [2 => 0, 3 => 0, 4 => 0];
         $monthlyMinutes = [];
 
+        /**
+         * Perubahan utama berdasarkan relasi PenjadwalanAktivitas yang kamu kirim:
+         * - Organization pembuat aktivitas: unit() => created_by
+         * - Sasaran jenjang: sasaranPesertaEvent() => id_activities, id_jenjang
+         * - Tidak pakai programKerja() dan tanggalPelaksanaanKegiatan()
+         */
         $activities = PenjadwalanAktivitas::query()
-            ->with('kategori:id,priority')
-            ->whereHas('programKerja', fn($q) => $q->where('id_organization', $organizationId))
+            ->with([
+                'kategori:id,priority',
+                // hanya perlu kalau jenjangId dipakai; tapi aman untuk eager load ringan
+                'sasaranPesertaEvent:id,id_activities,id_jenjang',
+            ])
+            ->where('created_by', $organizationId) // <-- pakai relasi unit (created_by)
             ->when($jenjangId, function ($q) use ($jenjangId) {
-                $q->whereHas('programKerja.sasaranPeserta', fn($qq) => $qq->where('id_jenjang', $jenjangId));
+                $q->whereHas('sasaranPesertaEvent', fn($qq) => $qq->where('id_jenjang', $jenjangId));
             })
             ->whereDate('tanggal_mulai', '<=', $maxDate)
             ->whereDate('tanggal_selesai', '>=', $minDate)
@@ -60,30 +70,55 @@ class DemandJpFromActivities
 
         foreach ($activities as $act) {
             $priority = (int) ($act->kategori?->priority ?? 0);
-            if (! in_array($priority, [2, 3, 4], true)) continue;
+            if (! in_array($priority, [2, 3, 4], true)) {
+                continue;
+            }
 
-            if (! $act->tanggal_mulai || ! $act->tanggal_selesai || ! $act->jam_mulai || ! $act->jam_selesai) continue;
+            if (! $act->tanggal_mulai || ! $act->tanggal_selesai || ! $act->jam_mulai || ! $act->jam_selesai) {
+                continue;
+            }
 
             $actStartDate = Carbon::parse($act->tanggal_mulai)->startOfDay();
             $actEndDate   = Carbon::parse($act->tanggal_selesai)->startOfDay();
 
-            if ($actEndDate->lt($rangeStart) || $actStartDate->gt($rangeEnd)) continue;
+            if ($actEndDate->lt($rangeStart) || $actStartDate->gt($rangeEnd)) {
+                continue;
+            }
 
-            if ($actStartDate->lt($rangeStart)) $actStartDate = $rangeStart->copy();
-            if ($actEndDate->gt($rangeEnd))     $actEndDate   = $rangeEnd->copy();
+            if ($actStartDate->lt($rangeStart)) {
+                $actStartDate = $rangeStart->copy();
+            }
+            if ($actEndDate->gt($rangeEnd)) {
+                $actEndDate = $rangeEnd->copy();
+            }
 
             $aStart = TimeMath::parseTimeToMinutes($act->jam_mulai);
             $aEnd   = TimeMath::parseTimeToMinutes($act->jam_selesai);
 
-            if ($aEnd <= $aStart) continue;
+            if ($aEnd <= $aStart) {
+                continue;
+            }
 
             foreach (CarbonPeriod::create($actStartDate, $actEndDate) as $d) {
                 $dateStr = $d->toDateString();
 
-                if (isset($holidaySet[$dateStr])) continue;
+                // Skip hari libur akademik
+                if (isset($holidaySet[$dateStr])) {
+                    continue;
+                }
+
+                // Weekend handling (mengikuti flag di PenjadwalanAktivitas)
+                if (! $act->pelaksanaan_termasuk_hari_weekend) {
+                    // Carbon: 6=Saturday, 7=Sunday
+                    if ($d->isWeekend()) {
+                        continue;
+                    }
+                }
 
                 $overlap = TimeMath::overlapMinutes($p1Start, $p1End, $aStart, $aEnd);
-                if ($overlap <= 0) continue;
+                if ($overlap <= 0) {
+                    continue;
+                }
 
                 $totalOverlapMinutes += $overlap;
                 $byPriorityMinutes[$priority] += $overlap;

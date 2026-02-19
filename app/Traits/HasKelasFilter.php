@@ -43,7 +43,7 @@ trait HasKelasFilter
      * Ambil kelas terpilih dari $this->filters['kelas_id'].
      * Bisa eager load relasi (default: ['jamIstirahat']).
      */
-    protected function getSelectedKelas(array $with = ['jamIstirahat']): ?Kelas
+    protected function getSelectedKelas(array $with = ['penjadwalanKelas.jamIstirahat']): ?Kelas
     {
         $kelasId = $this->getSelectedKelasId();
 
