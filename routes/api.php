@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\PenjadwalanApiController;
 use App\Http\Controllers\PenjadwalanAuthApiController;
+use App\Http\Controllers\PenjadwalanEfektifApiController;
 use App\Http\Controllers\PenjadwalanGlobalApiController;
 use App\Http\Controllers\PenjadwalanKelasApiController;
 use App\Http\Controllers\PenjadwalanProjectApiController;
 use App\Http\Controllers\ProjectApiController;
+use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -43,6 +45,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PenjadwalanPembelajaran
     Route::get('/penjadwalan-kelas', [PenjadwalanKelasApiController::class, 'getPenjadwalanKelas']);
+
+    // PenjadwalanEfektif
+    Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);
 
 });
 
