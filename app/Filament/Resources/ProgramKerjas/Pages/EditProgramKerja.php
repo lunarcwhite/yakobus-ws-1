@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasKunci;
+use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
@@ -51,15 +52,12 @@ class EditProgramKerja extends EditRecord
         $this->data['proker_pembinaan'] = $this->record->prokerPengembanganPembinaanHR()->exists();
     }
 
-    /**
-     * Pastikan action modal ini terdaftar agar bisa di-mount dari beforeSave().
-     * Tidak perlu ditampilkan sebagai tombol.
-     */
     protected function getFormActions(): array
     {
         return [
             ...parent::getFormActions(),
-            $this->openConflictConfirmationAction()->hidden(),
+            $this->openConflictConfirmationAction()
+                ->hidden(), // supaya tidak muncul sebagai tombol
         ];
     }
 
@@ -86,7 +84,6 @@ class EditProgramKerja extends EditRecord
         }
 
         // ✅ gunakan raw state (penting untuk nested repeater/relationship)
-        $state = $this->form->getRawState();
 
         $events = $state['tanggal_pelaksanaan_kegiatan'] ?? [];
         if (!empty($events) && is_array($events)) {
@@ -101,6 +98,7 @@ class EditProgramKerja extends EditRecord
                 }
             }
         }
+        $state = $this->form->getRawState();
 
         // ✅ cek konflik draft (service baru kamu)
         $message = app(DraftProgramKerjaScheduleConflict::class)
@@ -123,9 +121,14 @@ class EditProgramKerja extends EditRecord
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
         if (! empty($repeaterAktor) && is_array($repeaterAktor)) {
             foreach ($repeaterAktor as $item) {
-                if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                $pic = Peran::where('id', $item['id_peran'])->value('peran');
+
+                if ($pic == 'PIC Project' && $item['id_employee'] ?? null) {
                     app(CreateUserForEmployee::class)->execute($item['id_employee']);
                 }
+                // if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                //     app(CreateUserForEmployee::class)->execute($item['id_employee']);
+                // }
             }
         }
 

@@ -12,7 +12,7 @@ class BiWeeklyDatesEvent extends Model
         'hari2'
     ];
 
-    public function tanggalPelaksanaanKegiatan()
+    public function penjadwalanAktivitas()
     {
         return $this->belongsTo(PenjadwalanAktivitas::class, 'id_tgl_penjadwalan', 'id');
     }

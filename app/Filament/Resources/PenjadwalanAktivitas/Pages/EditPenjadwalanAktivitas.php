@@ -6,6 +6,7 @@ use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\BiWeeklyDatesEvent;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
 use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -48,40 +49,31 @@ class EditPenjadwalanAktivitas extends EditRecord
             return;
         }
 
-        $data = $this->data;
-        $id = $this->record->id;
-        $tglMulai = $data['tanggal_mulai'] ?? null;
-        $jamMulai = $data['jam_mulai'] ?? '00:00:00';
-        $tglSelesai = $data['tanggal_selesai'] ?? null;
-        $jamSelesai = $data['jam_selesai'] ?? '23:59:59';
-        $kategoriId = $data['kategori'] ?? null;
+        $state = $this->form->getRawState();
 
-        if (! $tglMulai || ! $tglSelesai) {
+        // Validasi minimal (biar tidak ngecek konflik saat tanggal kosong)
+        if (empty($state['tanggal_mulai']) || empty($state['tanggal_selesai'])) {
             return;
         }
 
-        $checker = new ScheduleConflictChecker;
+        $excludeActivityId = (int) ($this->record->id ?? 0);
 
-        $htmlResult = $checker
-            ->setOrganizationId(Auth::user()->id_organization)
-            ->setKategoriBakuId($kategoriId)
-            ->setActivities([
-                [
-                    'tanggal_mulai_kegiatan' => "$tglMulai $jamMulai",
-                    'tanggal_selesai_kegiatan' => "$tglSelesai $jamSelesai",
-                ],
-            ])
-            ->ignoreRecordId($id)
-            ->getFormattedHtmlResult();
+        // Pakai draft checker terbaru (yang grouped + include aktivitas vs proker + aktivitas vs aktivitas)
+        $conflicts = app(DraftPenjadwalanAktivitasScheduleConflict::class)->execute(
+            state: $state,
+            excludeActivityId: $excludeActivityId,
+            bufferMinutes: 0, // kalau mau tolerance, ganti sesuai kebutuhan
+        );
 
-        if (! empty($htmlResult)) {
+        if (! empty($conflicts)) {
             $this->mountAction('openConflictConfirmation', [
-                'message' => $htmlResult,
+                'message' => $conflicts,
             ]);
 
             $this->halt();
         }
     }
+
 
     protected function afterSave(): void
     {
@@ -89,7 +81,7 @@ class EditPenjadwalanAktivitas extends EditRecord
 
         $frekuensi = $this->record->frekuensi;
 
-        if ($frekuensi != 4) {
+        if ($frekuensi->value != 4) {
             BiWeeklyDatesEvent::where('id_tgl_penjadwalan', $this->record->id)->delete();
         }
 

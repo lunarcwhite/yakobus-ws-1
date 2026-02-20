@@ -2,26 +2,25 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use App\Traits\HasKelasFilter;
-use App\Utils\AcademicCalendar;
+use App\Models\PenjadwalanEfektif;
+use App\Utils\Penjadwalan\AcademicCalendar;
 use App\Utils\FormatRangeTanggal;
-use App\Utils\JpCalculator;
+use App\Utils\Penjadwalan\JpCalculator;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class ModalWaktuOverview extends StatsOverviewWidget
 {
-    use HasKelasFilter;
-
     protected function getStats(): array
     {
-        $orgId = $this->getOrgId();
+        $user = auth()->user();
+        $orgId = $user->id_organization ?? 5;
 
         $calendar = app(AcademicCalendar::class);
         [$minDate, $maxDate] = $calendar->getYearRange($orgId);
 
         // Total hari kalender = distinct tanggal_mulai (sesuai pola kamu)
-        $totalHariKalender = \App\Models\PenjadwalanEfektif::query()
+        $totalHariKalender = PenjadwalanEfektif::query()
             ->where('id_unit', $orgId)
             ->distinct('tanggal_mulai')
             ->count('tanggal_mulai');

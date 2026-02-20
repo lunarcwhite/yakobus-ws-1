@@ -395,10 +395,10 @@ class ProgramKerjaForm
                                                         ->label('Peserta'),
                                                     Select::make('id_jenjang')
                                                         ->relationship('jenjang', 'jenjang')
-                                                        ->createOptionModalHeading('Tambah jenjang peserta')
-                                                        ->createOptionForm([
-                                                            TextInput::make('jenjang'),
-                                                        ])
+                                                        // ->createOptionModalHeading('Tambah jenjang peserta')
+                                                        // ->createOptionForm([
+                                                        //     TextInput::make('jenjang'),
+                                                        // ])
 
                                                         ->preload()
                                                         ->searchable()
@@ -562,6 +562,7 @@ class ProgramKerjaForm
 
                                     ->label('Aktor')
                                     ->relationship()
+                                    ->cloneable()
                                     ->afterStateHydrated(function (Repeater $component) {
                                         $state = $component->getState() ?? [];
 

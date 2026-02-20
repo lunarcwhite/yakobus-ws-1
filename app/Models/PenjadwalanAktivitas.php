@@ -19,17 +19,13 @@ class PenjadwalanAktivitas extends Model
         'jam_selesai',
         'created_by',
         'id_tanggal_pelaksanaan_kegiatan',
-        'frekuensi'
+        'frekuensi',
+        'pelaksanaan_termasuk_hari_weekend'
     ];
 
     protected $casts = [
         'frekuensi' => StatusFrekuensi::class,
     ];
-
-    public function programKerja()
-    {
-        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
-    }
 
     public function kategori()
     {
@@ -56,11 +52,6 @@ class PenjadwalanAktivitas extends Model
         return $this->hasMany(PenjadwalanAktivitasApproval::class, 'activity_id', 'id');
     }
 
-    public function tanggalPelaksanaanKegiatan()
-    {
-        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
-    }
-
     public function sasaranPesertaEvent()
     {
         return $this->hasMany(SasaranPesertaEvent::class, 'id_activities');
@@ -69,6 +60,16 @@ class PenjadwalanAktivitas extends Model
     public function biWeeklyDatesEvent()
     {
         return $this->hasOne(BiWeeklyDatesEvent::class, "id_tgl_penjadwalan");
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function programKerja()
+    {
+        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
     }
 }
 

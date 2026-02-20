@@ -35,10 +35,10 @@ class PenjadwalanAktivitasForm
                             ->options(function (string $operation) {
                                 return PenjadwalanKategori::query()
 
-                                    ->when(
-                                        $operation == 'create',
-                                        fn($query) => $query->where('id', '!=', 'cat-2')
-                                    )
+                                    // ->when(
+                                    //     $operation == 'create',
+                                    //     fn($query) => $query->where('id', '!=', 'cat-2')
+                                    // )
 
                                     ->pluck('name', 'id');
                             })
