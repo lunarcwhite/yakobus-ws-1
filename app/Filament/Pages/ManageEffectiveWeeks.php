@@ -54,11 +54,11 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
 
     public function table(Table $table): Table
     {
+        $user = Auth::user();
         return $table
             ->query(
                 PenjadwalanEfektif::query()
-
-                    ->latest('tanggal_mulai')
+                    ->where('id_unit', $user->id_organization)->latest('tanggal_mulai')
             )
             ->columns([
                 TextColumn::make('tanggal_mulai')

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasKunci;
+use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
@@ -49,6 +50,15 @@ class EditProgramKerja extends EditRecord
     protected function afterFill(): void
     {
         $this->data['proker_pembinaan'] = $this->record->prokerPengembanganPembinaanHR()->exists();
+    }
+
+    protected function getFormActions(): array
+    {
+        return [
+            ...parent::getFormActions(),
+            $this->openConflictConfirmationAction()
+                ->hidden(), // supaya tidak muncul sebagai tombol
+        ];
     }
 
     public function openConflictConfirmationAction(): Action
@@ -111,9 +121,14 @@ class EditProgramKerja extends EditRecord
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
         if (! empty($repeaterAktor) && is_array($repeaterAktor)) {
             foreach ($repeaterAktor as $item) {
-                if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                $pic = Peran::where('id', $item['id_peran'])->value('peran');
+
+                if ($pic == 'PIC Project' && $item['id_employee'] ?? null) {
                     app(CreateUserForEmployee::class)->execute($item['id_employee']);
                 }
+                // if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                //     app(CreateUserForEmployee::class)->execute($item['id_employee']);
+                // }
             }
         }
 

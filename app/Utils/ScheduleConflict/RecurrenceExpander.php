@@ -309,7 +309,7 @@ class RecurrenceExpander
             'frekuensi' => (int) ($activity->frekuensi?->value ?? $activity->frekuensi ?? 0),
 
             // default weekend: ikut aturan event (kalau aktivitas belum punya field weekend)
-            'pelaksanaan_termasuk_hari_weekend' => true,
+            'pelaksanaan_termasuk_hari_weekend' => (bool) $activity->pelaksanaan_termasuk_hari_weekend,
         ];
 
         // BiWeekly (kalau ada)
