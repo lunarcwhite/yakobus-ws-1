@@ -23,6 +23,7 @@ class KategoriOutcomeMaper
             'SD'  => 'SD',
             'SMP' => 'SMP',
             'SMA' => 'SMA',
+            'CCD' => 'CCD'
         ];
 
         // Tentukan unit organisasi
@@ -37,6 +38,7 @@ class KategoriOutcomeMaper
             'SD'    => [1, 2, 3, 4, 5],
             'SMP'   => [1, 3, 4, 5],
             'SMA'   => [1, 3, 4, 5],
+            'CCD'   => [3, 5],
             'OTHER' => [5],
         ];
 

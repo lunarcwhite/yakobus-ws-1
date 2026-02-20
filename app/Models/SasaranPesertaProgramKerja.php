@@ -23,8 +23,12 @@ class SasaranPesertaProgramKerja extends Model
     public function tapActivity(Activity $activity, string $eventName)
     {
 
-        $activity->subject_id = $this->id_program_kerja;
-        $activity->subject_type = ProgramKerja::class;
+        if ($this->tanggal_pelaksanaan_kegiatan) {
+            $activity->subject_id = $this->tanggal_pelaksanaan_kegiatan->id_program_kerja;
+            $activity->subject_type = ProgramKerja::class;
+        }
+        // $activity->subject_id = $this->id_program_kerja;
+        // $activity->subject_type = ProgramKerja::class;
 
         $properties = $activity->properties;
         $attributes = $properties['attributes'] ?? [];
@@ -59,10 +63,16 @@ class SasaranPesertaProgramKerja extends Model
         }
 
         // 5. Save back to properties
+        // $activity->properties = collect([
+        //     'attributes' => $attributes,
+        //     'old' => $old,
+        //     'section' => 'Sasaran peserta', // Ensures it shows in the correct UI section
+        // ]);
+
         $activity->properties = collect([
             'attributes' => $attributes,
             'old' => $old,
-            'section' => 'Sasaran peserta', // Ensures it shows in the correct UI section
+            'section' => 'Tanggal pelaksanaan event', // Ensures it shows in the correct UI section
         ]);
     }
 
