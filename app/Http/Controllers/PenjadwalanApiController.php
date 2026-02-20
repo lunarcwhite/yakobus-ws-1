@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
+use App\Models\Kelas;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
@@ -27,6 +28,23 @@ class PenjadwalanApiController extends Controller
         // 1. Filter Kategori
         if ($request->has('kategori') && $request->kategori) {
             $query->where('kategori', $request->kategori);
+        }
+
+        if ($request->has('id_kelas')) {
+            $kelas = Kelas::find($request->input('id_kelas'));
+
+            if ($kelas) {
+                // Filter the Activity itself to ensure it matches the jenjang of the Kelas
+                $query->whereHas('sasaranPesertaEvent', function ($q) use ($kelas) {
+                    $q->where('id_jenjang', $kelas->id_jenjang);
+                });
+
+                // Filter the nested relationship so it only loads the matched sasaranPesertaEvent
+                $query->with(['sasaranPesertaEvent' => function ($q) use ($kelas) {
+                    $q->where('id_jenjang', $kelas->id_jenjang)
+                        ->with(['jenjang', 'satuanPeserta']);
+                }]);
+            }
         }
 
         // 2. Filter Date Range (Overlapping Logic)
@@ -266,8 +284,27 @@ class PenjadwalanApiController extends Controller
             'unit',
             'organisasi',
             'biWeeklyDatesEvent', // Needed for BiWeekly logic
-            'programKerja', // Optional: if you want program info
+            'programKerja',
+            'sasaranPesertaEvent',
+            // Optional: if you want program info
         ]);
+
+        if ($request->has('id_kelas')) {
+            $kelas = Kelas::find($request->input('id_kelas'));
+
+            if ($kelas) {
+                // Filter the Activity itself to ensure it matches the jenjang of the Kelas
+                $query->whereHas('sasaranPesertaEvent', function ($q) use ($kelas) {
+                    $q->where('id_jenjang', $kelas->id_jenjang);
+                });
+
+                // Filter the nested relationship so it only loads the matched sasaranPesertaEvent
+                $query->with(['sasaranPesertaEvent' => function ($q) use ($kelas) {
+                    $q->where('id_jenjang', $kelas->id_jenjang)
+                        ->with(['jenjang', 'satuanPeserta']);
+                }]);
+            }
+        }
 
         // 3. Filter by Unit (Grouped properly)
         // We group this so the OR condition doesn't override the Date filters later
@@ -489,9 +526,11 @@ class PenjadwalanApiController extends Controller
             'kategori',
             'unit',
             'organisasi',
+            'sasaranPesertaEvent.jenjang',       // Eager load nested relationship
+            'sasaranPesertaEvent.satuanPeserta', // Eager load nested relationship
         ])->findOrFail($id);
 
-        // Get approvals
+        // Get approvalsx
         $approvals = PenjadwalanAktivitasApproval::where(
             'activity_id',
             $activity->id,
@@ -543,6 +582,15 @@ class PenjadwalanApiController extends Controller
             'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
             'units' => $units->isEmpty() ? [] : $units->toArray(),
             'frekuensi' => $frequency,
+
+            // Loop through the collection and format each item
+            'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
+                return [
+                    'jumlah_peserta' => $sasaran->jumlah_peserta,
+                    'jenjang' => optional($sasaran->jenjang)->jenjang,
+                    'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                ];
+            }),
         ];
 
         return response()->json(

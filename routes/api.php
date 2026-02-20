@@ -27,6 +27,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/holidays', [PenjadwalanGlobalApiController::class, 'getHolidays']);
     Route::get('/foundations', [PenjadwalanGlobalApiController::class, 'getFoundationDays']);
     Route::get('/units', [PenjadwalanGlobalApiController::class, 'getUnits']);
+    Route::get('/kelas', [PenjadwalanGlobalApiController::class, 'getKelas']);
 
     // Activities
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);

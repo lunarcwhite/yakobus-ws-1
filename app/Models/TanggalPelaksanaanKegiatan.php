@@ -80,17 +80,17 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_selesai',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
-        'cross_day'
+        'cross_day',
     ];
-
 
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
     }
+
     public function anggaranProgramKerja()
     {
-        return $this->hasMany(AnggaranProgramKerja::class, foreignKey: 'id_tanggal_pelaksanaan_kegiatan',);
+        return $this->hasMany(AnggaranProgramKerja::class, foreignKey: 'id_tanggal_pelaksanaan_kegiatan');
     }
 
     public function sasaranPeserta()
@@ -104,11 +104,12 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         $formatedTanggal = FormatRangeTanggal::format($this->tangga_mulai_kegiatan, $this->tanggal_selesai_kegiatan, false);
         $namaKegiatan = $this->nama_kegiatan ?? 'Belum di isi';
-        return Attribute::get(fn() => "{$namaKegiatan} dari {$formatedTanggal}");
+
+        return Attribute::get(fn () => "{$namaKegiatan} dari {$formatedTanggal}");
     }
 
     public function biWeeklyDates()
     {
-        return $this->hasOne(BiWeeklyDates::class, "id_tgl_event");
+        return $this->hasOne(BiWeeklyDates::class, 'id_tgl_event');
     }
 }

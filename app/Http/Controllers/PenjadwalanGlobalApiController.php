@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kelas;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\PenjadwalanKategori;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class PenjadwalanGlobalApiController extends Controller
 {
@@ -27,6 +29,7 @@ class PenjadwalanGlobalApiController extends Controller
                     'unit' => $user->organization
                         ? $user->organization->nama_organization
                         : null,
+                    'organization' => $user->organization,
                     'level' => $user->level,
                 ],
             ],
@@ -55,10 +58,36 @@ class PenjadwalanGlobalApiController extends Controller
         );
     }
 
+    public function getKelas(Request $request)
+    {
+        try {
+
+            $kelas = Kelas::with(['organization', 'jenjang'])
+                ->when($request->has('id_organization'), function ($query) use ($request) {
+
+                    $query->where('id_organization', $request->input('id_organization'));
+                })
+                ->get();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Successfully retrieved list of kelas.',
+                'data' => $kelas,
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to retrieve kelas: '.$e->getMessage(),
+                'data' => null,
+            ], 500);
+        }
+    }
+
     // TODO: FIX THIS
     public function getConflictedCount(Request $request)
     {
-        $user = auth()->user();
+        $user = Auth::user();
         $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
         $userOrgId = $user->id_organization;
 

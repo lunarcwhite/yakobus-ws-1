@@ -102,7 +102,13 @@ class PenjadwalanProjectApiController extends Controller
                     'statusApproval' => $activity->programKerja->status_approval->getLabel(),
                 ] : null,
 
-                'sasaranPeserta' => $activity->sasaranPeserta,
+                'sasaranPeserta' => $activity->sasaranPeserta->map(function ($sasaran) {
+                    return [
+                        'jumlah_peserta' => $sasaran->jumlah_peserta,
+                        'jenjang' => optional($sasaran->jenjang)->jenjang,
+                        'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                    ];
+                }),
             ],
         ], 200);
     }
@@ -204,6 +210,14 @@ class PenjadwalanProjectApiController extends Controller
         if ($request->has('kategori') && $request->kategori) {
             $query->whereHas('programKerja.kategoriOutcome', function ($q) use ($request) {
                 $q->where('id_pj_categories', $request->kategori);
+            });
+        }
+
+        if ($request->has('kelas') && $request->kelas) {
+            $query->whereHas('sasaranPeserta.jenjang.kelas', function ($q) use ($request) {
+                // Assuming 'kelas' in request is the ID of the class
+                $q->where('id', $request->kelas);
+                // Or if you are filtering by name: $q->where('nama_kelas', $request->kelas);
             });
         }
 
