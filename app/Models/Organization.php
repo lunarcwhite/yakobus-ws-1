@@ -34,6 +34,10 @@ class Organization extends Model
         return $query->where('kategori', KategoriOrganization::NonPendidikan);
     }
 
+    public static function yangPerluDitampilkan()
+    {
+        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'Daycare']);
+    }
 
     public function bidang()
     {

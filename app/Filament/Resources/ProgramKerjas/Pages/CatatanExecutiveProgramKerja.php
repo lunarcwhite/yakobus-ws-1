@@ -8,6 +8,8 @@ use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\BuatCatatanRevisi;
 use App\Traits\HandlesDraftAction;
+use App\Utils\BudgetItemCounter;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\EditRecord;
@@ -24,6 +26,30 @@ class CatatanExecutiveProgramKerja extends EditRecord
     use HandlesDraftAction;
 
     protected static string $resource = ProgramKerjaResource::class;
+
+    public function getRecord(): Model
+    {
+        $record = parent::getRecord();
+        $idProgram = $record->id;
+
+        $result = app(BudgetItemCounter::class)->count($idProgram);
+
+        $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
+        $record->total_budget = $result['total_budget'];
+
+        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
+        $state = $record->toScheduleConflictState();
+
+        $raw = app(DraftProgramKerjaScheduleConflict::class)
+            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+
+        $record->overlapDate = $raw;
+
+
+        $record->syncOriginal();
+
+        return $record;
+    }
 
     public function getTitle(): string|Htmlable
     {
@@ -51,14 +77,14 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 TextEntry::make('draft_manager')
                     ->view('filament.components.draft-manager')
                     ->columnSpanFull()
-                    ->visible(fn ($livewire) => $livewire instanceof EditRecord)
+                    ->visible(fn($livewire) => $livewire instanceof EditRecord)
                     ->hiddenLabel(),
-                Grid::make(2) // Membuat grid dengan 2 kolom
+                Grid::make(3) // Membuat grid dengan 2 kolom
                     ->schema([
                         Section::make('')
                             ->schema([
                                 ProgramKerjaTabs::make(user: auth()->user()),
-                            ]),
+                            ])->columnSpan(2),
                         Section::make('')
                             ->schema([
                                 Group::make()
@@ -89,7 +115,7 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 ->icon('heroicon-o-arrow-left')
                 ->color('gray')
                 ->outlined()
-                ->url(fn (): string => route('filament.admin.resources.approval-program-kerjas.index')),
+                ->url(fn(): string => route('filament.admin.resources.approval-program-kerjas.index')),
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
+use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use App\Services\SyncToCalendar;
@@ -118,7 +119,13 @@ class CreateProgramKerja extends CreateRecord
 
         if (! empty($data['aktor']) && is_array($data['aktor'])) {
             foreach ($data['aktor'] as $item) {
-                if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                // dd($item);
+                // if (($item['is_locked2'] ?? false) && ($item['id_employee'] ?? null)) {
+                //     app(CreateUserForEmployee::class)->execute($item['id_employee']);
+                // }
+                $pic = Peran::where('id', $item['id_peran'])->value('peran');
+
+                if ($pic == 'PIC Project' && $item['id_employee'] ?? null) {
                     app(CreateUserForEmployee::class)->execute($item['id_employee']);
                 }
             }

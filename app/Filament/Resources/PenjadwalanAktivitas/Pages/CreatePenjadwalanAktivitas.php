@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
+use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
 use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
@@ -52,33 +53,22 @@ class CreatePenjadwalanAktivitas extends CreateRecord
             return;
         }
 
-        $data = $this->data;
-        $tglMulai = $data["tanggal_mulai"] ?? null;
-        $jamMulai = $data["jam_mulai"] ?? "00:00:00";
-        $tglSelesai = $data["tanggal_selesai"] ?? null;
-        $jamSelesai = $data["jam_selesai"] ?? "23:59:59";
-        $kategoriId = $data["kategori"] ?? null;
+        $state = $this->form->getRawState();
 
-        if (!$tglMulai || !$tglSelesai) {
+        // Validasi minimal (biar tidak ngecek konflik saat tanggal kosong)
+        if (empty($state['tanggal_mulai']) || empty($state['tanggal_selesai'])) {
             return;
         }
 
-        $checker = new ScheduleConflictChecker();
+        // Pakai draft checker terbaru (yang grouped + include aktivitas vs proker + aktivitas vs aktivitas)
+        $conflicts = app(DraftPenjadwalanAktivitasScheduleConflict::class)->execute(
+            state: $state,
+            bufferMinutes: 0, // kalau mau tolerance, ganti sesuai kebutuhan
+        );
 
-        $htmlResult = $checker
-            ->setOrganizationId(Auth::user()->id_organization)
-            ->setKategoriBakuId($kategoriId)
-            ->setActivities([
-                [
-                    "tanggal_mulai_kegiatan" => "$tglMulai $jamMulai",
-                    "tanggal_selesai_kegiatan" => "$tglSelesai $jamSelesai",
-                ],
-            ])
-            ->getFormattedHtmlResult();
-
-        if (!empty($htmlResult)) {
-            $this->mountAction("openConflictConfirmation", [
-                "message" => $htmlResult,
+        if (! empty($conflicts)) {
+            $this->mountAction('openConflictConfirmation', [
+                'message' => $conflicts,
             ]);
 
             $this->halt();
