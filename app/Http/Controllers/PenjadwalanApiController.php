@@ -555,6 +555,90 @@ class PenjadwalanApiController extends Controller
         );
     }
 
+    public function updateActivity(Request $request, $id)
+    {
+        $activity = PenjadwalanAktivitas::findOrFail($id);
+
+        $validated = $request->validate([
+            'nama' => 'sometimes|string|max:255',
+            'kategori' => 'sometimes|string|exists:pj_categories,id',
+            'tanggalMulai' => 'sometimes|date',
+            'tanggalSelesai' => 'sometimes|date|after_or_equal:tanggalMulai',
+            'jamMulai' => 'sometimes|date_format:H:i:s',
+            'jamSelesai' => 'sometimes|date_format:H:i:s|after:jamMulai',
+            'frekuensi' => 'sometimes',
+        ]);
+
+        // Update main fields (map camelCase to snake_case)
+        if (isset($validated['nama'])) {
+            $activity->nama = $validated['nama'];
+        }
+        if (isset($validated['kategori'])) {
+            $activity->kategori = $validated['kategori']; // foreign key to kategori table
+        }
+        if (isset($validated['tanggalMulai'])) {
+            $activity->tanggal_mulai = $validated['tanggalMulai'];
+        }
+        if (isset($validated['tanggalSelesai'])) {
+            $activity->tanggal_selesai = $validated['tanggalSelesai'];
+        }
+        if (isset($validated['jamMulai'])) {
+            $activity->jam_mulai = $validated['jamMulai'];
+        }
+        if (isset($validated['jamSelesai'])) {
+            $activity->jam_selesai = $validated['jamSelesai'];
+        }
+
+        // Handle frekuensi (enum)
+        if (isset($validated['frekuensi'])) {
+            $frekuensiInput = $validated['frekuensi'];
+            $frekuensiValue = is_array($frekuensiInput)
+                ? ($frekuensiInput['type'] ?? null)
+                : $frekuensiInput;
+
+            // Optional: validate that the value exists in the enum
+            if (! is_null($frekuensiValue) && ! in_array($frekuensiValue, array_column(StatusFrekuensi::cases(), 'value'))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid frekuensi value',
+                ]);
+            }
+
+            $activity->frekuensi = $frekuensiValue;
+        }
+
+        $activity->save();
+
+        $mapped = [
+            'id' => $activity->id,
+            'nama' => $activity->nama,
+            'kategori' => $activity->kategori,
+            'kategoriName' => $activity->kategori_relation
+                ? $activity->kategori_relation->name
+                : null,
+            'tanggalMulai' => $activity->tanggal_mulai,
+            'tanggalSelesai' => $activity->tanggal_selesai,
+            'jamMulai' => $activity->jam_mulai,
+            'jamSelesai' => $activity->jam_selesai,
+            'createdBy' => $activity->unit
+                ? $activity->unit->nama_organization
+                : null,
+            'createdAt' => $activity->created_at
+                ? $activity->created_at->toIso8601String()
+                : null,
+            'units' => $id
+                ? $activity->unit->nama_organization : null,
+            'frekuensi' => $activity->frekuensi,
+        ];
+
+        // Return the updated activity using the same structure as getActivity
+        return response()->json([
+            'success' => true,
+            'message' => 'Activity updated successfully',
+            'data' => $mapped,
+        ], 200);
+    }
+
     public function approveActivity(Request $request, $id)
     {
         $user = $request->user();

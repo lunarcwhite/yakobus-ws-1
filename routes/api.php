@@ -13,13 +13,13 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-Route::post('/login', [PenjadwalanApiController::class, 'login']);
+Route::post('/login', [PenjadwalanAuthApiController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
 
     // otentikasi
     Route::post('/logout', [PenjadwalanAuthApiController::class, 'logout']);
-    Route::get('/user', [PenjadwalanAuthApiController::class, 'getCurrentUser']);
+    Route::get('/user', [PenjadwalanGlobalApiController::class, 'getCurrentUser']);
 
     // datanyah
     Route::get('/categories', [PenjadwalanGlobalApiController::class, 'getCategories']);
@@ -32,11 +32,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);
     Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
     Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
+    Route::post('/activities/{id}/edit', [PenjadwalanApiController::class, 'updateActivity']);
     Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
     // Project
     Route::get('/project-activities', [PenjadwalanProjectApiController::class, 'getProject']);
     Route::get('/project-activities/{id}', [PenjadwalanProjectApiController::class, 'getOneProject']);
-    Route::get('/project-activities/{id}/edit', [PenjadwalanProjectApiController::class, 'editProject']);
+    Route::post('/project-activities/{id}/edit', [PenjadwalanProjectApiController::class, 'editProject']);
     Route::get('/units/{unit_name}/projects', [PenjadwalanProjectApiController::class, 'getProjectByUnit']);
 
     // PenjadwalanPembelajaran

@@ -63,12 +63,14 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             ->columns([
                 TextColumn::make('tanggal_mulai')
                     ->label('Tanggal')
+                    ->searchable()
                     ->date('d F Y')
                     ->sortable(),
                 TextColumn::make('nama')
                     ->label('Nama Aktivitas')
                     ->searchable(),
                 TextColumn::make('kategori')
+                    ->searchable()
                     ->label('Kategori')
                     ->badge(),
                 TextColumn::make('created_at')
@@ -142,8 +144,8 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
 
                         // 2. Dynamic Grid of Months/Weeks
                         Grid::make(2)
-                            ->schema(fn(Get $get) => $this->generateMonthSchemas((int) $get('year')))
-                            ->key(fn(Get $get) => 'weeks_grid_' . ((int) $get('year') ?: now()->year)), // Unique key to help Livewire diffing
+                            ->schema(fn (Get $get) => $this->generateMonthSchemas((int) $get('year')))
+                            ->key(fn (Get $get) => 'weeks_grid_'.((int) $get('year') ?: now()->year)), // Unique key to help Livewire diffing
                     ])
                     ->action(function (array $data) {
                         $this->saveWeeks($data);
@@ -201,7 +203,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
                         $data['kategori'] = 'cat-1';
 
                         // Pastikan tanggal_selesai diisi jika perlu disamakan
-                        if (!isset($data['tanggal_selesai'])) {
+                        if (! isset($data['tanggal_selesai'])) {
                             $data['tanggal_selesai'] = $data['tanggal_mulai'];
                         }
 
@@ -210,8 +212,8 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
                         // Apakah hanya 'tanggal_mulai'? Atau kombinasi dengan 'id_unit'?
                         $attributes = [
                             'tanggal_mulai' => $data['tanggal_mulai'],
-                            'id_unit'       => $data['id_unit'], // Tambahkan ini agar tidak update jadwal unit lain di tanggal yg sama
-                            'nama'          => $data['nama'],    // Opsional, tergantung bisnis proses
+                            'id_unit' => $data['id_unit'], // Tambahkan ini agar tidak update jadwal unit lain di tanggal yg sama
+                            'nama' => $data['nama'],    // Opsional, tergantung bisnis proses
                         ];
 
                         // 3. Eksekusi
@@ -246,7 +248,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             ->where('id_unit', $unitId)
             ->whereYear('tanggal_mulai', $year)
             ->pluck('tanggal_mulai')
-            ->map(fn($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
+            ->map(fn ($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
             ->toArray();
 
         $startDate = Carbon::createFromDate($year, 1, 1);
@@ -279,8 +281,8 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
 
-            $monthLabel = $indoMonths[$weekStart->format('F')] . ' ' . $year;
-            $value = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+            $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
+            $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
             $isWeekActive = false;
             $period = CarbonPeriod::create($weekStart, $weekEnd);
@@ -318,7 +320,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
                 ->compact()
                 ->key("section-{$slug}-{$year}") // Include year in key
                 ->schema([
-                    CheckboxList::make('weeks_' . $slug)
+                    CheckboxList::make('weeks_'.$slug)
                         ->label('')
                         ->hiddenLabel()
                         ->options($options)
@@ -353,7 +355,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             ->where('id_unit', $unitId)
             ->whereYear('tanggal_mulai', $year)
             ->pluck('tanggal_mulai')
-            ->map(fn($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
+            ->map(fn ($date) => is_string($date) ? substr($date, 0, 10) : $date->format('Y-m-d'))
             ->toArray();
 
         $startDate = Carbon::createFromDate($year, 1, 1);
@@ -383,8 +385,8 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
 
-            $monthLabel = $indoMonths[$weekStart->format('F')] . ' ' . $year;
-            $value = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+            $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
+            $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
             // Check if this week is active in DB
             $isWeekActive = false;
@@ -406,7 +408,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
         // Set the state for each month's checkbox list
         foreach ($monthWeeks as $monthName => $weeks) {
             $slug = Str::slug($monthName);
-            $set('weeks_' . $slug, $weeks);
+            $set('weeks_'.$slug, $weeks);
         }
 
         // For months with no active weeks, explicitly set empty array
@@ -425,10 +427,10 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             'Desember',
         ];
         foreach ($allMonths as $month) {
-            $monthLabel = $month . ' ' . $year;
+            $monthLabel = $month.' '.$year;
             $slug = Str::slug($monthLabel);
             if (! isset($monthWeeks[$monthLabel])) {
-                $set('weeks_' . $slug, []);
+                $set('weeks_'.$slug, []);
             }
         }
     }
@@ -460,7 +462,7 @@ class ManageEffectiveWeeks extends Page implements HasActions, HasForms, HasTabl
             while ($currentDate->year == $year) {
                 $weekStart = $currentDate->copy();
                 $weekEnd = $currentDate->copy()->addDays(4);
-                $weekRange = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+                $weekRange = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
                 $period = CarbonPeriod::create($weekStart, $weekEnd);
 
                 if (in_array($weekRange, $selectedRanges)) {
