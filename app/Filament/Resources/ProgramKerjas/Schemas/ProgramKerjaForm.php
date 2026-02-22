@@ -233,20 +233,19 @@ class ProgramKerjaForm
                                 DatePicker::make('tanggal_mulai_rentang_program')
                                     ->label('Project start date')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
-                                    ->afterStateUpdated(
-                                        function (Get $get, Set $set) {
-                                            // isi ketika kosong cuy
-                                            if (empty($get('tanggal_selesai_rentang_program'))) {
-                                                $set('tanggal_selesai_rentang_program', $get('tanggal_mulai_rentang_program'));
-                                            }
+                                    ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                        if (empty($get('tanggal_selesai_rentang_program'))) {
+                                            $set('tanggal_selesai_rentang_program', $state);
                                         }
-                                    )
-                                    ->format('d/m/Y')
+                                    })
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
                                     ->live(true),
                                 DatePicker::make('tanggal_selesai_rentang_program')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->label('Project end date')
-                                    ->format('d/m/Y')
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
                                     ->afterOrEqual('tanggal_mulai_rentang_program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
@@ -284,13 +283,15 @@ class ProgramKerjaForm
                                                     $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
                                                 }
                                             })
-                                            ->format('d M Y')
+                                            ->displayFormat('d M Y')
+                                            ->native(false)
                                             ->live(),
 
                                         DatePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Event end date')
                                             ->afterOrEqual('tanggal_mulai_kegiatan')
-                                            ->format('d M Y')
+                                            ->displayFormat('d M Y')
+                                            ->native(false)
                                             ->live(),
 
                                         TimePicker::make('jam_mulai')
@@ -336,9 +337,7 @@ class ProgramKerjaForm
                                             return StatusFrekuensi::getOptions();
                                         })
                                         ->default(0)
-                                        ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
-                                        ->required(),
-
+                                        ->live(),
                                     Group::make()
                                         ->relationship('biWeeklyDates')
                                         ->schema([

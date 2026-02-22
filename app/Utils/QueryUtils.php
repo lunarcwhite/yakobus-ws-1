@@ -154,8 +154,8 @@ class QueryUtils
 
                 $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
                 $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
-                    $q->where('kategori', 'cat-2')
-                        ->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    // $q->where('kategori', 'cat-4')
                 });
             }
         });
