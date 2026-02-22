@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::table('pj_activities', function (Blueprint $table) {
             $table->tinyInteger('frekuensi')->nullable();
+            $table->boolean('pelaksanaan_termasuk_hari_weekend')->default(false);
         });
     }
 
@@ -22,7 +23,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('pj_activities', function (Blueprint $table) {
-            $table->dropColumn('frekuensi');
+            $table->dropColumn([
+                'frekuensi',
+                'pelaksanaan_termasuk_hari_weekend'
+            ]);
         });
     }
 };

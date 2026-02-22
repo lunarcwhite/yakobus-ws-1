@@ -7,7 +7,7 @@ use Filament\Support\Contracts\HasLabel;
 
 enum StatusFrekuensi: int implements HasLabel
 {
-    case Sekali = 0;
+    // case Sekali = 0;
     case Harian = 1;
 
     case BiWeekly = 4;
@@ -20,7 +20,7 @@ enum StatusFrekuensi: int implements HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::Sekali => 'Sekali Secara Kontinu',
+            // self::Sekali => 'Sekali Secara Kontinu',
             self::Harian => 'Harian',
             self::BiWeekly => '2 kali seminggu',
             self::Mingguan => 'Mingguan',

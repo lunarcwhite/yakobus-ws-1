@@ -60,6 +60,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
     public function table(Table $table): Table
     {
+        $user = Auth::user();
         return $table
             ->query(
                 PenjadwalanEfektif::query()

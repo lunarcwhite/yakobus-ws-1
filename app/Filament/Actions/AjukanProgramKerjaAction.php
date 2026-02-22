@@ -30,7 +30,7 @@ class AjukanProgramKerjaAction
             ->visible(
                 fn(?ProgramKerja $record) =>
                 $record &&
-                    // $record->id_organization == auth()->user()->id_organization &&
+                    ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC')) &&
                     in_array(
                         $record->status_approval,
                         StatusApproval::showForEditable()

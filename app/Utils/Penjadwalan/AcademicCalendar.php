@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Penjadwalan;
 
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanHariLibur;
