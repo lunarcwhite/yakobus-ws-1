@@ -42,6 +42,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile()
             ->favicon('/ico/logoyakobus.png')
             ->darkModeBrandLogo('/ico/yakobuslogodark.png')
             ->brandLogo('/ico/yakobuslogolight.png')

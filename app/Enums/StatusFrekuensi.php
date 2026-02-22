@@ -7,7 +7,7 @@ use Filament\Support\Contracts\HasLabel;
 
 enum StatusFrekuensi: int implements HasLabel
 {
-    // case Sekali = 0;
+    case Sekali = 0;
     case Harian = 1;
 
     case BiWeekly = 4;
@@ -20,7 +20,7 @@ enum StatusFrekuensi: int implements HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            // self::Sekali => 'Sekali Secara Kontinu',
+            self::Sekali => 'Sekali Secara Kontinu',
             self::Harian => 'Harian',
             self::BiWeekly => '2 kali seminggu',
             self::Mingguan => 'Mingguan',
@@ -28,12 +28,22 @@ enum StatusFrekuensi: int implements HasLabel
         };
     }
 
+    public static function showInForm(): array
+    {
+        return [
+            StatusFrekuensi::Harian,
+            StatusFrekuensi::BiWeekly,
+            StatusFrekuensi::Mingguan,
+            StatusFrekuensi::Bulanan,
+        ];
+    }
+
     /**
      * Helper untuk mendapatkan opsi di Select Filter atau Form
      */
     public static function getOptions(): array
     {
-        return collect(self::cases())->mapWithKeys(fn($status) => [
+        return collect(self::showInForm())->mapWithKeys(fn($status) => [
             $status->value => $status->getLabel()
         ])->toArray();
     }

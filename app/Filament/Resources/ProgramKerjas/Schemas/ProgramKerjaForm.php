@@ -241,10 +241,12 @@ class ProgramKerjaForm
                                             }
                                         }
                                     )
+                                    ->format('d/m/Y')
                                     ->live(true),
                                 DatePicker::make('tanggal_selesai_rentang_program')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->label('Project end date')
+                                    ->format('d/m/Y')
                                     ->afterOrEqual('tanggal_mulai_rentang_program'),
                             ])->columns(2),
                             Repeater::make('tanggal_pelaksanaan_kegiatan')
@@ -282,11 +284,13 @@ class ProgramKerjaForm
                                                     $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
                                                 }
                                             })
+                                            ->format('d M Y')
                                             ->live(),
 
                                         DatePicker::make('tanggal_selesai_kegiatan')
                                             ->label('Event end date')
                                             ->afterOrEqual('tanggal_mulai_kegiatan')
+                                            ->format('d M Y')
                                             ->live(),
 
                                         TimePicker::make('jam_mulai')
