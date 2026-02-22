@@ -145,7 +145,7 @@ class ProgramKerjaForm
                                         return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? $record->organization->nama_organization);
                                     })
                                     ->default(function () use ($user) {
-                                        if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA'])) {
+                                        if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA', 'CCD'])) {
                                             return 5 ?? null;
                                         }
                                     }),

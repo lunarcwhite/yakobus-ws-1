@@ -64,7 +64,7 @@ class ProjectRevisionSchema
                             'Informasi project' => 'Informasi project',
                             'Outcome' => 'Outcome',
                             'Tanggal pelaksanaan event' => 'Tanggal pelaksanaan event',
-                            'Sasaran peserta' => 'Sasaran peserta',
+                            // 'Sasaran peserta' => 'Sasaran peserta',
                             'Phase project' => 'Project phase',
                             'Raci' => 'Raci',
                             'Budget project' => 'Project budget',
