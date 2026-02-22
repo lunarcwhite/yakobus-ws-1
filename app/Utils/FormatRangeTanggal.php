@@ -13,16 +13,16 @@ class FormatRangeTanggal
 
         if ($s->isSameDay($e)) {
             if ($withTime) {
-                return $s->translatedFormat('d F Y H:i');
+                return $s->isoFormat('D MMM YYYY H:i');
             } else {
-                return $s->translatedFormat('d F Y');
+                return $s->isoFormat('D MMM YYYY');
             }
         }
 
         if ($withTime) {
-            return $s->translatedFormat('d F Y H:i') . ' s/d ' . $e->translatedFormat('d F Y H:i');
+            return $s->isoFormat('D MMM YYYY') . ' s/d ' . $e->isoFormat('D MMM YYYY');
         } else {
-            return $s->translatedFormat('d F Y') . ' s/d ' . $e->translatedFormat('d F Y');
+            return $s->isoFormat('D MMM YYYY') . ' s/d ' . $e->isoFormat('D MMM YYYY');
         }
     }
 }

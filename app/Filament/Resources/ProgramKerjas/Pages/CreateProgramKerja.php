@@ -131,7 +131,7 @@ class CreateProgramKerja extends CreateRecord
             }
         }
 
-        // app(SyncToCalendar::class)->execute($record);
+        app(SyncToCalendar::class)->execute($record);
 
         if ($data['proker_pembinaan'] ?? false) {
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);

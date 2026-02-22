@@ -45,7 +45,6 @@ class ActivityApprovalNotification extends Component
 
             // refresh page
             $this->js('window.location.reload()');
-
         }
     }
 

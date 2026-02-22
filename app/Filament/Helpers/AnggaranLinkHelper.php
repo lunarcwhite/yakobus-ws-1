@@ -4,6 +4,7 @@ namespace App\Filament\Helpers;
 
 use App\Enums\StatusApproval;
 use App\Models\ProgramKerja;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
 class AnggaranLinkHelper
@@ -22,6 +23,14 @@ class AnggaranLinkHelper
         $status     = $record->status_approval;
         $isReadOnly = in_array($status, $hiddenStatuses);
         $hasBudget  = $record->anggaranProgramKerja->isNotEmpty();
+
+        $user = Auth::user();
+
+        $idOrganization = $record->id_organization;
+
+        if ($user->id_organization != $idOrganization && !$user->hasRole('PIC')) {
+            return null;
+        }
 
         /**
          * =========================
