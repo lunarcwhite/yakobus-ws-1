@@ -96,18 +96,18 @@ class PenjadwalanApiController extends Controller
             // --- B. Generate Occurrences ---
 
             // CASE: Sekali (0)
-            if ($freq === StatusFrekuensi::Sekali) {
-                // Check if single date is strictly within the requested window
-                if ($startDate->betweenIncluded($reqStart, $reqEnd)) {
-                    // Check weekend rule
-                    if ($includeWeekend || ! $startDate->isWeekend()) {
-                        $datesToProcess[] = $startDate->copy();
-                    }
-                }
-            }
+            // if ($freq === StatusFrekuensi::Sekali) {
+            //     // Check if single date is strictly within the requested window
+            //     if ($startDate->betweenIncluded($reqStart, $reqEnd)) {
+            //         // Check weekend rule
+            //         if ($includeWeekend || ! $startDate->isWeekend()) {
+            //             $datesToProcess[] = $startDate->copy();
+            //         }
+            //     }
+            // }
 
             // CASE: Bi-Weekly (4)
-            elseif ($freq === StatusFrekuensi::BiWeekly) {
+            if ($freq === StatusFrekuensi::BiWeekly) {
                 $biWeeklyConfig = $activity->biWeeklyDatesEvent;
 
                 if ($biWeeklyConfig) {
@@ -252,6 +252,7 @@ class PenjadwalanApiController extends Controller
                         ? $activity->created_at->toIso8601String()
                         : null,
                     'hari' => Hari::fromCarbon($date)->value,
+                    'frekuensi' => $activity->frekuensi->getLabel(),
                     'approvals' => $approvals->isEmpty()
                         ? (object) []
                         : $approvals,
@@ -364,16 +365,16 @@ class PenjadwalanApiController extends Controller
             // --- Loop Logic ---
 
             // CASE: Sekali (0)
-            if ($freq === StatusFrekuensi::Sekali) {
-                if ($startDate->betweenIncluded($reqStart, $reqEnd)) {
-                    if ($includeWeekend || ! $startDate->isWeekend()) {
-                        $datesToProcess[] = $startDate->copy();
-                    }
-                }
-            }
+            // if ($freq === StatusFrekuensi::Sekali) {
+            //     if ($startDate->betweenIncluded($reqStart, $reqEnd)) {
+            //         if ($includeWeekend || ! $startDate->isWeekend()) {
+            //             $datesToProcess[] = $startDate->copy();
+            //         }
+            //     }
+            // }
 
             // CASE: Bi-Weekly (4)
-            elseif ($freq === StatusFrekuensi::BiWeekly) {
+            if ($freq === StatusFrekuensi::BiWeekly) {
                 $biWeeklyConfig = $activity->biWeeklyDatesEvent;
                 if ($biWeeklyConfig) {
                     $targetDays = [
@@ -502,6 +503,7 @@ class PenjadwalanApiController extends Controller
                         ? $activity->created_at->toIso8601String()
                         : null,
                     'hari' => Hari::fromCarbon($date)->value,
+                    'frekuensi' => $activity->frekuensi->getLabel(),
                     'approvals' => $approvals->isEmpty()
                         ? (object) []
                         : $approvals,

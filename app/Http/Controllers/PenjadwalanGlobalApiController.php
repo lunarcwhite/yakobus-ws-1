@@ -8,6 +8,7 @@ use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\PenjadwalanKategori;
+use App\Utils\ScheduleConflictChecker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -91,40 +92,41 @@ class PenjadwalanGlobalApiController extends Controller
         $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
         $userOrgId = $user->id_organization;
 
-        // --- PREPARE QUERY (Same as before) ---
-        $query = PenjadwalanAktivitas::query()->whereIn('kategori', [
-            'cat-1',
-            'cat-2',
-            'cat-3',
-        ]);
+        // 1. DYNAMICALLY FETCH CATEGORIES BY PRIORITY
+        // Assuming you want to check activities with priority 1, 2, and 3
+        $targetKategoris = PenjadwalanKategori::query()
+            ->whereIn('priority', [1, 2, 3])
+            ->get(['id', 'priority']);
+
+        $targetKategoriIds = $targetKategoris->pluck('id')->toArray();
+
+        // --- PREPARE QUERY ---
+        // Use the dynamically fetched category IDs instead of hardcoded strings
+        $query = PenjadwalanAktivitas::query()->whereIn('kategori', $targetKategoriIds);
 
         if (! $isSuperUser) {
             $query->where(function ($q) use ($userOrgId) {
                 $q->where('created_by', $userOrgId)->orWhereHas(
                     'approvals',
-                    fn ($sub) => $sub
-                        ->where('unit_id', $userOrgId)
-                        ->where('status', 'approved'),
+                    fn ($sub) => $sub->where('unit_id', $userOrgId)->where('status', 'approved')
                 );
             });
         }
 
         // Apply Filters...
-        if ($request->has('year') && $request->year) {
+        if ($request->filled('year')) {
             $query->where(function ($q) use ($request) {
-                $q->whereYear('tanggal_mulai', $request->year)->orWhereYear(
-                    'tanggal_selesai',
-                    $request->year,
-                );
+                $q->whereYear('tanggal_mulai', $request->year)
+                    ->orWhereYear('tanggal_selesai', $request->year);
             });
         }
-        if ($request->has('kategori') && $request->kategori) {
+        if ($request->filled('kategori')) {
             $query->where('kategori', $request->kategori);
         }
-        if ($request->has('start_date')) {
+        if ($request->filled('start_date')) {
             $query->where('tanggal_mulai', '>=', $request->start_date);
         }
-        if ($request->has('end_date')) {
+        if ($request->filled('end_date')) {
             $query->where('tanggal_selesai', '<=', $request->end_date);
         }
 
@@ -133,93 +135,62 @@ class PenjadwalanGlobalApiController extends Controller
         $conflictedActivityIds = [];
         $conflictedFoundationIds = [];
 
-        foreach ($activitiesToCheck as $activity) {
-            // 1. Check Foundation Days (Date Overlap Only)
-            $foundationsHit = PenjadwalanHariPondasi::query()
-                ->select('id')
-                ->where('start_date', '<=', $activity->tanggal_selesai)
-                ->where('end_date', '>=', $activity->tanggal_mulai)
-                ->get();
+        // 2. INITIALIZE CHECKER ONCE OUTSIDE THE LOOP (Fixes N+1 / Memory bloat)
+        $checker = app(ScheduleConflictChecker::class)
+            ->setOrganizationId($userOrgId)
+            ->checkEventsGlobally($isSuperUser);
 
-            if ($foundationsHit->isNotEmpty()) {
-                // Mark THIS Activity as conflicted
+        foreach ($activitiesToCheck as $activity) {
+            $startTime = $activity->jam_mulai ?: '00:00:00';
+            $endTime = $activity->jam_selesai ?: '23:59:59';
+
+            // Update the checker for the current activity
+            $checker->setKategoriBakuId($activity->kategori)
+                ->ignoreRecordId($activity->id)
+                ->setActivities([
+                    [
+                        'tanggal_mulai_kegiatan' => "{$activity->tanggal_mulai} {$startTime}",
+                        'tanggal_selesai_kegiatan' => "{$activity->tanggal_selesai} {$endTime}",
+                    ],
+                ]);
+
+            // Only pull the two types of conflicts
+            $conflicts = $checker->checkOnly(['foundations', 'other_activities']);
+
+            // Check Foundations
+            if ($conflicts['foundations']->isNotEmpty()) {
                 $conflictedActivityIds[] = $activity->id;
 
-                // Mark the FOUNDATIONS as conflicted
-                foreach ($foundationsHit as $f) {
+                foreach ($conflicts['foundations'] as $f) {
                     $conflictedFoundationIds[] = $f->id;
                 }
 
-                // Optimization: If this activity is already known to be dirty (hit a foundation),
-                // we don't need to check if it hits other activities to know it's dirty.
-                // The other activities will be caught when the loop reaches them.
+                // Skip checking against other activities if foundation is already hit
                 continue;
             }
 
-            // 2. Check Activity vs Activity (Time Sensitive)
-            $startTime = $activity->jam_mulai ?: '00:00:00';
-            $endTime = $activity->jam_selesai ?: '23:59:59';
-            $currentStart = $activity->tanggal_mulai.' '.$startTime;
-            $currentEnd = $activity->tanggal_selesai.' '.$endTime;
-
-            $conflictQuery = PenjadwalanAktivitas::query()
-                ->where('id', '!=', $activity->id)
-                ->whereIn('kategori', ['cat-1', 'cat-2', 'cat-3']);
-
-            if (! $isSuperUser) {
-                $conflictQuery->where(function ($q) use ($userOrgId) {
-                    $q->where('created_by', $userOrgId)->orWhereHas(
-                        'approvals',
-                        fn ($sub) => $sub
-                            ->where('unit_id', $userOrgId)
-                            ->where('status', 'approved'),
-                    );
-                });
-            }
-
-            $hasActivityConflict = $conflictQuery
-                ->where(function ($q) use ($currentStart, $currentEnd) {
-                    $q->whereRaw(
-                        'TIMESTAMP(tanggal_mulai, IFNULL(jam_mulai, "00:00:00")) < ?',
-                        [$currentEnd],
-                    )->whereRaw(
-                        'TIMESTAMP(tanggal_selesai, IFNULL(jam_selesai, "23:59:59")) > ?',
-                        [$currentStart],
-                    );
-                })
-                ->exists();
-
-            if ($hasActivityConflict) {
+            // Check Activity vs Activity
+            if ($conflicts['other_activities']->isNotEmpty()) {
                 $conflictedActivityIds[] = $activity->id;
             }
         }
 
         // --- CALCULATE TOTAL ---
-        // Unique Activities + Unique Foundation Days
-        $totalCount =
-            count(array_unique($conflictedActivityIds)) +
-            count(array_unique($conflictedFoundationIds));
+        $totalCount = count(array_unique($conflictedActivityIds)) +
+                      count(array_unique($conflictedFoundationIds));
 
-        return response()->json(
-            [
-                'success' => true,
-                'message' => 'Conflicted entities count retrieved successfully',
-                'data' => [
-                    'year' => $request->year ?? 'all',
-                    'total_conflicts' => $totalCount,
-                    // Optional: You can now even return breakdown if needed
-                    'breakdown' => [
-                        'activities' => count(
-                            array_unique($conflictedActivityIds),
-                        ),
-                        'foundation_days' => count(
-                            array_unique($conflictedFoundationIds),
-                        ),
-                    ],
+        return response()->json([
+            'success' => true,
+            'message' => 'Conflicted entities count retrieved successfully',
+            'data' => [
+                'year' => $request->year ?? 'all',
+                'total_conflicts' => $totalCount,
+                'breakdown' => [
+                    'activities' => count(array_unique($conflictedActivityIds)),
+                    'foundation_days' => count(array_unique($conflictedFoundationIds)),
                 ],
             ],
-            200,
-        );
+        ], 200);
     }
 
     public function getHolidays()

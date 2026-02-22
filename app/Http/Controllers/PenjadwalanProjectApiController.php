@@ -285,7 +285,7 @@ class PenjadwalanProjectApiController extends Controller
             'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
 
             'unit' => $unitName ?? $activity->programKerja->organization->nama_organization,
-
+            'frekuensi' => $activity->frekuensi->getLabel(),
             'programKerja' => $activity->programKerja ? [
                 'id' => $activity->programKerja->id,
                 'nama' => $activity->programKerja->nama_program_kerja,
@@ -307,15 +307,15 @@ class PenjadwalanProjectApiController extends Controller
         $startDate = Carbon::parse($activity->tanggal_mulai_kegiatan);
         $freq = $activity->frekuensi;
 
-        if ($freq === StatusFrekuensi::Sekali) {
-            if ($startDate->gte($loopStart) && $startDate->lte($loopEnd)) {
-                if ($includeWeekend || ! $startDate->isWeekend()) {
-                    $dates[] = $startDate->copy();
-                }
-            }
+        // if ($freq === StatusFrekuensi::Sekali) {
+        //     if ($startDate->gte($loopStart) && $startDate->lte($loopEnd)) {
+        //         if ($includeWeekend || ! $startDate->isWeekend()) {
+        //             $dates[] = $startDate->copy();
+        //         }
+        //     }
 
-            return $dates;
-        }
+        //     return $dates;
+        // }
 
         if ($freq === StatusFrekuensi::BiWeekly) {
             $biWeeklyConfig = $activity->biWeeklyDates;
