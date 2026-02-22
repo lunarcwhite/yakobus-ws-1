@@ -10,6 +10,7 @@ class PenjadwalanEfektif extends Model
 
     protected $fillable = [
         'id_unit',
+        'id_kelas',
         'nama',
         'kategori',
         'tanggal_mulai',
@@ -25,5 +26,10 @@ class PenjadwalanEfektif extends Model
     public function kategoriPenjadwalan()
     {
         return $this->belongsTo(PenjadwalanKategori::class, 'kategori', 'id');
+    }
+
+    public function kelas()
+    {
+        return $this->belongsTo(Kelas::class, 'id_kelas', 'id');
     }
 }

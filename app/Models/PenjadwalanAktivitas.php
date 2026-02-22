@@ -20,7 +20,7 @@ class PenjadwalanAktivitas extends Model
         'created_by',
         'id_tanggal_pelaksanaan_kegiatan',
         'frekuensi',
-        'pelaksanaan_termasuk_hari_weekend'
+        'pelaksanaan_termasuk_hari_weekend',
     ];
 
     protected $casts = [
@@ -59,7 +59,7 @@ class PenjadwalanAktivitas extends Model
 
     public function biWeeklyDatesEvent()
     {
-        return $this->hasOne(BiWeeklyDatesEvent::class, "id_tgl_penjadwalan");
+        return $this->hasOne(BiWeeklyDatesEvent::class, 'id_tgl_penjadwalan');
     }
 
     public function tanggalPelaksanaanKegiatan()

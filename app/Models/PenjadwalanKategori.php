@@ -7,25 +7,25 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PenjadwalanKategori extends Model
 {
-    protected $primaryKey = 'id';
+    protected $primaryKey = "id";
 
     public $incrementing = false;
 
-    protected $keyType = 'string';
+    protected $keyType = "string";
 
-    protected $table = 'pj_categories';
+    protected $table = "pj_categories";
 
     protected $fillable = [
-        'id',
-        'name',
-        'color',
-        'priority',
-        'contoh_kegiatan',
-        'sifat_waktu'
+        "id",
+        "name",
+        "color",
+        "priority",
+        "contoh_kegiatan",
+        "sifat_waktu",
     ];
 
     public function penjadwalanKategori(): HasMany
     {
-        return $this->hasMany(KategoriOutcome::class, 'id_pj_categories', 'id');
+        return $this->hasMany(KategoriOutcome::class, "id_pj_categories", "id");
     }
 }

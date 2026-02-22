@@ -1,7 +1,13 @@
 <?php
 
 use App\Http\Controllers\PenjadwalanApiController;
+use App\Http\Controllers\PenjadwalanAuthApiController;
+use App\Http\Controllers\PenjadwalanEfektifApiController;
+use App\Http\Controllers\PenjadwalanGlobalApiController;
+use App\Http\Controllers\PenjadwalanKelasApiController;
+use App\Http\Controllers\PenjadwalanProjectApiController;
 use App\Http\Controllers\ProjectApiController;
+use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -9,24 +15,40 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
-Route::post('/login', [PenjadwalanApiController::class, 'login']);
+Route::post('/login', [PenjadwalanAuthApiController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
 
     // otentikasi
-    Route::post('/logout', [PenjadwalanApiController::class, 'logout']);
-    Route::get('/user', [PenjadwalanApiController::class, 'getCurrentUser']);
+    Route::post('/logout', [PenjadwalanAuthApiController::class, 'logout']);
+    Route::get('/user', [PenjadwalanGlobalApiController::class, 'getCurrentUser']);
 
     // datanyah
-    Route::get('/categories', [PenjadwalanApiController::class, 'getCategories']);
-    Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
-    Route::get('/activities/conflicted/count', [PenjadwalanApiController::class, 'getConflictedCount']);
-    Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
-    Route::get('/holidays', [PenjadwalanApiController::class, 'getHolidays']);
-    Route::get('/foundations', [PenjadwalanApiController::class, 'getFoundationDays']);
-    Route::get('/units', [PenjadwalanApiController::class, 'getUnits']);
-    Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
+    Route::get('/categories', [PenjadwalanGlobalApiController::class, 'getCategories']);
+    Route::get('/activities/conflicted/count', [PenjadwalanGlobalApiController::class, 'getConflictedCount']);
+    Route::get('/holidays', [PenjadwalanGlobalApiController::class, 'getHolidays']);
+    Route::get('/foundations', [PenjadwalanGlobalApiController::class, 'getFoundationDays']);
+    Route::get('/units', [PenjadwalanGlobalApiController::class, 'getUnits']);
+    Route::get('/kelas', [PenjadwalanGlobalApiController::class, 'getKelas']);
+
+    // Activities
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);
+    Route::get('/activities', [PenjadwalanApiController::class, 'getActivities']);
+    Route::get('/activities/{id}', [PenjadwalanApiController::class, 'getActivity']);
+    Route::post('/activities/{id}/edit', [PenjadwalanApiController::class, 'updateActivity']);
+    Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
+    // Project
+    Route::get('/project-activities', [PenjadwalanProjectApiController::class, 'getProject']);
+    Route::get('/project-activities/{id}', [PenjadwalanProjectApiController::class, 'getOneProject']);
+    Route::post('/project-activities/{id}/edit', [PenjadwalanProjectApiController::class, 'editProject']);
+    Route::get('/units/{unit_name}/projects', [PenjadwalanProjectApiController::class, 'getProjectByUnit']);
+
+    // PenjadwalanPembelajaran
+    Route::get('/penjadwalan-kelas', [PenjadwalanKelasApiController::class, 'getPenjadwalanKelas']);
+
+    // PenjadwalanEfektif
+    Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);
+
 });
 
 // API untuk aplikasi anggaran
