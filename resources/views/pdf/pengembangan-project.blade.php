@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <style>
         body {
@@ -24,12 +25,12 @@
             text-align: left;
         }
 
-fea        th {
+        fea th {
             background-color: #f2f2f2;
         }
-
     </style>
 </head>
+
 <body>
     <table>
         <thead>
@@ -46,11 +47,12 @@ fea        th {
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $record->nama_program_kerja }}</td>
                 <td>{{ $record->organization->nama_organization }}</td>
-                <td>{{ \App\Utils\ProgramKerjaPicPicker::getPicAktor($record)->employee->nama }}</td>
+                <td>{{ \App\Utils\ProgramKerjaPicPicker::get($record) }}</td>
             </tr>
             @endforeach
         </tbody>
     </table>
 
 </body>
+
 </html>

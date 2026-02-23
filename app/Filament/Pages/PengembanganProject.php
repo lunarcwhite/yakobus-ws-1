@@ -78,9 +78,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
                                 Column::make('pic')
                                     ->heading('PIC')
                                     ->getStateUsing(function ($record) {
-                                        $actor = ProgramKerjaPicPicker::getPicAktor($record);
-
-                                        return $actor->employee->nama;
+                                        return ProgramKerjaPicPicker::get($record);
                                     }),
                             ]),
                     ]),
