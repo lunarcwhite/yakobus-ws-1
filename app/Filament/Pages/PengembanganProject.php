@@ -109,7 +109,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
 
                 TextColumn::make('pic')
                     ->getStateUsing(function (ProgramKerja $record) {
-                        return ProgramKerjaPicPicker::getPicAktor($record)->employee->nama;
+                        return ProgramKerjaPicPicker::get($record) ?? "Belum menentukan PIC";
                     })
                     ->label('PIC'),
 
