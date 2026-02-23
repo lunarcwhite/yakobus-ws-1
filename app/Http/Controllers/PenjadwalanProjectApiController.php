@@ -292,6 +292,13 @@ class PenjadwalanProjectApiController extends Controller
                 'kode' => $activity->programKerja->kode_program_kerja,
                 'statusApproval' => optional($activity->programKerja->status_approval)->value,
             ] : null,
+            'sasaranPeserta' => $activity->sasaranPeserta->map(function ($sasaran) {
+                return [
+                    'jumlah_peserta' => $sasaran->jumlah_peserta,
+                    'jenjang' => optional($sasaran->jenjang)->jenjang,
+                    'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                ];
+            }),
         ];
     }
 

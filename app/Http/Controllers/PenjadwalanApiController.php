@@ -257,6 +257,13 @@ class PenjadwalanApiController extends Controller
                         ? (object) []
                         : $approvals,
                     'units' => $units,
+                    'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
+                        return [
+                            'jumlah_peserta' => $sasaran->jumlah_peserta,
+                            'jenjang' => optional($sasaran->jenjang)->jenjang,
+                            'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                        ];
+                    }),
                 ];
             });
         });
@@ -508,6 +515,13 @@ class PenjadwalanApiController extends Controller
                         ? (object) []
                         : $approvals,
                     'units' => $units->isEmpty() ? [] : $units->toArray(),
+                    'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
+                        return [
+                            'jumlah_peserta' => $sasaran->jumlah_peserta,
+                            'jenjang' => optional($sasaran->jenjang)->jenjang,
+                            'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                        ];
+                    }),
                 ];
             });
         });
