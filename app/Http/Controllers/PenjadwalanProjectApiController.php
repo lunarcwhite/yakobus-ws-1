@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Enum;
 
 class PenjadwalanProjectApiController extends Controller
@@ -203,6 +204,7 @@ class PenjadwalanProjectApiController extends Controller
     {
         $query = TanggalPelaksanaanKegiatan::with([
             'programKerja.kategoriOutcome.penjadwalanKategori',
+            'programKerja',
             'biWeeklyDates',
             'sasaranPeserta',
         ]);
@@ -230,6 +232,14 @@ class PenjadwalanProjectApiController extends Controller
             $query->where('tanggal_selesai_kegiatan', '>=', $request->start_date);
         } elseif ($request->has('end_date')) {
             $query->where('tanggal_mulai_kegiatan', '<=', $request->end_date);
+        }
+
+        $user = Auth::user();
+
+        if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            $query->whereHas('programKerja', function ($q) use ($user) {
+                $q->where('id_organization', $user->id_organization);
+            });
         }
 
         return $query;
