@@ -611,7 +611,7 @@ class PenjadwalanApiController extends Controller
 
         $validated = $request->validate([
             'nama' => 'sometimes|string|max:255',
-            'kategori' => 'sometimes|string|exists:pj_categories,name',
+            'kategori' => 'sometimes|string|exists:pj_categories,id',
             'tanggalMulai' => 'sometimes|date',
             'tanggalSelesai' => 'sometimes|date|after_or_equal:tanggalMulai',
             'jamMulai' => 'sometimes|date_format:H:i:s',
