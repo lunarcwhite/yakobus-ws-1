@@ -11,7 +11,6 @@ use App\Utils\KategoriOutcomeMaper;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -278,7 +277,6 @@ class ProgramKerjaForm
                                         DatePicker::make('tanggal_mulai_kegiatan')
                                             ->label('Event start date')
                                             ->afterStateUpdated(function (Get $get, Set $set) {
-                                                // Isi tanggal selesai HANYA jika masih kosong
                                                 if (empty($get('tanggal_selesai_kegiatan'))) {
                                                     $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
                                                 }
@@ -398,10 +396,10 @@ class ProgramKerjaForm
                                                         ->label('Peserta'),
                                                     Select::make('id_jenjang')
                                                         ->relationship('jenjang', 'jenjang')
-                                                        // ->createOptionModalHeading('Tambah jenjang peserta')
-                                                        // ->createOptionForm([
-                                                        //     TextInput::make('jenjang'),
-                                                        // ])
+                                                        ->createOptionModalHeading('Tambah jenjang peserta')
+                                                        ->createOptionForm([
+                                                            TextInput::make('jenjang'),
+                                                        ])
 
                                                         ->preload()
                                                         ->searchable()
@@ -658,11 +656,9 @@ class ProgramKerjaForm
                                     ->addActionLabel('Tambah RACI')
                                     ->schema([
                                         Group::make()->schema([
-
                                             Hidden::make('is_locked2'),
                                             Hidden::make('is_locked'),
                                             Select::make('id_employee')
-
                                                 ->relationship('employee', 'nama')
                                                 ->label('Pegawai')
                                                 ->searchable()
@@ -687,7 +683,6 @@ class ProgramKerjaForm
 
                                             TextInput::make('unit_bagian_terkait')
                                                 ->label('Unit/Division terkait')
-
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->suffixAction(
@@ -696,7 +691,7 @@ class ProgramKerjaForm
                                                         ->modalHeading('Pilih unit/division')
                                                         ->modalSubmitActionLabel('Pilih')
                                                         ->modalWidth('lg')
-                                                        ->form([
+                                                        ->schema([
                                                             Select::make('organization_id')
                                                                 ->label('Pilih unit/division')
                                                                 ->options(
