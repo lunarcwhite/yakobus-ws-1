@@ -149,7 +149,7 @@ class ProgramKerjaForm
                                         }
                                     }),
                                 Checkbox::make(name: 'proker_pembinaan')
-                                    ->label('Project ini merupakan project pembinaan dan pengembangan Human Resource Division?')
+                                    ->label('Project ini merupakan project pembinaan dan pengembangan guru/karyawan?')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                             ])->columnSpanFull(),
                         ]),

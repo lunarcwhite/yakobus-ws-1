@@ -144,7 +144,7 @@ class ProgramKerjaTabs
                         TextEntry::make('proker_pembinaan')
                             ->hiddenLabel()
                             ->state(
-                                fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan Human Resource Division'
+                                fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan guru/karyawan'
                             )
                             ->visible(
                                 fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
