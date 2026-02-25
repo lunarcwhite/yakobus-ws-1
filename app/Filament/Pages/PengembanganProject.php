@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -15,6 +16,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Excel;
 use pxlrbt\FilamentExcel\Actions\ExportAction;
@@ -39,7 +41,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
     {
         $userOrg = Auth::user()->organization?->nama_organization;
 
-        if (! isset($userOrg) && !Auth::user()->hasRole('PIC') || in_array($userOrg, ['HR'])) {
+        if (! isset($userOrg) && ! Auth::user()->hasRole('PIC') || in_array($userOrg, ['HR'])) {
 
             return true;
         }
@@ -62,8 +64,14 @@ class PengembanganProject extends Page implements HasActions, HasTable
                     ->color('success')
                     ->exports([
                         ExcelExport::make()
-                            ->withFilename('Project_Pengembangan_' . date('Y-m-d'))
+                            ->withFilename('Project_Pengembangan_'.date('Y-m-d'))
                             ->withWriterType(Excel::XLSX)
+
+                            ->modifyQueryUsing(function (Builder $query) {
+                                $baseQuery = $query->whereHas('prokerPengembanganPembinaanHR')->latest();
+
+                                return QueryUtils::applyAccessControl($baseQuery);
+                            })
                             ->withColumns([
                                 Column::make('id')
                                     ->heading('No')
@@ -86,12 +94,12 @@ class PengembanganProject extends Page implements HasActions, HasTable
                     ->label('Cetak PDF')
                     ->icon('heroicon-o-printer')
                     ->color('danger')
-                    ->url(fn() => route('program-kerja.cetak-pengembangan-project'))
+                    ->url(fn () => route('program-kerja.cetak-pengembangan-project'))
                     ->openUrlInNewTab(),
             ])
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
+                    ->getStateUsing(fn ($rowLoop): string => $rowLoop->iteration)
                     ->searchable(),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
@@ -107,7 +115,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
 
                 TextColumn::make('pic')
                     ->getStateUsing(function (ProgramKerja $record) {
-                        return ProgramKerjaPicPicker::get($record) ?? "Belum menentukan PIC";
+                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
                     })
                     ->label('PIC'),
 
