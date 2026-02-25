@@ -28,7 +28,7 @@ class PenjadwalanApiController extends Controller
             'penjadwalanAktivitas.unit',
             'penjadwalanAktivitas.organisasi',
             'penjadwalanAktivitas.tanggalPelaksanaanKegiatan',
-            // 'penjadwalanAktivitas.approvals.unit', // **IMPORTANT:** Add this relation to avoid N+1 queries
+            'penjadwalanAktivitas.approvals.unit', // **IMPORTANT:** Add this relation to avoid N+1 queries
         ];
 
         // Handle conditional eager loading for 'sasaranPesertaEvent' based on Kelas
@@ -63,6 +63,9 @@ class PenjadwalanApiController extends Controller
                     $sq->where('id_jenjang', $kelas->id_jenjang);
                 });
             }
+
+            // exclude all activities that has program kerja
+            $q->whereNull('id_program_kerja');
         });
 
         // 3. Filter Date Range (Applied directly to the specific event occurrence)
