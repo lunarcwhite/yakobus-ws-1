@@ -23,6 +23,11 @@ class PenjadwalanEfektif extends Model
         return $this->belongsTo(Organization::class, 'id_unit', 'id');
     }
 
+    public function unit()
+    {
+        return $this->belongsTo(Organization::class, 'created_by', 'id');
+    }
+
     public function kategoriPenjadwalan()
     {
         return $this->belongsTo(PenjadwalanKategori::class, 'kategori', 'id');
