@@ -167,9 +167,10 @@ class ProgramKerjaForm
                                     ->relationship()
                                     ->addActionLabel('Tambah Outcome')
                                     ->schema([
-                                        TextInput::make('outcome')
+                                        Textarea::make('outcome')
+                                            ->rows(3)
                                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Dampak atau perubahan yang diharapkan terjadi setelah program berlangsung. Fokus pada hasil jangka menengah–panjang.')
-                                            ->live(true)->live()
+                                            ->live(true)
                                             ->label('Outcome'),
 
                                         // Textarea::make('keterangan')
