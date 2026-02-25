@@ -9,7 +9,7 @@ class BiWeeklyDatesEvent extends Model
     protected $fillable = [
         'id_tgl_penjadwalan',
         'hari1',
-        'hari2'
+        'hari2',
     ];
 
     public function penjadwalanAktivitas()
