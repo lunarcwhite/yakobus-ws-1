@@ -16,10 +16,15 @@ class TooltipProgramKerjaHelper
             ->tanggalPelaksanaanKegiatan()
             ->get();
 
+        // dd($tanggalPelaksanaanEvents);
+
         $namaEvent = '';
 
         foreach ($tanggalPelaksanaanEvents as $event) {
+            // dd($event);
             $namaEvent .= "- {$event->nama_event_dengan_tanggal}\n\n";
+
+            // dd($namaEvent);
         }
 
         $pic = ProgramKerjaPicPicker::get($record);
