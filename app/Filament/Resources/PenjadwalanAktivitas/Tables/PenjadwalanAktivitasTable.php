@@ -60,12 +60,12 @@ class PenjadwalanAktivitasTable
                             ? 'Project unit/division'
                             : 'Project undangan';
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'Project unit/division' => 'success',
                         'Project undangan' => 'warning',
                         default => 'gray'
                     })
-                    ->icon(fn(string $state): string => match ($state) {
+                    ->icon(fn (string $state): string => match ($state) {
                         'Project unit/division' => 'heroicon-m-home',
                         'Project undangan' => 'heroicon-m-envelope',
                         default => 'heroicon-m-eye'
@@ -128,7 +128,7 @@ class PenjadwalanAktivitasTable
                     ->visible(function (PenjadwalanAktivitas $record) {
                         return $record->id_program_kerja != null;
                     })
-                    ->url(fn(PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
+                    ->url(fn (PenjadwalanAktivitas $record): string => route('filament.admin.resources.program-kerjas.view', ['record' => $record->id_program_kerja])),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

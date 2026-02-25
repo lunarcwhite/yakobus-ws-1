@@ -104,7 +104,7 @@ class PenjadwalanAktivitasForm
                             ])
                             ->cloneable()
                             ->itemNumbers()
-                            ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                            ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'].' - Peserta nomor - ' ?? 'Peserta nomor - '),
                     ])->columnSpanFull(),
                 Section::make('Waktu')->schema([
                     Group::make()->schema([
@@ -134,7 +134,7 @@ class PenjadwalanAktivitasForm
                             ->seconds(false)
 
                             ->rules([
-                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                                     $tanggalMulai = $get('tanggal_mulai');
                                     $tanggalSelesai = $get('tanggal_selesai');
                                     $jamMulai = $get('jam_mulai');
@@ -188,8 +188,8 @@ class PenjadwalanAktivitasForm
                         ])
                         ->columns(2)
                         // TAMPILKAN HANYA JIKA frekuensi == '4'
-                        ->visible(fn(Get $get): bool => $get('frekuensi') == '4')
-                        ->disabled(fn(Get $get): bool => $get('frekuensi') != '4'),
+                        ->visible(fn (Get $get): bool => $get('frekuensi') == '4')
+                        ->disabled(fn (Get $get): bool => $get('frekuensi') != '4'),
                     Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
                         ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),

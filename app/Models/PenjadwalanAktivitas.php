@@ -71,6 +71,11 @@ class PenjadwalanAktivitas extends Model
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
     }
+
+    public function tanggalFrekuensi()
+    {
+        return $this->hasMany(TanggalFrekuensiPenjadwalanEvent::class, 'id_penjadwalan_aktivitas', 'id');
+    }
 }
 
 // enum KategoriPenjadwalanAktivitas: string
