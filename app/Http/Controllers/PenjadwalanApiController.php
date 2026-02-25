@@ -11,6 +11,7 @@ use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class PenjadwalanApiController extends Controller
 {
@@ -60,6 +61,12 @@ class PenjadwalanApiController extends Controller
             $query->where('tanggal_selesai', '>=', $request->start_date);
         } elseif ($request->has('end_date')) {
             $query->where('tanggal_mulai', '<=', $request->end_date);
+        }
+
+        $user = Auth::user();
+
+        if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            $query->where('created_by', $user->id_organization);
         }
 
         $activities = $query->orderBy('tanggal_mulai', 'desc')->get();
