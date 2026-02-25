@@ -71,7 +71,7 @@ class ProgramKerjasTable
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
-                $query->with(['anggaranProgramKerja', 'organization']);
+                $query->with(['anggaranProgramKerja', 'organization'])->orderBy('nama_program_kerja', 'asc');
                 return QueryUtils::applyAccessControl($query);
             })
             // Optional: Sort so "Owned" programs appear first
