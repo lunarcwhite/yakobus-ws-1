@@ -2,12 +2,16 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Enums\Hari;
+use App\Enums\StatusFrekuensi;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AktivitasKunci;
 use App\Models\Peran;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -27,12 +31,14 @@ class EditProgramKerja extends EditRecord
 
     public bool $ignoreConflicts = false;
 
+    protected array $oldKegiatanData = [];
+
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $faseProgramKerjas = $this->record->faseProgramKerja()->with('aktivitasKunci')->get();
 
         foreach ($faseProgramKerjas as $faseProgram) {
-            $key = 'aktivitas_fase_' . $faseProgram->id_fase_aktifitas;
+            $key = 'aktivitas_fase_'.$faseProgram->id_fase_aktifitas;
 
             foreach ($faseProgram->aktivitasKunci as $aktivitas) {
                 $data[$key][] = [
@@ -67,7 +73,7 @@ class EditProgramKerja extends EditRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalWidth('2xl')
-            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
@@ -86,7 +92,7 @@ class EditProgramKerja extends EditRecord
         // ✅ gunakan raw state (penting untuk nested repeater/relationship)
 
         $events = $state['tanggal_pelaksanaan_kegiatan'] ?? [];
-        if (!empty($events) && is_array($events)) {
+        if (! empty($events) && is_array($events)) {
             // Validasi input tanggal minimal (biar UX tetap seperti versi lama)
             foreach ($events as $item) {
                 if (empty($item['tanggal_mulai_kegiatan']) || empty($item['tanggal_selesai_kegiatan'])) {
@@ -94,6 +100,7 @@ class EditProgramKerja extends EditRecord
                         ->warning()
                         ->title('Tanggal mulai / selesai kegiatan belum diisi.')
                         ->send();
+
                     return;
                 }
             }
@@ -110,8 +117,14 @@ class EditProgramKerja extends EditRecord
 
         if ($message) {
             $this->mountAction('openConflictConfirmation', ['message' => $message]);
-            throw new Halt();
+            throw new Halt;
         }
+
+        $this->oldKegiatanData = $this->record->tanggalPelaksanaanKegiatan()
+            ->with('biWeeklyDates')
+            ->get()
+            ->keyBy('id')
+            ->toArray();
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
@@ -173,7 +186,7 @@ class EditProgramKerja extends EditRecord
                 }
             }
 
-            AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
+            AktivitasKunci::whereHas('faseProgramKerja', fn ($q) => $q->where('id_program_kerja', $record->id))
                 ->whereNotIn('id', $processedAktivitasIds)
                 ->delete();
 
@@ -182,6 +195,8 @@ class EditProgramKerja extends EditRecord
                     $fase->delete();
                 }
             });
+
+            $this->processKegiatanOccurrences($record, $this->oldKegiatanData);
         });
 
         app(SyncToCalendar::class)->execute($record);
@@ -190,6 +205,166 @@ class EditProgramKerja extends EditRecord
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         } else {
             $record->prokerPengembanganPembinaanHR()?->delete();
+        }
+    }
+
+    private function processKegiatanOccurrences($record, array $oldKegiatanData): void
+    {
+        $currentKegiatans = $record->tanggalPelaksanaanKegiatan()->with('biWeeklyDates')->get();
+        $currentKegiatanIds = $currentKegiatans->pluck('id')->toArray();
+
+        // A. Delete occurrences for any Kegiatan that was deleted from the repeater
+        TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($record) {
+            $q->where('id_program_kerja', $record->id);
+        })->whereNotIn('id_tanggal_pelaksanaan_kegiatan', $currentKegiatanIds)->delete();
+
+        // B. Check current items for changes
+        foreach ($currentKegiatans as $kegiatan) {
+            $isNew = ! array_key_exists($kegiatan->id, $oldKegiatanData);
+
+            if ($isNew) {
+                $this->generateOccurrences($kegiatan);
+
+                continue;
+            }
+
+            $old = $oldKegiatanData[$kegiatan->id];
+
+            // Normalize Enums for comparison
+            $oldFrekuensiValue = is_array($old['frekuensi']) ? ($old['frekuensi']['value'] ?? null) : $old['frekuensi'];
+            $newFrekuensiValue = $kegiatan->frekuensi instanceof StatusFrekuensi ? $kegiatan->frekuensi->value : $kegiatan->frekuensi;
+
+            // Check if core calendar rules changed
+            $datesChanged = (
+                $kegiatan->tanggal_mulai_kegiatan !== $old['tanggal_mulai_kegiatan'] ||
+                $kegiatan->tanggal_selesai_kegiatan !== $old['tanggal_selesai_kegiatan'] ||
+                $newFrekuensiValue !== $oldFrekuensiValue ||
+                (bool) $kegiatan->pelaksanaan_termasuk_hari_weekend !== (bool) $old['pelaksanaan_termasuk_hari_weekend']
+            );
+
+            // Check Bi-Weekly settings specifically
+            $oldBiweekly = $old['bi_weekly_dates'] ?? null;
+            $newBiweekly = $kegiatan->biWeeklyDates;
+
+            if ($newFrekuensiValue === StatusFrekuensi::BiWeekly->value) {
+                if (
+                    (! $oldBiweekly && $newBiweekly) ||
+                    ($oldBiweekly && ! $newBiweekly) ||
+                    ($oldBiweekly && $newBiweekly && ($oldBiweekly['hari1'] !== $newBiweekly->hari1 || $oldBiweekly['hari2'] !== $newBiweekly->hari2))
+                ) {
+                    $datesChanged = true;
+                }
+            }
+
+            // Check if only time changed
+            $timesChanged = (
+                $kegiatan->jam_mulai !== $old['jam_mulai'] ||
+                $kegiatan->jam_selesai !== $old['jam_selesai']
+            );
+
+            // Execute logic based on what changed
+            if ($datesChanged) {
+                TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)->delete();
+                $this->generateOccurrences($kegiatan);
+            } elseif ($timesChanged) {
+                TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)
+                    ->update([
+                        'jam_mulai' => $kegiatan->jam_mulai,
+                        'jam_selesai' => $kegiatan->jam_selesai,
+                    ]);
+            }
+        }
+    }
+
+    /**
+     * Loops through the rules and generates the concrete dates in the database.
+     */
+    private function generateOccurrences($kegiatan): void
+    {
+        if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
+            return;
+        }
+
+        $loopStart = Carbon::parse($kegiatan->tanggal_mulai_kegiatan);
+        $loopEnd = Carbon::parse($kegiatan->tanggal_selesai_kegiatan);
+        $freq = $kegiatan->frekuensi;
+        $includeWeekend = $kegiatan->pelaksanaan_termasuk_hari_weekend ?? false;
+
+        $datesToProcess = [];
+
+        if ($freq === StatusFrekuensi::Sekali) {
+            $datesToProcess[] = $loopStart->copy();
+        } elseif ($freq === StatusFrekuensi::Harian) {
+            $curr = $loopStart->copy();
+            while ($curr->lte($loopEnd)) {
+                if ($curr->isWeekend() && ! $includeWeekend) {
+                    $curr->addDay();
+
+                    continue;
+                }
+                $datesToProcess[] = $curr->copy();
+                $curr->addDay();
+            }
+        } elseif ($freq === StatusFrekuensi::Mingguan) {
+            $curr = $loopStart->copy();
+            while ($curr->lte($loopEnd)) {
+                if ($curr->isWeekend() && ! $includeWeekend) {
+                    $curr->addWeek();
+
+                    continue;
+                }
+                $datesToProcess[] = $curr->copy();
+                $curr->addWeek();
+            }
+        } elseif ($freq === StatusFrekuensi::Bulanan) {
+            $curr = $loopStart->copy();
+            while ($curr->lte($loopEnd)) {
+                if ($curr->isWeekend() && ! $includeWeekend) {
+                    $curr->addMonth();
+
+                    continue;
+                }
+                $datesToProcess[] = $curr->copy();
+                $curr->addMonth();
+            }
+        } elseif ($freq === StatusFrekuensi::BiWeekly) {
+            $biWeeklyConfig = $kegiatan->biWeeklyDates;
+            if ($biWeeklyConfig) {
+                $targetDays = [
+                    Hari::carbonDowFromIndo($biWeeklyConfig->hari1),
+                    Hari::carbonDowFromIndo($biWeeklyConfig->hari2),
+                ];
+
+                $curr = $loopStart->copy();
+                while ($curr->lte($loopEnd)) {
+                    if ($curr->isWeekend() && ! $includeWeekend) {
+                        $curr->addDay();
+
+                        continue;
+                    }
+                    if (in_array($curr->dayOfWeek, $targetDays)) {
+                        $datesToProcess[] = $curr->copy();
+                    }
+                    $curr->addDay();
+                }
+            }
+        }
+
+        $insertData = [];
+        foreach ($datesToProcess as $date) {
+            $insertData[] = [
+                'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+                'tanggal_mulai' => $date->format('Y-m-d'),
+                'tanggal_selesai' => $date->format('Y-m-d'),
+                'jam_mulai' => $kegiatan->jam_mulai,
+                'jam_selesai' => $kegiatan->jam_selesai,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        if (! empty($insertData)) {
+            TanggalFrekuensiPelaksanaanProject::insert($insertData);
         }
     }
 
