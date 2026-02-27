@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Kelas\Schemas;
 
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -63,51 +62,60 @@ class KelasInfolist
                                         //    ->badge()
                                     ])
                                     ->schema([
-                                        Grid::make(2)->schema([
 
-                                            // COLUMN 1: School Hours
-                                            Group::make([
-                                                TextEntry::make('jam_sekolah')
-                                                    ->label('Jam Sekolah')
-                                                    ->icon('heroicon-m-building-library')
-                                                    ->weight(FontWeight::SemiBold)
-                                                    ->state(fn ($record) => Carbon::parse($record->jam_mulai_sekolah)->format('H:i').' - '.
-                                                        Carbon::parse($record->jam_selesai_sekolah)->format('H:i')
-                                                    ),
+                                        Group::make([
+                                            TextEntry::make('jam_sekolah')
+                                                ->label('Jam Sekolah')
+                                                ->icon('heroicon-m-building-library')
+                                                ->weight(FontWeight::SemiBold)
+                                                ->state(fn ($record) => Carbon::parse($record->jam_mulai_sekolah)->format('H:i').' - '.
+                                                    Carbon::parse($record->jam_selesai_sekolah)->format('H:i')
+                                                ),
 
-                                                TextEntry::make('jam_efektif')
-                                                    ->label('Jam Efektif Belajar')
-                                                    ->icon('heroicon-m-book-open')
-                                                    ->color('gray')
-                                                    ->state(fn ($record) => ($record->jam_efektif_mulai_pembelajaran && $record->jam_efektif_selesai_pembelajaran)
-                                                        ? Carbon::parse($record->jam_efektif_mulai_pembelajaran)->format('H:i').' - '.
-                                                          Carbon::parse($record->jam_efektif_selesai_pembelajaran)->format('H:i')
-                                                        : '-'
-                                                    ),
-                                            ]),
+                                            TextEntry::make('jam_efektif')
+                                                ->label('Jam Efektif Belajar')
+                                                ->icon('heroicon-m-book-open')
+                                                ->weight(FontWeight::SemiBold)
+                                                ->color('gray')
+                                                ->state(fn ($record) => ($record->jam_efektif_mulai_pembelajaran && $record->jam_efektif_selesai_pembelajaran)
+                                                    ? Carbon::parse($record->jam_efektif_mulai_pembelajaran)->format('H:i').' - '.
+                                                      Carbon::parse($record->jam_efektif_selesai_pembelajaran)->format('H:i')
+                                                    : '-'
+                                                ),
 
-                                            // COLUMN 3: Breaks (Nested List)
-                                            Group::make([
-                                                TextEntry::make('LabelIstirahat')
-                                                    ->label('Jam Istirahat')
-                                                    ->hidden(fn ($record) => $record->jamIstirahat->isEmpty()),
+                                        ])->columns(2),
+                                        Group::make([
 
-                                                RepeatableEntry::make('jamIstirahat')
-                                                    ->hiddenLabel()
-                                                    ->contained(false)
-                                                    ->schema([
-                                                        TextEntry::make('waktu_istirahat')
-                                                            ->hiddenLabel()
-                                                            ->icon('heroicon-m-pause')
-                                                            ->color('warning')
-                                                            ->size('sm')
-                                                            ->state(fn ($record) => Carbon::parse($record->jam_mulai)->format('H:i').' - '.
-                                                                Carbon::parse($record->jam_selesai)->format('H:i')
-                                                            ),
-                                                    ])
-                                                    ->grid(1), // Stack breaks vertically
-                                            ]),
-                                        ]),
+                                            RepeatableEntry::make('jamIstirahat')
+                                                ->label('Jam Istirahat')
+                                                ->contained(false)
+                                                ->schema([
+                                                    TextEntry::make('waktu_istirahat')
+                                                        ->hiddenLabel()
+                                                        ->icon('heroicon-m-pause')
+                                                        ->color('warning')
+                                                        ->size('sm')
+                                                        ->state(fn ($record) => Carbon::parse($record->jam_mulai)->format('H:i').' - '.
+                                                            Carbon::parse($record->jam_selesai)->format('H:i')
+                                                        ),
+                                                ])
+                                                ->grid(1), // Stack breaks vertically
+                                            RepeatableEntry::make('jamPelajaran')
+                                                ->label('Jam Pelajaran')
+                                                ->contained(false)
+                                                ->schema([
+                                                    TextEntry::make('waktu_pelajaran')
+                                                        ->hiddenLabel()
+                                                        ->icon('heroicon-m-check-circle')
+                                                        ->color('success') // Green for active learning time
+                                                        ->size('sm')
+                                                        ->state(fn ($record) => Carbon::parse($record->jam_mulai)->format('H:i').' - '.
+                                                            Carbon::parse($record->jam_selesai)->format('H:i')
+                                                        ),
+                                                ])
+                                                ->grid(2), // Stack lessons vertically
+                                        ])->columns(2),
+
                                     ]),
                             ]),
 

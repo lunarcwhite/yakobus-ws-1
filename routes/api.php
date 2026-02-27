@@ -45,6 +45,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PenjadwalanPembelajaran
     Route::get('/penjadwalan-kelas', [PenjadwalanKelasApiController::class, 'getPenjadwalanKelas']);
+    Route::get('/penjadwalan-kelas/{id}', [PenjadwalanKelasApiController::class, 'showPenjadwalanKelas']);
+    Route::post('/penjadwalan-kelas/{id}', [PenjadwalanKelasApiController::class, 'editPenjadwalanKelas']);
 
     // PenjadwalanEfektif
     Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);

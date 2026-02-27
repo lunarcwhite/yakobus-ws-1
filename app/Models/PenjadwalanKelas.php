@@ -27,4 +27,9 @@ class PenjadwalanKelas extends Model
     {
         return $this->hasMany(JamIstirahat::class, 'id_penjadwalan_kelas', 'id');
     }
+
+    public function jamPelajaran()
+    {
+        return $this->hasMany(JamPelajaran::class, 'id_penjadwalan_kelas', 'id');
+    }
 }

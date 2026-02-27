@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Kelas\Schemas;
 
 use App\Models\Jenjang;
+use App\Utils\GenerateStudyScheduleUtils;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -26,7 +27,7 @@ class KelasForm
             Placeholder::make('draft_manager')
                 ->view('filament.components.draft-manager')
                 ->columnSpanFull()
-                ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
                 ->hiddenLabel(),
             Repeater::make('Kelas')
                 ->hiddenLabel()
@@ -175,7 +176,7 @@ class KelasForm
                         ])->columns(2),
                     Repeater::make('jamIstirahat')
                         ->live(debounce: 300)
-                        ->afterStateUpdated(fn(Get $get, Set $set) => self::calcStats($get, $set))
+                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calcStats($get, $set))
                         ->hiddenLabel()
                         ->reorderable(false)
                         ->addActionLabel('Tambah jam istirahat')
@@ -188,6 +189,26 @@ class KelasForm
                             Hidden::make('id'),
                             TimePicker::make('jam_mulai')->seconds(false),
                             TimePicker::make('jam_selesai')->seconds(false),
+                        ]),
+
+                    Repeater::make('jamPelajaran')
+                        ->label('Jam pelajaran untuk hari ini')
+                        ->reorderable(true) // Allows you to drag and drop to reorder
+                        ->deletable(true)   // Allows you to delete specific generated rows
+                        ->addable(true)     // Allows you to add custom rows manually
+                        ->collapsible()
+                        ->addActionLabel('Tambah Jam pelajaran')
+                        ->table([
+                            TableColumn::make('Jam Mulai'),
+                            TableColumn::make('Jam Selesai'),
+                        ])
+                        ->schema([
+                            TimePicker::make('jam_mulai')
+                                ->seconds(false)
+                                ->required(), // Added required so you don't save empty times
+                            TimePicker::make('jam_selesai')
+                                ->seconds(false)
+                                ->required(),
                         ]),
                 ]),
         ];
@@ -213,6 +234,16 @@ class KelasForm
             $set("jamPembelajaran.{$uuid}.temp_total_jp", $dailyJp);
 
             $totalWeeklyJp += $dailyJp;
+
+            // --- NEW: RECALCULATE JAM PELAJARAN FOR ALL DAYS ---
+            // Change these keys if you prefer to use 'jam_mulai_sekolah' instead
+            $baseStart = $schedule['jam_efektif_mulai_pembelajaran'] ?? null;
+            $baseEnd = $schedule['jam_efektif_selesai_pembelajaran'] ?? null;
+            $breaks = $schedule['jamIstirahat'] ?? [];
+
+            $generatedJp = GenerateStudyScheduleUtils::generateSchedulesList($baseStart, $baseEnd, $durasiPerJp, $breaks);
+            $set("jamPembelajaran.{$uuid}.jamPelajaran", $generatedJp);
+            // ----------------------------------------------------
         }
 
         // 2. Update the Weekly Total in the UI
@@ -254,6 +285,13 @@ class KelasForm
         } else {
             $set('temp_total_jp', 0);
         }
+
+        $baseStart = $get('jam_efektif_mulai_pembelajaran');
+        $baseEnd = $get('jam_efektif_selesai_pembelajaran');
+        $breaks = $get('jamIstirahat') ?? [];
+
+        $generatedJp = GenerateStudyScheduleUtils::generateSchedulesList($baseStart, $baseEnd, $durasiPerJp, $breaks);
+        $set('jamPelajaran', $generatedJp);
 
         self::calcJpPerWeek($get, $set);
     }
