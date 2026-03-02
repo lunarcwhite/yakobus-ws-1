@@ -50,7 +50,7 @@ class ProgramKerjaForm
                 Placeholder::make('draft_manager')
                     ->view('filament.components.draft-manager')
                     ->columnSpanFull()
-                    ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                     ->hiddenLabel(),
 
                 // 5. Auto Submit Timer (kanan bawah, di atas notifikasi draft)
@@ -161,7 +161,7 @@ class ProgramKerjaForm
                             Section::make('')->schema([
                                 Repeater::make('outcomes')
                                     // ->hint('What are the final results you want to achieve?')
-                                    ->itemLabel(fn (array $state): ?string => $state['outcome'] ?? 'Outcome baru') // Nama dinamis
+                                    ->itemLabel(fn(array $state): ?string => $state['outcome'] ?? 'Outcome baru') // Nama dinamis
                                     ->collapsible()
                                     ->label('Outcomes')
                                     ->relationship()
@@ -178,7 +178,7 @@ class ProgramKerjaForm
                                         //     ->placeholder('opsional')
                                         //     ->nullable(),
                                         Repeater::make('indikatorOutcome')
-                                            ->itemLabel(fn (array $state): ?string => $state['indikator_outcome'] ?? 'Indikator outcome baru') // Nama dinamis
+                                            ->itemLabel(fn(array $state): ?string => $state['indikator_outcome'] ?? 'Indikator outcome baru') // Nama dinamis
                                             ->collapsible()
                                             ->label('Indikator outcome')
                                             // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
@@ -208,7 +208,7 @@ class ProgramKerjaForm
                                             ->schema([
                                                 Textarea::make('target')
                                                     ->rows(3)
-                                                    ->placeholder('100%')
+                                                    // ->placeholder('100%')
                                                     ->hiddenLabel(),
                                                 Textarea::make('output_outcome')
 
@@ -305,7 +305,7 @@ class ProgramKerjaForm
                                             ->seconds(false)
 
                                             ->rules([
-                                                fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                                                     $tanggalMulai = $get('tanggal_mulai');
                                                     $tanggalSelesai = $get('tanggal_selesai');
                                                     $jamMulai = $get('jam_mulai');
@@ -358,8 +358,8 @@ class ProgramKerjaForm
                                         ])
                                         ->columns(2)
                                         // TAMPILKAN HANYA JIKA frekuensi == '4'
-                                        ->visible(fn (Get $get): bool => $get('frekuensi') == '4')
-                                        ->disabled(fn (Get $get): bool => $get('frekuensi') != '4'),
+                                        ->visible(fn(Get $get): bool => $get('frekuensi') == '4')
+                                        ->disabled(fn(Get $get): bool => $get('frekuensi') != '4'),
                                     Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
                                         ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
@@ -409,13 +409,13 @@ class ProgramKerjaForm
                                                 ])
                                                 ->cloneable()
                                                 ->itemNumbers()
-                                                ->itemLabel(fn (array $state): ?string => $state['jumlah_peserta'].' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                                         ]),
                                 ])
                                 ->collapsible()
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {
-                                    return $state['nama_kegiatan'].' dari '.$state['tanggal_mulai_kegiatan'].' sampai '.$state['tanggal_selesai_kegiatan'] ?? '';
+                                    return $state['nama_kegiatan'] . ' dari ' . $state['tanggal_mulai_kegiatan'] . ' sampai ' . $state['tanggal_selesai_kegiatan'] ?? '';
                                 }),
                         ]),
                     // Step::make('Peserta Project')
@@ -581,7 +581,7 @@ class ProgramKerjaForm
                                     })
                                     ->defaultItems(0)
                                     ->deleteAction(
-                                        fn (Action $action) => $action
+                                        fn(Action $action) => $action
                                             ->action(function (array $arguments, Repeater $component): void {
                                                 $items = $component->getState();
                                                 $activeItem = $items[$arguments['item']];
@@ -664,7 +664,7 @@ class ProgramKerjaForm
                                                 ->relationship('employee', 'nama')
                                                 ->label('Pegawai')
                                                 ->searchable()
-                                                ->disabled(fn ($get) => $get('is_locked') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->preload(),
                                             Select::make('id_darci')
@@ -679,13 +679,13 @@ class ProgramKerjaForm
                                                 })
                                                 ->label('RACI')
                                                 ->searchable()
-                                                ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                                 ->dehydrated(true)
                                                 ->preload(),
 
                                             TextInput::make('unit_bagian_terkait')
                                                 ->label('Unit/Division terkait')
-                                                ->disabled(fn ($get) => $get('is_locked') == true)
+                                                ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
                                                 ->suffixAction(
                                                     Action::make('pickOrganization')
@@ -714,7 +714,7 @@ class ProgramKerjaForm
                                         Select::make('id_peran')
                                             ->relationship('peran', 'peran')
                                             ->label('Peran')
-                                            ->disabled(fn ($get) => $get('is_locked') == true || $get('is_locked2') == true)
+                                            ->disabled(fn($get) => $get('is_locked') == true || $get('is_locked2') == true)
                                             ->dehydrated(true)
                                             ->createOptionModalHeading('Tambah peran')
                                             ->createOptionForm([
@@ -725,7 +725,7 @@ class ProgramKerjaForm
                                         TextInput::make('keterangan')
                                             ->label('Keterangan')
                                             ->placeholder('Opsional')
-                                            ->disabled(fn ($get) => $get('is_locked') == true)
+                                            ->disabled(fn($get) => $get('is_locked') == true)
                                             ->dehydrated(true)
                                             ->nullable(),
                                     ])
