@@ -12,18 +12,18 @@ use Carbon\CarbonPeriod;
 
 class JpCalculator
 {
-    public function calcHariEfektifSekolah(int $orgId): int
+    public function calcHariEfektifSekolah(int $idKelas): int
     {
         $hariEfektif = PenjadwalanEfektif::query()
-            ->where('id_unit', $orgId)
+            ->where('id_kelas', $idKelas)
             ->distinct('tanggal_mulai')
             ->count('tanggal_mulai');
 
         $calendar = app(AcademicCalendar::class);
-        [$minDate, $maxDate] = $calendar->getYearRange($orgId);
+        [$minDate, $maxDate] = $calendar->getYearRange($idKelas);
 
         // libur yang dihitung hanya yang jatuh pada tanggal efektif org tersebut
-        $holidayDays = $calendar->countHolidayDays($orgId, $minDate, $maxDate);
+        $holidayDays = $calendar->countHolidayDays($idKelas, $minDate, $maxDate);
 
         return max(0, $hariEfektif - $holidayDays);
     }
@@ -44,13 +44,13 @@ class JpCalculator
         $d = mb_strtolower(trim($dayName));
 
         return match ($d) {
-            'senin' => 1,
-            'selasa' => 2,
-            'rabu' => 3,
-            'kamis' => 4,
-            'jumat', "jum'at" => 5,
-            'sabtu' => 6,
-            'minggu', 'ahad' => 7,
+            'senin', 'Senin' => 1,
+            'selasa', 'Selasa' => 2,
+            'rabu', 'Rabu' => 3,
+            'kamis', 'Kamis' => 4,
+            'jumat', "jum'at", 'Jumat' => 5,
+            'sabtu', 'Sabtu' => 6,
+            'minggu', 'ahad', 'Minggu' => 7,
             default => null,
         };
     }
@@ -241,8 +241,10 @@ class JpCalculator
         $durasiPerJp = (float) $kelas->durasi_per_jp;
         $idJenjang = $kelas->jenjang->id;
 
+        $totalJpPembelajaran = $this->hitungJpPembelajaranPerKelas($idKelas);
+
         $calendar = app(AcademicCalendar::class);
-        [$minDate, $maxDate] = $calendar->getYearRange($kelas->id_organization);
+        [$minDate, $maxDate] = $calendar->getYearRange($idKelas);
         $rangeStart = Carbon::parse($minDate)->startOfDay();
         $rangeEnd   = Carbon::parse($maxDate)->endOfDay();
 
@@ -259,7 +261,7 @@ class JpCalculator
 
         $totalMenit = $this->sumMinutesFromEvents($events, $rangeStart, $rangeEnd);
 
-        return $durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0;
+        return ($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $totalJpPembelajaran['totalJp'];
     }
 
     /**
@@ -285,7 +287,7 @@ class JpCalculator
         $idJenjang = $kelas->jenjang->id;
 
         $calendar = app(AcademicCalendar::class);
-        [$minDate, $maxDate] = $calendar->getYearRange($kelas->id_organization);
+        [$minDate, $maxDate] = $calendar->getYearRange($idKelas);
         $rangeStart = Carbon::parse($minDate)->startOfDay();
         $rangeEnd   = Carbon::parse($maxDate)->endOfDay();
 
@@ -355,6 +357,7 @@ class JpCalculator
         $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
         $durasiPerJp = (float) $kelas->durasi_per_jp;
         $idJenjang = $kelas->jenjang->id;
+        $jpKelasPerMinggu = $kelas->jumlah_jp_per_minggu;
 
         $weekStart = Carbon::parse($weekStart)->startOfDay();
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
@@ -373,7 +376,7 @@ class JpCalculator
 
         $totalMenit = $this->sumMinutesFromEvents($eventsP1, $weekStart, $weekEnd);
 
-        return $durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0;
+        return ($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $jpKelasPerMinggu;
     }
 
     public function hitungJpDemandPerKelasPerMinggu(int $idKelas, $weekStart, $weekEnd): float
@@ -436,5 +439,31 @@ class JpCalculator
 
         // Demand = supply + bentrok
         return $supply + ($durasiPerJp > 0 ? $totalMenitBentrok / $durasiPerJp : 0);
+    }
+
+    /**
+     * Hitung JP Pembelajaran berdasarkan kelas tertentu
+     */
+    public function hitungJpPembelajaranPerKelas(int $idKelas): array
+    {
+        $kelas = Kelas::with('penjadwalanKelas', 'penjadwalanKelas.jamPelajaran')->findOrFail($idKelas);
+
+        $totalJpPerHari = 0;
+
+        foreach ($kelas->penjadwalanKelas as $basis) {
+            $totalJpPerHari += $basis->jamPelajaran->count();
+        }
+
+        // Pakai scope AcademicCalendar:
+        // - distinct tanggal efektif
+        // - dikurangi holiday yang hanya jatuh di tanggal efektif
+        $hariEfektif = $this->calcHariEfektifSekolah($idKelas);
+
+        $totalJpPembelajaran = $totalJpPerHari * $hariEfektif;
+
+        return [
+            'hariEfektif' => $hariEfektif,
+            'totalJp' => $totalJpPembelajaran,
+        ];
     }
 }

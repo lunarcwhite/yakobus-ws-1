@@ -2,16 +2,13 @@
 
 namespace App\Utils\Penjadwalan;
 
-use App\Models\Kelas;
 use Carbon\CarbonPeriod;
 
 class MingguStatus
 {
-    public function generateStatusPerMinggu(int $idOrganization, string $startDate, string $endDate): array
+    public function generateStatusPerMinggu(int $idKelas, string $startDate, string $endDate): array
     {
         $jp = app(JpCalculator::class);
-
-        $kelasList = Kelas::where('id_organization', $idOrganization)->get();
 
         $period = CarbonPeriod::create($startDate, '1 week', $endDate);
 
@@ -26,10 +23,8 @@ class MingguStatus
             $totalSupply = 0;
             $totalDemand = 0;
 
-            foreach ($kelasList as $kelas) {
-                $totalSupply += $jp->hitungJpSupplyPerKelasPerMinggu($kelas->id, $weekStart, $weekEnd);
-                $totalDemand += $jp->hitungJpDemandPerKelasPerMinggu($kelas->id, $weekStart, $weekEnd);
-            }
+            $totalSupply += $jp->hitungJpSupplyPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
+            $totalDemand += $jp->hitungJpDemandPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
 
             $warna = $totalDemand > $totalSupply ? 'orange' : 'hijau';
 

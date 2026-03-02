@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
 use App\Filament\Widgets\Penjadwalan\JpDemand;
 use App\Filament\Widgets\Penjadwalan\JpModalVsDemandWidget;
+use App\Filament\Widgets\Penjadwalan\JpPembelajaranWidget;
 use App\Filament\Widgets\Penjadwalan\JpSupplyWidget;
 use App\Filament\Widgets\Penjadwalan\JpSurplusDefisitWidget;
 use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
@@ -30,11 +31,12 @@ class DashboardPenjadwalan extends Page
         return [
             ModalWaktuOverview::class,
             JpSupplyWidget::class,
+            JpPembelajaranWidget::class,
             JpDemand::class,
             JpSurplusDefisitWidget::class,
             DistribusiPrioritasWidget::class,
             JpModalVsDemandWidget::class,
-            TrenJpBulananWidget::class,
+            // TrenJpBulananWidget::class,
         ];
     }
 }

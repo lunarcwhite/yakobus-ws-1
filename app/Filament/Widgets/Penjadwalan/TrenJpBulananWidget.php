@@ -67,7 +67,7 @@ class TrenJpBulananWidget extends ApexChartWidget
 
         $events = TanggalPelaksanaanKegiatan::query()
             ->whereHas('sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
+            ->whereHas('programKerja.kategoriOutcome', fn($q) => $q->where('id_pj_categories', "cat-3"))
             ->get(['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan', 'jam_mulai', 'jam_selesai']);
 
         $data = [];

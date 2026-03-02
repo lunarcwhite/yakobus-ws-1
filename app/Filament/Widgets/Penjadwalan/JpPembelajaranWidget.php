@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Filament\Widgets\Penjadwalan;
+
+use App\Models\Kelas;
+use App\Utils\Penjadwalan\JpCalculator;
+use Filament\Widgets\StatsOverviewWidget as BaseWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+
+class JpPembelajaranWidget extends BaseWidget
+{
+    protected function getStats(): array
+    {
+        $orgId = auth()->user()->id_organization;
+        $kelasList = Kelas::where('id_organization', $orgId)->get();
+
+        $stats = [];
+
+        foreach ($kelasList as $kelas) {
+            $jp = app(JpCalculator::class)->hitungJpPembelajaranPerKelas($kelas->id);
+
+            $stats[] = Stat::make($kelas->nama_kelas, number_format($jp['totalJp'], 1) . ' JP Efektif Belajar')
+                ->description('Hari efektif: ' . $jp['hariEfektif'] . ' hari')
+                ->color('success');
+        }
+
+        return $stats;
+    }
+}
