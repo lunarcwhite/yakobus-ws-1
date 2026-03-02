@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Utils\FrekuensiTanggal;
+
+use App\Enums\Hari;
+use App\Enums\StatusFrekuensi;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use Carbon\Carbon;
+
+class GenerateOccuranceDatesProject
+{
+    public function execute($kegiatan): void
+    {
+        if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
+            return;
+        }
+
+        $start = Carbon::parse($kegiatan->tanggal_mulai_kegiatan);
+        $end = Carbon::parse($kegiatan->tanggal_selesai_kegiatan);
+        $includeWeekend = $kegiatan->pelaksanaan_termasuk_hari_weekend ?? false;
+
+        $dates = $this->generateDates($kegiatan, $start, $end, $includeWeekend);
+
+        $this->insertTanggalFrekuensi($kegiatan, $dates);
+    }
+
+    private function generateDates($kegiatan, Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        return match ($kegiatan->frekuensi) {
+            StatusFrekuensi::Sekali => [$start->copy()],
+            StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
+            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
+            StatusFrekuensi::Bulanan => $this->generateMonthly($start, $end, $includeWeekend),
+            StatusFrekuensi::BiWeekly => $this->generateBiWeekly($kegiatan, $start, $end, $includeWeekend),
+            default => [],
+        };
+    }
+
+    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend): array
+    {
+        $dates = [];
+        $current = $start->copy();
+
+        while ($current->lte($end)) {
+            if (! $current->isWeekend() || $includeWeekend) {
+                $dates[] = $current->copy();
+            }
+
+            $current->{$incrementMethod}();
+        }
+
+        return $dates;
+    }
+
+    private function generateBiWeekly($kegiatan, Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $dates = [];
+        $config = $kegiatan->biWeeklyDates;
+
+        if (! $config) {
+            return $dates;
+        }
+
+        $targetDays = [
+            Hari::carbonDowFromIndo($config->hari1),
+            Hari::carbonDowFromIndo($config->hari2),
+        ];
+
+        $current = $start->copy();
+
+        while ($current->lte($end)) {
+            if (
+                (! $current->isWeekend() || $includeWeekend) &&
+                in_array($current->dayOfWeek, $targetDays)
+            ) {
+                $dates[] = $current->copy();
+            }
+
+            $current->addDay();
+        }
+
+        return $dates;
+    }
+
+    private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend): array
+    {
+        $dates = [];
+        $current = $start->copy();
+
+        $occurrence = (int) ceil($start->day / 7);
+        $dayOfWeek = $start->dayOfWeek;
+
+        while ($current->lte($end)) {
+            if (! $current->isWeekend() || $includeWeekend) {
+                $dates[] = $current->copy();
+            }
+
+            $current->firstOfMonth()->addMonth();
+            $expectedMonth = $current->month;
+
+            $current->nthOfMonth($occurrence, $dayOfWeek);
+
+            if ($current->month !== $expectedMonth) {
+                $current->subMonth()->nthOfMonth(4, $dayOfWeek);
+            }
+        }
+
+        return $dates;
+    }
+
+    private function insertTanggalFrekuensi($kegiatan, array $dates): void
+    {
+        if (empty($dates)) {
+            return;
+        }
+
+        $now = now();
+
+        $insertData = collect($dates)->map(fn ($date) => [
+            'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+            'tanggal_mulai' => $date->format('Y-m-d'),
+            'tanggal_selesai' => $date->format('Y-m-d'),
+            'jam_mulai' => $kegiatan->jam_mulai,
+            'jam_selesai' => $kegiatan->jam_selesai,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->toArray();
+
+        TanggalFrekuensiPelaksanaanProject::insert($insertData);
+    }
+}
