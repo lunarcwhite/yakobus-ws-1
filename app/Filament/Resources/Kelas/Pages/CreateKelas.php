@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Kelas\Pages;
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
 use App\Models\JamIstirahat;
+use App\Models\JamPelajaran;
 use App\Models\Jenjang;
 use App\Models\Kelas;
 use App\Traits\HandlesDraftAction;
@@ -70,6 +71,16 @@ class CreateKelas extends CreateRecord
                                     'id_penjadwalan_kelas' => $penjadwalan->id,
                                     'jam_mulai' => $breakItem['jam_mulai'],
                                     'jam_selesai' => $breakItem['jam_selesai'],
+                                ]);
+                            }
+                        }
+
+                        if (! empty($scheduleItem['jamPelajaran'])) {
+                            foreach ($scheduleItem['jamPelajaran'] as $jpItem) {
+                                JamPelajaran::create([
+                                    'id_penjadwalan_kelas' => $penjadwalan->id,
+                                    'jam_mulai' => $jpItem['jam_mulai'],
+                                    'jam_selesai' => $jpItem['jam_selesai'],
                                 ]);
                             }
                         }

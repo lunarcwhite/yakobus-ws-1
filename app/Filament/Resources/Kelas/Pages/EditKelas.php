@@ -25,7 +25,7 @@ class EditKelas extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $record = $this->record;
-        $record->load(['penjadwalanKelas.jamIstirahat']);
+        $record->load(['penjadwalanKelas.jamIstirahat', 'penjadwalanKelas.jamPelajaran']);
 
         $data['jamPembelajaran'] = $this->transformSchedulesForForm($record->penjadwalanKelas, $record->durasi_per_jp);
 
@@ -68,6 +68,14 @@ class EditKelas extends EditRecord
                         'id' => $break->id,
                         'jam_mulai' => $break->jam_mulai,
                         'jam_selesai' => $break->jam_selesai,
+                    ];
+                })->toArray(),
+
+                'jamPelajaran' => $schedule->jamPelajaran->map(function ($jp) {
+                    return [
+                        'id' => $jp->id,
+                        'jam_mulai' => $jp->jam_mulai,
+                        'jam_selesai' => $jp->jam_selesai,
                     ];
                 })->toArray(),
             ];
@@ -145,6 +153,8 @@ class EditKelas extends EditRecord
 
             // Sync Nested Breaks (Recursively apply the same fix)
             $this->syncBreaks($penjadwalan, $scheduleData['jamIstirahat'] ?? []);
+
+            $this->syncPelajaran($penjadwalan, $scheduleData['jamPelajaran'] ?? []);
         }
     }
 
@@ -179,6 +189,41 @@ class EditKelas extends EditRecord
                 [
                     'jam_mulai' => $breakData['jam_mulai'],
                     'jam_selesai' => $breakData['jam_selesai'],
+                ]
+            );
+        }
+    }
+
+    private function syncPelajaran(Model $penjadwalan, array $submittedPelajaran): void
+    {
+        $submittedJpIds = collect($submittedPelajaran)
+            ->pluck('id')
+            ->filter()
+            ->unique()
+            ->toArray();
+
+        // Delete removed lessons
+        $penjadwalan->jamPelajaran()->whereNotIn('id', $submittedJpIds)->delete();
+
+        // Sync Lessons with Duplicate Protection
+        $processedIds = [];
+
+        foreach ($submittedPelajaran as $jpData) {
+            $id = $jpData['id'] ?? null;
+
+            if ($id && in_array($id, $processedIds)) {
+                $id = null;
+            }
+
+            if ($id) {
+                $processedIds[] = $id;
+            }
+
+            $penjadwalan->jamPelajaran()->updateOrCreate(
+                ['id' => $id],
+                [
+                    'jam_mulai' => $jpData['jam_mulai'],
+                    'jam_selesai' => $jpData['jam_selesai'],
                 ]
             );
         }

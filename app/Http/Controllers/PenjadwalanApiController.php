@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
+use App\Models\TanggalFrekuensiPenjadwalanEvent;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,274 +18,130 @@ class PenjadwalanApiController extends Controller
 {
     public function getActivities(Request $request)
     {
-        $query = PenjadwalanAktivitas::with([
-            'kategori',
-            'unit',
-            'organisasi',
-            'tanggalPelaksanaanKegiatan',
-            'sasaranPesertaEvent',
-            'biWeeklyDatesEvent',
-        ]);
+        $user = Auth::user();
+        $kelas = $request->has('id_kelas') ? Kelas::find($request->input('id_kelas')) : null;
 
-        // 1. Filter Kategori
-        if ($request->has('kategori') && $request->kategori) {
-            $query->where('kategori', $request->kategori);
+        // 1. Setup Eager Loading Relations
+        // We load relations through the parent `penjadwalanAktivitas`
+        $withRelations = [
+            'penjadwalanAktivitas.kategori',
+            'penjadwalanAktivitas.unit',
+            'penjadwalanAktivitas.organisasi',
+            'penjadwalanAktivitas.tanggalPelaksanaanKegiatan',
+            'penjadwalanAktivitas.approvals.unit', // **IMPORTANT:** Add this relation to avoid N+1 queries
+        ];
+
+        // Handle conditional eager loading for 'sasaranPesertaEvent' based on Kelas
+        if ($kelas) {
+            $withRelations['penjadwalanAktivitas.sasaranPesertaEvent'] = function ($q) use ($kelas) {
+                $q->where('id_jenjang', $kelas->id_jenjang)
+                    ->with(['jenjang', 'satuanPeserta']);
+            };
+        } else {
+            $withRelations[] = 'penjadwalanAktivitas.sasaranPesertaEvent.jenjang';
+            $withRelations[] = 'penjadwalanAktivitas.sasaranPesertaEvent.satuanPeserta';
         }
 
-        if ($request->has('id_kelas')) {
-            $kelas = Kelas::find($request->input('id_kelas'));
+        // Initialize Query from the EVENT table, not the Parent table
+        $query = TanggalFrekuensiPenjadwalanEvent::with($withRelations);
 
-            if ($kelas) {
-                // Filter the Activity itself to ensure it matches the jenjang of the Kelas
-                $query->whereHas('sasaranPesertaEvent', function ($q) use ($kelas) {
-                    $q->where('id_jenjang', $kelas->id_jenjang);
-                });
-
-                // Filter the nested relationship so it only loads the matched sasaranPesertaEvent
-                $query->with(['sasaranPesertaEvent' => function ($q) use ($kelas) {
-                    $q->where('id_jenjang', $kelas->id_jenjang)
-                        ->with(['jenjang', 'satuanPeserta']);
-                }]);
+        // 2. Filter Parent Data (Kategori, Role, Kelas)
+        $query->whereHas('penjadwalanAktivitas', function ($q) use ($request, $user, $kelas) {
+            // Filter Kategori
+            if ($request->has('kategori') && $request->kategori) {
+                $q->where('kategori', $request->kategori);
             }
-        }
 
-        // 2. Filter Date Range (Overlapping Logic)
+            // Filter Role Organization
+            if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $q->where('created_by', $user->id_organization);
+            }
+
+            // Filter Jenjang/Kelas
+            if ($kelas) {
+                $q->whereHas('sasaranPesertaEvent', function ($sq) use ($kelas) {
+                    $sq->where('id_jenjang', $kelas->id_jenjang);
+                });
+            }
+
+            // exclude all activities that has program kerja
+            $q->whereNull('id_program_kerja');
+        });
+
+        // 3. Filter Date Range (Applied directly to the specific event occurrence)
         if ($request->has('start_date') && $request->has('end_date')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('tanggal_mulai', '<=', $request->end_date)->where(
-                    'tanggal_selesai',
-                    '>=',
-                    $request->start_date,
-                );
-            });
+            $query->whereBetween('tanggal_mulai', [$request->start_date, $request->end_date]);
         } elseif ($request->has('start_date')) {
-            $query->where('tanggal_selesai', '>=', $request->start_date);
+            $query->where('tanggal_mulai', '>=', $request->start_date);
         } elseif ($request->has('end_date')) {
             $query->where('tanggal_mulai', '<=', $request->end_date);
         }
 
-        $user = Auth::user();
+        // Execute query
+        $events = $query->orderBy('tanggal_mulai', 'desc')->get();
 
-        if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-            $query->where('created_by', $user->id_organization);
-        }
+        // 4. Map to Nested JSON Structure (No more looping to generate dates!)
+        $mapped = $events->map(function ($event) {
+            $activity = $event->penjadwalanAktivitas;
 
-        $activities = $query->orderBy('tanggal_mulai', 'desc')->get();
-
-        // 3. FLATMAP: Expands 1 DB row into Multiple JSON Objects
-        $mapped = $activities->flatMap(function ($activity) use ($request) {
-            // --- A. Setup Dates & Config ---
-            $startDate = Carbon::parse($activity->tanggal_mulai);
-            $endDate = Carbon::parse($activity->tanggal_selesai);
-            $includeWeekend = $activity->pelaksanaan_termasuk_hari_weekend ?? false;
-            // $includeWeekend = false;
-
-            // Request Filter Window
-            // Default to the activity's full range if no filter is provided
-            $reqStart = $request->start_date
-                ? Carbon::parse($request->start_date)->startOfDay()
-                : $startDate->copy();
-            $reqEnd = $request->end_date
-                ? Carbon::parse($request->end_date)->endOfDay()
-                : $endDate->copy();
-
-            // Calculate Intersection (The Loop Range)
-            $loopStart = $startDate->copy()->max($reqStart);
-            $loopEnd = $endDate->copy()->min($reqEnd);
-
-            // Safety: If the valid range is invalid (Start > End), return empty
-            if ($loopStart->gt($loopEnd)) {
-                return [];
+            // Safety check in case of orphaned records
+            if (! $activity) {
+                return null;
             }
 
-            $datesToProcess = [];
-            $freq = $activity->frekuensi;
+            $date = Carbon::parse($event->tanggal_mulai);
 
-            // --- B. Generate Occurrences ---
+            // Fetch Approvals (Ideally from an eager-loaded relation: $activity->approvals)
+            // Kept DB query here as fallback if relation isn't set up yet, but strongly advise using relation.
+            $approvalsQuery = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)->with('unit')->get();
 
-            // CASE: Sekali (0)
-            // if ($freq === StatusFrekuensi::Sekali) {
-            //     // Check if single date is strictly within the requested window
-            //     if ($startDate->betweenIncluded($reqStart, $reqEnd)) {
-            //         // Check weekend rule
-            //         if ($includeWeekend || ! $startDate->isWeekend()) {
-            //             $datesToProcess[] = $startDate->copy();
-            //         }
-            //     }
-            // }
+            $approvals = $approvalsQuery->keyBy(
+                fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown'
+            )->map(fn ($a) => $a->status);
 
-            // CASE: Bi-Weekly (4)
-            if ($freq === StatusFrekuensi::BiWeekly) {
-                $biWeeklyConfig = $activity->biWeeklyDatesEvent;
-
-                if ($biWeeklyConfig) {
-                    // Convert stored days to Integers (e.g., Senin -> 1)
-                    $targetDays = [
-                        Hari::carbonDowFromIndo($biWeeklyConfig->hari1),
-                        Hari::carbonDowFromIndo($biWeeklyConfig->hari2),
-                    ];
-
-                    $curr = $loopStart->copy();
-
-                    while ($curr->lte($loopEnd)) {
-                        // 1. Check Weekend Rule First
-                        if ($curr->isWeekend() && ! $includeWeekend) {
-                            $curr->addDay();
-
-                            continue; // Skip
-                        }
-
-                        // 2. Check Day Match
-                        if (in_array($curr->dayOfWeek, $targetDays)) {
-                            $datesToProcess[] = $curr->copy();
-                        }
-
-                        $curr->addDay();
-                    }
-                }
-            }
-
-            // CASE: Harian (1)
-            elseif ($freq === StatusFrekuensi::Harian) {
-                $curr = $loopStart->copy();
-
-                while ($curr->lte($loopEnd)) {
-                    // 1. Check Weekend Rule
-                    if ($curr->isWeekend() && ! $includeWeekend) {
-                        $curr->addDay();
-
-                        continue; // Skip Saturday/Sunday
-                    }
-
-                    $datesToProcess[] = $curr->copy();
-                    $curr->addDay();
-                }
-            }
-
-            // CASE: Mingguan (2)
-            elseif ($freq === StatusFrekuensi::Mingguan) {
-                $curr = $startDate->copy();
-
-                // Align start date
-                if ($curr->lt($loopStart)) {
-                    $weeksDiff = $curr->diffInWeeks($loopStart);
-                    $curr->addWeeks($weeksDiff);
-                    if ($curr->lt($loopStart)) {
-                        $curr->addWeek();
-                    }
-                }
-
-                while ($curr->lte($loopEnd)) {
-                    // Check Weekend Rule (Rare, but if the Weekly day is Sunday)
-                    if ($curr->isWeekend() && ! $includeWeekend) {
-                        $curr->addWeek();
-
-                        continue;
-                    }
-
-                    $datesToProcess[] = $curr->copy();
-                    $curr->addWeek();
-                }
-            }
-
-            // CASE: Bulanan (3)
-            elseif ($freq === StatusFrekuensi::Bulanan) {
-                $curr = $startDate->copy();
-
-                // Align start date
-                if ($curr->lt($loopStart)) {
-                    $monthsDiff = $curr->diffInMonths($loopStart);
-                    $curr->addMonths($monthsDiff);
-                    if ($curr->lt($loopStart)) {
-                        $curr->addMonth();
-                    }
-                }
-
-                while ($curr->lte($loopEnd)) {
-                    // Check Weekend Rule (If that specific date falls on weekend)
-                    if ($curr->isWeekend() && ! $includeWeekend) {
-                        $curr->addMonth();
-
-                        continue;
-                    }
-
-                    $datesToProcess[] = $curr->copy();
-                    $curr->addMonth();
-                }
-            }
-
-            // --- C. Format Output ---
-
-            // Pre-fetch relations (Cached for performance)
-            $approvals = PenjadwalanAktivitasApproval::where(
-                'activity_id',
-                $activity->id,
-            )
-                ->with('unit')
-                ->get()
-                ->keyBy(
-                    fn ($a) => optional($a->unit)->nama_organization ??
-                        'Unknown',
-                )
-                ->map(fn ($a) => $a->status);
-
-            $units = PenjadwalanAktivitasApproval::where(
-                'activity_id',
-                $activity->id,
-            )
-                ->with('unit')
-                ->get()
-                ->pluck('unit.nama_organization')
+            $units = $approvalsQuery->pluck('unit.nama_organization')
                 ->filter()
                 ->values();
 
-            return collect($datesToProcess)->map(function ($date) use (
-                $activity,
-                $approvals,
-                $units,
-            ) {
-                return [
-                    'id' => $activity->id,
-                    'unique_id' => $activity->id.'_'.$date->format('Ymd'),
-                    'nama' => $activity->nama,
-                    'kategori' => $activity->kategori,
-                    'kategoriName' => optional($activity->kategori_relation)
-                        ->name,
-                    'tanggalMulai' => $date->format('Y-m-d'),
-                    'tanggalSelesai' => $date->format('Y-m-d'),
-                    'jamMulai' => $activity->jam_mulai,
-                    'jamSelesai' => $activity->jam_selesai,
-                    'createdBy' => optional($activity->unit)->nama_organization,
-                    'createdAt' => $activity->created_at
-                        ? $activity->created_at->toIso8601String()
-                        : null,
-                    'hari' => Hari::fromCarbon($date)->value,
-                    'frekuensi' => $activity->frekuensi->getLabel(),
-                    'approvals' => $approvals->isEmpty()
-                        ? (object) []
-                        : $approvals,
-                    'units' => $units,
-                    'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
-                        return [
-                            'jumlah_peserta' => $sasaran->jumlah_peserta,
-                            'jenjang' => optional($sasaran->jenjang)->jenjang,
-                            'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
-                        ];
-                    }),
-                ];
-            });
-        });
+            return [
+                // --- OCCURRENCE DATA ---
+                'id' => $event->id, // ID of the specific date occurrence
+                'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+                'tanggalMulai' => $event->tanggal_mulai,
+                'tanggalSelesai' => $event->tanggal_selesai,
+                'jamMulai' => $event->jam_mulai,
+                'jamSelesai' => $event->jam_selesai,
+                'hari' => Hari::fromCarbon($date)->value ?? null,
+                'nama' => $activity->nama,
+                'kategori' => $activity->kategori,
+                'kategoriName' => optional($activity->kategori_relation)->name ?? null,
+                'rentangTanggalMulai' => $activity->tanggal_mulai,
+                'rentangTanggalSelesai' => $activity->tanggal_selesai,
+                'frekuensi' => optional($activity->frekuensi)->getLabel(),
+                'createdBy' => optional($activity->unit)->nama_organization,
+                'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
+                'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
+                'units' => $units,
+                'activity' => $activity,
+                'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
+                    return [
+                        'jumlah_peserta' => $sasaran->jumlah_peserta,
+                        'jenjang' => optional($sasaran->jenjang)->jenjang,
+                        'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
+                    ];
+                }),
 
-        return response()->json(
-            [
-                'success' => true,
-                'message' => 'Get activities successfully',
-                'data' => $mapped->values(),
-            ],
-            200,
-        );
+            ];
+        })->filter()->values(); // Filter out nulls and reset keys
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get activities successfully',
+            'data' => $mapped,
+        ], 200);
     }
 
+    // DEPRECATED
     public function getActivitiesByUnit(Request $request, $unitName)
     {
         // 1. Get the Unit ID
@@ -545,68 +402,54 @@ class PenjadwalanApiController extends Controller
 
     public function getActivity($id)
     {
-        $activity = PenjadwalanAktivitas::with([
-            'kategori',
-            'unit',
-            'organisasi',
-            'sasaranPesertaEvent.jenjang',       // Eager load nested relationship
-            'sasaranPesertaEvent.satuanPeserta', // Eager load nested relationship
+        // 1. Fetch the specific occurrence (event) and eager-load the parent template
+        $event = TanggalFrekuensiPenjadwalanEvent::with([
+            'penjadwalanAktivitas.kategori',
+            'penjadwalanAktivitas.unit',
+            'penjadwalanAktivitas.organisasi',
+            'penjadwalanAktivitas.sasaranPesertaEvent.jenjang',
+            'penjadwalanAktivitas.sasaranPesertaEvent.satuanPeserta',
         ])->findOrFail($id);
 
-        // Get approvalsx
-        $approvals = PenjadwalanAktivitasApproval::where(
-            'activity_id',
-            $activity->id,
-        )
-            ->with('unit')
-            ->get()
-            ->keyBy(function ($approval) {
-                return $approval->unit
-                    ? $approval->unit->nama_organization
-                    : 'Unknown';
-            })
-            ->map(function ($approval) {
-                return $approval->status;
-            });
+        $activity = $event->penjadwalanAktivitas;
+        $date = Carbon::parse($event->tanggal_mulai);
 
-        // Get units
-        $units = PenjadwalanAktivitasApproval::where(
-            'activity_id',
-            $activity->id,
-        )
+        // 2. Fetch approvals for the parent activity
+        $approvalsList = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)
             ->with('unit')
-            ->get()
-            ->pluck('unit.nama_organization')
+            ->get();
+
+        $approvals = $approvalsList->keyBy(
+            fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown'
+        )->map(fn ($a) => $a->status);
+
+        $units = $approvalsList->pluck('unit.nama_organization')
             ->filter()
             ->values();
 
-        $frequency = [
-            'type' => $activity->frekuensi ?? null,
-            'name' => $activity->frekuensi->name ?? null,
-        ];
-
+        // 3. Map Data (Root = Occurrence, Nested = Parent Template)
         $mapped = [
-            'id' => $activity->id,
+            // --- OCCURRENCE DATA ---
+            'id' => $event->id,
+            'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+            'tanggalMulai' => $event->tanggal_mulai,
+            'tanggalSelesai' => $event->tanggal_selesai,
+            'jamMulai' => $event->jam_mulai,
+            'jamSelesai' => $event->jam_selesai,
+            'hari' => Hari::fromCarbon($date)->value ?? null,
+
+            // --- PARENT TEMPLATE DATA ---
             'nama' => $activity->nama,
             'kategori' => $activity->kategori,
-            'kategoriName' => $activity->kategori_relation
-                ? $activity->kategori_relation->name
-                : null,
-            'tanggalMulai' => $activity->tanggal_mulai,
-            'tanggalSelesai' => $activity->tanggal_selesai,
-            'jamMulai' => $activity->jam_mulai,
-            'jamSelesai' => $activity->jam_selesai,
-            'createdBy' => $activity->unit
-                ? $activity->unit->nama_organization
-                : null,
-            'createdAt' => $activity->created_at
-                ? $activity->created_at->toIso8601String()
-                : null,
+            'kategoriName' => optional($activity->kategori_relation())->name,
+            'rentangTanggalMulai' => $activity->tanggal_mulai,
+            'rentangTanggalSelesai' => $activity->tanggal_selesai,
+            'frekuensi' => optional($activity->frekuensi)->getLabel(),
+            'createdBy' => optional($activity->unit)->nama_organization,
+            'createdAt' => $activity->created_at ? $activity->created_at->toIso8601String() : null,
             'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
-            'units' => $units->isEmpty() ? [] : $units->toArray(),
-            'frekuensi' => $frequency,
-
-            // Loop through the collection and format each item
+            'units' => $units->toArray(),
+            'activity' => $activity,
             'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
                 return [
                     'jumlah_peserta' => $sasaran->jumlah_peserta,
@@ -614,98 +457,80 @@ class PenjadwalanApiController extends Controller
                     'satuan_peserta' => optional($sasaran->satuanPeserta)->satuan_peserta,
                 ];
             }),
+
         ];
 
-        return response()->json(
-            [
-                'success' => true,
-                'message' => 'Get activity successfully',
-                'data' => $mapped,
-            ],
-            200,
-        );
+        return response()->json([
+            'success' => true,
+            'message' => 'Get event activity successfully',
+            'data' => $mapped,
+        ], 200);
     }
 
     public function updateActivity(Request $request, $id)
     {
-        $activity = PenjadwalanAktivitas::findOrFail($id);
+        // 1. Find the occurrence and load the parent template to check boundaries
+        $event = TanggalFrekuensiPenjadwalanEvent::with('penjadwalanAktivitas')->findOrFail($id);
+        $parent = $event->penjadwalanAktivitas;
 
+        // 2. Standard format validation
         $validated = $request->validate([
-            'nama' => 'sometimes|string|max:255',
-            'kategori' => 'sometimes|string|exists:pj_categories,id',
             'tanggalMulai' => 'sometimes|date',
             'tanggalSelesai' => 'sometimes|date|after_or_equal:tanggalMulai',
             'jamMulai' => 'sometimes|date_format:H:i:s',
             'jamSelesai' => 'sometimes|date_format:H:i:s|after:jamMulai',
-            'frekuensi' => 'sometimes',
         ]);
 
-        // Update main fields (map camelCase to snake_case)
-        if (isset($validated['nama'])) {
-            $activity->nama = $validated['nama'];
+        // 3. Determine the final dates we are trying to save
+        // (If the request didn't include a new date, we check against the existing one)
+        $proposedTanggalMulai = $validated['tanggalMulai'] ?? $event->tanggal_mulai;
+        $proposedTanggalSelesai = $validated['tanggalSelesai'] ?? $event->tanggal_selesai;
+
+        // 4. Boundary Validation against Parent's Rentang Tanggal
+        $parentStart = Carbon::parse($parent->tanggal_mulai)->startOfDay();
+        $parentEnd = Carbon::parse($parent->tanggal_selesai)->endOfDay();
+
+        $inputStart = Carbon::parse($proposedTanggalMulai)->startOfDay();
+        $inputEnd = Carbon::parse($proposedTanggalSelesai)->startOfDay();
+
+        if ($inputStart->lt($parentStart) || $inputEnd->gt($parentEnd)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation Error: Tanggal frekuensi aktivitas tidak boleh berada di luar rentang tanggal aktivitas ('.$parent->tanggal_mulai.' s/d '.$parent->tanggal_selesai.').',
+            ], 422);
         }
-        if (isset($validated['kategori'])) {
-            $activity->kategori = $validated['kategori']; // foreign key to kategori table
-        }
+
+        // 5. If validation passes, apply the updates
         if (isset($validated['tanggalMulai'])) {
-            $activity->tanggal_mulai = $validated['tanggalMulai'];
+            $event->tanggal_mulai = $validated['tanggalMulai'];
         }
         if (isset($validated['tanggalSelesai'])) {
-            $activity->tanggal_selesai = $validated['tanggalSelesai'];
+            $event->tanggal_selesai = $validated['tanggalSelesai'];
         }
         if (isset($validated['jamMulai'])) {
-            $activity->jam_mulai = $validated['jamMulai'];
+            $event->jam_mulai = $validated['jamMulai'];
         }
         if (isset($validated['jamSelesai'])) {
-            $activity->jam_selesai = $validated['jamSelesai'];
+            $event->jam_selesai = $validated['jamSelesai'];
         }
 
-        // Handle frekuensi (enum)
-        if (isset($validated['frekuensi'])) {
-            $frekuensiInput = $validated['frekuensi'];
-            $frekuensiValue = is_array($frekuensiInput)
-                ? ($frekuensiInput['type'] ?? null)
-                : $frekuensiInput;
+        $event->save();
 
-            // Optional: validate that the value exists in the enum
-            if (! is_null($frekuensiValue) && ! in_array($frekuensiValue, array_column(StatusFrekuensi::cases(), 'value'))) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Invalid frekuensi value',
-                ]);
-            }
-
-            $activity->frekuensi = $frekuensiValue;
-        }
-
-        $activity->save();
-
+        // 6. Map the updated data to return
         $mapped = [
-            'id' => $activity->id,
-            'nama' => $activity->nama,
-            'kategori' => $activity->kategori,
-            'kategoriName' => $activity->kategori_relation
-                ? $activity->kategori_relation->name
-                : null,
-            'tanggalMulai' => $activity->tanggal_mulai,
-            'tanggalSelesai' => $activity->tanggal_selesai,
-            'jamMulai' => $activity->jam_mulai,
-            'jamSelesai' => $activity->jam_selesai,
-            'createdBy' => $activity->unit
-                ? $activity->unit->nama_organization
-                : null,
-            'createdAt' => $activity->created_at
-                ? $activity->created_at->toIso8601String()
-                : null,
-            'units' => $id
-                ? $activity->unit->nama_organization : null,
-            'frekuensi' => $activity->frekuensi,
+            'id' => $event->id,
+            'id_penjadwalan_aktivitas' => $event->id_penjadwalan_aktivitas,
+            'tanggalMulai' => $event->tanggal_mulai,
+            'tanggalSelesai' => $event->tanggal_selesai,
+            'jamMulai' => $event->jam_mulai,
+            'jamSelesai' => $event->jam_selesai,
+            'hari' => Hari::fromCarbon(Carbon::parse($event->tanggal_mulai))->value ?? null,
+            'updatedAt' => $event->updated_at->toIso8601String(),
         ];
 
-        // Return the updated activity using the same structure as getActivity
         return response()->json([
             'success' => true,
-            'message' => 'Activity updated successfully',
+            'message' => 'Event occurrence updated successfully',
             'data' => $mapped,
         ], 200);
     }

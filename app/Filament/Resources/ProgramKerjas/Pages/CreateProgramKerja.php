@@ -6,13 +6,15 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
-use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use App\Services\SyncToCalendar;
 use App\Traits\HandlesDraftAction;
+use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
+use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Support\Facades\Auth as FacadesAuth;
 use Illuminate\Support\HtmlString;
 
 class CreateProgramKerja extends CreateRecord
@@ -38,7 +40,7 @@ class CreateProgramKerja extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $user = auth()->user();
+        $user = FacadesAuth::user();
         if ($user && $user->id_organization) {
             $data['id_organization'] = $user->id_organization;
         } else {
@@ -75,10 +77,9 @@ class CreateProgramKerja extends CreateRecord
 
         if ($message) {
             $this->mountAction('openConflictConfirmation', ['message' => $message]);
-            throw new Halt();
+            throw new Halt;
         }
     }
-
 
     public function openConflictConfirmationAction(): Action
     {
@@ -86,7 +87,7 @@ class CreateProgramKerja extends CreateRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalWidth('2xl')
-            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
@@ -135,6 +136,12 @@ class CreateProgramKerja extends CreateRecord
 
         if ($data['proker_pembinaan'] ?? false) {
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
+        }
+
+        $kegiatans = $record->tanggalPelaksanaanKegiatan()->get();
+
+        foreach ($kegiatans as $kegiatan) {
+            app(GenerateOccuranceDatesProject::class)->execute($kegiatan);
         }
 
         Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();

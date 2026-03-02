@@ -18,7 +18,7 @@ class PenjadwalanEfektifApiController extends Controller
         }
 
         if ($request->filled('id_unit')) {
-            $query->where('id_unit', $request->id_unit);
+            $query->where('created_by', $request->id_unit);
         }
 
         if ($request->filled('id_kelas')) {

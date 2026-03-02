@@ -5,8 +5,8 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
+use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesEvent;
 use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
-use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
@@ -21,26 +21,26 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl("index");
+        return $this->getResource()::getUrl('index');
     }
 
     public function getHeading(): string|Htmlable
     {
-        return "Tambah Event";
+        return 'Tambah Event';
     }
 
     public function openConflictConfirmationAction(): Action
     {
-        return Action::make("openConflictConfirmation")
+        return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
-            ->modalHeading("Konflik Jadwal Terdeteksi")
+            ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalDescription(
-                fn(array $arguments) => new HtmlString(
-                    $arguments["message"] ?? "",
+                fn (array $arguments) => new HtmlString(
+                    $arguments['message'] ?? '',
                 ),
             )
-            ->modalSubmitActionLabel("Tetap Buat (Abaikan Konflik)")
-            ->color("warning")
+            ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
+            ->color('warning')
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->create();
@@ -77,32 +77,40 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data["created_by"] = Auth::user()->id_organization;
+        $data['created_by'] = Auth::user()->id_organization;
 
         // Ensure id_program_kerja is explicitly null (optional, depending on DB default)
-        $data["id_program_kerja"] = null;
+        $data['id_program_kerja'] = null;
 
         return $data;
     }
 
     protected function afterCreate(): void
     {
-        $attachedUnits = $this->record->organisasi;
+        $activity = $this->record;
+
+        app(GenerateOccuranceDatesEvent::class)->execute($activity);
+
+        $this->handleApprovals($activity);
+    }
+
+    private function handleApprovals($activity): void
+    {
         $currentUserOrgId = Auth::user()->id_organization;
 
-        foreach ($attachedUnits as $unit) {
-            $status = $unit->id == $currentUserOrgId ? "approved" : "pending";
+        foreach ($activity->organisasi as $unit) {
+            $status = $unit->id == $currentUserOrgId ? 'approved' : 'pending';
 
             PenjadwalanAktivitasApproval::create([
-                "activity_id" => $this->record->id,
-                "unit_id" => $unit->id,
-                "status" => $status,
+                'activity_id' => $activity->id,
+                'unit_id' => $unit->id,
+                'status' => $status,
             ]);
 
-            if ($status == "approved") {
+            if ($status === 'approved') {
                 PenjadwalanAktivitasUnit::create([
-                    "activity_id" => $this->record->id,
-                    "unit_id" => $unit->id,
+                    'activity_id' => $activity->id,
+                    'unit_id' => $unit->id,
                 ]);
             }
         }

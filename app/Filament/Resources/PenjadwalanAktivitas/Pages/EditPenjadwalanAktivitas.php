@@ -6,12 +6,12 @@ use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\BiWeeklyDatesEvent;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\TanggalFrekuensiPenjadwalanEvent;
+use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesEvent;
 use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
-use App\Utils\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
 class EditPenjadwalanAktivitas extends EditRecord
@@ -31,7 +31,7 @@ class EditPenjadwalanAktivitas extends EditRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalDescription(
-                fn(array $arguments) => new HtmlString(
+                fn (array $arguments) => new HtmlString(
                     $arguments['message'] ?? '',
                 ),
             )
@@ -74,9 +74,42 @@ class EditPenjadwalanAktivitas extends EditRecord
         }
     }
 
-
     protected function afterSave(): void
     {
+        $activity = $this->record;
+
+        // 1. Define which fields strictly affect the CALENDAR DATES
+        // Add any other fields that would necessitate a complete date reset
+        $dateFieldsChanged = $activity->wasChanged([
+            'tanggal_mulai',
+            'tanggal_selesai',
+            'frekuensi',
+            'pelaksanaan_termasuk_hari_weekend', // If you have this field
+        ]);
+
+        // 2. Define which fields only affect the TIME
+        $timeFieldsChanged = $activity->wasChanged([
+            'jam_mulai',
+            'jam_selesai',
+        ]);
+
+        // --- SCENARIO A: Dates or Frequency Changed ---
+        if ($dateFieldsChanged) {
+            // Wipe out the old occurrences because the core schedule rules changed
+            TanggalFrekuensiPenjadwalanEvent::where('id_penjadwalan_aktivitas', $activity->id)->delete();
+
+            app(GenerateOccuranceDatesEvent::class)->execute($activity);
+        }
+        // --- SCENARIO B: Only the Time Changed ---
+        elseif ($timeFieldsChanged) {
+            // Don't delete! Just update the times on the existing occurrences
+            TanggalFrekuensiPenjadwalanEvent::where('id_penjadwalan_aktivitas', $activity->id)
+                ->update([
+                    'jam_mulai' => $activity->jam_mulai,
+                    'jam_selesai' => $activity->jam_selesai,
+                ]);
+        }
+
         $attachedUnits = $this->record->organisasi;
 
         $frekuensi = $this->record->frekuensi;
@@ -112,7 +145,7 @@ class EditPenjadwalanAktivitas extends EditRecord
                     return $record->id_program_kerja != null;
                 })
                 ->url(
-                    fn(PenjadwalanAktivitas $record): string => route(
+                    fn (PenjadwalanAktivitas $record): string => route(
                         'filament.admin.resources.program-kerjas.view',
                         ['record' => $record->id_program_kerja],
                     ),
