@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MingguStatusController;
 use App\Http\Controllers\PenjadwalanApiController;
 use App\Http\Controllers\PenjadwalanAuthApiController;
 use App\Http\Controllers\PenjadwalanEfektifApiController;
@@ -49,6 +50,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // PenjadwalanEfektif
     Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);
 
+    //Status minggu
+    Route::get('/minggu-status', [MingguStatusController::class, 'getMingguStatus']);
 });
 
 // API untuk aplikasi anggaran

@@ -2,9 +2,13 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Widgets\Penjadwalan\JpMacroStatsOverview;
-use App\Filament\Widgets\Penjadwalan\JpMacroStatsPerJenjangOverview;
+use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
+use App\Filament\Widgets\Penjadwalan\JpDemand;
+use App\Filament\Widgets\Penjadwalan\JpModalVsDemandWidget;
+use App\Filament\Widgets\Penjadwalan\JpSupplyWidget;
+use App\Filament\Widgets\Penjadwalan\JpSurplusDefisitWidget;
 use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
+use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -25,8 +29,12 @@ class DashboardPenjadwalan extends Page
     {
         return [
             ModalWaktuOverview::class,
-            JpMacroStatsOverview::class,
-            JpMacroStatsPerJenjangOverview::class,
+            JpSupplyWidget::class,
+            JpDemand::class,
+            JpSurplusDefisitWidget::class,
+            DistribusiPrioritasWidget::class,
+            JpModalVsDemandWidget::class,
+            TrenJpBulananWidget::class,
         ];
     }
 }

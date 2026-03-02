@@ -25,9 +25,9 @@ class ModalWaktuOverview extends StatsOverviewWidget
             ->distinct('tanggal_mulai')
             ->count('tanggal_mulai');
 
-        // Split libur
-        $nationalDates = $calendar->countNationalHolidayDays($minDate, $maxDate);
-        $foundationDates = $calendar->countFoundationHolidayDays($minDate, $maxDate);
+        // Split libur (DISCOPE oleh tanggal efektif)
+        $nationalDates = $calendar->countNationalHolidayDays($orgId, $minDate, $maxDate);
+        $foundationDates = $calendar->countFoundationHolidayDays($orgId, $minDate, $maxDate);
 
         // Hari efektif sekolah (biar konsisten dengan Tahap 1–2)
         $hariEfektifSekolah = app(JpCalculator::class)->calcHariEfektifSekolah($orgId);
