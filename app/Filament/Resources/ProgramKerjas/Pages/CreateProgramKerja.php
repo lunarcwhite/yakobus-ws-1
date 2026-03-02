@@ -2,21 +2,19 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
-use App\Enums\Hari;
-use App\Enums\StatusFrekuensi;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Models\Peran;
-use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Traits\HandlesDraftAction;
+use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
-use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Support\Facades\Auth as FacadesAuth;
 use Illuminate\Support\HtmlString;
 
 class CreateProgramKerja extends CreateRecord
@@ -42,7 +40,7 @@ class CreateProgramKerja extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $user = auth()->user();
+        $user = FacadesAuth::user();
         if ($user && $user->id_organization) {
             $data['id_organization'] = $user->id_organization;
         } else {
@@ -143,112 +141,10 @@ class CreateProgramKerja extends CreateRecord
         $kegiatans = $record->tanggalPelaksanaanKegiatan()->get();
 
         foreach ($kegiatans as $kegiatan) {
-            $this->generateOccurrences($kegiatan);
+            app(GenerateOccuranceDatesProject::class)->execute($kegiatan);
         }
 
         Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();
-    }
-
-    private function generateOccurrences($kegiatan): void
-    {
-        // Make sure we have dates to work with
-        if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
-            return;
-        }
-
-        $loopStart = Carbon::parse($kegiatan->tanggal_mulai_kegiatan);
-        $loopEnd = Carbon::parse($kegiatan->tanggal_selesai_kegiatan);
-        $freq = $kegiatan->frekuensi;
-        $includeWeekend = $kegiatan->pelaksanaan_termasuk_hari_weekend ?? false;
-
-        $datesToProcess = [];
-
-        // CASE: Sekali (0)
-        if ($freq === StatusFrekuensi::Sekali) {
-            $datesToProcess[] = $loopStart->copy();
-        }
-        // CASE: Harian (1)
-        elseif ($freq === StatusFrekuensi::Harian) {
-            $curr = $loopStart->copy();
-            while ($curr->lte($loopEnd)) {
-                if ($curr->isWeekend() && ! $includeWeekend) {
-                    $curr->addDay();
-
-                    continue;
-                }
-                $datesToProcess[] = $curr->copy();
-                $curr->addDay();
-            }
-        }
-        // CASE: Mingguan (2)
-        elseif ($freq === StatusFrekuensi::Mingguan) {
-            $curr = $loopStart->copy();
-            while ($curr->lte($loopEnd)) {
-                if ($curr->isWeekend() && ! $includeWeekend) {
-                    $curr->addWeek();
-
-                    continue;
-                }
-                $datesToProcess[] = $curr->copy();
-                $curr->addWeek();
-            }
-        }
-        // CASE: Bulanan (3)
-        elseif ($freq === StatusFrekuensi::Bulanan) {
-            $curr = $loopStart->copy();
-            while ($curr->lte($loopEnd)) {
-                if ($curr->isWeekend() && ! $includeWeekend) {
-                    $curr->addMonth();
-
-                    continue;
-                }
-                $datesToProcess[] = $curr->copy();
-                $curr->addMonth();
-            }
-        }
-        // CASE: Bi-Weekly (4)
-        elseif ($freq === StatusFrekuensi::BiWeekly) {
-            $biWeeklyConfig = $kegiatan->biWeeklyDates; // Uses the updated relation name
-
-            if ($biWeeklyConfig) {
-                $targetDays = [
-                    Hari::carbonDowFromIndo($biWeeklyConfig->hari1),
-                    Hari::carbonDowFromIndo($biWeeklyConfig->hari2),
-                ];
-
-                $curr = $loopStart->copy();
-                while ($curr->lte($loopEnd)) {
-                    if ($curr->isWeekend() && ! $includeWeekend) {
-                        $curr->addDay();
-
-                        continue;
-                    }
-
-                    if (in_array($curr->dayOfWeek, $targetDays)) {
-                        $datesToProcess[] = $curr->copy();
-                    }
-                    $curr->addDay();
-                }
-            }
-        }
-
-        // --- Save to Database ---
-        $insertData = [];
-        foreach ($datesToProcess as $date) {
-            $insertData[] = [
-                'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
-                'tanggal_mulai' => $date->format('Y-m-d'),
-                'tanggal_selesai' => $date->format('Y-m-d'), // Single occurrence date
-                'jam_mulai' => $kegiatan->jam_mulai,
-                'jam_selesai' => $kegiatan->jam_selesai,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        }
-
-        if (! empty($insertData)) {
-            TanggalFrekuensiPelaksanaanProject::insert($insertData);
-        }
     }
 
     protected function getRedirectUrl(): string
