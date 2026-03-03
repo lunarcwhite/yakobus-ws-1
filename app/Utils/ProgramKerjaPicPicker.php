@@ -9,9 +9,9 @@ class ProgramKerjaPicPicker
     /**
      * Ambil AKTOR PIC Project
      */
-    public static function getPicAktor(ProgramKerja $programKerja)
+    public static function getPicAktor(ProgramKerja $record)
     {
-        return $programKerja->aktor()
+        return $record->aktor()
             ->whereHas(
                 'peran',
                 fn($q) => $q->where('peran', 'PIC Project')
@@ -23,9 +23,9 @@ class ProgramKerjaPicPicker
     /**
      * Ambil NAMA PIC Project dengan format: 1. Nama, 2. Nama
      */
-    public static function get(ProgramKerja $programKerja): ?string
+    public static function get(ProgramKerja $record): ?string
     {
-        $aktors = self::getPicAktor($programKerja);
+        $aktors = self::getPicAktor($record);
 
         if ($aktors->isEmpty()) {
             return null;
@@ -36,5 +36,17 @@ class ProgramKerjaPicPicker
             $nama = $aktor->employee->nama ?? 'Tanpa Nama';
             return "{$nama}";
         })->implode(', ');
+    }
+
+    public static function getRaw(ProgramKerja $record): array
+    {
+        $aktors = self::getPicAktor($record);
+
+        if ($aktors->isEmpty()) {
+            return [];
+        }
+
+        // Mengambil hanya array nama-nama saja
+        return $aktors->pluck('employee.nama')->toArray();
     }
 }

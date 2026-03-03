@@ -36,6 +36,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
+use App\Models\Kelas;
 
 class ProgramKerjaForm
 {
@@ -379,33 +380,40 @@ class ProgramKerjaForm
                                                 ->label('Target peserta')
                                                 ->relationship('sasaranPeserta')
                                                 // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                                ->columns(3)
+                                                ->columns(2)
                                                 ->schema([
-                                                    TextInput::make('jumlah_peserta')
-                                                        ->label('Jumlah peserta')
-                                                        ->numeric()
-
-                                                        ->live(true),
-                                                    Select::make('id_satuan_peserta')
-                                                        ->relationship('satuanPeserta', 'satuan_peserta')
-                                                        ->createOptionModalHeading('Peserta')
-                                                        ->createOptionForm([
-                                                            TextInput::make('satuan_peserta')->label('Peserta'),
-                                                        ])
-
-                                                        ->preload()
-                                                        ->searchable()
-                                                        ->label('Peserta'),
                                                     Select::make('id_jenjang')
                                                         ->relationship('jenjang', 'jenjang')
                                                         ->createOptionModalHeading('Tambah jenjang peserta')
                                                         ->createOptionForm([
                                                             TextInput::make('jenjang'),
                                                         ])
-
                                                         ->preload()
                                                         ->searchable()
-                                                        ->label('Jenjang peserta'),
+                                                        ->label('Jenjang peserta')
+                                                        ->live(true)
+                                                        ->afterStateUpdated(function ($state, $set) {
+                                                            $kelas = Kelas::where('id_jenjang', $state)->first();
+                                                            if ($kelas) {
+                                                                $set('jumlah_peserta', $kelas->jumlah_peserta_didik);
+                                                            } else {
+                                                                $set('jumlah_peserta', 0);
+                                                            }
+                                                        }),
+                                                    TextInput::make('jumlah_peserta')
+                                                        ->label('Jumlah peserta')
+                                                        ->numeric()
+                                                        ->live(true),
+                                                    // Select::make('id_satuan_peserta')
+                                                    //     ->relationship('satuanPeserta', 'satuan_peserta')
+                                                    //     ->createOptionModalHeading('Peserta')
+                                                    //     ->createOptionForm([
+                                                    //         TextInput::make('satuan_peserta')->label('Peserta'),
+                                                    //     ])
+
+                                                    //     ->preload()
+                                                    //     ->searchable()
+                                                    //     ->label('Peserta'),
                                                 ])
                                                 ->cloneable()
                                                 ->itemNumbers()

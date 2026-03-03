@@ -22,8 +22,10 @@ use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
+use App\Models\FaseAktifitas;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
+use App\Utils\ProgramKerjaPicPicker;
 use Filament\Tables\Filters\SelectFilter;
 
 class ProgramKerjasTable
@@ -43,6 +45,19 @@ class ProgramKerjasTable
                     ->label('Kategori Outcome')
                     ->options(function () use ($user) {
                         return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? null);
+                    }),
+                SelectFilter::make('kelengkapan_data')
+                    ->label('Status Draft Project')
+                    ->options([
+                        'lengkap' => 'Lengkap',
+                        'belum_lengkap' => 'Belum Lengkap',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'lengkap' => $query->complete(),
+                            'belum_lengkap' => $query->incomplete(),
+                            default => $query,
+                        };
                     }),
                 SelectFilter::make('id_organization')
                     ->label('Unit/division')
@@ -71,7 +86,7 @@ class ProgramKerjasTable
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
-                $query->with(['anggaranProgramKerja', 'organization'])->orderBy('nama_program_kerja', 'asc');
+                $query->with(['anggaranProgramKerja', 'organization']);
                 return QueryUtils::applyAccessControl($query);
             })
             // Optional: Sort so "Owned" programs appear first
@@ -116,7 +131,23 @@ class ProgramKerjasTable
                             }
                             return true;
                         }
-                    ),
+                    )
+                    ->hidden(function () use ($user) {
+                        if ($user->hasRole(['UNIT', 'KEPALA_UNIT'])) {
+                            return true;
+                        }
+                    }),
+                TextColumn::make('pic_project')
+                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->bulleted()
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->label('PIC Project')
+                    ->hidden(function () use ($user) {
+                        if ($user->hasRole(['PIC', 'PLH'])) {
+                            return true;
+                        }
+                    }),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')

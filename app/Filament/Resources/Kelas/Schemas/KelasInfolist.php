@@ -26,6 +26,11 @@ class KelasInfolist
                             ->size('lg')
                             ->icon('heroicon-m-academic-cap'),
 
+                        TextEntry::make('jumlah_peserta_didik')
+                            ->label('Jumlah peserta didik')
+                            ->weight(FontWeight::Bold)
+                            ->size('lg'),
+
                         TextEntry::make('durasi_per_jp') // Assuming relationship
                             ->label('Durasi per JP (Menit)')
                             ->weight(FontWeight::Bold)
@@ -37,7 +42,7 @@ class KelasInfolist
                             ->size('lg'),
 
                     ])
-                    ->columns(3)
+                    ->columns(4)
                     ->columnSpan(1),
 
                 // --- SECTION 2: WEEKLY SCHEDULE ---
@@ -51,7 +56,7 @@ class KelasInfolist
                             ->contained(false) // Removes the outer border for a cleaner look
                             ->schema([
                                 // Create a card for each Day
-                                Section::make(fn ($record) => $record->nama_hari)
+                                Section::make(fn($record) => $record->nama_hari)
                                     ->collapsible()
                                     ->compact()
                                     ->icon('heroicon-m-calendar')
@@ -68,8 +73,9 @@ class KelasInfolist
                                                 ->label('Jam Sekolah')
                                                 ->icon('heroicon-m-building-library')
                                                 ->weight(FontWeight::SemiBold)
-                                                ->state(fn ($record) => Carbon::parse($record->jam_mulai_sekolah)->format('H:i').' - '.
-                                                    Carbon::parse($record->jam_selesai_sekolah)->format('H:i')
+                                                ->state(
+                                                    fn($record) => Carbon::parse($record->jam_mulai_sekolah)->format('H:i') . ' - ' .
+                                                        Carbon::parse($record->jam_selesai_sekolah)->format('H:i')
                                                 ),
 
                                             TextEntry::make('jam_efektif')
@@ -77,10 +83,11 @@ class KelasInfolist
                                                 ->icon('heroicon-m-book-open')
                                                 ->weight(FontWeight::SemiBold)
                                                 ->color('gray')
-                                                ->state(fn ($record) => ($record->jam_efektif_mulai_pembelajaran && $record->jam_efektif_selesai_pembelajaran)
-                                                    ? Carbon::parse($record->jam_efektif_mulai_pembelajaran)->format('H:i').' - '.
-                                                      Carbon::parse($record->jam_efektif_selesai_pembelajaran)->format('H:i')
-                                                    : '-'
+                                                ->state(
+                                                    fn($record) => ($record->jam_efektif_mulai_pembelajaran && $record->jam_efektif_selesai_pembelajaran)
+                                                        ? Carbon::parse($record->jam_efektif_mulai_pembelajaran)->format('H:i') . ' - ' .
+                                                        Carbon::parse($record->jam_efektif_selesai_pembelajaran)->format('H:i')
+                                                        : '-'
                                                 ),
 
                                         ])->columns(2),
@@ -95,8 +102,9 @@ class KelasInfolist
                                                         ->icon('heroicon-m-pause')
                                                         ->color('warning')
                                                         ->size('sm')
-                                                        ->state(fn ($record) => Carbon::parse($record->jam_mulai)->format('H:i').' - '.
-                                                            Carbon::parse($record->jam_selesai)->format('H:i')
+                                                        ->state(
+                                                            fn($record) => Carbon::parse($record->jam_mulai)->format('H:i') . ' - ' .
+                                                                Carbon::parse($record->jam_selesai)->format('H:i')
                                                         ),
                                                 ])
                                                 ->grid(1), // Stack breaks vertically
@@ -109,8 +117,9 @@ class KelasInfolist
                                                         ->icon('heroicon-m-check-circle')
                                                         ->color('success') // Green for active learning time
                                                         ->size('sm')
-                                                        ->state(fn ($record) => Carbon::parse($record->jam_mulai)->format('H:i').' - '.
-                                                            Carbon::parse($record->jam_selesai)->format('H:i')
+                                                        ->state(
+                                                            fn($record) => Carbon::parse($record->jam_mulai)->format('H:i') . ' - ' .
+                                                                Carbon::parse($record->jam_selesai)->format('H:i')
                                                         ),
                                                 ])
                                                 ->grid(2), // Stack lessons vertically

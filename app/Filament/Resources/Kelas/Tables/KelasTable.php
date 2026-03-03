@@ -17,6 +17,7 @@ class KelasTable
             ->columns([
                 TextColumn::make('nama_kelas')
                     ->searchable(),
+                TextColumn::make('jumlah_peserta_didik'),
                 TextColumn::make('jumlah_jp_per_minggu')
                     ->label('Jumlah JP per minggu')
                     ->numeric()
