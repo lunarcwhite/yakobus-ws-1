@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
+use App\Jobs\OccuranceDatesEventJob;
 use App\Models\BiWeeklyDatesEvent;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\TanggalFrekuensiPenjadwalanEvent;
-use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesEvent;
 use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -98,7 +98,7 @@ class EditPenjadwalanAktivitas extends EditRecord
             // Wipe out the old occurrences because the core schedule rules changed
             TanggalFrekuensiPenjadwalanEvent::where('id_penjadwalan_aktivitas', $activity->id)->delete();
 
-            app(GenerateOccuranceDatesEvent::class)->execute($activity);
+            OccuranceDatesEventJob::dispatch($activity);
         }
         // --- SCENARIO B: Only the Time Changed ---
         elseif ($timeFieldsChanged) {

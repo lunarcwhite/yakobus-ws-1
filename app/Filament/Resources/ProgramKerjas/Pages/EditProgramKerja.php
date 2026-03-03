@@ -4,12 +4,12 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Enums\StatusFrekuensi;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\AktivitasKunci;
 use App\Models\Peran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
-use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -222,7 +222,7 @@ class EditProgramKerja extends EditRecord
             $isNew = ! array_key_exists($kegiatan->id, $oldKegiatanData);
 
             if ($isNew) {
-                app(GenerateOccuranceDatesProject::class)->execute($kegiatan);
+                OccuranceDatesProjectJob::dispatch($kegiatan);
 
                 continue;
             }

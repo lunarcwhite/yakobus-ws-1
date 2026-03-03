@@ -3,12 +3,12 @@
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\Organization;
 use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Traits\HandlesDraftAction;
-use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -141,7 +141,7 @@ class CreateProgramKerja extends CreateRecord
         $kegiatans = $record->tanggalPelaksanaanKegiatan()->get();
 
         foreach ($kegiatans as $kegiatan) {
-            app(GenerateOccuranceDatesProject::class)->execute($kegiatan);
+            OccuranceDatesProjectJob::dispatch($kegiatan);
         }
 
         Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();
