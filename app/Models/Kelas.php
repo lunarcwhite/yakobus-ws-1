@@ -13,6 +13,7 @@ class Kelas extends Model
         'jumlah_jp_per_minggu',
         'durasi_per_jp',
         'id_jenjang',
+        'jumlah_peserta_didik'
     ];
 
     public function organization(): BelongsTo

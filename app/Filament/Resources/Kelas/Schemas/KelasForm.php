@@ -27,7 +27,7 @@ class KelasForm
             Placeholder::make('draft_manager')
                 ->view('filament.components.draft-manager')
                 ->columnSpanFull()
-                ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
+                ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                 ->hiddenLabel(),
             Repeater::make('Kelas')
                 ->hiddenLabel()
@@ -81,6 +81,10 @@ class KelasForm
                         ->live(true)
                         ->relationship('jenjang', 'jenjang'),
 
+                    TextInput::make(name: 'jumlah_peserta_didik')
+                        ->label('Jumlah peserta didik')
+                        ->numeric(),
+
                     TextInput::make('durasi_per_jp')
                         ->label('Durasi per JP (menit)')
                         ->live(debounce: 300)
@@ -89,6 +93,7 @@ class KelasForm
                             self::recalculateFromParent($get, $set);
                         })
                         ->numeric(),
+
 
                     TextInput::make('jumlah_jp_per_minggu')
                         ->label('Jumlah JP per minggu')
@@ -99,7 +104,7 @@ class KelasForm
                     // TextInput::make('durasi_per_jp')
                     //     ->label('Durasi per JP (menit)')
                     //     ->numeric(),
-                ])->columns(2),
+                ])->columns(3),
 
             Repeater::make('jamPembelajaran')
                 ->hiddenLabel()
@@ -176,7 +181,7 @@ class KelasForm
                         ])->columns(2),
                     Repeater::make('jamIstirahat')
                         ->live(debounce: 300)
-                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calcStats($get, $set))
+                        ->afterStateUpdated(fn(Get $get, Set $set) => self::calcStats($get, $set))
                         ->hiddenLabel()
                         ->reorderable(false)
                         ->addActionLabel('Tambah jam istirahat')

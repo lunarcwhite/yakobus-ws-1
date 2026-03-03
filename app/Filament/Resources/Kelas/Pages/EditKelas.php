@@ -100,6 +100,7 @@ class EditKelas extends EditRecord
                 'nama_kelas' => $nama_kelas,
                 'jumlah_jp_per_minggu' => $calculatedWeeklyJp,
                 'durasi_per_jp' => $durasiPerJp,
+                'jumlah_peserta_didik' => $data['jumlah_peserta_didik'],
             ]);
 
             // 2. Sync Schedules (With Duplicate Protection)

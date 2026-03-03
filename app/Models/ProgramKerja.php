@@ -14,6 +14,7 @@ use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\ScheduleConflictChecker;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProgramKerja extends Model
 {
@@ -589,5 +590,90 @@ class ProgramKerja extends Model
             'nama_program_kerja' => $this->nama_program_kerja,
             'tanggal_pelaksanaan_kegiatan' => $tanggalPelaksanaan,
         ];
+    }
+
+    public function scopeIncomplete(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereNull('nama_program_kerja')
+                ->orWhereNull('id_tahun_pelajaran')
+                ->orWhereNull('latar_belakang_kebutuhan_isu')
+                ->orWhereNull('latar_belakang_konteks')
+                ->orWhereNull('tanggal_mulai_rentang_program')
+                ->orWhereNull('tanggal_selesai_rentang_program')
+                ->orWhereNull('kriteria_sasaran_peserta')
+                ->orWhereNull('id_tujuan_strategis')
+                ->orWhereNull('id_kategori_outcome');
+
+            // Outcome wajib ada
+            $q->orWhereDoesntHave('outcomes', function (Builder $oq) {
+                $oq->whereNotNull('outcome');
+            });
+
+            // Ada indikator outcome null
+            $q->orWhereHas('outcomes.indikatorOutcome', function (Builder $iq) {
+                $iq->whereNull('indikator_outcome');
+            });
+
+            // Ada output outcome null
+            $q->orWhereHas('outcomes.outputOutcome', function (Builder $oq) {
+                $oq->whereNull('output_outcome');
+            });
+
+            // Tidak ada tanggal pelaksanaan kegiatan yang valid
+            $q->orWhereDoesntHave('tanggalPelaksanaanKegiatan', function (Builder $eq) {
+                $eq->whereNotNull('tanggal_mulai_kegiatan');
+            });
+
+            // Ada event yang belum punya peserta / jumlah peserta null
+            $q->orWhereHas('tanggalPelaksanaanKegiatan', function (Builder $eq) {
+                $eq->where(function (Builder $sub) {
+                    $sub->whereDoesntHave('sasaranPeserta')
+                        ->orWhereHas('sasaranPeserta', function (Builder $sp) {
+                            $sp->whereNull('jumlah_peserta');
+                        });
+                });
+            });
+
+            // Tidak ada PIC Project
+            $q->orWhereDoesntHave('aktor', function (Builder $aq) {
+                $aq->whereHas('peran', function (Builder $pq) {
+                    $pq->where('peran', 'PIC Project');
+                });
+            });
+
+            // Fase & aktivitas kunci
+            foreach (FaseAktifitas::query()->select('id')->get() as $fase) {
+                $q->orWhereDoesntHave('faseProgramKerja', function (Builder $fq) use ($fase) {
+                    $fq->where('id_fase_aktifitas', $fase->id);
+                });
+
+                $q->orWhereHas('faseProgramKerja', function (Builder $fq) use ($fase) {
+                    $fq->where('id_fase_aktifitas', $fase->id)
+                        ->whereDoesntHave('aktivitasKunci');
+                });
+
+                $q->orWhereHas('faseProgramKerja', function (Builder $fq) use ($fase) {
+                    $fq->where('id_fase_aktifitas', $fase->id)
+                        ->whereHas('aktivitasKunci', function (Builder $ak) {
+                            $ak->whereNull('aktivitas_kunci')
+                                ->orWhere('aktivitas_kunci', '');
+                        });
+                });
+            }
+        });
+    }
+
+    public function scopeComplete(Builder $query): Builder
+    {
+        $model = $query->getModel();
+        $table = $model->getTable();
+
+        return $query->whereNotIn(
+            "{$table}.id",
+            static::query()
+                ->select("{$table}.id")
+                ->incomplete()
+        );
     }
 }

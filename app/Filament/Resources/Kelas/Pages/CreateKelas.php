@@ -51,6 +51,7 @@ class CreateKelas extends CreateRecord
                     'id_jenjang' => $kelasItem['id_jenjang'],
                     'jumlah_jp_per_minggu' => $calculatedWeeklyJp,
                     'durasi_per_jp' => $durasiPerJp,
+                    'jumlah_peserta_didik' => $kelasItem['jumlah_peserta_didik'],
                 ]);
 
                 if (! empty($kelasItem['jamPembelajaran'])) {
