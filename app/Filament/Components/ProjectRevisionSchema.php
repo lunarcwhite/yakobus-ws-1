@@ -6,6 +6,7 @@ use App\Filament\Helpers\CountJumlahItemAnggaranProjectTooltipHelper;
 use App\Filament\Helpers\IssuePickerFormHelper;
 use App\Filament\Helpers\TooltipProgramKerjaHelper;
 use App\Models\ProgramKerja;
+use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\ProjectIssueListMapper;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Forms\Components\Repeater;
@@ -37,15 +38,14 @@ class ProjectRevisionSchema
 
             TextEntry::make('anggaran_project')
                 ->label('Budget project')
-                ->formatStateUsing(
+                ->getStateUsing(
                     function () use ($record) {
-                        $format = $record->anggaranProgramKerja->sum('total_budget_line')
+                        $format = FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja->sum('total_budget_line'))
                             . CountJumlahItemAnggaranProjectTooltipHelper::make($record->id);
                         return $format;
                     }
                 )
                 ->default(0)
-                ->money('IDR', locale: 'id')
                 ->html(),
 
             ...IssuePickerFormHelper::schema(
