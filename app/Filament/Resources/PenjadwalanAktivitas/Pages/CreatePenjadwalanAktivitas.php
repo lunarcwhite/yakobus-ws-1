@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
+use App\Jobs\OccuranceDatesEventJob;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
-use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesEvent;
 use App\Utils\ScheduleConflict\DraftPenjadwalanAktivitasScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
@@ -89,7 +89,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
     {
         $activity = $this->record;
 
-        app(GenerateOccuranceDatesEvent::class)->execute($activity);
+        OccuranceDatesEventJob::dispatch($activity);
 
         $this->handleApprovals($activity);
     }
