@@ -10,14 +10,10 @@ use Carbon\CarbonPeriod;
 
 class AcademicCalendar
 {
-    /**
-     * Range tahun ajaran dari penjadwalan_efektif (min/max tanggal_mulai).
-     * return: [minDate|null, maxDate|null] dalam format Y-m-d
-     */
-    public function getYearRange(int $orgId): array
+    public function getYearRange(int $idKelas): array
     {
         $range = PenjadwalanEfektif::query()
-            ->where('id_unit', $orgId)
+            ->where('id_kelas', $idKelas)
             ->selectRaw('MIN(tanggal_mulai) as min_date, MAX(tanggal_mulai) as max_date')
             ->first();
 
@@ -28,22 +24,42 @@ class AcademicCalendar
     }
 
     /**
-     * Set tanggal libur unik (nasional + pondasi) dalam range tahun ajaran.
-     * return: associative array ['YYYY-MM-DD' => true]
+     * Set tanggal efektif unik (distinct tanggal_mulai) untuk org dalam range.
+     * return: ['YYYY-MM-DD' => true]
      */
-    public function buildHolidaySet(?string $minDate, ?string $maxDate): array
+    public function buildEfektifDateSet(int $idKelas, ?string $minDate, ?string $maxDate): array
+    {
+        if (! $minDate || ! $maxDate) return [];
+
+        return PenjadwalanEfektif::query()
+            ->where('id_kelas', $idKelas)
+            ->whereBetween('tanggal_mulai', [$minDate, $maxDate])
+            ->distinct()
+            ->pluck('tanggal_mulai')
+            ->mapWithKeys(fn($d) => [$d => true])
+            ->all();
+    }
+
+    /**
+     * Build set libur unik dalam range, DISCOPE oleh tanggal efektif (PenjadwalanEfektif).
+     * return: ['YYYY-MM-DD' => true]
+     */
+    public function buildHolidaySet(int $idKelas, ?string $minDate, ?string $maxDate): array
     {
         if (! $minDate || ! $maxDate) return [];
 
         $min = Carbon::parse($minDate)->startOfDay();
         $max = Carbon::parse($maxDate)->startOfDay();
 
+        $efektifSet = $this->buildEfektifDateSet($idKelas, $minDate, $maxDate);
+        if (empty($efektifSet)) return [];
+
         $set = [];
 
         foreach ([PenjadwalanHariLibur::class, PenjadwalanHariPondasi::class] as $model) {
             $model::query()
                 ->get(['start_date', 'end_date'])
-                ->each(function ($row) use (&$set, $min, $max) {
+                ->each(function ($row) use (&$set, $min, $max, $efektifSet) {
                     $start = Carbon::parse($row->start_date)->startOfDay();
                     $end   = Carbon::parse($row->end_date ?? $row->start_date)->startOfDay();
 
@@ -55,7 +71,12 @@ class AcademicCalendar
                     if ($end->gt($max))   $end   = $max->copy();
 
                     foreach (CarbonPeriod::create($start, $end) as $d) {
-                        $set[$d->toDateString()] = true;
+                        $date = $d->toDateString();
+
+                        // scope utama: hanya tanggal yang ada di PenjadwalanEfektif org ini
+                        if (! isset($efektifSet[$date])) continue;
+
+                        $set[$date] = true;
                     }
                 });
         }
@@ -63,40 +84,43 @@ class AcademicCalendar
         return $set;
     }
 
-    public function countHolidayDays(?string $minDate, ?string $maxDate): int
+    public function countHolidayDays(int $idKelas, ?string $minDate, ?string $maxDate): int
     {
-        return count($this->buildHolidaySet($minDate, $maxDate));
+        return count($this->buildHolidaySet($idKelas, $minDate, $maxDate));
     }
 
-
-    public function countNationalHolidayDays(?string $minDate, ?string $maxDate): int
+    public function countNationalHolidayDays(int $idKelas, ?string $minDate, ?string $maxDate): int
     {
-        return $this->countHolidayDaysByModels($minDate, $maxDate, [PenjadwalanHariLibur::class]);
+        return $this->countHolidayDaysByModels($idKelas, $minDate, $maxDate, [PenjadwalanHariLibur::class]);
     }
 
-    public function countFoundationHolidayDays(?string $minDate, ?string $maxDate): int
+    public function countFoundationHolidayDays(int $idKelas, ?string $minDate, ?string $maxDate): int
     {
-        return $this->countHolidayDaysByModels($minDate, $maxDate, [PenjadwalanHariPondasi::class]);
+        return $this->countHolidayDaysByModels($idKelas, $minDate, $maxDate, [PenjadwalanHariPondasi::class]);
     }
 
     /**
-     * Internal: hitung unique holiday days dalam range untuk model tertentu.
+     * Internal: hitung unique holiday days (by model) dalam range,
+     * DISCOPE oleh tanggal efektif.
      *
      * @param array<class-string> $models
      */
-    private function countHolidayDaysByModels(?string $minDate, ?string $maxDate, array $models): int
+    private function countHolidayDaysByModels(int $idKelas, ?string $minDate, ?string $maxDate, array $models): int
     {
         if (! $minDate || ! $maxDate) return 0;
 
         $min = Carbon::parse($minDate)->startOfDay();
         $max = Carbon::parse($maxDate)->startOfDay();
 
+        $efektifSet = $this->buildEfektifDateSet($idKelas, $minDate, $maxDate);
+        if (empty($efektifSet)) return 0;
+
         $set = [];
 
         foreach ($models as $model) {
             $model::query()
                 ->get(['start_date', 'end_date'])
-                ->each(function ($row) use (&$set, $min, $max) {
+                ->each(function ($row) use (&$set, $min, $max, $efektifSet) {
                     $start = Carbon::parse($row->start_date)->startOfDay();
                     $end   = Carbon::parse($row->end_date ?? $row->start_date)->startOfDay();
 
@@ -106,7 +130,11 @@ class AcademicCalendar
                     if ($end->gt($max))   $end   = $max->copy();
 
                     foreach (CarbonPeriod::create($start, $end) as $d) {
-                        $set[$d->toDateString()] = true;
+                        $date = $d->toDateString();
+
+                        if (! isset($efektifSet[$date])) continue;
+
+                        $set[$date] = true;
                     }
                 });
         }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\JpApiController;
 use App\Http\Controllers\PenjadwalanApiController;
 use App\Http\Controllers\PenjadwalanAuthApiController;
 use App\Http\Controllers\PenjadwalanEfektifApiController;
@@ -51,6 +52,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // PenjadwalanEfektif
     Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);
 
+    //JP
+    Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);
+    Route::get('/jp-supply/{idKelas}', [JpApiController::class, 'getSupplyJp']);
+    Route::get('/jp-pembelajaran/{idKelas}', [JpApiController::class, 'getJpPembelajaran']);
+    Route::get('/jp-demand/{idKelas}', [JpApiController::class, 'getJpDemand']);
 });
 
 // API untuk aplikasi anggaran

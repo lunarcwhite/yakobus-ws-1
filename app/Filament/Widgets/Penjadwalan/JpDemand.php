@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Filament\Widgets\Penjadwalan;
+
+use App\Models\Kelas;
+use App\Utils\Penjadwalan\JpCalculator;
+use Filament\Widgets\StatsOverviewWidget as BaseWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
+
+class JpDemand extends BaseWidget
+{
+    protected function getStats(): array
+    {
+        $orgId = auth()->user()->id_organization;
+        $kelasList = Kelas::where('id_organization', $orgId)->get();
+
+        $stats = [];
+
+        foreach ($kelasList as $kelas) {
+            $jpDemand = app(JpCalculator::class)->hitungJpDemandPerKelas($kelas->id);
+
+            $stats[] = Stat::make('JP Demand ' . $kelas->nama_kelas, number_format($jpDemand, 1) . ' JP')
+                ->description('Total JP Demand (P1 + bentrok P2-4)')
+                ->color('danger');
+        }
+
+        return $stats;
+    }
+}
