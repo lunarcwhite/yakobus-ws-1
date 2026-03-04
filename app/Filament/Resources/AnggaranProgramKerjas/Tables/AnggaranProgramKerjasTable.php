@@ -16,6 +16,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use App\Filament\Actions\SetMaximumBudgetAction;
 
 class AnggaranProgramKerjasTable
 {
@@ -25,7 +26,7 @@ class AnggaranProgramKerjasTable
 
         return $table
             ->query(
-                QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja'), null)
+                QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja')->orderBy('nama_program_kerja', 'asc'), null)
             )
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
@@ -56,6 +57,10 @@ class AnggaranProgramKerjasTable
                     ->html()
                     ->default(0)
                     ->sortable(),
+                TextColumn::make('max_anggaran')
+                    ->label('Max budget')
+                    ->money('IDR', locale: 'id')
+                    ->sortable(),
                 TextColumn::make('status_approval')
                     ->label('Status approval')
                     ->badge() // Made this a badge too for consistency
@@ -81,6 +86,7 @@ class AnggaranProgramKerjasTable
             ->recordUrl(null)
 
             ->recordActions([
+                SetMaximumBudgetAction::make($user),
                 Action::make('Buat')
                     ->label('Buat budget')
                     ->icon('heroicon-m-pencil')
@@ -93,7 +99,7 @@ class AnggaranProgramKerjasTable
                     ->visible(
                         fn($record) =>
                         is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
-                            && ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
+                            && (($record->id_organization == auth()->user()->id_organization && auth()->user()->hasRole('UNIT')) || auth()->user()->hasRole('PIC'))
                     )
                     ->hidden(
                         fn($record) => in_array(
