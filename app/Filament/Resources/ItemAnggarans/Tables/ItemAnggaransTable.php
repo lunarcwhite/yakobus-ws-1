@@ -27,7 +27,7 @@ class ItemAnggaransTable
                     ->searchable(),
                 TextColumn::make('durasi'),
                 TextColumn::make('budget_item_anggaran')
-                    ->prefix('Rp. ')
+                    ->money('IDR', locale: 'id')
                     ->searchable(),
                 TextColumn::make('isEditable.name')
                     ->label('Budget dapat diubah?')

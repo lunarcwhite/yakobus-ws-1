@@ -312,14 +312,14 @@ class ProgramKerjaTabs
                                 RepeatableEntry::make('sasaranPeserta')
                                     ->hiddenLabel()
                                     ->table([
+                                        TableColumn::make('Peserta event'),
                                         TableColumn::make('Jumlah peserta'),
-                                        TableColumn::make('Satuan peserta'),
-                                        TableColumn::make('Jenjang peserta'),
+                                        // TableColumn::make('Satuan peserta'),
                                     ])
                                     ->schema([
-                                        TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
-                                        TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
                                         TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
+                                        TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                                        // TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
                                     ])
                                     ->placeholder('Event tidak memiliki peserta'),
                             ])
@@ -505,21 +505,37 @@ class ProgramKerjaTabs
                     'Event budget distribution',
                     'Budget project',
                     [
-                        TextEntry::make('total_budget')
-                            ->label('Total budget')
-                            ->weight('bold')
-                            ->default('Rp 0')
-                            ->belowContent(function ($state, $record) {
-                                if ($state == 'Rp 0') {
-                                    return AnggaranLinkHelper::make($record);
-                                } else {
-                                    return AnggaranLinkHelper::make(
-                                        record: $record,
-                                        isEdit: true
-                                    );
-                                }
-                            })
-                            ->color('primary'),
+                        Group::make()
+                            ->schema([
+                                TextEntry::make('total_budget')
+                                    ->label('Total budget')
+                                    ->weight('bold')
+                                    ->default('Rp 0')
+                                    ->belowContent(function ($state, $record) {
+                                        if ($state == 'Rp 0') {
+                                            return AnggaranLinkHelper::make($record);
+                                        } else {
+                                            return AnggaranLinkHelper::make(
+                                                record: $record,
+                                                isEdit: true
+                                            );
+                                        }
+                                    })
+                                    ->color('primary'),
+                                TextEntry::make('max_anggaran')
+                                    ->label('Project maximum budget')
+                                    ->weight('bold')
+                                    ->money('IDR', locale: 'id')
+                                    ->hidden(function ($record) {
+                                        if ($record->max_anggaran == 0) {
+                                            return true;
+                                        } else {
+                                            return false;
+                                        }
+                                    })
+                                    ->color('info'),
+                            ])
+                            ->columns(2),
                         RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
                             ->schema([

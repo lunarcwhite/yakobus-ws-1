@@ -390,7 +390,7 @@ class ProgramKerjaForm
                                                         ])
                                                         ->preload()
                                                         ->searchable()
-                                                        ->label('Jenjang peserta')
+                                                        ->label('Peserta event')
                                                         ->live(true)
                                                         ->afterStateUpdated(function ($state, $set) {
                                                             $kelas = Kelas::where('id_jenjang', $state)->first();

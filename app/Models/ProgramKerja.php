@@ -48,8 +48,8 @@ class ProgramKerja extends Model
         'stamps_diapprove_kepala_unit',
         'stamps_diapprove_plh',
         'batas_waktu_diapprove',
-        'id_kategori_outcome'
-
+        'id_kategori_outcome',
+        'max_anggaran'
     ];
 
     public function getIncompleteFields(): array
