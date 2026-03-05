@@ -105,6 +105,7 @@ class ProgramKerjasTable
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
+                    ->searchable()
                     ->wrap(), // Wrap long names
                 // TextColumn::make('kriteria_sasaran_peserta')
                 //     ->label('Sasaran Peserta')
@@ -116,13 +117,12 @@ class ProgramKerjasTable
                 //     ->expandableLimitedList(),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Ajaran')
-                    ->searchable()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('organization.nama_organization')
                     ->label('Unit/Division') // Renamed for clarity
-                    ->searchable()
+                    // ->searchable()
                     ->sortable()
                     ->toggleable(
                         function () use ($user) {

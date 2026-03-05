@@ -73,7 +73,6 @@ class JpApiController extends Controller
         try {
             $jp = app(JpCalculator::class)->hitungJpSupplyPerKelas($idKelas);
 
-
             if (! $jp) {
                 return response()->json(['success' => false, 'message' => 'Kelas tidak ditemukan'], 404);
             }
