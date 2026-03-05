@@ -40,7 +40,7 @@ class ViewProgramKerja extends ViewRecord
             ApproveProgramKerjaAction::make(),
             // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn($record) => $record->id_organization == Auth::user()->id_organization || $user->hasRole('PIC'))
+                ->visible(fn($record) => ($record->id_organization == Auth::user()->id_organization && $user->hasRole('UNIT')) || $user->hasRole('PIC'))
                 ->hidden(
                     fn($record) => in_array(
                         $record->status_approval,
