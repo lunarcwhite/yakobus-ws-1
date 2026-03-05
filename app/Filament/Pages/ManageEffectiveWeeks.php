@@ -83,6 +83,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 TextColumn::make('tanggal_mulai')
                     ->label('Tanggal')
                     ->date('d F Y')
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('nama')
                     ->label('Nama Aktivitas')
