@@ -119,11 +119,11 @@ class EditAnggaranProgramKerja extends EditRecord
                             // Kita asumsikan ada kolom 'id' di tabel AnggaranProgramKerja
                             $existingRecord = AnggaranProgramKerja::updateOrCreate(
                                 [
-                                    'id_program_kerja' => $idProgram,
                                     'id_item_anggaran' => $idItemAnggaran,
                                     'id_tanggal_pelaksanaan_kegiatan' => $idEvent,
                                 ],
                                 [
+                                    'id_program_kerja' => $idProgram,
                                     'keterangan'                      => $budgetLine['keterangan'] ?? null,
                                     'q1_kuantitas'                    => $budgetLine['q1_kuantitas'] ?? 0,
                                     'id_satuan_kuantitas'             => $budgetLine['id_satuan_kuantitas'] ?? null,
