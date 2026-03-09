@@ -49,7 +49,7 @@ class ProgramKerjaForm
             ->components([
                 // Call drafting manager
                 Placeholder::make('draft_manager')
-                    ->view('filament.components.draft-manager')
+                    ->view('filament.components.draft-manager-v1')
                     ->columnSpanFull()
                     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                     ->hiddenLabel(),

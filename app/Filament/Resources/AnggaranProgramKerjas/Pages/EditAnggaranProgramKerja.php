@@ -102,8 +102,14 @@ class EditAnggaranProgramKerja extends EditRecord
         return DB::transaction(function () use ($record, $data) {
             $idProgram = $data['id_program_kerja'];
             $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
+            // $keptIds = []; // Tempat menyimpan ID yang masih ada di form
 
-            $keptIds = []; // Tempat menyimpan ID yang masih ada di form
+            // Hapus baris di database yang ID-nya tidak ada dalam list keptIds
+            // (Berarti user menghapus baris tersebut di form repeater)
+            AnggaranProgramKerja::where('id_program_kerja', $idProgram)
+                // ->whereNotIn('id', $keptIds)
+                ->delete();
+
 
             foreach ($events as $event) {
                 $idEvent = $event['id_tanggal_pelaksanaan_kegiatan'] ?? null;
@@ -115,14 +121,10 @@ class EditAnggaranProgramKerja extends EditRecord
                         $budgetLines = $item['budgetLine'] ?? [];
 
                         foreach ($budgetLines as $budgetLine) {
-                            // Cari apakah baris ini sudah ada di database sebelumnya
-                            // Kita asumsikan ada kolom 'id' di tabel AnggaranProgramKerja
-                            $existingRecord = AnggaranProgramKerja::updateOrCreate(
+                            AnggaranProgramKerja::create(
                                 [
                                     'id_item_anggaran' => $idItemAnggaran,
                                     'id_tanggal_pelaksanaan_kegiatan' => $idEvent,
-                                ],
-                                [
                                     'id_program_kerja' => $idProgram,
                                     'keterangan'                      => $budgetLine['keterangan'] ?? null,
                                     'q1_kuantitas'                    => $budgetLine['q1_kuantitas'] ?? 0,
@@ -135,17 +137,11 @@ class EditAnggaranProgramKerja extends EditRecord
                                 ]
                             );
 
-                            $keptIds[] = $existingRecord->id;
+                            // $keptIds[] = $existingRecord->id;
                         }
                     }
                 }
             }
-
-            // Hapus baris di database yang ID-nya tidak ada dalam list keptIds
-            // (Berarti user menghapus baris tersebut di form repeater)
-            AnggaranProgramKerja::where('id_program_kerja', $idProgram)
-                ->whereNotIn('id', $keptIds)
-                ->delete();
 
             return $record;
         });

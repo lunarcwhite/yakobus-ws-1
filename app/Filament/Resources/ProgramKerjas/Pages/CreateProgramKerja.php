@@ -8,7 +8,7 @@ use App\Models\Organization;
 use App\Models\Peran;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
-use App\Traits\HandlesDraftAction;
+use App\Traits\drafting;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -19,7 +19,7 @@ use Illuminate\Support\HtmlString;
 
 class CreateProgramKerja extends CreateRecord
 {
-    use HandlesDraftAction;
+    use drafting;
 
     protected static string $resource = ProgramKerjaResource::class;
 
@@ -87,7 +87,7 @@ class CreateProgramKerja extends CreateRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalWidth('2xl')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Buat (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')

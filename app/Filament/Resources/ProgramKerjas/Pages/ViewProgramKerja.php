@@ -68,7 +68,6 @@ class ViewProgramKerja extends ViewRecord
 
         // $record->overlapDate = $raw;
 
-
         $record->syncOriginal();
 
         return $record;

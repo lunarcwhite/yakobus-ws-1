@@ -5,7 +5,7 @@ namespace App\Traits;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 
-trait HandlesDraftAction
+trait drafting
 {
     protected function getDraftKey(): string
     {
