@@ -12,6 +12,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\ScheduleConflictChecker;
 use Illuminate\Database\Eloquent\Builder;
@@ -176,6 +177,10 @@ class ProgramKerja extends Model
                 $missing[] = "Ada aktivitas kunci yang kosong (NULL) di {$fase->fase} phase";
                 continue;
             }
+        }
+
+        if ($this->max_anggaran != 0 && $this->anggaranProgramKerja->sum('total_budget_line') > $this->max_anggaran) {
+            $missing[] = "Budget project melebihi budget maximum yang ditentukan " . FormatAngkaJadiMataUang::rupiah($this->max_anggaran);
         }
 
         return $missing;

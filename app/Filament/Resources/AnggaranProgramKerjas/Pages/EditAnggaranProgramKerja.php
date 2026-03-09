@@ -5,8 +5,10 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
+use App\Utils\FormatAngkaJadiMataUang;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +19,7 @@ class EditAnggaranProgramKerja extends EditRecord
 
     protected static ?string $title = 'Edit budget project';
 
+    protected ?int $idProgramKerja = null;
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
@@ -145,6 +148,17 @@ class EditAnggaranProgramKerja extends EditRecord
 
             return $record;
         });
+    }
+
+    protected function afterSave(): void
+    {
+        $idProgramKerja = $this->data['id_program_kerja'];
+
+        $project = ProgramKerja::where('id', $idProgramKerja)->first();
+
+        if ($project['max_anggaran'] != 0 && $project->anggaranProgramKerja->sum('total_budget_line') > $project['max_anggaran']) {
+            Notification::make()->warning()->title('Budget project yang anda buat melebihi budget maximum yang ditentukan ' . FormatAngkaJadiMataUang::rupiah($project['max_anggaran']))->send();
+        }
     }
 
     protected function getRedirectUrl(): string
