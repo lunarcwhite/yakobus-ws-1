@@ -13,6 +13,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TextArea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -108,7 +109,6 @@ class AnggaranProgramKerjaForm
                                 $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                 return "🟠 Total budget {$labelName} : {$formattedTotal}";
-
                             })
                             ->schema([
                                 Select::make('id_kategori_item_anggaran')
@@ -137,7 +137,6 @@ class AnggaranProgramKerjaForm
                                         $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                         return "🟢 Total budget {$labelName} : {$formattedTotal}";
-
                                     })
                                     ->defaultItems(1)
                                     ->collapsible()
@@ -271,9 +270,10 @@ class AnggaranProgramKerjaForm
                                                         return null;
                                                     })
                                                     ->dehydrated(true),
-                                                TextInput::make('keterangan')
+                                                TextArea::make('keterangan')
                                                     ->label('Keterangan')
                                                     ->placeholder('Perlu diisi jika budget line lebih dari 1.')
+                                                    ->rows(2)
                                                     ->live(onBlur: true),
 
                                                 TextInput::make('q1_kuantitas')
@@ -371,8 +371,7 @@ class AnggaranProgramKerjaForm
                                         $total = BudgetCalculation::calculateCategory($get());
 
                                         $display = "Total budget {$kategoriName} : Rp " . number_format($total, 0, ',', '.');
-                                                return DisplayBudgetWithJustifyContentHelper::render($display, "end");
-
+                                        return DisplayBudgetWithJustifyContentHelper::render($display, "end");
                                     })
                             ]),
                         TextEntry::make('total_event')
