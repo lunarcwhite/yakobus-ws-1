@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\Organization;
+use App\Models\ProgramKerja;
+use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Action;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use UnitEnum;
+
+class ProjectUndangan extends Page implements HasActions, HasTable
+{
+    protected string $view = 'filament.pages.project-undangan';
+
+    use HasPageShield;
+    use InteractsWithTable;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Bookmark;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
+
+    protected static ?string $navigationLabel = 'Project Invitation';
+
+    protected static ?int $navigationSort = 5;
+
+    public function table(Table $table): Table
+    {
+        $user = Auth::user();
+        $query = ProgramKerja::whereNot('id_organization', $user->id_organization);
+        return $table
+            ->query(
+                QueryUtils::applyAccessControl($query)
+            )
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit/division')
+                    ->options(function () {
+                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+                    })
+            ])
+            ->columns([
+                TextColumn::make('No')
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
+
+                TextColumn::make('nama_program_kerja')->label('Nama Project')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('organization.nama_organization')
+                    ->label('Owner project')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+                TextColumn::make('aktor.employee.nama')
+                    ->getStateUsing(function (ProgramKerja $record) {
+                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
+                    })
+                    ->label('PIC'),
+
+            ])
+            ->recordActions([
+                Action::make('Lihat Project')
+                    ->button()
+                    ->icon('heroicon-m-eye')
+                    ->action(function ($record) {
+                        redirect(ProgramKerjaResource::getUrl('view', ['record' => $record]));
+                    }),
+            ])
+            ->striped();
+    }
+}

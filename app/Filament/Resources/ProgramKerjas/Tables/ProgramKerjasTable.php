@@ -4,7 +4,9 @@ namespace App\Filament\Resources\ProgramKerjas\Tables;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
+use App\Models\Employee;
 use App\Models\Organization;
+use App\Models\Peran;
 use App\Enums\StatusApproval;
 use App\Utils\QueryUtils;
 use Filament\Actions\BulkActionGroup;
@@ -70,14 +72,6 @@ class ProgramKerjasTable
                     ->visible(function () use ($user) {
                         return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
                     }),
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->options(function () {
-                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
-                    })
-                    ->visible(function () use ($user) {
-                        return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
-                    })
             ])
             ->striped()
             ->description(fn() => new HtmlString(
@@ -148,7 +142,7 @@ class ProgramKerjasTable
                             return true;
                         }
                     }),
-                TextColumn::make('pic_project')
+                TextColumn::make('aktor.employee.nama')
                     ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
@@ -158,7 +152,8 @@ class ProgramKerjasTable
                         if ($user->hasRole(['PIC', 'PLH'])) {
                             return true;
                         }
-                    }),
+                    })
+                    ->searchable(),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
