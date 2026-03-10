@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PenjadwalanEfektifApiController extends Controller
 {
@@ -18,7 +19,7 @@ class PenjadwalanEfektifApiController extends Controller
         }
 
         if ($request->filled('id_unit')) {
-            $query->where('created_by', $request->id_unit);
+            $query->where('id_unit', $request->id_unit);
         }
 
         if ($request->filled('id_kelas')) {
@@ -39,6 +40,8 @@ class PenjadwalanEfektifApiController extends Controller
 
         // Execute the query to get all matching records
         $penjadwalan = $query->get();
+
+        Log::debug($penjadwalan);
 
         // Standardized frontend-friendly response
         return response()->json([
