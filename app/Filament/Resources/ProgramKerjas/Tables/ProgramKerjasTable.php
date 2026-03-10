@@ -27,12 +27,15 @@ use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
 use App\Utils\ProgramKerjaPicPicker;
 use Filament\Tables\Filters\SelectFilter;
+use App\Slug\PicProject;
 
 class ProgramKerjasTable
 {
     public static function configure(Table $table): Table
     {
         $user = Auth::user();
+
+        $pic = PicProject::get();
 
         return $table
             ->filters([
@@ -58,6 +61,14 @@ class ProgramKerjasTable
                             'belum_lengkap' => $query->incomplete(),
                             default => $query,
                         };
+                    }),
+                SelectFilter::make('id_organization')
+                    ->label('Unit/division')
+                    ->options(function () {
+                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+                    })
+                    ->visible(function () use ($user) {
+                        return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
                     }),
                 SelectFilter::make('id_organization')
                     ->label('Unit/division')
@@ -142,7 +153,7 @@ class ProgramKerjasTable
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
-                    ->label('PIC Project')
+                    ->label($pic)
                     ->hidden(function () use ($user) {
                         if ($user->hasRole(['PIC', 'PLH'])) {
                             return true;

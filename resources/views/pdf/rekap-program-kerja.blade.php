@@ -100,6 +100,10 @@
             text-align: center;
         }
 
+        .text-right {
+            text-align: right;
+        }
+
         Column Widths .col-no {
             width: 8px;
         }
@@ -209,6 +213,9 @@
             </tr>
         </thead>
         <tbody>
+            @php
+            $totalBudget = 0;
+            @endphp
             @forelse($programKerjas as $index => $programKerja)
             <tr>
                 <td class="text-center">{{ $index + 1 }}</td>
@@ -218,25 +225,22 @@
                 $formatBudget =
                 'Rp ' .
                 number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
-
+                $totalBudget += $programKerja->anggaranProgramKerja->sum('total_budget_line');
                 @endphp
                 <td class="text-center">{{ $formatBudget }}</td>
                 <td class="text-center">
                     {{ $programKerja->tanggal_mulai_rentang_program
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
+                            ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y')
                             : '-' }}
                 </td>
                 <td class="text-center">
                     {{ $programKerja->tanggal_selesai_rentang_program
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
+                            ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y')
                             : '-' }}
                 </td>
 
                 <td class="text-left">
-                    @php
-                    $pic = $programKerja->aktor->where('id_peran', 16)->first();
-                    @endphp
-                    {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
+                    {{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}
                 </td>
                 <td class="text-left" style="font-size: 10pt; color: #444;">
                     @php
@@ -260,6 +264,18 @@
                 <td colspan="8" class="text-center">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
+            @php
+            $displayUnit = '';
+            if(auth()->user()->hasRole('PLH')){
+            $displayUnit = 'semua unit/division';
+            }else{
+            $displayUnit = "unit/division " . Auth::user()->organization->nama_organization;
+            }
+            @endphp
+            <tr>
+                <td colspan="8" class="text-right"><strong>{{"Total project budget " . $displayUnit . " : Rp " .
+                number_format($totalBudget, 0, ',', '.')}}</strong></td>
+            </tr>
         </tbody>
     </table>
 
