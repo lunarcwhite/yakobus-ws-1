@@ -30,6 +30,12 @@ class PenjadwalanEfektifKelas extends Model
 
     public function jamPelajaranEfektifKelas()
     {
+
         return $this->hasMany(JamPelajaranEfektifKelas::class, 'id_penjadwalan_efektif_kelas', 'id');
+    }
+
+    public function jamIstirahatEfektifKelas()
+    {
+        return $this->hasMany(JamIstirahatEfektifKelas::class, 'id_penjadwalan_efektif_kelas', 'id');
     }
 }

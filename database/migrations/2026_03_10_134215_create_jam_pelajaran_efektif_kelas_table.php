@@ -13,6 +13,9 @@ return new class extends Migration
     {
         Schema::create('jam_pelajaran_efektif_kelas', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_penjadwalan_efektif_kelas')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->timestamps();
         });
     }

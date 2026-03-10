@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Models\AktivitasOrganisasi;
+use App\Models\JamIstirahatEfektifKelas;
+use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
@@ -10,6 +12,7 @@ use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
 use App\Models\PenjadwalanKategori;
 use App\Models\PenjadwalanKelas;
+use App\Utils\GenerateStudyScheduleUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
@@ -21,6 +24,9 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -292,19 +298,39 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
                                     $durasiJp = $mulai->diffInHours($selesai, true);
 
-                                    PenjadwalanEfektifKelas::firstOrCreate(
-                                        [
-                                            'id_penjadwalan_efektif' => $efektif->id,
-                                            'id_penjadwalan_kelas' => $penjadwalanKelas->id,
-                                        ],
-                                        [
-                                            'jam_mulai_sekolah' => $penjadwalanKelas->jam_mulai_sekolah,
-                                            'jam_selesai_sekolah' => $penjadwalanKelas->jam_selesai_sekolah,
-                                            'jam_efektif_mulai_pembelajaran' => $penjadwalanKelas->jam_efektif_mulai_pembelajaran,
-                                            'jam_efektif_selesai_pembelajaran' => $penjadwalanKelas->jam_efektif_selesai_pembelajaran,
-                                            'durasi_jp' => $durasiJp,
-                                        ]
-                                    );
+                                    $efektifKelas = PenjadwalanEfektifKelas::create([
+                                        'id_penjadwalan_efektif' => $efektif->id,
+                                        'id_penjadwalan_kelas' => $penjadwalanKelas->id,
+                                        'jam_mulai_sekolah' => $penjadwalanKelas->jam_mulai_sekolah,
+                                        'jam_selesai_sekolah' => $penjadwalanKelas->jam_selesai_sekolah,
+                                        'jam_efektif_mulai_pembelajaran' => $penjadwalanKelas->jam_efektif_mulai_pembelajaran,
+                                        'jam_efektif_selesai_pembelajaran' => $penjadwalanKelas->jam_efektif_selesai_pembelajaran,
+                                        'durasi_jp' => $durasiJp,
+                                    ]);
+
+                                    // --- COPY JAM PELAJARAN (MASTER -> EFEKTIF) ---
+                                    $jamPelajaranMaster = $penjadwalanKelas->jamPelajaran->map(function ($jp) use ($efektifKelas) {
+                                        return [
+                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
+                                            'jam_mulai' => $jp->jam_mulai,
+                                            'jam_selesai' => $jp->jam_selesai,
+                                            'created_at' => now(),
+                                            'updated_at' => now(),
+                                        ];
+                                    })->toArray();
+                                    JamPelajaranEfektifKelas::insert($jamPelajaranMaster);
+
+                                    // --- COPY JAM ISTIRAHAT (MASTER -> EFEKTIF) ---
+                                    $jamIstirahatMaster = $penjadwalanKelas->jamIstirahat->map(function ($istirahat) use ($efektifKelas) {
+                                        return [
+                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
+                                            'jam_mulai' => $istirahat->jam_mulai,
+                                            'jam_selesai' => $istirahat->jam_selesai,
+                                            'created_at' => now(),
+                                            'updated_at' => now(),
+                                        ];
+                                    })->toArray();
+                                    JamIstirahatEfektifKelas::insert($jamIstirahatMaster);
                                 }
                             }
                             DB::commit();
@@ -314,6 +340,22 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                             Notification::make()->title('Error')->body($e->getMessage())->danger()->send();
                         }
                     }),
+
+                CreateAction::make('tambah_efektif_kelas')
+                    ->label('Tambah Jadwal Harian') // Or whatever makes sense to distinguish it
+                    ->icon('heroicon-o-calendar-days')
+                    ->model(PenjadwalanEfektifKelas::class)
+                    ->modalHeading('Buat Jadwal Harian Spesifik')
+                    ->modalWidth('4xl')
+    // We can reuse the exact same schema we use for editing!
+                    ->schema($this->editSchema())
+    // Ensure relationships (like repeater items) save correctly on creation
+                    ->mutateDataUsing(function (array $data): array {
+                        // You might need to clean up any temporary UI states here if needed,
+                        // but normally Filament's relationship() handles the repeater data cleanly.
+                        return $data;
+                    })
+                    ->successNotificationTitle('Jadwal harian berhasil ditambahkan!'),
 
             ])
             ->recordActions([
@@ -337,16 +379,66 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
     private function editSchema(): array
     {
+        $generateScheduleFn = function (Set $set, Get $get) {
+            $start = $get('jam_efektif_mulai_pembelajaran');
+            $end = $get('jam_efektif_selesai_pembelajaran');
+            $durasi = (int) $get('durasi_jp');
+            $breaksData = $get('jamIstirahatEfektifKelas') ?? [];
+
+            // Jika data belum lengkap, jangan lakukan generate
+            if (! $start || ! $end || $durasi <= 0) {
+                return;
+            }
+
+            // Format jam istirahat agar sesuai dengan parameter GenerateStudyScheduleUtils
+            $breaks = [];
+            foreach ($breaksData as $break) {
+                if (! empty($break['jam_mulai']) && ! empty($break['jam_selesai'])) {
+                    $breaks[] = [
+                        'jam_mulai' => $break['jam_mulai'],
+                        'jam_selesai' => $break['jam_selesai'],
+                    ];
+                }
+            }
+
+            // Eksekusi utility class anda
+            $generatedJp = GenerateStudyScheduleUtils::generateSchedulesList($start, $end, $durasi, $breaks);
+
+            // Format hasilnya menjadi array dengan key UUID agar bisa dibaca oleh Filament Repeater
+            $repeaterData = [];
+            foreach ($generatedJp as $jp) {
+                $repeaterData[(string) Str::uuid()] = [
+                    'jam_mulai' => $jp['jam_mulai'] ?? $jp['start'], // Sesuaikan dengan key output dari Utils anda
+                    'jam_selesai' => $jp['jam_selesai'] ?? $jp['end'], // Sesuaikan dengan key output dari Utils anda
+                ];
+            }
+
+            // Update state repeater jamPelajaranEfektifKelas secara live
+            $set('jamPelajaranEfektifKelas', $repeaterData);
+        };
+
         return [
             Section::make('Relasi Minggu Efektif')
                 ->description('Pilih atau edit minggu efektif untuk jadwal ini.')
                 ->schema([
+                    Select::make('filter_tahun')
+                        ->label('Filter Tahun')
+                        ->options([
+                            2026 => '2026',
+                            2027 => '2027',
+                            2028 => '2028',
+                            2029 => '2029',
+                            2030 => '2030',
+                            2031 => '2031',
+                        ])
+                        ->default(now()->year)
+                        ->live(),
                     // 1. Dropdown for Penjadwalan Efektif (The Date/Event)
                     Select::make('id_penjadwalan_efektif')
                         ->label('Jadwal Efektif (Tanggal & Aktivitas)')
-                        ->relationship('penjadwalanEfektif', 'nama')
+                        ->relationship('penjadwalanEfektif', 'tanggal_mulai', fn ($query, Get $get) => $query->whereYear('tanggal_mulai', $get('filter_tahun') ?? now()->year))
                         // Format the label so it's super intuitive to pick
-                        ->getOptionLabelFromRecordUsing(fn ($record) => \Carbon\Carbon::parse($record->tanggal_mulai)->locale('id')->translatedFormat('d F Y').
+                        ->getOptionLabelFromRecordUsing(fn ($record) => Carbon::parse($record->tanggal_mulai)->locale('id')->translatedFormat('d F Y').
                             ' — '.$record->nama.
                             ($record->kelas ? ' ('.$record->kelas->nama_kelas.')' : '')
                         )
@@ -401,16 +493,59 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     TimePicker::make('jam_efektif_mulai_pembelajaran')
                         ->label('Jam Mulai Efektif Pembelajaran')
                         ->seconds(false)
+                        ->live(debounce: 300) // Jika jam istirahat ditambah/dihapus, trigger ulang jadwal
+                        ->afterStateUpdated($generateScheduleFn)
                         ->required(),
                     TimePicker::make('jam_efektif_selesai_pembelajaran')
                         ->label('Jam Selesai Efektif Pembelajaran')
                         ->seconds(false)
+                        ->live(debounce: 300) // Jika jam istirahat ditambah/dihapus, trigger ulang jadwal
+                        ->afterStateUpdated($generateScheduleFn)
                         ->required(),
                     TextInput::make('durasi_jp')
                         ->label('Durasi JP (Menit)')
                         ->numeric()
+                        ->live(debounce: 300) // Jika jam istirahat ditambah/dihapus, trigger ulang jadwal
+                        ->afterStateUpdated($generateScheduleFn)
                         ->required(),
                 ])->columns(2),
+
+            Section::make('Jam Istirahat')->schema([
+                Repeater::make('jamIstirahatEfektifKelas')
+                    ->relationship('jamIstirahatEfektifKelas')
+                    ->table([
+                        TableColumn::make('Jam mulai istirahat'),
+                        TableColumn::make('Jam selesai istirahat'),
+                    ])
+                    ->schema([
+                        Hidden::make('id'),
+                        TimePicker::make('jam_mulai')->seconds(false),
+                        TimePicker::make('jam_selesai')->seconds(false),
+                    ])
+                    ->addActionLabel('Tambah Waktu Istirahat')
+                    ->live(debounce: 300) // Jika jam istirahat ditambah/dihapus, trigger ulang jadwal
+                    ->afterStateUpdated($generateScheduleFn),
+            ]),
+
+            Section::make('Hasil Jam Pelajaran (Bisa Diedit Manual)')->schema([
+                // Repeater ini akan otomatis menampilkan hasil dari $set('jamPelajaranEfektifKelas', ...)
+                Repeater::make('jamPelajaranEfektifKelas')
+                    ->relationship('jamPelajaranEfektifKelas')
+                    ->table([
+                        TableColumn::make('Jam Mulai'),
+                        TableColumn::make('Jam Selesai'),
+                    ])
+                    ->schema([
+                        TimePicker::make('jam_mulai')
+                            ->seconds(false)
+                            ->required(), // Added required so you don't save empty times
+                        TimePicker::make('jam_selesai')
+                            ->seconds(false)
+                            ->required(),
+                    ])
+                    ->addActionLabel('Tambah Jam Pelajaran Manual')
+                    ->defaultItems(0), // Mencegah form kosong otomatis terisi sebelum logic jalan
+            ]),
         ];
     }
 
@@ -717,7 +852,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
                                 // 3. Create PenjadwalanEfektifKelas jika jadwal master untuk hari tersebut ditemukan
                                 if ($penjadwalanKelas) {
-                                    PenjadwalanEfektifKelas::create([
+                                    $efektifKelas = PenjadwalanEfektifKelas::create([
                                         'id_penjadwalan_efektif' => $efektif->id,
                                         'id_penjadwalan_kelas' => $penjadwalanKelas->id,
                                         'jam_mulai_sekolah' => $penjadwalanKelas->jam_mulai_sekolah,
@@ -726,6 +861,30 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                         'jam_efektif_selesai_pembelajaran' => $penjadwalanKelas->jam_efektif_selesai_pembelajaran,
                                         'durasi_jp' => $durasiJp,
                                     ]);
+
+                                    // --- COPY JAM PELAJARAN (MASTER -> EFEKTIF) ---
+                                    $jamPelajaranMaster = $penjadwalanKelas->jamPelajaran->map(function ($jp) use ($efektifKelas) {
+                                        return [
+                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
+                                            'jam_mulai' => $jp->jam_mulai,
+                                            'jam_selesai' => $jp->jam_selesai,
+                                            'created_at' => now(),
+                                            'updated_at' => now(),
+                                        ];
+                                    })->toArray();
+                                    JamPelajaranEfektifKelas::insert($jamPelajaranMaster);
+
+                                    // --- COPY JAM ISTIRAHAT (MASTER -> EFEKTIF) ---
+                                    $jamIstirahatMaster = $penjadwalanKelas->jamIstirahat->map(function ($istirahat) use ($efektifKelas) {
+                                        return [
+                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
+                                            'jam_mulai' => $istirahat->jam_mulai,
+                                            'jam_selesai' => $istirahat->jam_selesai,
+                                            'created_at' => now(),
+                                            'updated_at' => now(),
+                                        ];
+                                    })->toArray();
+                                    JamIstirahatEfektifKelas::insert($jamIstirahatMaster);
                                 }
                                 // PenjadwalanAktivitasApproval::create([
                                 //     'activity_id' => $aktivitas->id,
