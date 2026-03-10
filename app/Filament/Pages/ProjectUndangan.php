@@ -33,7 +33,7 @@ class ProjectUndangan extends Page implements HasActions, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
 
-    protected static ?string $navigationLabel = 'Project Invitation';
+    protected static ?string $navigationLabel = 'Project Undangan';
 
     protected static ?int $navigationSort = 5;
 
@@ -62,7 +62,7 @@ class ProjectUndangan extends Page implements HasActions, HasTable
                     ->wrap(),
 
                 TextColumn::make('organization.nama_organization')
-                    ->label('Owner project')
+                    ->label('Project owner')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
@@ -76,6 +76,7 @@ class ProjectUndangan extends Page implements HasActions, HasTable
             ->recordActions([
                 Action::make('Lihat Project')
                     ->button()
+                    ->color('info')
                     ->icon('heroicon-m-eye')
                     ->action(function ($record) {
                         redirect(ProgramKerjaResource::getUrl('view', ['record' => $record]));

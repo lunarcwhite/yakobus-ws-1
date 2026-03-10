@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\Aktor;
+use App\Models\ProgramKerja;
+use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Action;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use UnitEnum;
+
+class ProjectTerlibat extends Page implements HasActions, HasTable
+{
+    protected string $view = 'filament.pages.project-terlibat';
+
+    use HasPageShield;
+    use InteractsWithTable;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Clipboard;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
+
+    protected static ?string $navigationLabel = 'Project Terlibat';
+
+    protected static ?int $navigationSort = 6;
+
+    public function table(Table $table): Table
+    {
+        $user = Auth::user();
+        $query = Aktor::query();
+        if ($user->hasRole('PIC')) {
+            $query = $query->where('id_employee', $user->employee->id);
+        } else {
+            $query = $query->where('unit_bagian_terkait', $user->organization->nama_organization);
+        }
+        return $table
+            ->query(
+                $query
+            )
+            ->columns([
+                TextColumn::make('index')
+                    ->label('No')
+                    ->rowIndex(),
+
+                TextColumn::make('programKerja.nama_program_kerja')
+                    ->label('Nama Project')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('programKerja.organization.nama_organization')
+                    ->label('Project owner')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('darci.darci')
+                    ->label('Raci')
+                    ->wrap(),
+                TextColumn::make('employee.nama')
+                    ->label('Aktor')
+                    ->wrap(),
+                TextColumn::make('peran.peran')
+                    ->label('Peran')
+                    ->wrap(),
+
+            ])
+            ->recordActions([
+                Action::make('Lihat Project')
+                    ->button()
+                    ->color('info')
+                    ->icon('heroicon-m-eye')
+                    ->action(function ($record) {
+                        redirect(ProgramKerjaResource::getUrl('view', ['record' => $record->id_program_kerja]));
+                    }),
+            ])
+            ->striped();
+    }
+}
