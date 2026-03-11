@@ -354,7 +354,11 @@
     <div class="preview-section">
         <div class="preview-header">
             <div class="preview-title">Preview Data</div>
+            @if (Auth::user()->hasRole('PLH'))
             <div class="data-count">{{ $programKerjas->count() }} Data</div>
+            @else
+            <div class="data-count">{{ $programKerjas->where('id_organization', Auth::user()->id_organization)->count() }} Data</div>
+            @endif
         </div>
 
         <div class="table-container">
