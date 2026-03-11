@@ -55,8 +55,10 @@ class RecurrenceExpander
         $dates = match ($freq) {
             1 => $this->dailyDates($startDate, $endDate, $includeWeekend),
             2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
-            3 => $this->monthlyDates($startDate, $endDate, $includeWeekend),
+            3 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend),
             4 => $this->biWeeklyDates($event, $startDate, $endDate, $includeWeekend),
+            5 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 2),
+            6 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 3),
             default => $this->dailyDates($startDate, $endDate, $includeWeekend),
         };
 
@@ -116,31 +118,83 @@ class RecurrenceExpander
         return $out;
     }
 
-    private function monthlyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
-    {
-        $dayOfMonth = (int) $start->day;
+    private function monthlyDatesByDates(
+        Carbon $start,
+        Carbon $end,
+        bool $includeWeekend,
+        int $intervalMonth = 1
+    ): array {
+
+        $intervalMonth = max(1, $intervalMonth);
+
+        $dayOfMonth = $start->day;
         $out = [];
 
         $cur = $start->copy()->startOfMonth();
-        while ($cur->lte($end)) {
-            // coba buat tanggal dayOfMonth pada bulan ini
-            $candidate = $cur->copy();
-            $daysInMonth = $candidate->daysInMonth;
 
-            if ($dayOfMonth <= $daysInMonth) {
+        while ($cur->lte($end)) {
+
+            $candidate = $cur->copy();
+
+            if ($dayOfMonth <= $candidate->daysInMonth) {
+
                 $candidate->day($dayOfMonth);
 
-                if ($candidate->betweenIncluded($start, $end)) {
-                    if ($includeWeekend || !DayNameMapper::isWeekend($candidate)) {
-                        $out[] = $candidate->copy();
-                    }
+                if (
+                    $candidate->betweenIncluded($start, $end) &&
+                    ($includeWeekend || ! $candidate->isWeekend())
+                ) {
+                    $out[] = $candidate->copy();
                 }
             }
 
-            $cur->addMonthNoOverflow()->startOfMonth();
+            $cur->addMonthsNoOverflow($intervalMonth);
         }
 
         return $out;
+    }
+
+    private function monthlyDatesByDay(
+        Carbon $start,
+        Carbon $end,
+        bool $includeWeekend,
+        int $intervalMonth = 1
+    ): array {
+
+        $intervalMonth = max(1, $intervalMonth);
+
+        $out = [];
+
+        $occurrence = (int) ceil($start->day / 7);
+        $dayOfWeek = $start->dayOfWeek;
+
+        $current = $start->copy();
+
+        while ($current->lte($end)) {
+
+            $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
+
+            if (
+                $date->betweenIncluded($start, $end) &&
+                ($includeWeekend || ! $date->isWeekend())
+            ) {
+                $out[] = $date->copy();
+            }
+
+            $current->addMonths($intervalMonth);
+        }
+
+        return $out;
+    }
+    private function getNthWeekdayOfMonth(Carbon $date, int $occurrence, int $dayOfWeek): Carbon
+    {
+        $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
+
+        if (! $candidate) {
+            $candidate = $date->copy()->lastOfMonth($dayOfWeek);
+        }
+
+        return $candidate;
     }
 
     private function biWeeklyDates(TanggalPelaksanaanKegiatan $event, Carbon $start, Carbon $end, bool $includeWeekend): array
@@ -232,8 +286,10 @@ class RecurrenceExpander
         $dates = match ($freq) {
             1 => $this->dailyDates($startDate, $endDate, $includeWeekend),
             2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
-            3 => $this->monthlyDates($startDate, $endDate, $includeWeekend),
+            3 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend),
             4 => $this->biWeeklyDatesFromPayload($payload, $startDate, $endDate, $includeWeekend),
+            5 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 2),
+            6 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 3),
             default => $this->dailyDates($startDate, $endDate, $includeWeekend),
         };
 

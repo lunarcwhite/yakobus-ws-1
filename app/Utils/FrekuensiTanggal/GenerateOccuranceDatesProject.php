@@ -31,9 +31,9 @@ class GenerateOccuranceDatesProject
             StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
             StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
             StatusFrekuensi::BiWeekly => $this->generateBiWeekly($kegiatan, $start, $end, $includeWeekend),
-            StatusFrekuensi::Bulanan => $this->generateMonthly($start, $end, $includeWeekend),
-            StatusFrekuensi::Bulan2 => $this->generateMonthly($start, $end, $includeWeekend, 2),
-            StatusFrekuensi::Kuartal => $this->generateMonthly($start, $end, $includeWeekend, 3),
+            StatusFrekuensi::Bulanan => $this->generateMonthlyInterval($start, $end, $includeWeekend),
+            StatusFrekuensi::Bulan2 => $this->generateMonthlyInterval($start, $end, $includeWeekend, 2),
+            StatusFrekuensi::Kuartal => $this->generateMonthlyInterval($start, $end, $includeWeekend, 3),
             default => [],
         };
     }
@@ -84,30 +84,72 @@ class GenerateOccuranceDatesProject
         return $dates;
     }
 
-    private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend, int $intervalMonth = 1): array
-    {
+    // private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend, int $intervalMonth = 1): array
+    // {
+    //     $dates = [];
+    //     $current = $start->copy();
+
+    //     $occurrence = (int) ceil($start->day / 7);
+    //     $dayOfWeek = $start->dayOfWeek;
+
+    //     while ($current->lte($end)) {
+    //         if (! $current->isWeekend() || $includeWeekend) {
+    //             $dates[] = $current->copy();
+    //         }
+
+    //         $current->firstOfMonth()->addMonths($intervalMonth);
+    //         $expectedMonth = $current->month;
+
+    //         $current->nthOfMonth($occurrence, $dayOfWeek);
+
+    //         if ($current->month !== $expectedMonth) {
+    //             $current->subMonth()->nthOfMonth(4, $dayOfWeek);
+    //         }
+    //     }
+
+    //     return $dates;
+    // }
+
+
+    private function generateMonthlyInterval(
+        Carbon $start,
+        Carbon $end,
+        bool $includeWeekend,
+        int $intervalMonth = 1
+    ): array {
+
         $dates = [];
-        $current = $start->copy();
 
         $occurrence = (int) ceil($start->day / 7);
         $dayOfWeek = $start->dayOfWeek;
 
+        $current = $start->copy();
+
         while ($current->lte($end)) {
-            if (! $current->isWeekend() || $includeWeekend) {
-                $dates[] = $current->copy();
+
+            $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
+
+            if ($date->betweenIncluded($start, $end)) {
+
+                if (! $date->isWeekend() || $includeWeekend) {
+                    $dates[] = $date->copy();
+                }
             }
 
-            $current->firstOfMonth()->addMonths($intervalMonth);
-            $expectedMonth = $current->month;
-
-            $current->nthOfMonth($occurrence, $dayOfWeek);
-
-            if ($current->month !== $expectedMonth) {
-                $current->subMonth()->nthOfMonth(4, $dayOfWeek);
-            }
+            $current->addMonths($intervalMonth);
         }
 
         return $dates;
+    }
+    private function getNthWeekdayOfMonth(Carbon $date, int $occurrence, int $dayOfWeek): Carbon
+    {
+        $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
+
+        if (! $candidate) {
+            $candidate = $date->copy()->lastOfMonth($dayOfWeek);
+        }
+
+        return $candidate;
     }
 
     private function insertTanggalFrekuensi($kegiatan, array $dates): void
