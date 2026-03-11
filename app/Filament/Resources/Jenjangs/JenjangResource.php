@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Jenjangs;
 
 use App\Filament\Resources\Jenjangs\Pages\ManageJenjangs;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Jenjang;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -10,8 +11,12 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -70,6 +75,27 @@ class JenjangResource extends Resource
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
+            ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                RepeatableEntry::make('programKerja')
+                    ->label('Project')
+                    ->table([
+                        TableColumn::make('Project'),
+                    ])
+                    ->schema([
+                        TextEntry::make('nama_program_kerja')
+                            ->label('Nama Program Kerja')
+                            ->url(fn($record) => ProgramKerjaResource::getUrl('edit', ['record' => $record->id]))
+                            ->openUrlInNewTab()
+                            ->color('primary'),
+                    ])
+                    ->columnSpanFull()
+                    ->placeholder('Jenjang ini tidak memiliki project'),
             ]);
     }
 
