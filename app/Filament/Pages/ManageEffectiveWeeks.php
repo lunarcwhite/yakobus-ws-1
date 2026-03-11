@@ -97,9 +97,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->date('d F Y')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('penjadwalanKelas.nama')
-                    ->label('Nama Aktivitas')
-                    ->searchable(),
+
                 TextColumn::make('penjadwalanKelas.nama_hari')
                     ->label('Hari')
                     ->badge(),
@@ -107,6 +105,17 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 TextColumn::make('penjadwalanEfektif.kelas.nama_kelas')
                     ->label('Kelas')
                     ->badge()
+                    ->toggleable(),
+
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => $state ? 'Active' : 'Inactive')
+                    ->colors([
+                        'success' => fn ($state) => $state,
+                        'danger' => fn ($state) => ! $state,
+                    ])
+                    ->sortable()
                     ->toggleable(),
                 TextColumn::make('created_at')
                     ->label('Dibuat Pada')
@@ -475,6 +484,15 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         ->preload()
                         ->required()
                         ->columnSpanFull(),
+
+                    Select::make('status')
+                        ->label('Status Jadwal')
+                        ->options([
+                            1 => 'Aktif',
+                            0 => 'Non-Aktif',
+                        ])
+                        ->default(1)
+                        ->required(),
 
                 ]),
 

@@ -69,6 +69,10 @@ class PenjadwalanEfektifApiController extends Controller
 
         // --- FILTERS ---
 
+        if ($request->has('status') && $request->status !== null) {
+            $query->where('status', $request->status);
+        }
+
         // Filter by Unit (Organization) - exists on the parent PenjadwalanEfektif
         if ($request->filled('id_unit')) {
             $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
@@ -138,6 +142,7 @@ class PenjadwalanEfektifApiController extends Controller
 
         // Validate incoming request
         $validatedData = $request->validate([
+            'status' => 'sometimes|in:0,1',
             'jam_mulai_sekolah' => 'sometimes|date_format:H:i:s,H:i',
             'jam_selesai_sekolah' => 'sometimes|date_format:H:i:s,H:i',
             'jam_efektif_mulai_pembelajaran' => 'sometimes|date_format:H:i:s,H:i',
@@ -159,6 +164,7 @@ class PenjadwalanEfektifApiController extends Controller
         try {
             // 1. Update main record
             $jadwal->update($request->only([
+                'status',
                 'jam_mulai_sekolah',
                 'jam_selesai_sekolah',
                 'jam_efektif_mulai_pembelajaran',
