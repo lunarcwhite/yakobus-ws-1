@@ -30,8 +30,10 @@ class GenerateOccuranceDatesProject
             StatusFrekuensi::Sekali => [$start->copy()],
             StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
             StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
-            StatusFrekuensi::Bulanan => $this->generateMonthly($start, $end, $includeWeekend),
             StatusFrekuensi::BiWeekly => $this->generateBiWeekly($kegiatan, $start, $end, $includeWeekend),
+            StatusFrekuensi::Bulanan => $this->generateMonthly($start, $end, $includeWeekend),
+            StatusFrekuensi::Bulan2 => $this->generateMonthly($start, $end, $includeWeekend, 2),
+            StatusFrekuensi::Kuartal => $this->generateMonthly($start, $end, $includeWeekend, 3),
             default => [],
         };
     }
@@ -82,7 +84,7 @@ class GenerateOccuranceDatesProject
         return $dates;
     }
 
-    private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend): array
+    private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend, int $intervalMonth = 1): array
     {
         $dates = [];
         $current = $start->copy();
@@ -95,7 +97,7 @@ class GenerateOccuranceDatesProject
                 $dates[] = $current->copy();
             }
 
-            $current->firstOfMonth()->addMonth();
+            $current->firstOfMonth()->addMonths($intervalMonth);
             $expectedMonth = $current->month;
 
             $current->nthOfMonth($occurrence, $dayOfWeek);
@@ -116,7 +118,7 @@ class GenerateOccuranceDatesProject
 
         $now = now();
 
-        $insertData = collect($dates)->map(fn ($date) => [
+        $insertData = collect($dates)->map(fn($date) => [
             'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
             'tanggal_mulai' => $date->format('Y-m-d'),
             'tanggal_selesai' => $date->format('Y-m-d'),

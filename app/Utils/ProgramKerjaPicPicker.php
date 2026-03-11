@@ -3,6 +3,7 @@
 namespace App\Utils;
 
 use App\Models\ProgramKerja;
+use App\Slug\PicProject;
 
 class ProgramKerjaPicPicker
 {
@@ -11,10 +12,11 @@ class ProgramKerjaPicPicker
      */
     public static function getPicAktor(ProgramKerja $record)
     {
+        $pic = PicProject::get();
         return $record->aktor()
             ->whereHas(
                 'peran',
-                fn($q) => $q->where('peran', 'PIC Project')
+                fn($q) => $q->where('peran', $pic)
             )
             ->with('employee')
             ->get();
@@ -33,7 +35,7 @@ class ProgramKerjaPicPicker
 
         // Menggabungkan nama dengan format nomor dan dipisahkan koma
         return $aktors->map(function ($aktor, $index) {
-            $nama = $aktor->employee->nama ?? 'Tanpa Nama';
+            $nama = $aktor->employee->nama ?? 'Belum di set';
             return "{$nama}";
         })->implode(', ');
     }

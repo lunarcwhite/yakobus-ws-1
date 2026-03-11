@@ -9,6 +9,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -43,6 +44,11 @@ class JenjangResource extends Resource
             ->columns([
                 TextColumn::make('jenjang')
                     ->searchable(),
+                TextColumn::make('kelas.nama_kelas'),
+                TextColumn::make('tanggal_pelaksanaan_kegiatan_count')
+                    ->counts('tanggalPelaksanaanKegiatan')
+                    ->label('Total Event')
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -56,6 +62,7 @@ class JenjangResource extends Resource
                 //
             ])
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
@@ -70,6 +77,7 @@ class JenjangResource extends Resource
     {
         return [
             'index' => ManageJenjangs::route('/'),
+            'view' => Pages\ViewJenjangs::route('/{record}'),
         ];
     }
 }

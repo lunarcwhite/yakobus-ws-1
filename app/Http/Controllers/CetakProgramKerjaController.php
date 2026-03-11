@@ -6,8 +6,10 @@ use App\Enums\StatusApproval;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
+use App\Slug\PicProject;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CetakProgramKerjaController extends Controller
 {
@@ -17,8 +19,13 @@ class CetakProgramKerjaController extends Controller
      */
     public function cetakRekap(Request $request)
     {
+        $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+        if ($user->hasRole('PLH')) {
+            $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+        } else {
+            $organizations = Organization::where('id', $user->id_organization)->get();
+        }
         $statusApproval = StatusApproval::getOptions();
 
         // Ambil nilai filter dari request

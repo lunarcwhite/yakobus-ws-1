@@ -227,6 +227,10 @@
             text-align: center;
         }
 
+        .text-right {
+            text-align: right;
+        }
+
         .no-data {
             text-align: center;
             padding: 40px;
@@ -277,7 +281,12 @@
                     <div class="form-group">
                         <label for="organization">Unit / Divisi</label>
                         <select name="organization" id="organization">
-                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit
+                            @if (!Auth::user()->hasRole('PLH'))
+                            <option value="{{ Auth::user()->id_organization }}" selected>
+                                {{ $organizations->first()->nama_organization }}
+                            </option>
+                            @else
+                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit/division
                             </option>
                             @foreach ($organizations as $org)
                             <option value="{{ $org->id }}"
@@ -285,6 +294,7 @@
                                 {{ $org->nama_organization }}
                             </option>
                             @endforeach
+                            @endif
                         </select>
                     </div>
 
@@ -362,30 +372,40 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($programKerjas as $index => $programKerja)
+                    @php
+                    $totalBudget = 0;
+                    $filteredPrograms = Auth::user()->hasRole('PLH')
+                    ? $programKerjas
+                    : $programKerjas->where('id_organization', Auth::user()->id_organization);
+                    $no = 1;
+                    @endphp
+                    @forelse($filteredPrograms as $index => $programKerja)
                     <tr>
+                        @if (Auth::user()->hasRole('PLH'))
                         <td class="text-center">{{ $index + 1 }}</td>
+                        @else
+                        <td class="text-center">{{ $no++ }}</td>
+                        @endif
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                         <td>{{ $programKerja->nama_program_kerja }}</td>
                         @php
                         $formatBudget = 'Rp ' . number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
+                        $totalBudget += $programKerja->anggaranProgramKerja->sum('total_budget_line');
+
                         @endphp
                         <td>{{ $formatBudget }}</td>
                         <td class="text-center">
                             {{ $programKerja->tanggal_mulai_rentang_program
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d/m/Y')
+                                        ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y')
                                         : '-' }}
                         </td>
                         <td class="text-center">
                             {{ $programKerja->tanggal_selesai_rentang_program
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d/m/Y')
+                                        ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y')
                                         : '-' }}
                         </td>
                         <td>
-                            @php
-                            $pic = $programKerja->aktor->where('id_peran', 16)->first();
-                            @endphp
-                            {{ $pic && $pic->employee ? $pic->employee->nama : '-' }}
+                            {{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}
                         </td>
                         <td>
                             @php
@@ -418,6 +438,18 @@
                         </td>
                     </tr>
                     @endforelse
+                    @php
+                    $displayUnit = '';
+                    if(auth()->user()->hasRole('PLH')){
+                    $displayUnit = 'semua unit/division';
+                    }else{
+                    $displayUnit = Auth::user()->organization->nama_organization;
+                    }
+                    @endphp
+                    <tr>
+                        <td colspan="8" class="text-right"><strong>{{"Total project budget " . $displayUnit . " : Rp " .
+                number_format($totalBudget, 0, ',', '.')}}</strong></td>
+                    </tr>
                 </tbody>
             </table>
         </div>

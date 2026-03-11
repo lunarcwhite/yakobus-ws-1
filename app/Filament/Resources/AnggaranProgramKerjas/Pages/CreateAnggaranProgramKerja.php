@@ -5,7 +5,10 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
+use App\Models\ProgramKerja;
 use App\Traits\HandlesDraftAction;
+use App\Utils\FormatAngkaJadiMataUang;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +74,17 @@ class CreateAnggaranProgramKerja extends CreateRecord
 
             return AnggaranProgramKerja::where('id_program_kerja', $idProgram)->first() ?? new AnggaranProgramKerja;
         });
+    }
+
+    protected function afterCreate(): void
+    {
+        $idProgramKerja = $this->idProgramKerja;
+
+        $project = ProgramKerja::where('id', $idProgramKerja)->first();
+
+        if ($project['max_anggaran'] != 0 && $project->anggaranProgramKerja->sum('total_budget_line') > $project['max_anggaran']) {
+            Notification::make()->warning()->title('Budget project yang anda buat melebihi budget maximum yang ditentukan ' . FormatAngkaJadiMataUang::rupiah($project['max_anggaran']))->send();
+        }
     }
 
     protected function getRedirectUrl(): string

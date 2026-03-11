@@ -9,13 +9,16 @@ enum StatusFrekuensi: int implements HasLabel
 {
     case Sekali = 0;
     case Harian = 1;
-
     case BiWeekly = 4;
     case Mingguan = 2;
 
     case Bulanan = 3;
 
+        //Bulan 2 = 2 bulan sekali
+    case Bulan2 = 5;
 
+        //Kuartal = 3 bulan sekali
+    case Kuartal = 6;
 
     public function getLabel(): ?string
     {
@@ -25,6 +28,8 @@ enum StatusFrekuensi: int implements HasLabel
             self::BiWeekly => '2 kali seminggu',
             self::Mingguan => 'Mingguan',
             self::Bulanan => 'Bulanan',
+            self::Bulan2 => '2 bulan sekali',
+            self::Kuartal => '3 bulan sekali (Kuartal)',
         };
     }
 
@@ -35,6 +40,8 @@ enum StatusFrekuensi: int implements HasLabel
             StatusFrekuensi::BiWeekly,
             StatusFrekuensi::Mingguan,
             StatusFrekuensi::Bulanan,
+            StatusFrekuensi::Bulan2,
+            StatusFrekuensi::Kuartal,
         ];
     }
 
