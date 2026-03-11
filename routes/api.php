@@ -52,7 +52,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // PenjadwalanEfektif
     Route::get('/penjadwalan-efektif', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektif']);
 
-    //JP
+    // PenjadwalanEfektifKelas
+    Route::get('/penjadwalan-efektif-kelas', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektifKelas']);
+    Route::get('/penjadwalan-efektif-kelas/{id}', [PenjadwalanEfektifApiController::class, 'getPenjadwalanEfektifKelasOne']);
+    Route::post('/penjadwalan-efektif-kelas/{id}', [PenjadwalanEfektifApiController::class, 'updatePenjadwalanEfektifKelas']);
+
+    // JP
     Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);
     Route::get('/jp-supply/{idKelas}', [JpApiController::class, 'getSupplyJp']);
     Route::get('/jp-pembelajaran/{idKelas}', [JpApiController::class, 'getJpPembelajaran']);
