@@ -37,4 +37,9 @@ class PenjadwalanEfektif extends Model
     {
         return $this->belongsTo(Kelas::class, 'id_kelas', 'id');
     }
+
+    public function penjadwalanEfektifKelas()
+    {
+        return $this->hasMany(PenjadwalanEfektifKelas::class, 'id_penjadwalan_efektif', 'id');
+    }
 }
