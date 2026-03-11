@@ -26,4 +26,14 @@ class Jenjang extends Model
     {
         return $this->hasOne(Kelas::class, 'id_jenjang');
     }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsToMany(
+            TanggalPelaksanaanKegiatan::class,
+            'sasaran_peserta_program_kerja', // Nama tabel pivot/perantara
+            'id_jenjang',
+            'id_tgl_event'
+        );
+    }
 }
