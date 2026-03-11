@@ -6,6 +6,7 @@ use App\Models\JamIstirahatEfektifKelas;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
+use App\Utils\GenerateStudyScheduleUtils;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -125,7 +126,8 @@ class PenjadwalanEfektifApiController extends Controller
 
     public function updatePenjadwalanEfektifKelas($id, Request $request)
     {
-        $jadwal = PenjadwalanEfektifKelas::find($id);
+        // ... (Eager load istirahat agar bisa dipakai untuk fallback perhitungan)
+        $jadwal = PenjadwalanEfektifKelas::with('jamIstirahatEfektifKelas')->find($id);
 
         if (! $jadwal) {
             return response()->json([
@@ -183,13 +185,36 @@ class PenjadwalanEfektifApiController extends Controller
                 JamIstirahatEfektifKelas::insert($istirahatData);
             }
 
-            // 3. Sync Pelajaran (Lessons)
-            if ($request->has('pelajaran')) {
-                // Delete old ones
-                $jadwal->jamPelajaranEfektifKelas()->delete();
+            // 3. GENERATE OR SYNC PELAJARAN (LESSONS)
 
-                // Insert new ones
-                $pelajaranData = collect($request->pelajaran)->map(function ($item) use ($jadwal) {
+            // Delete old lesson periods first
+            $jadwal->jamPelajaranEfektifKelas()->delete();
+            $pelajaranDataToInsert = [];
+
+            // Case A: Frontend sent explicit manual overrides for lessons
+            if ($request->has('pelajaran') && ! empty($request->pelajaran)) {
+                $pelajaranDataToInsert = $request->pelajaran;
+            }
+            // Case B: Auto-generate lessons using the Utils class
+            else {
+                $start = $jadwal->jam_efektif_mulai_pembelajaran;
+                $end = $jadwal->jam_efektif_selesai_pembelajaran;
+                $durasi = (float) $jadwal->durasi_jp;
+
+                // Tentukan breaks: ambil dari request jika ada update, jika tidak ambil dari DB
+                $breaksForCalculation = $request->has('istirahat')
+                    ? $request->istirahat
+                    : $jadwal->jamIstirahatEfektifKelas->map(fn ($b) => [
+                        'jam_mulai' => $b->jam_mulai,
+                        'jam_selesai' => $b->jam_selesai,
+                    ])->toArray();
+
+                $pelajaranDataToInsert = GenerateStudyScheduleUtils::generateSchedulesList($start, $end, $durasi, $breaksForCalculation);
+            }
+
+            // Insert the lessons (either manual override or auto-generated)
+            if (! empty($pelajaranDataToInsert)) {
+                $pelajaranData = collect($pelajaranDataToInsert)->map(function ($item) use ($jadwal) {
                     return [
                         'id_penjadwalan_efektif_kelas' => $jadwal->id,
                         'jam_mulai' => $item['jam_mulai'],
