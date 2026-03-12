@@ -7,6 +7,7 @@ use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
+use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanKelas;
 use App\Models\User;
 use Carbon\Carbon;
@@ -62,10 +63,12 @@ class ProcessClassSchedules implements ShouldQueue
         while ($currentDate->year == $year) {
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
-            $val = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
+            $val = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
             $allYearWeeks[] = $val;
             $currentDate->addWeek();
         }
+
+        $holidayDates = PenjadwalanHariLibur::pluck('start_date')->map(fn($d) => Carbon::parse($d)->format('Y-m-d'))->toArray();
 
         DB::beginTransaction();
 
@@ -88,6 +91,11 @@ class ProcessClassSchedules implements ShouldQueue
                             // --- CASE: CHECKED (Create/Ensure Exists) ---
                             foreach ($period as $date) {
                                 $dateStr = $date->format('Y-m-d');
+
+                                // Skip jika hari libur
+                                if (in_array($dateStr, $holidayDates)) {
+                                    continue;
+                                }
 
                                 $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
                                     ->where('id_kelas', $classId)
@@ -195,6 +203,11 @@ class ProcessClassSchedules implements ShouldQueue
                         foreach ($period as $date) {
                             $dateStr = $date->format('Y-m-d');
 
+                            // Skip jika hari libur
+                            if (in_array($dateStr, $holidayDates)) {
+                                continue;
+                            }
+
                             $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
                                 ->where('id_unit', $user->id_organization ?? $user->id_organization ?? null)
                                 ->where('tanggal_mulai', $dateStr)
@@ -249,10 +262,9 @@ class ProcessClassSchedules implements ShouldQueue
             }
 
             DB::commit();
-
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Job Failed: '.$e->getMessage());
+            Log::error('Job Failed: ' . $e->getMessage());
         }
     }
 }
