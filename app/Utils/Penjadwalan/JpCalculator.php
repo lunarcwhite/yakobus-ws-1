@@ -3,6 +3,7 @@
 namespace App\Utils\Penjadwalan;
 
 use App\Enums\StatusFrekuensi;
+use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
 use App\Models\PenjadwalanEfektif;
 use App\Models\ProgramKerja;
@@ -357,12 +358,20 @@ class JpCalculator
         $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
         $durasiPerJp = (float) $kelas->durasi_per_jp;
         $idJenjang = $kelas->jenjang->id;
-        $jpKelasPerMinggu = $kelas->jumlah_jp_per_minggu;
 
         $weekStart = Carbon::parse($weekStart)->startOfDay();
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
-        // Ambil event P1 yang nyentuh minggu itu (start <= weekEnd AND end >= weekStart)
+        // preload JP sekali saja
+        $jpPerTanggal = $this->getJpPerTanggal($idKelas);
+
+        // hitung JP minggu ini dari memory
+        $jpKelasPerMinggu = $this->hitungJpPerMingguDariCache(
+            $jpPerTanggal,
+            $weekStart,
+            $weekEnd
+        );
+
         $eventsP1 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
@@ -378,6 +387,37 @@ class JpCalculator
 
         return ($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $jpKelasPerMinggu;
     }
+
+    // public function hitungJpSupplyPerKelasPerMinggu(int $idKelas, $weekStart, $weekEnd): float
+    // {
+    //     $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
+    //     $durasiPerJp = (float) $kelas->durasi_per_jp;
+    //     $idJenjang = $kelas->jenjang->id;
+    //     $jpKelasPerMinggu = $this->hitungJpPembelajaranPerKelasPerMinggu(
+    //         $idKelas,
+    //         $weekStart,
+    //         $weekEnd
+    //     );
+
+    //     $weekStart = Carbon::parse($weekStart)->startOfDay();
+    //     $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
+
+    //     // Ambil event P1 yang nyentuh minggu itu (start <= weekEnd AND end >= weekStart)
+    //     $eventsP1 = ProgramKerja::query()
+    //         ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
+    //         ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
+    //             $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd)
+    //                 ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart)
+    //                 ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
+    //         })
+    //         ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+    //         ->get()
+    //         ->flatMap->tanggalPelaksanaanKegiatan;
+
+    //     $totalMenit = $this->sumMinutesFromEvents($eventsP1, $weekStart, $weekEnd);
+
+    //     return ($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $jpKelasPerMinggu;
+    // }
 
     public function hitungJpDemandPerKelasPerMinggu(int $idKelas, $weekStart, $weekEnd): float
     {
@@ -446,24 +486,99 @@ class JpCalculator
      */
     public function hitungJpPembelajaranPerKelas(int $idKelas): array
     {
-        $kelas = Kelas::with('penjadwalanKelas', 'penjadwalanKelas.jamPelajaran')->findOrFail($idKelas);
+        $totalJpPembelajaran = JamPelajaranEfektifKelas::query()
+            ->join(
+                'penjadwalan_efektif_kelas',
+                'jam_pelajaran_efektif_kelas.id_penjadwalan_efektif_kelas',
+                '=',
+                'penjadwalan_efektif_kelas.id'
+            )
+            ->join(
+                'penjadwalan_kelas',
+                'penjadwalan_efektif_kelas.id_penjadwalan_kelas',
+                '=',
+                'penjadwalan_kelas.id'
+            )
+            ->where('penjadwalan_kelas.id_kelas', $idKelas)
+            ->count();
 
-        $totalJpPerHari = 0;
-
-        foreach ($kelas->penjadwalanKelas as $basis) {
-            $totalJpPerHari += $basis->jamPelajaran->count();
-        }
-
-        // Pakai scope AcademicCalendar:
-        // - distinct tanggal efektif
-        // - dikurangi holiday yang hanya jatuh di tanggal efektif
         $hariEfektif = $this->calcHariEfektifSekolah($idKelas);
-
-        $totalJpPembelajaran = $totalJpPerHari * $hariEfektif;
 
         return [
             'hariEfektif' => $hariEfektif,
             'totalJp' => $totalJpPembelajaran,
         ];
+    }
+
+    private function hitungJpPembelajaranPerKelasPerMinggu(int $idKelas, Carbon $weekStart, Carbon $weekEnd): int
+    {
+        return JamPelajaranEfektifKelas::query()
+            ->join(
+                'penjadwalan_efektif_kelas',
+                'jam_pelajaran_efektif_kelas.id_penjadwalan_efektif_kelas',
+                '=',
+                'penjadwalan_efektif_kelas.id'
+            )
+            ->join(
+                'penjadwalan_kelas',
+                'penjadwalan_efektif_kelas.id_penjadwalan_kelas',
+                '=',
+                'penjadwalan_kelas.id'
+            )
+            ->join(
+                'penjadwalan_efektif',
+                'penjadwalan_efektif_kelas.id_penjadwalan_efektif',
+                '=',
+                'penjadwalan_efektif.id'
+            )
+            ->where('penjadwalan_kelas.id_kelas', $idKelas)
+            ->whereBetween('penjadwalan_efektif.tanggal_mulai', [
+                $weekStart->toDateString(),
+                $weekEnd->toDateString()
+            ])
+            ->count();
+    }
+
+    private function getJpPerTanggal(int $idKelas): array
+    {
+        return JamPelajaranEfektifKelas::query()
+            ->join(
+                'penjadwalan_efektif_kelas',
+                'jam_pelajaran_efektif_kelas.id_penjadwalan_efektif_kelas',
+                '=',
+                'penjadwalan_efektif_kelas.id'
+            )
+            ->join(
+                'penjadwalan_kelas',
+                'penjadwalan_efektif_kelas.id_penjadwalan_kelas',
+                '=',
+                'penjadwalan_kelas.id'
+            )
+            ->join(
+                'penjadwalan_efektif',
+                'penjadwalan_efektif_kelas.id_penjadwalan_efektif',
+                '=',
+                'penjadwalan_efektif.id'
+            )
+            ->where('penjadwalan_kelas.id_kelas', $idKelas)
+            ->selectRaw('penjadwalan_efektif.tanggal_mulai as tanggal, COUNT(*) as total')
+            ->groupBy('penjadwalan_efektif.tanggal_mulai')
+            ->pluck('total', 'tanggal')
+            ->toArray();
+    }
+
+    private function hitungJpPerMingguDariCache(array $jpPerTanggal, Carbon $weekStart, Carbon $weekEnd): int
+    {
+        $total = 0;
+
+        foreach (CarbonPeriod::create($weekStart, $weekEnd) as $date) {
+            $key = $date->format('Y-m-d');
+
+            if (isset($jpPerTanggal[$key])) {
+                $total += $jpPerTanggal[$key];
+            }
+        }
+
+        return $total;
     }
 }
