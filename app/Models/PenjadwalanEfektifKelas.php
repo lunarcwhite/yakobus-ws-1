@@ -16,6 +16,7 @@ class PenjadwalanEfektifKelas extends Model
         'jam_efektif_mulai_pembelajaran',
         'jam_efektif_selesai_pembelajaran',
         'durasi_jp',
+        'status',
     ];
 
     public function penjadwalanEfektif()

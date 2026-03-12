@@ -2,12 +2,10 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\AktivitasOrganisasi;
+use App\Jobs\ProcessClassSchedules;
 use App\Models\JamIstirahatEfektifKelas;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
-use App\Models\PenjadwalanAktivitasApproval;
-use App\Models\PenjadwalanAktivitasUnit;
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
 use App\Models\PenjadwalanKategori;
@@ -71,6 +69,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
     protected string $view = 'filament.pages.manage-effective-weeks';
 
+    protected ?string $pollingInterval = '7s';
+
     public function table(Table $table): Table
     {
         $user = Auth::user();
@@ -97,9 +97,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->date('d F Y')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('penjadwalanKelas.nama')
-                    ->label('Nama Aktivitas')
-                    ->searchable(),
+
                 TextColumn::make('penjadwalanKelas.nama_hari')
                     ->label('Hari')
                     ->badge(),
@@ -107,6 +105,17 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 TextColumn::make('penjadwalanEfektif.kelas.nama_kelas')
                     ->label('Kelas')
                     ->badge()
+                    ->toggleable(),
+
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => $state ? 'Active' : 'Inactive')
+                    ->colors([
+                        'success' => fn ($state) => $state,
+                        'danger' => fn ($state) => ! $state,
+                    ])
+                    ->sortable()
                     ->toggleable(),
                 TextColumn::make('created_at')
                     ->label('Dibuat Pada')
@@ -155,7 +164,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                     ->searchable()
                                     ->multiple()
                                     ->preload()
-                                    // ->required()
+                                    ->required()
                                     ->live()
                                     ->afterStateUpdated(function ($state, Set $set, Get $get) {
 
@@ -476,6 +485,15 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         ->required()
                         ->columnSpanFull(),
 
+                    Select::make('status')
+                        ->label('Status Jadwal')
+                        ->options([
+                            1 => 'Aktif',
+                            0 => 'Non-Aktif',
+                        ])
+                        ->default(1)
+                        ->required(),
+
                 ]),
 
             // 3. The actual time fields for THIS specific day (PenjadwalanEfektifKelas)
@@ -770,6 +788,21 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
     public function saveWeeks(array $data): void
     {
         $user = Auth::user();
+
+        // Send the heavy lifting to the background queue
+        ProcessClassSchedules::dispatch($data, $user);
+
+        // Immediately send a success response to the UI
+        Notification::make()
+            ->title('Proses Berhasil Dimulai')
+            ->body('Proses jadwal berhasil dan sedang diproses di latar belakang. Ini mungkin memakan waktu beberapa saat.')
+            ->success()
+            ->send();
+    }
+
+    public function saveWeeksOld(array $data): void
+    {
+        $user = Auth::user();
         $year = intval($data['year']);
         $classIds = $data['id_kelas'] ?? [];
 
@@ -805,183 +838,6 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         DB::beginTransaction();
 
         try {
-            $createdCount = 0;
-            $deletedCount = 0;
-
-            // Iterate over the weeks of class
-            if (! empty($classIds)) {
-                foreach ($classIds as $classId) {
-                    $kelas = Kelas::find($classId);
-                    $durasiJp = $kelas->durasi_per_jp ?? 0;
-
-                    foreach ($allYearWeeks as $weekRange) {
-                        [$startStr, $endStr] = explode('|', $weekRange);
-                        $period = CarbonPeriod::create($startStr, $endStr);
-
-                        // Is this week in the selected list?
-                        if (in_array($weekRange, $selectedRanges)) {
-                            // --- CASE: CHECKED (Create/Ensure Exists) ---
-                            foreach ($period as $date) {
-                                $dateStr = $date->format('Y-m-d');
-
-                                $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                    ->where('id_kelas', $classId)
-                                    ->where('tanggal_mulai', $dateStr)
-                                    ->exists();
-
-                                if ($exists) {
-                                    continue;
-                                }
-
-                                $efektif = PenjadwalanEfektif::create([
-                                    'id_unit' => $user->id_organization,
-                                    'id_kelas' => $classId,
-                                    'nama' => 'Pembelajaran Efektif',
-                                    'kategori' => 'cat-1',
-                                    'tanggal_mulai' => $dateStr,
-                                    'tanggal_selesai' => $dateStr,
-                                    'created_by' => $user->id_organization ?? $user->id_organization ?? null,
-                                ]);
-
-                                $namaHari = $date->locale('id')->isoFormat('dddd');
-
-                                // 2. Dapatkan data PenjadwalanKelas dengan kelas ini yang sesuai dengan nama hari
-                                $penjadwalanKelas = PenjadwalanKelas::where('id_kelas', $classId)
-                                    ->where('nama_hari', $namaHari)
-                                    ->first();
-
-                                // 3. Create PenjadwalanEfektifKelas jika jadwal master untuk hari tersebut ditemukan
-                                if ($penjadwalanKelas) {
-                                    $efektifKelas = PenjadwalanEfektifKelas::create([
-                                        'id_penjadwalan_efektif' => $efektif->id,
-                                        'id_penjadwalan_kelas' => $penjadwalanKelas->id,
-                                        'jam_mulai_sekolah' => $penjadwalanKelas->jam_mulai_sekolah,
-                                        'jam_selesai_sekolah' => $penjadwalanKelas->jam_selesai_sekolah,
-                                        'jam_efektif_mulai_pembelajaran' => $penjadwalanKelas->jam_efektif_mulai_pembelajaran,
-                                        'jam_efektif_selesai_pembelajaran' => $penjadwalanKelas->jam_efektif_selesai_pembelajaran,
-                                        'durasi_jp' => $durasiJp,
-                                    ]);
-
-                                    // --- COPY JAM PELAJARAN (MASTER -> EFEKTIF) ---
-                                    $jamPelajaranMaster = $penjadwalanKelas->jamPelajaran->map(function ($jp) use ($efektifKelas) {
-                                        return [
-                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
-                                            'jam_mulai' => $jp->jam_mulai,
-                                            'jam_selesai' => $jp->jam_selesai,
-                                            'created_at' => now(),
-                                            'updated_at' => now(),
-                                        ];
-                                    })->toArray();
-                                    JamPelajaranEfektifKelas::insert($jamPelajaranMaster);
-
-                                    // --- COPY JAM ISTIRAHAT (MASTER -> EFEKTIF) ---
-                                    $jamIstirahatMaster = $penjadwalanKelas->jamIstirahat->map(function ($istirahat) use ($efektifKelas) {
-                                        return [
-                                            'id_penjadwalan_efektif_kelas' => $efektifKelas->id,
-                                            'jam_mulai' => $istirahat->jam_mulai,
-                                            'jam_selesai' => $istirahat->jam_selesai,
-                                            'created_at' => now(),
-                                            'updated_at' => now(),
-                                        ];
-                                    })->toArray();
-                                    JamIstirahatEfektifKelas::insert($jamIstirahatMaster);
-                                }
-                                // PenjadwalanAktivitasApproval::create([
-                                //     'activity_id' => $aktivitas->id,
-                                //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                                //     'status' => 'approved',
-                                // ]);
-
-                                // PenjadwalanAktivitasUnit::create([
-                                //     'activity_id' => $aktivitas->id,
-                                //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                                // ]);
-
-                                // AktivitasOrganisasi::create([
-                                //     'id_aktivitas' => $aktivitas->id,
-                                //     'id_organization' => $user->id_organization ?? $user->id_organization ?? null,
-                                // ]);
-
-                                $createdCount++;
-                            }
-                        } else {
-                            // --- CASE: UNCHECKED (Delete if Exists) ---
-                            foreach ($period as $date) {
-                                $deleted = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                    ->where('id_kelas', $classId)
-                                    ->where('tanggal_mulai', $date->format('Y-m-d'))
-                                    ->delete();
-
-                                if ($deleted) {
-                                    $deletedCount++;
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                foreach ($allYearWeeks as $weekRange) {
-                    [$startStr, $endStr] = explode('|', $weekRange);
-                    $period = CarbonPeriod::create($startStr, $endStr);
-
-                    // Is this week in the selected list?
-                    if (in_array($weekRange, $selectedRanges)) {
-                        // --- CASE: CHECKED (Create/Ensure Exists) ---
-                        foreach ($period as $date) {
-                            $dateStr = $date->format('Y-m-d');
-
-                            $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_unit', $user->id_organization ?? $user->id_organization ?? null)
-                                ->where('tanggal_mulai', $dateStr)
-                                ->exists();
-
-                            if ($exists) {
-                                continue;
-                            }
-
-                            $efektif = PenjadwalanEfektif::create([
-                                'id_unit' => $user->id_organization,
-                                'id_kelas' => null,
-                                'nama' => 'Pembelajaran Efektif',
-                                'kategori' => 'cat-1',
-                                'tanggal_mulai' => $dateStr,
-                                'tanggal_selesai' => $dateStr,
-                                'created_by' => $user->id_organization ?? $user->id_organization ?? null,
-                            ]);
-
-                            // PenjadwalanAktivitasApproval::create([
-                            //     'activity_id' => $aktivitas->id,
-                            //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                            //     'status' => 'approved',
-                            // ]);
-
-                            // PenjadwalanAktivitasUnit::create([
-                            //     'activity_id' => $aktivitas->id,
-                            //     'unit_id' => $user->id_organization ?? $user->id_organization ?? null,
-                            // ]);
-
-                            // AktivitasOrganisasi::create([
-                            //     'id_aktivitas' => $aktivitas->id,
-                            //     'id_organization' => $user->id_organization ?? $user->id_organization ?? null,
-                            // ]);
-
-                            $createdCount++;
-                        }
-                    } else {
-                        // --- CASE: UNCHECKED (Delete if Exists) ---
-                        foreach ($period as $date) {
-                            $deleted = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_unit', $user->id_organization ?? null)
-                                ->where('tanggal_mulai', $date->format('Y-m-d'))
-                                ->delete();
-
-                            if ($deleted) {
-                                $deletedCount++;
-                            }
-                        }
-                    }
-                }
-            }
 
             DB::commit();
 
