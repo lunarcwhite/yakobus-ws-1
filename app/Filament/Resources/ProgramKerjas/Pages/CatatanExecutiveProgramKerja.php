@@ -45,7 +45,6 @@ class CatatanExecutiveProgramKerja extends EditRecord
 
         $record->overlapDate = $raw;
 
-
         $record->syncOriginal();
 
         return $record;

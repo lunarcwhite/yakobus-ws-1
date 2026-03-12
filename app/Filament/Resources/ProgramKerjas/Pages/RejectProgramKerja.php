@@ -40,15 +40,13 @@ class RejectProgramKerja extends EditRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
-        if (!Auth::user()->organization->nama_organization == "HR") {
-            // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
-            $state = $record->toScheduleConflictState();
+        // // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
+        // $state = $record->toScheduleConflictState();
 
-            $raw = app(DraftProgramKerjaScheduleConflict::class)
-                ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+        // $raw = app(DraftProgramKerjaScheduleConflict::class)
+        //     ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
 
-            $record->overlapDate = $raw;
-        }
+        // $record->overlapDate = $raw;
 
         $record->syncOriginal();
 
