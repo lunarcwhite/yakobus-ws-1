@@ -2,34 +2,37 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
-use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Models\ProgramKerja;
-use App\Models\Employee;
-use App\Models\Organization;
-use App\Models\Peran;
 use App\Enums\StatusApproval;
-use App\Utils\QueryUtils;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\HtmlString;
 use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\StatusKepemilikanText;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
-use App\Models\FaseAktifitas;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Jobs\OccuranceDatesProjectJob;
+use App\Models\Organization;
+use App\Models\ProgramKerja;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Slug\PicProject;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
 use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
-use App\Slug\PicProject;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 class ProgramKerjasTable
 {
@@ -74,7 +77,7 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(fn() => new HtmlString(
+            ->description(fn () => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: QueryUtils::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
@@ -83,15 +86,16 @@ class ProgramKerjasTable
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Project'),
+                        : 'Total Budget '.($user->organization->nama_organization ?? 'Project'),
                 )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
-                    . "</div>"
+                    ."<div style='margin-top:6px;'>"
+                    .(PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    .'</div>'
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
                 $query->with(['anggaranProgramKerja', 'organization']);
+
                 return QueryUtils::applyAccessControl($query);
             })
             // Optional: Sort so "Owned" programs appear first
@@ -108,7 +112,7 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn (ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
                     ->searchable()
                     ->wrap(), // Wrap long names
@@ -132,8 +136,9 @@ class ProgramKerjasTable
                     ->toggleable(
                         function () use ($user) {
                             if ($user->id_organization != null) {
-                                return  false;
+                                return false;
                             }
+
                             return true;
                         }
                     )
@@ -143,7 +148,7 @@ class ProgramKerjasTable
                         }
                     }),
                 TextColumn::make('aktor.employee.nama')
-                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->getStateUsing(fn (ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -155,7 +160,7 @@ class ProgramKerjasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('status_approval')
@@ -166,22 +171,60 @@ class ProgramKerjasTable
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
-                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                    ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
-                    ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                    ->tooltip(fn($record) => $record->getIncompleteTooltip()),
+                    ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                    ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
+                    ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
             ])
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
+                Action::make('fixBrokenOccurrences')
+                    ->label('Perbaiki Frekuensi Jadwal Rusak')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->color('danger')
+                    ->visible(fn () => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
+                    ->requiresConfirmation()
+                    ->modalHeading('Perbaiki Semua Duplikat Jadwal?')
+                    ->modalDescription('Aksi ini akan menghapus semua jadwal harian/mingguan yang duplikat atau rusak, lalu membuatnya ulang dengan bersih dari data master. Lanjutkan?')
+                    ->modalSubmitActionLabel('Ya, Perbaiki Sekarang')
+                    ->action(function () {
+                        // Prevent PHP from timing out during the Livewire request
+                        set_time_limit(0);
+
+                        $totalProcessed = 0;
+
+                        // Process in chunks of 50 to keep RAM usage low
+                        TanggalPelaksanaanKegiatan::chunkById(50, function ($kegiatans) use (&$totalProcessed) {
+                            foreach ($kegiatans as $kegiatan) {
+                                DB::transaction(function () use ($kegiatan) {
+                                    // 1. Wipe old/duplicate dates safely
+                                    TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)
+                                        ->forceDelete();
+
+                                    // 2. Generate clean dates
+                                    OccuranceDatesProjectJob::dispatch($kegiatan);
+                                });
+
+                                $totalProcessed++;
+                            }
+                        });
+
+                        Notification::make()
+                            ->success()
+                            ->title('Perbaikan Selesai!')
+                            ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
+                            ->send();
+                    }),
+
             ])
             ->recordUrl(null)
             ->recordActions([
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
+                    ->visible(fn ($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
                     ->hidden(
-                        fn($record) => in_array(
+                        fn ($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
