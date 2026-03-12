@@ -21,15 +21,15 @@ class LayoutWithRevisionSection
                 ->collapsible()
                 ->collapsed(true)
                 ->heading('Catatan revisi')
-                ->visible(fn($record) => self::hasRevision($record, $revisionKey))
+
                 ->extraAttributes([
-                    'style' => 'background-color: #fef2f2; border: 1px solid #fee2e2; border-left: 6px solid #ef4444; margin-bottom: -1rem; position: relative; z-index: 10;',
+                    'style' => 'background-color: #DBDBDB; border: 1px solid #808080; border-left: 6px solid #808080; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
                 ->schema([
-                    Action::make('viewHistory_' . str($revisionKey)->slug()) // wajib unik per tab
-                        ->label('Lihat riwayat perubahan ' . $title)
+                    Action::make('viewHistory_'.str($revisionKey)->slug()) // wajib unik per tab
+                        ->label('Lihat riwayat perubahan '.$title)
                         ->icon('heroicon-m-clock')
-                        ->color('danger')
+                        ->color('info')
                         ->size('sm')
                         ->modalSubmitAction(false)
                         ->modalContent(function ($record) use ($revisionKey) {
@@ -45,15 +45,15 @@ class LayoutWithRevisionSection
                                 ->whereIn('event', ['updated', 'deleted', 'created'])
                                 ->latest()
                                 ->get()
-                                ->filter(fn($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
+                                ->filter(fn ($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
 
                             return view('filament.components.history-table', [
                                 'activities' => $activities,
                             ]);
                         }),
-                    RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
+                    RepeatableEntry::make('revisi_notes_'.str($revisionKey)->slug())
                         ->state(
-                            fn($record) => $record->revisiProgramKerja
+                            fn ($record) => $record->revisiProgramKerja
                                 ->where('bagian_yang_perlu_direvisi', $revisionKey)
                                 ->whereIn('status_revisi', [
                                     StatusRevisi::Aktif,
@@ -64,11 +64,10 @@ class LayoutWithRevisionSection
                         ->schema([
                             Grid::make(2)->schema([
                                 TextEntry::make('keterangan_revisi')
-                                    ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/Division Head'))
+                                    ->label(fn ($record) => '⚠️ Catatan dari '.strtoupper($record->user->name ?? 'Unit/Division Head'))
                                     ->color('danger')
                                     ->weight('bold')
                                     ->columnSpan(1),
-
 
                             ]),
                         ]),
@@ -78,7 +77,7 @@ class LayoutWithRevisionSection
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)
-                ->extraAttributes(fn($record) => [
+                ->extraAttributes(fn ($record) => [
                     'style' => self::hasRevision($record, $revisionKey)
                         ? 'border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;'
                         : '',
@@ -105,7 +104,7 @@ class LayoutWithRevisionSection
 
         return collect($state)
             ->forget(['updated_at', 'id', 'id_program_kerja'])
-            ->map(fn($v, $k) => str($k)->replace('_', ' ')->title() . ': ' . (is_array($v) ? json_encode($v) : $v))
+            ->map(fn ($v, $k) => str($k)->replace('_', ' ')->title().': '.(is_array($v) ? json_encode($v) : $v))
             ->implode("\n");
     }
 }
