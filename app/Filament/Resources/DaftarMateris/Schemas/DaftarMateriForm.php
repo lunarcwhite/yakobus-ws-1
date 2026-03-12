@@ -69,9 +69,9 @@ class DaftarMateriForm
                                     TableColumn::make('Keterangan')
                                 ])
                                 ->schema([
-                                    TextArea::make('materi')->rows(5),
-                                    TextArea::make('tujuan')->rows(5),
-                                    TextArea::make('keterangan')->rows(5)->placeholder('Opsional')
+                                    Textarea::make('materi')->rows(5),
+                                    Textarea::make('tujuan')->rows(5),
+                                    Textarea::make('keterangan')->rows(5)->placeholder('Opsional')
                                 ]),
                         ]),
                 ])

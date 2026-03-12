@@ -2,14 +2,12 @@
 
 namespace App\Filament\Resources\DaftarSDMBukanPanitias\Schemas;
 
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Schema;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Schemas\Schema;
 
 class DaftarSDMBukanPanitiaForm
 {
@@ -36,16 +34,16 @@ class DaftarSDMBukanPanitiaForm
                             TableColumn::make('Nama'),
                         ])
                         ->schema([
-                            TextArea::make('peran')
+                            Textarea::make('peran')
                                 ->rows(2),
-                            TextArea::make('tugas')
+                            Textarea::make('tugas')
                                 ->rows(2),
                             Select::make('id_employee')
                                 ->relationship('employee', 'nama')
                                 ->searchable()
-                                ->preload()
+                                ->preload(),
                         ]),
-                        
+
                 ])->columnSpanFull(),
             ]);
     }

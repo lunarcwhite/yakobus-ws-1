@@ -100,20 +100,22 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
                 TextColumn::make('penjadwalanKelas.nama_hari')
                     ->label('Hari')
+                    ->searchable()
                     ->badge(),
 
                 TextColumn::make('penjadwalanEfektif.kelas.nama_kelas')
                     ->label('Kelas')
+                    ->searchable()
                     ->badge()
                     ->toggleable(),
 
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge()
-                    ->formatStateUsing(fn($state) => $state ? 'Active' : 'Inactive')
+                    ->formatStateUsing(fn ($state) => $state ? 'Active' : 'Inactive')
                     ->colors([
-                        'success' => fn($state) => $state,
-                        'danger' => fn($state) => ! $state,
+                        'success' => fn ($state) => $state,
+                        'danger' => fn ($state) => ! $state,
                     ])
                     ->sortable()
                     ->toggleable(),
@@ -209,9 +211,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
                         // 2. Dynamic Grid of Months/Weeks
                         Grid::make(2)
-                            ->schema(fn(Get $get) => $this->generateMonthSchemas((int) $get('year'), $get('id_kelas')))
+                            ->schema(fn (Get $get) => $this->generateMonthSchemas((int) $get('year'), $get('id_kelas')))
                             // Key helps re-render if year changes. We don't key by class ID anymore to avoid heavy dom thrashing on multiselect
-                            ->key(fn(Get $get) => 'weeks_grid_' . ((int) $get('year') ?: now()->year)),
+                            ->key(fn (Get $get) => 'weeks_grid_'.((int) $get('year') ?: now()->year)),
                     ])
                     ->action(function (array $data) {
                         $this->saveWeeks($data);
@@ -445,14 +447,25 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     // 1. Dropdown for Penjadwalan Efektif (The Date/Event)
                     Select::make('id_penjadwalan_efektif')
                         ->label('Jadwal Efektif (Tanggal & Aktivitas)')
-                        ->relationship('penjadwalanEfektif', 'tanggal_mulai', fn($query, Get $get) => $query->whereYear('tanggal_mulai', $get('filter_tahun') ?? now()->year))
-                        // Format the label so it's super intuitive to pick
-                        ->getOptionLabelFromRecordUsing(
-                            fn($record) => Carbon::parse($record->tanggal_mulai)->locale('id')->translatedFormat('d F Y') .
-                                ' — ' . $record->nama .
-                                ($record->kelas ? ' (' . $record->kelas->nama_kelas . ')' : '')
-                        )
                         ->searchable()
+                        ->getSearchResultsUsing(function (string $search, Get $get) {
+
+                            return $this->searchEffectiveDataInInput($search, $get);
+                        })
+                        ->getOptionLabelUsing(function ($value) {
+                            $record = PenjadwalanEfektif::with('kelas')->find($value);
+
+                            if (! $record) {
+                                return null;
+                            }
+
+                            return
+                                Carbon::parse($record->tanggal_mulai)
+                                    ->locale('id')
+                                    ->translatedFormat('d F Y')
+                                .' — '.$record->nama
+                                .($record->kelas ? ' ('.$record->kelas->nama_kelas.')' : '');
+                        })
                         ->preload()
                         ->required()
                         ->columnSpanFull()
@@ -475,12 +488,12 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         ->relationship(
                             name: 'penjadwalanKelas',
                             titleAttribute: 'nama_hari',
-                            modifyQueryUsing: fn($query) => $query->whereHas('kelas', function ($q) {
+                            modifyQueryUsing: fn ($query) => $query->whereHas('kelas', function ($q) {
                                 $q->where('id_organization', Auth::user()->id_organization);
                             })
                         )
                         ->getOptionLabelFromRecordUsing(
-                            fn($record) => $record->nama_hari . ($record->kelas ? ' (' . $record->kelas->nama_kelas . ')' : '')
+                            fn ($record) => $record->nama_hari.($record->kelas ? ' ('.$record->kelas->nama_kelas.')' : '')
                         )
                         ->searchable()
                         ->preload()
@@ -589,7 +602,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 ->where('id_kelas', $singleClassId)
                 ->whereYear('tanggal_mulai', $year)
                 ->pluck('tanggal_mulai')
-                ->map(fn($date) => substr((string) $date, 0, 10))
+                ->map(fn ($date) => substr((string) $date, 0, 10))
                 ->toArray();
         }
 
@@ -625,8 +638,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
 
-            $monthLabel = $indoMonths[$weekStart->format('F')] . ' ' . $year;
-            $value = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+            $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
+            $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
             if ($singleClassId) {
                 $isWeekActive = false;
@@ -665,7 +678,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 ->compact()
                 ->key("section-{$slug}-{$year}")
                 ->schema([
-                    CheckboxList::make('weeks_' . $slug)
+                    CheckboxList::make('weeks_'.$slug)
                         ->label('')
                         ->hiddenLabel()
                         ->options($options)
@@ -698,8 +711,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             // Clear all
             $indoMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             foreach ($indoMonths as $month) {
-                $slug = Str::slug($month . ' ' . $year);
-                $set('weeks_' . $slug, []);
+                $slug = Str::slug($month.' '.$year);
+                $set('weeks_'.$slug, []);
             }
 
             return;
@@ -720,7 +733,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             ->where('id_kelas', $classId)
             ->whereYear('tanggal_mulai', $year)
             ->pluck('tanggal_mulai')
-            ->map(fn($date) => substr((string) $date, 0, 10))
+            ->map(fn ($date) => substr((string) $date, 0, 10))
             ->toArray();
 
         $startDate = Carbon::createFromDate($year, 1, 1);
@@ -750,8 +763,8 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
 
-            $monthLabel = $indoMonths[$weekStart->format('F')] . ' ' . $year;
-            $value = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+            $monthLabel = $indoMonths[$weekStart->format('F')].' '.$year;
+            $value = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
 
             // Check if active
             $isWeekActive = false;
@@ -773,16 +786,16 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         // Apply state
         foreach ($monthWeeks as $monthName => $weeks) {
             $slug = Str::slug($monthName);
-            $set('weeks_' . $slug, $weeks);
+            $set('weeks_'.$slug, $weeks);
         }
 
         // Clear empty months
         $allMonths = array_values($indoMonths);
         foreach ($allMonths as $month) {
-            $monthLabel = $month . ' ' . $year;
+            $monthLabel = $month.' '.$year;
             $slug = Str::slug($monthLabel);
             if (! isset($monthWeeks[$monthLabel])) {
-                $set('weeks_' . $slug, []);
+                $set('weeks_'.$slug, []);
             }
         }
     }
@@ -832,7 +845,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         while ($currentDate->year == $year) {
             $weekStart = $currentDate->copy();
             $weekEnd = $currentDate->copy()->addDays(4);
-            $val = $weekStart->format('Y-m-d') . '|' . $weekEnd->format('Y-m-d');
+            $val = $weekStart->format('Y-m-d').'|'.$weekEnd->format('Y-m-d');
             $allYearWeeks[] = $val;
             $currentDate->addWeek();
         }
@@ -845,7 +858,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
 
             Notification::make()
                 ->title('Berhasil')
-                ->body($createdCount . ' Jadwal disimpan untuk ' . count($classIds) . ' kelas.')
+                ->body($createdCount.' Jadwal disimpan untuk '.count($classIds).' kelas.')
                 ->success()
                 ->send();
         } catch (\Exception $e) {
@@ -856,5 +869,40 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 ->danger()
                 ->send();
         }
+    }
+
+    public function searchEffectiveDataInInput(string $search, Get $get)
+    {
+        $searchLower = strtolower($search);
+        $bulanMap = ['januari' => 1, 'februari' => 2, 'maret' => 3, 'april' => 4, 'mei' => 5, 'juni' => 6, 'juli' => 7, 'agustus' => 8, 'september' => 9, 'oktober' => 10, 'november' => 11, 'desember' => 12];
+        $monthNumber = collect($bulanMap)->first(fn ($num, $name) => str_contains($searchLower, $name));
+        preg_match('/\b(20\d{2})\b/', $searchLower, $yearMatch);
+        $year = $yearMatch[1] ?? null;
+        preg_match('/\b([0-9]{1,2})\b/', $searchLower, $dayMatch);
+        $day = $dayMatch[1] ?? null;
+        $query = PenjadwalanEfektif::query()->with('kelas')->where('id_unit', Auth::user()->id_organization);
+        if (! $year) {
+            $query->whereYear('tanggal_mulai', $get('filter_tahun') ?? now()->year);
+        } $query->where(function ($q) use ($search, $monthNumber, $day, $year) {
+            $q->where('nama', 'like', "%{$search}%")->orWhereHas('kelas', function ($kelasQuery) use ($search) {
+                $kelasQuery->where('nama_kelas', 'like', "%{$search}%");
+            })->orWhere(function ($dateQuery) use ($monthNumber, $day, $year, $search) {
+                if ($year) {
+                    $dateQuery->whereYear('tanggal_mulai', $year);
+                } if ($monthNumber) {
+                    $dateQuery->whereMonth('tanggal_mulai', $monthNumber);
+                } if ($day) {
+                    $dateQuery->whereDay('tanggal_mulai', $day);
+                } if (! $year && ! $monthNumber && ! $day) {
+                    $dateQuery->where('tanggal_mulai', 'like', "%{$search}%");
+                }
+            });
+        });
+
+        return $query->limit(50)->get()->mapWithKeys(function ($record) {
+            $label = Carbon::parse($record->tanggal_mulai)->locale('id')->translatedFormat('d F Y').' — '.$record->nama.($record->kelas ? ' ('.$record->kelas->nama_kelas.')' : '');
+
+            return [$record->id => $label];
+        })->toArray();
     }
 }
