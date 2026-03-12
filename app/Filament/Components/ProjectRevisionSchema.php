@@ -26,7 +26,6 @@ class ProjectRevisionSchema
         // $raw sudah format v2: ['has_conflict' => bool, 'conflicts' => [...]]
         $issuesList = ProjectIssueListMapper::make($raw);
 
-
         return [
             TextEntry::make('nama_program_kerja')
                 ->label('Nama project')
