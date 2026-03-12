@@ -34,7 +34,6 @@ class ProjectDiajukanNotification extends Component
         return true;
     }
 
-
     /**
      * Computed property:
      * $this->rejectedProjects
