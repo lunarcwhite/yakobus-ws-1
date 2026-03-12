@@ -20,6 +20,7 @@ use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 
 class EditProgramKerja extends EditRecord
@@ -84,10 +85,19 @@ class EditProgramKerja extends EditRecord
 
     protected function beforeSave(): void
     {
+        $this->oldKegiatanData = $this->record->tanggalPelaksanaanKegiatan()
+            ->with('biWeeklyDates')
+            ->get()
+            ->keyBy('id')
+            ->toArray();
+
+        Log::debug(['BeforeSave oldKegiatanData', $this->oldKegiatanData]);
+
         if ($this->ignoreConflicts) {
             return;
         }
 
+        $state = $this->form->getRawState();
         // ✅ gunakan raw state (penting untuk nested repeater/relationship)
 
         $events = $state['tanggal_pelaksanaan_kegiatan'] ?? [];
@@ -104,7 +114,6 @@ class EditProgramKerja extends EditRecord
                 }
             }
         }
-        $state = $this->form->getRawState();
 
         // ✅ cek konflik draft (service baru kamu)
         $message = app(DraftProgramKerjaScheduleConflict::class)
@@ -119,11 +128,6 @@ class EditProgramKerja extends EditRecord
             throw new Halt;
         }
 
-        $this->oldKegiatanData = $this->record->tanggalPelaksanaanKegiatan()
-            ->with('biWeeklyDates')
-            ->get()
-            ->keyBy('id')
-            ->toArray();
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
@@ -195,6 +199,8 @@ class EditProgramKerja extends EditRecord
                 }
             });
 
+            Log::debug(['AfterSave oldKegiatanData', $this->oldKegiatanData]);
+
             $this->processKegiatanOccurrences($record, $this->oldKegiatanData);
         });
 
@@ -216,9 +222,9 @@ class EditProgramKerja extends EditRecord
         TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($record) {
             $q->where('id_program_kerja', $record->id);
         })->whereNotIn('id_tanggal_pelaksanaan_kegiatan', $currentKegiatanIds)->delete();
-
         // B. Check current items for changes
         foreach ($currentKegiatans as $kegiatan) {
+
             $isNew = ! array_key_exists($kegiatan->id, $oldKegiatanData);
 
             if ($isNew) {
@@ -233,23 +239,30 @@ class EditProgramKerja extends EditRecord
             $oldFrekuensiValue = is_array($old['frekuensi']) ? ($old['frekuensi']['value'] ?? null) : $old['frekuensi'];
             $newFrekuensiValue = $kegiatan->frekuensi instanceof StatusFrekuensi ? $kegiatan->frekuensi->value : $kegiatan->frekuensi;
 
-            // Check if core calendar rules changed
+            // SAFELY Normalize Dates for comparison to avoid strict object/string mismatch failures
+            $oldStart = isset($old['tanggal_mulai_kegiatan']) ? \Carbon\Carbon::parse($old['tanggal_mulai_kegiatan'])->format('Y-m-d') : null;
+            $newStart = $kegiatan->tanggal_mulai_kegiatan ? \Carbon\Carbon::parse($kegiatan->tanggal_mulai_kegiatan)->format('Y-m-d') : null;
+
+            $oldEnd = isset($old['tanggal_selesai_kegiatan']) ? \Carbon\Carbon::parse($old['tanggal_selesai_kegiatan'])->format('Y-m-d') : null;
+            $newEnd = $kegiatan->tanggal_selesai_kegiatan ? \Carbon\Carbon::parse($kegiatan->tanggal_selesai_kegiatan)->format('Y-m-d') : null;
+
+            // Check if core calendar rules changed using the normalized strings
             $datesChanged = (
-                $kegiatan->tanggal_mulai_kegiatan !== $old['tanggal_mulai_kegiatan'] ||
-                $kegiatan->tanggal_selesai_kegiatan !== $old['tanggal_selesai_kegiatan'] ||
-                $newFrekuensiValue !== $oldFrekuensiValue ||
-                (bool) $kegiatan->pelaksanaan_termasuk_hari_weekend !== (bool) $old['pelaksanaan_termasuk_hari_weekend']
+                $newStart != $oldStart ||
+                $newEnd != $oldEnd ||
+                $newFrekuensiValue != $oldFrekuensiValue ||
+                (bool) $kegiatan->pelaksanaan_termasuk_hari_weekend != (bool) $old['pelaksanaan_termasuk_hari_weekend']
             );
 
             // Check Bi-Weekly settings specifically
             $oldBiweekly = $old['bi_weekly_dates'] ?? null;
             $newBiweekly = $kegiatan->biWeeklyDates;
 
-            if ($newFrekuensiValue === StatusFrekuensi::BiWeekly->value) {
+            if ($newFrekuensiValue == StatusFrekuensi::BiWeekly->value) {
                 if (
                     (! $oldBiweekly && $newBiweekly) ||
                     ($oldBiweekly && ! $newBiweekly) ||
-                    ($oldBiweekly && $newBiweekly && ($oldBiweekly['hari1'] !== $newBiweekly->hari1 || $oldBiweekly['hari2'] !== $newBiweekly->hari2))
+                    ($oldBiweekly && $newBiweekly && ($oldBiweekly['hari1'] != $newBiweekly->hari1 || $oldBiweekly['hari2'] != $newBiweekly->hari2))
                 ) {
                     $datesChanged = true;
                 }
@@ -257,14 +270,14 @@ class EditProgramKerja extends EditRecord
 
             // Check if only time changed
             $timesChanged = (
-                $kegiatan->jam_mulai !== $old['jam_mulai'] ||
-                $kegiatan->jam_selesai !== $old['jam_selesai']
+                $kegiatan->jam_mulai != $old['jam_mulai'] ||
+                $kegiatan->jam_selesai != $old['jam_selesai']
             );
 
             // Execute logic based on what changed
             if ($datesChanged) {
                 TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)->delete();
-                $this->generateOccurrences($kegiatan);
+                OccuranceDatesProjectJob::dispatch($kegiatan);
             } elseif ($timesChanged) {
                 TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)
                     ->update([
