@@ -21,6 +21,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class RejectProgramKerja extends EditRecord
 {
@@ -30,6 +31,7 @@ class RejectProgramKerja extends EditRecord
 
     public function getRecord(): Model
     {
+        $user = Auth::user();
         $record = parent::getRecord();
         $idProgram = $record->id;
 
@@ -38,14 +40,15 @@ class RejectProgramKerja extends EditRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
-        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
-        $state = $record->toScheduleConflictState();
+        if (!Auth::user()->organization->nama_organization == "HR") {
+            // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
+            $state = $record->toScheduleConflictState();
 
-        $raw = app(DraftProgramKerjaScheduleConflict::class)
-            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+            $raw = app(DraftProgramKerjaScheduleConflict::class)
+                ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
 
-        $record->overlapDate = $raw;
-
+            $record->overlapDate = $raw;
+        }
 
         $record->syncOriginal();
 
