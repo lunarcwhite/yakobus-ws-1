@@ -3,13 +3,12 @@
 namespace App\Filament\Resources\PanitiaProgramKerjas\Schemas;
 
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Forms\Components\Repeater\TableColumn;
 use Illuminate\Support\Facades\Request;
 
 class PanitiaProgramKerjaForm
@@ -26,7 +25,7 @@ class PanitiaProgramKerjaForm
                         ->searchable()
                         ->relationship('programKerja', 'nama_program_kerja')
                         ->getOptionLabelFromRecordUsing(
-                            fn($record) => $record->nama_program_kerja ?? '—'
+                            fn ($record) => $record->nama_program_kerja ?? '—'
                         )
                         ->preload()
                         ->default($recordId)
@@ -64,7 +63,7 @@ class PanitiaProgramKerjaForm
                                         ->label('Aktor')
                                         ->searchable()
                                         ->relationship('aktorPanitiaProgramKerja.employee', 'nama')
-                                        ->preload()
+                                        ->preload(),
                                 ]),
                             Repeater::make('tugasPanitiaProgramKerja')
                                 ->reorderable(false)
@@ -76,12 +75,12 @@ class PanitiaProgramKerjaForm
                                     // TableColumn::make('Tools'),
                                 ])
                                 ->schema([
-                                    TextArea::make('tugas')
+                                    Textarea::make('tugas')
                                         ->rows(3),
-                                    TextArea::make('tools')
-                                        ->rows(3)
+                                    Textarea::make('tools')
+                                        ->rows(3),
                                 ]),
-                        ])
+                        ]),
                 ])->columnSpanFull(),
             ]);
     }
