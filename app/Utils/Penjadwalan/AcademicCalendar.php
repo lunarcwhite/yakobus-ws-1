@@ -33,6 +33,7 @@ class AcademicCalendar
 
         return PenjadwalanEfektif::query()
             ->where('id_kelas', $idKelas)
+            ->whereHas('penjadwalanEfektifKelas', fn($q) => $q->where('status', 1))
             ->whereBetween('tanggal_mulai', [$minDate, $maxDate])
             ->distinct()
             ->pluck('tanggal_mulai')

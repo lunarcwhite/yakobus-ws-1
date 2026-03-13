@@ -140,66 +140,66 @@ class AjukanKePlh extends Page implements HasTable
                     ->label('Status approval')
                     ->badge(),
 
-                TextColumn::make('batas_waktu_diapprove')
-                    ->hidden(fn() => $user->hasRole('PLH'))
-                    ->label('Sisa Hari Approval')
-                    ->badge()
-                    ->formatStateUsing(function ($state, ProgramKerja $record) {
-                        if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
-                            return 'Rejected';
-                        }
+                // TextColumn::make('batas_waktu_diapprove')
+                //     ->hidden(fn() => $user->hasRole('PLH'))
+                //     ->label('Sisa Hari Approval')
+                //     ->badge()
+                //     ->formatStateUsing(function ($state, ProgramKerja $record) {
+                //         if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
+                //             return 'Rejected';
+                //         }
 
-                        if (
-                            in_array($record->status_approval, [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAJUKAN_KE_PLH], true) &&
-                            ! empty($record->stamps_diapprove_kepala_unit)
-                        ) {
-                            return 'Sudah di approve';
-                        }
+                //         if (
+                //             in_array($record->status_approval, [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAJUKAN_KE_PLH], true) &&
+                //             ! empty($record->stamps_diapprove_kepala_unit)
+                //         ) {
+                //             return 'Sudah di approve';
+                //         }
 
-                        if (empty($state)) {
-                            return '-';
-                        }
+                //         if (empty($state)) {
+                //             return '-';
+                //         }
 
-                        $targetDate = Carbon::parse($state)->endOfDay();
-                        $now = now();
+                //         $targetDate = Carbon::parse($state)->endOfDay();
+                //         $now = now();
 
-                        $diff = $now->diffInWeekdays($targetDate, false);
+                //         $diff = $now->diffInWeekdays($targetDate, false);
 
-                        if ($diff < 0) {
-                            return 'Terlewat ' . abs($diff) . ' hari kerja';
-                        }
+                //         if ($diff < 0) {
+                //             return 'Terlewat ' . abs($diff) . ' hari kerja';
+                //         }
 
-                        if ($diff === 0) {
-                            return $now->isWeekend() ? 'Libur' : 'Hari ini';
-                        }
+                //         if ($diff === 0) {
+                //             return $now->isWeekend() ? 'Libur' : 'Hari ini';
+                //         }
 
-                        return $diff . ' Hari tersisa';
-                    })
-                    ->color(function ($state, ProgramKerja $record) {
-                        if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
-                            return 'danger';
-                        }
+                //         return $diff . ' Hari tersisa';
+                //     })
+                //     ->color(function ($state, ProgramKerja $record) {
+                //         if (in_array($record->status_approval, [StatusApproval::DIREJECT_KEPALA_UNIT, StatusApproval::DIREJECT_PLH], true)) {
+                //             return 'danger';
+                //         }
 
-                        if (empty($state)) {
-                            return 'gray';
-                        }
+                //         if (empty($state)) {
+                //             return 'gray';
+                //         }
 
-                        $targetDate = Carbon::parse($state)->endOfDay();
-                        $now = now();
+                //         $targetDate = Carbon::parse($state)->endOfDay();
+                //         $now = now();
 
-                        $diff = $now->diffInWeekdays($targetDate, false);
+                //         $diff = $now->diffInWeekdays($targetDate, false);
 
-                        if ($targetDate->isPast()) {
-                            return 'danger';
-                        }
+                //         if ($targetDate->isPast()) {
+                //             return 'danger';
+                //         }
 
-                        if ($diff <= 2) {
-                            return 'warning';
-                        }
+                //         if ($diff <= 2) {
+                //             return 'warning';
+                //         }
 
-                        return 'success';
-                    })
-                    ->sortable(),
+                //         return 'success';
+                //     })
+                //     ->sortable(),
 
                 // TextColumn::make('catatanProgramKerja.catatan')
                 //     ->label('Catatan pengajuan')
@@ -225,18 +225,18 @@ class AjukanKePlh extends Page implements HasTable
             ])
             ->recordUrl(null)
             ->recordActions([
-                Action::make('Reject project')
-                    ->color('danger')
-                    ->visible(
-                        fn(ProgramKerja $record) =>
-                        $user->hasRole('KEPALA_UNIT')
-                            && $record->status_approval == StatusApproval::DIAJUKAN
-                    )
-                    ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
-                        'record' => $record->id,
-                    ])),
+                // Action::make('Reject project')
+                //     ->color('danger')
+                //     ->visible(
+                //         fn(ProgramKerja $record) =>
+                //         $user->hasRole('KEPALA_UNIT')
+                //             && $record->status_approval == StatusApproval::DIAJUKAN
+                //     )
+                //     ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
+                //         'record' => $record->id,
+                //     ])),
 
-                ApproveProgramKerjaAction::make(),
+                // ApproveProgramKerjaAction::make(),
                 Action::make('ajukanProgramKU')
                     ->label('Ajukan project')
                     ->icon('heroicon-s-check-circle')

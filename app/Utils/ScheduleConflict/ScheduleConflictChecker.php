@@ -71,11 +71,20 @@ class ScheduleConflictChecker
         $statusScopes = $this->normalizeStatuses($allowedProgramStatuses);
 
         // Kandidat: event lain
+        // $candidateEvents = $this->queryCandidateEvents(
+        //     event: $event,
+        //     priority: $priority,
+        //     participantJenjangIds: $participantJenjangIds,
+        //     allowedProgramStatuses: $statusScopes
+        // );
+
         $candidateEvents = $this->queryCandidateEvents(
             event: $event,
             priority: $priority,
             participantJenjangIds: $participantJenjangIds,
-            allowedProgramStatuses: $statusScopes
+            allowedProgramStatuses: $statusScopes,
+            minDt: $minDt,
+            maxDt: $maxDt
         );
 
         $candidateEvents->loadMissing([
@@ -354,23 +363,116 @@ class ScheduleConflictChecker
         ];
     }
 
+    // protected function queryCandidateEvents(
+    //     TanggalPelaksanaanKegiatan $event,
+    //     int $priority,
+    //     array $participantJenjangIds,
+    //     array $allowedProgramStatuses = []
+    // ) {
+    //     return TanggalPelaksanaanKegiatan::query()
+    //         ->whereKeyNot($event->id)
+    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
+    //             $q->whereIn('id_jenjang', $participantJenjangIds);
+    //         })
+    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
+    //             $q->where('priority', '<=', $priority);
+    //         })
+    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
+    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
+    //         })
+    //         ->get();
+    // }
+
+    // protected function queryCandidateEvents(
+    //     TanggalPelaksanaanKegiatan $event,
+    //     int $priority,
+    //     array $participantJenjangIds,
+    //     array $allowedProgramStatuses = []
+    // ) {
+    //     $program = $event->programKerja;
+    //     $isHR = str_contains(strtolower($program?->organization?->nama_organization ?? ''), 'hr');
+
+    //     return TanggalPelaksanaanKegiatan::query()
+    //         ->whereKeyNot($event->id)
+
+    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
+    //             $q->whereIn('id_jenjang', $participantJenjangIds);
+    //         })
+
+    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
+    //             $q->where('priority', '<=', $priority);
+    //         })
+
+    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
+    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
+    //         })
+
+    //         // 🔹 FILTER KHUSUS HR
+    //         ->when($isHR, function ($q) use ($program) {
+    //             $q->whereHas('programKerja', function ($qq) use ($program) {
+    //                 $qq->where('id_organization', $program->id_organization)
+    //                     ->whereHas('prokerPengembanganPembinaanHR');
+    //             });
+    //         })
+
+    //         ->get();
+    // }
+
     protected function queryCandidateEvents(
         TanggalPelaksanaanKegiatan $event,
         int $priority,
         array $participantJenjangIds,
-        array $allowedProgramStatuses = []
+        array $allowedProgramStatuses = [],
+        ?Carbon $minDt = null,
+        ?Carbon $maxDt = null
     ) {
+        $program = $event->programKerja;
+        $isHR = str_contains(strtolower($program?->organization?->nama_organization ?? ''), 'hr');
+
         return TanggalPelaksanaanKegiatan::query()
             ->whereKeyNot($event->id)
+
             ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
                 $q->whereIn('id_jenjang', $participantJenjangIds);
             })
+
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
                 $q->where('priority', '<=', $priority);
             })
+
             ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
-                $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
+                $q->whereHas(
+                    'programKerja',
+                    fn($qq) =>
+                    $qq->whereIn('status_approval', $allowedProgramStatuses)
+                );
             })
+
+            // 🔹 Filter waktu (OPTIMASI BESAR)
+            ->when($minDt && $maxDt, function ($q) use ($minDt, $maxDt) {
+                $q->where(function ($qq) use ($minDt, $maxDt) {
+                    $qq->whereBetween('tanggal_mulai', [$minDt, $maxDt])
+                        ->orWhereBetween('tanggal_selesai', [$minDt, $maxDt])
+                        ->orWhere(function ($q2) use ($minDt, $maxDt) {
+                            $q2->where('tanggal_mulai', '<=', $minDt)
+                                ->where('tanggal_selesai', '>=', $maxDt);
+                        });
+                });
+            })
+
+            // 🔹 Filter HR khusus
+            ->when($isHR, function ($q) use ($program) {
+                $q->whereHas('programKerja', function ($qq) use ($program) {
+                    $qq->where('id_organization', $program->id_organization)
+                        ->whereHas('prokerPengembanganPembinaanHR');
+                });
+            })
+
+            ->with([
+                'programKerja.kategoriOutcome.penjadwalanKategori',
+                'sasaranPeserta.jenjang',
+            ])
+
             ->get();
     }
 
