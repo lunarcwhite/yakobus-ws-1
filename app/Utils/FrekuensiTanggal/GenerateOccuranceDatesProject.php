@@ -110,7 +110,6 @@ class GenerateOccuranceDatesProject
     //     return $dates;
     // }
 
-
     private function generateMonthlyInterval(
         Carbon $start,
         Carbon $end,
@@ -141,6 +140,7 @@ class GenerateOccuranceDatesProject
 
         return $dates;
     }
+
     private function getNthWeekdayOfMonth(Carbon $date, int $occurrence, int $dayOfWeek): Carbon
     {
         $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
@@ -160,7 +160,7 @@ class GenerateOccuranceDatesProject
 
         $now = now();
 
-        $insertData = collect($dates)->map(fn($date) => [
+        $insertData = collect($dates)->map(fn ($date) => [
             'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
             'tanggal_mulai' => $date->format('Y-m-d'),
             'tanggal_selesai' => $date->format('Y-m-d'),
