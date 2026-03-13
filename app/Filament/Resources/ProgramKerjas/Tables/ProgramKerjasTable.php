@@ -77,7 +77,7 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(fn () => new HtmlString(
+            ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: QueryUtils::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
@@ -86,11 +86,11 @@ class ProgramKerjasTable
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget '.($user->organization->nama_organization ?? 'Project'),
+                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Project'),
                 )
-                    ."<div style='margin-top:6px;'>"
-                    .(PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
-                    .'</div>'
+                    . "<div style='margin-top:6px;'>"
+                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . '</div>'
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
@@ -112,7 +112,7 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->getStateUsing(fn (ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
                     ->searchable()
                     ->wrap(), // Wrap long names
@@ -148,7 +148,7 @@ class ProgramKerjasTable
                         }
                     }),
                 TextColumn::make('aktor.employee.nama')
-                    ->getStateUsing(fn (ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -160,7 +160,7 @@ class ProgramKerjasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('status_approval')
@@ -171,10 +171,10 @@ class ProgramKerjasTable
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                    ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
-                    ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                    ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
+                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                    ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                    ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->tooltip(fn($record) => $record->getIncompleteTooltip()),
             ])
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
@@ -182,7 +182,7 @@ class ProgramKerjasTable
                     ->label('Perbaiki Frekuensi Jadwal Rusak')
                     ->icon('heroicon-o-wrench-screwdriver')
                     ->color('danger')
-                    ->visible(fn () => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
+                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
                     ->requiresConfirmation()
                     ->modalHeading('Perbaiki Semua Duplikat Jadwal?')
                     ->modalDescription('Aksi ini akan menghapus semua jadwal harian/mingguan yang duplikat atau rusak, lalu membuatnya ulang dengan bersih dari data master. Lanjutkan?')
@@ -222,9 +222,9 @@ class ProgramKerjasTable
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn ($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
+                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
                     ->hidden(
-                        fn ($record) => in_array(
+                        fn($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])

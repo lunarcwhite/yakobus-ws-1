@@ -16,10 +16,13 @@ use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\ScheduleConflictChecker;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ProgramKerja extends Model
 {
     use LogsActivity;
+
+    use SoftDeletes;
 
     protected $table = 'program_kerja';
 

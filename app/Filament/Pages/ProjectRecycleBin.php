@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\ProgramKerja;
+use App\Utils\ProgramKerjaPicPicker;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use UnitEnum;
+
+class ProjectRecycleBin extends Page implements HasActions, HasTable
+{
+
+    use HasPageShield;
+    use InteractsWithTable;
+
+    protected string $view = 'filament.pages.project-recycle-bin';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Trash;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
+
+    protected static ?string $navigationLabel = 'Project Recycle Bin';
+
+    protected static ?int $navigationSort = 7;
+
+    public static function canAccess(): bool
+    {
+        if (Auth::user()->hasRole('SUPER_ADMIN')) {
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(
+                ProgramKerja::onlyTrashed()
+            )
+            ->columns([
+                TextColumn::make('No')
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
+                    ->searchable(),
+
+                TextColumn::make('nama_program_kerja')->label('Nama Project')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+
+                TextColumn::make('pic')
+                    ->getStateUsing(function (ProgramKerja $record) {
+                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
+                    })
+                    ->label('PIC'),
+
+            ])
+            ->recordActions([
+                RestoreAction::make()
+                    ->successNotificationTitle('Project restored'),
+                ForceDeleteAction::make(),
+            ]);
+    }
+}
