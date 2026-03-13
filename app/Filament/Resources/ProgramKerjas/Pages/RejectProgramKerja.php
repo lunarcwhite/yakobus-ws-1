@@ -31,7 +31,6 @@ class RejectProgramKerja extends EditRecord
 
     public function getRecord(): Model
     {
-        $user = Auth::user();
         $record = parent::getRecord();
         $idProgram = $record->id;
 
@@ -40,7 +39,7 @@ class RejectProgramKerja extends EditRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
-        // // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
+        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
         // $state = $record->toScheduleConflictState();
 
         // $raw = app(DraftProgramKerjaScheduleConflict::class)
