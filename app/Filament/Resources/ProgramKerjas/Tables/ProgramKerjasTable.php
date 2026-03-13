@@ -33,7 +33,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
-use Filament\Tables\Filters\TrashedFilter;
 
 class ProgramKerjasTable
 {
@@ -45,7 +44,6 @@ class ProgramKerjasTable
 
         return $table
             ->filters([
-                TrashedFilter::make(),
                 SelectFilter::make('status_approval')
                     ->options(function () {
                         return StatusApproval::getOptions();
