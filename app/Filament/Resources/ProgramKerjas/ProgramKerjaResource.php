@@ -16,8 +16,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ProgramKerjaResource extends Resource
 {
@@ -67,13 +65,5 @@ class ProgramKerjaResource extends Resource
             'reject' => Pages\RejectProgramKerja::route('/{record}/edit/reject'),
             'catatan' => Pages\CatatanExecutiveProgramKerja::route('/{record}/edit/catatan'),
         ];
-    }
-
-    public static function getRecordRouteBindingEloquentQuery(): Builder
-    {
-        return parent::getRecordRouteBindingEloquentQuery()
-            ->withoutGlobalScopes([
-                SoftDeletingScope::class,
-            ]);
     }
 }
