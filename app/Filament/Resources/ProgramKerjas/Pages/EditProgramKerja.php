@@ -131,7 +131,7 @@ class EditProgramKerja extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        dd($data);
+        // dd($data);
         $record->update($data);
 
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
