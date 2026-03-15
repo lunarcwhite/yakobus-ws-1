@@ -147,13 +147,15 @@ class PenjadwalanProjectApiController extends Controller
     public function editProject(Request $request, $id)
     {
         // 1. Find occurrence and parent to check boundaries
+
         $event = TanggalFrekuensiPelaksanaanProject::with('tanggalPelaksanaanKegiatan')->findOrFail($id);
+
         $kegiatan = $event->tanggalPelaksanaanKegiatan;
 
         $validated = $request->validate([
             'tanggalMulai' => ['sometimes', 'date'],
             'tanggalSelesai' => ['sometimes', 'date', 'after_or_equal:tanggalMulai'],
-            'jamMulai' => ['sometimes', 'nullable', 'date_format:H:i:s', 'date_format:H:i'],
+            'jamMulai' => ['sometimes', 'nullable', 'date_format:H:i', 'date_format:H:i'],
             'jamSelesai' => ['sometimes', 'nullable', 'after:jamMulai'],
         ]);
 
@@ -170,7 +172,7 @@ class PenjadwalanProjectApiController extends Controller
         if ($inputStart->lt($parentStart) || $inputEnd->gt($parentEnd)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Validation Error: Tanggal occurrence tidak boleh berada di luar rentang tanggal parent ('.$kegiatan->tanggal_mulai_kegiatan.' s/d '.$kegiatan->tanggal_selesai_kegiatan.').',
+                'message' => 'Validation Error: Tanggal frekuensi tidak boleh berada di luar rentang tanggal pelaksanaan project ('.$kegiatan->tanggal_mulai_kegiatan.' s/d '.$kegiatan->tanggal_selesai_kegiatan.').',
             ], 422);
         }
 
