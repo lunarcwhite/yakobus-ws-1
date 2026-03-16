@@ -168,6 +168,7 @@ class ConflictMatrixEngine
                 );
             })
             ->with([
+                'programKerja',
                 'programKerja.organization',
                 'sasaranPeserta.jenjang'
             ])
@@ -208,6 +209,7 @@ class ConflictMatrixEngine
 
                 $slot->meta = [
                     'org_id' => $orgId,
+                    'id_program_kerja' => $event->programKerja->id,
                     'event_name' => $event->nama_kegiatan,
                     'unit_name' => $event->programKerja?->organization?->nama_organization,
                     'jenjang_ids' => $jenjangIds,      // Untuk logic backend
@@ -267,11 +269,15 @@ class ConflictMatrixEngine
 
                 $rows[] = [
                     'tanggal' => $slot->startAt->format('D d M Y H:i') . ' - ' . $slot->endAt->format('H:i'),
+
                     'event_a' => $slot->meta['event_name'],
                     'unit_a' => $slot->meta['unit_name'],
+                    'id_program_kerja_a' => $slot->meta['id_program_kerja'],
+
                     'event_b' => $a->meta['event_name'],
                     'unit_b' => $a->meta['unit_name'],
-                    // Menampilkan peserta dari event yang difokuskan (slot saat ini)
+                    'id_program_kerja_b' => $a->meta['id_program_kerja'],
+
                     'peserta' => $slot->meta['jenjang_names']
                 ];
             }

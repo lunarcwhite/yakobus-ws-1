@@ -48,12 +48,22 @@
                     </td>
 
                     <td style="border:1px solid #d1d5db; padding:8px;">
-                        <strong>{{ $row['event_a'] }}</strong><br>
+                        <strong>
+                            <a href="{{ route('filament.admin.resources.program-kerjas.view', $row['id_program_kerja_a']) }}"
+                                style="color:#2563eb; text-decoration:none;">
+                                {{ $row['event_a'] }}
+                            </a>
+                        </strong><br>
                         {{ $row['unit_a'] }}
                     </td>
 
                     <td style="border:1px solid #d1d5db; padding:8px;">
-                        <strong>{{ $row['event_b'] }}</strong><br>
+                        <strong>
+                            <a href="{{ route('filament.admin.resources.program-kerjas.view', $row['id_program_kerja_b']) }}"
+                                style="color:#2563eb; text-decoration:none;">
+                                {{ $row['event_b'] }}
+                            </a>
+                        </strong><br>
                         {{ $row['unit_b'] }}
                     </td>
 
