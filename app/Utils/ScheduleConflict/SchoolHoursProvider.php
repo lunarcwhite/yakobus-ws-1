@@ -51,8 +51,8 @@ class SchoolHoursProvider
                     continue; // user mungkin tidak mengisi jadwal untuk hari itu
                 }
 
-                $startAt = Carbon::parse($date->toDateString() . ' ' . $row->jam_mulai_sekolah);
-                $endAt   = Carbon::parse($date->toDateString() . ' ' . $row->jam_selesai_sekolah);
+                $startAt = Carbon::parse($date->toDateString() . ' ' . $row->jam_efektif_mulai_pembelajaran);
+                $endAt   = Carbon::parse($date->toDateString() . ' ' . $row->jam_efektif_selesai_pembelajaran);
 
                 if ($endAt->lte($startAt)) {
                     $endAt->addDay(); // jaga-jaga kalau ada input lintas malam
