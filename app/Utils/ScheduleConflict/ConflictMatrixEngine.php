@@ -266,7 +266,7 @@ class ConflictMatrixEngine
                 }
 
                 $rows[] = [
-                    'tanggal' => $slot->startAt->format('d M Y H:i') . ' - ' . $slot->endAt->format('H:i'),
+                    'tanggal' => $slot->startAt->format('D d M Y H:i') . ' - ' . $slot->endAt->format('H:i'),
                     'event_a' => $slot->meta['event_name'],
                     'unit_a' => $slot->meta['unit_name'],
                     'event_b' => $a->meta['event_name'],
