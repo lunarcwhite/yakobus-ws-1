@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\Anggaran\AnggaranPerBulanChart;
 use App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart;
 use App\Filament\Widgets\Anggaran\AnggaranPerUnitChart;
+use App\Filament\Widgets\Konflik\ConflictMatrixWidget;
 use App\Filament\Widgets\ProgramKerjaStatsOverview;
 use App\Filament\Widgets\TujuanStrategis\TujuanStrategisOverviewWidget;
 use App\Filament\Widgets\TujuanStrategis\TujuanStrategisDetailWidget;
@@ -37,6 +38,7 @@ class Dashboard extends BaseDashboard
             RejectedByExecutiveDirectorWarning::class,
             AccountWidget::class,
             ProgramKerjaStatsOverview::class,
+            ConflictMatrixWidget::class,
             TujuanStrategisOverviewWidget::class,
             ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,

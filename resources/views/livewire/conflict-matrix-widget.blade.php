@@ -117,8 +117,16 @@ background:{{ $bg }};
 color:{{ $text }};
 ">
 
-                            @if($val !== 'diagonal')
-                            {{ $val }}
+                            @if($matrix[$row->id][$col->id] !== 'diagonal')
+
+                            <a
+                                href="{{ url('/admin/conflict-detail/'.$row->id.'/'.$col->id) }}"
+                                class="text-primary-600 font-bold hover:underline">
+
+                                {{ $matrix[$row->id][$col->id] }}
+
+                            </a>
+
                             @endif
 
                             </td>

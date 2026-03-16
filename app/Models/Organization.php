@@ -36,7 +36,7 @@ class Organization extends Model
 
     public static function yangPerluDitampilkan()
     {
-        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'DC']);
+        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR']);
     }
 
     public function bidang()
