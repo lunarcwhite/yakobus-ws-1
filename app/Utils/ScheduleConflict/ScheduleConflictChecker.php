@@ -451,11 +451,11 @@ class ScheduleConflictChecker
             // 🔹 Filter waktu (OPTIMASI BESAR)
             ->when($minDt && $maxDt, function ($q) use ($minDt, $maxDt) {
                 $q->where(function ($qq) use ($minDt, $maxDt) {
-                    $qq->whereBetween('tanggal_mulai', [$minDt, $maxDt])
-                        ->orWhereBetween('tanggal_selesai', [$minDt, $maxDt])
+                    $qq->whereBetween('tanggal_mulai_kegiatan', [$minDt, $maxDt])
+                        ->orWhereBetween('tanggal_selesai_kegiatan', [$minDt, $maxDt])
                         ->orWhere(function ($q2) use ($minDt, $maxDt) {
-                            $q2->where('tanggal_mulai', '<=', $minDt)
-                                ->where('tanggal_selesai', '>=', $maxDt);
+                            $q2->where('tanggal_mulai_kegiatan', '<=', $minDt)
+                                ->where('tanggal_selesai_kegiatan', '>=', $maxDt);
                         });
                 });
             })
@@ -472,7 +472,6 @@ class ScheduleConflictChecker
                 'programKerja.kategoriOutcome.penjadwalanKategori',
                 'sasaranPeserta.jenjang',
             ])
-
             ->get();
     }
 

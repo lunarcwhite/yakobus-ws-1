@@ -91,7 +91,7 @@ class EditProgramKerja extends EditRecord
             ->keyBy('id')
             ->toArray();
 
-        Log::debug(['BeforeSave oldKegiatanData', $this->oldKegiatanData]);
+        // Log::debug(['BeforeSave oldKegiatanData', $this->oldKegiatanData]);
 
         if ($this->ignoreConflicts) {
             return;
@@ -199,7 +199,7 @@ class EditProgramKerja extends EditRecord
                 }
             });
 
-            Log::debug(['AfterSave oldKegiatanData', $this->oldKegiatanData]);
+            // Log::debug(['AfterSave oldKegiatanData', $this->oldKegiatanData]);
 
             $this->processKegiatanOccurrences($record, $this->oldKegiatanData);
         });

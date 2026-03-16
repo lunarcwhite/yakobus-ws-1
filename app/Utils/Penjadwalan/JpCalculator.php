@@ -469,6 +469,7 @@ class JpCalculator
                 'penjadwalan_kelas.id'
             )
             ->where('penjadwalan_kelas.id_kelas', $idKelas)
+            ->where('penjadwalan_efektif_kelas.status', 1)
             ->count();
 
         $hariEfektif = $this->calcHariEfektifSekolah($idKelas);
@@ -501,6 +502,7 @@ class JpCalculator
                 'penjadwalan_efektif.id'
             )
             ->where('penjadwalan_kelas.id_kelas', $idKelas)
+            ->where('penjadwalan_efektif_kelas.status', 1)
             ->selectRaw('penjadwalan_efektif.tanggal_mulai as tanggal, COUNT(*) as total')
             ->groupBy('penjadwalan_efektif.tanggal_mulai')
             ->pluck('total', 'tanggal')
