@@ -13,9 +13,9 @@ class DraftProgramKerjaScheduleConflict
         StatusApproval::DIAPPROVE_KEPALA_UNIT,
         StatusApproval::DIAPPROVE_PLH,
         StatusApproval::DIAJUKAN_KE_PLH,
-        // StatusApproval::PENDING,
-        // StatusApproval::DIREJECT_KEPALA_UNIT,
-        // StatusApproval::DIREJECT_PLH,
+        StatusApproval::PENDING,
+        StatusApproval::DIREJECT_KEPALA_UNIT,
+        StatusApproval::DIREJECT_PLH,
     ];
 
     public function __construct(

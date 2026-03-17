@@ -38,7 +38,7 @@ class EditProgramKerja extends EditRecord
         $faseProgramKerjas = $this->record->faseProgramKerja()->with('aktivitasKunci')->get();
 
         foreach ($faseProgramKerjas as $faseProgram) {
-            $key = 'aktivitas_fase_'.$faseProgram->id_fase_aktifitas;
+            $key = 'aktivitas_fase_' . $faseProgram->id_fase_aktifitas;
 
             foreach ($faseProgram->aktivitasKunci as $aktivitas) {
                 $data[$key][] = [
@@ -73,7 +73,7 @@ class EditProgramKerja extends EditRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalWidth('2xl')
-            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
@@ -91,7 +91,7 @@ class EditProgramKerja extends EditRecord
             ->keyBy('id')
             ->toArray();
 
-        Log::debug(['BeforeSave oldKegiatanData', $this->oldKegiatanData]);
+        // Log::debug(['BeforeSave oldKegiatanData', $this->oldKegiatanData]);
 
         if ($this->ignoreConflicts) {
             return;
@@ -127,11 +127,11 @@ class EditProgramKerja extends EditRecord
             $this->mountAction('openConflictConfirmation', ['message' => $message]);
             throw new Halt;
         }
-
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
+        // dd($data);
         $record->update($data);
 
         $repeaterAktor = $data['aktor'] ?? $this->data['aktor'] ?? [];
@@ -189,7 +189,7 @@ class EditProgramKerja extends EditRecord
                 }
             }
 
-            AktivitasKunci::whereHas('faseProgramKerja', fn ($q) => $q->where('id_program_kerja', $record->id))
+            AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
                 ->whereNotIn('id', $processedAktivitasIds)
                 ->delete();
 
@@ -199,7 +199,7 @@ class EditProgramKerja extends EditRecord
                 }
             });
 
-            Log::debug(['AfterSave oldKegiatanData', $this->oldKegiatanData]);
+            // Log::debug(['AfterSave oldKegiatanData', $this->oldKegiatanData]);
 
             $this->processKegiatanOccurrences($record, $this->oldKegiatanData);
         });

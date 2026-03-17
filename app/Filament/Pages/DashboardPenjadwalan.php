@@ -10,6 +10,7 @@ use App\Filament\Widgets\Penjadwalan\JpSupplyWidget;
 use App\Filament\Widgets\Penjadwalan\JpSurplusDefisitWidget;
 use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
 use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
+use App\Livewire\ConflictMatrixWidget;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -20,7 +21,7 @@ class DashboardPenjadwalan extends Page
 
     protected static ?string $navigationLabel = 'Dashboard penjadwalan';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Dashboard penjadwalan';
     protected string $view = 'filament.pages.dashboard-penjadwalan';
