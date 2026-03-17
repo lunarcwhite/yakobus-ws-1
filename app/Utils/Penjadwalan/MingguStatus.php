@@ -27,7 +27,11 @@ class MingguStatus
             $totalSupply += $jp->hitungJpSupplyPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
             $totalDemand += $jp->hitungJpDemandPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
 
-            $warna = $totalDemand > $totalSupply ? 'orange' : 'hijau';
+            $adaGangguan = $jp->adaGangguanPembelajaranPerMinggu($idKelas, $weekStart, $weekEnd);
+
+            $warna = ($totalDemand > $totalSupply || $adaGangguan)
+                ? 'orange'
+                : 'hijau';
 
             $result[] = [
                 'tanggal_mulai' => $weekStart->format('Y-m-d'),
