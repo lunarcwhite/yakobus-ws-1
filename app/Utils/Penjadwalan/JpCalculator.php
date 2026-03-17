@@ -6,6 +6,7 @@ use App\Enums\StatusFrekuensi;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
 use App\Models\PenjadwalanEfektif;
+use App\Models\PenjadwalanEfektifKelas;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
@@ -530,13 +531,21 @@ class JpCalculator
         return $total;
     }
 
-    private function adaGangguanKePembelajaran(array $occP1, array $occP234): bool
-    {
-        foreach ($occP1 as [$s1, $e1]) {
-            foreach ($occP234 as [$s2, $e2]) {
-                if ($this->overlapMinutes($s1, $e1, $s2, $e2) > 0) {
-                    return true;
-                }
+    private function adaGangguanKePembelajaran(
+        int $idKelas,
+        array $occP234
+    ): bool {
+        foreach ($occP234 as [$s2, $e2]) {
+
+            $jamEfektif = $this->getJamEfektifPembelajaran($idKelas, $s2);
+
+            if (!$jamEfektif) continue;
+
+            [$jpStart, $jpEnd] = $jamEfektif;
+
+            // cek apakah event P2–P4 masuk ke jam pembelajaran
+            if ($this->overlapMinutes($s2, $e2, $jpStart, $jpEnd) > 0) {
+                return true;
             }
         }
 
@@ -579,6 +588,22 @@ class JpCalculator
             }
         }
 
-        return $this->adaGangguanKePembelajaran($occP1, $occP234);
+        return $this->adaGangguanKePembelajaran($idKelas, $occP234);
+    }
+
+    private function getJamEfektifPembelajaran(int $idKelas, Carbon $date): ?array
+    {
+        $data = PenjadwalanEfektifKelas::query()
+            ->whereHas('penjadwalanKelas', fn($q) => $q->where('id_kelas', $idKelas))
+            ->whereHas('penjadwalanEfektif', fn($q) => $q->whereDate('tanggal_mulai', $date))
+            ->where('status', 1)
+            ->first();
+
+        if (!$data) return null;
+
+        return [
+            Carbon::parse($date->toDateString() . ' ' . $data->jam_efektif_mulai_pembelajaran),
+            Carbon::parse($date->toDateString() . ' ' . $data->jam_efektif_selesai_pembelajaran),
+        ];
     }
 }
