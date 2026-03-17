@@ -369,14 +369,15 @@ class JpCalculator
         $jpKelasPerMinggu = $this->hitungJpPerMingguDariCache(
             $jpPerTanggal,
             $weekStart,
-            $weekEnd
+            $weekEnd,
+            $idKelas
         );
 
         $eventsP1 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
-                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd)
-                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart)
+                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -401,8 +402,8 @@ class JpCalculator
         $eventsP1 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
-                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd)
-                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart)
+                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -413,8 +414,8 @@ class JpCalculator
         $eventsP234 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
-                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd)
-                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart)
+                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -509,12 +510,17 @@ class JpCalculator
             ->toArray();
     }
 
-    private function hitungJpPerMingguDariCache(array $jpPerTanggal, Carbon $weekStart, Carbon $weekEnd): int
+    private function hitungJpPerMingguDariCache(array $jpPerTanggal, Carbon $weekStart, Carbon $weekEnd, int $idKelas): int
     {
         $total = 0;
 
+        $holidaySet = app(AcademicCalendar::class)
+            ->buildHolidaySet($idKelas, $weekStart, $weekEnd);
+
         foreach (CarbonPeriod::create($weekStart, $weekEnd) as $date) {
             $key = $date->format('Y-m-d');
+
+            if (isset($holidaySet[$key])) continue; // ❗ skip libur
 
             if (isset($jpPerTanggal[$key])) {
                 $total += $jpPerTanggal[$key];

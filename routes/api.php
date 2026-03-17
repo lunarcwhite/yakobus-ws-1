@@ -58,10 +58,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/penjadwalan-efektif-kelas/{id}', [PenjadwalanEfektifApiController::class, 'updatePenjadwalanEfektifKelas']);
 
     // JP
-    Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);
     Route::get('/jp-supply/{idKelas}', [JpApiController::class, 'getSupplyJp']);
     Route::get('/jp-pembelajaran/{idKelas}', [JpApiController::class, 'getJpPembelajaran']);
     Route::get('/jp-demand/{idKelas}', [JpApiController::class, 'getJpDemand']);
+    Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);
 });
 
 // API untuk aplikasi anggaran

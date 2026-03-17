@@ -14,6 +14,7 @@ class AcademicCalendar
     {
         $range = PenjadwalanEfektif::query()
             ->where('id_kelas', $idKelas)
+            ->whereHas('penjadwalanEfektifKelas', fn($q) => $q->where('status', 1))
             ->selectRaw('MIN(tanggal_mulai) as min_date, MAX(tanggal_mulai) as max_date')
             ->first();
 
