@@ -2,10 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -33,21 +36,11 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
 
     protected static ?int $navigationSort = 7;
 
-    public static function canAccess(): bool
-    {
-        if (Auth::user()->hasRole('SUPER_ADMIN')) {
-
-            return true;
-        }
-
-        return false;
-    }
-
     public function table(Table $table): Table
     {
         return $table
             ->query(
-                ProgramKerja::onlyTrashed()
+                QueryUtils::applyAccessControl(ProgramKerja::onlyTrashed())
             )
             ->columns([
                 TextColumn::make('No')
@@ -70,6 +63,8 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
                         return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
                     })
                     ->label('PIC'),
+                TextColumn::make('deleted_at')
+                    ->label('Dihapus tanggal'),
 
             ])
             ->recordActions([

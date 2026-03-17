@@ -34,7 +34,7 @@ class ApprovalProgramKerjaPLHSTable
 
     private static function baseQuery()
     {
-        return Organization::query()
+        return Organization::yangPerluDitampilkan()->query()
             ->withCount([
                 'programKerja',
                 'programKerja as belum_diapprove_count' => fn($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH),
