@@ -61,7 +61,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/jp-supply/{idKelas}', [JpApiController::class, 'getSupplyJp']);
     Route::get('/jp-pembelajaran/{idKelas}', [JpApiController::class, 'getJpPembelajaran']);
     Route::get('/jp-demand/{idKelas}', [JpApiController::class, 'getJpDemand']);
-    Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);
 });
 
 // API untuk aplikasi anggaran
@@ -82,3 +81,5 @@ Route::get('/project/{id}/raci', [ProjectApiController::class, 'getProjectRaci']
 
 Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']);
 Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
+
+Route::get('/minggu-status/{idKelas}', [JpApiController::class, 'getMingguStatus']);

@@ -389,68 +389,6 @@ class JpCalculator
         return ($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $jpKelasPerMinggu;
     }
 
-    // public function hitungJpDemandPerKelasPerMinggu(int $idKelas, $weekStart, $weekEnd): float
-    // {
-    //     $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
-    //     $durasiPerJp = (float) $kelas->durasi_per_jp;
-    //     $idJenjang = $kelas->jenjang->id;
-
-    //     $weekStart = Carbon::parse($weekStart)->startOfDay();
-    //     $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
-
-    //     // P1 minggu ini
-    //     $eventsP1 = ProgramKerja::query()
-    //         ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
-    //         ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
-    //             $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
-    //                 ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
-    //                 ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
-    //         })
-    //         ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
-    //         ->get()
-    //         ->flatMap->tanggalPelaksanaanKegiatan;
-
-    //     // P2–P4 minggu ini
-    //     $eventsP234 = ProgramKerja::query()
-    //         ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
-    //         ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
-    //             $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
-    //                 ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
-    //                 ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
-    //         })
-    //         ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
-    //         ->get()
-    //         ->flatMap->tanggalPelaksanaanKegiatan;
-
-    //     // occurrences minggu ini
-    //     $occP1 = [];
-    //     foreach ($eventsP1 as $e) {
-    //         foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
-    //             $occP1[] = [$s, $en];
-    //         }
-    //     }
-
-    //     $occP234 = [];
-    //     foreach ($eventsP234 as $e) {
-    //         foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
-    //             $occP234[] = [$s, $en];
-    //         }
-    //     }
-
-    //     $totalMenitBentrok = 0;
-    //     foreach ($occP1 as [$s1, $e1]) {
-    //         foreach ($occP234 as [$s2, $e2]) {
-    //             $totalMenitBentrok += $this->overlapMinutes($s1, $e1, $s2, $e2);
-    //         }
-    //     }
-
-    //     // Supply minggu ini
-    //     $supply = $this->hitungJpSupplyPerKelasPerMinggu($kelas->id, $weekStart, $weekEnd);
-
-    //     // Demand = supply + bentrok
-    //     return $supply + ($durasiPerJp > 0 ? $totalMenitBentrok / $durasiPerJp : 0);
-    // }
-
     public function hitungJpDemandPerKelasPerMinggu(int $idKelas, $weekStart, $weekEnd): float
     {
         $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
@@ -460,78 +398,57 @@ class JpCalculator
         $weekStart = Carbon::parse($weekStart)->startOfDay();
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
-        // =========================
-        // 1. Ambil event
-        // =========================
+        // P1 minggu ini
         $eventsP1 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
-            ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
+            ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
+                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
+                    ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
+            })
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
+        // P2–P4 minggu ini
         $eventsP234 = ProgramKerja::query()
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
-            ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
+            ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
+                $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                    ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
+                    ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
+            })
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
-        // =========================
-        // 2. Expand occurrences → mapping ke tanggal
-        // =========================
-        $daysP1 = [];
+        // occurrences minggu ini
+        $occP1 = [];
         foreach ($eventsP1 as $e) {
             foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
-                $daysP1[$s->toDateString()] = true;
+                $occP1[] = [$s, $en];
             }
         }
 
-        $daysP234 = [];
+        $occP234 = [];
         foreach ($eventsP234 as $e) {
             foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
-                $daysP234[$s->toDateString()] = true;
+                $occP234[] = [$s, $en];
             }
         }
 
-        // =========================
-        // 3. Hitung hari bentrok
-        // =========================
-        $hariBentrok = array_intersect_key($daysP1, $daysP234);
-        $jumlahHariBentrok = count($hariBentrok);
-
-        // =========================
-        // 4. Hitung supply minggu ini
-        // =========================
-        $supply = $this->hitungJpSupplyPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
-
-        // =========================
-        // 5. Konversi bentrok → JP
-        // =========================
-        // asumsi: 1 hari bentrok ≈ rata-rata JP harian
-        $jpPerTanggal = $this->getJpPerTanggal($idKelas);
-
-        $totalJpBentrok = 0;
-
-        foreach (array_keys($hariBentrok) as $tanggal) {
-            if (isset($jpPerTanggal[$tanggal])) {
-                $totalJpBentrok += $jpPerTanggal[$tanggal];
+        $totalMenitBentrok = 0;
+        foreach ($occP1 as [$s1, $e1]) {
+            foreach ($occP234 as [$s2, $e2]) {
+                $totalMenitBentrok += $this->overlapMinutes($s1, $e1, $s2, $e2);
             }
         }
 
-        // fallback kalau tidak ada data JP harian
-        if ($totalJpBentrok === 0 && $jumlahHariBentrok > 0) {
-            $avgJpPerHari = count($jpPerTanggal) > 0
-                ? array_sum($jpPerTanggal) / count($jpPerTanggal)
-                : 0;
+        // Supply minggu ini
+        $supply = $this->hitungJpSupplyPerKelasPerMinggu($kelas->id, $weekStart, $weekEnd);
 
-            $totalJpBentrok = $jumlahHariBentrok * $avgJpPerHari;
-        }
-
-        // =========================
-        // 6. Demand = Supply + Bentrok
-        // =========================
-        return $supply + $totalJpBentrok;
+        // Demand = supply + bentrok
+        return $supply + ($durasiPerJp > 0 ? $totalMenitBentrok / $durasiPerJp : 0);
     }
 
     /**
@@ -611,5 +528,57 @@ class JpCalculator
         }
 
         return $total;
+    }
+
+    private function adaGangguanKePembelajaran(array $occP1, array $occP234): bool
+    {
+        foreach ($occP1 as [$s1, $e1]) {
+            foreach ($occP234 as [$s2, $e2]) {
+                if ($this->overlapMinutes($s1, $e1, $s2, $e2) > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public function adaGangguanPembelajaranPerMinggu(int $idKelas, $weekStart, $weekEnd): bool
+    {
+        $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
+        $idJenjang = $kelas->jenjang->id;
+
+        $weekStart = Carbon::parse($weekStart)->startOfDay();
+        $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
+
+        $eventsP1 = ProgramKerja::query()
+            ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
+            ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->get()
+            ->flatMap->tanggalPelaksanaanKegiatan;
+
+        $eventsP234 = ProgramKerja::query()
+            ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
+            ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->get()
+            ->flatMap->tanggalPelaksanaanKegiatan;
+
+        $occP1 = [];
+        foreach ($eventsP1 as $e) {
+            foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
+                $occP1[] = [$s, $en];
+            }
+        }
+
+        $occP234 = [];
+        foreach ($eventsP234 as $e) {
+            foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
+                $occP234[] = [$s, $en];
+            }
+        }
+
+        return $this->adaGangguanKePembelajaran($occP1, $occP234);
     }
 }
