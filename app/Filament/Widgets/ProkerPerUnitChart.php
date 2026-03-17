@@ -4,11 +4,14 @@ namespace App\Filament\Widgets;
 
 use App\Models\Organization;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class ProkerPerUnitChart extends ApexChartWidget
 {
+    // use HasPageShield;
+
     protected static ?string $chartId = 'prokerPerUnitChart';
 
     protected static ?string $heading = 'Project overview'; // More succinct heading
@@ -19,10 +22,10 @@ class ProkerPerUnitChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
-    // public static function canView(): bool
-    // {
-    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
-    // }
+    public static function canView(): bool
+    {
+        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
+    }
 
     protected function getOptions(): array
     {
