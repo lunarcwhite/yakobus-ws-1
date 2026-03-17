@@ -10,6 +10,7 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log as FacadesLog;
 
 class PenjadwalanProjectApiController extends Controller
 {
@@ -236,6 +237,13 @@ class PenjadwalanProjectApiController extends Controller
             if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
                 $q->whereHas('programKerja', function ($sq) use ($user) {
                     $sq->where('id_organization', $user->id_organization);
+                });
+            }
+
+            if ($request->has('id_unit') && $request->id_unit) {
+                $q->whereHas('programKerja', function ($sq) use ($request) {
+                    $sq->where('id_organization', $request->id_unit);
+                    FacadesLog::debug($request->id_unit);
                 });
             }
         });
