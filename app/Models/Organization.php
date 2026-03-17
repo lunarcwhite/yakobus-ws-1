@@ -39,6 +39,11 @@ class Organization extends Model
         return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR']);
     }
 
+    public function scopeYangDitampilkan($query)
+    {
+        return $query->whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR']);
+    }
+
     public function bidang()
     {
         return $this->hasMany(Bidang::class, 'id_unit', 'id');

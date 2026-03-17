@@ -1,13 +1,18 @@
 <x-filament-widgets::widget>
     <x-filament::section>
+        <x-slot name="heading">
+            {{ __('Matriks Konflik Jadwal Unit / Divisi') }}
+        </x-slot>
 
+        <x-slot name="description">
+            {{ __('Visualisasi sebaran total konflik jadwal antar unit/division kerja') }}
+        </x-slot>
         @php
         $data = $this->getMatrixData();
         $colUnits = $data['colUnits'];
         $rowUnits = $data['rowUnits'];
         $matrix = $data['matrix'];
         @endphp
-
         <div style="
 overflow-x:auto;
 width:100%;

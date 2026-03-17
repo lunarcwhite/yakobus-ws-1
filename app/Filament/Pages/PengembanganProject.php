@@ -64,7 +64,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
                     ->color('success')
                     ->exports([
                         ExcelExport::make()
-                            ->withFilename('Project_Pengembangan_'.date('Y-m-d'))
+                            ->withFilename('Project_Pengembangan_' . date('Y-m-d'))
                             ->withWriterType(Excel::XLSX)
 
                             ->modifyQueryUsing(function (Builder $query) {
@@ -94,12 +94,12 @@ class PengembanganProject extends Page implements HasActions, HasTable
                     ->label('Cetak PDF')
                     ->icon('heroicon-o-printer')
                     ->color('danger')
-                    ->url(fn () => route('program-kerja.cetak-pengembangan-project'))
+                    ->url(fn() => route('program-kerja.cetak-pengembangan-project'))
                     ->openUrlInNewTab(),
             ])
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn ($rowLoop): string => $rowLoop->iteration)
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
                     ->searchable(),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')

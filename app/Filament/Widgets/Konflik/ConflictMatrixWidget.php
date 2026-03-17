@@ -8,6 +8,8 @@ use Filament\Widgets\Widget;
 
 class ConflictMatrixWidget extends Widget
 {
+    protected static ?string $chartId = 'ConflictMatrixWidget';
+
     protected string $view = 'livewire.conflict-matrix-widget';
 
     protected int|string|array $columnSpan = 'full';

@@ -18,6 +18,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
 class ApprovalProgramKerjaPLHSTable
@@ -32,13 +33,15 @@ class ApprovalProgramKerjaPLHSTable
             ->recordActions(self::recordActions());
     }
 
-    private static function baseQuery()
+    private static function baseQuery(): Builder
     {
-        return Organization::query()
+        return Organization::yangDitampilkan()
             ->withCount([
                 'programKerja',
-                'programKerja as belum_diapprove_count' => fn($q) => $q->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH),
-            ])->orderBy('belum_diapprove_count', 'desc');
+                'programKerja as belum_diapprove_count' => function (Builder $query) {
+                    $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
+                },
+            ]);
     }
 
     private static function columns(): array
