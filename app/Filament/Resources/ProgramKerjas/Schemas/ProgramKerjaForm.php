@@ -316,8 +316,8 @@ class ProgramKerjaForm
 
                                             ->rules([
                                                 fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
-                                                    $tanggalMulai = $get('tanggal_mulai');
-                                                    $tanggalSelesai = $get('tanggal_selesai');
+                                                    $tanggalMulai = $get('tanggal_mulai_kegiatan');
+                                                    $tanggalSelesai = $get('tanggal_selesai_kegiatan');
                                                     $jamMulai = $get('jam_mulai');
 
                                                     // Pastikan semua data ada sebelum validasi
@@ -511,66 +511,6 @@ class ProgramKerjaForm
                                     ->activeTab(2),
                             ];
                         }),
-                    // ->schema(function () {
-                    //     // 1. Ambil semua fase dengan urutan yang diinginkan
-                    //     $fases = FaseAktifitas::orderByRaw("FIELD(fase, 'Design', 'Planning', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation')")
-                    //         ->get();
-
-                    //     $schema = [];
-                    //     foreach ($fases as $fase) {
-                    //         // 2. Buat Section untuk setiap fase agar tampilan terorganisir
-                    //         $schema[] = Section::make("Phase: {$fase->fase}")
-                    //             // ->description("Activity of {$fase->fase} phase")
-                    //             ->collapsible()
-                    //             ->schema([
-                    //                 // Gunakan Repeater hanya untuk Aktivitas-nya saja
-                    //                 Repeater::make("aktivitas_fase_{$fase->id}")
-                    //                     // Jika ingin menyimpan ke relasi, kita gunakan state path manual atau helper
-                    //                     ->label("Daftar activity dari - {$fase->fase} phase")
-                    //                     ->belowContent(function () use ($fase) {
-                    //                         if ($fase->fase == "Design") {
-                    //                             return new HtmlString("<strong>Note: Anda sekarang sedang ada di fase ini.</strong>");
-                    //                         } else {
-                    //                             return null;
-                    //                         }
-                    //                     })
-                    //                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                    //                     ->addActionLabel("Tambah {$fase->fase} phase activity")
-                    //                     ->schema([
-                    //                         Hidden::make('id'),
-                    //                         Textarea::make('aktivitas_kunci')
-                    //                             ->label('Activity')
-                    //                             ->rows(2)
-                    //                             ->default(function () use ($fase) {
-                    //                                 if ($fase->fase == "Design") {
-                    //                                     return "Penyusunan Desain Project";
-                    //                                 } else {
-                    //                                     return null;
-                    //                                 }
-                    //                             }),
-                    //                         Textarea::make('output_kunci')
-                    //                             ->label('Activity Output')
-                    //                             ->rows(2)
-                    //                             ->default(function () use ($fase) {
-                    //                                 if ($fase->fase == "Design") {
-                    //                                     return "Desain Project";
-                    //                                 } else {
-                    //                                     return null;
-                    //                                 }
-                    //                             }),
-                    //                         // Hidden field untuk menyimpan ID Fase agar tahu aktivitas ini milik fase mana
-                    //                         Hidden::make('id_fase_aktifitas')
-                    //                             ->default($fase->id),
-                    //                     ])
-                    //                     ->dehydrated(true)
-                    //                     ->itemNumbers()
-                    //                     ->columns(2),
-                    //             ]);
-                    //     }
-
-                    //     return $schema;
-                    // }),
-
                     Step::make('Aktor (RACI)')
                         ->description('Aktor yang terlibat')
                         ->icon(Heroicon::Star)

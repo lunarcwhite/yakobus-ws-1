@@ -11,6 +11,8 @@ class ConflictMatrixEngine
         protected RecurrenceExpander $expander = new RecurrenceExpander(),
     ) {}
 
+    public $eventQueryModifier = null;
+
     public function buildMatrix($units, ?array $allowedStatuses = null)
     {
         if ($allowedStatuses === null) {
@@ -20,7 +22,13 @@ class ConflictMatrixEngine
         /**
          * 1️⃣ Ambil semua event
          */
-        $events = TanggalPelaksanaanKegiatan::query()
+        $query = TanggalPelaksanaanKegiatan::query();
+
+        if ($this->eventQueryModifier) {
+            ($this->eventQueryModifier)($query);
+        }
+
+        $events = $query
             ->whereHas('programKerja', function ($q) use ($allowedStatuses) {
                 $q->whereIn(
                     'status_approval',
@@ -155,7 +163,13 @@ class ConflictMatrixEngine
             $allowedStatuses = StatusApproval::allStatus();
         }
 
-        $events = TanggalPelaksanaanKegiatan::query()
+        $query = TanggalPelaksanaanKegiatan::query();
+
+        if ($this->eventQueryModifier) {
+            ($this->eventQueryModifier)($query);
+        }
+
+        $events = $query
             ->whereHas('programKerja', function ($q) use ($allowedStatuses) {
                 $q->whereIn(
                     'status_approval',
