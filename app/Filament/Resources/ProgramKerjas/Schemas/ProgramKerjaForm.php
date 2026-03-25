@@ -270,6 +270,12 @@ class ProgramKerjaForm
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
+                                        ->helperText(function ($record) {
+                                            if ($record && $record->anggaranProgramKerja()->exists()) {
+                                                return 'Event ini tidak dapat dihapus karena sudah memiliki data budget. Jika ingin menghapus event ini perlu untuk menghapus data budgetnya terlebih dahulu';
+                                            }
+                                            return null;
+                                        })
                                         ->live(true),
                                     // Group::make()->schema([
                                     //     DateTimePicker::make('tanggal_mulai_kegiatan')
@@ -433,6 +439,18 @@ class ProgramKerjaForm
                                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                                         ]),
                                 ])
+                                ->deleteAction(
+                                    fn(Action $action) => $action->hidden(function ($record) {
+                                        // Jika record belum ada (sedang create), jangan sembunyikan tombol hapus
+                                        if (!$record) {
+                                            return false;
+                                        }
+
+                                        // SEMBUNYIKAN tombol hapus jika ada data anggaran terkait
+                                        return $record->anggaranProgramKerja()->exists();
+                                    }),
+                                )
+                                // Opsional: Tambahkan pesan konfirmasi agar lebih aman
                                 ->collapsible()
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {
