@@ -53,7 +53,8 @@ class ProgramKerja extends Model
         'stamps_diapprove_plh',
         'batas_waktu_diapprove',
         'id_kategori_outcome',
-        'max_anggaran'
+        'max_anggaran',
+        'id_kategori_program_kerja'
     ];
 
     public function getIncompleteFields(): array
@@ -268,6 +269,16 @@ class ProgramKerja extends Model
                 'model' => TujuanStrategis::class,
                 'column' => 'tujuan_strategis',
                 'label' => 'Tujuan Strategis',
+            ],
+            'id_kategori_outcome' => [
+                'model' => KategoriOutcome::class,
+                'column' => 'kategori_outcome',
+                'label' => 'Kategori Outcome',
+            ],
+            'id_kategori_program_kerja' => [
+                'model' => KategoriProgramKerja::class,
+                'column' => 'kategori_program_kerja',
+                'label' => 'Kategori / kelompok project',
             ],
 
             // Add 'status_approval' if you want to format numbers to text (e.g., 0 -> Pending)
@@ -683,5 +694,10 @@ class ProgramKerja extends Model
                 ->select("{$table}.id")
                 ->incomplete()
         );
+    }
+
+    public function kategoriProgramKerja()
+    {
+        return $this->belongsTo(KategoriProgramKerja::class, 'id_kategori_program_kerja', 'id');
     }
 }

@@ -115,8 +115,7 @@ class ProgramKerjaTabs
                                 ->label('Latar belakang kebutuhan / isu'),
                             TextEntry::make('latar_belakang_konteks')
                                 ->label('Latar belakang konteks'),
-                            StatusKepemilikanText::textEntry($user),
-                        ])->columns(3),
+                        ])->columns(2),
                         Group::make()->schema([
 
                             TextEntry::make('kelengkapan_data')
@@ -138,6 +137,11 @@ class ProgramKerjaTabs
                             TextEntry::make('tujuanStrategis.tujuan_strategis')
                                 ->label('Strategic Objectives Terkait'),
                         ])->columnSpanFull(),
+                        Group::make()->schema([
+                            StatusKepemilikanText::textEntry($user),
+                            TextEntry::make('kategoriProgramKerja.kategori_program_kerja')
+                                ->label('Kategori / Kelompok Project'),
+                        ])->columns(2),
                         // TextEntry::make('latar_belakang_konteks')
                         //     ->label('Latar belakang konteks')
                         //     ->columnSpanFull(),

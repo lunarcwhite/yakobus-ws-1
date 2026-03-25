@@ -144,6 +144,10 @@ class ProgramKerjaForm
                                 TextInput::make('kriteria_sasaran_peserta')
                                     ->label('Kriteria Sasaran Peserta')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Syarat atau karakteristik tertentu yang harus dimiliki peserta agar sesuai dengan tujuan program, misalnya pernah mengikuti lomba sains, belum memiliki catatan perilaku berat, dst'),
+                                Select::make('id_kategori_program_kerja')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                    ->label('Kategori / Kelompok Project')
+                                    ->relationship('kategoriProgramKerja', 'kategori_program_kerja'),
                                 Select::make('id_tujuan_strategis')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
                                     ->label('Strategic Objectives Terkait')
