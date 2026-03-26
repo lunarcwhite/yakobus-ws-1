@@ -40,5 +40,7 @@ class DatabaseSeeder extends Seeder
         if (! $superAdminUser->hasRole($superAdminRole)) {
             $superAdminUser->assignRole($superAdminRole);
         }
+
+        $this->call(SumberDanaSeeder::class);
     }
 }
