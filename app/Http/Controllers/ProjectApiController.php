@@ -66,6 +66,31 @@ class ProjectApiController extends Controller
         }
     }
 
+    public function getProjectHRDivision(Request $request)
+    {
+        try {
+            $query = $projects = ProgramKerja::with(['organization', 'tahunPelajaran',
+                'tanggalPelaksanaanKegiatan', 'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
+                'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta'])
+                ->orderBy('created_at', 'desc');
+
+            $query->whereHas('prokerPengembanganPembinaanHR');
+
+            if ($request->filled('unit_id')) {
+                $query->where('id_organization', $request->unit_id);
+            }
+
+            $projects = $query->get();
+
+            return response()->json([
+                'success' => true,
+                'data' => $projects,
+            ], 200);
+        } catch (\Exception $e) {
+            return $this->handleError($e);
+        }
+    }
+
     public function getDetailProject($id)
     {
         try {
@@ -376,7 +401,7 @@ class ProjectApiController extends Controller
     private function handleError(\Exception $e)
     {
         // Log the error for debugging purposes
-        Log::error('API Error: ' . $e->getMessage());
+        Log::error('API Error: '.$e->getMessage());
 
         return response()->json([
             'success' => false,
