@@ -53,6 +53,12 @@ class AnggaranProgramKerja extends Model
                 'label' => 'Nama event',
             ],
 
+            'id_sumber_dana' => [
+                'model' => SumberDana::class,
+                'column' => 'sumber_dana',
+                'label' => 'Sumber dana',
+            ],
+
         ];
 
         foreach ($replacements as $foreignKey => $config) {
@@ -99,14 +105,15 @@ class AnggaranProgramKerja extends Model
         'q3_volume',
         'id_satuan_volume',
         'harga_satuan',
-        'id_tanggal_pelaksanaan_kegiatan'
+        'id_tanggal_pelaksanaan_kegiatan',
         // 'jenis_pembayaran', deleted
         // 'status_anggaran', deleted
+        'id_sumber_dana'
     ];
 
     protected $appends = [
-    'total_budget_line',
-];
+        'total_budget_line',
+    ];
 
     public function getTotalBudgetLineAttribute()
     {
@@ -160,5 +167,10 @@ class AnggaranProgramKerja extends Model
     public function tanggalPelaksanaanKegiatan()
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function sumberDana()
+    {
+        return $this->belongsTo(SumberDana::class, 'id_sumber_dana', 'id');
     }
 }

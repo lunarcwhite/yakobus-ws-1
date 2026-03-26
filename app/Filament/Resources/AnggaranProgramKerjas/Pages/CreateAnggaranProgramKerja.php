@@ -43,6 +43,7 @@ class CreateAnggaranProgramKerja extends CreateRecord
                     $items = $budgetCategory['items'] ?? [];
                     foreach ($items as $item) {
                         $idItemAnggaran = $item['id_item_anggaran'] ?? null;
+                        $idSumberDana = $item['id_sumber_dana'] ?? null;
 
                         $budgetLines = $item['budgetLine'] ?? [];
 
@@ -51,6 +52,7 @@ class CreateAnggaranProgramKerja extends CreateRecord
                             $recordsToInsert[] = [
                                 'id_program_kerja'    => $idProgram,
                                 'id_item_anggaran'    => $idItemAnggaran,
+                                'id_sumber_dana'      => $idSumberDana,
                                 'id_tanggal_pelaksanaan_kegiatan'    => $idEvent,
                                 'keterangan'          => $budgetLine['keterangan'] ?? null,
                                 'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 1,

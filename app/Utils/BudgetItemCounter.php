@@ -52,6 +52,7 @@ class BudgetItemCounter
                 'satuanKuantitas',
                 'satuanFrekuensi',
                 'satuanVolume',
+                'sumberDana'
             ])
             ->get();
     }
@@ -122,6 +123,7 @@ class BudgetItemCounter
             return [
                 'nama_item_anggaran' => $i?->nama_item_anggaran ?? '-',
                 'harga_satuan'       => self::rate($i?->id, $r->harga_satuan, $i?->satuan_item_anggaran),
+                'sumber_dana'        => $r->sumberDana?->sumber_dana,
                 'keterangan'         => $r->keterangan,
 
                 'qty'  => self::qty($r->q1_kuantitas, $r->satuanKuantitas?->satuan_kuantitas),

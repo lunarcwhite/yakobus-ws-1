@@ -572,19 +572,26 @@ class ProgramKerjaTabs
                                                     ->table([
                                                         TableColumn::make('Budget item'),
                                                         TableColumn::make('Rate'),
+                                                        TableColumn::make('Sumber dana'),
                                                         TableColumn::make('Keterangan'),
                                                         TableColumn::make('Qty'),
                                                         TableColumn::make('Freq'),
                                                         TableColumn::make('Vol'),
                                                         TableColumn::make('Total'),
+
                                                     ])
                                                     ->schema([
                                                         TextEntry::make('nama_item_anggaran')
                                                             ->label('Item Anggaran')
+                                                            ->wrap()
                                                             ->placeholder('-'),
                                                         TextEntry::make('harga_satuan')
                                                             ->label('Rate')
                                                             ->html()
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('sumber_dana')
+                                                            ->label('Sumber dana')
+                                                            ->wrap()
                                                             ->placeholder('-'),
                                                         TextEntry::make('keterangan')
                                                             ->label('Keterangan')
@@ -606,6 +613,7 @@ class ProgramKerjaTabs
                                                             ->label('Total')
                                                             ->money('IDR', locale: 'id')
                                                             ->placeholder('-'),
+
                                                         // ->suffixAction(
                                                         //     Action::make('delete_note_')
                                                         //         ->icon('heroicon-m-trash')

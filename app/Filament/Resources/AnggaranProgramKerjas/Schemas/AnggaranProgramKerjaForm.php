@@ -6,6 +6,7 @@ use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Models\ItemAnggaran;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ProgramKerja;
+use App\Models\SumberDana;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\BudgetCalculation;
 use App\Utils\QueryUtils;
@@ -36,7 +37,7 @@ class AnggaranProgramKerjaForm
                 Placeholder::make('draft_manager')
                     ->view('filament.components.draft-manager')
                     ->columnSpanFull()
-                    ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                     ->hiddenLabel(),
                 Section::make()->schema([
 
@@ -51,7 +52,7 @@ class AnggaranProgramKerjaForm
                         ->default(function () use ($recordId) {
                             return $recordId ?? null;
                         })
-                        ->disabled(fn (Get $get) => $get('id_program_kerja') !== null)
+                        ->disabled(fn(Get $get) => $get('id_program_kerja') !== null)
                         ->dehydrated(true)
                         ->required(),
                 ])->columnSpanFull(),
@@ -69,7 +70,7 @@ class AnggaranProgramKerjaForm
 
                         $total = BudgetCalculation::calculateEvent($state);
 
-                        return "🔵 Total {$namaEvent} Budget : Rp ".number_format($total, 0, ',', '.');
+                        return "🔵 Total {$namaEvent} Budget : Rp " . number_format($total, 0, ',', '.');
                     })
                     ->reorderable(false)
                     ->collapsible()
@@ -109,7 +110,7 @@ class AnggaranProgramKerjaForm
                                 $total = BudgetCalculation::calculateCategory($state);
 
                                 $labelName = $kategoriName ?? 'Kategori';
-                                $formattedTotal = 'Rp '.number_format($total, 0, ',', '.');
+                                $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                 return "🟠 Total budget {$labelName} : {$formattedTotal}";
                             })
@@ -137,7 +138,7 @@ class AnggaranProgramKerjaForm
 
                                         $total = BudgetCalculation::calculateItem($state);
                                         $labelName = $itemName ?? 'Item';
-                                        $formattedTotal = 'Rp '.number_format($total, 0, ',', '.');
+                                        $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
 
                                         return "🟢 Total budget {$labelName} : {$formattedTotal}";
                                     })
@@ -173,8 +174,14 @@ class AnggaranProgramKerjaForm
                                                         'id_satuan_volume' => null,
                                                     ]]);
                                                 }),
-
-                                        ]),
+                                            Select::make('id_sumber_dana')
+                                                ->label('Sumber Dana')
+                                                ->options(function () {
+                                                    return SumberDana::orderBy('id', 'asc')->pluck('sumber_dana', 'id');
+                                                })
+                                                ->live()
+                                                ->required(),
+                                        ])->columns(2),
                                         Repeater::make('budgetLine')
                                             // ->label('🔴 Budget Line')
                                             ->hiddenLabel(true)
@@ -227,7 +234,7 @@ class AnggaranProgramKerjaForm
                                                             // 2. Kirim Notifikasi Warning (Mirip modal/hover alert di Filament)
                                                             Notification::make()
                                                                 ->title('Batas Perubahan Terlampaui')
-                                                                ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Budget rate otomatis disesuaikan ke Rp '.number_format($maxAllowed, 0, ',', '.'))
+                                                                ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.'))
                                                                 ->warning()
                                                                 ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
                                                                 ->send();
@@ -365,7 +372,7 @@ class AnggaranProgramKerjaForm
                                                 // Hitung total event
                                                 $total = BudgetCalculation::calculateItem($get());
 
-                                                $display = "Total budget {$itemName} : Rp ".number_format($total, 0, ',', '.');
+                                                $display = "Total budget {$itemName} : Rp " . number_format($total, 0, ',', '.');
 
                                                 return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
                                             }),
@@ -391,7 +398,7 @@ class AnggaranProgramKerjaForm
                                         // Hitung total event
                                         $total = BudgetCalculation::calculateCategory($get());
 
-                                        $display = "Total budget {$kategoriName} : Rp ".number_format($total, 0, ',', '.');
+                                        $display = "Total budget {$kategoriName} : Rp " . number_format($total, 0, ',', '.');
 
                                         return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
                                     }),
@@ -415,7 +422,7 @@ class AnggaranProgramKerjaForm
                                 // Hitung total event
                                 $total = BudgetCalculation::calculateEvent($get());
 
-                                $display = "Total budget {$namaEvent} : Rp ".number_format($total, 0, ',', '.');
+                                $display = "Total budget {$namaEvent} : Rp " . number_format($total, 0, ',', '.');
 
                                 return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
                             }),

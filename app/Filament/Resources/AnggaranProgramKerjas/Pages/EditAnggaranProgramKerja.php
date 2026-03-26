@@ -33,6 +33,7 @@ class EditAnggaranProgramKerja extends EditRecord
                 'satuanKuantitas',
                 'satuanFrekuensi',
                 'satuanVolume',
+                'sumberDana'
             ])
             ->get();
 
@@ -58,7 +59,7 @@ class EditAnggaranProgramKerja extends EditRecord
                 $groupedByItem = $rowsInCategory->groupBy('id_item_anggaran');
 
                 foreach ($groupedByItem as $itemId => $rowsInItem) {
-
+                    $idSumberDana = $rowsInItem[0]['id_sumber_dana'];
                     $budgetLines = [];
 
                     // 4. Setiap row = 1 budget line
@@ -78,6 +79,7 @@ class EditAnggaranProgramKerja extends EditRecord
 
                     $items[] = [
                         'id_item_anggaran' => $itemId,
+                        'id_sumber_dana' => $idSumberDana,
                         'budgetLine' => $budgetLines,
                     ];
                 }
@@ -121,12 +123,15 @@ class EditAnggaranProgramKerja extends EditRecord
                     $items = $budgetCategory['items'] ?? [];
                     foreach ($items as $item) {
                         $idItemAnggaran = $item['id_item_anggaran'] ?? null;
+                        $idSumberDana = $item['id_sumber_dana'] ?? null;
+
                         $budgetLines = $item['budgetLine'] ?? [];
 
                         foreach ($budgetLines as $budgetLine) {
                             AnggaranProgramKerja::create(
                                 [
                                     'id_item_anggaran' => $idItemAnggaran,
+                                    'id_sumber_dana'      => $idSumberDana,
                                     'id_tanggal_pelaksanaan_kegiatan' => $idEvent,
                                     'id_program_kerja' => $idProgram,
                                     'keterangan'                      => $budgetLine['keterangan'] ?? null,
