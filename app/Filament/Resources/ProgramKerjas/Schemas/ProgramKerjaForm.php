@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Enums\Hari;
+use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Models\Darci;
 use App\Models\FaseAktifitas;
@@ -113,6 +114,20 @@ class ProgramKerjaForm
                                                 return false;
                                             }
                                         }),
+                                    Select::make('status_approval')
+                                        ->options(function () {
+                                            return StatusApproval::getOptions();
+                                        })
+                                        ->visible(function () use ($user) {
+                                            return $user->hasRole('SUPER_ADMIN');
+                                        })
+                                        ->disabled(function () use ($user) {
+                                            if (!$user->hasRole('SUPER_ADMIN')) {
+                                                return true;
+                                            } else {
+                                                return false;
+                                            }
+                                        }),
                                 ])->columns(2),
                                 // TextInput::make('kode_program_kerja')
                                 //     ,
@@ -144,6 +159,10 @@ class ProgramKerjaForm
                                 TextInput::make('kriteria_sasaran_peserta')
                                     ->label('Kriteria Sasaran Peserta')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Syarat atau karakteristik tertentu yang harus dimiliki peserta agar sesuai dengan tujuan program, misalnya pernah mengikuti lomba sains, belum memiliki catatan perilaku berat, dst'),
+                                Select::make('id_kategori_program_kerja')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                    ->label('Kategori / Kelompok Project')
+                                    ->relationship('kategoriProgramKerja', 'kategori_program_kerja'),
                                 Select::make('id_tujuan_strategis')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
                                     ->label('Strategic Objectives Terkait')
@@ -266,6 +285,12 @@ class ProgramKerjaForm
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
+                                        ->helperText(function ($record) {
+                                            if ($record && $record->anggaranProgramKerja()->exists()) {
+                                                return 'Event ini tidak dapat dihapus karena sudah memiliki data budget. Jika ingin menghapus event ini perlu untuk menghapus data budgetnya terlebih dahulu';
+                                            }
+                                            return null;
+                                        })
                                         ->live(true),
                                     // Group::make()->schema([
                                     //     DateTimePicker::make('tanggal_mulai_kegiatan')
@@ -429,6 +454,18 @@ class ProgramKerjaForm
                                                 ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
                                         ]),
                                 ])
+                                ->deleteAction(
+                                    fn(Action $action) => $action->hidden(function ($record) {
+                                        // Jika record belum ada (sedang create), jangan sembunyikan tombol hapus
+                                        if (!$record) {
+                                            return false;
+                                        }
+
+                                        // SEMBUNYIKAN tombol hapus jika ada data anggaran terkait
+                                        return $record->anggaranProgramKerja()->exists();
+                                    }),
+                                )
+                                // Opsional: Tambahkan pesan konfirmasi agar lebih aman
                                 ->collapsible()
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {

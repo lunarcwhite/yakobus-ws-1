@@ -98,7 +98,7 @@ class JpCalculator
         // ===== Untuk repeat: durasi occurrence per hari (jam_mulai -> jam_selesai) =====
         $timeStart = Carbon::parse($event->jam_mulai);
         $timeEnd = Carbon::parse($event->jam_selesai);
-        $durationMinutes = $timeStart->diffInMinutes($timeEnd, false);
+        $durationMinutes = (int) round($timeStart->diffInMinutes($timeEnd, false));
 
         // Jika jam_selesai <= jam_mulai pada mode repeat, saat ini dianggap invalid (tidak dihitung)
         // Kalau kamu butuh dukungan cross-day pada repeat, nanti kita extend.

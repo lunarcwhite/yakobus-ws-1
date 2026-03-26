@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\KategoriProgramKerja;
 use App\Slug\PicProject;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
@@ -27,6 +28,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +76,26 @@ class ProgramKerjasTable
                     })
                     ->visible(function () use ($user) {
                         return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
+                    }),
+                SelectFilter::make('id_kategori_program_kerja')
+                    ->label('Kategori / Kelompok Project')
+                    ->options(function () {
+                        // Ambil data dari DB dan tambahkan opsi manual di awal
+                        return [
+                            'is_null' => 'Belum Ada Kategori (Kosong)',
+                        ] + KategoriProgramKerja::pluck('kategori_program_kerja', 'id')->toArray();
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        // Jika user memilih opsi 'is_null'
+                        if ($data['value'] === 'is_null') {
+                            return $query->whereNull('id_kategori_program_kerja');
+                        }
+
+                        // Jika user memilih kategori biasa (berupa ID), jalankan filter standar
+                        return $query->when(
+                            $data['value'],
+                            fn(Builder $query, $value): Builder => $query->where('id_kategori_program_kerja', $value),
+                        );
                     }),
             ])
             ->striped()
