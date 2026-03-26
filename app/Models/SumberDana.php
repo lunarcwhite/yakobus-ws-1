@@ -14,4 +14,9 @@ class SumberDana extends Model
     {
         return $this->hasMany(AnggaranProgramKerja::class, 'id_sumber_dana', 'id');
     }
+
+    public function scopeUnitSma($query)
+    {
+        return $query->whereNot('sumber_dana', 'Edu Fair');
+    }
 }

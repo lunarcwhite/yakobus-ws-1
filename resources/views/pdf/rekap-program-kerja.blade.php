@@ -64,9 +64,7 @@
         table.main-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 30px;
-            table-layout: fixed;
-            /* Menjaga layout konsisten */
+            margin-bottom: 15px;
         }
 
         table.main-table th {
@@ -74,7 +72,7 @@
             color: #000000;
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 10pt;
+            font-size: 9pt;
             padding: 10px 5px;
             border: 1px solid #000000;
         }
@@ -82,9 +80,8 @@
         table.main-table td {
             padding: 8px 6px;
             border: 1px solid #000000;
-            font-size: 10pt;
+            font-size: 8.5pt;
             word-wrap: break-word;
-            vertical-align: top;
         }
 
         /* Zebra Striping */
@@ -104,12 +101,20 @@
             text-align: right;
         }
 
-        Column Widths .col-no {
-            width: 8px;
+        .col-no {
+            width: 5px;
         }
 
         .col-unit {
-            width: 80px;
+            width: 25px;
+        }
+
+        .col-project {
+            width: 260px;
+        }
+
+        .col-budget {
+            width: 100px;
         }
 
         .col-date {
@@ -204,77 +209,58 @@
             <tr>
                 <th class="col-no">No</th>
                 <th class="col-unit">Unit / Divisi</th>
-                <th>Project</th>
-                <th>Budget Project</th>
-                <th class="col-date">Tanggal Mulai</th>
-                <th class="col-date">Tanggal Selesai</th>
-                <th class="col-pic">PIC Project</th>
-                <th style="width: 120px;">Aktor (RACI)</th>
+                <th class="col-project">Project</th>
+                <th class="col-budget">Budget Project</th>
+                <th class="col-budget">SPP / Uang Kegiatan</th>
+                <th class="col-budget">Dana Bos</th>
+                <th class="col-date">Mulai</th>
+                <th class="col-date">Selesai</th>
+                <th>PIC Project</th>
             </tr>
         </thead>
         <tbody>
             @php
             $totalBudget = 0;
+            $idSpp = \App\Models\SumberDana::where('sumber_dana', 'SPP / Uang Kegiatan')->value('id');
+            $idBos = \App\Models\SumberDana::where('sumber_dana', 'Dana BOS')->value('id');
             @endphp
+
             @forelse($programKerjas as $index => $programKerja)
             <tr>
                 <td class="text-center">{{ $index + 1 }}</td>
-                <td class="text-center">{{ $programKerja->organization->nama_organization }}</td>
+                <td class="text-center">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                 <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
+
                 @php
-                $formatBudget =
-                'Rp ' .
-                number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
-                $totalBudget += $programKerja->anggaranProgramKerja->sum('total_budget_line');
+                $itemsAnggaran = $programKerja->anggaranProgramKerja;
+                $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
+                $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                $totalBudget += $subTotalBaris;
                 @endphp
-                <td class="text-center">{{ $formatBudget }}</td>
-                <td class="text-center">
-                    {{ $programKerja->tanggal_mulai_rentang_program
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y')
-                            : '-' }}
-                </td>
-                <td class="text-center">
-                    {{ $programKerja->tanggal_selesai_rentang_program
-                            ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y')
-                            : '-' }}
-                </td>
 
-                <td class="text-left">
-                    {{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}
-                </td>
-                <td class="text-left" style="font-size: 10pt; color: #444;">
-                    @php
-                    $raciGroups = $programKerja->aktor->groupBy(function ($item) {
-                    return $item->darci->darci ?? 'Unknown';
-                    });
+                <td class="text-right">Rp {{ number_format($subTotalBaris, 0, ',', '.') }}</td>
+                <td class="text-right">Rp {{ number_format($valSpp, 0, ',', '.') }}</td>
+                <td class="text-right">Rp {{ number_format($valBos, 0, ',', '.') }}</td>
 
-                    $raciText = [];
-                    foreach ($raciGroups as $darciCode => $aktors) {
-                    if ($darciCode != 'Unknown') {
-                    $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
-                    $raciText[] = $aktors->count() . ' ' . $darciName;
-                    }
-                    }
-                    @endphp
-                    {{ implode(', ', $raciText) ?: '-' }}
-                </td>
+                <td class="text-center">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
+                <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
+                <td class="text-left" style="font-size: 8.5pt;">{{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}</td>
             </tr>
             @empty
             <tr>
-                <td colspan="8" class="text-center">Tidak ada data untuk ditampilkan</td>
+                <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
             @php
-            $displayUnit = '';
-            if(auth()->user()->hasRole('PLH')){
-            $displayUnit = 'semua unit/division';
-            }else{
-            $displayUnit = "unit/division " . Auth::user()->organization->nama_organization;
-            }
+            $displayUnit = auth()->user()->hasRole('PLH')
+            ? 'semua unit/division'
+            : "unit/division " . (auth()->user()->organization->nama_organization ?? '-');
             @endphp
             <tr>
-                <td colspan="8" class="text-right"><strong>{{"Total project budget " . $displayUnit . " : Rp " .
-                number_format($totalBudget, 0, ',', '.')}}</strong></td>
+                <td colspan="9" class="text-right">
+                    <strong>Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>
+                </td>
             </tr>
         </tbody>
     </table>

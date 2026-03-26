@@ -656,7 +656,7 @@ class ProgramKerjaForm
                                             Hidden::make('is_locked'),
                                             Select::make('id_employee')
                                                 ->relationship('employee', 'nama')
-                                                ->label('Pegawai')
+                                                ->label('Nama')
                                                 ->searchable()
                                                 ->disabled(fn($get) => $get('is_locked') == true)
                                                 ->dehydrated(true)
