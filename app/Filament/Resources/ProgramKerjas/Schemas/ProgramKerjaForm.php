@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Schemas;
 
 use App\Enums\Hari;
+use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Models\Darci;
 use App\Models\FaseAktifitas;
@@ -103,6 +104,20 @@ class ProgramKerjaForm
                                         ->searchable()
                                         ->preload()
                                         ->relationship('organization', 'nama_organization')
+                                        ->visible(function () use ($user) {
+                                            return $user->hasRole('SUPER_ADMIN');
+                                        })
+                                        ->disabled(function () use ($user) {
+                                            if (!$user->hasRole('SUPER_ADMIN')) {
+                                                return true;
+                                            } else {
+                                                return false;
+                                            }
+                                        }),
+                                    Select::make('status_approval')
+                                        ->options(function () {
+                                            return StatusApproval::getOptions();
+                                        })
                                         ->visible(function () use ($user) {
                                             return $user->hasRole('SUPER_ADMIN');
                                         })
