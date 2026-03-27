@@ -263,7 +263,7 @@ class ProgramKerjasTable
                         ->label('Ajukan project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => $user->hasRole('UNIT'))
+                        ->visible(fn() => $user->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
                         ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
                         ->action(function (Collection $records) {
