@@ -69,6 +69,57 @@ class ProjectApiController extends Controller
     public function getProjectHRDivision(Request $request)
     {
         try {
+
+            $query = ProgramKerja::with(['organization', 'tahunPelajaran', 'tanggalPelaksanaanKegiatan'])
+                ->orderBy('created_at', 'desc')
+                ->whereHas('prokerPengembanganPembinaanHR');
+
+            if ($request->filled('unit_id')) {
+                $query->where('id_organization', $request->unit_id);
+            }
+
+            $projects = $query->get();
+
+            $simplifiedData = $projects->map(function ($project) {
+                return [
+                    'id' => $project->id,
+                    'kode_program_kerja' => $project->kode_program_kerja,
+                    'nama_program_kerja' => $project->nama_program_kerja,
+                    // 'latar_belakang_kebutuhan_isu' => $project->latar_belakang_kebutuhan_isu,
+                    // 'latar_belakang_konteks' => $project->latar_belakang_konteks,
+                    'tanggal_mulai_rentang_program' => $project->tanggal_mulai_rentang_program,
+                    'tanggal_selesai_rentang_program' => $project->tanggal_selesai_rentang_program,
+                    // 'kriteria_sasaran_peserta' => $project->kriteria_sasaran_peserta,
+                    // 'keterangan' => $project->keterangan,
+                    'nama_organization' => $project->organization->nama_organization ?? null,
+                    'nama_organization_full' => $project->organization->nama_organization_full ?? null,
+                    'kategori_organization' => $project->organization->kategori ?? null,
+                    'tahun_pelajaran' => $project->tahunPelajaran->tahun_pelajaran ?? null,
+
+                    'tanggal_pelaksanaan_kegiatan' => $project->tanggalPelaksanaanKegiatan->map(function ($kegiatan) {
+                        return [
+                            'nama_kegiatan' => $kegiatan->nama_kegiatan,
+                            'tanggal_mulai_kegiatan' => $kegiatan->tanggal_mulai_kegiatan,
+                            'tanggal_selesai_kegiatan' => $kegiatan->tanggal_selesai_kegiatan,
+                            'nama_event_dengan_tanggal' => $kegiatan->nama_event_dengan_tanggal,
+                        ];
+                    }),
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => $simplifiedData,
+            ], 200);
+
+        } catch (\Exception $e) {
+            return $this->handleError($e);
+        }
+    }
+
+    public function getProjectHRDivisionOld(Request $request)
+    {
+        try {
             $query = $projects = ProgramKerja::with(['organization', 'tahunPelajaran',
                 'tanggalPelaksanaanKegiatan', 'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
                 'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta'])
