@@ -30,7 +30,8 @@ class ApprovalProgramKerjaPLHSTable
             ->query(self::baseQuery())
             ->columns(self::columns())
             ->defaultPaginationPageOption(25)
-            ->recordActions(self::recordActions());
+            ->recordActions(self::recordActions())
+            ->defaultSort('belum_diapprove_count', 'desc');
     }
 
     private static function baseQuery(): Builder

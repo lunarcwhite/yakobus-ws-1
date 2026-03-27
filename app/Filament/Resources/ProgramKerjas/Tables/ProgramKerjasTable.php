@@ -16,12 +16,14 @@ use App\Models\ProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\KategoriProgramKerja;
+use App\Services\ProgramKerjaStatusUpdater;
 use App\Slug\PicProject;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -32,6 +34,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
@@ -254,6 +257,49 @@ class ProgramKerjasTable
                 AjukanProgramKerjaAction::make()->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])
             ->defaultSort('created_at', 'desc')
-            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('approveProgramKU')
+                        ->label('Ajukan project')
+                        ->icon('heroicon-s-check-circle')
+                        ->color('info')
+                        ->visible(fn() => $user->hasRole('UNIT'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
+                        ->action(function (Collection $records) {
+                            $updatedCount = 0;
+                            $updater = app(ProgramKerjaStatusUpdater::class);
+
+                            $records->each(function ($record) use (&$updatedCount, $updater) {
+                                if ($record->status_approval == StatusApproval::DIREJECT_PLH) {
+                                    try {
+                                        $updater->update(
+                                            record: $record,
+                                            toStatus: StatusApproval::DIAJUKAN,
+                                            phase: 'Diajukan',
+                                            actor: auth()->user(),
+                                            enforceTransition: true
+                                        );
+
+                                        $updatedCount++;
+                                    } catch (\Throwable $th) {
+                                        // silent
+                                    }
+                                }
+                            });
+
+                            Notification::make()
+                                ->title(
+                                    $updatedCount > 0
+                                        ? "{$updatedCount} Project di diajukan kembali ke Head Unit/Division"
+                                        : 'Tidak ada project yang diajukan kembali'
+                                )
+                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    DeleteBulkAction::make()
+                ])
+            ]);
     }
 }
