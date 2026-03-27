@@ -381,8 +381,8 @@
                     @php
                     $totalBudget = 0;
                     // Ambil ID sumber dana sekali saja di luar loop untuk efisiensi
-                    $idSpp = \App\Models\SumberDana::where('sumber_dana', 'SPP / Uang Kegiatan')->value('id');
-                    $idBos = \App\Models\SumberDana::where('sumber_dana', 'Dana BOS')->value('id'); // Sesuaikan stringnya
+                    $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
+                    $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id'); // Sesuaikan stringnya
 
                     $filteredPrograms = Auth::user()->hasRole('PLH')
                     ? $programKerjas

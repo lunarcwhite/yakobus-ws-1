@@ -221,8 +221,8 @@
         <tbody>
             @php
             $totalBudget = 0;
-            $idSpp = \App\Models\SumberDana::where('sumber_dana', 'SPP / Uang Kegiatan')->value('id');
-            $idBos = \App\Models\SumberDana::where('sumber_dana', 'Dana BOS')->value('id');
+            $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
+            $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
             @endphp
 
             @forelse($programKerjas as $index => $programKerja)

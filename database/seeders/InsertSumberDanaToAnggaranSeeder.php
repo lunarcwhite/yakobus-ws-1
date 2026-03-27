@@ -21,7 +21,7 @@ class InsertSumberDanaToAnggaranSeeder extends Seeder
                 'id_sumber_dana' => $sumberDanaDefault
             ]);
         } else {
-            $this->command->warn("Data SumberDana tidak ditemukan. Seeder dilewati.");
+            $this->command->warn("Data Sumber Dana tidak ditemukan. Seeder dilewati.");
         }
     }
 }

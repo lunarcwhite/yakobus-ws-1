@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 class SumberDana extends Model
 {
     protected $fillable = [
-        'sumber_dana'
+        'sumber_dana',
+        'slug'
     ];
 
     public function anggaranProgramKerja()
