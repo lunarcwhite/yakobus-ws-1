@@ -105,7 +105,12 @@ class TanggalPelaksanaanKegiatan extends Model
 
         $namaKegiatan = $this->nama_kegiatan ?? 'Belum di isi';
 
-        return Attribute::get(fn() => "{$namaKegiatan} dari {$formatedTanggal}");
+        return Attribute::get(fn () => "{$namaKegiatan} dari {$formatedTanggal}");
+    }
+
+    public function tanggalFrekuensiPelaksanaanProject()
+    {
+        return $this->hasMany(TanggalFrekuensiPelaksanaanProject::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 
     public function biWeeklyDates()
