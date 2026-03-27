@@ -13,8 +13,14 @@ class SumberDanaSeeder extends Seeder
     public function run(): void
     {
         $data = [
-            ['sumber_dana' => 'SPP / Uang Kegiatan'],
-            ['sumber_dana' => 'Dana BOS']
+            [
+                'sumber_dana' => 'SPP / Uang Kegiatan',
+                'slug' => 'spp'
+            ],
+            [
+                'sumber_dana' => 'Dana BOS',
+                'slug' => 'bos'
+            ]
         ];
 
         SumberDana::insert($data);

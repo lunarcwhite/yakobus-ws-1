@@ -54,7 +54,7 @@ class ProgramKerjasTable
                 SelectFilter::make('id_kategori_outcome')
                     ->label('Kategori Outcome')
                     ->options(function () use ($user) {
-                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? null);
+                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? 'SD');
                     }),
                 SelectFilter::make('kelengkapan_data')
                     ->label('Status Draft Project')

@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\ItemAnggarans\Tables;
 
-use App\Models\isEditable;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,23 +16,17 @@ class ItemAnggaransTable
         return $table
             ->columns([
                 TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
-
-                    ->label('Kategori')
-                    ->searchable(),
+                    ->label('Kategori'),
                 TextColumn::make('nama_item_anggaran')
                     ->label('Nama item anggaran')
                     ->searchable(),
-                TextColumn::make('satuan_item_anggaran')
-                    ->searchable(),
+                TextColumn::make('satuan_item_anggaran'),
                 TextColumn::make('durasi'),
                 TextColumn::make('budget_item_anggaran')
-                    ->money('IDR', locale: 'id')
-                    ->searchable(),
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('isEditable.name')
-                    ->label('Budget dapat diubah?')
-                    ->searchable(),
-                TextColumn::make('keterangan')
-                    ->searchable(),
+                    ->label('Budget dapat diubah?'),
+                TextColumn::make('keterangan'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

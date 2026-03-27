@@ -38,6 +38,9 @@ class SumberDanaResource extends Resource
                 TextInput::make('sumber_dana')
                     ->required()
                     ->maxLength(255),
+                TextInput::make('slug')
+                    ->required()
+                    ->maxLength(255),
             ]);
     }
 
@@ -48,6 +51,7 @@ class SumberDanaResource extends Resource
             ->columns([
                 TextColumn::make('sumber_dana')
                     ->searchable(),
+                TextColumn::make('slug')
             ])
             ->filters([
                 //

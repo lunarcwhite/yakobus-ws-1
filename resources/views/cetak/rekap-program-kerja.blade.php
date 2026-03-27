@@ -369,90 +369,82 @@
                         <th style="width: 120px;">Unit / Divisi</th>
                         <th>Project</th>
                         <th>Budget Project</th>
+                        <th>SPP / Uang Kegiatan</th>
+                        <th>Dana Bos</th>
                         <th style="width: 100px;">Tanggal Mulai</th>
                         <th style="width: 100px;">Tanggal Selesai</th>
                         <th style="width: 120px;">PIC Project</th>
-                        <th style="width: 120px;">Aktor (RACI)</th>
+                        <!-- <th style="width: 120px;">Aktor (RACI)</th> -->
                     </tr>
                 </thead>
                 <tbody>
                     @php
                     $totalBudget = 0;
+                    // Ambil ID sumber dana sekali saja di luar loop untuk efisiensi
+                    $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
+                    $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id'); // Sesuaikan stringnya
+
                     $filteredPrograms = Auth::user()->hasRole('PLH')
                     ? $programKerjas
                     : $programKerjas->where('id_organization', Auth::user()->id_organization);
+
                     $no = 1;
                     @endphp
+
                     @forelse($filteredPrograms as $index => $programKerja)
                     <tr>
-                        @if (Auth::user()->hasRole('PLH'))
-                        <td class="text-center">{{ $index + 1 }}</td>
-                        @else
-                        <td class="text-center">{{ $no++ }}</td>
-                        @endif
+                        <td class="text-center">{{ Auth::user()->hasRole('PLH') ? ($index + 1) : $no++ }}</td>
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                         <td>{{ $programKerja->nama_program_kerja }}</td>
+
                         @php
-                        $formatBudget = 'Rp ' . number_format($programKerja->anggaranProgramKerja->sum('total_budget_line'), 0, ',', '.');
-                        $totalBudget += $programKerja->anggaranProgramKerja->sum('total_budget_line');
+                        $anggaran = $programKerja->anggaranProgramKerja; // Cache collection
+                        $totalAnggaranBaris = $anggaran->sum('total_budget_line');
 
+                        $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                        $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+
+                        $totalBudget += $totalAnggaranBaris;
                         @endphp
-                        <td>{{ $formatBudget }}</td>
-                        <td class="text-center">
-                            {{ $programKerja->tanggal_mulai_rentang_program
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y')
-                                        : '-' }}
-                        </td>
-                        <td class="text-center">
-                            {{ $programKerja->tanggal_selesai_rentang_program
-                                        ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y')
-                                        : '-' }}
-                        </td>
-                        <td>
-                            {{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}
-                        </td>
-                        <td>
-                            @php
-                            $raciGroups = $programKerja->aktor->groupBy(function ($item) {
-                            return $item->darci->darci ?? 'Unknown';
-                            });
 
-                            $raciText = [];
-                            foreach ($raciGroups as $darciCode => $aktors) {
-                            if ($darciCode != 'Unknown') {
-                            $darciName = $aktors->first()->darci->nama_darci ?? $darciCode;
-                            $raciText[] = $aktors->count() . ' ' . $darciName;
-                            }
-                            }
-                            @endphp
-                            {{ implode(', ', $raciText) ?: '-' }}
+                        <td>Rp {{ number_format($totalAnggaranBaris, 0, ',', '.') }}</td>
+                        <td>Rp {{ number_format($valSpp, 0, ',', '.') }}</td>
+                        <td>Rp {{ number_format($valBos, 0, ',', '.') }}</td>
+
+                        <td class="text-center">
+                            {{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}
                         </td>
+                        <td class="text-center">
+                            {{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}
+                        </td>
+                        <td>{{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}</td>
+                        <!-- <td>
+                            @php
+                            $raciText = $programKerja->aktor->groupBy('darci.darci')
+                            ->reject(fn($items, $key) => $key == '' || $key == 'Unknown')
+                            ->map(function ($aktors) {
+                            $darciName = $aktors->first()->darci->nama_darci ?? 'Unknown';
+                            return $aktors->count() . ' ' . $darciName;
+                            })->implode(', ');
+                            @endphp
+                            {{ $raciText ?: '-' }}
+                        </td> -->
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="no-data">
-                            <svg style="width: 48px; height: 48px; margin-bottom: 10px; opacity: 0.3;"
-                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4">
-                                </path>
-                            </svg>
-                            <br>
-                            Tidak ada data untuk ditampilkan
-                        </td>
+                        <td colspan="10" class="text-center">Tidak ada data untuk ditampilkan</td>
                     </tr>
                     @endforelse
+
                     @php
-                    $displayUnit = '';
-                    if(auth()->user()->hasRole('PLH')){
-                    $displayUnit = 'semua unit/division';
-                    }else{
-                    $displayUnit = Auth::user()->organization->nama_organization;
-                    }
+                    $displayUnit = Auth::user()->hasRole('PLH')
+                    ? 'semua unit/division'
+                    : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
                     @endphp
                     <tr>
-                        <td colspan="8" class="text-right"><strong>{{"Total project budget " . $displayUnit . " : Rp " .
-                number_format($totalBudget, 0, ',', '.')}}</strong></td>
+                        <td colspan="10" class="text-right">
+                            <strong>Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>
+                        </td>
                     </tr>
                 </tbody>
             </table>

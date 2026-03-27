@@ -42,6 +42,7 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::onlyTrashed())
             )
+            ->defaultSort('deleted_at', 'desc')
             ->columns([
                 TextColumn::make('No')
                     ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
