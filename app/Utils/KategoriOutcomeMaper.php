@@ -9,10 +9,10 @@ class KategoriOutcomeMaper
     /**
      * Get category list based on organization ID.
      *
-     * @param int|string $idOrganization
+     * @param int|string $namaOrganization
      * @return array
      */
-    public static function fetch($idOrganization)
+    public static function fetch(String $namaOrganization)
     {
         /**
          * Mapping organisasi ke unit pendidikan.   
@@ -27,7 +27,7 @@ class KategoriOutcomeMaper
         ];
 
         // Tentukan unit organisasi
-        $unit = $mapUnit[$idOrganization] ?? 'OTHER';
+        $unit = $mapUnit[$namaOrganization] ?? 'OTHER';
 
         /**
          * Rules kategori berdasarkan unit
