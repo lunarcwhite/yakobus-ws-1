@@ -241,7 +241,7 @@ class AnggaranProgramKerjaForm
                                                                         . 'Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.')
                                                                 )
                                                                 ->warning()
-                                                                ->persistent()
+                                                                ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
                                                                 ->send();
                                                         }
                                                     })
