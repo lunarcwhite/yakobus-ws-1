@@ -27,14 +27,14 @@ class ProkerIsEkskurResource extends Resource
 
     protected static ?int $navigationSort = 99;
 
-    protected static ?string $pluralModelLabel = 'Program Kerja Ekstrakurikuler';
+    protected static ?string $pluralModelLabel = 'Project Ekstrakurikuler';
 
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
                 Select::make('id_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->options(function () {
                         $user = auth()->user();

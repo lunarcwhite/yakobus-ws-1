@@ -700,4 +700,9 @@ class ProgramKerja extends Model
     {
         return $this->belongsTo(KategoriProgramKerja::class, 'id_kategori_program_kerja', 'id');
     }
+
+    public function excludeFromCalculateJp()
+    {
+        return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_program_kerja', 'id');
+    }
 }
