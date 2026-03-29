@@ -223,20 +223,25 @@ class AnggaranProgramKerjaForm
                                                             return;
                                                         }
 
+                                                        $maxPerubahan = $item->kategoriItemAnggaran->max_perubahan_persen ?? 0;
+
                                                         $originalPrice = (float) $item->budget_item_anggaran;
-                                                        $maxAllowed = $originalPrice * 1.20; // Batas atas 20%
+
+                                                        $maxAllowed = $originalPrice * (1 + ($maxPerubahan / 100));
+
                                                         $currentInput = (float) $state;
 
                                                         if ($currentInput > $maxAllowed) {
-                                                            // 1. Kembalikan ke nilai maksimal yang diizinkan
                                                             $set('harga_satuan', $maxAllowed);
 
-                                                            // 2. Kirim Notifikasi Warning (Mirip modal/hover alert di Filament)
                                                             Notification::make()
                                                                 ->title('Batas Perubahan Terlampaui')
-                                                                ->body('Budget rate tidak boleh melebihi 20% dari Standar Rate. Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.'))
+                                                                ->body(
+                                                                    'Budget rate tidak boleh melebihi ' . $maxPerubahan . '% dari Standar Rate. '
+                                                                        . 'Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.')
+                                                                )
                                                                 ->warning()
-                                                                ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
+                                                                ->persistent()
                                                                 ->send();
                                                         }
                                                     })

@@ -39,9 +39,7 @@ class ItemAnggaransTable
             ->filters([
                 SelectFilter::make('kategori_item_anggaran_id')
                     ->label('Kategori')
-                    ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran')
-                    ->searchable()
-                    ->preload(),
+                    ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran'),
             ])
             ->recordActions([
                 EditAction::make(),

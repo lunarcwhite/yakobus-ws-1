@@ -17,6 +17,9 @@ class KategoriItemAnggaransTable
                 TextColumn::make('nama_kategori_item_anggaran')
                     ->label('Nama kategori')
                     ->searchable(),
+                TextColumn::make('max_perubahan_persen')
+                    ->label('Max perubahan budget (persen)')
+                    ->suffix('%'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

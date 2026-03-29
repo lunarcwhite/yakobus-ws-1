@@ -12,6 +12,7 @@ class KategoriItemAnggaran extends Model
         // 'kode_kategori_item_anggaran', deleted
         'nama_kategori_item_anggaran',
         'keterangan',
+        'max_perubahan_persen'
     ];
 
     // protected static function booted()
