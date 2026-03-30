@@ -33,7 +33,7 @@ class JpModalVsDemandWidget extends ChartWidget
             return [
                 '' => 'Semua unit/division',
             ] + Organization::query()
-                ->yangDitampilkan()
+                ->pendidikan()
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();

@@ -12,6 +12,7 @@ use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\Peran;
 use App\Utils\KategoriOutcomeMaper;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -315,62 +316,63 @@ class ProgramKerjaForm
                                     //         ->after('tanggal_mulai_kegiatan')
                                     //         ->seconds(false),
                                     // ])->columns(2),
-                                    Group::make()->schema([
+                                    Group::make()
+                                        ->schema([
 
-                                        DatePicker::make('tanggal_mulai_kegiatan')
-                                            ->label('Event start date')
-                                            ->afterStateUpdated(function (Get $get, Set $set) {
-                                                if (empty($get('tanggal_selesai_kegiatan'))) {
-                                                    $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
-                                                }
-                                            })
-                                            ->displayFormat('d M Y')
-                                            ->native(false)
-                                            ->live(),
-
-                                        DatePicker::make('tanggal_selesai_kegiatan')
-                                            ->label('Event end date')
-                                            ->afterOrEqual('tanggal_mulai_kegiatan')
-                                            ->displayFormat('d M Y')
-                                            ->native(false)
-                                            ->live(),
-
-                                        TimePicker::make('jam_mulai')
-                                            ->label('Jam mulai')
-
-                                            ->seconds(false)
-                                            ->live(),
-
-                                        TimePicker::make('jam_selesai')
-                                            ->label('Jam selesai')
-
-                                            ->seconds(false)
-
-                                            ->rules([
-                                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
-                                                    $tanggalMulai = $get('tanggal_mulai_kegiatan');
-                                                    $tanggalSelesai = $get('tanggal_selesai_kegiatan');
-                                                    $jamMulai = $get('jam_mulai');
-
-                                                    // Pastikan semua data ada sebelum validasi
-                                                    if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
-                                                        return;
+                                            DatePicker::make('tanggal_mulai_kegiatan')
+                                                ->label('Event start date')
+                                                ->afterStateUpdated(function (Get $get, Set $set) {
+                                                    if (empty($get('tanggal_selesai_kegiatan'))) {
+                                                        $set('tanggal_selesai_kegiatan', $get('tanggal_mulai_kegiatan'));
                                                     }
+                                                })
+                                                ->displayFormat('d M Y')
+                                                ->native(false)
+                                                ->live(),
 
-                                                    // Logika Utama:
-                                                    // Jika Tanggalnya SAMA, maka Jam Selesai harus > Jam Mulai
-                                                    if ($tanggalMulai === $tanggalSelesai) {
-                                                        // Kita bisa bandingkan string waktu langsung (format H:i)
-                                                        if ($value <= $jamMulai) {
-                                                            $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
+                                            DatePicker::make('tanggal_selesai_kegiatan')
+                                                ->label('Event end date')
+                                                ->afterOrEqual('tanggal_mulai_kegiatan')
+                                                ->displayFormat('d M Y')
+                                                ->native(false)
+                                                ->live(),
+
+                                            TimePicker::make('jam_mulai')
+                                                ->label('Jam mulai')
+
+                                                ->seconds(false)
+                                                ->live(),
+
+                                            TimePicker::make('jam_selesai')
+                                                ->label('Jam selesai')
+
+                                                ->seconds(false)
+
+                                                ->rules([
+                                                    fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                                        $tanggalMulai = $get('tanggal_mulai_kegiatan');
+                                                        $tanggalSelesai = $get('tanggal_selesai_kegiatan');
+                                                        $jamMulai = $get('jam_mulai');
+
+                                                        // Pastikan semua data ada sebelum validasi
+                                                        if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
+                                                            return;
                                                         }
-                                                    }
 
-                                                    // Jika tanggal selesai > tanggal mulai, jam berapapun valid
-                                                    // (Contoh: Mulai 1 Jan 23:00, Selesai 2 Jan 01:00 -> Valid)
-                                                },
-                                            ]),
-                                    ])->columns(2),
+                                                        // Logika Utama:
+                                                        // Jika Tanggalnya SAMA, maka Jam Selesai harus > Jam Mulai
+                                                        if ($tanggalMulai === $tanggalSelesai) {
+                                                            // Kita bisa bandingkan string waktu langsung (format H:i)
+                                                            if ($value <= $jamMulai) {
+                                                                $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
+                                                            }
+                                                        }
+
+                                                        // Jika tanggal selesai > tanggal mulai, jam berapapun valid
+                                                        // (Contoh: Mulai 1 Jan 23:00, Selesai 2 Jan 01:00 -> Valid)
+                                                    },
+                                                ]),
+                                        ])->columns(2),
                                     Select::make('frekuensi')
                                         ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
                                         ->label('Frekuensi pelaksanaan event')
@@ -462,16 +464,22 @@ class ProgramKerjaForm
                                         ]),
                                 ])
                                 ->deleteAction(
-                                    fn(Action $action) => $action->hidden(function ($record) {
-                                        // Jika record belum ada (sedang create), jangan sembunyikan tombol hapus
-                                        if (!$record && $record->anggaranProgramKerja()->exists()) {
-                                            return false;
-                                        }
+                                    fn(Action $action) => $action
+                                        ->hidden(function ($arguments, $get) {
 
-                                        return true;
-                                    }),
+                                            $items = $get('tanggal_pelaksanaan_kegiatan') ?? [];
+
+                                            $item = $items[$arguments['item']] ?? null;
+
+                                            if (!$item || empty($item['id'])) {
+                                                return false;
+                                            }
+
+                                            return TanggalPelaksanaanKegiatan::find($item['id'])
+                                                ?->anggaranProgramKerja()
+                                                ->exists();
+                                        })
                                 )
-                                // Opsional: Tambahkan pesan konfirmasi agar lebih aman
                                 ->collapsible()
                                 ->cloneable()
                                 ->itemLabel(function (array $state): string {

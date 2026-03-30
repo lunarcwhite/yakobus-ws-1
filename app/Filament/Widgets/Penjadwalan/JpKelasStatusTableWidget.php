@@ -90,7 +90,7 @@ class JpKelasStatusTableWidget extends BaseWidget
                     ->options(function () use ($user) {
                         if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
                             return Organization::query()
-                                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+                                ->pendidikan()
                                 ->orderBy('nama_organization')
                                 ->pluck('nama_organization', 'id')
                                 ->toArray();

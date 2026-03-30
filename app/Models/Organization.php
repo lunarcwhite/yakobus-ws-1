@@ -28,7 +28,6 @@ class Organization extends Model
         return $query->where('kategori', KategoriOrganization::Pendidikan);
     }
 
-
     public function scopeNonPendidikan($query)
     {
         return $query->where('kategori', KategoriOrganization::NonPendidikan);
