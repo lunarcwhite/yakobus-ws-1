@@ -30,11 +30,11 @@ class DashboardPenjadwalan extends Page
     protected function getHeaderWidgets(): array
     {
         return [
-            ModalWaktuOverview::class,
-            JpSupplyWidget::class,
-            JpPembelajaranWidget::class,
-            JpDemand::class,
-            JpSurplusDefisitWidget::class,
+            // ModalWaktuOverview::class,
+            // JpSupplyWidget::class,
+            // JpPembelajaranWidget::class,
+            // JpDemand::class,
+            // JpSurplusDefisitWidget::class,
             DistribusiPrioritasWidget::class,
             JpModalVsDemandWidget::class,
             // TrenJpBulananWidget::class,
