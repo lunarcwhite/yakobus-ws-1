@@ -110,27 +110,60 @@ class GenerateOccuranceDatesProject
     //     return $dates;
     // }
 
+    //yang sebelumnya digunakan
+    // private function generateMonthlyInterval(
+    //     Carbon $start,
+    //     Carbon $end,
+    //     bool $includeWeekend,
+    //     int $intervalMonth = 1
+    // ): array {
+
+    //     $dates = [];
+
+    //     $occurrence = (int) ceil($start->day / 7);
+    //     $dayOfWeek = $start->dayOfWeek;
+
+    //     $current = $start->copy();
+
+    //     while ($current->lte($end)) {
+
+    //         $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
+
+    //         if ($date->betweenIncluded($start, $end)) {
+
+    //             if (! $date->isWeekend() || $includeWeekend) {
+    //                 $dates[] = $date->copy();
+    //             }
+    //         }
+
+    //         $current->addMonths($intervalMonth);
+    //     }
+
+    //     return $dates;
+    // }
+
     private function generateMonthlyInterval(
         Carbon $start,
         Carbon $end,
         bool $includeWeekend,
         int $intervalMonth = 1
     ): array {
-
         $dates = [];
 
         $occurrence = (int) ceil($start->day / 7);
         $dayOfWeek = $start->dayOfWeek;
 
-        $current = $start->copy();
+        // Gunakan copy agar tidak merusak objek asli
+        $current = $start->copy()->startOfMonth();
 
         while ($current->lte($end)) {
-
+            // Cari hari ke-N di bulan tersebut
             $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
 
-            if ($date->betweenIncluded($start, $end)) {
-
-                if (! $date->isWeekend() || $includeWeekend) {
+            // Pastikan tanggal yang ditemukan tidak kurang dari tanggal mulai asli
+            // dan tidak lebih dari tanggal selesai
+            if ($date->greaterThanOrEqualTo($start) && $date->lessThanOrEqualTo($end)) {
+                if (!$date->isWeekend() || $includeWeekend) {
                     $dates[] = $date->copy();
                 }
             }
@@ -160,7 +193,7 @@ class GenerateOccuranceDatesProject
 
         $now = now();
 
-        $insertData = collect($dates)->map(fn ($date) => [
+        $insertData = collect($dates)->map(fn($date) => [
             'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
             'tanggal_mulai' => $date->format('Y-m-d'),
             'tanggal_selesai' => $date->format('Y-m-d'),
