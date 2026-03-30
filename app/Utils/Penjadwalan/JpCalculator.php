@@ -251,6 +251,7 @@ class JpCalculator
         $rangeEnd   = Carbon::parse($maxDate)->endOfDay();
 
         $programKerja = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => function ($q) use ($idJenjang) {
@@ -295,6 +296,7 @@ class JpCalculator
 
         // 1. Ambil event P1 (inti)
         $eventsP1 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -303,6 +305,7 @@ class JpCalculator
 
         // 2. Ambil event P2–P4
         $eventsP234 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -375,6 +378,7 @@ class JpCalculator
         );
 
         $eventsP1 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
                 $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
@@ -401,6 +405,7 @@ class JpCalculator
 
         // P1 minggu ini
         $eventsP1 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
                 $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
@@ -413,6 +418,7 @@ class JpCalculator
 
         // P2–P4 minggu ini
         $eventsP234 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
                 $q->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
@@ -561,6 +567,7 @@ class JpCalculator
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
         $eventsP1 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
@@ -568,6 +575,7 @@ class JpCalculator
             ->flatMap->tanggalPelaksanaanKegiatan;
 
         $eventsP234 = ProgramKerja::query()
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])

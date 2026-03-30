@@ -21,6 +21,10 @@ class KategoriItemAnggaranForm
                                 TextInput::make('nama_kategori_item_anggaran')
                                     ->label('Nama Kategori')
                                     ->required(),
+                                TextInput::make('max_perubahan_persen')
+                                    ->label('Perubahan budget maksimal (persen)')
+                                    ->numeric()
+                                    ->required(),
                             ]
                         )->columns(2),
                     ])->columnSpanFull(), // optional, can use 2 or more
