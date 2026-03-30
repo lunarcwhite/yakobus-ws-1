@@ -457,12 +457,11 @@ class ProgramKerjaForm
                                 ->deleteAction(
                                     fn(Action $action) => $action->hidden(function ($record) {
                                         // Jika record belum ada (sedang create), jangan sembunyikan tombol hapus
-                                        if (!$record) {
+                                        if (!$record && $record->anggaranProgramKerja()->exists()) {
                                             return false;
                                         }
 
-                                        // SEMBUNYIKAN tombol hapus jika ada data anggaran terkait
-                                        return $record->anggaranProgramKerja()->exists();
+                                        return true;
                                     }),
                                 )
                                 // Opsional: Tambahkan pesan konfirmasi agar lebih aman

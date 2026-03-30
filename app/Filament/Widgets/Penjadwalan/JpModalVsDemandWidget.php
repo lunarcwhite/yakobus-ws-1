@@ -10,12 +10,21 @@ use Filament\Widgets\ChartWidget;
 class JpModalVsDemandWidget extends ChartWidget
 {
     protected static ?string $chartId = 'JpModalVsDemandWidget';
+
+    protected ?string $heading = 'Perbandingan JP Modal vs Demand';
+
     protected static ?int $sort = 1;
 
     public ?string $filter = '';
     protected string|int|array $columnSpan = 'full';
 
+    public function getDescription(): ?string
+    {
+        return 'Perbandingan antara JP tersedia, pembelajaran, dan kebutuhan tiap kelas';
+    }
+
     // 1. Tambahkan method getFilters persis seperti di widget anggaran
+
     protected function getFilters(): ?array
     {
         $user = auth()->user();
@@ -24,7 +33,7 @@ class JpModalVsDemandWidget extends ChartWidget
             return [
                 '' => 'Semua unit/division',
             ] + Organization::query()
-                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+                ->yangDitampilkan()
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();

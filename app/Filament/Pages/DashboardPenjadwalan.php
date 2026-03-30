@@ -2,13 +2,17 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\Konflik\ConflictMatrixWidget as KonflikConflictMatrixWidget;
 use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
 use App\Filament\Widgets\Penjadwalan\JpDemand;
+use App\Filament\Widgets\Penjadwalan\JpKelasStatusTableWidget;
+use App\Filament\Widgets\Penjadwalan\JpMingguanTableWidget;
 use App\Filament\Widgets\Penjadwalan\JpModalVsDemandWidget;
 use App\Filament\Widgets\Penjadwalan\JpPembelajaranWidget;
 use App\Filament\Widgets\Penjadwalan\JpSupplyWidget;
 use App\Filament\Widgets\Penjadwalan\JpSurplusDefisitWidget;
 use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
+use App\Filament\Widgets\Penjadwalan\TopDemandProjectWidget;
 use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
 use App\Livewire\ConflictMatrixWidget;
 use BackedEnum;
@@ -30,6 +34,9 @@ class DashboardPenjadwalan extends Page
     protected function getHeaderWidgets(): array
     {
         return [
+            KonflikConflictMatrixWidget::class,
+            JpMingguanTableWidget::class,
+            JpKelasStatusTableWidget::class,
             // ModalWaktuOverview::class,
             // JpSupplyWidget::class,
             // JpPembelajaranWidget::class,
@@ -37,6 +44,7 @@ class DashboardPenjadwalan extends Page
             // JpSurplusDefisitWidget::class,
             DistribusiPrioritasWidget::class,
             JpModalVsDemandWidget::class,
+            TopDemandProjectWidget::class
             // TrenJpBulananWidget::class,
         ];
     }
