@@ -26,6 +26,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -62,11 +64,15 @@ class ProgramKerjaForm
                 //     ->columnSpanFull()
                 //     ->hiddenLabel(),
                 Wizard::make([
+
                     Step::make('Project')
-                        // ->description('Basic information about the project')
                         ->icon(Heroicon::Briefcase)
                         ->completedIcon(Heroicon::Briefcase)
                         ->schema([
+                            Placeholder::make('autosave_watcher')
+                                ->hiddenLabel()
+                                ->visible(fn($livewire) => $livewire instanceof EditRecord)
+                                ->view('filament.components.wizard-autosave'),
                             Section::make('Project')->schema([
                                 Group::make()->schema([
                                     Select::make('id_tahun_pelajaran')
@@ -108,7 +114,7 @@ class ProgramKerjaForm
                                             return $user->hasRole('SUPER_ADMIN');
                                         })
                                         ->disabled(function () use ($user) {
-                                            if (!$user->hasRole('SUPER_ADMIN')) {
+                                            if (! $user->hasRole('SUPER_ADMIN')) {
                                                 return true;
                                             } else {
                                                 return false;
@@ -122,7 +128,7 @@ class ProgramKerjaForm
                                             return $user->hasRole('SUPER_ADMIN');
                                         })
                                         ->disabled(function () use ($user) {
-                                            if (!$user->hasRole('SUPER_ADMIN')) {
+                                            if (! $user->hasRole('SUPER_ADMIN')) {
                                                 return true;
                                             } else {
                                                 return false;
@@ -289,6 +295,7 @@ class ProgramKerjaForm
                                             if ($record && $record->anggaranProgramKerja()->exists()) {
                                                 return 'Event ini tidak dapat dihapus karena sudah memiliki data budget. Jika ingin menghapus event ini perlu untuk menghapus data budgetnya terlebih dahulu';
                                             }
+
                                             return null;
                                         })
                                         ->live(true),
@@ -727,6 +734,7 @@ class ProgramKerjaForm
                         ]),
                 ])
                     ->skippable()
+
                     ->columnSpanFull(),
             ]);
     }
