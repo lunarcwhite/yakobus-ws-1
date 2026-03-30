@@ -2,29 +2,77 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use Filament\Widgets\ChartWidget;
 use App\Models\Kelas;
+use App\Models\Organization; // Pastikan model ini di-import
 use App\Utils\Penjadwalan\JpCalculator;
+use Filament\Widgets\ChartWidget;
 
 class JpModalVsDemandWidget extends ChartWidget
 {
+    protected static ?string $chartId = 'JpModalVsDemandWidget';
+    protected static ?int $sort = 1;
+
+    public ?string $filter = '';
+    protected string|int|array $columnSpan = 'full';
+
+    // 1. Tambahkan method getFilters persis seperti di widget anggaran
+    protected function getFilters(): ?array
+    {
+        $user = auth()->user();
+
+        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            return [
+                '' => 'Semua unit/division',
+            ] + Organization::query()
+                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+                ->orderBy('nama_organization')
+                ->pluck('nama_organization', 'id')
+                ->toArray();
+        }
+
+        $org = Organization::find($user->id_organization);
+        return [
+            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
+        ];
+    }
+
     protected function getData(): array
     {
-        $orgId = auth()->user()->id_organization;
-
+        $user = auth()->user();
         $jpService = app(JpCalculator::class);
 
-        $kelasList = Kelas::query()
-            ->where('id_organization', $orgId)
-            ->orderBy('nama_kelas')
+        // 2. Sesuaikan penentuan Organisasi berdasarkan filter yang dipilih
+        $orgId = $user->id_organization; // Default ke organisasi user sendiri
+
+        if (filled($this->filter)) {
+            // Jika user memilih dropdown organisasi tertentu
+            $orgId = $this->filter;
+        } elseif ($this->filter === '' && $user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            // Jika filter kosong ('') dan user adalah admin, berarti "Semua unit/division"
+            $orgId = null;
+        }
+
+        // 3. Terapkan filter ke query Kelas
+        $kelasQuery = Kelas::query();
+
+        // Hanya filter berdasarkan id_organization jika $orgId tidak null
+        if ($orgId !== null) {
+            $kelasQuery->where('id_organization', $orgId);
+        }
+
+        $kelasList = $kelasQuery
             ->get(['id', 'nama_kelas']);
 
         $labels = [];
         $supplyData = [];
         $demandData = [];
+        $jpPembelajaranData = [];
 
         foreach ($kelasList as $kelas) {
             $labels[] = $kelas->nama_kelas;
+
+            $hasilJpPembelajaran = $jpService->hitungJpPembelajaranPerKelas($kelas->id);
+            $jpPembelajaranData[] = $hasilJpPembelajaran['totalJp'];
 
             $supplyData[] = $jpService->hitungJpSupplyPerKelas($kelas->id);
             $demandData[] = $jpService->hitungJpDemandPerKelas($kelas->id);
@@ -35,6 +83,10 @@ class JpModalVsDemandWidget extends ChartWidget
                 [
                     'label' => 'Modal JP',
                     'data' => $supplyData,
+                ],
+                [
+                    'label' => 'JP Pembelajaran',
+                    'data' => $jpPembelajaranData,
                 ],
                 [
                     'label' => 'Demand JP',
