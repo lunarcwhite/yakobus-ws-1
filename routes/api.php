@@ -69,6 +69,8 @@ Route::get('/tahun-pelajaran', [ProjectApiController::class, 'getTahunPelajaran'
 Route::get('/unit', [ProjectApiController::class, 'getDivision']);
 
 Route::get('/project', [ProjectApiController::class, 'getProject']);
+Route::get('/project-hr', [ProjectApiController::class, 'getProjectHRDivision']);
+
 Route::get('/project/{id}', [ProjectApiController::class, 'getDetailProject']);
 
 Route::get('/project/all/phase', [ProjectApiController::class, 'getAllProjectPhase']);

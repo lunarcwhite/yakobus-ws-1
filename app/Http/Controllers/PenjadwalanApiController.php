@@ -47,6 +47,13 @@ class PenjadwalanApiController extends Controller
 
         // 2. Filter Parent Data (Kategori, Role, Kelas)
         $query->whereHas('penjadwalanAktivitas', function ($q) use ($request, $user, $kelas) {
+
+            // Filter unit
+            if ($request->has('id_unit') && $request->id_unit) {
+                $q->where('created_by', $request->id_unit);
+
+            }
+
             // Filter Kategori
             if ($request->has('kategori') && $request->kategori) {
                 $q->where('kategori', $request->kategori);
