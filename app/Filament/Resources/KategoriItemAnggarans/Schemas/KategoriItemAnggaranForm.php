@@ -22,7 +22,7 @@ class KategoriItemAnggaranForm
                                     ->label('Nama Kategori')
                                     ->required(),
                                 TextInput::make('max_perubahan_persen')
-                                    ->label('Perubahan budget maksimal (persen)')
+                                    ->label('Perubahan budget maksimal dalam persen')
                                     ->numeric()
                                     ->required(),
                             ]
