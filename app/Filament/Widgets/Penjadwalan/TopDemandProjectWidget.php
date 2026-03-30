@@ -25,7 +25,7 @@ class TopDemandProjectWidget extends ChartWidget
             return [
                 '' => 'Semua unit/division',
             ] + Organization::query()
-                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+                ->pendidikan()
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();
