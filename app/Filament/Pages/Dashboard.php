@@ -38,7 +38,6 @@ class Dashboard extends BaseDashboard
             RejectedByExecutiveDirectorWarning::class,
             AccountWidget::class,
             ProgramKerjaStatsOverview::class,
-            ConflictMatrixWidget::class,
             TujuanStrategisOverviewWidget::class,
             ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,

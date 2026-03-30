@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\ProgramKerja;
+use App\Models\Organization; // Pastikan untuk import model Organization
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class DistribusiPrioritasWidget extends ApexChartWidget
@@ -11,21 +12,59 @@ class DistribusiPrioritasWidget extends ApexChartWidget
 
     protected static ?string $heading = 'Distribusi Prioritas Project';
 
-    protected static bool $isLazy = true; // untuk test supaya langsung render
+    protected static bool $isLazy = true;
+
+    // 1. Tambahkan properti filter
+    public ?string $filter = '';
+
+    // 2. Tambahkan method getFilters() untuk opsi dropdown
+    protected function getFilters(): ?array
+    {
+        $user = auth()->user();
+
+        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            return [
+                '' => 'Semua unit/division',
+            ] + Organization::query()
+                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+                ->orderBy('nama_organization')
+                ->pluck('nama_organization', 'id')
+                ->toArray();
+        }
+
+        $org = Organization::find($user->id_organization);
+        return [
+            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
+        ];
+    }
 
     protected function getOptions(): array
     {
-        $orgId = auth()->user()->id_organization;
+        $user = auth()->user();
 
-        $data = ProgramKerja::query()
-            ->where('program_kerja.id_organization', $orgId)
+        // 3. Logika untuk menentukan $orgId berdasarkan filter
+        $orgId = $user->id_organization; // Default
+
+        if (filled($this->filter)) {
+            $orgId = $this->filter;
+        } elseif ($this->filter === '' && $user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgId = null; // Menampilkan semua data
+        }
+
+        // 4. Bangun query dasar
+        $query = ProgramKerja::query()
             ->join('kategori_outcomes', 'program_kerja.id_kategori_outcome', '=', 'kategori_outcomes.id')
             ->join('pj_categories', 'kategori_outcomes.id_pj_categories', '=', 'pj_categories.id')
             ->selectRaw('pj_categories.priority, count(*) as total')
             ->groupBy('pj_categories.priority')
-            ->orderBy('pj_categories.priority')
-            ->pluck('total', 'pj_categories.priority')
-            ->toArray();
+            ->orderBy('pj_categories.priority');
+
+        // 5. Aplikasikan kondisi where hanya jika $orgId tidak null
+        if ($orgId !== null) {
+            $query->where('program_kerja.id_organization', $orgId);
+        }
+
+        $data = $query->pluck('total', 'pj_categories.priority')->toArray();
 
         // Biar apex tetap punya data (kalau kosong, pie chart bisa “blank”)
         if (empty($data)) {

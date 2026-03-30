@@ -614,4 +614,22 @@ class JpCalculator
             Carbon::parse($date->toDateString() . ' ' . $data->jam_efektif_selesai_pembelajaran),
         ];
     }
+
+    /**
+     * Menghitung total waktu (dalam menit) yang dibutuhkan oleh sebuah Program Kerja
+     */
+    public function hitungTotalMenitProgramKerja(ProgramKerja $programKerja): int
+    {
+        $events = $programKerja->tanggalPelaksanaanKegiatan;
+
+        if ($events->isEmpty()) {
+            return 0;
+        }
+
+        // Ambil range dari tanggal mulai paling awal hingga tanggal selesai paling akhir dari project ini
+        $minDate = Carbon::parse($events->min('tanggal_mulai_kegiatan'))->startOfDay();
+        $maxDate = Carbon::parse($events->max('tanggal_selesai_kegiatan'))->endOfDay();
+
+        return $this->sumMinutesFromEvents($events, $minDate, $maxDate);
+    }
 }
