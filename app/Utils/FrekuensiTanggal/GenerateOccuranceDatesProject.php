@@ -6,6 +6,7 @@ use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class GenerateOccuranceDatesProject
 {
@@ -110,27 +111,71 @@ class GenerateOccuranceDatesProject
     //     return $dates;
     // }
 
+    //yang sebelumnya digunakan
+    // private function generateMonthlyInterval(
+    //     Carbon $start,
+    //     Carbon $end,
+    //     bool $includeWeekend,
+    //     int $intervalMonth = 1
+    // ): array {
+
+    //     $dates = [];
+
+    //     $occurrence = (int) ceil($start->day / 7);
+    //     $dayOfWeek = $start->dayOfWeek;
+
+    //     $current = $start->copy();
+
+    //     while ($current->lte($end)) {
+
+    //         $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
+
+    //         if ($date->betweenIncluded($start, $end)) {
+
+    //             if (! $date->isWeekend() || $includeWeekend) {
+    //                 $dates[] = $date->copy();
+    //             }
+    //         }
+
+    //         $current->addMonths($intervalMonth);
+    //     }
+
+    //     return $dates;
+    // }
+
     private function generateMonthlyInterval(
         Carbon $start,
         Carbon $end,
         bool $includeWeekend,
         int $intervalMonth = 1
     ): array {
-
         $dates = [];
 
         $occurrence = (int) ceil($start->day / 7);
         $dayOfWeek = $start->dayOfWeek;
 
-        $current = $start->copy();
+        // Gunakan copy agar tidak merusak objek asli
+        $current = $start->copy()->startOfMonth();
 
         while ($current->lte($end)) {
-
+            // Cari hari ke-N di bulan tersebut
             $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
 
-            if ($date->betweenIncluded($start, $end)) {
+            // Log::debug([
+            //     'STEP' => 'MONTHLY_LOOP',
+            //     'current' => $current->toDateString(),
+            //     'generated_date' => $date?->toDateString(),
+            //     'start' => $start->toDateString(),
+            //     'end' => $end->toDateString(),
+            //     'gte_start' => $date?->greaterThanOrEqualTo($start),
+            //     'lte_end' => $date?->lessThanOrEqualTo($end),
+            //     'is_weekend' => $date?->isWeekend(),
+            // ]);
 
-                if (! $date->isWeekend() || $includeWeekend) {
+            // Pastikan tanggal yang ditemukan tidak kurang dari tanggal mulai asli
+            // dan tidak lebih dari tanggal selesai
+            if ($date->greaterThanOrEqualTo($start) && $date->lessThanOrEqualTo($end)) {
+                if (!$date->isWeekend() || $includeWeekend) {
                     $dates[] = $date->copy();
                 }
             }
@@ -146,6 +191,12 @@ class GenerateOccuranceDatesProject
         $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
 
         if (! $candidate) {
+            // Log::debug([
+            //     'FALLBACK_TRIGGERED' => true,
+            //     'month' => $date->format('Y-m'),
+            //     'occurrence' => $occurrence,
+            //     'dayOfWeek' => $dayOfWeek,
+            // ]);
             $candidate = $date->copy()->lastOfMonth($dayOfWeek);
         }
 
@@ -160,7 +211,7 @@ class GenerateOccuranceDatesProject
 
         $now = now();
 
-        $insertData = collect($dates)->map(fn ($date) => [
+        $insertData = collect($dates)->map(fn($date) => [
             'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
             'tanggal_mulai' => $date->format('Y-m-d'),
             'tanggal_selesai' => $date->format('Y-m-d'),
@@ -169,6 +220,10 @@ class GenerateOccuranceDatesProject
             'created_at' => $now,
             'updated_at' => $now,
         ])->toArray();
+
+        // Log::debug([
+        //     'FINAL_DATES' => collect($dates)->map(fn($d) => $d->toDateString())->toArray()
+        // ]);
 
         TanggalFrekuensiPelaksanaanProject::insert($insertData);
     }

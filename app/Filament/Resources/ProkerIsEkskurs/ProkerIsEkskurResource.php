@@ -64,11 +64,11 @@ class ProkerIsEkskurResource extends Resource
             ->recordTitleAttribute('Program Kerja Ekstrakurikuler')
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Nama Program Kerja')
+                    ->label('Project')
                     ->numeric()
                     ->sortable(),
-                TextColumn::make('programKerja.bidang.nama_bidang')
-                    ->label('Nama Bidang')
+                TextColumn::make('programKerja.organization.nama_organization')
+                    ->label('Nama Unit')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('created_at')
