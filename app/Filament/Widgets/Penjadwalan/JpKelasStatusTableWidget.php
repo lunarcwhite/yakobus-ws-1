@@ -13,6 +13,8 @@ use Filament\Tables\Filters\SelectFilter; // Import komponen filter tabel
 
 class JpKelasStatusTableWidget extends BaseWidget
 {
+    protected static ?string $chartId = 'JpKelasStatusTableWidget';
+
     protected static ?int $sort = 2;
     protected int | string | array $columnSpan = 'full';
     protected static ?string $heading = 'Pantauan Status JP & Gangguan Kelas (Minggu Ini)';

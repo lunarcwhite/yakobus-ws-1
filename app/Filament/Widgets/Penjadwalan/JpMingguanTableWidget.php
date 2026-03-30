@@ -13,6 +13,8 @@ use Filament\Tables\Filters\SelectFilter; // Import filter bawaan tabel
 
 class JpMingguanTableWidget extends BaseWidget
 {
+    protected static ?string $chartId = 'JpMingguanTableWidget';
+
     protected static ?int $sort = 2;
     protected static ?string $heading = 'Monitoring JP & Gangguan Jadwal (Minggu Ini)';
     protected int | string | array $columnSpan = 'full';

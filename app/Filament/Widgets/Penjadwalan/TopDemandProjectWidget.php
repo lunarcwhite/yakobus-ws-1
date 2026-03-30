@@ -9,6 +9,8 @@ use Filament\Widgets\ChartWidget;
 
 class TopDemandProjectWidget extends ChartWidget
 {
+    protected static ?string $chartId = 'TopDemandProjectWidget';
+
     public ?string $heading = 'Top 10 Project dengan Demand Tertinggi';
     protected static ?int $sort = 4;
     protected int | string | array $columnSpan = 'full';
