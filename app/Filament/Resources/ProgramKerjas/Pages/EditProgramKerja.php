@@ -22,6 +22,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Livewire\Attributes\On;
 
 class EditProgramKerja extends EditRecord
 {
@@ -38,7 +39,7 @@ class EditProgramKerja extends EditRecord
         $faseProgramKerjas = $this->record->faseProgramKerja()->with('aktivitasKunci')->get();
 
         foreach ($faseProgramKerjas as $faseProgram) {
-            $key = 'aktivitas_fase_' . $faseProgram->id_fase_aktifitas;
+            $key = 'aktivitas_fase_'.$faseProgram->id_fase_aktifitas;
 
             foreach ($faseProgram->aktivitasKunci as $aktivitas) {
                 $data[$key][] = [
@@ -73,7 +74,7 @@ class EditProgramKerja extends EditRecord
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
             ->modalWidth('2xl')
-            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalDescription(fn (array $arguments) => new HtmlString($arguments['message'] ?? ''))
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
@@ -189,7 +190,7 @@ class EditProgramKerja extends EditRecord
                 }
             }
 
-            AktivitasKunci::whereHas('faseProgramKerja', fn($q) => $q->where('id_program_kerja', $record->id))
+            AktivitasKunci::whereHas('faseProgramKerja', fn ($q) => $q->where('id_program_kerja', $record->id))
                 ->whereNotIn('id', $processedAktivitasIds)
                 ->delete();
 
@@ -315,6 +316,29 @@ class EditProgramKerja extends EditRecord
                     }
                 }),
         ];
+    }
+
+    #[On('save-wizard-draft')]
+    public function saveDraft(): void
+    {
+        if (! $this->record) {
+            return;
+        }
+
+        try {
+
+            $data = $this->form->getRawState();
+
+            $this->handleRecordUpdate($this->record, $data);
+
+            // Tell Filament to save all standard Repeaters and Relationships automatically!
+
+            $this->form->model($this->record)->saveRelationships();
+
+        } catch (\Exception $e) {
+            Log::error('Autosave Draft Failed: '.$e->getMessage());
+
+        }
     }
 
     protected function getRedirectUrl(): string
