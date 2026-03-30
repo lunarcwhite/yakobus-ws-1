@@ -6,6 +6,7 @@ use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class GenerateOccuranceDatesProject
 {
@@ -160,6 +161,17 @@ class GenerateOccuranceDatesProject
             // Cari hari ke-N di bulan tersebut
             $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
 
+            // Log::debug([
+            //     'STEP' => 'MONTHLY_LOOP',
+            //     'current' => $current->toDateString(),
+            //     'generated_date' => $date?->toDateString(),
+            //     'start' => $start->toDateString(),
+            //     'end' => $end->toDateString(),
+            //     'gte_start' => $date?->greaterThanOrEqualTo($start),
+            //     'lte_end' => $date?->lessThanOrEqualTo($end),
+            //     'is_weekend' => $date?->isWeekend(),
+            // ]);
+
             // Pastikan tanggal yang ditemukan tidak kurang dari tanggal mulai asli
             // dan tidak lebih dari tanggal selesai
             if ($date->greaterThanOrEqualTo($start) && $date->lessThanOrEqualTo($end)) {
@@ -179,6 +191,12 @@ class GenerateOccuranceDatesProject
         $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
 
         if (! $candidate) {
+            // Log::debug([
+            //     'FALLBACK_TRIGGERED' => true,
+            //     'month' => $date->format('Y-m'),
+            //     'occurrence' => $occurrence,
+            //     'dayOfWeek' => $dayOfWeek,
+            // ]);
             $candidate = $date->copy()->lastOfMonth($dayOfWeek);
         }
 
@@ -202,6 +220,10 @@ class GenerateOccuranceDatesProject
             'created_at' => $now,
             'updated_at' => $now,
         ])->toArray();
+
+        // Log::debug([
+        //     'FINAL_DATES' => collect($dates)->map(fn($d) => $d->toDateString())->toArray()
+        // ]);
 
         TanggalFrekuensiPelaksanaanProject::insert($insertData);
     }
