@@ -123,7 +123,10 @@ class ScheduleConflictChecker
         // Global blockers & School hours
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($eventSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
 
         // --- OPTIMASI O(N): GROUPING SEMUA SLOT BERDASARKAN TANGGAL ---
         $groupedCandidateSlots  = $this->groupSlotsByDate($candidateSlots);
@@ -137,14 +140,32 @@ class ScheduleConflictChecker
 
         foreach ($eventSlots as $es) {
             $dateKey = $es->startAt->toDateString();
+            $dayOfWeek = $es->startAt->dayOfWeek;
 
-            // (1) event vs event
             if (isset($groupedCandidateSlots[$dateKey])) {
                 foreach ($groupedCandidateSlots[$dateKey] as $cs) {
+                    /** @var TanggalPelaksanaanKegiatan $candEvent */
                     $candEvent = $cs->meta['candidate_event'];
-                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
 
+                    // --- OPTIMASI: LIMITASI FREKUENSI HARIAN ---
+                    // Jika proker utama harian DAN proker kandidat juga berulang (bukan frekuensi 0)
+                    // Kita cukup cek 7 hari pertama saja.
+                    $isMainDaily = (int)($event->frekuensi->value ?? $event->frekuensi) !== 0;
+                    $isCandRecurring = (int)($candEvent->frekuensi->value ?? $candEvent->frekuensi) !== 0;
+
+                    if ($isMainDaily && $isCandRecurring) {
+                        // Jika kita sudah melewati minggu pertama (7 hari), 
+                        // kita stop cek bentrok antar sesama proker berulang.
+                        // (Gunakan Carbon diffInDays dari tanggal mulai asli)
+                        if ($es->startAt->diffInDays($eventSlots[0]->startAt) >= 7) {
+                            continue;
+                        }
+                    }
+                    // -------------------------------------------
+
+                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
                     $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+
                     if (empty($intersect) || !OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
 
                     foreach ($intersect as $jid) {
@@ -228,6 +249,7 @@ class ScheduleConflictChecker
 
         // Kandidat proker-event
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
+            ->doesntHave('programKerja.excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
@@ -266,7 +288,11 @@ class ScheduleConflictChecker
         // Global blockers & School hours
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $mainSlots);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $mainSlots);
+
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($mainSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
 
         // --- OPTIMASI O(N): GROUPING ---
         $groupedEventSlots      = $this->groupSlotsByDate($candidateEventSlots);
@@ -331,61 +357,6 @@ class ScheduleConflictChecker
         ];
     }
 
-    // protected function queryCandidateEvents(
-    //     TanggalPelaksanaanKegiatan $event,
-    //     int $priority,
-    //     array $participantJenjangIds,
-    //     array $allowedProgramStatuses = []
-    // ) {
-    //     return TanggalPelaksanaanKegiatan::query()
-    //         ->whereKeyNot($event->id)
-    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
-    //             $q->whereIn('id_jenjang', $participantJenjangIds);
-    //         })
-    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
-    //             $q->where('priority', '<=', $priority);
-    //         })
-    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
-    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
-    //         })
-    //         ->get();
-    // }
-
-    // protected function queryCandidateEvents(
-    //     TanggalPelaksanaanKegiatan $event,
-    //     int $priority,
-    //     array $participantJenjangIds,
-    //     array $allowedProgramStatuses = []
-    // ) {
-    //     $program = $event->programKerja;
-    //     $isHR = str_contains(strtolower($program?->organization?->nama_organization ?? ''), 'hr');
-
-    //     return TanggalPelaksanaanKegiatan::query()
-    //         ->whereKeyNot($event->id)
-
-    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
-    //             $q->whereIn('id_jenjang', $participantJenjangIds);
-    //         })
-
-    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
-    //             $q->where('priority', '<=', $priority);
-    //         })
-
-    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
-    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
-    //         })
-
-    //         // 🔹 FILTER KHUSUS HR
-    //         ->when($isHR, function ($q) use ($program) {
-    //             $q->whereHas('programKerja', function ($qq) use ($program) {
-    //                 $qq->where('id_organization', $program->id_organization)
-    //                     ->whereHas('prokerPengembanganPembinaanHR');
-    //             });
-    //         })
-
-    //         ->get();
-    // }
-
     protected function queryCandidateEvents(
         TanggalPelaksanaanKegiatan $event,
         int $priority,
@@ -399,6 +370,7 @@ class ScheduleConflictChecker
 
         return TanggalPelaksanaanKegiatan::query()
             ->whereKeyNot($event->id)
+            ->doesntHave('programKerja.excludeFromCalculateJp')
 
             ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
                 $q->whereIn('id_jenjang', $participantJenjangIds);
@@ -407,6 +379,7 @@ class ScheduleConflictChecker
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
                 $q->where('priority', '<=', $priority);
             })
+
 
             ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
                 $q->whereHas(
@@ -627,29 +600,51 @@ class ScheduleConflictChecker
         return [$min ?? now(), $max ?? now()];
     }
 
+    /**
+     * Menggabungkan konflik agar tidak spamming UI.
+     * Jika nabrak event yang sama berkali-kali, jadikan 1 peringatan saja dengan info jumlahnya.
+     */
     protected function dedup(array $conflicts): array
     {
-        $seen = [];
-        $out = [];
+        $grouped = [];
 
         foreach ($conflicts as $c) {
+            // KUNCI UTAMA: Kita membuang $c['text'] dari key.
+            // Kita gabungkan berdasarkan Tipe, ID Event Musuh, dan Jenjangnya.
             $key = implode('|', [
                 $c['source_type'] ?? '',
                 $c['source_id'] ?? '',
                 $c['participant_jenjang_id'] ?? '',
                 $c['label'] ?? '',
-                $c['text'] ?? '',
             ]);
 
-            if (isset($seen[$key])) {
-                continue;
+            if (!isset($grouped[$key])) {
+                // Simpan bentrok pertama kali yang ditemukan
+                $grouped[$key] = $c;
+                $grouped[$key]['clash_count'] = 1;
+            } else {
+                // Jika ketemu lagi event musuh yang sama di hari berikutnya, tambahkan counternya
+                $grouped[$key]['clash_count']++;
             }
-
-            $seen[$key] = true;
-            $out[] = $c;
         }
 
-        return $out;
+        // Format ulang output teks untuk UI
+        $out = [];
+        foreach ($grouped as $item) {
+            if ($item['clash_count'] > 1) {
+                // Jika bentrok lebih dari 1 kali, kita ubah teksnya agar user tahu ini adalah bentrok berulang
+                $originalText = $item['text'];
+                // Contoh Hasil: "Terjadi 401 kali bentrok! Slot testing bertabrakan... s/d ... (dan 400 hari lainnya)."
+                $item['text'] = "Terjadi **{$item['clash_count']} kali** bentrok berulang! " .
+                    $originalText . " (dan " . ($item['clash_count'] - 1) . " jadwal lainnya).";
+            }
+
+            // Hapus metadata count sebelum dikirim ke Frontend agar tidak merusak format JSON lama
+            unset($item['clash_count']);
+            $out[] = $item;
+        }
+
+        return array_values($out);
     }
 
     /**
@@ -677,6 +672,7 @@ class ScheduleConflictChecker
 
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
             ->when($excludeEventId, fn($q) => $q->whereKeyNot($excludeEventId))
+            ->doesntHave('programKerja.excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
@@ -714,7 +710,11 @@ class ScheduleConflictChecker
 
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($eventSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
 
         // --- OPTIMASI O(N): GROUPING ---
         $groupedCandidateSlots  = $this->groupSlotsByDate($candidateSlots);
@@ -728,17 +728,36 @@ class ScheduleConflictChecker
 
         foreach ($eventSlots as $es) {
             $dateKey = $es->startAt->toDateString();
+            $dayOfWeek = $es->startAt->dayOfWeek;
 
-            // draft vs event
             if (isset($groupedCandidateSlots[$dateKey])) {
                 foreach ($groupedCandidateSlots[$dateKey] as $cs) {
+                    /** @var TanggalPelaksanaanKegiatan $candEvent */
                     $candEvent = $cs->meta['candidate_event'];
-                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
 
+                    // --- OPTIMASI: LIMITASI FREKUENSI HARIAN ---
+                    // Jika proker utama harian DAN proker kandidat juga berulang (bukan frekuensi 0)
+                    // Kita cukup cek 7 hari pertama saja.
+                    $isMainDaily = (int)($payload['frekuensi'] ?? 0) !== 0; // Gunakan $payload karena ini checkDraft
+                    $isCandRecurring = (int)($candEvent->frekuensi->value ?? $candEvent->frekuensi) !== 0;
+
+                    if ($isMainDaily && $isCandRecurring) {
+                        // Jika kita sudah melewati minggu pertama (7 hari), 
+                        // kita stop cek bentrok antar sesama proker berulang.
+                        // (Gunakan Carbon diffInDays dari tanggal mulai asli)
+                        if ($es->startAt->diffInDays($eventSlots[0]->startAt) >= 7) {
+                            continue;
+                        }
+                    }
+                    // -------------------------------------------
+
+                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
                     $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+
                     if (empty($intersect) || !OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
 
                     foreach ($intersect as $jid) {
+                        // Gunakan metode khusus draft, dan kirimkan $payload secara utuh
                         $conflicts[] = $this->makeEventConflictItemFromDraft($payload, $candEvent, $cs, (int) $jid);
                     }
                 }
@@ -898,5 +917,35 @@ class ScheduleConflictChecker
         }
 
         return $grouped;
+    }
+
+    /**
+     * Mengambil maksimal 7 slot yang mewakili setiap hari dalam seminggu (Senin-Minggu).
+     * Sangat berguna untuk optimasi mengecek jam sekolah pada event yang berulang panjang.
+     *
+     * @param Slot[] $slots
+     * @return Slot[]
+     */
+    protected function limitSlotsToOneWeek(array $slots): array
+    {
+        $representedDays = [];
+        $limited = [];
+
+        foreach ($slots as $slot) {
+            $dayOfWeek = $slot->startAt->dayOfWeek;
+
+            // Jika hari ini (misal: Senin) belum ada perwakilannya, simpan slot ini
+            if (!isset($representedDays[$dayOfWeek])) {
+                $representedDays[$dayOfWeek] = true;
+                $limited[] = $slot;
+            }
+
+            // Jika sudah terwakili 7 hari penuh (0-6), langsung berhenti looping
+            if (count($representedDays) === 7) {
+                break;
+            }
+        }
+
+        return $limited;
     }
 }
