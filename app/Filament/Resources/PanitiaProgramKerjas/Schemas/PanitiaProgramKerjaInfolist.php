@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\PanitiaProgramKerjas\Schemas;
 
 use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
 use Filament\Infolists\Components\RepeatableEntry;
-use Filament\Infolists\Components\RepeatableEntry\TableColumn;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 
 class PanitiaProgramKerjaInfolist
 {
@@ -14,36 +14,79 @@ class PanitiaProgramKerjaInfolist
     {
         return $schema
             ->schema([
-                Section::make('Informasi Project')->schema([
-                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Project'),
-                ])->columnSpanFull(),
-                Section::make('Informasi Panitia')
+                // Section 1: Informasi Project
+                Section::make('Informasi Project')
+                    ->description('Detail utama dari program kerja yang dilaksanakan.')
                     ->schema([
-                        RepeatableEntry::make('panitiaProgramKerja')
-                            ->grid(2)
+                        TextEntry::make('programKerja.nama_program_kerja')
+                            ->label('Nama Project')
+                            ->weight('bold')
+                            ->color('primary'),
+                    ])
+                    ->columnSpanFull(),
+
+                // Section 2: Informasi Panitia (Nested)
+                Section::make('Informasi Panitia & Jadwal')
+                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan kegiatan.')
+                    ->schema([
+
+                        // Level 1: Tanggal Pelaksanaan
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
+                            ->contained(false) // Menghilangkan border luar agar lebih clean
                             ->schema([
-                                TextEntry::make('peranPanitia.peran_panitia')->label('Peran'),
-                                RepeatableEntry::make('aktorPanitiaProgramKerja')
-                                    ->label('Aktor')
-                                    ->grid(2)
+
+                                // Ganti 'tanggal.nama_tanggal' dengan relasi tanggal yang sesuai di Model kamu
+                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan')
+                                    ->label('Event')
+                                    ->badge()
+                                    ->color('success')
+                                    ->icon('heroicon-m-calendar'),
+
+                                // Level 2: Kepanitiaan di dalam tanggal tersebut
+                                RepeatableEntry::make('panitiaProgramKerja')
+                                    ->hiddenLabel()
+                                    ->contained(true)
                                     ->schema([
-                                        TextEntry::make('employee.nama')->hiddenLabel(),
-                                        TextEntry::make('employee.job_level')->hiddenLabel(),
-                                    ]),
-                                RepeatableEntry::make('tugasPanitiaProgramKerja')
-                                    ->label('Tugas')
-                                    ->schema([
-                                        TextEntry::make('tugas')
-                                            ->hiddenLabel(),
-                                        // TextEntry::make('tools')
-                                        //     ->hiddenLabel()
-                                    ]),
+
+                                        TextEntry::make('peranPanitia.peran_panitia')
+                                            ->label('Peran')
+                                            ->weight('bold')
+                                            ->icon('heroicon-m-identification'),
+
+                                        // Membagi Aktor dan Tugas menjadi 2 kolom agar sejajar dan rapi
+                                        Grid::make(2)->schema([
+
+                                            // Level 3: Aktor
+                                            RepeatableEntry::make('aktorPanitiaProgramKerja')
+                                                ->label('Anggota Tim')
+                                                ->schema([
+                                                    TextEntry::make('employee.nama')
+                                                        ->hiddenLabel()
+                                                        ->icon('heroicon-m-user'),
+                                                ])
+                                                ->grid(1)
+                                                ->columnSpan(1),
+
+                                            // Level 3: Tugas
+                                            RepeatableEntry::make('tugasPanitiaProgramKerja')
+                                                ->label('Tugas & Tools')
+                                                ->schema([
+                                                    TextEntry::make('tugas')
+                                                        ->hiddenLabel()
+                                                        ->icon('heroicon-m-check-circle'),
+                                                ])
+                                                ->grid(1)
+                                                ->columnSpan(1),
+
+                                        ]),
+                                    ])
+                                    ->columnSpanFull(),
                             ])
                             ->columnSpanFull(),
                     ])
-                    ->columnSpanFull()
-                    ->collapsible(),
+                    ->collapsible()
+                    ->columnSpanFull(),
             ]);
     }
 }

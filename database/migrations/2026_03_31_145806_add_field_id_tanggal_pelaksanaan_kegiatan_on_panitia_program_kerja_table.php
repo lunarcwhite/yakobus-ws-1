@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('panitia_program_kerjas', function (Blueprint $table) {
-            $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
         });
     }
 
@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('panitia_program_kerjas', function (Blueprint $table) {
-            $table->dropColumn('id_tgl_event');
+            $table->dropColumn('id_tanggal_pelaksanaan_kegiatan');
         });
     }
 };

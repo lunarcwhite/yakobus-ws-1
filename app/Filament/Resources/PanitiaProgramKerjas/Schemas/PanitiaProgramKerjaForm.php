@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PanitiaProgramKerjas\Schemas;
 
+use App\Models\PeranPanitia;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -81,8 +82,18 @@ class PanitiaProgramKerjaForm
                         Repeater::make('panitiaProgramKerja')
                             ->reorderable(false)
                             ->hiddenLabel()
+                            ->collapsible()
                             ->cloneable()
                             ->createItemButtonLabel('Buat panitia untuk peran lain')
+                            ->itemLabel(function (array $state): string {
+                                $peran = '';
+                                if (! empty($state['id_peran_panitia'])) {
+                                    $namaPeran = PeranPanitia::find($state['id_peran_panitia']);
+                                    $peran = $namaPeran?->peran_panitia ?? '';
+                                }
+
+                                return $peran;
+                            })
                             ->schema([
                                 Select::make('id_peran_panitia')
                                     ->label('Peran panitia')
@@ -98,7 +109,6 @@ class PanitiaProgramKerjaForm
                                 Repeater::make('aktorPanitiaProgramKerja')
                                     ->reorderable(false)
                                     ->hiddenLabel()
-                                    ->cloneable()
                                     ->label('Aktor')
                                     ->createItemButtonLabel('Tambah aktor')
                                     ->table([
@@ -114,7 +124,6 @@ class PanitiaProgramKerjaForm
                                 Repeater::make('tugasPanitiaProgramKerja')
                                     ->reorderable(false)
                                     ->hiddenLabel()
-                                    ->cloneable()
                                     ->label('Tugas panitia')
                                     ->createItemButtonLabel('Tambah tugas panitia')
                                     ->table([

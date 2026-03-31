@@ -22,10 +22,43 @@ class ViewPanitiaProgramKerja extends ViewRecord
 
         $idProgram = $record->id_program_kerja;
 
-        // Attach custom query results to the record dynamically
-        $panitiaProgramKerja = PanitiaProgramKerja::where('id_program_kerja', $idProgram)->get();
+        // 1. Ambil data panitia beserta relasi child-nya
+        $panitias = PanitiaProgramKerja::where('id_program_kerja', $idProgram)
+            ->with(
+                [
+                    'aktorPanitiaProgramKerja',
+                    'tugasPanitiaProgramKerja',
+                    'tanggalPelaksanaanKegiatan',
+                    'aktorPanitiaProgramKerja.employee',
+                    'peranPanitia'
+                ]
+            )
+            ->get();
 
-        $record->panitiaProgramKerja = $panitiaProgramKerja;
+        // 2. Kelompokkan berdasarkan ID tanggal pelaksanaan
+        $groupedPanitias = $panitias->groupBy('id_tanggal_pelaksanaan_kegiatan');
+
+        dd($groupedPanitias);
+
+        $tanggalPelaksanaanKegiatan = [];
+
+        // 3. Bentuk ulang array sesuai dengan hierarki DD
+        foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
+            $tanggalPelaksanaanKegiatan[] = [
+                'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                'panitiaProgramKerja' => $panitiaGroup->map(fn($item) => [
+                    'id' => $item->id,
+                    'id_program_kerja' => $item->id_program_kerja,
+                    'id_peran_panitia' => $item->id_peran_panitia,
+                    'aktorPanitiaProgramKerja' => $item->aktorPanitiaProgramKerja->toArray(),
+                    'tugasPanitiaProgramKerja' => $item->tugasPanitiaProgramKerja->toArray(),
+                ])->toArray(),
+            ];
+        }
+
+        // 4. Attach custom query results to the record dynamically
+        // Gunakan key 'tanggalPelaksanaanKegiatan' agar dibaca oleh Repeater utama di form
+        $record->tanggalPelaksanaanKegiatan = $tanggalPelaksanaanKegiatan;
 
         return $record;
     }

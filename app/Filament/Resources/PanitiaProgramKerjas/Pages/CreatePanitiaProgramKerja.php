@@ -44,7 +44,7 @@ class CreatePanitiaProgramKerja extends CreateRecord
                     $panitia = PanitiaProgramKerja::create([
                         'id_program_kerja' => $this->programKerjaId,
                         'id_peran_panitia' => $item['id_peran_panitia'] ?? null,
-                        // 'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan, // Tambahkan jika perlu
+                        'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan, // Tambahkan jika perlu
                     ]);
 
                     // 2. Simpan Child: Aktor
@@ -61,7 +61,6 @@ class CreatePanitiaProgramKerja extends CreateRecord
                         $panitia->tugasPanitiaProgramKerja()->createMany(
                             array_map(fn($tugas) => [
                                 'tugas' => $tugas['tugas'] ?? null,
-                                'tools' => $tugas['tools'] ?? null,
                             ], $item['tugasPanitiaProgramKerja'])
                         );
                     }

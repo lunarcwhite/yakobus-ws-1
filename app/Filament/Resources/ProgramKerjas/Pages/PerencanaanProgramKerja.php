@@ -36,7 +36,7 @@ class PerencanaanProgramKerja extends ViewRecord
         // Status
         $data = $isDataFound ? 'Terdata' : 'Belum terdata';
         $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
-        $statColor = $isDataFound ? 'success' : 'primary';
+        $statColor = $isDataFound ? 'info' : 'primary';
 
         // Logika pencarian record dan URL
         if ($isDataFound) {
@@ -120,7 +120,7 @@ class PerencanaanProgramKerja extends ViewRecord
                             ]),
 
                         Tab::make('Linimasa Project')
-                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusLinimasa['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('linimasa_state')
@@ -137,7 +137,7 @@ class PerencanaanProgramKerja extends ViewRecord
                             ]),
 
                         Tab::make('Daftar Materi')
-                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('materi_state')
@@ -164,7 +164,7 @@ class PerencanaanProgramKerja extends ViewRecord
                             ]),
 
                         Tab::make('Daftar Kebutuhan')
-                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('kebutuhan_state')

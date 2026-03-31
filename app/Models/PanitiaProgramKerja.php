@@ -11,7 +11,7 @@ class PanitiaProgramKerja extends Model
     protected $fillable = [
         'id_peran_panitia',
         'id_program_kerja',
-        'id_tgl_event'
+        'id_tanggal_pelaksanaan_kegiatan',
     ];
 
     /**
@@ -56,6 +56,6 @@ class PanitiaProgramKerja extends Model
 
     public function tanggalPelaksanaanKegiatan()
     {
-        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event', 'id');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }
