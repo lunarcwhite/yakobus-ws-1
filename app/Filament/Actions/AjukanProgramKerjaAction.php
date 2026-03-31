@@ -75,22 +75,48 @@ class AjukanProgramKerjaAction
             })
             ->action(function (ProgramKerja $record, array $data) {
                 $user = auth()->user();
+                if (!$user) return; // Keamanan dasar
 
-                if (!empty($data['has_conflict']) && !empty($data['catatan_bentrok'])) {
-                    $record->catatanProgramKerja()->create([
-                        'catatan' => $data['catatan_bentrok'],
-                        'created_by' => $user->id,
-                    ]);
+                $orgName = $user->organization?->nama_organization; // Gunakan ?-> untuk mencegah null error
+                $isFastTrack = in_array($orgName, ["GA1", "GA2"]);
+
+                // Tentukan target status & phase berdasarkan organisasi
+                $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
+                $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
+
+                try {
+                    // Gunakan DB Transaction agar Catatan dan Status tersimpan secara atomik (bersamaan)
+                    DB::transaction(function () use ($record, $data, $user, $targetStatus, $targetPhase) {
+
+                        // 1. Simpan Catatan Bentrok (jika ada)
+                        if (!empty($data['has_conflict']) && !empty($data['catatan_bentrok'])) {
+                            $record->catatanProgramKerja()->create([
+                                'catatan' => $data['catatan_bentrok'],
+                                'created_by' => $user->id,
+                            ]);
+                        }
+
+                        // 2. Update Status menggunakan Updater yang tersentralisasi
+                        app(ProgramKerjaStatusUpdater::class)->update(
+                            record: $record,
+                            toStatus: $targetStatus,
+                            phase: $targetPhase,
+                            actor: $user,
+                            enforceTransition: true
+                        );
+                    });
+
+                    Notification::make()
+                        ->title('Project berhasil diajukan')
+                        ->success()
+                        ->send();
+                } catch (\Throwable $th) {
+                    report($th); // Catat error di log Laravel
+                    Notification::make()
+                        ->title('Gagal mengajukan project: ' . $th->getMessage())
+                        ->danger()
+                        ->send();
                 }
-
-                app(ProgramKerjaStatusUpdater::class)->update(
-                    record: $record,
-                    toStatus: StatusApproval::DIAJUKAN,
-                    phase: 'Diajukan',
-                    actor: auth()->user(),
-                );
-
-                Notification::make()->title('Project Berhasil Diajukan')->success()->send();
             });
     }
 }

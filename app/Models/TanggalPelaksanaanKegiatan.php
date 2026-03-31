@@ -117,4 +117,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasOne(BiWeeklyDates::class, 'id_tgl_event');
     }
+
+    public function panitiaEvent()
+    {
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_tgl_event', 'id');
+    }
 }
