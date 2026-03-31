@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Widgets\Konflik\ConflictMatrixWidget as KonflikConflictMatrixWidget;
+use App\Filament\Widgets\Konflik\ConflictMatrixWidget;
 use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
 use App\Filament\Widgets\Penjadwalan\JpDemand;
 use App\Filament\Widgets\Penjadwalan\JpKelasStatusTableWidget;
@@ -14,7 +14,6 @@ use App\Filament\Widgets\Penjadwalan\JpSurplusDefisitWidget;
 use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
 use App\Filament\Widgets\Penjadwalan\TopDemandProjectWidget;
 use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
-use App\Livewire\ConflictMatrixWidget;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -34,7 +33,7 @@ class DashboardPenjadwalan extends Page
     protected function getHeaderWidgets(): array
     {
         return [
-            KonflikConflictMatrixWidget::class,
+            ConflictMatrixWidget::class,
             JpMingguanTableWidget::class,
             JpKelasStatusTableWidget::class,
             // ModalWaktuOverview::class,
