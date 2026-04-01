@@ -102,11 +102,11 @@ class ProgramKerja extends Model
         }
 
         // Outcome wajib ada
-        if ($this->outcomes()->whereNotNull('outcome')->count() == 0) {
+        if ($this->outcome()->whereNotNull('outcome')->count() == 0) {
             $missing[] = 'Outcome';
         }
 
-        foreach ($this->outcomes()->get() as $outcome) {
+        foreach ($this->outcome()->get() as $outcome) {
             if (
                 $outcome->indikatorOutcome()
                 ->whereNull('indikator_outcome')
@@ -352,7 +352,7 @@ class ProgramKerja extends Model
         return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
     }
 
-    public function outcomes()
+    public function outcome()
     {
         return $this->hasMany(Outcome::class, 'id_program_kerja');
     }
@@ -625,17 +625,17 @@ class ProgramKerja extends Model
                 ->orWhereNull('id_kategori_outcome');
 
             // Outcome wajib ada
-            $q->orWhereDoesntHave('outcomes', function (Builder $oq) {
+            $q->orWhereDoesntHave('outcome', function (Builder $oq) {
                 $oq->whereNotNull('outcome');
             });
 
             // Ada indikator outcome null
-            $q->orWhereHas('outcomes.indikatorOutcome', function (Builder $iq) {
+            $q->orWhereHas('outcome.indikatorOutcome', function (Builder $iq) {
                 $iq->whereNull('indikator_outcome');
             });
 
             // Ada output outcome null
-            $q->orWhereHas('outcomes.outputOutcome', function (Builder $oq) {
+            $q->orWhereHas('outcome.outputOutcome', function (Builder $oq) {
                 $oq->whereNull('output_outcome');
             });
 

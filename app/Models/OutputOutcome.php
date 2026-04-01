@@ -51,6 +51,6 @@ class OutputOutcome extends Model
      */
     public function daftarMateri(): HasMany
     {
-        return $this->hasMany(DaftarMateri::class, 'id_output_outcome', 'id`');
+        return $this->hasMany(DaftarMateri::class, 'id_output_outcome', 'id');
     }
 }

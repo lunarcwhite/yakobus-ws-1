@@ -120,6 +120,11 @@ class TanggalPelaksanaanKegiatan extends Model
 
     public function panitiaEvent()
     {
-        return $this->hasMany(PanitiaProgramKerja::class, 'id_tgl_event', 'id');
+        return $this->hasMany(PanitiaProgramKerja::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function daftarMateri()
+    {
+        return $this->hasMany(DaftarMateri::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

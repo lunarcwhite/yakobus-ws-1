@@ -9,10 +9,10 @@ class DaftarMateri extends Model
 {
     protected $fillable = [
         'id_program_kerja',
-        'materi',
-        'tujuan',
         'id_output_outcome',
         'keterangan',
+        'materi',
+        'id_tanggal_pelaksanaan_kegiatan'
     ];
 
     /**
@@ -33,5 +33,15 @@ class DaftarMateri extends Model
     public function outputOutcome(): BelongsTo
     {
         return $this->belongsTo(OutputOutcome::class, 'id_output_outcome', 'id');
+    }
+
+    public function tujuanMateri()
+    {
+        return $this->hasMany(TujuanMateri::class, 'id_daftar_materi', 'id');
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

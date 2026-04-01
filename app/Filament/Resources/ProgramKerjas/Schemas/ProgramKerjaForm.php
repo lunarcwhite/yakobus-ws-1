@@ -195,11 +195,11 @@ class ProgramKerjaForm
                         ->completedIcon(Heroicon::ArrowDownCircle)
                         ->schema([
                             Section::make('')->schema([
-                                Repeater::make('outcomes')
+                                Repeater::make('outcome')
                                     // ->hint('What are the final results you want to achieve?')
                                     ->itemLabel(fn(array $state): ?string => $state['outcome'] ?? 'Outcome baru') // Nama dinamis
                                     ->collapsible()
-                                    ->label('Outcomes')
+                                    ->label('Outcome')
                                     ->relationship()
                                     ->addActionLabel('Tambah Outcome')
                                     ->schema([

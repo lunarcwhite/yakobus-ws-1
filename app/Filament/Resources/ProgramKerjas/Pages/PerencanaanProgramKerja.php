@@ -8,8 +8,10 @@ use App\Models\DaftarMateri;
 use App\Models\DaftarKebutuhan;
 use App\Models\FaseProgramKerja;
 use App\Models\LinimasaProgramKerja;
+use App\Models\OutputOutcome;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -29,6 +31,18 @@ class PerencanaanProgramKerja extends ViewRecord
     public function getRecord(): Model
     {
         return parent::getRecord();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('lihat_project')
+                ->label('Lihat project')
+                ->color('info')
+                ->url(function () {
+                    return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+                }),
+        ];
     }
 
     /**
@@ -237,16 +251,156 @@ class PerencanaanProgramKerja extends ViewRecord
                             ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
+                                // Tampilkan EmptyState jika data TIDAK ditemukan
                                 EmptyState::make('materi_state')
                                     ->heading($statusMateri['data'])
                                     ->description($statusMateri['is_found'] ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk program ini.')
                                     ->icon($statusMateri['icon'])
+                                    ->visible(fn() => ! $statusMateri['is_found'])
                                     ->footer([
                                         Action::make('actionMateri')
-                                            ->label($statusMateri['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->label('Tambah Data')
                                             ->url($statusMateri['url'])
                                             ->color($statusMateri['color'])
-                                            ->icon($statusMateri['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                            ->icon('heroicon-m-plus'),
+                                    ]),
+
+                                // Section Data Materi (Hanya tampil jika data ditemukan)
+                                Section::make('Informasi Materi')
+                                    ->visible(fn() => $statusMateri['is_found'])
+                                    ->headerActions([
+                                        Action::make('edit_materi')
+                                            ->label('Edit Materi')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->url($statusMateri['url']), // Asumsi URL ini mengarah ke form Edit
+
+                                        Action::make('delete_materi')
+                                            ->label('Hapus Semua Materi')
+                                            ->color('danger')
+                                            ->icon('heroicon-m-trash')
+                                            ->requiresConfirmation()
+                                            ->action(function ($record) {
+                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi 
+                                                // asalkan kamu sudah mengatur cascadeOnDelete di migration-nya.
+                                                DaftarMateri::where('id_program_kerja', $record->id)->delete();
+                                            })
+                                            ->after(fn() => redirect(request()->header('Referer')))
+                                            ->successNotificationTitle('Semua materi berhasil dihapus')
+                                    ])
+                                    ->schema([
+                                        // Level 1: Tanggal Pelaksanaan Kegiatan
+                                        RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                                            ->label('Jadwal Pelaksanaan')
+                                            ->hiddenLabel() // Disembunyikan karena sudah ada judul Section
+                                            ->contained(false)
+                                            ->state(function ($record) {
+                                                // 1. Ambil data materi beserta relasi tujuanMateri
+                                                $materis = DaftarMateri::with('tujuanMateri')
+                                                    ->where('id_program_kerja', $record->id)
+                                                    ->get();
+
+                                                // Jika kosong, kembalikan array kosong
+                                                if ($materis->isEmpty()) return [];
+
+                                                // 2. Ambil OutputOutcome untuk accessor
+                                                $outputIds = $materis->pluck('id_output_outcome')->unique();
+                                                $outputOutcomes = OutputOutcome::whereIn('id', $outputIds)->get()->keyBy('id');
+
+                                                // 3. Susun Data
+                                                $tanggalPelaksanaanKegiatan = [];
+                                                $groupedByTanggal = $materis->groupBy('id_tanggal_pelaksanaan_kegiatan');
+
+                                                foreach ($groupedByTanggal as $idTanggal => $itemsByTanggal) {
+                                                    $outputKunciList = [];
+                                                    $groupedByOutput = $itemsByTanggal->groupBy('id_output_outcome');
+
+                                                    foreach ($groupedByOutput as $idOutput => $itemsByOutput) {
+                                                        $daftarMateriList = [];
+
+                                                        foreach ($itemsByOutput as $row) {
+                                                            $tujuanMateriList = [];
+
+                                                            if ($row->tujuanMateri) {
+                                                                foreach ($row->tujuanMateri as $tujuan) {
+                                                                    $tujuanMateriList[] = [
+                                                                        'tujuan'    => $tujuan->tujuan,
+                                                                        'karakter'  => $tujuan->karakter,
+                                                                        'indikator' => $tujuan->indikator,
+                                                                    ];
+                                                                }
+                                                            }
+
+                                                            $daftarMateriList[] = [
+                                                                'materi'       => $row->materi,
+                                                                'tujuanMateri' => $tujuanMateriList,
+                                                            ];
+                                                        }
+
+                                                        $outputString = $outputOutcomes->get($idOutput)?->output_kunci ?? 'Output Tidak Ditemukan';
+
+                                                        $outputKunciList[] = [
+                                                            'id_output_outcome' => $outputString,
+                                                            'daftarMateri'      => $daftarMateriList,
+                                                        ];
+                                                    }
+
+                                                    // Untuk mendapatkan nama Event/Tanggal aslinya, kamu mungkin perlu 
+                                                    // meload relasi TanggalPelaksanaanKegiatan di awal jika tersedia.
+                                                    // Sementara kita tampilkan ID-nya sesuai kode awalmu.
+                                                    $tanggalPelaksanaanKegiatan[] = [
+                                                        'id_tanggal_pelaksanaan_kegiatan' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
+                                                        'outputKunci'                     => $outputKunciList,
+                                                    ];
+                                                }
+
+                                                return $tanggalPelaksanaanKegiatan;
+                                            })
+                                            ->schema([
+                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan')
+                                                    ->label('Event')
+                                                    ->badge()
+                                                    ->color('success')
+                                                    ->icon('heroicon-m-calendar'),
+
+                                                // Level 2: Output Kunci
+                                                RepeatableEntry::make('outputKunci')
+                                                    ->hiddenLabel()
+                                                    ->contained(false)
+                                                    ->schema([
+                                                        TextEntry::make('id_output_outcome')
+                                                            ->label('Output Kunci')
+                                                            ->color('primary')
+                                                            ->weight('bold')
+                                                            ->icon('heroicon-m-flag'),
+
+                                                        // Level 3: Daftar Materi
+                                                        RepeatableEntry::make('daftarMateri')
+                                                            ->hiddenLabel()
+                                                            ->contained(true)
+                                                            ->schema([
+                                                                TextEntry::make('materi')
+                                                                    ->label('Materi')
+                                                                    ->weight('bold')
+                                                                    ->columnSpanFull(),
+
+                                                                // Level 4: Tujuan Materi
+                                                                RepeatableEntry::make('tujuanMateri')
+                                                                    ->label('Tujuan & Indikator')
+                                                                    ->table([
+                                                                        TableColumn::make('Tujuan'),
+                                                                        TableColumn::make('Karakter'),
+                                                                        TableColumn::make('Indikator'),
+                                                                    ])
+                                                                    ->schema([
+                                                                        TextEntry::make('tujuan')->label('Tujuan'),
+                                                                        TextEntry::make('karakter')->label('Karakter'),
+                                                                        TextEntry::make('indikator')->label('Indikator'),
+                                                                    ])
+                                                                    ->columns(3)
+                                                                    ->columnSpanFull(),
+                                                            ])
+                                                    ])
+                                            ])
                                     ])
                             ]),
 

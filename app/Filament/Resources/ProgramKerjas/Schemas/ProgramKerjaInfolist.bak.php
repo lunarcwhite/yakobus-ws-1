@@ -116,7 +116,7 @@ class ProgramKerjaInfolist
                             })
                             ->schema([
                                 self::layoutWithRevision('Outcome', 'Outcome', [
-                                    RepeatableEntry::make('outcomes')
+                                    RepeatableEntry::make('outcome')
                                         ->grid(2)
                                         ->hiddenLabel()
                                         ->schema([

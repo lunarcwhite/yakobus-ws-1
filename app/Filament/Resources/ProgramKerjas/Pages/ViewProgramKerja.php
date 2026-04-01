@@ -47,6 +47,16 @@ class ViewProgramKerja extends ViewRecord
                         StatusApproval::hiddenForEditable()
                     )
                 ),
+            Action::make('lihat_perencanaan')
+                ->label('Lihat perencanaan project')
+                ->color('info')
+                ->visible(
+                    fn(ProgramKerja $record) => $user->hasRole('PIC')
+                        && $record->status_approval == StatusApproval::DIAPPROVE_PLH
+                )
+                ->url(function () {
+                    return $this->getResource()::getUrl('perencanaan', ['record' => $this->getRecord()]);
+                }),
         ];
     }
 

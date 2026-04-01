@@ -179,7 +179,7 @@ class ProgramKerjaTabs
                     'Outcome',
                     'Outcome',
                     [
-                        RepeatableEntry::make('outcomes')
+                        RepeatableEntry::make('outcome')
                             ->grid(2)
                             ->hiddenLabel()
                             ->schema([
