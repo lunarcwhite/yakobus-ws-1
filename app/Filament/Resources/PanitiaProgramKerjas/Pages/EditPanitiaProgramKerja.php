@@ -21,6 +21,8 @@ class EditPanitiaProgramKerja extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
+        $this->programKerjaId = $this->record->id_program_kerja;
+
         $idProgramKerja = $this->record->id_program_kerja;
 
         // 1. Load data panitia beserta relasi childnya secara eager
@@ -58,106 +60,48 @@ class EditPanitiaProgramKerja extends EditRecord
     {
         $this->programKerjaId = $data['id_program_kerja'];
 
-        return DB::transaction(function () use ($record, $data) {
-            $incomingPanitiaIds = [];
+        $programKerjaId = $this->programKerjaId;
 
-            // Loop level 1: Iterasi tanggal pelaksanaan kegiatan
+        return DB::transaction(function () use ($data, $programKerjaId, $record) {
+
+            // Hapus dulu di dalam transaction
+            PanitiaProgramKerja::where('id_program_kerja', $programKerjaId)->delete();
+
+            $lastPanitia = null;
+
             foreach ($data['tanggalPelaksanaanKegiatan'] ?? [] as $tglKegiatan) {
 
                 $idTanggalPelaksanaan = $tglKegiatan['id_tanggal_pelaksanaan_kegiatan'] ?? null;
 
-                // Loop level 2: Iterasi panitia di dalam tanggal tersebut
                 foreach ($tglKegiatan['panitiaProgramKerja'] ?? [] as $item) {
 
-                    $panitiaId = $item['id'] ?? null;
+                    $panitia = PanitiaProgramKerja::create([
+                        'id_program_kerja' => $programKerjaId,
+                        'id_peran_panitia' => $item['id_peran_panitia'] ?? null,
+                        'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan,
+                    ]);
 
-                    // 1. Update atau Buat Panitia (Hindari updateOrCreate dengan banyak kondisi)
-                    if ($panitiaId) {
-                        $panitia = PanitiaProgramKerja::find($panitiaId);
-                        if ($panitia) {
-                            $panitia->update([
-                                'id_program_kerja' => $this->programKerjaId,
-                                'id_peran_panitia' => $item['id_peran_panitia'] ?? null,
-                                'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan,
-                            ]);
-                        }
-                    } else {
-                        $panitia = PanitiaProgramKerja::create([
-                            'id_program_kerja' => $this->programKerjaId,
-                            'id_peran_panitia' => $item['id_peran_panitia'] ?? null,
-                            'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan,
-                        ]);
+                    if (!empty($item['aktorPanitiaProgramKerja'])) {
+                        $panitia->aktorPanitiaProgramKerja()->createMany(
+                            array_map(fn($aktor) => [
+                                'id_employee' => $aktor['id_employee'] ?? null,
+                            ], $item['aktorPanitiaProgramKerja'])
+                        );
                     }
 
-                    if (!$panitia) continue; // Skip jika gagal
-
-                    $incomingPanitiaIds[] = $panitia->id;
-
-                    // 🌟 KUNCI FIX CLONE: Cek apakah parent (Panitia) ini baru dibuat
-                    $isNewPanitia = $panitia->wasRecentlyCreated;
-
-                    // 2. Sinkronisasi Aktor (Child)
-                    $incomingAktorIds = [];
-                    foreach ($item['aktorPanitiaProgramKerja'] ?? [] as $aktor) {
-                        $aktorId = $aktor['id'] ?? null;
-
-                        // Jika Panitia ini hasil clone, paksa Aktor di dalamnya jadi data baru
-                        if ($isNewPanitia) {
-                            $aktorId = null;
-                        }
-
-                        if ($aktorId) {
-                            $newAktor = $panitia->aktorPanitiaProgramKerja()->updateOrCreate(
-                                ['id' => $aktorId],
-                                ['id_employee' => $aktor['id_employee'] ?? null]
-                            );
-                        } else {
-                            $newAktor = $panitia->aktorPanitiaProgramKerja()->create([
-                                'id_employee' => $aktor['id_employee'] ?? null
-                            ]);
-                        }
-                        $incomingAktorIds[] = $newAktor->id;
-                    }
-                    // Hapus aktor yang dihapus di UI
-                    $panitia->aktorPanitiaProgramKerja()->whereNotIn('id', $incomingAktorIds)->delete();
-
-                    // 3. Sinkronisasi Tugas (Child)
-                    $incomingTugasIds = [];
-                    foreach ($item['tugasPanitiaProgramKerja'] ?? [] as $tugas) {
-                        $tugasId = $tugas['id'] ?? null;
-
-                        // Jika Panitia ini hasil clone, paksa Tugas di dalamnya jadi data baru
-                        if ($isNewPanitia) {
-                            $tugasId = null;
-                        }
-
-                        if ($tugasId) {
-                            $newTugas = $panitia->tugasPanitiaProgramKerja()->updateOrCreate(
-                                ['id' => $tugasId],
-                                [
-                                    'tugas' => $tugas['tugas'] ?? null,
-                                    'tools' => $tugas['tools'] ?? null,
-                                ]
-                            );
-                        } else {
-                            $newTugas = $panitia->tugasPanitiaProgramKerja()->create([
+                    if (!empty($item['tugasPanitiaProgramKerja'])) {
+                        $panitia->tugasPanitiaProgramKerja()->createMany(
+                            array_map(fn($tugas) => [
                                 'tugas' => $tugas['tugas'] ?? null,
-                                'tools' => $tugas['tools'] ?? null,
-                            ]);
-                        }
-                        $incomingTugasIds[] = $newTugas->id;
+                            ], $item['tugasPanitiaProgramKerja'])
+                        );
                     }
-                    // Hapus tugas yang dihapus di UI
-                    $panitia->tugasPanitiaProgramKerja()->whereNotIn('id', $incomingTugasIds)->delete();
+
+                    $lastPanitia = $panitia;
                 }
             }
 
-            // 4. Hapus Panitia yang tidak ada lagi di form
-            PanitiaProgramKerja::where('id_program_kerja', $this->programKerjaId)
-                ->whereNotIn('id', $incomingPanitiaIds)
-                ->delete();
-
-            return $record;
+            return $lastPanitia ?? $record;
         });
     }
 
@@ -173,15 +117,6 @@ class EditPanitiaProgramKerja extends EditRecord
                         ? static::getResource()::getUrl('index')
                         : url()->previous()
                 ),
-
-            ViewAction::make()
-                ->color('info'),
-
-            DeleteAction::make()
-                ->action(function (PanitiaProgramKerja $record) {
-                    // Menghapus semua panitia yang terkait dengan program kerja tersebut
-                    PanitiaProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete();
-                }),
         ];
     }
 

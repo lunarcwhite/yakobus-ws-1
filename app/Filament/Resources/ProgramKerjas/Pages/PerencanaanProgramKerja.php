@@ -9,8 +9,13 @@ use App\Models\DaftarKebutuhan;
 use App\Models\FaseProgramKerja;
 use App\Models\LinimasaProgramKerja;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\EmptyState;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
@@ -52,7 +57,7 @@ class PerencanaanProgramKerja extends ViewRecord
             }
 
             if ($record) {
-                $url = route("filament.admin.resources.{$resourceName}.view", [
+                $url = route("filament.admin.resources.{$resourceName}.edit", [
                     'record' => $record->id,
                 ]);
             } else {
@@ -110,13 +115,105 @@ class PerencanaanProgramKerja extends ViewRecord
                                     ->heading($statusPanitia['data'])
                                     ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
                                     ->icon($statusPanitia['icon'])
+                                    ->visible(fn() => ! $statusPanitia['is_found'])
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusPanitia['is_found'] ? 'Lihat Data' : 'Tambah Data')
                                             ->url($statusPanitia['url'])
                                             ->color($statusPanitia['color'])
                                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi Panitia & Jadwal')
+                                    ->visible(fn() => $statusPanitia['is_found'])
+                                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
+                                    ->headerActions([
+                                        // Pindahkan action Edit/Delete ke sini agar spesifik untuk Panitia
+                                        Action::make('edit_panitia')
+                                            ->label('Edit Kepanitiaan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->url($statusPanitia['url']), // URL menuju form Edit Panitia
+                                        Action::make('delete_panitia')
+                                            ->label('Hapus Semua Panitia')
+                                            ->color('danger')
+                                            ->icon('heroicon-m-trash')
+                                            ->requiresConfirmation()
+                                            ->action(function ($record) {
+                                                PanitiaProgramKerja::where('id_program_kerja', $record->id)->delete();
+                                            })
+                                            ->after(fn() => redirect(request()->header('Referer')))
+                                            ->successNotificationTitle('Semua panitia berhasil dihapus')
                                     ])
+                                    ->schema([
+                                        RepeatableEntry::make('susunanKepanitiaan') // Nama virtual
+                                            ->hiddenLabel()
+                                            ->contained(false)
+                                            ->state(function ($record) {
+                                                // LOGIKA DARI getRecord() DIPINDAHKAN KE SINI
+                                                $panitias = PanitiaProgramKerja::where('id_program_kerja', $record->id)
+                                                    ->with([
+                                                        'aktorPanitiaProgramKerja.employee',
+                                                        'tugasPanitiaProgramKerja',
+                                                        'tanggalPelaksanaanKegiatan',
+                                                        'peranPanitia'
+                                                    ])
+                                                    ->get();
+
+                                                $groupedPanitias = $panitias->groupBy('id_tanggal_pelaksanaan_kegiatan');
+                                                $hasilArray = [];
+
+                                                foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
+                                                    $hasilArray[] = [
+                                                        'nama_event' => $panitiaGroup[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal ?? 'Tanpa Tanggal',
+                                                        'panitiaDetail' => $panitiaGroup->map(fn($item) => [
+                                                            'peran' => $item->peranPanitia->peran_panitia ?? 'Tidak ada peran',
+                                                            'aktor' => $item->aktorPanitiaProgramKerja->toArray(),
+                                                            'tugas' => $item->tugasPanitiaProgramKerja->toArray(),
+                                                        ])->toArray(),
+                                                    ];
+                                                }
+
+                                                return $hasilArray;
+                                            })
+                                            ->schema([
+                                                // Level 1: Tanggal Pelaksanaan
+                                                TextEntry::make('nama_event') // Sesuai key array di state()
+                                                    ->label('Event')
+                                                    ->badge()
+                                                    ->color('success')
+                                                    ->icon('heroicon-m-calendar'),
+
+                                                // Level 2: Kepanitiaan di dalam tanggal tersebut
+                                                RepeatableEntry::make('panitiaDetail') // Sesuai key array di state()
+                                                    ->hiddenLabel()
+                                                    ->contained(true)
+                                                    ->schema([
+                                                        TextEntry::make('peran') // Sesuai key array
+                                                            ->label('Peran')
+                                                            ->weight('bold')
+                                                            ->icon('heroicon-m-identification'),
+
+                                                        Grid::make(2)->schema([
+                                                            // Level 3: Aktor
+                                                            RepeatableEntry::make('aktor')
+                                                                ->label('Anggota Tim')
+                                                                ->schema([
+                                                                    TextEntry::make('employee.nama')
+                                                                        ->hiddenLabel()
+                                                                        ->icon('heroicon-m-user'),
+                                                                ])->grid(1)->columnSpan(1),
+
+                                                            // Level 3: Tugas
+                                                            RepeatableEntry::make('tugas')
+                                                                ->label('Tugas')
+                                                                ->schema([
+                                                                    TextEntry::make('tugas')
+                                                                        ->hiddenLabel()
+                                                                        ->icon('heroicon-m-check-circle'),
+                                                                ])->grid(1)->columnSpan(1),
+                                                        ]),
+                                                    ]),
+                                            ]),
+                                    ]),
                             ]),
 
                         Tab::make('Linimasa Project')

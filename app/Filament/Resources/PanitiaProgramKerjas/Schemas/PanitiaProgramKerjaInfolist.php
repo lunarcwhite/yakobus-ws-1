@@ -16,7 +16,6 @@ class PanitiaProgramKerjaInfolist
             ->schema([
                 // Section 1: Informasi Project
                 Section::make('Informasi Project')
-                    ->description('Detail utama dari program kerja yang dilaksanakan.')
                     ->schema([
                         TextEntry::make('programKerja.nama_program_kerja')
                             ->label('Nama Project')
@@ -27,7 +26,7 @@ class PanitiaProgramKerjaInfolist
 
                 // Section 2: Informasi Panitia (Nested)
                 Section::make('Informasi Panitia & Jadwal')
-                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan kegiatan.')
+                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
                     ->schema([
 
                         // Level 1: Tanggal Pelaksanaan
@@ -49,7 +48,7 @@ class PanitiaProgramKerjaInfolist
                                     ->contained(true)
                                     ->schema([
 
-                                        TextEntry::make('peranPanitia.peran_panitia')
+                                        TextEntry::make('id_peran_panitia')
                                             ->label('Peran')
                                             ->weight('bold')
                                             ->icon('heroicon-m-identification'),
@@ -70,7 +69,7 @@ class PanitiaProgramKerjaInfolist
 
                                             // Level 3: Tugas
                                             RepeatableEntry::make('tugasPanitiaProgramKerja')
-                                                ->label('Tugas & Tools')
+                                                ->label('Tugas')
                                                 ->schema([
                                                     TextEntry::make('tugas')
                                                         ->hiddenLabel()

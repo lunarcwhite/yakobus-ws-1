@@ -117,6 +117,7 @@ class PanitiaProgramKerjaForm
                                     ->schema([
                                         Select::make('id_employee')
                                             ->label('Aktor')
+                                            ->required()
                                             ->searchable()
                                             ->relationship('aktorPanitiaProgramKerja.employee', 'nama')
                                             ->preload(),

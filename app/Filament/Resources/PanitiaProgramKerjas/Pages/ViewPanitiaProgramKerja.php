@@ -8,6 +8,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\PanitiaProgramKerja;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 
 class ViewPanitiaProgramKerja extends ViewRecord
 {
@@ -15,10 +16,13 @@ class ViewPanitiaProgramKerja extends ViewRecord
 
     protected static ?string $title = 'Lihat Panitia Project';
 
+    protected ?int $programKerjaId = null;
 
     public function getRecord(): Model
     {
         $record = parent::getRecord();
+
+        $this->programKerjaId = $record->id_program_kerja;
 
         $idProgram = $record->id_program_kerja;
 
@@ -38,18 +42,16 @@ class ViewPanitiaProgramKerja extends ViewRecord
         // 2. Kelompokkan berdasarkan ID tanggal pelaksanaan
         $groupedPanitias = $panitias->groupBy('id_tanggal_pelaksanaan_kegiatan');
 
-        dd($groupedPanitias);
-
         $tanggalPelaksanaanKegiatan = [];
 
         // 3. Bentuk ulang array sesuai dengan hierarki DD
         foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
             $tanggalPelaksanaanKegiatan[] = [
-                'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                'id_tanggal_pelaksanaan_kegiatan' => $panitiaGroup[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
                 'panitiaProgramKerja' => $panitiaGroup->map(fn($item) => [
                     'id' => $item->id,
                     'id_program_kerja' => $item->id_program_kerja,
-                    'id_peran_panitia' => $item->id_peran_panitia,
+                    'id_peran_panitia' => $item->peranPanitia->peran_panitia,
                     'aktorPanitiaProgramKerja' => $item->aktorPanitiaProgramKerja->toArray(),
                     'tugasPanitiaProgramKerja' => $item->tugasPanitiaProgramKerja->toArray(),
                 ])->toArray(),
@@ -81,6 +83,20 @@ class ViewPanitiaProgramKerja extends ViewRecord
                     }
 
                     return $previousUrl;
+                }),
+            DeleteAction::make()
+                ->action(function (PanitiaProgramKerja $record) {
+                    // Menghapus semua panitia yang terkait dengan program kerja tersebut
+                    PanitiaProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete();
+                })
+                ->successRedirectUrl(function () {
+                    if ($this->programKerjaId) {
+                        return route('filament.admin.resources.program-kerjas.perencanaan', [
+                            'record' => $this->programKerjaId
+                        ]);
+                    }
+
+                    return $this->getResource()::getUrl('index');
                 }),
             EditAction::make(),
         ];
