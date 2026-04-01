@@ -11,9 +11,7 @@ class DaftarSDMBukanPanitia extends Model
 
     protected $fillable = [
         'peran',
-        'tugas',
         'id_program_kerja',
-        'id_employee',
     ];
 
     /**

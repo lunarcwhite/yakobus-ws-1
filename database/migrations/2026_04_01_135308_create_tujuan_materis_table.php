@@ -16,7 +16,7 @@ return new class extends Migration
             $table->text('tujuan')->nullable();
             $table->string('karakter')->nullable();
             $table->text('indikator')->nullable();
-            $table->unsignedBigInteger('id_daftar_materi');
+            $table->unsignedBigInteger('id_daftar_materi')->nullable();
             $table->timestamps();
         });
     }
