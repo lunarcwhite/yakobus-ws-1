@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Filament\Resources\TanggalPelaksanaanKegiatans;
+
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\CreateTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksanaanKegiatans;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
+use App\Models\TanggalPelaksanaanKegiatan;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+class TanggalPelaksanaanKegiatanResource extends Resource
+{
+    protected static ?string $model = TanggalPelaksanaanKegiatan::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    protected static ?string $recordTitleAttribute = 'nama_kegiatan';
+
+    public static function form(Schema $schema): Schema
+    {
+        return TanggalPelaksanaanKegiatanForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return TanggalPelaksanaanKegiatansTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListTanggalPelaksanaanKegiatans::route('/'),
+            'create' => CreateTanggalPelaksanaanKegiatan::route('/create'),
+            'edit' => EditTanggalPelaksanaanKegiatan::route('/{record}/edit'),
+        ];
+    }
+}

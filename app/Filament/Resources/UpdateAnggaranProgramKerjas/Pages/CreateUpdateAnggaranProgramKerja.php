@@ -13,14 +13,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class CreateUpdateAnggaranProgramKerja extends CreateRecord
-    /**
-     * DISCLAIMER:
-     *
-     *
-     * TUGAS CLASS INI UNTUK UPDATE AnggaranProgramKerja DAN BUAT DATA LAMA-NYA KE UpdateAnggaranProgramKerja
-     * YANG MASUK KE TABEL UpdateAnggaranProgramKerja ADALAH DATA LAMA SEBELUM FILLED FORM DI EDIT
-     * DAN SETELAH FILLED FORM DI EDIT, DATA BARU MENGEDIT DATA DARI AnggaranProgramKerja
-     */
+/**
+ * DISCLAIMER:
+ *
+ *
+ * TUGAS CLASS INI UNTUK UPDATE AnggaranProgramKerja DAN BUAT DATA LAMA-NYA KE UpdateAnggaranProgramKerja
+ * YANG MASUK KE TABEL UpdateAnggaranProgramKerja ADALAH DATA LAMA SEBELUM FILLED FORM DI EDIT
+ * DAN SETELAH FILLED FORM DI EDIT, DATA BARU MENGEDIT DATA DARI AnggaranProgramKerja
+ */
 {
     use HandlesDraftAction;
 
