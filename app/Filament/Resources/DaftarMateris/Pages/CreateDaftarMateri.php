@@ -7,8 +7,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Resources\Pages\CreateRecord;
 use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
+use App\Filament\Resources\DaftarMateris\Schemas\DaftarMateriForm;
 use App\Traits\HandlesDraftAction;
 use Filament\Actions\Action;
+use Filament\Schemas\Schema;
 
 class CreateDaftarMateri extends CreateRecord
 {
@@ -17,6 +19,11 @@ class CreateDaftarMateri extends CreateRecord
     protected static string $resource = DaftarMateriResource::class;
 
     protected ?int $programKerjaId = null;
+
+    public function form(Schema $schema): Schema
+    {
+        return DaftarMateriForm::configureCreate($schema);
+    }
 
     protected function handleRecordCreation(array $data): Model
     {

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
+use App\Filament\Resources\DaftarMateris\Schemas\DaftarMateriForm;
+use Filament\Schemas\Schema;
 
 class EditDaftarMateri extends EditRecord
 {
@@ -17,103 +19,148 @@ class EditDaftarMateri extends EditRecord
 
     protected ?int $programKerjaId = null;
 
+    public function form(Schema $schema): Schema
+    {
+        return DaftarMateriForm::configureEdit($schema);
+    }
+
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $idProgramKerja = $this->record->id_program_kerja;
         $this->programKerjaId = $idProgramKerja;
 
-        // Ambil data beserta relasinya agar efisien
-        $materis = DaftarMateri::with('tujuanMateri', 'outputOutcome')
-            ->where('id_program_kerja', $idProgramKerja)
+        $idTanggal = $this->record->id_tanggal_pelaksanaan_kegiatan;
+
+        $daftarMateri = DaftarMateri::with('tujuanMateri', 'outputOutcome')
+            ->where('id_tanggal_pelaksanaan_kegiatan', $idTanggal)
             ->get();
 
-        // Mapping sesuai struktur form: Tanggal -> Output -> Materi -> Tujuan
-        $data['tanggalPelaksanaanKegiatan'] = $materis
-            // 1. Kelompokkan berdasarkan id_tanggal_pelaksanaan_kegiatan
-            ->groupBy('id_tanggal_pelaksanaan_kegiatan')
-            ->map(function ($itemsByTanggal, $idTanggal) {
+        $outputKunci = $daftarMateri
+            ->groupBy('id_output_outcome')
+            ->map(function ($itemsByOutput, $idOutput) {
+
                 return [
-                    'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                    'id_output_outcome' => $idOutput,
 
-                    // 2. Di dalam setiap tanggal, kelompokkan berdasarkan id_output_outcome
-                    'outputKunci' => $itemsByTanggal->groupBy('id_output_outcome')
-                        ->map(function ($itemsByOutput, $idOutput) {
-                            return [
-                                'id_output_outcome' => $idOutput,
+                    'daftarMateri' => $itemsByOutput->map(function ($itemMateri) {
 
-                                // 3. Mapping data daftar materi
-                                'daftarMateri' => $itemsByOutput->map(function ($itemMateri) {
-                                    return [
-                                        'id'     => $itemMateri->id, // Penting untuk Filament agar tidak membuat record ganda saat update
-                                        'materi' => $itemMateri->materi,
+                        return [
+                            'id'     => $itemMateri->id,
+                            'materi' => $itemMateri->materi,
 
-                                        // 4. Mapping data tujuanMateri (relasi)
-                                        // Gunakan koleksi relasi yang sudah diload
-                                        'tujuanMateri' => $itemMateri->tujuanMateri->map(function ($tujuan) {
-                                            return [
-                                                'id'        => $tujuan->id, // Penting untuk tracking update
-                                                'tujuan'    => $tujuan->tujuan,
-                                                'karakter'  => $tujuan->karakter,
-                                                'indikator' => $tujuan->indikator,
-                                            ];
-                                        })->toArray(),
-                                    ];
-                                })->toArray(),
-                            ];
-                        })->values()->toArray(),
+                            'tujuanMateri' => $itemMateri->tujuanMateri->map(function ($tujuan) {
+                                return [
+                                    'id'        => $tujuan->id,
+                                    'tujuan'    => $tujuan->tujuan,
+                                    'karakter'  => $tujuan->karakter,
+                                    'indikator' => $tujuan->indikator,
+                                ];
+                            })->values()->toArray(),
+                        ];
+                    })->values()->toArray(),
                 ];
-            })->values()->toArray();
+            })
+            ->values()
+            ->toArray();
 
-        return $data;
+        return [
+            'id_program_kerja' => $idProgramKerja,
+            'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+            'outputKunci' => $outputKunci,
+        ];
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $this->programKerjaId = $data['id_program_kerja'];
+        $this->programKerjaId = $record->id_program_kerja;
 
-        return DB::transaction(function () use ($data) {
-            $programKerjaId = $data['id_program_kerja'] ?? null;
-            DaftarMateri::where('id_program_kerja', $programKerjaId)->delete();
-            $lastCreated = null;
+        $idProgramKerja = $this->programKerjaId;
 
-            // Level 1: Iterasi Tanggal Pelaksanaan
-            foreach ($data['tanggalPelaksanaanKegiatan'] ?? [] as $tglPelaksanaan) {
+        return DB::transaction(function () use ($data, $idProgramKerja, $record) {
 
-                // Level 2: Iterasi Output Kunci
-                foreach ($tglPelaksanaan['outputKunci'] ?? [] as $output) {
-                    $idOutputOutcome = $output['id_output_outcome'] ?? null;
+            $programKerjaId = $idProgramKerja;
+            $idTanggal = $data['id_tanggal_pelaksanaan_kegiatan'];
 
-                    // Level 3: Iterasi Daftar Materi
-                    foreach ($output['daftarMateri'] ?? [] as $itemMateri) {
+            // 🔹 Ambil semua materi existing di scope ini
+            $existingMateri = DaftarMateri::where('id_program_kerja', $programKerjaId)
+                ->where('id_tanggal_pelaksanaan_kegiatan', $idTanggal)
+                ->get()
+                ->keyBy('id');
 
-                        // Simpan DaftarMateri satu per satu agar kita dapat ID-nya untuk tujuanMateri
-                        $materi = DaftarMateri::create([
-                            'id_program_kerja'  => $programKerjaId,
+            $usedMateriIds = [];
+
+            foreach ($data['outputKunci'] ?? [] as $output) {
+                $idOutputOutcome = $output['id_output_outcome'];
+
+                foreach ($output['daftarMateri'] ?? [] as $itemMateri) {
+
+                    // =========================
+                    // 🔹 UPSERT MATERI
+                    // =========================
+                    if (!empty($itemMateri['id']) && isset($existingMateri[$itemMateri['id']])) {
+                        // UPDATE
+                        $materi = $existingMateri[$itemMateri['id']];
+                        $materi->update([
+                            'materi' => $itemMateri['materi'],
                             'id_output_outcome' => $idOutputOutcome,
-                            'id_tanggal_pelaksanaan_kegiatan' => $tglPelaksanaan['id_tanggal_pelaksanaan_kegiatan'],
-                            'materi'            => $itemMateri['materi'] ?? null,
                         ]);
+                    } else {
+                        // CREATE
+                        $materi = DaftarMateri::create([
+                            'id_program_kerja' => $programKerjaId,
+                            'id_output_outcome' => $idOutputOutcome,
+                            'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                            'materi' => $itemMateri['materi'] ?? null,
+                        ]);
+                    }
 
-                        // Level 4: Simpan Tujuan Materi (jika ada relasi)
-                        if (!empty($itemMateri['tujuanMateri'])) {
-                            foreach ($itemMateri['tujuanMateri'] as $tujuan) {
-                                // Asumsi relasi di model DaftarMateri bernama 'tujuanMateri'
-                                // Jika belum ada relasi, sesuaikan dengan DB::table atau model terkait
-                                $materi->tujuanMateri()->create([
-                                    'tujuan'    => $tujuan['tujuan'] ?? null,
-                                    'karakter'  => $tujuan['karakter'] ?? null,
-                                    'indikator' => $tujuan['indikator'] ?? null,
-                                ]);
-                            }
+                    $usedMateriIds[] = $materi->id;
+
+                    // =========================
+                    // 🔹 SYNC TUJUAN MATERI
+                    // =========================
+                    $existingTujuan = $materi->tujuanMateri()
+                        ->get()
+                        ->keyBy('id');
+
+                    $usedTujuanIds = [];
+
+                    foreach ($itemMateri['tujuanMateri'] ?? [] as $tujuan) {
+
+                        if (!empty($tujuan['id']) && isset($existingTujuan[$tujuan['id']])) {
+                            // UPDATE
+                            $tujuanModel = $existingTujuan[$tujuan['id']];
+                            $tujuanModel->update([
+                                'tujuan' => $tujuan['tujuan'],
+                                'karakter' => $tujuan['karakter'],
+                                'indikator' => $tujuan['indikator'],
+                            ]);
+                        } else {
+                            // CREATE
+                            $tujuanModel = $materi->tujuanMateri()->create([
+                                'tujuan' => $tujuan['tujuan'] ?? null,
+                                'karakter' => $tujuan['karakter'] ?? null,
+                                'indikator' => $tujuan['indikator'] ?? null,
+                            ]);
                         }
 
-                        $lastCreated = $materi;
+                        $usedTujuanIds[] = $tujuanModel->id;
                     }
+
+                    // 🔥 DELETE tujuan yang dihapus di form
+                    $materi->tujuanMateri()
+                        ->whereNotIn('id', $usedTujuanIds)
+                        ->delete();
                 }
             }
 
-            // Return model terakhir agar Filament tidak error
-            return $record ?? $lastCreated;
+            // 🔥 DELETE materi yang dihapus di form
+            DaftarMateri::where('id_program_kerja', $programKerjaId)
+                ->where('id_tanggal_pelaksanaan_kegiatan', $idTanggal)
+                ->whereNotIn('id', $usedMateriIds)
+                ->delete();
+
+            return $record;
         });
     }
     protected function getHeaderActions(): array

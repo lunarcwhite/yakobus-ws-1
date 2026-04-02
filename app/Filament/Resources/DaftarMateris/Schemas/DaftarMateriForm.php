@@ -10,6 +10,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Request;
 
 class DaftarMateriForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configureCreate(Schema $schema): Schema
     {
         $recordId = Request::query('record');
 
@@ -28,6 +29,7 @@ class DaftarMateriForm
                 ->columnSpanFull()
                 ->visible(fn($livewire) => $livewire instanceof CreateRecord)
                 ->hiddenLabel(),
+
             Section::make('Project')
                 ->schema([
                     Select::make('id_program_kerja')
@@ -38,17 +40,15 @@ class DaftarMateriForm
                             fn($record) => $record->nama_program_kerja ?? '—'
                         )
                         ->preload()
-                        ->default(function () use ($recordId) {
-                            return $recordId ?? null;
-                        })
+                        ->default(fn() => $recordId ?? null)
                         ->disabled(fn(Get $get) => $get('id_program_kerja') !== null)
                         ->dehydrated(true)
                         ->required(),
                 ])
                 ->columnSpanFull(),
+
             Repeater::make('tanggalPelaksanaanKegiatan')
                 ->live()
-                ->columnSpanfull()
                 ->cloneable()
                 ->hiddenLabel(true)
                 ->addActionLabel('Buat untuk event lain')
@@ -64,91 +64,117 @@ class DaftarMateriForm
                 ->reorderable(false)
                 ->collapsible()
                 ->schema([
-                    Select::make('id_tanggal_pelaksanaan_kegiatan')
-                        ->label('Nama event project')
-                        ->options(function (Get $get) {
-                            $idProgram = $get('../../id_program_kerja');
+                    ...static::materiFields(),
+                ])
+                ->columnSpanFull(),
+        ]);
+    }
 
-                            if (! $idProgram) {
+    public static function configureEdit(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Data Materi')
+                ->hiddenLabel()
+                ->collapsible()
+                ->schema([
+                    TextInput::make('id_program_kerja')
+                        ->hidden(),
+
+                    ...static::materiFields(),
+                ])
+                ->columnSpanFull(),
+        ]);
+    }
+
+    private static function materiFields(): array
+    {
+        return [
+            Select::make('id_tanggal_pelaksanaan_kegiatan')
+                ->label('Nama event project')
+                ->options(function (Get $get) {
+                    $idProgram = $get('../../id_program_kerja');
+
+                    if (! $idProgram) {
+                        $idProgram = $get('id_program_kerja');
+                        if (! $idProgram) {
+                            return [];
+                        }
+                    }
+
+                    return TanggalPelaksanaanKegiatan::where('id_program_kerja', $idProgram)
+                        ->get()
+                        ->pluck('nama_event_dengan_tanggal', 'id')
+                        ->toArray();
+                })
+                ->disabled(fn(string $operation) => $operation === "edit")
+                ->dehydrated(true)
+                ->required()
+                ->live(),
+
+            Repeater::make('outputKunci')
+                ->reorderable(false)
+                ->label('Output kunci')
+                ->addActionLabel('Tambah materi untuk output kunci lain')
+                ->collapsible()
+                ->cloneable(fn(string $operation) => $operation !== "edit")
+                ->itemLabel(function (array $state): string {
+                    $outputKunci = '';
+                    if (! empty($state['id_output_outcome'])) {
+                        $output = OutputOutcome::find($state['id_output_outcome']);
+                        $outputKunci = $output?->output_kunci ?? '';
+                    }
+
+                    return $outputKunci;
+                })
+                ->schema([
+
+                    Select::make('id_output_outcome')
+                        ->label('Output Kunci')
+                        ->options(function (Get $get) {
+                            $programKerjaId = $get('../../../../id_program_kerja') ?? $get('../../id_program_kerja');
+
+                            if (! $programKerjaId) {
                                 return [];
                             }
 
-                            return TanggalPelaksanaanKegiatan::where('id_program_kerja', $idProgram)
+                            return OutputOutcome::whereHas('outcome', function ($q) use ($programKerjaId) {
+                                $q->where('id_program_kerja', $programKerjaId);
+                            })
                                 ->get()
-                                ->pluck('nama_event_dengan_tanggal', 'id')
+                                ->pluck('output_kunci', 'id')
                                 ->toArray();
                         })
-                        ->required()
-                        ->live(),
-                    Repeater::make('outputKunci')
-                        ->reorderable(false)
-                        ->label('Output kunci')
-                        ->addActionLabel('Tambah materi untuk output kunci lain')
+                        ->required(),
+
+                    Repeater::make('daftarMateri')
+                        ->hiddenLabel()
                         ->collapsible()
-                        ->cloneable()
-                        ->itemLabel(function (array $state): string {
-                            $outputKunci = '';
-                            if (! empty($state['id_output_outcome'])) {
-                                $output = OutputOutcome::find($state['id_output_outcome']);
-                                $outputKunci = $output?->output_kunci ?? '';
-                            }
-
-                            return $outputKunci;
-                        })
+                        ->cloneable(fn(string $operation) => $operation !== "edit")
+                        ->reorderable(false)
+                        ->itemLabel(fn(array $state): string => $state['materi'] ?? '')
+                        ->addActionLabel('Tambah materi lain')
                         ->schema([
-                            Select::make('id_output_outcome')
-                                ->label('Output Kunci')
-                                ->options(function (callable $get) {
-                                    $programKerjaId = $get('../../../../id_program_kerja');
 
-                                    if (!$programKerjaId) {
-                                        return [];
-                                    }
+                            Textarea::make('materi')
+                                ->live(true)
+                                ->rows(3),
 
-                                    return OutputOutcome::whereHas('outcome', function ($q) use ($programKerjaId) {
-                                        $q->where('id_program_kerja', $programKerjaId);
-                                    })
-                                        ->get()
-                                        ->mapWithKeys(fn($item) => [
-                                            $item->id => $item->output_kunci,
-                                        ])
-                                        ->toArray();
-                                })
-                                ->required(),
-                            Repeater::make('daftarMateri')
+                            Repeater::make('tujuanMateri')
                                 ->hiddenLabel()
-                                ->collapsible()
-                                ->cloneable()
                                 ->reorderable(false)
-                                ->itemLabel(function (array $state): string {
-                                    $outputKunci = '';
-                                    if (! empty($state['materi'])) {
-                                        $outputKunci = $state['materi'] ?? '';
-                                    }
-
-                                    return $outputKunci;
-                                })
-                                ->addActionLabel('Tambah materi lain')
+                                ->addActionLabel('Tambah tujuan lain ')
+                                ->table([
+                                    TableColumn::make('Tujuan'),
+                                    TableColumn::make('Karakter'),
+                                    TableColumn::make('Indikator'),
+                                ])
                                 ->schema([
-                                    Textarea::make('materi')->rows(3),
-                                    Repeater::make('tujuanMateri')
-                                        ->hiddenLabel()
-                                        ->reorderable(false)
-                                        ->addActionLabel('Tambah tujuan lain ')
-                                        ->table([
-                                            TableColumn::make('Tujuan'),
-                                            TableColumn::make('Karakter'),
-                                            TableColumn::make('Indikator'),
-                                        ])
-                                        ->schema([
-                                            Textarea::make('tujuan')->rows(3),
-                                            Textarea::make('karakter')->rows(3),
-                                            Textarea::make('indikator')->rows(3),
-
-                                        ]),
+                                    Textarea::make('tujuan')->rows(3),
+                                    Textarea::make('karakter')->rows(3),
+                                    Textarea::make('indikator')->rows(3),
                                 ]),
                         ]),
                 ]),
-        ]);
+        ];
     }
 }

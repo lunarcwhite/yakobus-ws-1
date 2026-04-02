@@ -189,10 +189,10 @@ class PerencanaanProgramKerja extends ViewRecord
                                             })
                                             ->schema([
                                                 // Level 1: Tanggal Pelaksanaan
-                                                TextEntry::make('id_panitia') // Sesuai key array
+                                                TextEntry::make('id_panitia')
                                                     ->label('Peran')
                                                     ->hidden(),
-                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan') // Sesuai key array
+                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan')
                                                     ->label('Peran')
                                                     ->hidden(),
                                                 TextEntry::make('nama_event') // Sesuai key array di state()
@@ -300,25 +300,6 @@ class PerencanaanProgramKerja extends ViewRecord
                                 // Section Data Materi (Hanya tampil jika data ditemukan)
                                 Section::make('Informasi Materi')
                                     ->visible(fn() => $statusMateri['is_found'])
-                                    ->headerActions([
-                                        Action::make('edit_materi')
-                                            ->label('Edit Materi')
-                                            ->icon('heroicon-m-pencil-square')
-                                            ->url($statusMateri['url']), // Asumsi URL ini mengarah ke form Edit
-
-                                        Action::make('delete_materi')
-                                            ->label('Hapus Semua Materi')
-                                            ->color('danger')
-                                            ->icon('heroicon-m-trash')
-                                            ->requiresConfirmation()
-                                            ->action(function ($record) {
-                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi
-                                                // asalkan kamu sudah mengatur cascadeOnDelete di migration-nya.
-                                                DaftarMateri::where('id_program_kerja', $record->id)->delete();
-                                            })
-                                            ->after(fn() => redirect(request()->header('Referer')))
-                                            ->successNotificationTitle('Semua materi berhasil dihapus'),
-                                    ])
                                     ->schema([
                                         // Level 1: Tanggal Pelaksanaan Kegiatan
                                         RepeatableEntry::make('tanggalPelaksanaanKegiatan')
@@ -327,7 +308,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->contained(false)
                                             ->state(function ($record) {
                                                 // 1. Ambil data materi beserta relasi tujuanMateri
-                                                $materis = DaftarMateri::with('tujuanMateri')
+                                                $materis = DaftarMateri::with('tujuanMateri', 'outputOutcome')
                                                     ->where('id_program_kerja', $record->id)
                                                     ->get();
 
@@ -382,7 +363,9 @@ class PerencanaanProgramKerja extends ViewRecord
                                                     // meload relasi TanggalPelaksanaanKegiatan di awal jika tersedia.
                                                     // Sementara kita tampilkan ID-nya sesuai kode awalmu.
                                                     $tanggalPelaksanaanKegiatan[] = [
-                                                        'id_tanggal_pelaksanaan_kegiatan' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
+                                                        'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                                                        'id_materi' => $itemsByTanggal[0]->id,
+                                                        'nama_event' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
                                                         'outputKunci' => $outputKunciList,
                                                     ];
                                                 }
@@ -390,11 +373,44 @@ class PerencanaanProgramKerja extends ViewRecord
                                                 return $tanggalPelaksanaanKegiatan;
                                             })
                                             ->schema([
-                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan')
+                                                TextEntry::make('id_materi') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->hidden(),
+                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->hidden(),
+                                                TextEntry::make('nama_event')
                                                     ->label('Event')
                                                     ->badge()
                                                     ->color('success')
-                                                    ->icon('heroicon-m-calendar'),
+                                                    ->icon('heroicon-m-calendar')
+                                                    ->suffixAction(
+                                                        Action::make('edit_panitia')
+                                                            ->label('Edit Kepanitiaan')
+                                                            ->icon('heroicon-m-pencil-square')
+                                                            ->url(function (Get $get) {
+                                                                $idMateri = $get('id_materi');
+                                                                return route("filament.admin.resources.daftar-materis.edit", [
+                                                                    'record' => $idMateri,
+                                                                ]);
+                                                            }),
+                                                    )
+                                                    ->suffixAction(
+                                                        Action::make('delete_panitia')
+                                                            ->label(function (Get $get) {
+                                                                $namaEvent = $get('nama_event');
+                                                                return 'Hapus Semua Panitia event ' . $namaEvent;
+                                                            })
+                                                            ->color('danger')
+                                                            ->icon('heroicon-m-trash')
+                                                            ->requiresConfirmation()
+                                                            ->action(function (Get $get) {
+                                                                $idEvent = $get('id_tanggal_pelaksanaan_kegiatan');
+                                                                DaftarMateri::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)->delete();
+                                                            })
+                                                            ->after(fn() => redirect(request()->header('Referer')))
+                                                            ->successNotificationTitle('Semua panitia berhasil dihapus')
+                                                    ),
 
                                                 // Level 2: Output Kunci
                                                 RepeatableEntry::make('outputKunci')

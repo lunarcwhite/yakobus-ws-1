@@ -28,10 +28,10 @@ class EditPanitiaProgramKerja extends EditRecord
     {
         $this->programKerjaId = $this->record->id_program_kerja;
 
-        $idProgramKerja = $this->record->id_program_kerja;
+        $idTanggalPelaksanaan = $this->record->id_tanggal_pelaksanaan_kegiatan ?? null;
 
         // 1. Load data panitia beserta relasi childnya secara eager
-        $panitias = PanitiaProgramKerja::where('id_program_kerja', $idProgramKerja)
+        $panitias = PanitiaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $idTanggalPelaksanaan)
             ->with(['aktorPanitiaProgramKerja', 'tugasPanitiaProgramKerja', 'tanggalPelaksanaanKegiatan'])
             ->get();
 
