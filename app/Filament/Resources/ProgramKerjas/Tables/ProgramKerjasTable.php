@@ -259,43 +259,57 @@ class ProgramKerjasTable
             ->defaultSort('created_at', 'desc')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('approveProgramKU')
+                    BulkAction::make('ajukanProgramKerja')
                         ->label('Ajukan project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => $user->hasRole(['UNIT', 'PIC']))
+                        ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
                         ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
                         ->action(function (Collection $records) {
-                            $updatedCount = 0;
+                            $user = auth()->user();
+                            if (!$user) return;
+
+                            // Pastikan kita hanya memproses yang berstatus DIREJECT_PLH
+                            $validRecords = $records->where('status_approval', StatusApproval::DIREJECT_PLH);
+
+                            if ($validRecords->isEmpty()) {
+                                Notification::make()->title('Tidak ada project yang memenuhi kriteria')->warning()->send();
+                                return;
+                            }
+
                             $updater = app(ProgramKerjaStatusUpdater::class);
+                            $orgName = $user->organization?->nama_organization;
 
-                            $records->each(function ($record) use (&$updatedCount, $updater) {
-                                if ($record->status_approval == StatusApproval::DIREJECT_PLH) {
-                                    try {
-                                        $updater->update(
-                                            record: $record,
-                                            toStatus: StatusApproval::DIAJUKAN,
-                                            phase: 'Diajukan',
-                                            actor: auth()->user(),
-                                            enforceTransition: true
-                                        );
+                            // Tentukan Target Status dan Phase berdasarkan Organisasi
+                            $isFastTrack = in_array($orgName, ["GA1", "GA2"]);
 
-                                        $updatedCount++;
-                                    } catch (\Throwable $th) {
-                                        // silent
-                                    }
-                                }
-                            });
+                            $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
+                            $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
 
-                            Notification::make()
-                                ->title(
-                                    $updatedCount > 0
-                                        ? "{$updatedCount} Project di diajukan kembali ke Head Unit/Division"
-                                        : 'Tidak ada project yang diajukan kembali'
-                                )
-                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
-                                ->send();
+                            // Minta array data yang komplit (termasuk timestamp, SLA, dan role) dari Updater
+                            $updatePayload = $updater->payload(
+                                toStatus: $targetStatus,
+                                actor: $user,
+                                phase: $targetPhase
+                            );
+
+                            try {
+                                // Karena validasi rules (DIREJECT_PLH -> DIAJUKAN/DIAJUKAN_KE_PLH) sudah dipastikan
+                                // lewat where() dan penambahan rules di Updater, kita bisa aman pakai Mass Update.
+                                $updatedCount = $validRecords->toQuery()->update($updatePayload);
+
+                                Notification::make()
+                                    ->title("{$updatedCount} Project berhasil diajukan kembali")
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $th) {
+                                report($th);
+                                Notification::make()
+                                    ->title('Terjadi kesalahan saat memproses data')
+                                    ->danger()
+                                    ->send();
+                            }
                         })
                         ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()

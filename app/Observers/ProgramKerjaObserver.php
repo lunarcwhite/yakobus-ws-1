@@ -26,8 +26,6 @@ class ProgramKerjaObserver
         $count = ProgramKerja::count() + 1;
 
         $programKerja->kode_program_kerja = "{$year}/{$month}/{$kodeBidang}.{$count}";
-
-        
     }
 
     /**
@@ -35,10 +33,10 @@ class ProgramKerjaObserver
      */
     public function created(ProgramKerja $programKerja): void
     {
-  
 
-        // Handle outcomes after ProgramKerja exists
-        foreach ($programKerja->outcomes as $outcome) {
+
+        // Handle outcome after ProgramKerja exists
+        foreach ($programKerja->outcome as $outcome) {
             if (empty($outcome->kode_outcome)) {
                 $outcome->updateQuietly([
                     'kode_outcome' => $this->generateRandomCode(),
@@ -102,7 +100,7 @@ class ProgramKerjaObserver
         $chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
         return collect(range(1, $length))
-            ->map(fn () => $chars[random_int(0, strlen($chars) - 1)])
+            ->map(fn() => $chars[random_int(0, strlen($chars) - 1)])
             ->implode('');
     }
 }

@@ -11,6 +11,7 @@ class PanitiaProgramKerja extends Model
     protected $fillable = [
         'id_peran_panitia',
         'id_program_kerja',
+        'id_tanggal_pelaksanaan_kegiatan',
     ];
 
     /**
@@ -53,4 +54,8 @@ class PanitiaProgramKerja extends Model
         return $this->hasMany(TugasPanitiaProgramKerja::class, 'id_panitia_program_kerja', 'id');
     }
 
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
 }
