@@ -205,22 +205,28 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                 ->get();
 
             foreach ($linesToDelete as $oldData) {
-                // Backup before deleting
-                UpdateAnggaranProgramKerja::create([
-                    'id_anggaran_program_kerja' => $oldData->id,
-                    'id_program_kerja' => $oldData->id_program_kerja,
-                    'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
-                    'id_item_anggaran' => $oldData->id_item_anggaran,
-                    'id_sumber_dana' => $oldData->id_sumber_dana,
-                    'keterangan' => $oldData->keterangan,
-                    'harga_satuan' => $oldData->harga_satuan,
-                    'q1_kuantitas' => $oldData->q1_kuantitas,
-                    'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
-                    'q2_frekuensi' => $oldData->q2_frekuensi,
-                    'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
-                    'q3_volume' => $oldData->q3_volume,
-                    'id_satuan_volume' => $oldData->id_satuan_volume,
-                ]);
+
+                $backupExist = UpdateAnggaranProgramKerja::where('id_anggaran_program_kerja', $oldData->id)->exists();
+
+                if (! $backupExist) {
+
+                    // Backup before deleting
+                    UpdateAnggaranProgramKerja::create([
+                        'id_anggaran_program_kerja' => $oldData->id,
+                        'id_program_kerja' => $oldData->id_program_kerja,
+                        'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+                        'id_item_anggaran' => $oldData->id_item_anggaran,
+                        'id_sumber_dana' => $oldData->id_sumber_dana,
+                        'keterangan' => $oldData->keterangan,
+                        'harga_satuan' => $oldData->harga_satuan,
+                        'q1_kuantitas' => $oldData->q1_kuantitas,
+                        'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
+                        'q2_frekuensi' => $oldData->q2_frekuensi,
+                        'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
+                        'q3_volume' => $oldData->q3_volume,
+                        'id_satuan_volume' => $oldData->id_satuan_volume,
+                    ]);
+                }
 
                 // Delete the original
                 $oldData->delete();
