@@ -179,7 +179,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                             }
                         } else {
                             // 4. NEW DATA: User clicked "Tambah budget line", so there is no old data to backup.
-                            AnggaranProgramKerja::create([
+                            $newRecord = AnggaranProgramKerja::create([
                                 'id_program_kerja' => $data['id_program_kerja'],
                                 'id_tanggal_pelaksanaan_kegiatan' => $data['id_tanggal_pelaksanaan_kegiatan'],
                                 'id_item_anggaran' => $item['id_item_anggaran'],
@@ -193,6 +193,9 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                                 'q3_volume' => $line['q3_volume'] ?? null,
                                 'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
                             ]);
+
+                            // ✅ FIX: Add the new ID to the array so Step 5 doesn't instantly delete it!
+                            $submittedLineIds[] = $newRecord->id;
                         }
                     }
                 }
