@@ -2,15 +2,16 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Filament\Components\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Models\PanitiaProgramKerja;
-use App\Models\DaftarMateri;
 use App\Models\DaftarKebutuhan;
+use App\Models\DaftarMateri;
 use App\Models\FaseProgramKerja;
 use App\Models\LinimasaProgramKerja;
 use App\Models\OutputOutcome;
+use App\Models\PanitiaProgramKerja;
+use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -23,8 +24,6 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
-use App\Filament\Components\ProgramKerjaTabs;
-use App\Utils\BudgetItemCounter;
 
 class PerencanaanProgramKerja extends ViewRecord
 {
@@ -102,7 +101,7 @@ class PerencanaanProgramKerja extends ViewRecord
             'icon' => $icon,
             'url' => $url,
             'color' => $statColor,
-            'is_found' => $isDataFound // Tambahan flag agar mudah mengecek di infolist
+            'is_found' => $isDataFound, // Tambahan flag agar mudah mengecek di infolist
         ];
     }
 
@@ -143,7 +142,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                     ->heading($statusPanitia['data'])
                                     ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
                                     ->icon($statusPanitia['icon'])
-                                    ->visible(fn() => ! $statusPanitia['is_found'])
+                                    ->visible(fn () => ! $statusPanitia['is_found'])
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusPanitia['is_found'] ? 'Lihat Data' : 'Tambah Data')
@@ -152,7 +151,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
                                 Section::make('Informasi Panitia & Jadwal')
-                                    ->visible(fn() => $statusPanitia['is_found'])
+                                    ->visible(fn () => $statusPanitia['is_found'])
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
                                         // Pindahkan action Edit/Delete ke sini agar spesifik untuk Panitia
@@ -168,8 +167,8 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->action(function ($record) {
                                                 PanitiaProgramKerja::where('id_program_kerja', $record->id)->delete();
                                             })
-                                            ->after(fn() => redirect(request()->header('Referer')))
-                                            ->successNotificationTitle('Semua panitia berhasil dihapus')
+                                            ->after(fn () => redirect(request()->header('Referer')))
+                                            ->successNotificationTitle('Semua panitia berhasil dihapus'),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('susunanKepanitiaan') // Nama virtual
@@ -182,7 +181,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                                         'aktorPanitiaProgramKerja.employee',
                                                         'tugasPanitiaProgramKerja',
                                                         'tanggalPelaksanaanKegiatan',
-                                                        'peranPanitia'
+                                                        'peranPanitia',
                                                     ])
                                                     ->get();
 
@@ -192,7 +191,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                                 foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
                                                     $hasilArray[] = [
                                                         'nama_event' => $panitiaGroup[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal ?? 'Tanpa Tanggal',
-                                                        'panitiaDetail' => $panitiaGroup->map(fn($item) => [
+                                                        'panitiaDetail' => $panitiaGroup->map(fn ($item) => [
                                                             'peran' => $item->peranPanitia->peran_panitia ?? 'Tidak ada peran',
                                                             'aktor' => $item->aktorPanitiaProgramKerja->toArray(),
                                                             'tugas' => $item->tugasPanitiaProgramKerja->toArray(),
@@ -258,7 +257,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->url($statusLinimasa['url'])
                                             ->color($statusLinimasa['color'])
                                             ->icon($statusLinimasa['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ])
+                                    ]),
                             ]),
 
                         Tab::make('Daftar Materi')
@@ -270,7 +269,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                     ->heading($statusMateri['data'])
                                     ->description($statusMateri['is_found'] ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk program ini.')
                                     ->icon($statusMateri['icon'])
-                                    ->visible(fn() => ! $statusMateri['is_found'])
+                                    ->visible(fn () => ! $statusMateri['is_found'])
                                     ->footer([
                                         Action::make('actionMateri')
                                             ->label('Tambah Data')
@@ -281,7 +280,7 @@ class PerencanaanProgramKerja extends ViewRecord
 
                                 // Section Data Materi (Hanya tampil jika data ditemukan)
                                 Section::make('Informasi Materi')
-                                    ->visible(fn() => $statusMateri['is_found'])
+                                    ->visible(fn () => $statusMateri['is_found'])
                                     ->headerActions([
                                         Action::make('edit_materi')
                                             ->label('Edit Materi')
@@ -294,12 +293,12 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->icon('heroicon-m-trash')
                                             ->requiresConfirmation()
                                             ->action(function ($record) {
-                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi 
+                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi
                                                 // asalkan kamu sudah mengatur cascadeOnDelete di migration-nya.
                                                 DaftarMateri::where('id_program_kerja', $record->id)->delete();
                                             })
-                                            ->after(fn() => redirect(request()->header('Referer')))
-                                            ->successNotificationTitle('Semua materi berhasil dihapus')
+                                            ->after(fn () => redirect(request()->header('Referer')))
+                                            ->successNotificationTitle('Semua materi berhasil dihapus'),
                                     ])
                                     ->schema([
                                         // Level 1: Tanggal Pelaksanaan Kegiatan
@@ -314,7 +313,9 @@ class PerencanaanProgramKerja extends ViewRecord
                                                     ->get();
 
                                                 // Jika kosong, kembalikan array kosong
-                                                if ($materis->isEmpty()) return [];
+                                                if ($materis->isEmpty()) {
+                                                    return [];
+                                                }
 
                                                 // 2. Ambil OutputOutcome untuk accessor
                                                 $outputIds = $materis->pluck('id_output_outcome')->unique();
@@ -337,15 +338,15 @@ class PerencanaanProgramKerja extends ViewRecord
                                                             if ($row->tujuanMateri) {
                                                                 foreach ($row->tujuanMateri as $tujuan) {
                                                                     $tujuanMateriList[] = [
-                                                                        'tujuan'    => $tujuan->tujuan,
-                                                                        'karakter'  => $tujuan->karakter,
+                                                                        'tujuan' => $tujuan->tujuan,
+                                                                        'karakter' => $tujuan->karakter,
                                                                         'indikator' => $tujuan->indikator,
                                                                     ];
                                                                 }
                                                             }
 
                                                             $daftarMateriList[] = [
-                                                                'materi'       => $row->materi,
+                                                                'materi' => $row->materi,
                                                                 'tujuanMateri' => $tujuanMateriList,
                                                             ];
                                                         }
@@ -354,16 +355,16 @@ class PerencanaanProgramKerja extends ViewRecord
 
                                                         $outputKunciList[] = [
                                                             'id_output_outcome' => $outputString,
-                                                            'daftarMateri'      => $daftarMateriList,
+                                                            'daftarMateri' => $daftarMateriList,
                                                         ];
                                                     }
 
-                                                    // Untuk mendapatkan nama Event/Tanggal aslinya, kamu mungkin perlu 
+                                                    // Untuk mendapatkan nama Event/Tanggal aslinya, kamu mungkin perlu
                                                     // meload relasi TanggalPelaksanaanKegiatan di awal jika tersedia.
                                                     // Sementara kita tampilkan ID-nya sesuai kode awalmu.
                                                     $tanggalPelaksanaanKegiatan[] = [
                                                         'id_tanggal_pelaksanaan_kegiatan' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
-                                                        'outputKunci'                     => $outputKunciList,
+                                                        'outputKunci' => $outputKunciList,
                                                     ];
                                                 }
 
@@ -412,10 +413,10 @@ class PerencanaanProgramKerja extends ViewRecord
                                                                     ])
                                                                     ->columns(3)
                                                                     ->columnSpanFull(),
-                                                            ])
-                                                    ])
-                                            ])
-                                    ])
+                                                            ]),
+                                                    ]),
+                                            ]),
+                                    ]),
                             ]),
 
                         Tab::make('Daftar Peserta')
@@ -442,10 +443,10 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->url($statusKebutuhan['url'])
                                             ->color($statusKebutuhan['color'])
                                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ])
+                                    ]),
                             ]),
                     ])
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 }
