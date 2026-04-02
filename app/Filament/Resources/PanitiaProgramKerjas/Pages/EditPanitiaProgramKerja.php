@@ -3,19 +3,24 @@
 namespace App\Filament\Resources\PanitiaProgramKerjas\Pages;
 
 use Filament\Actions\Action;
-use Filament\Actions\ViewAction;
 use App\Models\PanitiaProgramKerja;
-use Filament\Actions\DeleteAction;
 use Illuminate\Support\Facades\DB;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Filament\Resources\PanitiaProgramKerjas\PanitiaProgramKerjaResource;
+use App\Filament\Resources\PanitiaProgramKerjas\Schemas\PanitiaProgramKerjaForm;
+use Filament\Schemas\Schema;
 
 class EditPanitiaProgramKerja extends EditRecord
 {
     protected static string $resource = PanitiaProgramKerjaResource::class;
 
-    protected static ?string $title = 'Ubah Panitia Project';
+    public function form(Schema $schema): Schema
+    {
+        return PanitiaProgramKerjaForm::configureEdit($schema);
+    }
+
+    protected static ?string $title = 'Ubah Panitia Event Project';
 
     protected ?int $programKerjaId = null;
 
@@ -34,15 +39,13 @@ class EditPanitiaProgramKerja extends EditRecord
         // (Pastikan kolom id_tanggal_pelaksanaan_kegiatan ada di tabel panitia_program_kerjas)
         $groupedPanitias = $panitias->groupBy('id_tanggal_pelaksanaan_kegiatan');
 
-        $tanggalPelaksanaanKegiatan = [];
-
         // 3. Mapping data hasil grouping ke dalam format nested array yang sesuai dengan Repeater Filament
         foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
-            $tanggalPelaksanaanKegiatan[] = [
+            $data =  [
                 'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
+                'id_program_kerja' => $this->programKerjaId,
                 'panitiaProgramKerja' => $panitiaGroup->map(fn($item) => [
                     'id' => $item->id,
-                    'id_program_kerja' => $item->id_program_kerja,
                     'id_peran_panitia' => $item->id_peran_panitia,
                     'aktorPanitiaProgramKerja' => $item->aktorPanitiaProgramKerja->toArray(),
                     'tugasPanitiaProgramKerja' => $item->tugasPanitiaProgramKerja->toArray(),
@@ -50,58 +53,78 @@ class EditPanitiaProgramKerja extends EditRecord
             ];
         }
 
-        // 4. Masukkan struktur array yang baru ke dalam form data
-        $data['tanggalPelaksanaanKegiatan'] = $tanggalPelaksanaanKegiatan;
-
         return $data;
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $this->programKerjaId = $data['id_program_kerja'];
+        $idTanggalPelaksanaan = $data['id_tanggal_pelaksanaan_kegiatan'] ?? null;
+        $programKerjaId = $record->id_program_kerja;
+        $this->programKerjaId = $programKerjaId;
 
-        $programKerjaId = $this->programKerjaId;
+        return DB::transaction(function () use ($data, $programKerjaId, $idTanggalPelaksanaan, $record) {
 
-        return DB::transaction(function () use ($data, $programKerjaId, $record) {
+            // 1. Ambil semua ID panitia yang ada di form saat ini
+            $currentPanitiaIds = collect($data['panitiaProgramKerja'] ?? [])
+                ->pluck('id')
+                ->filter()
+                ->toArray();
 
-            // Hapus dulu di dalam transaction
-            PanitiaProgramKerja::where('id_program_kerja', $programKerjaId)->delete();
+            // 2. Hapus panitia di database yang TIDAK ADA di dalam form (user menghapus row di UI)
+            PanitiaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $idTanggalPelaksanaan)
+                ->whereNotIn('id', $currentPanitiaIds)
+                ->delete();
 
-            $lastPanitia = null;
-
-            foreach ($data['tanggalPelaksanaanKegiatan'] ?? [] as $tglKegiatan) {
-
-                $idTanggalPelaksanaan = $tglKegiatan['id_tanggal_pelaksanaan_kegiatan'] ?? null;
-
-                foreach ($tglKegiatan['panitiaProgramKerja'] ?? [] as $item) {
-
-                    $panitia = PanitiaProgramKerja::create([
+            foreach ($data['panitiaProgramKerja'] ?? [] as $item) {
+                // 3. Update data yang sudah ada, atau buat baru jika ID tidak ditemukan
+                $panitia = PanitiaProgramKerja::updateOrCreate(
+                    ['id' => $item['id'] ?? null], // Cari berdasarkan ID ini
+                    [
                         'id_program_kerja' => $programKerjaId,
                         'id_peran_panitia' => $item['id_peran_panitia'] ?? null,
                         'id_tanggal_pelaksanaan_kegiatan' => $idTanggalPelaksanaan,
-                    ]);
+                    ]
+                );
 
-                    if (!empty($item['aktorPanitiaProgramKerja'])) {
-                        $panitia->aktorPanitiaProgramKerja()->createMany(
-                            array_map(fn($aktor) => [
+                // --- Bagian Aktor (Syncing) ---
+                if (isset($item['aktorPanitiaProgramKerja'])) {
+                    $currentAktorIds = collect($item['aktorPanitiaProgramKerja'])->pluck('id')->filter()->toArray();
+
+                    // Hapus aktor yang dibuang
+                    $panitia->aktorPanitiaProgramKerja()->whereNotIn('id', $currentAktorIds)->delete();
+
+                    // Update atau Create aktor
+                    foreach ($item['aktorPanitiaProgramKerja'] as $aktor) {
+                        $panitia->aktorPanitiaProgramKerja()->updateOrCreate(
+                            ['id' => $aktor['id'] ?? null],
+                            [
                                 'id_employee' => $aktor['id_employee'] ?? null,
-                            ], $item['aktorPanitiaProgramKerja'])
+                                'sumber'      => $aktor['sumber'] ?? null,
+                            ]
                         );
                     }
+                }
 
-                    if (!empty($item['tugasPanitiaProgramKerja'])) {
-                        $panitia->tugasPanitiaProgramKerja()->createMany(
-                            array_map(fn($tugas) => [
+                // --- Bagian Tugas (Syncing) ---
+                if (isset($item['tugasPanitiaProgramKerja'])) {
+                    $currentTugasIds = collect($item['tugasPanitiaProgramKerja'])->pluck('id')->filter()->toArray();
+
+                    // Hapus tugas yang dibuang
+                    $panitia->tugasPanitiaProgramKerja()->whereNotIn('id', $currentTugasIds)->delete();
+
+                    foreach ($item['tugasPanitiaProgramKerja'] as $tugas) {
+                        $panitia->tugasPanitiaProgramKerja()->updateOrCreate(
+                            ['id' => $tugas['id'] ?? null],
+                            [
                                 'tugas' => $tugas['tugas'] ?? null,
-                            ], $item['tugasPanitiaProgramKerja'])
+                                'tools' => $tugas['tools'] ?? null,
+                            ]
                         );
                     }
-
-                    $lastPanitia = $panitia;
                 }
             }
 
-            return $lastPanitia ?? $record;
+            return $record;
         });
     }
 

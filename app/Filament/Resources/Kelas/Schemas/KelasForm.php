@@ -23,35 +23,36 @@ class KelasForm
 {
     public static function configureCreate(Schema $schema): Schema
     {
-        return $schema->components([
-            Placeholder::make('draft_manager')
-                ->view('filament.components.draft-manager')
-                ->columnSpanFull()
-                ->visible(fn ($livewire) => $livewire instanceof CreateRecord)
-                ->hiddenLabel(),
-            Repeater::make('Kelas')
-                ->hiddenLabel()
-                ->itemLabel(function (array $state): string {
-                    $namaKelas = '';
-                    if (! empty($state['id_jenjang'])) {
-                        $kelas = Jenjang::find($state['id_jenjang']);
-                        $namaKelas = $kelas->jenjang ?? '';
-                    }
+        return $schema
+            ->components([
+                Placeholder::make('draft_manager')
+                    ->view('filament.components.draft-manager')
+                    ->columnSpanFull()
+                    ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                    ->hiddenLabel(),
+                Repeater::make('Kelas')
+                    ->hiddenLabel()
+                    ->itemLabel(function (array $state): string {
+                        $namaKelas = '';
+                        if (! empty($state['id_jenjang'])) {
+                            $kelas = Jenjang::find($state['id_jenjang']);
+                            $namaKelas = $kelas->jenjang ?? '';
+                        }
 
-                    return "{$namaKelas}";
-                })
-                // ->itemLabel(function (array $state): string {
-                //     return !empty($state['nama_kelas']) ? $state['nama_kelas'] : '';
-                // })
-                ->collapsible()
-                ->reorderable(false)
-                ->cloneable()
-                ->addActionLabel('Tambah kelas')
-                ->schema([
-                    ...static::kelasFields(),
-                ])
-                ->columnSpanFull(),
-        ]);
+                        return "{$namaKelas}";
+                    })
+                    // ->itemLabel(function (array $state): string {
+                    //     return !empty($state['nama_kelas']) ? $state['nama_kelas'] : '';
+                    // })
+                    ->collapsible()
+                    ->reorderable(false)
+                    ->cloneable()
+                    ->addActionLabel('Tambah kelas')
+                    ->schema([
+                        ...static::kelasFields(),
+                    ])
+                    ->columnSpanFull(),
+            ]);
     }
 
     public static function configureEdit(Schema $schema): Schema
@@ -180,7 +181,7 @@ class KelasForm
                         ])->columns(2),
                     Repeater::make('jamIstirahat')
                         ->live(debounce: 300)
-                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calcStats($get, $set))
+                        ->afterStateUpdated(fn(Get $get, Set $set) => self::calcStats($get, $set))
                         ->hiddenLabel()
                         ->reorderable(false)
                         ->addActionLabel('Tambah jam istirahat')

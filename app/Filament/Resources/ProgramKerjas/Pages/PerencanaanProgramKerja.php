@@ -25,6 +25,7 @@ use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
 use App\Filament\Components\ProgramKerjaTabs;
 use App\Utils\BudgetItemCounter;
+use Filament\Schemas\Components\Utilities\Get;
 
 class PerencanaanProgramKerja extends ViewRecord
 {
@@ -154,23 +155,6 @@ class PerencanaanProgramKerja extends ViewRecord
                                 Section::make('Informasi Panitia & Jadwal')
                                     ->visible(fn() => $statusPanitia['is_found'])
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
-                                    ->headerActions([
-                                        // Pindahkan action Edit/Delete ke sini agar spesifik untuk Panitia
-                                        Action::make('edit_panitia')
-                                            ->label('Edit Kepanitiaan')
-                                            ->icon('heroicon-m-pencil-square')
-                                            ->url($statusPanitia['url']), // URL menuju form Edit Panitia
-                                        Action::make('delete_panitia')
-                                            ->label('Hapus Semua Panitia')
-                                            ->color('danger')
-                                            ->icon('heroicon-m-trash')
-                                            ->requiresConfirmation()
-                                            ->action(function ($record) {
-                                                PanitiaProgramKerja::where('id_program_kerja', $record->id)->delete();
-                                            })
-                                            ->after(fn() => redirect(request()->header('Referer')))
-                                            ->successNotificationTitle('Semua panitia berhasil dihapus')
-                                    ])
                                     ->schema([
                                         RepeatableEntry::make('susunanKepanitiaan') // Nama virtual
                                             ->hiddenLabel()
@@ -191,6 +175,8 @@ class PerencanaanProgramKerja extends ViewRecord
 
                                                 foreach ($groupedPanitias as $idTanggal => $panitiaGroup) {
                                                     $hasilArray[] = [
+                                                        'id_panitia' => $panitiaGroup[0]->id,
+                                                        'id_tanggal_pelaksanaan_kegiatan' => $idTanggal,
                                                         'nama_event' => $panitiaGroup[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal ?? 'Tanpa Tanggal',
                                                         'panitiaDetail' => $panitiaGroup->map(fn($item) => [
                                                             'peran' => $item->peranPanitia->peran_panitia ?? 'Tidak ada peran',
@@ -204,11 +190,44 @@ class PerencanaanProgramKerja extends ViewRecord
                                             })
                                             ->schema([
                                                 // Level 1: Tanggal Pelaksanaan
+                                                TextEntry::make('id_panitia') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->hidden(),
+                                                TextEntry::make('id_tanggal_pelaksanaan_kegiatan') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->hidden(),
                                                 TextEntry::make('nama_event') // Sesuai key array di state()
                                                     ->label('Event')
                                                     ->badge()
                                                     ->color('success')
-                                                    ->icon('heroicon-m-calendar'),
+                                                    ->icon('heroicon-m-calendar')
+                                                    ->suffixAction(
+                                                        Action::make('edit_panitia')
+                                                            ->label('Edit Kepanitiaan')
+                                                            ->icon('heroicon-m-pencil-square')
+                                                            ->url(function (Get $get) {
+                                                                $idPanitia = $get('id_panitia');
+                                                                return route("filament.admin.resources.panitia-program-kerjas.edit", [
+                                                                    'record' => $idPanitia,
+                                                                ]);
+                                                            }),
+                                                    )
+                                                    ->suffixAction(
+                                                        Action::make('delete_panitia')
+                                                            ->label(function (Get $get) {
+                                                                $namaEvent = $get('nama_event');
+                                                                return 'Hapus Semua Panitia event ' . $namaEvent;
+                                                            })
+                                                            ->color('danger')
+                                                            ->icon('heroicon-m-trash')
+                                                            ->requiresConfirmation()
+                                                            ->action(function (Get $get) {
+                                                                $idEvent = $get('id_tanggal_pelaksanaan_kegiatan');
+                                                                PanitiaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)->delete();
+                                                            })
+                                                            ->after(fn() => redirect(request()->header('Referer')))
+                                                            ->successNotificationTitle('Semua panitia berhasil dihapus')
+                                                    ),
 
                                                 // Level 2: Kepanitiaan di dalam tanggal tersebut
                                                 RepeatableEntry::make('panitiaDetail') // Sesuai key array di state()

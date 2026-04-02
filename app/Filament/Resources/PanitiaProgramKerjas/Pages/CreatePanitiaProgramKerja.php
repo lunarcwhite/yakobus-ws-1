@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Resources\Pages\CreateRecord;
 use App\Filament\Resources\PanitiaProgramKerjas\PanitiaProgramKerjaResource;
+use App\Filament\Resources\PanitiaProgramKerjas\Schemas\PanitiaProgramKerjaForm;
 use App\Traits\HandlesDraftAction;
+use Filament\Schemas\Schema;
 
 class CreatePanitiaProgramKerja extends CreateRecord
 {
@@ -21,6 +23,11 @@ class CreatePanitiaProgramKerja extends CreateRecord
     protected ?int $programKerjaId = null;
 
     protected static bool $canCreateAnother = false;
+
+    public function form(Schema $schema): Schema
+    {
+        return PanitiaProgramKerjaForm::configureCreate($schema);
+    }
 
     protected function handleRecordCreation(array $data): Model
     {
