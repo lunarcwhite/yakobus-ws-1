@@ -141,7 +141,7 @@ class CreateProgramKerja extends CreateRecord
         $kegiatans = $record->tanggalPelaksanaanKegiatan()->get();
 
         foreach ($kegiatans as $kegiatan) {
-            OccuranceDatesProjectJob::dispatch($kegiatan);
+        OccuranceDatesProjectJob::dispatch($kegiatan);
         }
 
         Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();
