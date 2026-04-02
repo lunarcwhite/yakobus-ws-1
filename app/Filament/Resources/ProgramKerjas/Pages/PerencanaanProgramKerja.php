@@ -2,15 +2,16 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Filament\Components\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Models\PanitiaProgramKerja;
-use App\Models\DaftarMateri;
 use App\Models\DaftarKebutuhan;
+use App\Models\DaftarMateri;
 use App\Models\FaseProgramKerja;
 use App\Models\LinimasaProgramKerja;
 use App\Models\OutputOutcome;
+use App\Models\PanitiaProgramKerja;
+use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -23,8 +24,6 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
-use App\Filament\Components\ProgramKerjaTabs;
-use App\Utils\BudgetItemCounter;
 use Filament\Schemas\Components\Utilities\Get;
 
 class PerencanaanProgramKerja extends ViewRecord
@@ -103,7 +102,7 @@ class PerencanaanProgramKerja extends ViewRecord
             'icon' => $icon,
             'url' => $url,
             'color' => $statColor,
-            'is_found' => $isDataFound // Tambahan flag agar mudah mengecek di infolist
+            'is_found' => $isDataFound, // Tambahan flag agar mudah mengecek di infolist
         ];
     }
 
@@ -166,7 +165,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                                         'aktorPanitiaProgramKerja.employee',
                                                         'tugasPanitiaProgramKerja',
                                                         'tanggalPelaksanaanKegiatan',
-                                                        'peranPanitia'
+                                                        'peranPanitia',
                                                     ])
                                                     ->get();
 
@@ -277,7 +276,7 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->url($statusLinimasa['url'])
                                             ->color($statusLinimasa['color'])
                                             ->icon($statusLinimasa['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ])
+                                    ]),
                             ]),
 
                         Tab::make('Daftar Materi')
@@ -313,12 +312,12 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->icon('heroicon-m-trash')
                                             ->requiresConfirmation()
                                             ->action(function ($record) {
-                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi 
+                                                // Menghapus Daftar Materi otomatis akan menghapus Tujuan Materi
                                                 // asalkan kamu sudah mengatur cascadeOnDelete di migration-nya.
                                                 DaftarMateri::where('id_program_kerja', $record->id)->delete();
                                             })
                                             ->after(fn() => redirect(request()->header('Referer')))
-                                            ->successNotificationTitle('Semua materi berhasil dihapus')
+                                            ->successNotificationTitle('Semua materi berhasil dihapus'),
                                     ])
                                     ->schema([
                                         // Level 1: Tanggal Pelaksanaan Kegiatan
@@ -333,7 +332,9 @@ class PerencanaanProgramKerja extends ViewRecord
                                                     ->get();
 
                                                 // Jika kosong, kembalikan array kosong
-                                                if ($materis->isEmpty()) return [];
+                                                if ($materis->isEmpty()) {
+                                                    return [];
+                                                }
 
                                                 // 2. Ambil OutputOutcome untuk accessor
                                                 $outputIds = $materis->pluck('id_output_outcome')->unique();
@@ -356,15 +357,15 @@ class PerencanaanProgramKerja extends ViewRecord
                                                             if ($row->tujuanMateri) {
                                                                 foreach ($row->tujuanMateri as $tujuan) {
                                                                     $tujuanMateriList[] = [
-                                                                        'tujuan'    => $tujuan->tujuan,
-                                                                        'karakter'  => $tujuan->karakter,
+                                                                        'tujuan' => $tujuan->tujuan,
+                                                                        'karakter' => $tujuan->karakter,
                                                                         'indikator' => $tujuan->indikator,
                                                                     ];
                                                                 }
                                                             }
 
                                                             $daftarMateriList[] = [
-                                                                'materi'       => $row->materi,
+                                                                'materi' => $row->materi,
                                                                 'tujuanMateri' => $tujuanMateriList,
                                                             ];
                                                         }
@@ -373,16 +374,16 @@ class PerencanaanProgramKerja extends ViewRecord
 
                                                         $outputKunciList[] = [
                                                             'id_output_outcome' => $outputString,
-                                                            'daftarMateri'      => $daftarMateriList,
+                                                            'daftarMateri' => $daftarMateriList,
                                                         ];
                                                     }
 
-                                                    // Untuk mendapatkan nama Event/Tanggal aslinya, kamu mungkin perlu 
+                                                    // Untuk mendapatkan nama Event/Tanggal aslinya, kamu mungkin perlu
                                                     // meload relasi TanggalPelaksanaanKegiatan di awal jika tersedia.
                                                     // Sementara kita tampilkan ID-nya sesuai kode awalmu.
                                                     $tanggalPelaksanaanKegiatan[] = [
                                                         'id_tanggal_pelaksanaan_kegiatan' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
-                                                        'outputKunci'                     => $outputKunciList,
+                                                        'outputKunci' => $outputKunciList,
                                                     ];
                                                 }
 
@@ -431,10 +432,10 @@ class PerencanaanProgramKerja extends ViewRecord
                                                                     ])
                                                                     ->columns(3)
                                                                     ->columnSpanFull(),
-                                                            ])
-                                                    ])
-                                            ])
-                                    ])
+                                                            ]),
+                                                    ]),
+                                            ]),
+                                    ]),
                             ]),
 
                         Tab::make('Daftar Peserta')
@@ -461,10 +462,10 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->url($statusKebutuhan['url'])
                                             ->color($statusKebutuhan['color'])
                                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ])
+                                    ]),
                             ]),
                     ])
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
             ]);
     }
 }
