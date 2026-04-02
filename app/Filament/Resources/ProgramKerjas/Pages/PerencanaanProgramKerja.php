@@ -23,6 +23,8 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
+use App\Filament\Components\ProgramKerjaTabs;
+use App\Utils\BudgetItemCounter;
 
 class PerencanaanProgramKerja extends ViewRecord
 {
@@ -30,7 +32,17 @@ class PerencanaanProgramKerja extends ViewRecord
 
     public function getRecord(): Model
     {
-        return parent::getRecord();
+        $record = parent::getRecord();
+        $idProgram = $record->id;
+
+        $result = app(BudgetItemCounter::class)->count($idProgram);
+
+        $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
+        $record->total_budget = $result['total_budget'];
+
+        $record->syncOriginal();
+
+        return $record;
     }
 
     protected function getHeaderActions(): array
@@ -121,6 +133,8 @@ class PerencanaanProgramKerja extends ViewRecord
             ->components([
                 Tabs::make('Tabs')
                     ->tabs([
+                        ProgramKerjaTabs::only('tanggal', edit: true),
+                        ProgramKerjaTabs::only('budget', edit: true),
                         Tab::make('Daftar Panitia')
                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
