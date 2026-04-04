@@ -7,6 +7,8 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use App\Slug\PicProject;
+use App\Utils\BudgetItemCounter;
+use App\Utils\ProgramKerjaPicPicker;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -117,5 +119,55 @@ class CetakProgramKerjaController extends Controller
         $pdf->setPaper('a4', 'landscape');
 
         return $pdf->stream('Laporan-Pengembangan.pdf');
+    }
+
+    public function exportSemuaProgramKerja()
+    {
+        // 1. Cegah timeout & out of memory
+        ini_set('max_execution_time', 300);
+        ini_set('memory_limit', '1G');
+
+        // 2. Ambil SEMUA data beserta relasinya
+        $programKerjas = ProgramKerja::with([
+            'tahunPelajaran',
+            'organization',
+            'programOrganization',
+            'kategoriOutcome',
+            'tujuanStrategis',
+            'kategoriProgramKerja',
+            'outcome.indikatorOutcome',
+            'outcome.outputOutcome',
+            'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
+            'faseProgramKerja.aktivitasKunci',
+            'aktor.employee',
+            'aktor.darci',
+            'aktor.peran',
+        ])->get();
+
+        // 3. Transformasi data (menambahkan budget & PIC)
+        $programKerjas->transform(function ($item) {
+            $result = app(BudgetItemCounter::class)->count($item->id);
+
+            $item->pic_project = ProgramKerjaPicPicker::get($item) ?? 'Belum di set';
+            $item['budgetGroupedTanggalPelaksanaanKegiatan'] = $result['tanggalPelaksanaanGrouped'];
+            $item['total_budget'] = $result['total_budget'];
+
+            return $item;
+        });
+
+        // 4. Grouping data berdasarkan Unit/Divisi
+        $groupedProgramKerja = $programKerjas->groupBy(function ($item) {
+            return $item->organization->nama_organization ?? 'Tanpa Unit / Divisi';
+        });
+
+        // 5. Render view ke PDF
+        $pdf = Pdf::loadView('pdf.program-kerja-export-all', [
+            'groupedProgramKerja' => $groupedProgramKerja,
+        ]);
+
+        $pdf->setPaper('a4', 'landscape');
+
+        // 6. Gunakan stream() agar PDF terbuka (preview) di tab baru browser, bukan langsung terdownload
+        return $pdf->stream("Semua_Project_Export_" . now()->format('Y_m_d_H_i_s') . ".pdf");
     }
 }

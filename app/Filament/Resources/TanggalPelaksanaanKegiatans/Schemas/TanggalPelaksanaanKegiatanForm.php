@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\PerencanaanProgramKerjas\Schemas;
+namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas;
 
 use Filament\Schemas\Schema;
 
-class PerencanaanProgramKerjaForm
+class TanggalPelaksanaanKegiatanForm
 {
     public static function configure(Schema $schema): Schema
     {

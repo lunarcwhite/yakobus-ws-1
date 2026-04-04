@@ -18,10 +18,12 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\KategoriProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Slug\PicProject;
+use App\Utils\BudgetItemCounter;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\QueryUtils;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -240,7 +242,17 @@ class ProgramKerjasTable
                             ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
                             ->send();
                     }),
-
+                Action::make('export_all_pdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('info')
+                    ->visible(function () {
+                        return auth()->user()->hasRole(['SUPER_ADMIN']);
+                    })
+                    // Panggil route yang dibuat di web.php
+                    ->url(fn() => route('export.program-kerja.all'))
+                    // Buka di tab baru
+                    ->openUrlInNewTab()
             ])
             ->recordUrl(null)
             ->recordActions([
@@ -254,48 +266,110 @@ class ProgramKerjasTable
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
                     ),
+                Action::make('export_pdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('danger')
+                    ->visible(function () {
+                        return auth()->user()->hasRole(['SUPER_ADMIN']);
+                    })
+                    ->action(function ($record) {
+                        // 1. Eager load semua relasi yang dibutuhkan agar tidak terjadi N+1 Query saat merender PDF
+                        $record->load([
+                            'tahunPelajaran',
+                            'organization',
+                            'programOrganization',
+                            'kategoriOutcome',
+                            'tujuanStrategis',
+                            'kategoriProgramKerja', // Relasi Tab Informasi
+                            'outcome.indikatorOutcome',
+                            'outcome.outputOutcome', // Relasi Tab Outcome
+                            'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang', // Relasi Tab Tanggal
+                            'faseProgramKerja.aktivitasKunci', // Relasi Tab Phase
+                            'aktor.employee',
+                            'aktor.darci',
+                            'aktor.peran', // Relasi Tab RACI
+                        ]);
+
+                        $result = app(BudgetItemCounter::class)->count($record->id);
+
+                        $record->pic_project = ProgramKerjaPicPicker::get($record) ?? 'Belum di set';
+
+                        $record['budgetGroupedTanggalPelaksanaanKegiatan'] = $result['tanggalPelaksanaanGrouped'];
+                        $record['total_budget'] = $result['total_budget'];
+
+                        // dd($record->budgetGroupedTanggalPelaksanaanKegiatan);
+
+                        // 2. Render view ke PDF
+                        $pdf = Pdf::loadView('pdf.program-kerja-export', [
+                            'record' => $record,
+                        ]);
+
+                        // Set ukuran kertas (opsional)
+                        $pdf->setPaper('a4', 'landscape');
+
+                        // 3. Download PDF
+                        return response()->streamDownload(
+                            fn() => print($pdf->output()),
+                            "Detail-Project-{$record->nama_program_kerja}.pdf"
+                        );
+                    }),
                 AjukanProgramKerjaAction::make()->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])
             ->defaultSort('created_at', 'desc')
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('approveProgramKU')
+                    BulkAction::make('ajukanProgramKerja')
                         ->label('Ajukan project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => $user->hasRole(['UNIT', 'PIC']))
+                        ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
                         ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
                         ->action(function (Collection $records) {
-                            $updatedCount = 0;
+                            $user = auth()->user();
+                            if (!$user) return;
+
+                            // Pastikan kita hanya memproses yang berstatus DIREJECT_PLH
+                            $validRecords = $records->where('status_approval', StatusApproval::DIREJECT_PLH);
+
+                            if ($validRecords->isEmpty()) {
+                                Notification::make()->title('Tidak ada project yang memenuhi kriteria')->warning()->send();
+                                return;
+                            }
+
                             $updater = app(ProgramKerjaStatusUpdater::class);
+                            $orgName = $user->organization?->nama_organization;
 
-                            $records->each(function ($record) use (&$updatedCount, $updater) {
-                                if ($record->status_approval == StatusApproval::DIREJECT_PLH) {
-                                    try {
-                                        $updater->update(
-                                            record: $record,
-                                            toStatus: StatusApproval::DIAJUKAN,
-                                            phase: 'Diajukan',
-                                            actor: auth()->user(),
-                                            enforceTransition: true
-                                        );
+                            // Tentukan Target Status dan Phase berdasarkan Organisasi
+                            $isFastTrack = in_array($orgName, ["GA1", "GA2"]);
 
-                                        $updatedCount++;
-                                    } catch (\Throwable $th) {
-                                        // silent
-                                    }
-                                }
-                            });
+                            $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
+                            $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
 
-                            Notification::make()
-                                ->title(
-                                    $updatedCount > 0
-                                        ? "{$updatedCount} Project di diajukan kembali ke Head Unit/Division"
-                                        : 'Tidak ada project yang diajukan kembali'
-                                )
-                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
-                                ->send();
+                            // Minta array data yang komplit (termasuk timestamp, SLA, dan role) dari Updater
+                            $updatePayload = $updater->payload(
+                                toStatus: $targetStatus,
+                                actor: $user,
+                                phase: $targetPhase
+                            );
+
+                            try {
+                                // Karena validasi rules (DIREJECT_PLH -> DIAJUKAN/DIAJUKAN_KE_PLH) sudah dipastikan
+                                // lewat where() dan penambahan rules di Updater, kita bisa aman pakai Mass Update.
+                                $updatedCount = $validRecords->toQuery()->update($updatePayload);
+
+                                Notification::make()
+                                    ->title("{$updatedCount} Project berhasil diajukan kembali")
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $th) {
+                                report($th);
+                                Notification::make()
+                                    ->title('Terjadi kesalahan saat memproses data')
+                                    ->danger()
+                                    ->send();
+                            }
                         })
                         ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()

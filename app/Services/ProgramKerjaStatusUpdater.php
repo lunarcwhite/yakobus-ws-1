@@ -33,6 +33,7 @@ class ProgramKerjaStatusUpdater
         ],
         StatusApproval::DIREJECT_PLH->value => [
             StatusApproval::DIAJUKAN->value,
+            StatusApproval::DIAJUKAN_KE_PLH->value,
         ],
 
         StatusApproval::DIAPPROVE_PLH->value => [

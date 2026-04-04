@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Organizations\Schemas;
 
+use App\Enums\KategoriOrganization;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -21,8 +22,10 @@ class OrganizationForm
                         TextInput::make('nama_organization')
                             ->label('Nama singkatan')
                             ->required(),
-                        TextInput::make('kategori')
-                            ->default('Non Pendidikan'),
+                        Select::make('status_approval')
+                            ->options(function () {
+                                return KategoriOrganization::getOptions();
+                            }),
                         TextInput::make('anggaran_organization')
                             ->label('Budget')
                             ->numeric()

@@ -39,7 +39,7 @@ class ProgramOrganization extends Pivot
         $properties = $activity->properties;
         $attributes = $properties['attributes'] ?? [];
 
-        $orgName = Organization::find($this->id_organization)?->nama_organization ?? 'Unknown ID: '.$this->id_organization;
+        $orgName = Organization::find($this->id_organization)?->nama_organization ?? 'Unknown ID: ' . $this->id_organization;
 
         unset($attributes['id_organization']);
         unset($attributes['id_program_kerja']);
@@ -50,5 +50,10 @@ class ProgramOrganization extends Pivot
             'attributes' => $attributes,
             'section' => $sectionName,
         ]);
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
 }

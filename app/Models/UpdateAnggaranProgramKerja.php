@@ -19,12 +19,24 @@ class UpdateAnggaranProgramKerja extends Model
         'id_satuan_frekuensi',
         'q3_volume',
         'id_satuan_volume',
-        'jumlah_q1_q2_q3',
         'harga_satuan',
-        'total',
-        'jenis_pembayaran',
-        'status_anggaran',
+        'id_tanggal_pelaksanaan_kegiatan',
+        'id_sumber_dana',
     ];
+
+    protected $appends = [
+        'total_budget_line',
+    ];
+
+    public function getTotalBudgetLineAttribute()
+    {
+        $q1 = $this->q1_kuantitas ?? 1;
+        $q2 = $this->q2_frekuensi ?? 1;
+        $q3 = $this->q3_volume ?? 1;
+        $harga = $this->harga_satuan ?? 0;
+
+        return $q1 * $q2 * $q3 * $harga;
+    }
 
     public function satuanKuantitas()
     {
@@ -54,5 +66,15 @@ class UpdateAnggaranProgramKerja extends Model
     public function itemAnggaran()
     {
         return $this->belongsTo(ItemAnggaran::class, 'id_item_anggaran');
+    }
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function sumberDana()
+    {
+        return $this->belongsTo(SumberDana::class, 'id_sumber_dana', 'id');
     }
 }

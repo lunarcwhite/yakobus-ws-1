@@ -4,12 +4,15 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\UpdateAnggaranProgramKerja;
+use App\Traits\HandlesDraftAction;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
 class EditUpdateAnggaranProgramKerja extends EditRecord
 {
+    use HandlesDraftAction;
+
     protected static string $resource = UpdateAnggaranProgramKerjaResource::class;
 
     protected function mutateFormDataBeforeFill(array $data): array

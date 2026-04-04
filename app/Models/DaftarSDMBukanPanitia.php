@@ -11,9 +11,8 @@ class DaftarSDMBukanPanitia extends Model
 
     protected $fillable = [
         'peran',
-        'tugas',
         'id_program_kerja',
-        'id_employee',
+        'id_tgl_event'
     ];
 
     /**
@@ -26,8 +25,8 @@ class DaftarSDMBukanPanitia extends Model
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
     }
 
-    public function employee(): BelongsTo
+    public function tanggalPelaksanaanKegiatan()
     {
-        return $this->belongsTo(Employee::class, 'id_employee', 'id');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event', 'id');
     }
 }

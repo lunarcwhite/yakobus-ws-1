@@ -19,13 +19,26 @@ use UnitEnum;
 
 class UpdateAnggaranProgramKerjaResource extends Resource
 {
+    /**
+     * DISCLAIMER:
+     *
+     * UNTUK RESOURCE INI, HANYA DI PAKAI CREATE NYA
+     * TUGAS CLASS INI UNTUK UPDATE AnggaranProgramKerja DAN BUAT DATA UpdateAnggaranProgramKerja
+     * YANG MASUK KE TABEL UpdateAnggaranProgramKerja ADALAH DATA LAMA SEBELUM FILLED FORM DI EDIT
+     * DAN SETELAH FILLED FORM DI EDIT, DATA BARU MENGEDIT DATA DARI AnggaranProgramKerja
+     *
+     *
+     * this is really hacky way, pls fix this later perhaps
+     */
     protected static ?string $model = UpdateAnggaranProgramKerja::class;
 
-    protected static string | UnitEnum | null $navigationGroup = 'Proposal';
+    protected static string|UnitEnum|null $navigationGroup = 'Proposal';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     protected static ?int $navigationSort = 3;
+
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static ?string $pluralModelLabel = 'Update Anggaran Program Kerja';
 
@@ -36,15 +49,15 @@ class UpdateAnggaranProgramKerjaResource extends Resource
         return UpdateAnggaranProgramKerjaForm::configure($schema);
     }
 
-    public static function infolist(Schema $schema): Schema
-    {
-        return UpdateAnggaranProgramKerjaInfolist::configure($schema);
-    }
+    // public static function infolist(Schema $schema): Schema
+    // {
+    //     return UpdateAnggaranProgramKerjaInfolist::configure($schema);
+    // }
 
-    public static function table(Table $table): Table
-    {
-        return UpdateAnggaranProgramKerjasTable::configure($table);
-    }
+    // public static function table(Table $table): Table
+    // {
+    //     return UpdateAnggaranProgramKerjasTable::configure($table);
+    // }
 
     public static function getRelations(): array
     {
@@ -56,10 +69,10 @@ class UpdateAnggaranProgramKerjaResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ListUpdateAnggaranProgramKerjas::route('/'),
+            // 'index' => ListUpdateAnggaranProgramKerjas::route('/'),
             'create' => CreateUpdateAnggaranProgramKerja::route('/create'),
-            'view' => ViewUpdateAnggaranProgramKerja::route('/{record}'),
-            'edit' => EditUpdateAnggaranProgramKerja::route('/{record}/edit'),
+            // 'view' => ViewUpdateAnggaranProgramKerja::route('/{record}'),
+            // 'edit' => EditUpdateAnggaranProgramKerja::route('/{record}/edit'),
         ];
     }
 }

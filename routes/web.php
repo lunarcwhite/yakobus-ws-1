@@ -119,3 +119,7 @@ Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'c
 Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
     ->name('program-kerja.cetak-pengembangan-project')
     ->middleware(['auth']);
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
+        ->name('export.program-kerja.all');
+});

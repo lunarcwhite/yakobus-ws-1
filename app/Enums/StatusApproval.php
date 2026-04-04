@@ -134,4 +134,12 @@ enum StatusApproval: int implements HasColor, HasLabel
             StatusApproval::DIAJUKAN,
         ];
     }
+
+    public static function values(array $cases): array
+    {
+        return array_map(fn($case) => $case->value, $cases);
+
+        //penggunaan di query
+        //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))
+    }
 }

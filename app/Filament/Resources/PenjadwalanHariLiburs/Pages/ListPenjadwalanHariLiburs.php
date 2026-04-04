@@ -4,11 +4,15 @@ namespace App\Filament\Resources\PenjadwalanHariLiburs\Pages;
 
 use App\Filament\Resources\PenjadwalanHariLiburs\PenjadwalanHariLiburResource;
 use App\Imports\HariLiburImport;
+use App\Models\PenjadwalanEfektif;
 use App\Services\SyncHariLiburNasionalFromApi;
+use Carbon\CarbonPeriod;
 use EightyNine\ExcelImport\ExcelImportAction;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class ListPenjadwalanHariLiburs extends ListRecords
 {
@@ -43,6 +47,18 @@ class ListPenjadwalanHariLiburs extends ListRecords
                     }
 
                     return $data;
+                })
+                ->using(function (array $data, string $model): Model {
+
+                    return DB::transaction(function () use ($data, $model) {
+
+                        PenjadwalanEfektif::whereBetween('tanggal_mulai', [
+                            $data['start_date'],
+                            $data['end_date'],
+                        ])->delete();
+
+                        return $model::create($data);
+                    });
                 })
                 ->modalHeading('Tambah Hari Libur')
                 ->label('Tambah Hari Libur'),

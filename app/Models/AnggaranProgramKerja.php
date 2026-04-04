@@ -92,6 +92,7 @@ class AnggaranProgramKerja extends Model
             'section' => 'Budget project',
         ]);
     }
+
     protected $table = 'anggaran_program_kerja';
 
     protected $fillable = [
@@ -106,9 +107,7 @@ class AnggaranProgramKerja extends Model
         'id_satuan_volume',
         'harga_satuan',
         'id_tanggal_pelaksanaan_kegiatan',
-        // 'jenis_pembayaran', deleted
-        // 'status_anggaran', deleted
-        'id_sumber_dana'
+        'id_sumber_dana',
     ];
 
     protected $appends = [
@@ -121,6 +120,7 @@ class AnggaranProgramKerja extends Model
         $q2 = $this->q2_frekuensi ?? 1;
         $q3 = $this->q3_volume ?? 1;
         $harga = $this->harga_satuan ?? 0;
+
         return $q1 * $q2 * $q3 * $harga;
     }
 

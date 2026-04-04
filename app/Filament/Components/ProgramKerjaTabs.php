@@ -6,6 +6,7 @@ use App\Enums\StatusApproval;
 use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\ColoringNamaProgramKerjaBasedOnPriority;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
+use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\BiWeeklyDates;
 use App\Utils\ProgramKerjaPicPicker;
 use Filament\Actions\Action;
@@ -17,6 +18,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Facades\Log as FacadesLog;
 use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
 
@@ -25,8 +27,9 @@ class ProgramKerjaTabs
     /**
      * @param  mixed  $user  (kalau dipakai StatusKepemilikanText::textEntry($user))
      * @param  mixed  $tab  (untuk activeTab logic kamu sekarang)
-     *                      Panggil satu
-     *                      Tabs::make('Tabs')
+     *
+     Panggil satu
+     Tabs::make('Tabs')
     ->tabs([
         ProgramKerjaTabs::only('outcome'),
     ])
@@ -54,16 +57,15 @@ class ProgramKerjaTabs
             });
     }
 
-    public static function tabs($user = null): array
+    public static function tabs($user = null, $edit = false): array
     {
         return [
             self::informasiProjectTab($user),
             self::outcomeTab(),
-            self::tanggalPelaksanaanTab(),
-            // self::sasaranPesertaTab(),
+            self::tanggalPelaksanaanTab($edit),
             self::projectPhaseTab(),
             self::raciTab(),
-            self::projectBudgetTab(),
+            self::projectBudgetTab($edit),
             self::overlapDateTab(),
         ];
     }
@@ -179,7 +181,7 @@ class ProgramKerjaTabs
                     'Outcome',
                     'Outcome',
                     [
-                        RepeatableEntry::make('outcomes')
+                        RepeatableEntry::make('outcome')
                             ->grid(2)
                             ->hiddenLabel()
                             ->schema([
@@ -225,7 +227,7 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function tanggalPelaksanaanTab(): Tab
+    protected static function tanggalPelaksanaanTab($edit): Tab
     {
         return Tab::make('Tanggal pelaksanaan project')
             ->badge(function ($record) {
@@ -277,8 +279,35 @@ class ProgramKerjaTabs
                                                         return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
                                                     }
                                                 }
+
                                                 return null;
-                                            }),
+                                            })
+                                            ->suffixAction(
+                                                Action::make('edit_event')
+                                                    ->label('Edit event ini')
+                                                    ->button()
+                                                    ->visible(function () use ($edit) {
+                                                        return $edit;
+                                                    })
+
+                                                // ->url(function () {
+                                                //     return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+                                                // }),
+                                            )
+                                            ->suffixAction(
+                                                Action::make('submit_event')
+                                                    ->color('info')
+                                                    ->label('Submit event ini')
+                                                    ->button()
+                                                    ->visible(function () use ($edit) {
+                                                        return $edit;
+                                                    })
+                                                    ->requiresConfirmation()
+                                                    ->modalHeading('Hapus Catatan?')
+                                                    ->action(function ($state) {
+                                                        dd($state);
+                                                    })
+                                            ),
                                     ])->columns(2),
                                 Group::make()
                                     ->schema([
@@ -334,45 +363,6 @@ class ProgramKerjaTabs
                 ),
             ]);
     }
-
-    // protected static function sasaranPesertaTab(): Tab
-    // {
-    //     return Tab::make('Sasaran peserta')
-    //         ->badge(function ($record) {
-    //             $jumlah = $record->revisiProgramKerja
-    //                 ->where('bagian_yang_perlu_direvisi', 'Sasaran peserta')
-    //                 ->count();
-
-    //             if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
-    //                 return $jumlah;
-    //             }
-
-    //             return null;
-    //         })
-    //         ->schema([
-    //             LayoutWithRevisionSection::make(
-
-    //                 'Sasaran peserta',
-    //                 'Sasaran peserta',
-    //                 [
-    //                     RepeatableEntry::make('sasaranPeserta')
-    //                         ->hiddenLabel()
-    //                         ->table([
-    //                             TableColumn::make('Jumlah peserta'),
-    //                             TableColumn::make('Satuan peserta'),
-    //                             TableColumn::make('Jenjang peserta'),
-    //                         ])
-    //                         ->schema([
-    //                             TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
-    //                             TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
-    //                             TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
-    //                         ])
-    //                         ->columns(2)
-    //                         ->placeholder('Project tidak memiliki peserta'),
-    //                 ],
-    //             ),
-    //         ]);
-    // }
 
     protected static function projectPhaseTab(): Tab
     {
@@ -489,7 +479,7 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function projectBudgetTab(): Tab
+    protected static function projectBudgetTab($edit): Tab
     {
         return Tab::make('Project budget')
             ->badge(function ($record) {
@@ -554,9 +544,47 @@ class ProgramKerjaTabs
                                     ->schema([
                                         TextEntry::make('nama_kegiatan')
                                             ->hiddenLabel()
-                                            ->hidden()
+                                            // ->hidden()
                                             ->weight('bold')
-                                            ->color('primary'),
+                                            ->color('primary')
+                                            ->suffixAction(
+                                                Action::make('edit_budget')
+                                                    ->label('Edit budget event ini')
+                                                    ->button()
+                                                    ->action(function ($component, $record) {})
+                                                    ->url(function ($component, $record) {
+                                                        $itemPath = $component->getContainer()->getStatePath();
+
+                                                        $itemData = data_get($record, $itemPath);
+
+                                                        FacadesLog::info('itemData: ' . json_encode($itemData));
+                                                        $kegiatanId = $itemData['id_event'] ?? null;
+
+                                                        return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id, 'tanggalPelaksanaanKegiatan' => $kegiatanId]);
+                                                    })
+
+                                                    ->visible(function () use ($edit) {
+                                                        return $edit;
+                                                    })
+
+                                                // ->url(function () {
+                                                //     return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+                                                // }),
+                                            )
+                                            ->suffixAction(
+                                                Action::make('submit_budget_event')
+                                                    ->color('info')
+                                                    ->label('Submit budget event ini')
+                                                    ->button()
+                                                    ->visible(function () use ($edit) {
+                                                        return $edit;
+                                                    })
+                                                    ->requiresConfirmation()
+                                                    ->modalHeading('Hapus Catatan?')
+                                                    ->action(function ($state) {
+                                                        dd($state);
+                                                    })
+                                            ),
                                         RepeatableEntry::make('budgetCategories')
                                             ->hiddenLabel()
                                             ->schema([
@@ -694,11 +722,11 @@ class ProgramKerjaTabs
                                 $key = $cat['key'] ?? null;
                                 $items = $cat['items'] ?? [];
 
-                                if (!$key || !isset($bucket[$key])) {
+                                if (! $key || ! isset($bucket[$key])) {
                                     $key = 'other';
                                 }
 
-                                if (!is_array($items) || count($items) === 0) {
+                                if (! is_array($items) || count($items) === 0) {
                                     continue;
                                 }
 
@@ -751,7 +779,7 @@ class ProgramKerjaTabs
 
                                                             TextEntry::make('participant_jenjang_name')
                                                                 ->hiddenLabel()
-                                                                ->visible(fn($state) => !empty($state))
+                                                                ->visible(fn($state) => ! empty($state))
                                                                 ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
                                                                 ->columnSpanFull(),
                                                         ])
@@ -768,17 +796,15 @@ class ProgramKerjaTabs
             ]);
     }
 
-
-    public static function only(string $tab, $user = null): Tab
+    public static function only(string $tab, $user = null, $edit = false): Tab
     {
         return match ($tab) {
             'informasi' => self::informasiProjectTab($user),
             'outcome' => self::outcomeTab(),
-            'tanggal' => self::tanggalPelaksanaanTab(),
-            // 'sasaran' => self::sasaranPesertaTab(),
+            'tanggal' => self::tanggalPelaksanaanTab($edit),
             'phase' => self::projectPhaseTab(),
             'raci' => self::raciTab(),
-            'budget' => self::projectBudgetTab(),
+            'budget' => self::projectBudgetTab($edit),
             'overlap' => self::overlapDateTab(),
             default => throw new InvalidArgumentException("Tab {$tab} tidak dikenal"),
         };

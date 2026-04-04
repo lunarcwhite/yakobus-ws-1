@@ -17,39 +17,64 @@ class ViewDaftarMateri extends ViewRecord
     public function getRecord(): Model
     {
         $record = parent::getRecord();
-
         $idProgram = $record->id_program_kerja;
 
-        // Ambil semua data materi milik Program Kerja ini
-        $materi = DaftarMateri::where('id_program_kerja', $idProgram)->get();
+        // 1. Ambil data materi beserta relasi tujuanMateri
+        $materis = DaftarMateri::with('tujuanMateri', 'outputOutcome', 'tanggalPelaksanaanKegiatan')
+            ->where('id_program_kerja', $idProgram)
+            ->get();
 
-        // Group by id_output_outcome
-        $grouped = $materi->groupBy('id_output_outcome');
+        // 2. [OPTIMASI] Ambil semua OutputOutcome yang terkait dalam SATU query saja
+        $outputIds = $materis->pluck('id_output_outcome')->unique();
+        $outputOutcomes = OutputOutcome::whereIn('id', $outputIds)->get()->keyBy('id');
 
-        // Siapkan struktur baru (matching repeater outputOutcome)
-        $outputOutcome = [];
+        // 3. Siapkan struktur utama
+        $tanggalPelaksanaanKegiatan = [];
+        $groupedByTanggal = $materis->groupBy('id_tanggal_pelaksanaan_kegiatan');
 
-        foreach ($grouped as $idOutputOutcome => $items) {
-            $materiList = [];
+        foreach ($groupedByTanggal as $idTanggal => $itemsByTanggal) {
+            $outputKunciList = [];
+            $groupedByOutput = $itemsByTanggal->groupBy('id_output_outcome');
 
-            foreach ($items as $row) {
-                $materiList[] = [
-                    'materi' => $row->materi,
-                    'tujuan' => $row->tujuan,
-                    'keterangan' => $row->keterangan,
+            foreach ($groupedByOutput as $idOutput => $itemsByOutput) {
+                $daftarMateriList = [];
+
+                foreach ($itemsByOutput as $row) {
+                    $tujuanMateriList = [];
+
+                    if ($row->tujuanMateri) {
+                        foreach ($row->tujuanMateri as $tujuan) {
+                            $tujuanMateriList[] = [
+                                'tujuan'    => $tujuan->tujuan,
+                                'karakter'  => $tujuan->karakter,
+                                'indikator' => $tujuan->indikator,
+                            ];
+                        }
+                    }
+
+                    $daftarMateriList[] = [
+                        'materi'       => $row->materi,
+                        'tujuanMateri' => $tujuanMateriList,
+                    ];
+                }
+
+                // 4. Panggil accessor 'output_kunci' dari collection yang sudah di-load di awal
+                // Menggunakan null safe operator (?) untuk berjaga-jaga jika relasi kosong
+                $outputString = $outputOutcomes->get($idOutput)?->output_kunci ?? $idOutput;
+
+                $outputKunciList[] = [
+                    'id_output_outcome' => $outputString,
+                    'daftarMateri'      => $daftarMateriList,
                 ];
             }
 
-            $outputKunci = optional(OutputOutcome::find($idOutputOutcome))->output_kunci ?? '';
-
-            $outputOutcome[] = [
-                'id_output_outcome' => $outputKunci,
-                'daftarMateri' => $materiList,
+            $tanggalPelaksanaanKegiatan[] = [
+                'id_tanggal_pelaksanaan_kegiatan' => $itemsByTanggal[0]->tanggalPelaksanaanKegiatan->nama_event_dengan_tanggal,
+                'outputKunci'                     => $outputKunciList,
             ];
         }
 
-        // Attach ke record agar bisa dipakai di form
-        $record->outputOutcome = $outputOutcome;
+        $record->tanggalPelaksanaanKegiatan = $tanggalPelaksanaanKegiatan;
 
         return $record;
     }

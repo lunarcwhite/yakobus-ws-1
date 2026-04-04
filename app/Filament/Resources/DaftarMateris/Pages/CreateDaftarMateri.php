@@ -7,46 +7,69 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Resources\Pages\CreateRecord;
 use App\Filament\Resources\DaftarMateris\DaftarMateriResource;
+use App\Filament\Resources\DaftarMateris\Schemas\DaftarMateriForm;
+use App\Traits\HandlesDraftAction;
 use Filament\Actions\Action;
+use Filament\Schemas\Schema;
 
 class CreateDaftarMateri extends CreateRecord
 {
+    use HandlesDraftAction;
+
     protected static string $resource = DaftarMateriResource::class;
 
     protected ?int $programKerjaId = null;
 
+    public function form(Schema $schema): Schema
+    {
+        return DaftarMateriForm::configureCreate($schema);
+    }
+
     protected function handleRecordCreation(array $data): Model
     {
-        $this->programKerjaId = $data['id_program_kerja'] ?? null;
+        $this->programKerjaId = $data['id_program_kerja'];
 
         return DB::transaction(function () use ($data) {
+            $programKerjaId = $data['id_program_kerja'] ?? null;
             $lastCreated = null;
 
-            foreach ($data['outputKunci'] ?? [] as $item) {
-                $idOutputOutcome = $item['id_output_outcome'] ?? null;
-                $daftarMateri = $item['daftarMateri'] ?? [];
+            // Level 1: Iterasi Tanggal Pelaksanaan
+            foreach ($data['tanggalPelaksanaanKegiatan'] ?? [] as $tglPelaksanaan) {
 
-                if (!empty($daftarMateri)) {
-                    // Mapping data untuk insert massal
-                    $payload = array_map(fn($value) => [
-                        'id_program_kerja'  => $this->programKerjaId,
-                        'id_output_outcome' => $idOutputOutcome,
-                        'materi'            => $value['materi'] ?? null,
-                        'tujuan'            => $value['tujuan'] ?? null,
-                        'keterangan'        => $value['keterangan'] ?? null,
-                        'created_at'        => now(),
-                        'updated_at'        => now(),
-                    ], $daftarMateri);
+                // Level 2: Iterasi Output Kunci
+                foreach ($tglPelaksanaan['outputKunci'] ?? [] as $output) {
+                    $idOutputOutcome = $output['id_output_outcome'] ?? null;
 
-                    // Menggunakan insert/createMany untuk efisiensi
-                    DaftarMateri::insert($payload);
+                    // Level 3: Iterasi Daftar Materi
+                    foreach ($output['daftarMateri'] ?? [] as $itemMateri) {
 
-                    // Ambil satu instance untuk dikembalikan ke Filament
-                    $lastCreated = DaftarMateri::latest()->first();
+                        // Simpan DaftarMateri satu per satu agar kita dapat ID-nya untuk tujuanMateri
+                        $materi = DaftarMateri::create([
+                            'id_program_kerja'  => $programKerjaId,
+                            'id_output_outcome' => $idOutputOutcome,
+                            'id_tanggal_pelaksanaan_kegiatan' => $tglPelaksanaan['id_tanggal_pelaksanaan_kegiatan'],
+                            'materi'            => $itemMateri['materi'] ?? null,
+                        ]);
+
+                        // Level 4: Simpan Tujuan Materi (jika ada relasi)
+                        if (!empty($itemMateri['tujuanMateri'])) {
+                            foreach ($itemMateri['tujuanMateri'] as $tujuan) {
+                                // Asumsi relasi di model DaftarMateri bernama 'tujuanMateri'
+                                // Jika belum ada relasi, sesuaikan dengan DB::table atau model terkait
+                                $materi->tujuanMateri()->create([
+                                    'tujuan'    => $tujuan['tujuan'] ?? null,
+                                    'karakter'  => $tujuan['karakter'] ?? null,
+                                    'indikator' => $tujuan['indikator'] ?? null,
+                                ]);
+                            }
+                        }
+
+                        $lastCreated = $materi;
+                    }
                 }
             }
 
-            // Return Model instance
+            // Return model terakhir agar Filament tidak error
             return $lastCreated ?? new DaftarMateri();
         });
     }
@@ -54,7 +77,7 @@ class CreateDaftarMateri extends CreateRecord
     protected function getRedirectUrl(): string
     {
         if ($this->programKerjaId) {
-            return route('filament.admin.resources.perencanaan-program-kerjas.view', [
+            return route('filament.admin.resources.program-kerjas.perencanaan', [
                 'record' => $this->programKerjaId
             ]);
         }

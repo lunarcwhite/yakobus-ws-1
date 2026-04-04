@@ -16,4 +16,11 @@ enum KategoriOrganization: string
             self::Keuangan => 'Keuangan',
         };
     }
+
+    public static function getOptions(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn($status) => [
+            $status->value => $status->label(),
+        ])->toArray();
+    }
 }

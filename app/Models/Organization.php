@@ -35,12 +35,12 @@ class Organization extends Model
 
     public static function yangPerluDitampilkan()
     {
-        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR']);
+        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'GA1', 'GA2']);
     }
 
     public function scopeYangDitampilkan($query)
     {
-        return $query->whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR']);
+        return $query->whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'GA1', 'GA2']);
     }
 
     public function bidang()
@@ -56,5 +56,10 @@ class Organization extends Model
     public function kelas(): HasMany
     {
         return $this->hasMany(Kelas::class, 'id_kelas', 'id');
+    }
+
+    public function programOrganization()
+    {
+        return $this->hasMany(ProgramOrganization::class, 'id_organization');
     }
 }
