@@ -18,10 +18,12 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\KategoriProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Slug\PicProject;
+use App\Utils\BudgetItemCounter;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\KategoriOutcomeMaper;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\QueryUtils;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -240,7 +242,17 @@ class ProgramKerjasTable
                             ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
                             ->send();
                     }),
-
+                Action::make('export_all_pdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('info')
+                    ->visible(function () {
+                        return auth()->user()->hasRole(['SUPER_ADMIN']);
+                    })
+                    // Panggil route yang dibuat di web.php
+                    ->url(fn() => route('export.program-kerja.all'))
+                    // Buka di tab baru
+                    ->openUrlInNewTab()
             ])
             ->recordUrl(null)
             ->recordActions([
@@ -254,6 +266,54 @@ class ProgramKerjasTable
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
                     ),
+                Action::make('export_pdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('danger')
+                    ->visible(function () {
+                        return auth()->user()->hasRole(['SUPER_ADMIN']);
+                    })
+                    ->action(function ($record) {
+                        // 1. Eager load semua relasi yang dibutuhkan agar tidak terjadi N+1 Query saat merender PDF
+                        $record->load([
+                            'tahunPelajaran',
+                            'organization',
+                            'programOrganization',
+                            'kategoriOutcome',
+                            'tujuanStrategis',
+                            'kategoriProgramKerja', // Relasi Tab Informasi
+                            'outcome.indikatorOutcome',
+                            'outcome.outputOutcome', // Relasi Tab Outcome
+                            'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang', // Relasi Tab Tanggal
+                            'faseProgramKerja.aktivitasKunci', // Relasi Tab Phase
+                            'aktor.employee',
+                            'aktor.darci',
+                            'aktor.peran', // Relasi Tab RACI
+                        ]);
+
+                        $result = app(BudgetItemCounter::class)->count($record->id);
+
+                        $record->pic_project = ProgramKerjaPicPicker::get($record) ?? 'Belum di set';
+
+                        $record['budgetGroupedTanggalPelaksanaanKegiatan'] = $result['tanggalPelaksanaanGrouped'];
+                        $record['total_budget'] = $result['total_budget'];
+
+                        // dd($record->budgetGroupedTanggalPelaksanaanKegiatan);
+
+                        // 2. Render view ke PDF
+                        $pdf = Pdf::loadView('pdf.program-kerja-export', [
+                            'record' => $record,
+                        ]);
+
+                        // Set ukuran kertas (opsional)
+                        $pdf->setPaper('a4', 'landscape');
+
+                        // 3. Download PDF
+                        return response()->streamDownload(
+                            fn() => print($pdf->output()),
+                            "Detail-Project-{$record->nama_program_kerja}.pdf"
+                        );
+                    }),
                 AjukanProgramKerjaAction::make()->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
             ])
             ->defaultSort('created_at', 'desc')

@@ -50,7 +50,7 @@ class ProgramKerjaTabs
     {
         return Tabs::make('Tabs')
             ->tabs(self::tabs($user))
-            ->activeTab(fn () => filled($tab) ? 6 : 1)
+            ->activeTab(fn() => filled($tab) ? 6 : 1)
             ->columnSpanFull()
             ->vertical(function () use ($vertical) {
                 return $vertical;
@@ -63,7 +63,6 @@ class ProgramKerjaTabs
             self::informasiProjectTab($user),
             self::outcomeTab(),
             self::tanggalPelaksanaanTab($edit),
-            // self::sasaranPesertaTab(),
             self::projectPhaseTab(),
             self::raciTab(),
             self::projectBudgetTab($edit),
@@ -99,10 +98,10 @@ class ProgramKerjaTabs
                     [
                         Group::make()->schema([
                             TextEntry::make('nama_program_kerja')
-                                ->state(fn ($record) => ColoringNamaProgramKerjaBasedOnPriority::make($record))
+                                ->state(fn($record) => ColoringNamaProgramKerjaBasedOnPriority::make($record))
                                 ->label('Nama project'),
                             TextEntry::make('pic_project')->label('PIC project')
-                                ->state(fn ($record) => ProgramKerjaPicPicker::get($record) ?? 'Belum ada PIC project'),
+                                ->state(fn($record) => ProgramKerjaPicPicker::get($record) ?? 'Belum ada PIC project'),
                             TextEntry::make('kriteria_sasaran_peserta')->label('Kriteria sasaran peserta'),
                         ])->columns(3),
                         Group::make()->schema([
@@ -124,10 +123,10 @@ class ProgramKerjaTabs
                             TextEntry::make('kelengkapan_data')
                                 ->label('Status draft project')
                                 ->badge()
-                                ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                                ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
-                                ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                                ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
+                                ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                                ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
+                                ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                                ->tooltip(fn($record) => $record->getIncompleteTooltip()),
 
                             TextEntry::make('status_approval')
                                 ->badge()
@@ -151,10 +150,10 @@ class ProgramKerjaTabs
                         TextEntry::make('proker_pembinaan')
                             ->hiddenLabel()
                             ->state(
-                                fn ($record) => 'Project '.$record->nama_program_kerja.' merupakan project pembinaan dan pengembangan guru/karyawan'
+                                fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project pembinaan dan pengembangan guru/karyawan'
                             )
                             ->visible(
-                                fn ($record) => $record->prokerPengembanganPembinaanHR()->exists()
+                                fn($record) => $record->prokerPengembanganPembinaanHR()->exists()
                             )
                             ->color('success')
                             ->icon('heroicon-o-check-circle'),
@@ -315,7 +314,7 @@ class ProgramKerjaTabs
                                         TextEntry::make('pelaksanaan_termasuk_hari_weekend')
                                             ->hiddenLabel()
                                             ->formatStateUsing(
-                                                fn () => 'Pelaksanaan event termasuk di hari weekend'
+                                                fn() => 'Pelaksanaan event termasuk di hari weekend'
                                             )
                                             ->visible(
                                                 function ($state) {
@@ -365,45 +364,6 @@ class ProgramKerjaTabs
             ]);
     }
 
-    // protected static function sasaranPesertaTab(): Tab
-    // {
-    //     return Tab::make('Sasaran peserta')
-    //         ->badge(function ($record) {
-    //             $jumlah = $record->revisiProgramKerja
-    //                 ->where('bagian_yang_perlu_direvisi', 'Sasaran peserta')
-    //                 ->count();
-
-    //             if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
-    //                 return $jumlah;
-    //             }
-
-    //             return null;
-    //         })
-    //         ->schema([
-    //             LayoutWithRevisionSection::make(
-
-    //                 'Sasaran peserta',
-    //                 'Sasaran peserta',
-    //                 [
-    //                     RepeatableEntry::make('sasaranPeserta')
-    //                         ->hiddenLabel()
-    //                         ->table([
-    //                             TableColumn::make('Jumlah peserta'),
-    //                             TableColumn::make('Satuan peserta'),
-    //                             TableColumn::make('Jenjang peserta'),
-    //                         ])
-    //                         ->schema([
-    //                             TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
-    //                             TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
-    //                             TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
-    //                         ])
-    //                         ->columns(2)
-    //                         ->placeholder('Project tidak memiliki peserta'),
-    //                 ],
-    //             ),
-    //         ]);
-    // }
-
     protected static function projectPhaseTab(): Tab
     {
         return Tab::make('Project phase')
@@ -443,16 +403,16 @@ class ProgramKerjaTabs
 
                                 return $fases->map(function ($faseProgramKerja, $idx) {
                                     // label tab dari nama fase (fallback kalau null)
-                                    $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #'.($idx + 1));
+                                    $faseLabel = data_get($faseProgramKerja, 'faseAktifitas.fase') ?? ('Phase #' . ($idx + 1));
 
-                                    return Tab::make($idx + 1 .'. '.$faseLabel.' Phase')
-                                        ->badge(fn () => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
+                                    return Tab::make($idx + 1 . '. ' . $faseLabel . ' Phase')
+                                        ->badge(fn() => ($faseProgramKerja->aktivitasKunci?->count() ?? 0) ?: null)
                                         ->schema([
 
                                             // aktivitasKunci milik fase ini
                                             RepeatableEntry::make('aktivitasKunci')
                                                 // ambil state dari $faseProgramKerja, bukan dari $record
-                                                ->state(fn () => $faseProgramKerja->aktivitasKunci ?? [])
+                                                ->state(fn() => $faseProgramKerja->aktivitasKunci ?? [])
                                                 ->columns(2)
                                                 ->hiddenLabel()
                                                 ->table([
@@ -597,11 +557,10 @@ class ProgramKerjaTabs
 
                                                         $itemData = data_get($record, $itemPath);
 
-                                                        FacadesLog::info('itemData: '.json_encode($itemData));
+                                                        FacadesLog::info('itemData: ' . json_encode($itemData));
                                                         $kegiatanId = $itemData['id_event'] ?? null;
 
                                                         return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id, 'tanggalPelaksanaanKegiatan' => $kegiatanId]);
-
                                                     })
 
                                                     ->visible(function () use ($edit) {
@@ -794,7 +753,7 @@ class ProgramKerjaTabs
                                             // per event yang punya konflik di kategori ini
                                             RepeatableEntry::make("overlap_cat_rows_{$key}")
                                                 ->hiddenLabel()
-                                                ->state(fn () => $rows)
+                                                ->state(fn() => $rows)
                                                 ->schema([
                                                     TextEntry::make('event_title')
                                                         ->hiddenLabel()
@@ -803,7 +762,7 @@ class ProgramKerjaTabs
 
                                                     TextEntry::make('event_meta_line')
                                                         ->hiddenLabel()
-                                                        ->formatStateUsing(fn ($state) => $state ?? '')
+                                                        ->formatStateUsing(fn($state) => $state ?? '')
                                                         ->columnSpanFull(),
 
                                                     RepeatableEntry::make('items')
@@ -820,8 +779,8 @@ class ProgramKerjaTabs
 
                                                             TextEntry::make('participant_jenjang_name')
                                                                 ->hiddenLabel()
-                                                                ->visible(fn ($state) => ! empty($state))
-                                                                ->formatStateUsing(fn ($state) => "Bentrok untuk: {$state}")
+                                                                ->visible(fn($state) => ! empty($state))
+                                                                ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
                                                                 ->columnSpanFull(),
                                                         ])
                                                         ->columnSpanFull(),
@@ -843,7 +802,6 @@ class ProgramKerjaTabs
             'informasi' => self::informasiProjectTab($user),
             'outcome' => self::outcomeTab(),
             'tanggal' => self::tanggalPelaksanaanTab($edit),
-            // 'sasaran' => self::sasaranPesertaTab(),
             'phase' => self::projectPhaseTab(),
             'raci' => self::raciTab(),
             'budget' => self::projectBudgetTab($edit),
@@ -855,7 +813,7 @@ class ProgramKerjaTabs
     public static function subset(array $tabs, $user = null): array
     {
         return collect($tabs)
-            ->map(fn ($tab) => self::only($tab, $user))
+            ->map(fn($tab) => self::only($tab, $user))
             ->values()
             ->all();
     }

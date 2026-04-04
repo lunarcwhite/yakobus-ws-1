@@ -475,11 +475,6 @@ class ProgramKerja extends Model
     public function programOrganization()
     {
         return $this->belongsToMany(Organization::class, 'program_organization', 'id_program_kerja', 'id_organization')->using(ProgramOrganization::class);
-        /**
-         * Get the prokerPengembanganPembinaanHR associated with the ProgramKerja
-         *
-         * @return \Illuminate\Database\Eloquent\Relations\HasOne
-         */
     }
 
     public function prokerPengembanganPembinaanHR(): HasOne

@@ -57,4 +57,9 @@ class Organization extends Model
     {
         return $this->hasMany(Kelas::class, 'id_kelas', 'id');
     }
+
+    public function programOrganization()
+    {
+        return $this->hasMany(ProgramOrganization::class, 'id_organization');
+    }
 }
