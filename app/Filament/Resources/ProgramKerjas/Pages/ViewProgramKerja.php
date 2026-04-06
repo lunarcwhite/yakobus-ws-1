@@ -65,10 +65,15 @@ class ViewProgramKerja extends ViewRecord
         $record = parent::getRecord();
         $idProgram = $record->id;
 
-        $result = app(BudgetItemCounter::class)->count($idProgram);
+        $result = BudgetItemCounter::count($idProgram);
+        $resultDesain = BudgetItemCounter::count($idProgram, true);
 
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
+
+
+        $record->budgetGroupedTanggalPelaksanaanKegiatanDesain = $resultDesain['tanggalPelaksanaanGrouped'];
+        $record->total_budget_desain = $resultDesain['total_budget'];
 
         // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
         $state = $record->toScheduleConflictState();

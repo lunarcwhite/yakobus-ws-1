@@ -40,6 +40,11 @@ class PerencanaanProgramKerja extends ViewRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
+        $resultDesain = app(BudgetItemCounter::class)->count($idProgram, true);
+
+        $record->budgetGroupedTanggalPelaksanaanKegiatanDesain = $resultDesain['tanggalPelaksanaanGrouped'];
+        $record->total_budget_desain = $resultDesain['total_budget'];
+
         $record->syncOriginal();
 
         return $record;

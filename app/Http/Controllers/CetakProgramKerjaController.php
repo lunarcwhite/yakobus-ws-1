@@ -121,53 +121,76 @@ class CetakProgramKerjaController extends Controller
         return $pdf->stream('Laporan-Pengembangan.pdf');
     }
 
-    public function exportSemuaProgramKerja()
+    public function exportSemuaProgramKerja(Request $request)
     {
-        // 1. Cegah timeout & out of memory
-        ini_set('max_execution_time', 300);
-        ini_set('memory_limit', '1G');
+        // 1. Ambil data dropdown (Ini dieksekusi terus untuk render view)
+        $organizations = Organization::pluck('nama_organization', 'id');
 
-        // 2. Ambil SEMUA data beserta relasinya
-        $programKerjas = ProgramKerja::with([
-            'tahunPelajaran',
-            'organization',
-            'programOrganization',
-            'kategoriOutcome',
-            'tujuanStrategis',
-            'kategoriProgramKerja',
-            'outcome.indikatorOutcome',
-            'outcome.outputOutcome',
-            'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
-            'faseProgramKerja.aktivitasKunci',
-            'aktor.employee',
-            'aktor.darci',
-            'aktor.peran',
-        ])->get();
+        // 2. Cek apakah ini action untuk cetak PDF
+        if ($request->has('cetak') && $request->cetak == 'pdf') {
 
-        // 3. Transformasi data (menambahkan budget & PIC)
-        $programKerjas->transform(function ($item) {
-            $result = app(BudgetItemCounter::class)->count($item->id);
+            // Cegah timeout & out of memory HANYA saat generate PDF
+            ini_set('max_execution_time', 500);
+            ini_set('memory_limit', '2G');
 
-            $item->pic_project = ProgramKerjaPicPicker::get($item) ?? 'Belum di set';
-            $item['budgetGroupedTanggalPelaksanaanKegiatan'] = $result['tanggalPelaksanaanGrouped'];
-            $item['total_budget'] = $result['total_budget'];
+            // Pindahkan query data KE DALAM SINI agar tidak membebani load view halaman biasa
+            $programKerjas = ProgramKerja::with([
+                'tahunPelajaran',
+                'organization',
+                'programOrganization',
+                'kategoriOutcome',
+                'tujuanStrategis',
+                'kategoriProgramKerja',
+                'outcome.indikatorOutcome',
+                'outcome.outputOutcome',
+                'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
+                'faseProgramKerja.aktivitasKunci',
+                'aktor.employee',
+                'aktor.darci',
+                'aktor.peran',
+            ])
+                ->when($request->filled('id_organization'), function ($query) use ($request) {
+                    return $query->where('id_organization', $request->id_organization);
+                })
+                ->get();
 
-            return $item;
-        });
+            // Ubah bagian pengecekan data kosong di Controller menjadi:
+            if ($programKerjas->isEmpty()) {
+                return response(
+                    "<script>
+            alert('Tidak ada data Program Kerja untuk Organisasi ini.');
+            window.close(); // Otomatis menutup tab baru
+        </script>"
+                );
+            }
 
-        // 4. Grouping data berdasarkan Unit/Divisi
-        $groupedProgramKerja = $programKerjas->groupBy(function ($item) {
-            return $item->organization->nama_organization ?? 'Tanpa Unit / Divisi';
-        });
+            $programKerjas->transform(function ($item) {
+                $result = app(BudgetItemCounter::class)->count($item->id);
 
-        // 5. Render view ke PDF
-        $pdf = Pdf::loadView('pdf.program-kerja-export-all', [
-            'groupedProgramKerja' => $groupedProgramKerja,
+                $item->pic_project = ProgramKerjaPicPicker::get($item) ?? 'Belum di set';
+                $item['budgetGroupedTanggalPelaksanaanKegiatan'] = $result['tanggalPelaksanaanGrouped'];
+                $item['total_budget'] = $result['total_budget'];
+
+                return $item;
+            });
+
+            $groupedProgramKerja = $programKerjas->groupBy(function ($item) {
+                return $item->organization->nama_organization ?? 'Tanpa Unit / Divisi';
+            });
+
+            $pdf = Pdf::loadView('pdf.program-kerja-export-all', [
+                'groupedProgramKerja' => $groupedProgramKerja,
+            ]);
+
+            $pdf->setPaper('a4', 'landscape');
+
+            $namaFile = "Project_Export_" . now()->format('Y_m_d_H_i_s') . ".pdf";
+            return $pdf->stream($namaFile);
+        }
+
+        // 3. Jika request BUKAN cetak pdf, tampilkan View untuk filter saja
+        return view('cetak.cetak-all-data-project', [
+            'organizations' => $organizations,
         ]);
-
-        $pdf->setPaper('a4', 'landscape');
-
-        // 6. Gunakan stream() agar PDF terbuka (preview) di tab baru browser, bukan langsung terdownload
-        return $pdf->stream("Semua_Project_Export_" . now()->format('Y_m_d_H_i_s') . ".pdf");
     }
 }
