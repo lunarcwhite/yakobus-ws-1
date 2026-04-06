@@ -106,7 +106,14 @@ class AdminPanelProvider extends PanelProvider
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
                     ->group('Pelaporan')
-                    ->sort(1),
+                    ->sort(2),
+                NavigationItem::make('Cetak Semua Data Project')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
+                    ->url(fn() => route('export.program-kerja.all'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-printer')
+                    ->group('Pelaporan')
+                    ->sort(3),
             ])
             ->navigationGroups([
                 'Kelola Master Data',

@@ -39,7 +39,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
     protected function getCreateFormAction(): Action
     {
         return parent::getCreateFormAction()
-            ->label('Buat dan Edit')
+            ->label('Update')
             ->icon('heroicon-m-check-circle'); // Optional: add a nice icon
     }
 
