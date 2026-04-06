@@ -281,7 +281,7 @@
                     <div class="form-group">
                         <label for="organization">Unit / Divisi</label>
                         <select name="organization" id="organization">
-                            @if (!Auth::user()->hasRole('PLH'))
+                            @if (!Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                             <option value="{{ Auth::user()->id_organization }}" selected>
                                 {{ $organizations->first()->nama_organization }}
                             </option>
@@ -354,7 +354,7 @@
     <div class="preview-section">
         <div class="preview-header">
             <div class="preview-title">Preview Data</div>
-            @if (Auth::user()->hasRole('PLH'))
+            @if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
             <div class="data-count">{{ $programKerjas->count() }} Data</div>
             @else
             <div class="data-count">{{ $programKerjas->where('id_organization', Auth::user()->id_organization)->count() }} Data</div>
@@ -384,7 +384,7 @@
                     $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
                     $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id'); // Sesuaikan stringnya
 
-                    $filteredPrograms = Auth::user()->hasRole('PLH')
+                    $filteredPrograms = Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])
                     ? $programKerjas
                     : $programKerjas->where('id_organization', Auth::user()->id_organization);
 
@@ -393,7 +393,7 @@
 
                     @forelse($filteredPrograms as $index => $programKerja)
                     <tr>
-                        <td class="text-center">{{ Auth::user()->hasRole('PLH') ? ($index + 1) : $no++ }}</td>
+                        <td class="text-center">{{ Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']) ? ($index + 1) : $no++ }}</td>
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                         <td>{{ $programKerja->nama_program_kerja }}</td>
 
@@ -437,7 +437,7 @@
                     @endforelse
 
                     @php
-                    $displayUnit = Auth::user()->hasRole('PLH')
+                    $displayUnit = Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])
                     ? 'semua unit/division'
                     : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
                     @endphp

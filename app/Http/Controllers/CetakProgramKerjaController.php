@@ -23,7 +23,7 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole('PLH')) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
         } else {
             $organizations = Organization::where('id', $user->id_organization)->get();

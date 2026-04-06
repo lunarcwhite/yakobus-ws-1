@@ -253,7 +253,7 @@
             </tr>
             @endforelse
             @php
-            $displayUnit = auth()->user()->hasRole('PLH')
+            $displayUnit = auth()->user()->hasRole(['PLH', 'SUPER_ADMIN'])
             ? 'semua unit/division'
             : "unit/division " . (auth()->user()->organization->nama_organization ?? '-');
             @endphp
