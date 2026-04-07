@@ -104,6 +104,7 @@ class PanitiaProgramKerjaForm
                             }
 
                             return TanggalPelaksanaanKegiatan::where('id_program_kerja', $idProgram)
+                                ->whereDoesntHave('panitiaEvent')
                                 ->get()
                                 ->pluck('nama_event_dengan_tanggal', 'id');
                         })
