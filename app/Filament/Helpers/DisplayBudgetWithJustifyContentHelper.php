@@ -2,18 +2,18 @@
 
 namespace App\Filament\Helpers;
 
-use Illuminate\Support\Str;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class DisplayBudgetWithJustifyContentHelper
 {
     /**
-     * @param string|null $fullString Contoh: "Event : 1.000.000"
-     * @param string $position default | end
+     * @param  string|null  $fullString  Contoh: "Event : 1.000.000"
+     * @param  string  $position  default | end
      */
     public static function render(?string $fullString, string $position = 'default'): HtmlString
     {
-        $fullString = $fullString ?? 'Event';
+        $fullString = $fullString.'' ?? 'Event';
 
         if (Str::contains($fullString, ' : ')) {
             $title = Str::beforeLast($fullString, ' : ');
@@ -37,12 +37,14 @@ class DisplayBudgetWithJustifyContentHelper
                 justify-content: {$justify};
                 align-items: center;
                 width: 100%;
+                text-wrap: wrap;
                 padding-right: 40px;
             \">
                 <span style=\"
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
+                    text-wrap: wrap;
                     margin-right: {$gap};
                 \">
                     {$title}
@@ -51,6 +53,7 @@ class DisplayBudgetWithJustifyContentHelper
                 <span style=\"
                     font-weight: bold;
                     white-space: nowrap;
+                    text-wrap: wrap;
                     flex-shrink: 0;
                 \">
                     : {$money}
