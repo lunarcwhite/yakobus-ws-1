@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('tanggal_pelaksanaan_kegiatan_desains', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->string('nama_kegiatan')->nullable();
             $table->date('tanggal_mulai_kegiatan')->nullable();
             $table->date('tanggal_selesai_kegiatan')->nullable();

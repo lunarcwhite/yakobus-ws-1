@@ -55,4 +55,9 @@ class Employee extends Model
     {
         return $this->hasMany(LinimasaProgramKerja::class, 'id_employee', 'id');
     }
+
+    public function tanggalPelaksanaanKegiatan(): HasMany
+    {
+        return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_employee', 'id');
+    }
 }

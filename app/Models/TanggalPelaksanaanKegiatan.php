@@ -137,4 +137,14 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasOne(JoinTanggalPelaksanaanKegiatan::class, 'id_event_2', 'id');
     }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee', 'id');
+    }
+
+    public function tanggalPelaksanaanKegiatanDesain()
+    {
+        return $this->hasOne(TanggalPelaksanaanKegiatanDesain::class, 'id_tgl_event', 'id');
+    }
 }

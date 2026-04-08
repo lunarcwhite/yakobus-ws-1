@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\CreateTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksanaanKegiatans;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
@@ -54,6 +56,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'create' => CreateTanggalPelaksanaanKegiatan::route('/create'),
             'edit' => EditTanggalPelaksanaanKegiatan::route('/{record}/edit'),
             'view' => ViewTanggalPelaksanaanKegiatan::route('/{record}'),
+            'editJoined' => EditJoinedTanggalPelaksanaanKegiatan::route('/{record}/editJoined'),
+            'viewJoined' => ViewJoinedTanggalPelaksanaanKegiatan::route('/{record}/joined'),
         ];
     }
 }
