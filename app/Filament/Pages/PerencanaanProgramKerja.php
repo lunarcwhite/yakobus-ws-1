@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\ProgramKerja;
 use App\Slug\PicProject;
 use App\Utils\ProgramKerjaPicPicker;
@@ -54,7 +55,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
             )
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn ($rowLoop): string => $rowLoop->iteration)
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
                     ->searchable(),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
@@ -81,7 +82,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                         }
                     }),
                 TextColumn::make('aktor.employee.nama')
-                    ->getStateUsing(fn (ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -93,7 +94,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
 
@@ -102,9 +103,9 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                 Action::make('Lihat Perencanaan Project')
                     ->button()
                     ->icon('heroicon-m-eye')
-                    ->action(function ($record) {
-                        redirect(ProgramKerjaResource::getUrl('perencanaan', ['record' => $record]));
-                    }),
+                    ->url(function ($record) {
+                        return TanggalPelaksanaanKegiatanResource::getUrl('index', ['idProgramKerja' => $record->id, 'namaProgramKerja' => $record->nama_program_kerja]);
+                    })
             ]);
     }
 }

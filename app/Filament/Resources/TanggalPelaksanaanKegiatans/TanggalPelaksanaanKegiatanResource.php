@@ -5,6 +5,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\CreateTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksanaanKegiatans;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -21,6 +22,13 @@ class TanggalPelaksanaanKegiatanResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'nama_kegiatan';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $pluralModelLabel = 'Event';
+
+    protected static ?string $pluralLabel = 'Event';
+
 
     public static function form(Schema $schema): Schema
     {
@@ -45,6 +53,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'index' => ListTanggalPelaksanaanKegiatans::route('/'),
             'create' => CreateTanggalPelaksanaanKegiatan::route('/create'),
             'edit' => EditTanggalPelaksanaanKegiatan::route('/{record}/edit'),
+            'view' => ViewTanggalPelaksanaanKegiatan::route('/{record}'),
         ];
     }
 }

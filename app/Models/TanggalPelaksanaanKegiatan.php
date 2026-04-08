@@ -78,7 +78,6 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_selesai',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
-        'cross_day',
     ];
 
     public function programKerja()
@@ -126,5 +125,16 @@ class TanggalPelaksanaanKegiatan extends Model
     public function daftarMateri()
     {
         return $this->hasMany(DaftarMateri::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function eventSatuJoin()
+    {
+        return $this->hasOne(JoinTanggalPelaksanaanKegiatan::class, 'id_event_1', 'id');
+    }
+
+    // Relasi jika data ini bertindak sebagai event 2
+    public function eventDuaJoin()
+    {
+        return $this->hasOne(JoinTanggalPelaksanaanKegiatan::class, 'id_event_2', 'id');
     }
 }
