@@ -53,4 +53,9 @@ class OutputOutcome extends Model
     {
         return $this->hasMany(DaftarMateri::class, 'id_output_outcome', 'id');
     }
+
+    public function kegiatanOutputKunci()
+    {
+        return $this->hasMany(KegiatanOutputKunci::class, 'id_output_outcome', 'id');
+    }
 }

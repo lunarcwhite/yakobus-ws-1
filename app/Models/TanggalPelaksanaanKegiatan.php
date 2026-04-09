@@ -147,4 +147,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasOne(TanggalPelaksanaanKegiatanDesain::class, 'id_tgl_event', 'id');
     }
+
+    public function kegiatanOutputKunci()
+    {
+        return $this->hasMany(KegiatanOutputKunci::class, 'id_tgl_event', 'id');
+    }
 }

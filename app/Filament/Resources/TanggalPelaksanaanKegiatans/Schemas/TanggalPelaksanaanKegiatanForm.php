@@ -5,6 +5,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas;
 use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
 use App\Models\Kelas;
+use App\Models\OutputOutcome;
 use Closure;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
@@ -32,6 +33,9 @@ class TanggalPelaksanaanKegiatanForm
                         TextInput::make('nama_kegiatan')
                             ->label('Nama event')
                             ->live(true),
+                        TextInput::make('id_program_kerja')
+                            ->hiddenLabel()
+                            ->hidden(),
                         Group::make()
                             ->columns(2)
                             ->schema([
@@ -44,9 +48,37 @@ class TanggalPelaksanaanKegiatanForm
                                     ->preload()
                                     ->required()
                             ]),
+                        Section::make()
+                            ->heading('Output kunci')
+                            ->collapsible()
+                            ->schema([
+                                Repeater::make('kegiatanOutputKunci')
+                                    ->addActionLabel('Tambah output kunci')
+                                    ->hiddenLabel()
+                                    ->collapsible()
+                                    ->relationship('kegiatanOutputKunci')
+                                    ->itemLabel(function (array $state): ?string {
+                                        if (empty($state['id_output_outcome'])) {
+                                            return null; // Akan menampilkan default label (misal: "Item 1") jika belum dipilih
+                                        }
+                                        return OutputOutcome::find($state['id_output_outcome'])?->outputKunci;
+                                    })
+                                    ->schema([
+                                        Select::make('id_output_outcome')
+                                            ->options(function (Get $get) {
+                                                $idProgramKerja = $get('../../id_program_kerja');
+                                                return OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
+                                                    $query->where('id_program_kerja', $idProgramKerja);
+                                                })->get()->pluck('outputKunci', 'id');
+                                            })
+                                            ->label('Output kunci')
+                                            ->live(true),
+                                    ])
+                                    ->itemNumbers(),
+                            ])
+                            ->columnSpanFull(),
                         Group::make()
                             ->schema([
-
                                 DatePicker::make('tanggal_mulai_kegiatan')
                                     ->label('Event start date')
                                     ->afterStateUpdated(function (Get $get, Set $set) {

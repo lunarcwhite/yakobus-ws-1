@@ -102,6 +102,16 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->hidden(),
                                                                 TextEntry::make('nama_kegiatan')
                                                                     ->label('Event'),
+                                                                TextEntry::make('employee.nama')
+                                                                    ->hidden(function ($record) {
+                                                                        return $record->id_employee == null;
+                                                                    })
+                                                                    ->label('PIC Event'),
+                                                                TextEntry::make('lokasi_kegiatan')
+                                                                    ->hidden(function ($record) {
+                                                                        return $record->lokasi_kegiatan == null;
+                                                                    })
+                                                                    ->label('PIC Event'),
                                                                 TextEntry::make('frekuensi')
                                                                     ->label('Frekuensi pelaksanaan event')
                                                                     ->belowContent(function ($state, Get $get) {
@@ -150,6 +160,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('jam_selesai')
                                                                     ->label('Jam selesai event'),
                                                             ])->columns(2),
+                                                        RepeatableEntry::make('kegiatanOutputKunci')
+                                                            ->hiddenLabel()
+                                                            ->table([
+                                                                TableColumn::make('Output kunci'),
+                                                            ])
+                                                            ->schema([
+                                                                TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
+                                                            ])
+                                                            ->placeholder('Event tidak memiliki peserta'),
                                                         RepeatableEntry::make('sasaranPeserta')
                                                             ->hiddenLabel()
                                                             ->table([
