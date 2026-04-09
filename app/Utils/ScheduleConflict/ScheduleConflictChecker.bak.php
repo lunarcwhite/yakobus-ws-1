@@ -120,88 +120,90 @@ class ScheduleConflictCheckerBak
             }
         }
 
-        // Global blockers
+        // Global blockers & School hours
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($eventSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
 
-        // School hours (per jenjang peserta)
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // --- OPTIMASI O(N): GROUPING SEMUA SLOT BERDASARKAN TANGGAL ---
+        $groupedCandidateSlots  = $this->groupSlotsByDate($candidateSlots);
+        $groupedActivitySlots   = $this->groupSlotsByDate($activitySlots);
+        $groupedHolidaySlots    = $this->groupSlotsByDate($holidaySlots);
+        $groupedFoundationSlots = $this->groupSlotsByDate($foundationSlots);
+        $groupedSchoolSlots     = $this->groupSlotsByDate($schoolSlots);
 
         $conflicts = [];
         $mainLabel = $this->labelProgramAndEvent($event);
 
-        // (1) event vs event
         foreach ($eventSlots as $es) {
-            foreach ($candidateSlots as $cs) {
-                /** @var TanggalPelaksanaanKegiatan $candEvent */
-                $candEvent = $cs->meta['candidate_event'];
+            $dateKey = $es->startAt->toDateString();
+            $dayOfWeek = $es->startAt->dayOfWeek;
 
-                $candJenjangIds = $candEvent->sasaranPeserta
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
+            if (isset($groupedCandidateSlots[$dateKey])) {
+                foreach ($groupedCandidateSlots[$dateKey] as $cs) {
+                    /** @var TanggalPelaksanaanKegiatan $candEvent */
+                    $candEvent = $cs->meta['candidate_event'];
 
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) {
-                    continue;
+                    // --- OPTIMASI: LIMITASI FREKUENSI HARIAN ---
+                    // Jika proker utama harian DAN proker kandidat juga berulang (bukan frekuensi 0)
+                    // Kita cukup cek 7 hari pertama saja.
+                    $isMainDaily = (int)($event->frekuensi->value ?? $event->frekuensi) !== 0;
+                    $isCandRecurring = (int)($candEvent->frekuensi->value ?? $candEvent->frekuensi) !== 0;
+
+                    if ($isMainDaily && $isCandRecurring) {
+                        // Jika kita sudah melewati minggu pertama (7 hari), 
+                        // kita stop cek bentrok antar sesama proker berulang.
+                        // (Gunakan Carbon diffInDays dari tanggal mulai asli)
+                        if ($es->startAt->diffInDays($eventSlots[0]->startAt) >= 7) {
+                            continue;
+                        }
+                    }
+                    // -------------------------------------------
+
+                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+
+                    if (empty($intersect) || !OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
+
+                    foreach ($intersect as $jid) {
+                        $conflicts[] = $this->makeEventConflictItem($event, $candEvent, $es, $cs, (int) $jid);
+                    }
                 }
+            }
 
-                if (!OverlapEngine::overlaps($es, $cs, $bufferMinutes)) {
-                    continue;
-                }
+            // (2) event vs aktivitas
+            if (isset($groupedActivitySlots[$dateKey])) {
+                foreach ($groupedActivitySlots[$dateKey] as $as) {
+                    $candAct = $as->meta['candidate_activity'];
+                    $candJenjangIds = $candAct->sasaranPesertaEvent->pluck('id_jenjang')->filter()->unique()->values()->all();
 
-                foreach ($intersect as $jid) {
-                    $conflicts[] = $this->makeEventConflictItem($event, $candEvent, $es, $cs, (int) $jid);
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+                    if (empty($intersect) || !OverlapEngine::overlaps($es, $as, $bufferMinutes)) continue;
+
+                    foreach ($intersect as $jid) {
+                        $conflicts[] = $this->makeActivityConflictItem($event, $candAct, $es, $as, (int) $jid);
+                    }
                 }
             }
         }
 
-        // (2) event vs aktivitas
-        foreach ($eventSlots as $es) {
-            foreach ($activitySlots as $as) {
-                /** @var PenjadwalanAktivitas $candAct */
-                $candAct = $as->meta['candidate_activity'];
+        // Cek Global Blockers & School Hours menggunakan helper
+        $systemConflicts = $this->checkSystemBlockers(
+            $eventSlots,
+            $groupedHolidaySlots,
+            $groupedFoundationSlots,
+            $groupedSchoolSlots,
+            $mainLabel,
+            $bufferMinutes
+        );
 
-                $candJenjangIds = $candAct->sasaranPesertaEvent
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
-
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) {
-                    continue;
-                }
-
-                if (!OverlapEngine::overlaps($es, $as, $bufferMinutes)) {
-                    continue;
-                }
-
-                foreach ($intersect as $jid) {
-                    $conflicts[] = $this->makeActivityConflictItem($event, $candAct, $es, $as, (int) $jid);
-                }
-            }
-        }
-
-        // (3) event vs holiday/foundation (global) — tampilkan event mana yang bentrok
-        foreach ($eventSlots as $es) {
-            foreach ($holidaySlots as $hs) {
-                if (OverlapEngine::overlaps($es, $hs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es, $mainLabel);
-                }
-            }
-            foreach ($foundationSlots as $fs) {
-                if (OverlapEngine::overlaps($es, $fs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es, $mainLabel);
-                }
-            }
-        }
-
-        // (4) event vs school hours — tampilkan event mana yang bentrok
-        foreach ($eventSlots as $es) {
-            foreach ($schoolSlots as $ss) {
-                if (OverlapEngine::overlaps($es, $ss, $bufferMinutes)) {
-                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es, $mainLabel);
-                }
-            }
-        }
-
+        $conflicts = array_merge($conflicts, $systemConflicts);
         $conflicts = $this->dedup($conflicts);
+
+        // ... return $conflicts ...
 
         return [
             'has_conflict' => count($conflicts) > 0,
@@ -247,6 +249,7 @@ class ScheduleConflictCheckerBak
 
         // Kandidat proker-event
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
+            ->doesntHave('programKerja.excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
@@ -282,79 +285,70 @@ class ScheduleConflictCheckerBak
             }
         }
 
-        // Global blockers
+        // Global blockers & School hours
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $mainSlots);
 
-        // School hours
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $mainSlots);
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($mainSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
+
+        // --- OPTIMASI O(N): GROUPING ---
+        $groupedEventSlots      = $this->groupSlotsByDate($candidateEventSlots);
+        $groupedActivitySlots   = $this->groupSlotsByDate($candidateActivitySlots);
+        $groupedHolidaySlots    = $this->groupSlotsByDate($holidaySlots);
+        $groupedFoundationSlots = $this->groupSlotsByDate($foundationSlots);
+        $groupedSchoolSlots     = $this->groupSlotsByDate($schoolSlots);
 
         $conflicts = [];
         $mainLabel = $this->labelActivity($activity);
 
-        // (1) aktivitas vs proker-event
         foreach ($mainSlots as $ms) {
-            foreach ($candidateEventSlots as $es) {
-                /** @var TanggalPelaksanaanKegiatan $candEvent */
-                $candEvent = $es->meta['candidate_event'];
+            $dateKey = $ms->startAt->toDateString();
 
-                $candJenjangIds = $candEvent->sasaranPeserta
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
+            // (1) aktivitas vs proker-event
+            if (isset($groupedEventSlots[$dateKey])) {
+                foreach ($groupedEventSlots[$dateKey] as $es) {
+                    $candEvent = $es->meta['candidate_event'];
+                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
 
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) continue;
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+                    if (empty($intersect) || !OverlapEngine::overlaps($ms, $es, $bufferMinutes)) continue;
 
-                if (!OverlapEngine::overlaps($ms, $es, $bufferMinutes)) continue;
+                    foreach ($intersect as $jid) {
+                        $conflicts[] = $this->makeEventConflictItemFromActivity($activity, $candEvent, $es, (int) $jid);
+                    }
+                }
+            }
 
-                foreach ($intersect as $jid) {
-                    $conflicts[] = $this->makeEventConflictItemFromActivity($activity, $candEvent, $es, (int) $jid);
+            // (2) aktivitas vs aktivitas
+            if (isset($groupedActivitySlots[$dateKey])) {
+                foreach ($groupedActivitySlots[$dateKey] as $as) {
+                    $candAct = $as->meta['candidate_activity'];
+                    $candJenjangIds = $candAct->sasaranPesertaEvent->pluck('id_jenjang')->filter()->unique()->values()->all();
+
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+                    if (empty($intersect) || !OverlapEngine::overlaps($ms, $as, $bufferMinutes)) continue;
+
+                    foreach ($intersect as $jid) {
+                        $conflicts[] = $this->makeActivityConflictItemFromActivity($activity, $candAct, $as, (int) $jid);
+                    }
                 }
             }
         }
 
-        // (2) aktivitas vs aktivitas
-        foreach ($mainSlots as $ms) {
-            foreach ($candidateActivitySlots as $as) {
-                /** @var PenjadwalanAktivitas $candAct */
-                $candAct = $as->meta['candidate_activity'];
+        // Cek Global Blockers & School Hours menggunakan helper
+        $systemConflicts = $this->checkSystemBlockers(
+            $mainSlots,
+            $groupedHolidaySlots,
+            $groupedFoundationSlots,
+            $groupedSchoolSlots,
+            $mainLabel,
+            $bufferMinutes
+        );
 
-                $candJenjangIds = $candAct->sasaranPesertaEvent
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
-
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) continue;
-
-                if (!OverlapEngine::overlaps($ms, $as, $bufferMinutes)) continue;
-
-                foreach ($intersect as $jid) {
-                    $conflicts[] = $this->makeActivityConflictItemFromActivity($activity, $candAct, $as, (int) $jid);
-                }
-            }
-        }
-
-        // (3) aktivitas vs global blockers (tampilkan aktivitas mana)
-        foreach ($mainSlots as $ms) {
-            foreach ($holidaySlots as $hs) {
-                if (OverlapEngine::overlaps($ms, $hs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $ms, $mainLabel);
-                }
-            }
-            foreach ($foundationSlots as $fs) {
-                if (OverlapEngine::overlaps($ms, $fs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $ms, $mainLabel);
-                }
-            }
-        }
-
-        // (4) aktivitas vs school hours (tampilkan aktivitas mana)
-        foreach ($mainSlots as $ms) {
-            foreach ($schoolSlots as $ss) {
-                if (OverlapEngine::overlaps($ms, $ss, $bufferMinutes)) {
-                    $conflicts[] = $this->makeSchoolHoursItem($ss, $ms, $mainLabel);
-                }
-            }
-        }
-
+        $conflicts = array_merge($conflicts, $systemConflicts);
         $conflicts = $this->dedup($conflicts);
 
         return [
@@ -362,61 +356,6 @@ class ScheduleConflictCheckerBak
             'conflicts' => $conflicts,
         ];
     }
-
-    // protected function queryCandidateEvents(
-    //     TanggalPelaksanaanKegiatan $event,
-    //     int $priority,
-    //     array $participantJenjangIds,
-    //     array $allowedProgramStatuses = []
-    // ) {
-    //     return TanggalPelaksanaanKegiatan::query()
-    //         ->whereKeyNot($event->id)
-    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
-    //             $q->whereIn('id_jenjang', $participantJenjangIds);
-    //         })
-    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
-    //             $q->where('priority', '<=', $priority);
-    //         })
-    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
-    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
-    //         })
-    //         ->get();
-    // }
-
-    // protected function queryCandidateEvents(
-    //     TanggalPelaksanaanKegiatan $event,
-    //     int $priority,
-    //     array $participantJenjangIds,
-    //     array $allowedProgramStatuses = []
-    // ) {
-    //     $program = $event->programKerja;
-    //     $isHR = str_contains(strtolower($program?->organization?->nama_organization ?? ''), 'hr');
-
-    //     return TanggalPelaksanaanKegiatan::query()
-    //         ->whereKeyNot($event->id)
-
-    //         ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
-    //             $q->whereIn('id_jenjang', $participantJenjangIds);
-    //         })
-
-    //         ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
-    //             $q->where('priority', '<=', $priority);
-    //         })
-
-    //         ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
-    //             $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $allowedProgramStatuses));
-    //         })
-
-    //         // 🔹 FILTER KHUSUS HR
-    //         ->when($isHR, function ($q) use ($program) {
-    //             $q->whereHas('programKerja', function ($qq) use ($program) {
-    //                 $qq->where('id_organization', $program->id_organization)
-    //                     ->whereHas('prokerPengembanganPembinaanHR');
-    //             });
-    //         })
-
-    //         ->get();
-    // }
 
     protected function queryCandidateEvents(
         TanggalPelaksanaanKegiatan $event,
@@ -431,6 +370,7 @@ class ScheduleConflictCheckerBak
 
         return TanggalPelaksanaanKegiatan::query()
             ->whereKeyNot($event->id)
+            ->doesntHave('programKerja.excludeFromCalculateJp')
 
             ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
                 $q->whereIn('id_jenjang', $participantJenjangIds);
@@ -439,6 +379,7 @@ class ScheduleConflictCheckerBak
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', function ($q) use ($priority) {
                 $q->where('priority', '<=', $priority);
             })
+
 
             ->when(!empty($allowedProgramStatuses), function ($q) use ($allowedProgramStatuses) {
                 $q->whereHas(
@@ -659,29 +600,51 @@ class ScheduleConflictCheckerBak
         return [$min ?? now(), $max ?? now()];
     }
 
+    /**
+     * Menggabungkan konflik agar tidak spamming UI.
+     * Jika nabrak event yang sama berkali-kali, jadikan 1 peringatan saja dengan info jumlahnya.
+     */
     protected function dedup(array $conflicts): array
     {
-        $seen = [];
-        $out = [];
+        $grouped = [];
 
         foreach ($conflicts as $c) {
+            // KUNCI UTAMA: Kita membuang $c['text'] dari key.
+            // Kita gabungkan berdasarkan Tipe, ID Event Musuh, dan Jenjangnya.
             $key = implode('|', [
                 $c['source_type'] ?? '',
                 $c['source_id'] ?? '',
                 $c['participant_jenjang_id'] ?? '',
                 $c['label'] ?? '',
-                $c['text'] ?? '',
             ]);
 
-            if (isset($seen[$key])) {
-                continue;
+            if (!isset($grouped[$key])) {
+                // Simpan bentrok pertama kali yang ditemukan
+                $grouped[$key] = $c;
+                $grouped[$key]['clash_count'] = 1;
+            } else {
+                // Jika ketemu lagi event musuh yang sama di hari berikutnya, tambahkan counternya
+                $grouped[$key]['clash_count']++;
             }
-
-            $seen[$key] = true;
-            $out[] = $c;
         }
 
-        return $out;
+        // Format ulang output teks untuk UI
+        $out = [];
+        foreach ($grouped as $item) {
+            if ($item['clash_count'] > 1) {
+                // Jika bentrok lebih dari 1 kali, kita ubah teksnya agar user tahu ini adalah bentrok berulang
+                $originalText = $item['text'];
+                // Contoh Hasil: "Terjadi 401 kali bentrok! Slot testing bertabrakan... s/d ... (dan 400 hari lainnya)."
+                $item['text'] = "Terjadi **{$item['clash_count']} kali** bentrok berulang! " .
+                    $originalText . " (dan " . ($item['clash_count'] - 1) . " jadwal lainnya).";
+            }
+
+            // Hapus metadata count sebelum dikirim ke Frontend agar tidak merusak format JSON lama
+            unset($item['clash_count']);
+            $out[] = $item;
+        }
+
+        return array_values($out);
     }
 
     /**
@@ -709,6 +672,7 @@ class ScheduleConflictCheckerBak
 
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
             ->when($excludeEventId, fn($q) => $q->whereKeyNot($excludeEventId))
+            ->doesntHave('programKerja.excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
@@ -746,79 +710,94 @@ class ScheduleConflictCheckerBak
 
         $holidaySlots = $this->holidayProvider->slotsBetween($minDt, $maxDt);
         $foundationSlots = $this->foundationProvider->slotsBetween($minDt, $maxDt);
-        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+        // $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $eventSlots);
+
+        // Optimasi: Hanya cek maksimal 7 hari berbeda untuk school hours
+        $sampleSchoolSlots = $this->limitSlotsToOneWeek($eventSlots);
+        $schoolSlots = $this->schoolHoursProvider->slotsForParticipants($participantJenjangIds, $sampleSchoolSlots);
+
+        // --- OPTIMASI O(N): GROUPING ---
+        $groupedCandidateSlots  = $this->groupSlotsByDate($candidateSlots);
+        $groupedActivitySlots   = $this->groupSlotsByDate($activitySlots);
+        $groupedHolidaySlots    = $this->groupSlotsByDate($holidaySlots);
+        $groupedFoundationSlots = $this->groupSlotsByDate($foundationSlots);
+        $groupedSchoolSlots     = $this->groupSlotsByDate($schoolSlots);
 
         $conflicts = [];
         $mainLabel = ($payload['program_name'] ?? 'Program Kerja') . ' — ' . ($payload['nama_kegiatan'] ?? 'Kegiatan');
 
-        // draft vs event
         foreach ($eventSlots as $es) {
-            foreach ($candidateSlots as $cs) {
-                /** @var TanggalPelaksanaanKegiatan $candEvent */
-                $candEvent = $cs->meta['candidate_event'];
+            $dateKey = $es->startAt->toDateString();
+            $dayOfWeek = $es->startAt->dayOfWeek;
 
-                $candJenjangIds = $candEvent->sasaranPeserta
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
+            if (isset($groupedCandidateSlots[$dateKey])) {
+                foreach ($groupedCandidateSlots[$dateKey] as $cs) {
+                    /** @var TanggalPelaksanaanKegiatan $candEvent */
+                    $candEvent = $cs->meta['candidate_event'];
 
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) continue;
+                    // --- OPTIMASI: LIMITASI FREKUENSI HARIAN ---
+                    // Jika proker utama harian DAN proker kandidat juga berulang (bukan frekuensi 0)
+                    // Kita cukup cek 7 hari pertama saja.
+                    $isMainDaily = (int)($payload['frekuensi'] ?? 0) !== 0; // Gunakan $payload karena ini checkDraft
+                    $isCandRecurring = (int)($candEvent->frekuensi->value ?? $candEvent->frekuensi) !== 0;
 
-                if (!OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
+                    if ($isMainDaily && $isCandRecurring) {
+                        // Jika kita sudah melewati minggu pertama (7 hari), 
+                        // kita stop cek bentrok antar sesama proker berulang.
+                        // (Gunakan Carbon diffInDays dari tanggal mulai asli)
+                        if ($es->startAt->diffInDays($eventSlots[0]->startAt) >= 7) {
+                            continue;
+                        }
+                    }
+                    // -------------------------------------------
 
-                foreach ($intersect as $jid) {
-                    $conflicts[] = $this->makeEventConflictItemFromDraft($payload, $candEvent, $cs, (int) $jid);
+                    $candJenjangIds = $candEvent->sasaranPeserta->pluck('id_jenjang')->filter()->unique()->values()->all();
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+
+                    if (empty($intersect) || !OverlapEngine::overlaps($es, $cs, $bufferMinutes)) continue;
+
+                    foreach ($intersect as $jid) {
+                        // Gunakan metode khusus draft, dan kirimkan $payload secara utuh
+                        $conflicts[] = $this->makeEventConflictItemFromDraft($payload, $candEvent, $cs, (int) $jid);
+                    }
+                }
+            }
+
+            // draft vs aktivitas
+            if (isset($groupedActivitySlots[$dateKey])) {
+                foreach ($groupedActivitySlots[$dateKey] as $as) {
+                    $candAct = $as->meta['candidate_activity'];
+                    $candJenjangIds = $candAct->sasaranPesertaEvent->pluck('id_jenjang')->filter()->unique()->values()->all();
+
+                    $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
+                    if (empty($intersect) || !OverlapEngine::overlaps($es, $as, $bufferMinutes)) continue;
+
+                    foreach ($intersect as $jid) {
+                        $conflicts[] = [
+                            'source_type' => 'activity',
+                            'source_id' => $candAct->id,
+                            'participant_jenjang_id' => (int) $jid,
+                            'label' => '[Konflik Aktivitas] ' . $this->labelActivity($candAct),
+                            'color' => '#0f766e',
+                            'text' => "{$mainLabel} bertabrakan dengan aktivitas " . $this->labelActivity($candAct) . " (" .
+                                OverlapEngine::fmt($as->startAt) . " s/d " . OverlapEngine::fmt($as->endAt) . ").",
+                        ];
+                    }
                 }
             }
         }
 
-        // draft vs aktivitas
-        foreach ($eventSlots as $es) {
-            foreach ($activitySlots as $as) {
-                /** @var PenjadwalanAktivitas $candAct */
-                $candAct = $as->meta['candidate_activity'];
+        // Cek Global Blockers & School Hours menggunakan helper
+        $systemConflicts = $this->checkSystemBlockers(
+            $eventSlots,
+            $groupedHolidaySlots,
+            $groupedFoundationSlots,
+            $groupedSchoolSlots,
+            $mainLabel,
+            $bufferMinutes
+        );
 
-                $candJenjangIds = $candAct->sasaranPesertaEvent
-                    ->pluck('id_jenjang')->filter()->unique()->values()->all();
-
-                $intersect = array_values(array_intersect($participantJenjangIds, $candJenjangIds));
-                if (empty($intersect)) continue;
-
-                if (!OverlapEngine::overlaps($es, $as, $bufferMinutes)) continue;
-
-                foreach ($intersect as $jid) {
-                    // reuse item yg jelas menyebut mainLabel
-                    $conflicts[] = [
-                        'source_type' => 'activity',
-                        'source_id' => $candAct->id,
-                        'participant_jenjang_id' => (int) $jid,
-                        'label' => '[Konflik Aktivitas] ' . $this->labelActivity($candAct),
-                        'color' => '#0f766e',
-                        'text' => "{$mainLabel} bertabrakan dengan aktivitas " . $this->labelActivity($candAct) . " (" .
-                            OverlapEngine::fmt($as->startAt) . " s/d " . OverlapEngine::fmt($as->endAt) . ").",
-                    ];
-                }
-            }
-        }
-
-        // blockers + school hours (tampilkan mainLabel)
-        foreach ($eventSlots as $es) {
-            foreach ($holidaySlots as $hs) {
-                if (OverlapEngine::overlaps($es, $hs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $es, $mainLabel);
-                }
-            }
-            foreach ($foundationSlots as $fs) {
-                if (OverlapEngine::overlaps($es, $fs, $bufferMinutes)) {
-                    $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $es, $mainLabel);
-                }
-            }
-            foreach ($schoolSlots as $ss) {
-                if (OverlapEngine::overlaps($es, $ss, $bufferMinutes)) {
-                    $conflicts[] = $this->makeSchoolHoursItem($ss, $es, $mainLabel);
-                }
-            }
-        }
-
+        $conflicts = array_merge($conflicts, $systemConflicts);
         $conflicts = $this->dedup($conflicts);
 
         return [
@@ -856,5 +835,117 @@ class ScheduleConflictCheckerBak
             ->find($kategoriOutcomeId);
 
         return (int) ($ko?->penjadwalanKategori?->priority ?? 999999);
+    }
+
+    /**
+     * Memeriksa konflik antara slot utama dengan jadwal pemblokir sistem 
+     * (Holiday, Foundation, dan School Hours).
+     *
+     * @param Slot[] $mainSlots Slot event atau aktivitas yang sedang dicek
+     * @param Slot[] $holidaySlots
+     * @param Slot[] $foundationSlots
+     * @param Slot[] $schoolSlots
+     * @param string $mainLabel Label kegiatan untuk pesan error
+     * @param int $bufferMinutes
+     * @return array Daftar konflik yang ditemukan
+     */
+    protected function checkSystemBlockers(
+        array $mainSlots,
+        array $groupedHolidaySlots,     // <-- Ubah menjadi parameter grouped
+        array $groupedFoundationSlots,  // <-- Ubah menjadi parameter grouped
+        array $groupedSchoolSlots,      // <-- Ubah menjadi parameter grouped
+        string $mainLabel,
+        int $bufferMinutes = 0
+    ): array {
+        $conflicts = [];
+
+        foreach ($mainSlots as $ms) {
+            $dateKey = $ms->startAt->toDateString();
+
+            // Cek Hari Libur (Holiday)
+            if (isset($groupedHolidaySlots[$dateKey])) {
+                foreach ($groupedHolidaySlots[$dateKey] as $hs) {
+                    if (OverlapEngine::overlaps($ms, $hs, $bufferMinutes)) {
+                        $conflicts[] = $this->makeGlobalBlockerItem('holiday', $hs, $ms, $mainLabel);
+                    }
+                }
+            }
+
+            // Cek Hari Yayasan/Pondasi (Foundation)
+            if (isset($groupedFoundationSlots[$dateKey])) {
+                foreach ($groupedFoundationSlots[$dateKey] as $fs) {
+                    if (OverlapEngine::overlaps($ms, $fs, $bufferMinutes)) {
+                        $conflicts[] = $this->makeGlobalBlockerItem('foundation', $fs, $ms, $mainLabel);
+                    }
+                }
+            }
+
+            // Cek Jam Sekolah (School Hours)
+            if (isset($groupedSchoolSlots[$dateKey])) {
+                foreach ($groupedSchoolSlots[$dateKey] as $ss) {
+                    if (OverlapEngine::overlaps($ms, $ss, $bufferMinutes)) {
+                        $conflicts[] = $this->makeSchoolHoursItem($ss, $ms, $mainLabel);
+                    }
+                }
+            }
+        }
+
+        return $conflicts;
+    }
+
+    /**
+     * Mengelompokkan slot berdasarkan tanggal (Y-m-d) untuk mencegah O(N x M) iterasi.
+     * Jika slot lintas malam (beda tanggal start dan end), masukkan ke kedua tanggal.
+     *
+     * @param Slot[] $slots
+     * @return array<string, Slot[]>
+     */
+    protected function groupSlotsByDate(array $slots): array
+    {
+        $grouped = [];
+
+        foreach ($slots as $slot) {
+            $startDate = $slot->startAt->toDateString();
+            $endDate = $slot->endAt->toDateString();
+
+            $grouped[$startDate][] = $slot;
+
+            // Jika jadwalnya lintas malam (contoh: 22:00 s/d 02:00 hari berikutnya)
+            if ($startDate !== $endDate) {
+                $grouped[$endDate][] = $slot;
+            }
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * Mengambil maksimal 7 slot yang mewakili setiap hari dalam seminggu (Senin-Minggu).
+     * Sangat berguna untuk optimasi mengecek jam sekolah pada event yang berulang panjang.
+     *
+     * @param Slot[] $slots
+     * @return Slot[]
+     */
+    protected function limitSlotsToOneWeek(array $slots): array
+    {
+        $representedDays = [];
+        $limited = [];
+
+        foreach ($slots as $slot) {
+            $dayOfWeek = $slot->startAt->dayOfWeek;
+
+            // Jika hari ini (misal: Senin) belum ada perwakilannya, simpan slot ini
+            if (!isset($representedDays[$dayOfWeek])) {
+                $representedDays[$dayOfWeek] = true;
+                $limited[] = $slot;
+            }
+
+            // Jika sudah terwakili 7 hari penuh (0-6), langsung berhenti looping
+            if (count($representedDays) === 7) {
+                break;
+            }
+        }
+
+        return $limited;
     }
 }

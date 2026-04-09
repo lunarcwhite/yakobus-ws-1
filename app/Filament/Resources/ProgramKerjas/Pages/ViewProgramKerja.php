@@ -62,6 +62,7 @@ class ViewProgramKerja extends ViewRecord
 
     public function getRecord(): Model
     {
+        ini_set('max_execution_time', '300');
         $record = parent::getRecord();
         $idProgram = $record->id;
 

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\UpdateAnggaranProgramKerja;
@@ -261,6 +262,6 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return ProgramKerjaResource::getUrl('perencanaan', ['record' => $this->idProgramKerja]);
+        return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $this->tanggalPelaksanaanKegiatan]);
     }
 }
