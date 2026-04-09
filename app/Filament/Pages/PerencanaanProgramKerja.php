@@ -54,7 +54,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
             )
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn ($rowLoop): string => $rowLoop->iteration)
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
                     ->searchable(),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
@@ -81,7 +81,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                         }
                     }),
                 TextColumn::make('aktor.employee.nama')
-                    ->getStateUsing(fn (ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -93,7 +93,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
 
@@ -102,8 +102,8 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                 Action::make('Lihat Perencanaan Project')
                     ->button()
                     ->icon('heroicon-m-eye')
-                    ->action(function ($record) {
-                        redirect(ProgramKerjaResource::getUrl('perencanaan', ['record' => $record]));
+                    ->url(function ($record) {
+                        return ProgramKerjaResource::getUrl('perencanaan', ['record' => $record]);
                     }),
             ]);
     }

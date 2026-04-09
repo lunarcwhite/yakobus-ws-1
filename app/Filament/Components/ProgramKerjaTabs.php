@@ -157,6 +157,16 @@ class ProgramKerjaTabs
                             )
                             ->color('success')
                             ->icon('heroicon-o-check-circle'),
+                        TextEntry::make('proker_investasi')
+                            ->hiddenLabel()
+                            ->state(
+                                fn($record) => 'Project ' . $record->nama_program_kerja . ' merupakan project investasi'
+                            )
+                            ->visible(
+                                fn($record) => $record->programKerjaInvestasi()->exists()
+                            )
+                            ->color('info')
+                            ->icon('heroicon-o-check-circle'),
                     ],
                 )->columnSpanFull(),
             ]);

@@ -187,6 +187,9 @@ class ProgramKerjaForm
                                 Checkbox::make(name: 'proker_pembinaan')
                                     ->label('Project ini merupakan project pembinaan dan pengembangan guru/karyawan?')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
+                                Checkbox::make(name: 'proker_investasi')
+                                    ->label('Project ini merupakan project investasi?')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                             ])->columnSpanFull(),
                         ]),
                     Step::make('Outcome')

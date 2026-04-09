@@ -138,10 +138,14 @@ class CreateProgramKerja extends CreateRecord
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         }
 
+        if ($data['proker_investasi'] ?? false) {
+            $record->programKerjaInvestasi()->updateOrCreate([], ['id_program_kerja' => $record->id]);
+        }
+
         $kegiatans = $record->tanggalPelaksanaanKegiatan()->get();
 
         foreach ($kegiatans as $kegiatan) {
-        OccuranceDatesProjectJob::dispatch($kegiatan);
+            OccuranceDatesProjectJob::dispatch($kegiatan);
         }
 
         Notification::make()->success()->title('Project & Jadwal Berhasil Dibuat')->send();

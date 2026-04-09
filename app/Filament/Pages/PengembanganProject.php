@@ -35,6 +35,10 @@ class PengembanganProject extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Project Pengembangan';
 
+    protected static ?string $pluralModelLabel = 'Project Pengembangan';
+
+    protected static ?string $pluralLabel = 'Project Pengembangan';
+
     protected static ?int $navigationSort = 2;
 
     public static function canAccess(): bool
@@ -123,8 +127,8 @@ class PengembanganProject extends Page implements HasActions, HasTable
                 Action::make('Lihat Project')
                     ->button()
                     ->icon('heroicon-m-eye')
-                    ->action(function ($record) {
-                        redirect(ProgramKerjaResource::getUrl('view', ['record' => $record]));
+                    ->url(function ($record) {
+                        return ProgramKerjaResource::getUrl('view', ['record' => $record]);
                     }),
             ]);
     }

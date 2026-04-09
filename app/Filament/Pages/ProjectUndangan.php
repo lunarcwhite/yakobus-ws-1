@@ -78,8 +78,8 @@ class ProjectUndangan extends Page implements HasActions, HasTable
                     ->button()
                     ->color('info')
                     ->icon('heroicon-m-eye')
-                    ->action(function ($record) {
-                        redirect(ProgramKerjaResource::getUrl('view', ['record' => $record]));
+                    ->url(function ($record) {
+                        return ProgramKerjaResource::getUrl('view', ['record' => $record]);
                     }),
             ])
             ->striped();
