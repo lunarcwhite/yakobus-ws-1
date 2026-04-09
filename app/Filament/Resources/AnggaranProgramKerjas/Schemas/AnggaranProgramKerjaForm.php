@@ -162,16 +162,20 @@ class AnggaranProgramKerjaForm
                                                 ->live()
                                                 ->afterStateUpdated(function ($state, Set $set) {
                                                     $item = ItemAnggaran::find($state);
+                                                    $defaultKuantitas = $item->kategoriItemAnggaran->id_satuan_kuantitas ?? null;
+                                                    $defaultFrekuensi = $item->kategoriItemAnggaran->id_satuan_frekuensi ?? null;
+                                                    $defaultVolume = $item->kategoriItemAnggaran->id_satuan_volume ?? null;
+
                                                     $harga = $item?->budget_item_anggaran ?? 0;
 
                                                     $set('budgetLine', [[
                                                         'harga_satuan' => $harga,
                                                         'q1_kuantitas' => 1,
-                                                        'id_satuan_kuantitas' => null,
+                                                        'id_satuan_kuantitas' => $defaultKuantitas,
                                                         'q2_frekuensi' => 1,
-                                                        'id_satuan_frekuensi' => null,
+                                                        'id_satuan_frekuensi' => $defaultFrekuensi,
                                                         'q3_volume' => 1,
-                                                        'id_satuan_volume' => null,
+                                                        'id_satuan_volume' => $defaultVolume,
                                                     ]]);
                                                 }),
                                             Select::make('id_sumber_dana')
@@ -179,8 +183,7 @@ class AnggaranProgramKerjaForm
                                                 ->options(function () {
                                                     return SumberDana::orderBy('id', 'asc')->pluck('sumber_dana', 'id');
                                                 })
-                                                ->live()
-                                                ->required(),
+                                                ->live(),
                                         ])->columns(2),
                                         Repeater::make('budgetLine')
                                             // ->label('🔴 Budget Line')

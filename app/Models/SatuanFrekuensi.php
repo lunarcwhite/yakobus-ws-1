@@ -31,4 +31,9 @@ class SatuanFrekuensi extends Model
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_satuan_frekuensi', 'id');
     }
+
+    public function kategoriItemAnggaran()
+    {
+        return $this->hasMany(KategoriItemAnggaran::class, 'id_satuan_frekuensi', 'id');
+    }
 }
