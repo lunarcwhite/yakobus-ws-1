@@ -700,4 +700,9 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_program_kerja', 'id');
     }
+
+    public function programKerjaInvestasi()
+    {
+        return $this->hasOne(ProgramKerjaInvestasi::class, 'id_program_kerja', 'id');
+    }
 }

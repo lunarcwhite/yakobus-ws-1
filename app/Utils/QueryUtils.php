@@ -27,6 +27,9 @@ class QueryUtils
         self::applyAccessControl($query, 'programKerja');
 
         $query->whereHas('programKerja', function ($q) use ($filters) {
+            // Mengecualikan program kerja yang memiliki relasi investasi
+            $q->doesntHave('programKerjaInvestasi');
+            // ---------------------------
             if (!empty($filters['organization_id'])) {
                 $q->where('id_organization', $filters['organization_id']);
             }
@@ -271,6 +274,9 @@ class QueryUtils
     {
         return AnggaranProgramKerja::query()
             ->whereHas('programKerja', function ($q) use ($filters) {
+                // Mengecualikan program kerja yang memiliki relasi investasi
+                $q->doesntHave('programKerjaInvestasi');
+                // ---------------------------
                 // wajib orgId (owner)
                 if (! empty($filters['organization_id'])) {
                     $q->where('id_organization', $filters['organization_id']);

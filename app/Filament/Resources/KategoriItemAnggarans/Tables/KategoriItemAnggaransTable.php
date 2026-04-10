@@ -20,6 +20,12 @@ class KategoriItemAnggaransTable
                 TextColumn::make('max_perubahan_persen')
                     ->label('Max perubahan budget dalam persen')
                     ->suffix('%'),
+                TextColumn::make('satuanKuantitas.satuan_kuantitas')
+                    ->label('Default satuan kuantitas'),
+                TextColumn::make('satuanFrekuensi.satuan_frekuensi')
+                    ->label('Default satuan frekuensi'),
+                TextColumn::make('satuanVolume.satuan_volume')
+                    ->label('Default satuan volume'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

@@ -12,7 +12,10 @@ class KategoriItemAnggaran extends Model
         // 'kode_kategori_item_anggaran', deleted
         'nama_kategori_item_anggaran',
         'keterangan',
-        'max_perubahan_persen'
+        'max_perubahan_persen',
+        'id_satuan_kuantitas',
+        'id_satuan_frekuensi',
+        'id_satuan_volume'
     ];
 
     // protected static function booted()
@@ -30,5 +33,20 @@ class KategoriItemAnggaran extends Model
     public function itemAnggaran()
     {
         return $this->hasMany(ItemAnggaran::class, 'kategori_item_anggaran_id', 'id');
+    }
+
+    public function satuanKuantitas()
+    {
+        return $this->belongsTo(SatuanKuantitas::class, 'id_satuan_kuantitas');
+    }
+
+    public function satuanFrekuensi()
+    {
+        return $this->belongsTo(SatuanFrekuensi::class, 'id_satuan_frekuensi');
+    }
+
+    public function satuanVolume()
+    {
+        return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
     }
 }

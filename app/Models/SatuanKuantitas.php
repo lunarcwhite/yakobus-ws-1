@@ -32,4 +32,9 @@ class SatuanKuantitas extends Model
     {
         return $this->hasMany(DaftarKebutuhan::class, 'id_satuan_kuantitas', 'id');
     }
+
+    public function kategoriItemAnggaran()
+    {
+        return $this->hasMany(KategoriItemAnggaran::class, 'id_satuan_kuantitas', 'id');
+    }
 }

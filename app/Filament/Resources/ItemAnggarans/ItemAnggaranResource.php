@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ItemAnggarans;
 use App\Filament\Resources\ItemAnggarans\Pages\CreateItemAnggaran;
 use App\Filament\Resources\ItemAnggarans\Pages\EditItemAnggaran;
 use App\Filament\Resources\ItemAnggarans\Pages\ListItemAnggarans;
+use App\Filament\Resources\ItemAnggarans\Pages\ViewItemAnggaran;
 use App\Filament\Resources\ItemAnggarans\Schemas\ItemAnggaranForm;
 use App\Filament\Resources\ItemAnggarans\Tables\ItemAnggaransTable;
 use App\Models\ItemAnggaran;
@@ -52,6 +53,7 @@ class ItemAnggaranResource extends Resource
             'index' => ListItemAnggarans::route('/'),
             'create' => CreateItemAnggaran::route('/create'),
             'edit' => EditItemAnggaran::route('/{record}/edit'),
+            'view' => ViewItemAnggaran::route('/{record}'),
         ];
     }
 }

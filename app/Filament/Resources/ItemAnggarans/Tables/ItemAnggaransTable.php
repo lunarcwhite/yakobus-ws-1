@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ItemAnggarans\Tables;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -41,7 +42,9 @@ class ItemAnggaransTable
                     ->label('Kategori')
                     ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran'),
             ])
+            ->recordUrl(null)
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
             ])
             ->toolbarActions([
