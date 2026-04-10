@@ -21,4 +21,9 @@ class SatuanVolume extends Model
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_satuan_volume', 'id');
     }
+
+    public function kategoriItemAnggaran()
+    {
+        return $this->hasMany(KategoriItemAnggaran::class, 'id_satuan_volume', 'id');
+    }
 }

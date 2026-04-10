@@ -57,6 +57,7 @@ class EditProgramKerja extends EditRecord
     protected function afterFill(): void
     {
         $this->data['proker_pembinaan'] = $this->record->prokerPengembanganPembinaanHR()->exists();
+        $this->data['proker_investasi'] = $this->record->programKerjaInvestasi()->exists();
     }
 
     protected function getFormActions(): array
@@ -211,6 +212,12 @@ class EditProgramKerja extends EditRecord
             $record->prokerPengembanganPembinaanHR()->updateOrCreate([], ['id_program_kerja' => $record->id]);
         } else {
             $record->prokerPengembanganPembinaanHR()?->delete();
+        }
+
+        if ($data['proker_investasi'] ?? false) {
+            $record->programKerjaInvestasi()->updateOrCreate([], ['id_program_kerja' => $record->id]);
+        } else {
+            $record->programKerjaInvestasi()?->delete();
         }
     }
 
