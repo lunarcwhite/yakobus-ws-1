@@ -63,11 +63,22 @@ class RecurrenceExpander
         };
 
         $slots = [];
-        foreach ($dates as $d) {
-            $startAt = Carbon::parse($d->toDateString() . ' ' . $startTime);
-            $endAt   = Carbon::parse($d->toDateString() . ' ' . $endTime);
 
-            if ($endAt->lte($startAt)) {
+        // OPTIMASI: Parse waktu sekali saja di luar loop untuk mempercepat SetTime
+        // Format asumsikan "H:i:s" atau "H:i"
+        $parsedStartTime = Carbon::parse($startTime);
+        $parsedEndTime   = Carbon::parse($endTime);
+
+        $isCrossDay = $parsedEndTime->lte($parsedStartTime);
+
+        foreach ($dates as $d) {
+            // OPTIMASI: Hindari Carbon::parse(string) di dalam looping!
+            // Cukup copy() tanggalnya, dan set jam-nya secara absolut
+            $startAt = $d->copy()->setTimeFromTimeString($startTime);
+            $endAt   = $d->copy()->setTimeFromTimeString($endTime);
+
+            // Jika jam selesai lebih kecil dari jam mulai, berarti lewat tengah malam
+            if ($isCrossDay) {
                 $endAt->addDay();
             }
 
@@ -75,9 +86,9 @@ class RecurrenceExpander
                 startAt: $startAt,
                 endAt: $endAt,
                 sourceType: 'event',
-                sourceId: $event->id,
+                sourceId: $event->id ?? null, // Sesuaikan null jika dari Payload
                 participantJenjangId: null,
-                meta: ['event_id' => $event->id],
+                meta: ['event_id' => $event->id ?? null], // Sesuaikan meta
             );
         }
 
@@ -87,13 +98,15 @@ class RecurrenceExpander
     private function dailyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
     {
         $out = [];
-        $cur = $start->copy();
-        while ($cur->lte($end)) {
-            if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
-                $out[] = $cur->copy();
+        // Gunakan CarbonPeriod: lebih native, cepat, dan hemat memori
+        $period = \Carbon\CarbonPeriod::create($start, '1 day', $end);
+
+        foreach ($period as $date) {
+            if ($includeWeekend || !DayNameMapper::isWeekend($date)) {
+                $out[] = $date->copy();
             }
-            $cur->addDay();
         }
+
         return $out;
     }
 
@@ -199,7 +212,6 @@ class RecurrenceExpander
 
     private function biWeeklyDates(TanggalPelaksanaanKegiatan $event, Carbon $start, Carbon $end, bool $includeWeekend): array
     {
-        // Ambil hari1/hari2 dari config, fallback Senin & Rabu
         $days = $this->resolveBiWeeklyDays($event->id) ?: ['Senin', 'Rabu'];
 
         $targetDows = array_unique(array_map(
@@ -208,14 +220,14 @@ class RecurrenceExpander
         ));
 
         $out = [];
-        $cur = $start->copy();
-        while ($cur->lte($end)) {
-            if (in_array($cur->dayOfWeek, $targetDows, true)) {
-                if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
-                    $out[] = $cur->copy();
+        $period = \Carbon\CarbonPeriod::create($start, '1 day', $end);
+
+        foreach ($period as $date) {
+            if (in_array($date->dayOfWeek, $targetDows, true)) {
+                if ($includeWeekend || !DayNameMapper::isWeekend($date)) {
+                    $out[] = $date->copy();
                 }
             }
-            $cur->addDay();
         }
 
         return $out;

@@ -25,6 +25,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Utilities\Get;
+use App\Models\TanggalPelaksanaanKegiatan;
 
 class PerencanaanProgramKerja extends ViewRecord
 {
@@ -159,6 +160,19 @@ class PerencanaanProgramKerja extends ViewRecord
                                 Section::make('Informasi Panitia & Jadwal')
                                     ->visible(fn() => $statusPanitia['is_found'])
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
+                                    ->headerActions([
+                                        Action::make('edit_panitia')
+                                            ->label('Edit Kepanitiaan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function () use ($programKerjaId) {
+                                                return TanggalPelaksanaanKegiatan::where('id_program_kerja', $programKerjaId)->doesntHave('panitiaEvent')->exists();
+                                            })
+                                            ->url(function () use ($programKerjaId) {
+                                                return route("filament.admin.resources.panitia-program-kerjas.create", [
+                                                    'record' => $programKerjaId,
+                                                ]);
+                                            }),
+                                    ])
                                     ->schema([
                                         RepeatableEntry::make('susunanKepanitiaan') // Nama virtual
                                             ->hiddenLabel()
@@ -266,24 +280,6 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ]),
                                     ]),
                             ]),
-
-                        Tab::make('Linimasa Project')
-                            ->icon($statusLinimasa['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
-                            ->iconPosition(IconPosition::After)
-                            ->schema([
-                                EmptyState::make('linimasa_state')
-                                    ->heading($statusLinimasa['data'])
-                                    ->description($statusLinimasa['is_found'] ? 'Linimasa project sudah tersedia.' : 'Belum ada linimasa yang dibuat.')
-                                    ->icon($statusLinimasa['icon'])
-                                    ->footer([
-                                        Action::make('actionLinimasa')
-                                            ->label($statusLinimasa['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url($statusLinimasa['url'])
-                                            ->color($statusLinimasa['color'])
-                                            ->icon($statusLinimasa['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ]),
-                            ]),
-
                         Tab::make('Daftar Materi')
                             ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
@@ -458,17 +454,6 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ]),
                                     ]),
                             ]),
-
-                        Tab::make('Daftar Peserta')
-                            ->schema([
-                                // Sesuaikan dengan logika peserta jika sudah ada modelnya nanti
-                            ]),
-
-                        Tab::make('Daftar SDM Non Panitia')
-                            ->schema([
-                                // Sesuaikan dengan logika SDM Non Panitia jika sudah ada modelnya nanti
-                            ]),
-
                         Tab::make('Daftar Kebutuhan')
                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
@@ -483,6 +468,31 @@ class PerencanaanProgramKerja extends ViewRecord
                                             ->url($statusKebutuhan['url'])
                                             ->color($statusKebutuhan['color'])
                                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                            ]),
+                        Tab::make('Daftar SDM Non Panitia')
+                            ->schema([
+                                // Sesuaikan dengan logika SDM Non Panitia jika sudah ada modelnya nanti
+                            ]),
+
+                        Tab::make('Daftar Peserta')
+                            ->schema([
+                                // Sesuaikan dengan logika peserta jika sudah ada modelnya nanti
+                            ]),
+                        Tab::make('Linimasa Project')
+                            ->icon($statusLinimasa['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('linimasa_state')
+                                    ->heading($statusLinimasa['data'])
+                                    ->description($statusLinimasa['is_found'] ? 'Linimasa project sudah tersedia.' : 'Belum ada linimasa yang dibuat.')
+                                    ->icon($statusLinimasa['icon'])
+                                    ->footer([
+                                        Action::make('actionLinimasa')
+                                            ->label($statusLinimasa['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url($statusLinimasa['url'])
+                                            ->color($statusLinimasa['color'])
+                                            ->icon($statusLinimasa['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
                             ]),
                     ])

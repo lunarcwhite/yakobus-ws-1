@@ -103,8 +103,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
             ])
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
-                    ->searchable(),
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->searchable()
