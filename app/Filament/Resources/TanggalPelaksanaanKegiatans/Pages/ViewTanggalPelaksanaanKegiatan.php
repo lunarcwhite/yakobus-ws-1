@@ -57,8 +57,63 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         return $record;
     }
 
+    private function getStatusUrlAndIcon(string $resourceName, int $count, int $idTanggalPelaksanaanKegiatan, string $modelClass): array
+    {
+        $isDataFound = $count > 0;
+
+        // Status
+        $data = $isDataFound ? 'Terdata' : 'Belum terdata';
+        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
+        $statColor = $isDataFound ? 'info' : 'primary';
+
+        // Logika pencarian record dan URL
+        if ($isDataFound) {
+            if ($modelClass == FaseProgramKerja::class) {
+                $record = LinimasaProgramKerja::query()
+                    ->select('linimasa_program_kerjas.id')
+                    ->join('aktivitas_kunci', 'aktivitas_kunci.id', '=', 'linimasa_program_kerjas.id_aktivitas_kunci')
+                    ->join('fase_program_kerja', 'fase_program_kerja.id', '=', 'aktivitas_kunci.id_fase_program_kerja')
+                    ->where('fase_program_kerja.id_program_kerja', $idTanggalPelaksanaanKegiatan)
+                    ->first();
+            } else {
+                $record = $modelClass::where('id_tanggal_pelaksanaan_kegiatan', $idTanggalPelaksanaanKegiatan)->first();
+            }
+
+            if ($record) {
+                $url = route("filament.admin.resources.{$resourceName}.edit", [
+                    'record' => $record->id,
+                ]);
+            } else {
+                $url = route("filament.admin.resources.{$resourceName}.create", [
+                    'record' => $idTanggalPelaksanaanKegiatan,
+                ]);
+            }
+        } else {
+            $url = route("filament.admin.resources.{$resourceName}.create", [
+                'record' => $idTanggalPelaksanaanKegiatan,
+            ]);
+        }
+
+        return [
+            'data' => $data,
+            'icon' => $icon,
+            'url' => $url,
+            'color' => $statColor,
+            'is_found' => $isDataFound, // Tambahan flag agar mudah mengecek di infolist
+        ];
+    }
+
     public function infolist(Schema $schema): Schema
     {
+        $currentRecord = $this->getRecord();
+        $idTanggalPelaksanaanKegiatan = $currentRecord->id;
+
+        // 2. Hitung jumlah relasi
+        $countPanitia = $currentRecord->panitiaEvent()->count();
+
+        // 3. Dapatkan Status & URL
+        $statusPanitia = $this->getStatusUrlAndIcon('panitia-program-kerjas', $countPanitia, $idTanggalPelaksanaanKegiatan, PanitiaProgramKerja::class);
+
         return $schema
             ->components([
                 Tabs::make('Tabs')
@@ -282,20 +337,20 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 Section::make('Event')
                                                     ->heading(function ($record) {
-                                                        return "Budget " . $record->nama_kegiatan;
+                                                        return "Budget " . $record->budget['namaEvent'];
                                                     })
                                                     ->collapsible()
                                                     ->headerActions([
-                                                        Action::make('edit_event')
+                                                        Action::make('edit_budget')
                                                             ->label('Edit budget')
                                                             ->button()
                                                             ->url(function ($record) {
                                                                 return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id_program_kerja, 'tanggalPelaksanaanKegiatan' => $record->id]);
                                                             }),
 
-                                                        Action::make('submit_event')
+                                                        Action::make('submit_budget')
                                                             ->color('info')
-                                                            ->label('Edit event')
+                                                            ->label('Submit budget')
                                                             ->button()
                                                             ->requiresConfirmation()
                                                             ->modalHeading('Hapus Catatan?')
@@ -325,70 +380,105 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ])
                                             ]),
 
-                                        // Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
-                                        //     ->label('Desain')
-                                        //     // 2. Sembunyikan tab jika data desain kosong
-                                        //     ->visible(function ($record) {
-                                        //         return ! empty($record->budgetGroupedTanggalPelaksanaanKegiatanDesain);
-                                        //     })
-                                        //     ->schema([
-                                        //         Group::make()
-                                        //             ->schema([
-                                        //                 TextEntry::make('total_budget_desain')
-                                        //                     ->label('Total budget')
-                                        //                     ->weight('bold')
-                                        //                     ->default('Rp 0')
-                                        //                     ->belowContent(function ($state, $record) {
-                                        //                         if ($state == 'Rp 0') {
-                                        //                             return AnggaranLinkHelper::make($record);
-                                        //                         } else {
-                                        //                             return AnggaranLinkHelper::make(
-                                        //                                 record: $record,
-                                        //                                 isEdit: true
-                                        //                             );
-                                        //                         }
-                                        //                     })
-                                        //                     ->color('primary'),
-                                        //                 TextEntry::make('max_anggaran')
-                                        //                     ->label('Project maximum budget')
-                                        //                     ->weight('bold')
-                                        //                     ->money('IDR', locale: 'id')
-                                        //                     ->hidden(function ($record) {
-                                        //                         if ($record->max_anggaran == 0) {
-                                        //                             return true;
-                                        //                         } else {
-                                        //                             return false;
-                                        //                         }
-                                        //                     })
-                                        //                     ->color('info'),
-                                        //             ])
-                                        //             ->columns(2),
-                                        //         RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatanDesain')
-                                        //             ->hiddenLabel()
-                                        //             ->schema([
-                                        //                 Section::make(function ($get) {
-
-                                        //                     $fullString = $get('nama_kegiatan') ?? 'Event';
-
-                                        //                     return DisplayBudgetWithJustifyContentHelper::render($fullString);
-                                        //                 })
-                                        //                     ->collapsed()
-                                        //                     ->collapsible()
-                                        //                     ->schema([
-                                        //                         TextEntry::make('nama_kegiatan')
-                                        //                             ->hiddenLabel()
-                                        //                             // ->hidden()
-                                        //                             ->weight('bold')
-                                        //                             ->color('primary'),
-                                        //                         ...static::getBudgetTableSchema()
-
-                                        //                     ])
-                                        //                     ->columnSpanFull(),
-                                        //             ])
-                                        //             ->columnSpanFull()
-                                        //             ->contained(false),
-                                        //     ]),
+                                        Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
+                                            ->label('Desain')
+                                            // 2. Sembunyikan tab jika data desain kosong
+                                            ->visible(function ($record) {
+                                                return $record->budgetDesain['namaEvent'] !== null;
+                                            })
+                                            ->schema([
+                                                Section::make('Event')
+                                                    ->heading(function ($record) {
+                                                        return "Budget " . $record->budgetDesain['namaEvent'];
+                                                    })
+                                                    ->collapsible()
+                                                    ->schema([
+                                                        TextEntry::make('budgetDesain.total_budget') // 1. Targetkan langsung ke key spesifik
+                                                            ->label('Total budget event')
+                                                            ->weight('bold')
+                                                            ->default('Rp 0')
+                                                            ->color('primary'),
+                                                        RepeatableEntry::make('budgetDesain.kategoriGroupedDetail')
+                                                            ->hiddenLabel()
+                                                            ->schema([
+                                                                TextEntry::make('nama_kategori')
+                                                                    ->formatStateUsing(function ($state) {
+                                                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
+                                                                    })
+                                                                    ->hiddenLabel()
+                                                                    ->weight('bold')
+                                                                    ->color('info'),
+                                                                ...static::getBudgetTableSchema()
+                                                            ])
+                                                            ->contained(false),
+                                                    ])
+                                            ]),
                                     ]),
+                            ]),
+                        Tab::make('Daftar Panitia')
+                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusPanitia['data'])
+                                    ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
+                                    ->icon($statusPanitia['icon'])
+                                    ->visible(fn() => ! $statusPanitia['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusPanitia['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url($statusPanitia['url'])
+                                            ->color($statusPanitia['color'])
+                                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi Panitia & Jadwal')
+                                    ->visible(fn() => $statusPanitia['is_found'])
+                                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
+                                    ->headerActions([
+                                        Action::make('edit_panitia')
+                                            ->label('Edit Kepanitiaan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->panitiaEvent()->exists();
+                                            })
+                                            ->url(function ($record) {
+                                                $panitia = PanitiaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $record->id)->first()->value('id');
+                                                return route("filament.admin.resources.panitia-program-kerjas.edit", [
+                                                    'record' => $panitia,
+                                                ]);
+                                            }),
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('panitiaEvent') // Sesuai key array di state()
+                                            ->hiddenLabel()
+                                            ->contained(true)
+                                            ->schema([
+                                                TextEntry::make('peranPanitia.peran_panitia') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->weight('bold')
+                                                    ->icon('heroicon-m-identification'),
+
+                                                Grid::make(2)->schema([
+                                                    // Level 3: Aktor
+                                                    RepeatableEntry::make('aktorPanitiaProgramKerja')
+                                                        ->label('Anggota Tim')
+                                                        ->schema([
+                                                            TextEntry::make('employee.nama')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-user'),
+                                                        ])->grid(1)->columnSpan(1),
+
+                                                    // Level 3: Tugas
+                                                    RepeatableEntry::make('tugasPanitiaProgramKerja')
+                                                        ->label('Tugas')
+                                                        ->schema([
+                                                            TextEntry::make('tugas')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-check-circle'),
+                                                        ])->grid(1)->columnSpan(1),
+                                                ]),
+                                            ]),
+                                    ])
                             ]),
                     ])
                     ->columnSpanFull(),

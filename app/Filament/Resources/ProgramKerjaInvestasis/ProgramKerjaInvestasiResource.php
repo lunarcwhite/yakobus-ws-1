@@ -9,6 +9,7 @@ use App\Models\ProgramKerjaInvestasi;
 use App\Models\ProgramKerja;
 use App\Slug\PicProject;
 use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\QueryUtils;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -22,6 +23,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
@@ -60,6 +62,13 @@ class ProgramKerjaInvestasiResource extends Resource
         $pic = PicProject::get();
 
         return $table
+            ->modifyQueryUsing(function (Builder $query) use ($user) {
+                if ($user->id_organization != null) {
+                    return $query->whereHas('programKerja', function ($q) use ($user) {
+                        $q->where('id_organization', $user->id_organization);
+                    });
+                }
+            })
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')

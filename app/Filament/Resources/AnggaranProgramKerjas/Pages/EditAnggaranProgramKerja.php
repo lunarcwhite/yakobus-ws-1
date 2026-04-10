@@ -177,7 +177,7 @@ class EditAnggaranProgramKerja extends EditRecord
             ViewAction::make()
                 ->url(
                     fn(AnggaranProgramKerja $record) =>
-                    $record->programKerja->getAnggaranUrl()
+                    $record->programKerja->getAnggaranUrl() ?? null
                 ),
             DeleteAction::make()->action(
                 fn(AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()

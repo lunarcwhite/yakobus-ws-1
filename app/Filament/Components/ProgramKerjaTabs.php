@@ -563,7 +563,7 @@ class ProgramKerjaTabs
                                                     ->schema([
                                                         TextEntry::make('nama_kegiatan')
                                                             ->hiddenLabel()
-                                                            // ->hidden()
+                                                            ->hidden()
                                                             ->weight('bold')
                                                             ->color('primary')
                                                             ->suffixAction(
@@ -663,7 +663,7 @@ class ProgramKerjaTabs
                                                     ->schema([
                                                         TextEntry::make('nama_kegiatan')
                                                             ->hiddenLabel()
-                                                            // ->hidden()
+                                                            ->hidden()
                                                             ->weight('bold')
                                                             ->color('primary'),
                                                         ...static::getBudgetTableSchema()
