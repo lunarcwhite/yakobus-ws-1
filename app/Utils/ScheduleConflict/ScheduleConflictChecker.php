@@ -70,14 +70,6 @@ class ScheduleConflictChecker
 
         $statusScopes = $this->normalizeStatuses($allowedProgramStatuses);
 
-        // Kandidat: event lain
-        // $candidateEvents = $this->queryCandidateEvents(
-        //     event: $event,
-        //     priority: $priority,
-        //     participantJenjangIds: $participantJenjangIds,
-        //     allowedProgramStatuses: $statusScopes
-        // );
-
         $candidateEvents = $this->queryCandidateEvents(
             event: $event,
             priority: $priority,
@@ -104,7 +96,9 @@ class ScheduleConflictChecker
         $candidateActivities = $this->queryCandidateActivities(
             excludeActivityId: null,
             priority: $priority,
-            participantJenjangIds: $participantJenjangIds
+            participantJenjangIds: $participantJenjangIds,
+            minDt: $minDt, // 🔹 Tambahkan
+            maxDt: $maxDt  // 🔹 Tambahkan
         );
 
         $candidateActivities->loadMissing([
@@ -255,6 +249,14 @@ class ScheduleConflictChecker
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
                 $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $statusScopes));
             })
+            ->where(function ($qq) use ($minDt, $maxDt) {
+                $qq->whereBetween('tanggal_mulai_kegiatan', [$minDt, $maxDt])
+                    ->orWhereBetween('tanggal_selesai_kegiatan', [$minDt, $maxDt])
+                    ->orWhere(function ($q2) use ($minDt, $maxDt) {
+                        $q2->where('tanggal_mulai_kegiatan', '<=', $minDt)
+                            ->where('tanggal_selesai_kegiatan', '>=', $maxDt);
+                    });
+            })
             ->get();
 
         $candidateEvents->loadMissing([
@@ -274,7 +276,9 @@ class ScheduleConflictChecker
         $candidateActivities = $this->queryCandidateActivities(
             excludeActivityId: $activity->id,
             priority: $priority,
-            participantJenjangIds: $participantJenjangIds
+            participantJenjangIds: $participantJenjangIds,
+            minDt: $minDt, // 🔹 Tambahkan
+            maxDt: $maxDt  // 🔹 Tambahkan
         );
 
         $candidateActivitySlots = [];
@@ -419,12 +423,25 @@ class ScheduleConflictChecker
     protected function queryCandidateActivities(
         ?int $excludeActivityId,
         int $priority,
-        array $participantJenjangIds
+        array $participantJenjangIds,
+        ?Carbon $minDt = null, // 🔹 1. Tambahkan ini
+        ?Carbon $maxDt = null  // 🔹 2. Tambahkan ini
     ) {
         return PenjadwalanAktivitas::query()
             ->when($excludeActivityId, fn($q) => $q->whereKeyNot($excludeActivityId))
             ->whereHas('sasaranPesertaEvent', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('kategori_relation', fn($q) => $q->where('priority', '<=', $priority))
+            // 🔹 3. TAMBAHKAN FILTER WAKTU (Ganti kolom tgl sesuai di DB Anda)
+            ->when($minDt && $maxDt, function ($q) use ($minDt, $maxDt) {
+                $q->where(function ($qq) use ($minDt, $maxDt) {
+                    $qq->whereBetween('tanggal_mulai', [$minDt, $maxDt])
+                        ->orWhereBetween('tanggal_selesai', [$minDt, $maxDt])
+                        ->orWhere(function ($q2) use ($minDt, $maxDt) {
+                            $q2->where('tanggal_mulai', '<=', $minDt)
+                                ->where('tanggal_selesai', '>=', $maxDt);
+                        });
+                });
+            })
             ->with([
                 'kategori_relation',
                 'sasaranPesertaEvent.jenjang',
@@ -678,6 +695,14 @@ class ScheduleConflictChecker
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
                 $q->whereHas('programKerja', fn($qq) => $qq->whereIn('status_approval', $statusScopes));
             })
+            ->where(function ($qq) use ($minDt, $maxDt) {
+                $qq->whereBetween('tanggal_mulai_kegiatan', [$minDt, $maxDt])
+                    ->orWhereBetween('tanggal_selesai_kegiatan', [$minDt, $maxDt])
+                    ->orWhere(function ($q2) use ($minDt, $maxDt) {
+                        $q2->where('tanggal_mulai_kegiatan', '<=', $minDt)
+                            ->where('tanggal_selesai_kegiatan', '>=', $maxDt);
+                    });
+            })
             ->get();
 
         $candidateEvents->loadMissing([
@@ -697,7 +722,9 @@ class ScheduleConflictChecker
         $candidateActivities = $this->queryCandidateActivities(
             excludeActivityId: $excludeActivityId,
             priority: $priority,
-            participantJenjangIds: $participantJenjangIds
+            participantJenjangIds: $participantJenjangIds,
+            minDt: $minDt, // 🔹 Tambahkan
+            maxDt: $maxDt  // 🔹 Tambahkan
         );
 
         $activitySlots = [];

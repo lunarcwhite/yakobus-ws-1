@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\ProgramKerja;
 use App\Slug\PicProject;
 use App\Utils\ProgramKerjaPicPicker;
@@ -103,8 +104,8 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     ->button()
                     ->icon('heroicon-m-eye')
                     ->url(function ($record) {
-                        return ProgramKerjaResource::getUrl('perencanaan', ['record' => $record]);
-                    }),
+                        return TanggalPelaksanaanKegiatanResource::getUrl('index', ['idProgramKerja' => $record->id, 'namaProgramKerja' => $record->nama_program_kerja]);
+                    })
             ]);
     }
 }

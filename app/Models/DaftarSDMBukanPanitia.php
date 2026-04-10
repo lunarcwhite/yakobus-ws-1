@@ -29,4 +29,14 @@ class DaftarSDMBukanPanitia extends Model
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event', 'id');
     }
+
+    public function aktorSdmBukanPanitia()
+    {
+        return $this->hasMany(AktorSdmBukanPanitia::class, 'id_daftar_sdm_bukan_panitia', 'id');
+    }
+
+    public function tugasSdmBukanPanitia()
+    {
+        return $this->hasMany(TugasSdmBukanPanitia::class, 'id_daftar_sdm_bukan_panitia', 'id');
+    }
 }

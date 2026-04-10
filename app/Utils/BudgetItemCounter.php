@@ -12,28 +12,30 @@ class BudgetItemCounter
     /**
      * Hitung ringkasan budget program kerja.
      */
+    /**
+     * Hitung ringkasan budget berdasarkan Program Kerja.
+     * (Tetap mempertahankan method lama agar kode di tempat lain tidak error)
+     */
+    /**
+     * Hitung ringkasan budget berdasarkan Program Kerja.
+     */
     public static function count(int $idProgramKerja, bool $desain = false): array
     {
-        $items = self::fetch($idProgramKerja, $desain);
+        $items = self::fetch('id_program_kerja', $idProgramKerja, $desain);
 
-        if ($items->isEmpty()) {
-            return self::emptyResult();
-        }
+        // true: Lakukan grouping berdasarkan event
+        return self::generateSummary($items, true);
+    }
 
-        $totalBudget = $items->sum('total_budget_line');
+    /**
+     * Hitung ringkasan budget berdasarkan Event / Tanggal Pelaksanaan.
+     */
+    public static function countByEvent(int $idEvent, bool $desain = false): array
+    {
+        $items = self::fetch('id_tanggal_pelaksanaan_kegiatan', $idEvent, $desain);
 
-        return [
-            'namaProject' => optional($items->first()->programKerja)->nama_program_kerja,
-            'jumlahItemAnggaran' => $items->count(),
-            'jumlahCustomizedRate' => self::countCustomizedRate($items),
-            'jumlahKategoriItemAnggaran' => self::countKategori($items),
-
-            'total_budget' => FormatAngkaJadiMataUang::rupiah($totalBudget),
-
-            'kategoriGrouped' => self::groupKategoriSummary($items),
-            'tanggalPelaksanaanGrouped' => self::groupPerEvent($items),
-            'kategoriGroupedDetail' => self::groupKategoriDetail($items),
-        ];
+        // false: Skip grouping berdasarkan event karena data sudah spesifik 1 event
+        return self::generateSummary($items, false);
     }
 
     /* ----------------------------------------------------------------
@@ -43,14 +45,15 @@ class BudgetItemCounter
     /**
      * Fetch seluruh data anggaran lengkap dengan relasi.
      */
-    private static function fetch(int $id, bool $desain = false): Collection
-    {
-        $anggaran = AnggaranProgramKerja::class;
+    // SEBELUMNYA:
+    // private static function fetch(int $id, bool $desain = false): Collection
 
-        if ($desain) {
-            $anggaran = UpdateAnggaranProgramKerja::class;
-        }
-        return $anggaran::where('id_program_kerja', $id)
+    // UBAH MENJADI:
+    private static function fetch(string $column, int $id, bool $desain = false): Collection
+    {
+        $anggaran = $desain ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
+
+        return $anggaran::where($column, $id)
             ->with([
                 'itemAnggaran.kategoriItemAnggaran',
                 'tanggalPelaksanaanKegiatan',
@@ -70,6 +73,7 @@ class BudgetItemCounter
     {
         return [
             'namaProject' => null,
+            'namaEvent' => null, // <-- Tambahan baru
             'jumlahItemAnggaran' => 0,
             'jumlahCustomizedRate' => 0,
             'jumlahKategoriItemAnggaran' => 0,
@@ -249,5 +253,39 @@ class BudgetItemCounter
             })
             ->values()
             ->toArray();
+    }
+
+    private static function generateSummary(Collection $items, bool $withEventGrouping = true): array
+    {
+        if ($items->isEmpty()) {
+            return self::emptyResult();
+        }
+
+        $totalBudget = $items->sum('total_budget_line');
+        $firstItem = $items->first(); // Ambil item pertama sebagai referensi relasi
+
+        $result = [
+            'namaProject' => optional($firstItem->programKerja)->nama_program_kerja,
+
+            // <-- LOGIKA BARU UNTUK NAMA EVENT
+            'namaEvent' => $withEventGrouping
+                ? null
+                : optional($firstItem->tanggalPelaksanaanKegiatan)->nama_event_dengan_tanggal,
+
+            'jumlahItemAnggaran' => $items->count(),
+            'jumlahCustomizedRate' => self::countCustomizedRate($items),
+            'jumlahKategoriItemAnggaran' => self::countKategori($items),
+            'total_budget' => FormatAngkaJadiMataUang::rupiah($totalBudget),
+            'kategoriGrouped' => self::groupKategoriSummary($items),
+            'kategoriGroupedDetail' => self::groupKategoriDetail($items),
+        ];
+
+        if ($withEventGrouping) {
+            $result['tanggalPelaksanaanGrouped'] = self::groupPerEvent($items);
+        } else {
+            $result['tanggalPelaksanaanGrouped'] = [];
+        }
+
+        return $result;
     }
 }
