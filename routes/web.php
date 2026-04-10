@@ -1,6 +1,5 @@
 <?php
 
-use App\Filament\Pages\ConflictDetailPage;
 use App\Http\Controllers\CetakProgramKerjaController;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
@@ -8,6 +7,11 @@ use App\Utils\FormatTerbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;
+
+
+Route::get('/login', function () {
+    return redirect('/admin/login'); // auto redirect untung handling error route login mot defined, atau gunakan route('filament.admin.auth.login')
+})->name('login');
 
 Route::get('/excel/seeder', function () {
     $path = public_path('excel/data_seeder.xlsx');
