@@ -23,8 +23,9 @@ class RecurrenceExpander
         $startDate = Carbon::parse($event->tanggal_mulai_kegiatan)->startOfDay();
         $endDate   = Carbon::parse($event->tanggal_selesai_kegiatan)->startOfDay();
 
-        $startTime = $event->jam_mulai;   // "HH:MM" atau "HH:MM:SS"
-        $endTime   = $event->jam_selesai;
+        // FIX: Add null fallback values // "HH:MM" atau "HH:MM:SS"
+        $startTime = $event->jam_mulai ?? '00:00:00';
+        $endTime   = $event->jam_selesai ?? '23:59:59';
 
         $freq = (int) $event->frekuensi->value;
         $includeWeekend = (bool) $event->pelaksanaan_termasuk_hari_weekend;
@@ -268,8 +269,9 @@ class RecurrenceExpander
         $startDate = Carbon::parse($payload['tanggal_mulai_kegiatan'])->startOfDay();
         $endDate   = Carbon::parse($payload['tanggal_selesai_kegiatan'])->startOfDay();
 
-        $startTime = $payload['jam_mulai'];
-        $endTime   = $payload['jam_selesai'];
+        // Add null fallback values
+        $startTime = $payload['jam_mulai'] ?? '00:00:00';
+        $endTime   = $payload['jam_selesai'] ?? '23:59:59';
 
         $freq = (int) ($payload['frekuensi'] ?? 0);
         $includeWeekend = (bool) ($payload['pelaksanaan_termasuk_hari_weekend'] ?? false);
