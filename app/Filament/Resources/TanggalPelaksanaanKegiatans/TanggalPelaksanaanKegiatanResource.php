@@ -3,8 +3,12 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\CreateTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditDaftarMateriEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditJoinedTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPanitiaEvent;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditSdmNonPanitiaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTujuanEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksanaanKegiatans;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
@@ -58,6 +62,10 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'view' => ViewTanggalPelaksanaanKegiatan::route('/{record}'),
             'editJoined' => EditJoinedTanggalPelaksanaanKegiatan::route('/{record}/editJoined'),
             'viewJoined' => ViewJoinedTanggalPelaksanaanKegiatan::route('/{record}/joined'),
+            'editTujuan' => EditTujuanEvent::route('/{record}/edit/tujuan'),
+            'editPanitia' => EditPanitiaEvent::route('/{record}/edit/panitia'),
+            'editDaftarMateri' => EditDaftarMateriEvent::route('/{record}/edit/materi'),
+            'editSdmNonPanitia' => EditSdmNonPanitiaEvent::route('/{record}/edit/sdmNonPanitia'),
         ];
     }
 }

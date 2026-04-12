@@ -152,4 +152,19 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(KegiatanOutputKunci::class, 'id_tgl_event', 'id');
     }
+
+    public function tujuanEvent()
+    {
+        return $this->hasMany(TujuanEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function karakterSpiritualEvent()
+    {
+        return $this->hasMany(KarakterSpiritualEvent::class, 'id_tgl_event', 'id');
+    }
+
+    public function daftarSdmNonPanitia()
+    {
+        return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_tgl_event', 'id');
+    }
 }

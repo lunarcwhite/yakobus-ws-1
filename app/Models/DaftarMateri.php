@@ -12,7 +12,8 @@ class DaftarMateri extends Model
         'id_output_outcome',
         'keterangan',
         'materi',
-        'id_tanggal_pelaksanaan_kegiatan'
+        'id_tanggal_pelaksanaan_kegiatan',
+        'deskripsi'
     ];
 
     /**

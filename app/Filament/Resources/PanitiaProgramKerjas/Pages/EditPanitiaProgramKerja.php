@@ -8,17 +8,21 @@ use Illuminate\Support\Facades\DB;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use App\Filament\Resources\PanitiaProgramKerjas\PanitiaProgramKerjaResource;
+use App\Filament\Resources\PanitiaProgramKerjas\Schemas\PanitiaProgramKerjaForm;
+use Filament\Schemas\Schema;
 
 class EditPanitiaProgramKerja extends EditRecord
 {
     protected static string $resource = PanitiaProgramKerjaResource::class;
 
+    public function form(Schema $schema): Schema
+    {
+        return PanitiaProgramKerjaForm::configureEdit($schema);
+    }
+
     protected static ?string $title = 'Ubah Panitia Event Project';
 
     protected ?int $programKerjaId = null;
-
-    public $idTanggalPelaksanaanKegiatan;
-
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
@@ -55,8 +59,6 @@ class EditPanitiaProgramKerja extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         $idTanggalPelaksanaan = $data['id_tanggal_pelaksanaan_kegiatan'] ?? null;
-        $this->idTanggalPelaksanaanKegiatan = $data['id_tanggal_pelaksanaan_kegiatan'];
-
         $programKerjaId = $record->id_program_kerja;
         $this->programKerjaId = $programKerjaId;
 
@@ -143,12 +145,12 @@ class EditPanitiaProgramKerja extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        if ($this->idTanggalPelaksanaanKegiatan) {
-            return route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.view', [
-                'record' => $this->idTanggalPelaksanaanKegiatan
+        if ($this->programKerjaId) {
+            return route('filament.admin.resources.program-kerjas.perencanaan', [
+                'record' => $this->programKerjaId
             ]);
         }
 
-        return $this->getResource()::getUrl('view');
+        return $this->getResource()::getUrl('index');
     }
 }
