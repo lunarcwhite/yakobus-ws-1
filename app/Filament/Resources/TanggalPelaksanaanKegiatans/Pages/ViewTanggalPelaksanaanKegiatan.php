@@ -34,6 +34,9 @@ use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Repeater;
+use Filament\Notifications\Notification;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -85,12 +88,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $countTujuan = $currentRecord->tujuanEvent()->count();
         $countMateri = $currentRecord->daftarMateri()->count();
         $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
+        $countPeserta = $currentRecord->pesertaEvent()->count();
 
         // 3. Dapatkan Status & URL
         $statusPanitia = $this->getStatusUrlAndIcon($countPanitia);
         $statusTujuan = $this->getStatusUrlAndIcon($countTujuan);
         $statusMateri = $this->getStatusUrlAndIcon($countMateri);
         $statusSdm = $this->getStatusUrlAndIcon($countDaftarSdm);
+        $statusPeserta = $this->getStatusUrlAndIcon($countPeserta);
 
         return $schema
             ->components([
@@ -130,6 +135,60 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->action(function ($state) {
                                                                 dd($state);
                                                             }),
+                                                        Action::make('add_notes')
+                                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                                // Map collection menjadi array yang sesuai dengan format Repeater
+                                                                'catatanEvent' => $record->catatanEvent->map(fn($item) => [
+                                                                    'catatan' => $item->catatan,
+                                                                ])->toArray(),
+                                                            ])
+                                                            ->color('gray')
+                                                            ->label('Buat catatan')
+                                                            ->button()
+                                                            ->requiresConfirmation()
+                                                            ->modalWidth('4xl')
+                                                            ->schema([
+                                                                Repeater::make('catatanEvent')
+                                                                    ->reorderable(false)
+                                                                    ->hiddenLabel()
+                                                                    ->collapsible()
+                                                                    ->cloneable()
+                                                                    ->addActionLabel('Tambah Catatan')
+                                                                    ->live(true)
+                                                                    ->itemLabel(function (array $state): string {
+                                                                        $catatan = 'Catatan event';
+                                                                        if (! empty($state['catatan'])) {
+                                                                            $catatan = $state['catatan'];
+                                                                        }
+
+                                                                        return $catatan;
+                                                                    })
+                                                                    ->schema([
+                                                                        Textarea::make('catatan')
+                                                                            ->label('Catatan event')
+                                                                            ->rows(3)
+                                                                            ->required(),
+                                                                    ]),
+                                                            ])
+                                                            ->modalHeading('Catatan event')
+                                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                                if (!empty($data['catatanEvent'])) {
+                                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                                    $record->catatanEvent()->delete();
+
+                                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                                } else {
+                                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                                    $record->catatanEvent()->delete();
+                                                                }
+
+                                                                Notification::make()
+                                                                    ->title('Catatan berhasil diperbarui')
+                                                                    ->success()
+                                                                    ->send();
+                                                            })
+                                                            ->closeModalByClickingAway(false)
                                                     ])
                                                     ->schema([
                                                         Group::make()
@@ -639,6 +698,57 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ])->grid(1)->columnSpan(1),
                                                 ]),
                                             ]),
+                                    ])
+                            ]),
+                        Tab::make('Daftar Peserta')
+                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusPeserta['data'])
+                                    ->description($statusPeserta['is_found'] ? 'Data peserta sudah dikonfigurasi.' : 'Mulai dengan menambahkan data peserta.')
+                                    ->icon($statusPeserta['icon'])
+                                    ->visible(fn() => ! $statusPeserta['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusPeserta['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusPeserta['color'])
+                                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi Peserta Event')
+                                    ->visible(fn() => $statusPeserta['is_found'])
+                                    ->description('Daftar peserta event.')
+                                    ->headerActions([
+                                        Action::make('edit_peserta')
+                                            ->label('Edit Peserta')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->pesertaEvent()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('pesertaEvent')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Kategori'),
+                                                TableColumn::make('Peran'),
+                                                TableColumn::make('Nama'),
+                                                TableColumn::make('Kelompok'),
+                                                TableColumn::make('Keterangan'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('internalEksternal.kategori'),
+                                                TextEntry::make('kategoriAktor.kategori'),
+                                                TextEntry::make('nama'),
+                                                TextEntry::make('kelompok'),
+                                                TextEntry::make('keterangan')
+                                            ])
                                     ])
                             ]),
                     ])

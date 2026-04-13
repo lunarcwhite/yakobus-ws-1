@@ -58,7 +58,7 @@ class PlafonBadgeHelper
         $cfg = $map[$result['status']] ?? $map['ok'];
 
         // Tooltip / detail kecil (optional)
-        $detail = "Total: {$result['total']['idr']} | Plafon: {$result['plafon']['idr']} | Limit: {$result['limit']['idr']}";
+        $detail = "Total: {$result['total']['idr']} | Plafon: {$result['plafon']['idr']} | Limit: {$result['limit']['idr']} | Over: {$result['kelebihan']['idr']}";
 
         return new HtmlString("
             <span

@@ -101,6 +101,7 @@ class EditSdmNonPanitiaEvent extends EditRecord
                                                     ->suffixAction(
                                                         Action::make('pickEmployee')
                                                             ->icon('heroicon-o-users')
+                                                            ->tooltip('Pilih guru')
                                                             ->modalHeading('Pilih aktor')
                                                             ->modalSubmitActionLabel('Pilih')
                                                             ->modalWidth('lg')

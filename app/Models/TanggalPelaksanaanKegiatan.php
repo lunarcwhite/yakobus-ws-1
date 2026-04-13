@@ -167,4 +167,14 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_tgl_event', 'id');
     }
+
+    public function pesertaEvent()
+    {
+        return $this->hasMany(PesertaEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function catatanEvent()
+    {
+        return $this->hasMany(CatatanEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
 }
