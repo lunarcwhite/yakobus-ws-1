@@ -177,4 +177,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(CatatanEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
+
+    public function daftarKebutuhan()
+    {
+        return $this->hasMany(DaftarKebutuhan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
 }

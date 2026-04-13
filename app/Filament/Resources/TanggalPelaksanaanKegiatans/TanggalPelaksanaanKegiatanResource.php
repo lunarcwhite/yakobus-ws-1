@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\CreateTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditDaftarKebutuhan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditDaftarMateriEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPanitiaEvent;
@@ -68,6 +69,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'editDaftarMateri' => EditDaftarMateriEvent::route('/{record}/edit/materi'),
             'editSdmNonPanitia' => EditSdmNonPanitiaEvent::route('/{record}/edit/sdmNonPanitia'),
             'editPeserta' => EditPesertaEvent::route('/{record}/edit/editPeserta'),
+            'editDaftarKebutuhan' => EditDaftarKebutuhan::route('/{record}/edit/kebutuhan'),
         ];
     }
 }

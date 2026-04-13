@@ -21,7 +21,8 @@ class DaftarKebutuhan extends Model
         'aktivitas',
         'kelompok',
         'id_item_anggaran',
-        'id_anggaran_program_kerja'
+        'id_anggaran_program_kerja',
+        'id_tanggal_pelaksanaan_kegiatan'
     ];
 
     /**
@@ -77,5 +78,10 @@ class DaftarKebutuhan extends Model
     public function anggaranProgramKerja(): BelongsTo
     {
         return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
+    }
+
+    public function tanggalPelaksanaanKegiatan(): BelongsTo
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

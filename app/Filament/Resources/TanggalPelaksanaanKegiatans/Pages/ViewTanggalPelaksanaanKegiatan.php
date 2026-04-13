@@ -89,6 +89,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $countMateri = $currentRecord->daftarMateri()->count();
         $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
         $countPeserta = $currentRecord->pesertaEvent()->count();
+        $countKebutuhan = $currentRecord->daftarKebutuhan()->count();
 
         // 3. Dapatkan Status & URL
         $statusPanitia = $this->getStatusUrlAndIcon($countPanitia);
@@ -96,6 +97,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $statusMateri = $this->getStatusUrlAndIcon($countMateri);
         $statusSdm = $this->getStatusUrlAndIcon($countDaftarSdm);
         $statusPeserta = $this->getStatusUrlAndIcon($countPeserta);
+        $statusKebutuhan = $this->getStatusUrlAndIcon($countKebutuhan);
 
         return $schema
             ->components([
@@ -750,6 +752,57 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                 TextEntry::make('keterangan')
                                             ])
                                     ])
+                            ]),
+                        Tab::make('Daftar Kebutuhan')
+                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusKebutuhan['data'])
+                                    ->description($statusKebutuhan['is_found'] ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
+                                    ->icon($statusKebutuhan['icon'])
+                                    ->visible(fn() => ! $statusKebutuhan['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusKebutuhan['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusKebutuhan['color'])
+                                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                // Section::make('Informasi Peserta Event')
+                                //     ->visible(fn() => $statusKebutuhan['is_found'])
+                                //     ->description('Daftar peserta event.')
+                                //     ->headerActions([
+                                //         Action::make('edit_peserta')
+                                //             ->label('Edit Peserta')
+                                //             ->icon('heroicon-m-pencil-square')
+                                //             ->visible(function ($record) {
+                                //                 return $record->pesertaEvent()->exists();
+                                //             })
+                                //             ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
+                                //                 'record' => $idTanggalPelaksanaanKegiatan,
+                                //             ]))
+                                //     ])
+                                //     ->schema([
+                                //         RepeatableEntry::make('pesertaEvent')
+                                //             ->hiddenLabel()
+                                //             ->table([
+                                //                 TableColumn::make('Kategori'),
+                                //                 TableColumn::make('Peran'),
+                                //                 TableColumn::make('Nama'),
+                                //                 TableColumn::make('Kelompok'),
+                                //                 TableColumn::make('Keterangan'),
+                                //             ])
+                                //             ->schema([
+                                //                 TextEntry::make('internalEksternal.kategori'),
+                                //                 TextEntry::make('kategoriAktor.kategori'),
+                                //                 TextEntry::make('nama'),
+                                //                 TextEntry::make('kelompok'),
+                                //                 TextEntry::make('keterangan')
+                                //             ])
+                                //     ])
                             ]),
                     ])
                     ->columnSpanFull(),
