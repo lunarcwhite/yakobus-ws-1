@@ -44,11 +44,9 @@ class AnggaranProgramKerjaForm
                     Select::make('id_program_kerja')
                         ->label('Project')
                         ->searchable()
-                        ->options(function () {
-                            return QueryUtils::applyAccessControl(ProgramKerja::query())->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
+                        ->options(function () use ($recordId) {
+                            return ProgramKerja::pluck('nama_program_kerja', 'id');
                         })
-                        ->preload()
-                        ->live(true)
                         ->default(function () use ($recordId) {
                             return $recordId ?? null;
                         })
@@ -57,7 +55,7 @@ class AnggaranProgramKerjaForm
                         ->required(),
                 ])->columnSpanFull(),
                 Repeater::make('tanggalPelaksanaanKegiatan')
-                    ->live()
+                    ->live(onBlur: true)
                     ->hiddenLabel(true)
                     // ->label('🔵 Event Budget')
                     ->addActionLabel('🔵 Tambah Event')
@@ -90,14 +88,14 @@ class AnggaranProgramKerjaForm
                                     ->toArray();
                             })
                             ->required()
-                            ->live(),
+                            ->live(onBlur: true),
                         Repeater::make('budgetCategory')
                             // ->label('🟠 Budget Category')
                             ->hiddenLabel(true)
 
                             ->reorderable(false)
                             ->collapsible()
-                            ->live()
+                            ->live(onBlur: true)
 
                             ->addActionLabel('🟠 Tambah Category')
                             ->itemLabel(function (array $state): ?string {
@@ -120,7 +118,7 @@ class AnggaranProgramKerjaForm
                                     ->options(function () {
                                         return KategoriItemAnggaran::orderBy('nama_kategori_item_anggaran')->pluck('nama_kategori_item_anggaran', 'id');
                                     })
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->required(),
                                 Repeater::make('items')
                                     ->hiddenLabel(true)
@@ -128,7 +126,7 @@ class AnggaranProgramKerjaForm
                                     // ->label('🟢 Budget Items')
                                     ->reorderable(false)
 
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->itemLabel(function (array $state): ?string {
                                         $itemName = null;
                                         if (! empty($state['id_item_anggaran'])) {
@@ -145,7 +143,6 @@ class AnggaranProgramKerjaForm
                                     ->defaultItems(1)
                                     ->collapsible()
                                     ->addActionLabel('🟢 Tambah budget item')
-                                    ->live()
                                     ->schema([
                                         Group::make()->schema([
                                             Select::make('id_item_anggaran')
@@ -159,7 +156,7 @@ class AnggaranProgramKerjaForm
                                                     return ItemAnggaran::where('kategori_item_anggaran_id', $idKategori)->orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id');
                                                 })
                                                 ->required()
-                                                ->live()
+                                                ->live(onBlur: true)
                                                 ->afterStateUpdated(function ($state, Set $set) {
                                                     $item = ItemAnggaran::find($state);
                                                     $defaultKuantitas = $item->kategoriItemAnggaran->id_satuan_kuantitas ?? null;
@@ -181,9 +178,8 @@ class AnggaranProgramKerjaForm
                                             Select::make('id_sumber_dana')
                                                 ->label('Sumber Dana')
                                                 ->options(function () {
-                                                    return SumberDana::orderBy('id', 'asc')->pluck('sumber_dana', 'id');
-                                                })
-                                                ->live(),
+                                                    return SumberDana::pluck('sumber_dana', 'id');
+                                                }),
                                         ])->columns(2),
                                         Repeater::make('budgetLine')
                                             // ->label('🔴 Budget Line')
@@ -191,8 +187,7 @@ class AnggaranProgramKerjaForm
 
                                             ->reorderable(false)
                                             ->addActionLabel('🔴 Tambah budget line')
-                                            ->live()
-                                            ->reactive()
+                                            ->live(onBlur: true)
 
                                             ->table([
                                                 TableColumn::make('🔴 Rate')
@@ -365,8 +360,6 @@ class AnggaranProgramKerjaForm
                                             ->columnSpanFull(),
                                         TextEntry::make('total_item')
                                             ->hiddenLabel()
-                                            ->reactive()
-                                            ->live()
                                             ->color('success')
                                             ->state(function (Get $get) {
                                                 // Ambil nama item anggaran
@@ -388,8 +381,6 @@ class AnggaranProgramKerjaForm
                                     ->columnSpanFull(),
                                 TextEntry::make('total_kategori')
                                     ->hiddenLabel()
-                                    ->reactive()
-                                    ->live()
                                     ->color('warning')
                                     ->extraAttributes(['class' => 'text-amber-600'])
                                     ->state(function (Get $get) {
@@ -413,8 +404,6 @@ class AnggaranProgramKerjaForm
                             ]),
                         TextEntry::make('total_event')
                             ->hiddenLabel()
-                            ->reactive()
-                            ->live()
                             ->color('info')
                             ->state(function (Get $get) {
 
@@ -442,8 +431,6 @@ class AnggaranProgramKerjaForm
                     ->schema([
                         TextEntry::make('grand_total_display')
                             ->hiddenLabel()
-                            ->reactive()
-                            ->live()
                             ->money('IDR')
                             ->state(function (Get $get) {
                                 return BudgetCalculation::calculateGrandTotal(

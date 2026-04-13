@@ -37,6 +37,7 @@ use Illuminate\Support\HtmlString;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Repeater;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Fieldset;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -757,7 +758,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
-                                EmptyState::make('panitia_state')
+                                EmptyState::make('kebutuhan_state')
                                     ->heading($statusKebutuhan['data'])
                                     ->description($statusKebutuhan['is_found'] ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
                                     ->icon($statusKebutuhan['icon'])
@@ -771,38 +772,105 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->color($statusKebutuhan['color'])
                                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
-                                // Section::make('Informasi Peserta Event')
-                                //     ->visible(fn() => $statusKebutuhan['is_found'])
-                                //     ->description('Daftar peserta event.')
-                                //     ->headerActions([
-                                //         Action::make('edit_peserta')
-                                //             ->label('Edit Peserta')
-                                //             ->icon('heroicon-m-pencil-square')
-                                //             ->visible(function ($record) {
-                                //                 return $record->pesertaEvent()->exists();
-                                //             })
-                                //             ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
-                                //                 'record' => $idTanggalPelaksanaanKegiatan,
-                                //             ]))
-                                //     ])
-                                //     ->schema([
-                                //         RepeatableEntry::make('pesertaEvent')
-                                //             ->hiddenLabel()
-                                //             ->table([
-                                //                 TableColumn::make('Kategori'),
-                                //                 TableColumn::make('Peran'),
-                                //                 TableColumn::make('Nama'),
-                                //                 TableColumn::make('Kelompok'),
-                                //                 TableColumn::make('Keterangan'),
-                                //             ])
-                                //             ->schema([
-                                //                 TextEntry::make('internalEksternal.kategori'),
-                                //                 TextEntry::make('kategoriAktor.kategori'),
-                                //                 TextEntry::make('nama'),
-                                //                 TextEntry::make('kelompok'),
-                                //                 TextEntry::make('keterangan')
-                                //             ])
-                                //     ])
+
+                                Section::make('Informasi Kebutuhan Event')
+                                    ->visible(fn() => $statusKebutuhan['is_found'])
+                                    ->description('Rincian daftar kebutuhan yang diperlukan untuk event ini.')
+                                    ->headerActions([
+                                        Action::make('edit_kebutuhan')
+                                            ->label('Edit kebutuhan event')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(fn($record) => $record->daftarKebutuhan()->exists())
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ])),
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('daftarKebutuhan')
+                                            ->hiddenLabel()
+                                            ->contained() // ✨ UI/UX: Membungkus setiap item dalam "Card" tersendiri
+                                            ->schema([
+                                                // BARIS 1: Header Kebutuhan (Dibuat lebih menonjol)
+                                                Grid::make(3) // Ubah ke 3 kolom agar lebih proporsional
+                                                    ->schema([
+                                                        TextEntry::make('kebutuhan')
+                                                            ->hiddenLabel() // Hilangkan label agar terasa seperti judul
+                                                            // ->weight(FontWeight::Bold)
+                                                            // ->size(TextEntry\TextEntrySize::Large)
+                                                            ->color('primary')
+                                                            ->columnSpan(3),
+
+                                                        TextEntry::make('anggaranProgramKerja.itemAnggaran.nama_item_anggaran')
+                                                            ->label('Budget Item')
+                                                            ->icon('heroicon-m-currency-dollar')
+                                                            ->iconColor('success')
+                                                            ->placeholder('Tidak terkait budget'), // Penanganan data kosong
+
+                                                        TextEntry::make('klasifikasiKebutuhan.klasifikasi_kebutuhan')
+                                                            ->label('Klasifikasi')
+                                                            ->badge() // ✨ UI/UX: Jadikan badge agar mudah di-scan mata
+                                                            ->color('info')
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('kategori')
+                                                            ->label('Kategori')
+                                                            ->badge()
+                                                            ->color('warning')
+                                                            ->placeholder('-'),
+                                                    ]),
+
+                                                // BARIS 2: Kuantitas & Jadwal (Informasi Inti)
+                                                Grid::make(4)
+                                                    ->schema([
+                                                        // ✨ UI/UX: Menggabungkan Jumlah & Satuan dalam satu tampilan menggunakan formatStateUsing
+                                                        TextEntry::make('jumlah')
+                                                            ->label('Kuantitas')
+                                                            ->formatStateUsing(function ($state, $record) {
+                                                                $satuan = $record->satuanKuantitas?->satuan_kuantitas ?? '';
+                                                                return "{$state} {$satuan}";
+                                                            })
+                                                            // ->weight(FontWeight::SemiBold)
+                                                            ->columnSpan(1),
+
+                                                        TextEntry::make('tanggal_mulai_dibutuhkan')
+                                                            ->label('Mulai')
+                                                            ->date('d M Y')
+                                                            ->icon('heroicon-m-calendar-days')
+                                                            ->columnSpan(1)
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('tanggal_selesai_dibutuhkan')
+                                                            ->label('Selesai')
+                                                            ->date('d M Y')
+                                                            ->icon('heroicon-m-calendar-days')
+                                                            ->columnSpan(1)
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('penyediaKebutuhan.penyedia_kebutuhan')
+                                                            ->label('Penyedia')
+                                                            ->icon('heroicon-m-truck')
+                                                            ->columnSpan(1)
+                                                            ->placeholder('Belum ditentukan'),
+                                                    ]),
+
+                                                // BARIS 3: Detail Tambahan
+                                                Fieldset::make('Detail Tambahan')
+                                                    ->schema([
+                                                        TextEntry::make('aktivitas')
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('kelompok')
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('keterangan')
+                                                            ->columnSpanFull()
+                                                            ->placeholder('Tidak ada catatan tambahan.'),
+                                                    ])
+                                                    ->columns(2),
+                                            ])
+                                            ->columnSpanFull(),
+                                    ])
+
                             ]),
                     ])
                     ->columnSpanFull(),
