@@ -72,10 +72,17 @@ class QueryUtils
      */
     public static function getBudgetPerCategory(array $filters = []): Collection
     {
-        return KategoriItemAnggaran::all()->map(fn($kategori) => [
-            'name'  => $kategori->nama_kategori_item_anggaran,
-            'total' => self::calculateTotal(self::getBudgetStats(array_merge($filters, ['kategori_id' => $kategori->id]))),
-        ])->sortByDesc('total')->values();
+        return self::getBudgetStats($filters)
+            // Sesuaikan nama tabel dan foreign key di bawah ini dengan skema database Anda
+            ->join('item_anggaran', 'anggaran_program_kerja.id_item_anggaran', '=', 'item_anggaran.id')
+            ->join('kategori_item_anggaran', 'item_anggaran.kategori_item_anggaran_id', '=', 'kategori_item_anggaran.id')
+            ->select(
+                'kategori_item_anggaran.nama_kategori_item_anggaran as name',
+                DB::raw("SUM(" . self::BUDGET_FORMULA . ") as total")
+            )
+            ->groupBy('kategori_item_anggaran.id', 'kategori_item_anggaran.nama_kategori_item_anggaran')
+            ->orderByDesc('total')
+            ->get();
     }
 
     /**
@@ -273,6 +280,9 @@ class QueryUtils
     public static function getBudgetStatsOwnerUnit(array $filters = []): Builder
     {
         return AnggaranProgramKerja::query()
+            ->whereDoesntHave('sumberDana', function ($query) {
+                $query->where('slug', 'bos');
+            })
             ->whereHas('programKerja', function ($q) use ($filters) {
                 // Mengecualikan program kerja yang memiliki relasi investasi
                 $q->doesntHave('programKerjaInvestasi');

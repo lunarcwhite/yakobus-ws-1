@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
+
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class EditDaftarMateriEvent extends EditRecord
+{
+    protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+        ];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+
+        return $schema
+            ->components([
+                Section::make('Project')
+                    ->collapsible()
+                    ->schema([
+                        TextEntry::make('programKerja.nama_program_kerja')
+                            ->label('Project'),
+                        Group::make()
+                            ->schema([
+                                TextEntry::make('nama_kegiatan')
+                                    ->label('Event'),
+                                TextEntry::make('employee.nama')
+                                    ->hidden(function ($record) {
+                                        return $record->id_employee == null;
+                                    })
+                                    ->label('PIC Event'),
+                            ])->columns(2),
+                        RepeatableEntry::make('programKerja.outcome')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Outcome'),
+                            ])
+                            ->schema([
+                                TextEntry::make('outcome')->label('Outcome project'),
+                            ])
+                            ->placeholder('Project tidak memiliki outcome'),
+                        RepeatableEntry::make('tujuanEvent')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Tujuan event'),
+                            ])
+                            ->schema([
+                                TextEntry::make('tujuan_event')
+                                    ->hiddenLabel(),
+                            ]),
+                        RepeatableEntry::make('karakterSpiritualEvent')
+                            ->hiddenLabel()
+                            ->visible(function ($record) {
+                                return $record->karakterSpiritualEvent()->exists();
+                            })
+                            ->table([
+                                TableColumn::make('Karakter yang dituju'),
+                            ])
+                            ->schema([
+                                TextEntry::make('tujuanKarakterSpiritual.tujuan')
+                                    ->hiddenLabel(),
+                            ])
+                    ])->columnSpanFull(),
+
+                Section::make('Materi event')
+                    ->schema([
+                        Repeater::make('daftarMateri')
+                            ->hiddenLabel()
+                            ->relationship('daftarMateri')
+                            ->collapsible()
+                            ->cloneable()
+                            ->reorderable(false)
+                            ->itemLabel(fn(array $state): string => $state['materi'] ?? 'Daftar materi')
+                            ->addActionLabel('Tambah materi')
+                            ->schema([
+                                Group::make()
+                                    ->schema([
+                                        Textarea::make('materi')
+                                            ->live(true)
+                                            ->rows(2),
+                                        Textarea::make('deskripsi')
+                                            ->live(true)
+                                            ->rows(4),
+                                    ])
+                                    ->columns(2),
+                                Repeater::make('tujuanMateri')
+                                    ->relationship('tujuanMateri')
+                                    ->hiddenLabel()
+                                    ->reorderable(false)
+                                    ->addActionLabel('Tambah tujuan lain')
+                                    ->table([
+                                        TableColumn::make('Tujuan'),
+                                        TableColumn::make('Keterangan tambahan'),
+                                    ])
+                                    ->schema([
+                                        Textarea::make('tujuan')->rows(2),
+                                        Textarea::make('karakter')
+                                            ->placeholder('Optional')
+                                            ->rows(2),
+                                    ]),
+                            ]),
+                    ])
+                    ->columnSpanFull(),
+            ]);
+    }
+}

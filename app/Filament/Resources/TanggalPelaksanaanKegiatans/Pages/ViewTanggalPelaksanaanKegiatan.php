@@ -15,6 +15,7 @@ use App\Models\LinimasaProgramKerja;
 use App\Models\OutputOutcome;
 use App\Models\PanitiaProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TujuanEvent;
 use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -33,6 +34,9 @@ use Filament\Support\Enums\IconPosition;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Repeater;
+use Filament\Notifications\Notification;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -57,8 +61,42 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         return $record;
     }
 
+    private function getStatusUrlAndIcon(int $count): array
+    {
+        $isDataFound = $count > 0;
+
+        // Status
+        $data = $isDataFound ? 'Terdata' : 'Belum terdata';
+        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
+        $statColor = $isDataFound ? 'info' : 'primary';
+
+        return [
+            'data' => $data,
+            'icon' => $icon,
+            'color' => $statColor,
+            'is_found' => $isDataFound, // Tambahan flag agar mudah mengecek di infolist
+        ];
+    }
+
     public function infolist(Schema $schema): Schema
     {
+        $currentRecord = $this->getRecord();
+        $idTanggalPelaksanaanKegiatan = $currentRecord->id;
+
+        // 2. Hitung jumlah relasi
+        $countPanitia = $currentRecord->panitiaEvent()->count();
+        $countTujuan = $currentRecord->tujuanEvent()->count();
+        $countMateri = $currentRecord->daftarMateri()->count();
+        $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
+        $countPeserta = $currentRecord->pesertaEvent()->count();
+
+        // 3. Dapatkan Status & URL
+        $statusPanitia = $this->getStatusUrlAndIcon($countPanitia);
+        $statusTujuan = $this->getStatusUrlAndIcon($countTujuan);
+        $statusMateri = $this->getStatusUrlAndIcon($countMateri);
+        $statusSdm = $this->getStatusUrlAndIcon($countDaftarSdm);
+        $statusPeserta = $this->getStatusUrlAndIcon($countPeserta);
+
         return $schema
             ->components([
                 Tabs::make('Tabs')
@@ -97,6 +135,60 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->action(function ($state) {
                                                                 dd($state);
                                                             }),
+                                                        Action::make('add_notes')
+                                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                                // Map collection menjadi array yang sesuai dengan format Repeater
+                                                                'catatanEvent' => $record->catatanEvent->map(fn($item) => [
+                                                                    'catatan' => $item->catatan,
+                                                                ])->toArray(),
+                                                            ])
+                                                            ->color('gray')
+                                                            ->label('Buat catatan')
+                                                            ->button()
+                                                            ->requiresConfirmation()
+                                                            ->modalWidth('4xl')
+                                                            ->schema([
+                                                                Repeater::make('catatanEvent')
+                                                                    ->reorderable(false)
+                                                                    ->hiddenLabel()
+                                                                    ->collapsible()
+                                                                    ->cloneable()
+                                                                    ->addActionLabel('Tambah Catatan')
+                                                                    ->live(true)
+                                                                    ->itemLabel(function (array $state): string {
+                                                                        $catatan = 'Catatan event';
+                                                                        if (! empty($state['catatan'])) {
+                                                                            $catatan = $state['catatan'];
+                                                                        }
+
+                                                                        return $catatan;
+                                                                    })
+                                                                    ->schema([
+                                                                        Textarea::make('catatan')
+                                                                            ->label('Catatan event')
+                                                                            ->rows(3)
+                                                                            ->required(),
+                                                                    ]),
+                                                            ])
+                                                            ->modalHeading('Catatan event')
+                                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                                if (!empty($data['catatanEvent'])) {
+                                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                                    $record->catatanEvent()->delete();
+
+                                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                                } else {
+                                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                                    $record->catatanEvent()->delete();
+                                                                }
+
+                                                                Notification::make()
+                                                                    ->title('Catatan berhasil diperbarui')
+                                                                    ->success()
+                                                                    ->send();
+                                                            })
+                                                            ->closeModalByClickingAway(false)
                                                     ])
                                                     ->schema([
                                                         Group::make()
@@ -114,7 +206,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->hidden(function ($record) {
                                                                         return $record->lokasi_kegiatan == null;
                                                                     })
-                                                                    ->label('PIC Event'),
+                                                                    ->label('Lokasi event'),
                                                                 TextEntry::make('frekuensi')
                                                                     ->label('Frekuensi pelaksanaan event')
                                                                     ->belowContent(function ($state, Get $get) {
@@ -282,20 +374,20 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 Section::make('Event')
                                                     ->heading(function ($record) {
-                                                        return "Budget " . $record->nama_kegiatan;
+                                                        return "Budget " . $record->budget['namaEvent'];
                                                     })
                                                     ->collapsible()
                                                     ->headerActions([
-                                                        Action::make('edit_event')
+                                                        Action::make('edit_budget')
                                                             ->label('Edit budget')
                                                             ->button()
                                                             ->url(function ($record) {
                                                                 return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id_program_kerja, 'tanggalPelaksanaanKegiatan' => $record->id]);
                                                             }),
 
-                                                        Action::make('submit_event')
+                                                        Action::make('submit_budget')
                                                             ->color('info')
-                                                            ->label('Edit event')
+                                                            ->label('Submit budget')
                                                             ->button()
                                                             ->requiresConfirmation()
                                                             ->modalHeading('Hapus Catatan?')
@@ -325,70 +417,339 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ])
                                             ]),
 
-                                        // Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
-                                        //     ->label('Desain')
-                                        //     // 2. Sembunyikan tab jika data desain kosong
-                                        //     ->visible(function ($record) {
-                                        //         return ! empty($record->budgetGroupedTanggalPelaksanaanKegiatanDesain);
-                                        //     })
-                                        //     ->schema([
-                                        //         Group::make()
-                                        //             ->schema([
-                                        //                 TextEntry::make('total_budget_desain')
-                                        //                     ->label('Total budget')
-                                        //                     ->weight('bold')
-                                        //                     ->default('Rp 0')
-                                        //                     ->belowContent(function ($state, $record) {
-                                        //                         if ($state == 'Rp 0') {
-                                        //                             return AnggaranLinkHelper::make($record);
-                                        //                         } else {
-                                        //                             return AnggaranLinkHelper::make(
-                                        //                                 record: $record,
-                                        //                                 isEdit: true
-                                        //                             );
-                                        //                         }
-                                        //                     })
-                                        //                     ->color('primary'),
-                                        //                 TextEntry::make('max_anggaran')
-                                        //                     ->label('Project maximum budget')
-                                        //                     ->weight('bold')
-                                        //                     ->money('IDR', locale: 'id')
-                                        //                     ->hidden(function ($record) {
-                                        //                         if ($record->max_anggaran == 0) {
-                                        //                             return true;
-                                        //                         } else {
-                                        //                             return false;
-                                        //                         }
-                                        //                     })
-                                        //                     ->color('info'),
-                                        //             ])
-                                        //             ->columns(2),
-                                        //         RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatanDesain')
-                                        //             ->hiddenLabel()
-                                        //             ->schema([
-                                        //                 Section::make(function ($get) {
-
-                                        //                     $fullString = $get('nama_kegiatan') ?? 'Event';
-
-                                        //                     return DisplayBudgetWithJustifyContentHelper::render($fullString);
-                                        //                 })
-                                        //                     ->collapsed()
-                                        //                     ->collapsible()
-                                        //                     ->schema([
-                                        //                         TextEntry::make('nama_kegiatan')
-                                        //                             ->hiddenLabel()
-                                        //                             // ->hidden()
-                                        //                             ->weight('bold')
-                                        //                             ->color('primary'),
-                                        //                         ...static::getBudgetTableSchema()
-
-                                        //                     ])
-                                        //                     ->columnSpanFull(),
-                                        //             ])
-                                        //             ->columnSpanFull()
-                                        //             ->contained(false),
-                                        //     ]),
+                                        Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
+                                            ->label('Desain')
+                                            // 2. Sembunyikan tab jika data desain kosong
+                                            ->visible(function ($record) {
+                                                return $record->budgetDesain['namaEvent'] !== null;
+                                            })
+                                            ->schema([
+                                                Section::make('Event')
+                                                    ->heading(function ($record) {
+                                                        return "Budget " . $record->budgetDesain['namaEvent'];
+                                                    })
+                                                    ->collapsible()
+                                                    ->schema([
+                                                        TextEntry::make('budgetDesain.total_budget') // 1. Targetkan langsung ke key spesifik
+                                                            ->label('Total budget event')
+                                                            ->weight('bold')
+                                                            ->default('Rp 0')
+                                                            ->color('primary'),
+                                                        RepeatableEntry::make('budgetDesain.kategoriGroupedDetail')
+                                                            ->hiddenLabel()
+                                                            ->schema([
+                                                                TextEntry::make('nama_kategori')
+                                                                    ->formatStateUsing(function ($state) {
+                                                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
+                                                                    })
+                                                                    ->hiddenLabel()
+                                                                    ->weight('bold')
+                                                                    ->color('info'),
+                                                                ...static::getBudgetTableSchema()
+                                                            ])
+                                                            ->contained(false),
+                                                    ])
+                                            ]),
                                     ]),
+                            ]),
+                        Tab::make('Tujuan event')
+                            ->icon($statusTujuan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusTujuan['data'])
+                                    ->description($statusTujuan['is_found'] ? 'Tujuan event sudah dibuat.' : 'Mulai dengan menambahkan data tujuan event.')
+                                    ->icon($statusTujuan['icon'])
+                                    ->visible(fn() => ! $statusTujuan['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusTujuan['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusTujuan['color'])
+                                            ->icon($statusTujuan['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Tujuan event')
+                                    ->collapsible()
+                                    ->visible(fn() => $statusTujuan['is_found'])
+                                    ->headerActions([
+                                        Action::make('edit_tujuan')
+                                            ->label('Edit tujuan event')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->tujuanEvent()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('programKerja.outcome')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Outcome'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('outcome')->label('Outcome project'),
+                                            ])
+                                            ->placeholder('Project tidak memiliki outcome'),
+                                        RepeatableEntry::make('tujuanEvent')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Tujuan event'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('tujuan_event')
+                                                    ->hiddenLabel(),
+                                            ]),
+                                        RepeatableEntry::make('karakterSpiritualEvent')
+                                            ->hiddenLabel()
+                                            ->visible(function ($record) {
+                                                return $record->karakterSpiritualEvent()->exists();
+                                            })
+                                            ->table([
+                                                TableColumn::make('Karakter yang dituju'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('tujuanKarakterSpiritual.tujuan')
+                                                    ->hiddenLabel(),
+                                            ])
+                                    ])
+                            ]),
+                        Tab::make('Daftar Panitia')
+                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusPanitia['data'])
+                                    ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
+                                    ->icon($statusPanitia['icon'])
+                                    ->visible(fn() => ! $statusPanitia['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusPanitia['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusPanitia['color'])
+                                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi Panitia')
+                                    ->visible(fn() => $statusPanitia['is_found'])
+                                    ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
+                                    ->headerActions([
+                                        Action::make('edit_panitia')
+                                            ->label('Edit Kepanitiaan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->panitiaEvent()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('panitiaEvent') // Sesuai key array di state()
+                                            ->hiddenLabel()
+                                            ->contained(true)
+                                            ->schema([
+                                                TextEntry::make('peranPanitia.peran_panitia') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->weight('bold')
+                                                    ->icon('heroicon-m-identification'),
+
+                                                Grid::make(2)->schema([
+                                                    // Level 3: Aktor
+                                                    RepeatableEntry::make('aktorPanitiaProgramKerja')
+                                                        ->label('Anggota Tim')
+                                                        ->schema([
+                                                            TextEntry::make('employee.nama')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-user'),
+                                                        ])->grid(1)->columnSpan(1),
+
+                                                    // Level 3: Tugas
+                                                    RepeatableEntry::make('tugasPanitiaProgramKerja')
+                                                        ->label('Tugas')
+                                                        ->schema([
+                                                            TextEntry::make('tugas')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-check-circle'),
+                                                        ])->grid(1)->columnSpan(1),
+                                                ]),
+                                            ]),
+                                    ])
+                            ]),
+                        Tab::make('Daftar Materi')
+                            ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('materi_state')
+                                    ->heading($statusMateri['data'])
+                                    ->description($statusMateri['is_found'] ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk event ini.')
+                                    ->icon($statusMateri['icon'])
+                                    ->visible(fn() => ! $statusMateri['is_found'])
+                                    ->footer([
+                                        Action::make('actionMateri')
+                                            ->label('Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusMateri['color'])
+                                            ->icon('heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi materi event')
+                                    ->visible(fn() => $statusMateri['is_found'])
+                                    ->description('Daftar materi event.')
+                                    ->headerActions([
+                                        Action::make('edit_materi')
+                                            ->label('Edit Materi')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->daftarMateri()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('daftarMateri')
+                                            ->hiddenLabel()
+                                            ->schema([
+                                                Group::make()
+                                                    ->schema([
+                                                        TextEntry::make('materi'),
+                                                        TextEntry::make('deskripsi')
+
+                                                    ])
+                                                    ->columns(2),
+                                                RepeatableEntry::make('tujuanMateri')
+                                                    ->table([
+                                                        TableColumn::make('Tujuan'),
+                                                        TableColumn::make('Keterangan tambahan'),
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('tujuan'),
+                                                        TextEntry::make('karakter')
+                                                    ]),
+                                            ]),
+                                    ])
+                            ]),
+                        Tab::make('Daftar SDM Non Panitia')
+                            ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusSdm['data'])
+                                    ->description($statusSdm['is_found'] ? 'Data sdm non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data sdm non panitia.')
+                                    ->icon($statusSdm['icon'])
+                                    ->visible(fn() => ! $statusSdm['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusSdm['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusSdm['color'])
+                                            ->icon($statusSdm['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi SDM Non Panitia')
+                                    ->visible(fn() => $statusSdm['is_found'])
+                                    ->description('Daftar sdm non panitia berdasarkan tanggal pelaksanaan event.')
+                                    ->headerActions([
+                                        Action::make('edit_sdm')
+                                            ->label('Edit SDM')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->daftarSdmNonPanitia()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('daftarSdmNonPanitia') // Sesuai key array di state()
+                                            ->hiddenLabel()
+                                            ->contained(true)
+                                            ->schema([
+                                                TextEntry::make('peran') // Sesuai key array
+                                                    ->label('Peran')
+                                                    ->weight('bold')
+                                                    ->icon('heroicon-m-identification'),
+
+                                                Grid::make(2)->schema([
+                                                    // Level 3: Aktor
+                                                    RepeatableEntry::make('aktorSdmBukanPanitia')
+                                                        ->label('Nama')
+                                                        ->schema([
+                                                            TextEntry::make('nama')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-user'),
+                                                        ])->grid(1)->columnSpan(1),
+
+                                                    // Level 3: Tugas
+                                                    RepeatableEntry::make('tugasSdmBukanPanitia')
+                                                        ->label('Tugas')
+                                                        ->schema([
+                                                            TextEntry::make('tugas')
+                                                                ->hiddenLabel()
+                                                                ->icon('heroicon-m-check-circle'),
+                                                        ])->grid(1)->columnSpan(1),
+                                                ]),
+                                            ]),
+                                    ])
+                            ]),
+                        Tab::make('Daftar Peserta')
+                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([
+                                EmptyState::make('panitia_state')
+                                    ->heading($statusPeserta['data'])
+                                    ->description($statusPeserta['is_found'] ? 'Data peserta sudah dikonfigurasi.' : 'Mulai dengan menambahkan data peserta.')
+                                    ->icon($statusPeserta['icon'])
+                                    ->visible(fn() => ! $statusPeserta['is_found'])
+                                    ->footer([
+                                        Action::make('actionPanitia')
+                                            ->label($statusPeserta['is_found'] ? 'Lihat Data' : 'Tambah Data')
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                            ->color($statusPeserta['color'])
+                                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
+                                    ]),
+                                Section::make('Informasi Peserta Event')
+                                    ->visible(fn() => $statusPeserta['is_found'])
+                                    ->description('Daftar peserta event.')
+                                    ->headerActions([
+                                        Action::make('edit_peserta')
+                                            ->label('Edit Peserta')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->visible(function ($record) {
+                                                return $record->pesertaEvent()->exists();
+                                            })
+                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
+                                                'record' => $idTanggalPelaksanaanKegiatan,
+                                            ]))
+                                    ])
+                                    ->schema([
+                                        RepeatableEntry::make('pesertaEvent')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Kategori'),
+                                                TableColumn::make('Peran'),
+                                                TableColumn::make('Nama'),
+                                                TableColumn::make('Kelompok'),
+                                                TableColumn::make('Keterangan'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('internalEksternal.kategori'),
+                                                TextEntry::make('kategoriAktor.kategori'),
+                                                TextEntry::make('nama'),
+                                                TextEntry::make('kelompok'),
+                                                TextEntry::make('keterangan')
+                                            ])
+                                    ])
                             ]),
                     ])
                     ->columnSpanFull(),

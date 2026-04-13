@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
+
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class EditTujuanEvent extends EditRecord
+{
+    protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+        ];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Project')
+                    ->collapsible()
+                    ->schema([
+                        TextEntry::make('programKerja.nama_program_kerja')
+                            ->label('Project'),
+                        Group::make()
+                            ->schema([
+                                TextEntry::make('nama_kegiatan')
+                                    ->label('Event'),
+                                TextEntry::make('employee.nama')
+                                    ->hidden(function ($record) {
+                                        return $record->id_employee == null;
+                                    })
+                                    ->label('PIC Event'),
+                            ])->columns(2),
+                        RepeatableEntry::make('programKerja.outcome')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Outcome'),
+                            ])
+                            ->schema([
+                                TextEntry::make('outcome')->label('Outcome project'),
+                            ])
+                            ->placeholder('Project tidak memiliki outcome'),
+                    ])->columnSpanFull(),
+                Section::make()
+                    ->collapsible()
+                    ->heading('Tujuan event')
+                    ->schema([
+                        Repeater::make('tujuanEvent')
+                            ->addActionLabel('Tambah tujuan event')
+                            ->hiddenLabel()
+                            ->relationship('tujuanEvent')
+                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                            ->table([
+                                TableColumn::make('Tujuan event'),
+                            ])
+                            ->schema([
+                                Textarea::make('tujuan_event')
+                                    ->rows(3)
+                                    ->hiddenLabel(),
+                            ])
+                    ])->columnSpanFull(),
+                Section::make()
+                    ->collapsible()
+                    ->heading('Karakter yang dituju (Hanya muncul utk program karakter & spiritualitas)')
+                    ->visible(function ($record) {
+                        return $record->programKerja->kategoriOutcome->id_statis === 3;
+                    })
+                    ->schema([
+                        Repeater::make('karakterSpiritualEvent')
+                            ->addActionLabel('Tambah karakter yang dituju')
+                            ->hiddenLabel()
+                            ->relationship('karakterSpiritualEvent')
+                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                            ->table([
+                                TableColumn::make('Karakter yang dituju'),
+                            ])
+                            ->schema([
+                                Select::make('id_tujuan_karakter_spiritual')
+                                    ->preload()
+                                    ->relationship('tujuanKarakterSpiritual', 'tujuan')
+                                    ->hiddenLabel(),
+                            ])
+                    ])->columnSpanFull(),
+            ]);
+    }
+}

@@ -44,6 +44,7 @@ class UnitBudgetPlafonGuard
 
         $stretchLimit = $plafon * (1 + ($stretchPercent / 100));
         $ratio = $total / $plafon;
+        $kelebihan = $total - $plafon;
 
         // 3. Penentuan Status
         [$status, $message] = match (true) {
@@ -59,6 +60,7 @@ class UnitBudgetPlafonGuard
             'total'   => FormatAngkaJadiMataUang::asArray($total),
             'plafon'  => FormatAngkaJadiMataUang::asArray($plafon),
             'limit'   => FormatAngkaJadiMataUang::asArray($stretchLimit),
+            'kelebihan' => FormatAngkaJadiMataUang::asArray($kelebihan)
         ];
     }
 }
