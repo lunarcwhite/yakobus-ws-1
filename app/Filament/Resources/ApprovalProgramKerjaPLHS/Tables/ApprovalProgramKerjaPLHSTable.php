@@ -14,6 +14,7 @@ use App\Models\RevisiProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\OrganizationApprovalIssueChecker;
 use App\Utils\OrganizationIssueListMapper;
+use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -58,10 +59,20 @@ class ApprovalProgramKerjaPLHSTable
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->alignCenter(),
 
+            TextColumn::make('total_budget_unit')
+                ->label('Total budget unit')
+                ->money('IDR', locale: 'id')
+                ->state(function ($record) {
+                    return QueryUtils::getGrandTotalOwnerUnit([
+                        'organization_id' => $record->id
+                    ]);
+                })
+                ->alignCenter(),
+
             TextColumn::make('anggaran_organization')
                 ->label('Plafon Unit')
                 ->color('gray')
-                ->money('IDR')
+                ->money('IDR', locale: 'id')
                 ->description(fn(Organization $record) => new HtmlString(
                     "<div style='margin-top:6px;'>" . (OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '') . '</div>'
                 ))

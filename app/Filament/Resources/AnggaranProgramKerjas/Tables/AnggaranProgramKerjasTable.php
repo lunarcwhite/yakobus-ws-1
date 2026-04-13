@@ -30,7 +30,7 @@ class AnggaranProgramKerjasTable
             )
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: QueryUtils::getGrandTotal([
+                    amount: QueryUtils::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
                             : $user->id_organization,
