@@ -13,6 +13,10 @@ return new class extends Migration
     {
         Schema::create('quartal_dates', function (Blueprint $table) {
             $table->id();
+            $table->string('nama_quartal')->nullable();
+            $table->date('tanggal_mulai')->nullable();
+            $table->date('tanggal_selesai')->nullable();
+            $table->boolean('status_active')->default(0);
             $table->timestamps();
         });
     }

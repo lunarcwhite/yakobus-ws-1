@@ -108,6 +108,7 @@ class AnggaranProgramKerja extends Model
         'harga_satuan',
         'id_tanggal_pelaksanaan_kegiatan',
         'id_sumber_dana',
+        'input_phase'
     ];
 
     protected $appends = [

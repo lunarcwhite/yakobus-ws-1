@@ -630,15 +630,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                                                     ])
                                                     ->columns(2),
-                                                RepeatableEntry::make('tujuanMateri')
-                                                    ->table([
-                                                        TableColumn::make('Tujuan'),
-                                                        TableColumn::make('Keterangan tambahan'),
-                                                    ])
-                                                    ->schema([
-                                                        TextEntry::make('tujuan'),
-                                                        TextEntry::make('karakter')
-                                                    ]),
+                                                // RepeatableEntry::make('tujuanMateri')
+                                                //     ->table([
+                                                //         TableColumn::make('Tujuan'),
+                                                //         TableColumn::make('Keterangan tambahan'),
+                                                //     ])
+                                                //     ->schema([
+                                                //         TextEntry::make('tujuan'),
+                                                //         TextEntry::make('karakter')
+                                                //     ]),
                                             ]),
                                     ])
                             ]),

@@ -175,10 +175,8 @@ class EditAnggaranProgramKerja extends EditRecord
     {
         return [
             ViewAction::make()
-                ->url(
-                    fn(AnggaranProgramKerja $record) =>
-                    $record->programKerja->getAnggaranUrl() ?? null
-                ),
+                ->url(fn(AnggaranProgramKerja $record) => $record->programKerja?->getAnggaranUrl())
+                ->visible(fn(AnggaranProgramKerja $record) => $record->programKerja !== null),
             DeleteAction::make()->action(
                 fn(AnggaranProgramKerja $record) => AnggaranProgramKerja::where('id_program_kerja', $record->id_program_kerja)->delete()
             ),
