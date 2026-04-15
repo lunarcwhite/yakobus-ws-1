@@ -106,20 +106,16 @@ class EditDaftarMateriEvent extends EditRecord
                             ->reorderable(false)
                             ->itemLabel(fn(array $state): string => $state['materi'] ?? 'Daftar materi')
                             ->addActionLabel('Tambah materi')
-                            ->table([])
+                            ->table([
+                                TableColumn::make('Materi'),
+                                TableColumn::make('Deskripsi')
+                            ])
                             ->schema([
-                                Group::make()
-                                    ->schema([
-                                        Textarea::make('materi')
-                                            ->live(true)
-                                            ->rows(2),
-                                        Textarea::make('deskripsi')
-                                            ->rows(2),
-                                        // Textarea::make('Link')
-                                        //     ->placeholder('Optional')
-                                        //     ->rows(2),
-                                    ])
-                                    ->columns(2),
+                                Textarea::make('materi')
+                                    ->live(true)
+                                    ->rows(3),
+                                Textarea::make('deskripsi')
+                                    ->rows(7)
                                 // Repeater::make('tujuanMateri')
                                 //     ->relationship('tujuanMateri')
                                 //     ->hiddenLabel()
