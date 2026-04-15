@@ -5,11 +5,10 @@ namespace App\Filament\Resources\ProgramKerjaInvestasis;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Resources\ProgramKerjaInvestasis\Pages\ManageProgramKerjaInvestasis;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Models\ProgramKerjaInvestasi;
 use App\Models\ProgramKerja;
+use App\Models\ProgramKerjaInvestasi;
 use App\Slug\PicProject;
 use App\Utils\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -17,7 +16,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -30,7 +28,6 @@ use UnitEnum;
 class ProgramKerjaInvestasiResource extends Resource
 {
     protected static ?string $model = ProgramKerjaInvestasi::class;
-
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CreditCard;
 
@@ -62,6 +59,10 @@ class ProgramKerjaInvestasiResource extends Resource
         $pic = PicProject::get();
 
         return $table
+            ->headerActions([
+                Action::make('cetak_pdf')->label('Cetak PDF')->url(fn () => route('program-kerja.cetak-investasi'))
+                    ->openUrlInNewTab(true),
+            ])
             ->modifyQueryUsing(function (Builder $query) use ($user) {
                 if ($user->id_organization != null) {
                     return $query->whereHas('programKerja', function ($q) use ($user) {
@@ -95,6 +96,7 @@ class ProgramKerjaInvestasiResource extends Resource
                 TextColumn::make('aktor.employee.nama')
                     ->getStateUsing(function (ProgramKerjaInvestasi $record) {
                         $programKerja = ProgramKerja::find($record->id_program_kerja);
+
                         return ProgramKerjaPicPicker::getRaw($programKerja);
                     })
                     ->bulleted()
@@ -103,7 +105,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->label($pic)
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->id_program_kerja))
+                    ->getStateUsing(fn (ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->id_program_kerja))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('created_at')
