@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Honors\Schemas;
 
+use App\Models\Honor;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
@@ -20,29 +21,42 @@ class HonorInfolist
             ->components([
                 // Section 1: Main Information
                 Section::make('Detail Honor')
-                    ->columns(3)
                     ->icon('heroicon-o-document-text')
                     ->schema([
+                        Grid::make(3)->schema([
+                            TextEntry::make('bulan')
+                                ->label('Bulan')
+                                ->badge() // Adding badge to make the month pop out
+                                ->color('primary'),
 
-                        TextEntry::make('bulan')
-                            ->label('Bulan'),
+                            TextEntry::make('ekstrakurikuler')
+                                ->label('Ekstrakurikuler')
+                                ->weight(FontWeight::SemiBold),
 
-                        TextEntry::make('programKerja.nama_program_kerja')
-                            ->label('Program Kerja'),
+                            TextEntry::make('fee')
+                                ->label('Fee Bersih per Pertemuan')
+                                ->money('IDR')
+                                ->color('success'),
+                        ]),
 
-                        TextEntry::make('employee.nama')
-                            ->label('Guru / Aktor')
+                        Grid::make(2)->schema([
+                            TextEntry::make('nama_program_api')
+                                ->label('Program Kerja')
+                                ->icon('heroicon-m-briefcase')
+                                ->formatStateUsing(fn ($state, Honor $record) => $record->programKerja?->nama_program_kerja
+                                    ?? $record->nama_program_api
+                                ),
 
-                            ->icon('heroicon-m-user'),
-
-                        TextEntry::make('ekstrakurikuler')
-                            ->label('Ekstrakurikuler'),
-
-                        TextEntry::make('fee')
-                            ->label('Fee Bersih per Pertemuan')
-                            ->money('IDR'),
-
+                            TextEntry::make('guru_pendukung_api')
+                                ->label('Pelatih / Guru Pendukung')
+                                ->icon('heroicon-m-user')
+                                ->formatStateUsing(fn ($state, Honor $record) => $record->employee?->nama
+                                    ?? $record->guru_pendukung_api
+                                ),
+                        ]),
                     ])->columnSpanFull(),
+
+                // Section 2: Pertemuan
                 Section::make('Pertemuan Honor')
                     ->icon('heroicon-o-calendar')
                     ->collapsible()
@@ -51,19 +65,15 @@ class HonorInfolist
                             ->label('')
                             ->hiddenLabel()
                             ->table([
-
                                 TableColumn::make('No')
                                     ->width('60px')
                                     ->alignment('center'),
-
                                 TableColumn::make('Tanggal Pertemuan'),
                             ])
                             ->schema([
-
                                 TextEntry::make('index')
                                     ->state(function ($component) {
                                         $item = $component->getRecord();
-
                                         $collection = $component->getContainer()->getParentComponent()->getState();
 
                                         if ($collection instanceof \Illuminate\Support\Collection) {
@@ -83,19 +93,20 @@ class HonorInfolist
                     ])
                     ->columnSpanFull(),
 
+                // Section 3: Rincian Kalkulasi
                 Section::make('Rincian Kalkulasi')
                     ->icon('heroicon-o-calculator')
+                    ->columns(2)
                     ->schema([
-
                         Group::make([
                             TextEntry::make('total_pertemuan_calc')
                                 ->label('Total Pertemuan')
-                                ->state(fn ($record) => $record->pertemuanHonor->count().' kali'),
+                                ->state(fn (Honor $record) => $record->pertemuanHonor->count().' kali'),
 
                             TextEntry::make('total_transport_calc')
                                 ->label('Total Transport')
                                 ->money('IDR')
-                                ->state(function ($record) {
+                                ->state(function (Honor $record) {
                                     $count = $record->pertemuanHonor->count();
 
                                     return $record->transport ? ($count * 60000) : 0;
@@ -105,15 +116,15 @@ class HonorInfolist
                                 ->label('Total Fee (Tanpa Transport)')
                                 ->money('IDR')
                                 ->color('gray')
-                                ->state(fn ($record) => $record->pertemuanHonor->count() * $record->fee),
+                                ->state(fn (Honor $record) => $record->pertemuanHonor->count() * $record->fee),
 
                             TextEntry::make('grand_total_calc')
                                 ->label('TOTAL DITERIMA')
                                 ->money('IDR')
                                 ->weight(FontWeight::Black)
                                 ->color('success')
-
-                                ->state(function ($record) {
+                                ->size('lg') // Make the final total larger
+                                ->state(function (Honor $record) {
                                     $count = $record->pertemuanHonor->count();
                                     $transport = $record->transport ? ($count * 60000) : 0;
                                     $fee = $count * $record->fee;
@@ -136,7 +147,6 @@ class HonorInfolist
                         ]),
 
                     ])
-                    ->columns(2)
                     ->columnSpanFull(),
 
                 // Section 4: Timestamps (Footer)
