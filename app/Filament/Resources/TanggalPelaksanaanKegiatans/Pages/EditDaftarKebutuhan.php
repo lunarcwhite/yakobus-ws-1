@@ -120,7 +120,7 @@ class EditDaftarKebutuhan extends EditRecord
                                             ->columnSpan(1), // 1/4 lebar
 
                                         DatePicker::make('tanggal_mulai_dibutuhkan')
-                                            ->label('Mulai')
+                                            ->label('Mulai dibutuhkan')
                                             ->displayFormat('d M Y')
                                             ->native(false)
                                             ->live(true)
@@ -132,7 +132,7 @@ class EditDaftarKebutuhan extends EditRecord
                                             ->columnSpan(1), // 1/4 lebar
 
                                         DatePicker::make('tanggal_selesai_dibutuhkan')
-                                            ->label('Selesai')
+                                            ->label('Selesai dibutuhkan')
                                             ->displayFormat('d M Y')
                                             ->native(false)
                                             ->columnSpan(1), // 1/4 lebar

@@ -51,7 +51,7 @@ class EditPesertaEvent extends EditRecord
     {
         return $schema
             ->components([
-                Section::make('Project event')
+                Section::make('Peserta event')
                     ->schema([
                         Repeater::make('pesertaEvent')
                             ->relationship('pesertaEvent')

@@ -45,4 +45,9 @@ class DaftarMateri extends Model
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
+
+    public function rundownEvent()
+    {
+        return $this->hasMany(RundownEvent::class, 'id_daftar_materi');
+    }
 }

@@ -2,10 +2,6 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables;
 
-use App\Models\JoinTanggalPelaksanaanKegiatan;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -31,7 +27,8 @@ class TanggalPelaksanaanKegiatansTable
 
                     // 2. Filter id_event_2 menggunakan Relasi Eloquent (Sangat Cepat & Hemat Memori)
                     // Pastikan Anda sudah membuat relasi eventDuaJoin() di model TanggalPelaksanaanKegiatan
-                    ->whereDoesntHave('eventDuaJoin');
+                    ->whereDoesntHave('eventDuaJoin')
+                    ->orderBy('tanggal_mulai_kegiatan', 'asc');
 
                 /* Alternatif jika Anda TIDAK ingin menggunakan relasi whereDoesntHave:
                     ->whereNotIn('id', function ($subquery) {
@@ -50,14 +47,24 @@ class TanggalPelaksanaanKegiatansTable
                         }
 
                         return $record->nama_kegiatan;
-                    }),
+                    })
+                    ->wrap(),
                 TextColumn::make('tanggal_mulai_kegiatan')
+                    ->date('d F Y')
                     ->label('Tanggal mulai event'),
                 TextColumn::make('tanggal_selesai_kegiatan')
+                    ->date('d F Y')
                     ->label('Tanggal selesai event'),
                 TextColumn::make('jam_mulai'),
                 TextColumn::make('jam_selesai'),
                 TextColumn::make('frekuensi'),
+                TextColumn::make('status_perencanaan')
+                    ->label('Status perencanaan')
+                    ->badge()
+                    ->color('success')
+                    ->state(function () {
+                        return "Perencaan event selesai";
+                    }),
             ])
             ->filters([
                 //

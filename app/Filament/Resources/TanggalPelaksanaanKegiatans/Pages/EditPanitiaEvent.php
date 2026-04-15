@@ -94,42 +94,40 @@ class EditPanitiaEvent extends EditRecord
                                     ])
                                     ->live(true)
                                     ->required(),
-                                Group::make()
+                                Repeater::make('aktorPanitiaProgramKerja')
+                                    ->relationship('aktorPanitiaProgramKerja')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->label('Aktor')
+                                    ->createItemButtonLabel('Tambah aktor')
+                                    ->table([
+                                        TableColumn::make('Nama panitia project'),
+                                    ])
                                     ->schema([
-                                        Repeater::make('aktorPanitiaProgramKerja')
-                                            ->relationship('aktorPanitiaProgramKerja')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
+                                        Select::make('id_employee')
                                             ->label('Aktor')
-                                            ->createItemButtonLabel('Tambah aktor')
-                                            ->table([
-                                                TableColumn::make('Nama panitia project'),
-                                            ])
-                                            ->schema([
-                                                Select::make('id_employee')
-                                                    ->label('Aktor')
-                                                    ->required()
-                                                    ->searchable()
-                                                    ->relationship('employee', 'nama')
-                                                    ->preload(),
-                                            ]),
-                                        Repeater::make('tugasPanitiaProgramKerja')
-                                            ->relationship('tugasPanitiaProgramKerja')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
-                                            ->label('Tugas panitia')
-                                            ->createItemButtonLabel('Tambah tugas panitia')
-                                            ->table([
-                                                TableColumn::make('Tugas panitia'),
-                                                // TableColumn::make('Tools'),
-                                            ])
-                                            ->schema([
-                                                Textarea::make('tugas')
-                                                    ->rows(3),
-                                                // Textarea::make('tools')
-                                                //     ->rows(3),
-                                            ]),
-                                    ])->columns(2)
+                                            ->required()
+                                            ->searchable()
+                                            ->relationship('employee', 'nama')
+                                            ->preload(),
+                                    ]),
+                                Repeater::make('tugasPanitiaProgramKerja')
+                                    ->relationship('tugasPanitiaProgramKerja')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->label('Tugas panitia')
+                                    ->createItemButtonLabel('Tambah tugas panitia')
+                                    ->table([
+                                        TableColumn::make('Tugas panitia'),
+                                        // TableColumn::make('Tools'),
+                                    ])
+                                    ->schema([
+                                        Textarea::make('tugas')
+                                            ->rows(3),
+                                        // Textarea::make('tools')
+                                        //     ->rows(3),
+                                    ]),
+
                             ]),
                     ])
                     ->columnSpanFull()

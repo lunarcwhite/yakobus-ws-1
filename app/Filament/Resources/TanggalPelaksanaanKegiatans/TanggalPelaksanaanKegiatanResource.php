@@ -14,6 +14,7 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksan
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -70,6 +71,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'editSdmNonPanitia' => EditSdmNonPanitiaEvent::route('/{record}/edit/sdmNonPanitia'),
             'editPeserta' => EditPesertaEvent::route('/{record}/edit/editPeserta'),
             'editDaftarKebutuhan' => EditDaftarKebutuhan::route('/{record}/edit/kebutuhan'),
+            'editRundown' => EditRundownEvent::route('/{record}/edit/rundown'),
         ];
     }
 }

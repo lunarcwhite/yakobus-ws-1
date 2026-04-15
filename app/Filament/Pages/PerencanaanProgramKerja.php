@@ -97,6 +97,11 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
+                TextColumn::make('status_perencanaan')
+                    ->state(function () {
+                        return "Ada event yang perlu perencanaan";
+                    })
+                    ->label('Status perencanaan'),
 
             ])
             ->recordActions([
