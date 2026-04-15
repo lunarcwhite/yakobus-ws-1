@@ -64,6 +64,10 @@ class EditDaftarMateriEvent extends EditRecord
                                     })
                                     ->label('PIC Event'),
                             ])->columns(2),
+                    ])->columnSpanFull(),
+
+                Section::make('Materi event')
+                    ->schema([
                         RepeatableEntry::make('programKerja.outcome')
                             ->hiddenLabel()
                             ->table([
@@ -93,11 +97,7 @@ class EditDaftarMateriEvent extends EditRecord
                             ->schema([
                                 TextEntry::make('tujuanKarakterSpiritual.tujuan')
                                     ->hiddenLabel(),
-                            ])
-                    ])->columnSpanFull(),
-
-                Section::make('Materi event')
-                    ->schema([
+                            ]),
                         Repeater::make('daftarMateri')
                             ->hiddenLabel()
                             ->relationship('daftarMateri')
@@ -106,6 +106,7 @@ class EditDaftarMateriEvent extends EditRecord
                             ->reorderable(false)
                             ->itemLabel(fn(array $state): string => $state['materi'] ?? 'Daftar materi')
                             ->addActionLabel('Tambah materi')
+                            ->table([])
                             ->schema([
                                 Group::make()
                                     ->schema([
@@ -113,25 +114,27 @@ class EditDaftarMateriEvent extends EditRecord
                                             ->live(true)
                                             ->rows(2),
                                         Textarea::make('deskripsi')
-                                            ->live(true)
-                                            ->rows(4),
+                                            ->rows(2),
+                                        // Textarea::make('Link')
+                                        //     ->placeholder('Optional')
+                                        //     ->rows(2),
                                     ])
                                     ->columns(2),
-                                Repeater::make('tujuanMateri')
-                                    ->relationship('tujuanMateri')
-                                    ->hiddenLabel()
-                                    ->reorderable(false)
-                                    ->addActionLabel('Tambah tujuan lain')
-                                    ->table([
-                                        TableColumn::make('Tujuan'),
-                                        TableColumn::make('Keterangan tambahan'),
-                                    ])
-                                    ->schema([
-                                        Textarea::make('tujuan')->rows(2),
-                                        Textarea::make('karakter')
-                                            ->placeholder('Optional')
-                                            ->rows(2),
-                                    ]),
+                                // Repeater::make('tujuanMateri')
+                                //     ->relationship('tujuanMateri')
+                                //     ->hiddenLabel()
+                                //     ->reorderable(false)
+                                //     ->addActionLabel('Tambah tujuan lain')
+                                //     ->table([
+                                //         TableColumn::make('Tujuan'),
+                                //         TableColumn::make('Keterangan tambahan'),
+                                //     ])
+                                //     ->schema([
+                                //         Textarea::make('tujuan')->rows(2),
+                                //         Textarea::make('karakter')
+                                //             ->placeholder('Optional')
+                                //             ->rows(2),
+                                //     ]),
                             ]),
                     ])
                     ->columnSpanFull(),

@@ -78,6 +78,7 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_selesai',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
+        'lokasi_kegiatan'
     ];
 
     public function programKerja()
@@ -181,5 +182,10 @@ class TanggalPelaksanaanKegiatan extends Model
     public function daftarKebutuhan()
     {
         return $this->hasMany(DaftarKebutuhan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function rundownEvent()
+    {
+        return $this->hasMany(RundownEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 }

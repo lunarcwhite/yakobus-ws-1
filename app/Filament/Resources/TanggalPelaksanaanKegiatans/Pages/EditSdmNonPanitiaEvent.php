@@ -81,65 +81,62 @@ class EditSdmNonPanitiaEvent extends EditRecord
                                         return $event->id_program_kerja;
                                     }),
                                 TextInput::make('peran')
-                                    ->label('Peran panitia')
+                                    ->label('Peran SDM')
                                     ->live(true)
                                     ->required(),
-                                Group::make()
+                                Repeater::make('aktorSdmBukanPanitia')
+                                    ->relationship('aktorSdmBukanPanitia')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->label('Aktor')
+                                    ->createItemButtonLabel('Tambah aktor')
+                                    ->table([
+                                        TableColumn::make('Nama aktor'),
+                                    ])
                                     ->schema([
-                                        Repeater::make('aktorSdmBukanPanitia')
-                                            ->relationship('aktorSdmBukanPanitia')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
-                                            ->label('Aktor')
-                                            ->createItemButtonLabel('Tambah aktor')
-                                            ->table([
-                                                TableColumn::make('Nama aktor'),
-                                            ])
-                                            ->schema([
-                                                TextInput::make('nama')
-                                                    ->label('Nama aktor')
-                                                    ->suffixAction(
-                                                        Action::make('pickEmployee')
-                                                            ->icon('heroicon-o-users')
-                                                            ->tooltip('Pilih guru')
-                                                            ->modalHeading('Pilih aktor')
-                                                            ->modalSubmitActionLabel('Pilih')
-                                                            ->modalWidth('lg')
-                                                            ->schema([
-                                                                Select::make('id_employee')
-                                                                    ->label('Pilih aktor')
-                                                                    ->options(
-                                                                        Employee::pluck('nama', 'id')
-                                                                            ->toArray()
-                                                                    )
-                                                                    ->preload()
-                                                                    ->searchable(),
-                                                            ])
-                                                            ->action(function (array $data, Set $set) {
-                                                                $employee = Employee::find($data['id_employee']);
-                                                                if ($employee) {
-                                                                    $set('nama', $employee->nama);
-                                                                }
-                                                            })
-                                                    ),
-                                            ]),
-                                        Repeater::make('tugasSdmBukanPanitia')
-                                            ->relationship('tugasSdmBukanPanitia')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
-                                            ->label('Tugas SDM')
-                                            ->createItemButtonLabel('Tambah tugas SDM')
-                                            ->table([
-                                                TableColumn::make('Tugas SDM'),
-                                                // TableColumn::make('Tools'),
-                                            ])
-                                            ->schema([
-                                                Textarea::make('tugas')
-                                                    ->rows(3),
-                                                // Textarea::make('tools')
-                                                //     ->rows(3),
-                                            ]),
-                                    ])->columns(2)
+                                        TextInput::make('nama')
+                                            ->label('Nama aktor')
+                                            ->suffixAction(
+                                                Action::make('pickEmployee')
+                                                    ->icon('heroicon-o-users')
+                                                    ->tooltip('Pilih guru')
+                                                    ->modalHeading('Pilih aktor')
+                                                    ->modalSubmitActionLabel('Pilih')
+                                                    ->modalWidth('lg')
+                                                    ->schema([
+                                                        Select::make('id_employee')
+                                                            ->label('Pilih aktor')
+                                                            ->options(
+                                                                Employee::pluck('nama', 'id')
+                                                                    ->toArray()
+                                                            )
+                                                            ->preload()
+                                                            ->searchable(),
+                                                    ])
+                                                    ->action(function (array $data, Set $set) {
+                                                        $employee = Employee::find($data['id_employee']);
+                                                        if ($employee) {
+                                                            $set('nama', $employee->nama);
+                                                        }
+                                                    })
+                                            ),
+                                    ]),
+                                Repeater::make('tugasSdmBukanPanitia')
+                                    ->relationship('tugasSdmBukanPanitia')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->label('Tugas SDM')
+                                    ->createItemButtonLabel('Tambah tugas SDM')
+                                    ->table([
+                                        TableColumn::make('Tugas SDM'),
+                                        // TableColumn::make('Tools'),
+                                    ])
+                                    ->schema([
+                                        Textarea::make('tugas')
+                                            ->rows(3),
+                                        // Textarea::make('tools')
+                                        //     ->rows(3),
+                                    ]),
                             ]),
                     ])
                     ->columnSpanFull()

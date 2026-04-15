@@ -82,7 +82,9 @@ class ProgramKerjasTable
                     ->visible(function () use ($user) {
                         return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
                     }),
+
                 SelectFilter::make('id_kategori_program_kerja')
+                    ->multiple()
                     ->label('Kategori / Kelompok Project')
                     ->options(function () {
                         // Ambil data dari DB dan tambahkan opsi manual di awal
@@ -91,16 +93,35 @@ class ProgramKerjasTable
                         ] + KategoriProgramKerja::pluck('kategori_program_kerja', 'id')->toArray();
                     })
                     ->query(function (Builder $query, array $data): Builder {
-                        // Jika user memilih opsi 'is_null'
-                        if ($data['value'] === 'is_null') {
-                            return $query->whereNull('id_kategori_program_kerja');
+                        // 1. Ambil data 'values' (karena multiple), gunakan ?? [] untuk mencegah undefined array key
+                        $values = $data['values'] ?? [];
+
+                        // 2. Jika filter tidak ada yang dipilih, abaikan filter
+                        if (empty($values)) {
+                            return $query;
                         }
 
-                        // Jika user memilih kategori biasa (berupa ID), jalankan filter standar
-                        return $query->when(
-                            $data['value'],
-                            fn(Builder $query, $value): Builder => $query->where('id_kategori_program_kerja', $value),
-                        );
+                        // 3. Cek apakah ada opsi 'is_null' dan kumpulkan ID lainnya
+                        $hasIsNull = in_array('is_null', $values);
+                        $realIds = array_filter($values, fn($val) => $val !== 'is_null');
+
+                        // 4. Bungkus query dengan `where` closure agar kondisi OR tidak bocor ke filter lain
+                        return $query->where(function (Builder $query) use ($hasIsNull, $realIds) {
+
+                            if ($hasIsNull) {
+                                $query->whereNull('id_kategori_program_kerja');
+                            }
+
+                            if (!empty($realIds)) {
+                                if ($hasIsNull) {
+                                    // Jika 'is_null' juga dipilih, gunakan orWhereIn
+                                    $query->orWhereIn('id_kategori_program_kerja', $realIds);
+                                } else {
+                                    // Jika hanya kategori biasa yang dipilih
+                                    $query->whereIn('id_kategori_program_kerja', $realIds);
+                                }
+                            }
+                        });
                     }),
             ])
             ->striped()
