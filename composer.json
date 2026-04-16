@@ -16,6 +16,7 @@
         "laravel/tinker": "^2.10.1",
         "leandrocfe/filament-apex-charts": "4.0",
         "pxlrbt/filament-excel": "^3.4",
+        "shuvroroy/filament-spatie-laravel-backup": "^3.4",
         "spatie/laravel-activitylog": "^4.10"
     },
     "require-dev": {

@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 Schedule::command('sync:ekstrakurikuler')
     ->dailyAt('00:00')
     ->withoutOverlapping();
+
+Schedule::command('backup:clean')->dailyAt('01:30');
+Schedule::command('backup:run')->dailyAt('02:00');
