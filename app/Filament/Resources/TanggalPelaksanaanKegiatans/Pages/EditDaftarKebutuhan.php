@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -18,12 +19,31 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Group;
 use App\Models\AnggaranProgramKerja;
+use App\Utils\BudgetItemCounter;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
+use Illuminate\Database\Eloquent\Model;
 
 class EditDaftarKebutuhan extends EditRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    public function getRecord(): Model
+    {
+        $record = parent::getRecord();
+        $idEvent = $record->id;
+
+        $result = BudgetItemCounter::countByEvent($idEvent);
+
+        $record->budget = $result;
+
+        $record->syncOriginal();
+
+        return $record;
+    }
 
     protected function getHeaderActions(): array
     {
@@ -53,6 +73,29 @@ class EditDaftarKebutuhan extends EditRecord
     {
         return $schema
             ->components([
+                Section::make('Budget item')
+                    ->collapsible()
+                    ->schema([
+                        TextEntry::make('budget.total_budget') // 1. Targetkan langsung ke key spesifik
+                            ->label('Total budget event')
+                            ->weight('bold')
+                            ->default('Rp 0')
+                            ->color('primary'),
+                        RepeatableEntry::make('budget.kategoriGroupedDetail')
+                            ->hiddenLabel()
+                            ->schema([
+                                TextEntry::make('nama_kategori')
+                                    ->formatStateUsing(function ($state) {
+                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
+                                    })
+                                    ->hiddenLabel()
+                                    ->weight('bold')
+                                    ->color('info'),
+                                ...static::getBudgetTableSchema()
+                            ])
+                            ->contained(false),
+                    ])
+                    ->columnSpanFull(),
                 Section::make('Daftar Kebutuhan')
                     ->description('Silakan tambahkan dan lengkapi rincian kebutuhan event.')
                     ->schema([
@@ -171,5 +214,58 @@ class EditDaftarKebutuhan extends EditRecord
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    private static function getBudgetTableSchema(): array
+    {
+        return [
+            RepeatableEntry::make('items')
+                ->hiddenLabel()
+                ->table([
+                    TableColumn::make('Budget item'),
+                    TableColumn::make('Rate'),
+                    TableColumn::make('Sumber dana'),
+                    TableColumn::make('Keterangan'),
+                    TableColumn::make('Qty'),
+                    TableColumn::make('Freq'),
+                    TableColumn::make('Vol'),
+                    TableColumn::make('Total'),
+
+                ])
+                ->schema([
+                    TextEntry::make('nama_item_anggaran')
+                        ->label('Item Anggaran')
+                        ->wrap()
+                        ->placeholder('-'),
+                    TextEntry::make('harga_satuan')
+                        ->label('Rate')
+                        ->html()
+                        ->placeholder('-'),
+                    TextEntry::make('sumber_dana')
+                        ->label('Sumber dana')
+                        ->wrap()
+                        ->placeholder('-'),
+                    TextEntry::make('keterangan')
+                        ->label('Keterangan')
+                        ->placeholder('-'),
+
+                    TextEntry::make('qty')->label('Q1')
+                        ->numeric()
+                        ->placeholder('-'),
+
+                    TextEntry::make('freq')->label('Q2')
+                        ->numeric()
+                        ->placeholder('-'),
+
+                    TextEntry::make('vol')->label('Q3')
+                        ->numeric()
+                        ->placeholder('-'),
+
+                    TextEntry::make('total_budget_line')
+                        ->label('Total')
+                        ->money('IDR', locale: 'id')
+                        ->placeholder('-'),
+                ]),
+        ];
     }
 }
