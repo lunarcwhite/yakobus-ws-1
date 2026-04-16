@@ -1,13 +1,13 @@
 <?php
 
 use App\Http\Controllers\CetakProgramKerjaController;
+use App\Http\Controllers\CetakProgramKerjaInvestasi;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
 use App\Utils\FormatTerbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;
-
 
 Route::get('/login', function () {
     return redirect('/admin/login'); // auto redirect untung handling error route login mot defined, atau gunakan route('filament.admin.auth.login')
@@ -45,7 +45,7 @@ Route::get('/cetak-anggaran/{record}', function (ProgramKerja $record) {
         ->setPaper('a4', 'landscape');
 
     $safeKode = str_replace(['/', '\\'], '-', $record->kode_program_kerja);
-    $filename = 'Anggaran-' . $safeKode . '.pdf';
+    $filename = 'Anggaran-'.$safeKode.'.pdf';
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([
@@ -57,7 +57,7 @@ Route::get('/cetak-anggaran/{record}', function (ProgramKerja $record) {
         ])
     );
 
-    return $pdf->stream('Anggaran-' . $safeKode . '.pdf');
+    return $pdf->stream('Anggaran-'.$safeKode.'.pdf');
 })->name('cetak.anggaran');
 
 Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $record) {
@@ -67,7 +67,7 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
     ]);
 
     $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
-    $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
+    $amountText = strtoupper(FormatTerbilang::make($amount)).' RUPIAH';
 
     $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
     $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
@@ -86,7 +86,7 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $record->no_kwitansi ?? 'draft');
-    $filename = 'Kwitansi-' . $safeNo . '.pdf';
+    $filename = 'Kwitansi-'.$safeNo.'.pdf';
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([
@@ -113,20 +113,24 @@ Route::get('/go-to-penjadwalan', function () {
 
     $baseUrl = config('app.penjadwalanroute');
 
-    return redirect()->away($baseUrl . '?token=' . urlencode($token));
+    return redirect()->away($baseUrl.'?token='.urlencode($token));
 })->middleware('auth')->name('go.penjadwalan');
 
 Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'cetakRekap'])
     ->name('program-kerja.cetak-rekap')
     ->middleware(['auth']);
 
+Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class, 'cetakInvestasi'])
+    ->name('program-kerja.cetak-investasi')
+    ->middleware(['auth']);
+
 Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
     ->name('program-kerja.cetak-pengembangan-project')
     ->middleware(['auth']);
+
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
 });
 
-
-//bikin cron job sync setiap jam 00:00
+// bikin cron job sync setiap jam 00:00
