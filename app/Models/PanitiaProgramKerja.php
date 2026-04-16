@@ -12,6 +12,7 @@ class PanitiaProgramKerja extends Model
         'id_peran_panitia',
         'id_program_kerja',
         'id_tanggal_pelaksanaan_kegiatan',
+        'tugas'
     ];
 
     /**
@@ -42,16 +43,6 @@ class PanitiaProgramKerja extends Model
     public function aktorPanitiaProgramKerja(): HasMany
     {
         return $this->hasMany(AktorPanitiaProgramKerja::class, 'id_panitia_program_kerja', 'id');
-    }
-
-    /**
-     * Get all of the tugasPanitiaProgramKerja for the PanitiaProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function tugasPanitiaProgramKerja(): HasMany
-    {
-        return $this->hasMany(TugasPanitiaProgramKerja::class, 'id_panitia_program_kerja', 'id');
     }
 
     public function tanggalPelaksanaanKegiatan()

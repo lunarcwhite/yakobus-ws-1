@@ -246,21 +246,50 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->color('info')
                                                                     ->icon('heroicon-o-check-circle'),
                                                             ])->columns(2),
-                                                        Group::make()->schema([
-                                                            TextEntry::make('tanggal_mulai_kegiatan')
-                                                                ->label('Event start date')
-                                                                ->date('d F Y'),
-                                                            TextEntry::make('tanggal_selesai_kegiatan')
-                                                                ->label('Event end date')
-                                                                ->date('d F Y'),
-                                                        ])->columns(2),
                                                         Group::make()
+                                                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
+                                                            })
                                                             ->schema([
+                                                                TextEntry::make('tanggal_mulai_kegiatan')
+                                                                    ->label('Event start date')
+                                                                    ->date('d F Y'),
+                                                                TextEntry::make('tanggal_selesai_kegiatan')
+                                                                    ->label('Event end date')
+                                                                    ->date('d F Y'),
                                                                 TextEntry::make('jam_mulai')
                                                                     ->label('Jam mulai event'),
                                                                 TextEntry::make('jam_selesai')
                                                                     ->label('Jam selesai event'),
                                                             ])->columns(2),
+
+                                                        RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
+                                                            ->label('Tanggal pelaksaan')
+                                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
+                                                            })
+                                                            ->table([
+                                                                TableColumn::make('Event start date'),
+                                                                TableColumn::make('Event end date'),
+                                                                TableColumn::make('Jam mulai'),
+                                                                TableColumn::make('Jam selesai'),
+                                                            ])
+                                                            ->schema([
+                                                                TextEntry::make('tanggal_mulai')
+                                                                    ->label('Event start date')
+                                                                    ->date('d M Y'),
+
+                                                                TextEntry::make('tanggal_selesai')
+                                                                    ->label('Event end date')
+                                                                    ->date('d M Y'),
+
+                                                                TextEntry::make('jam_mulai')
+                                                                    ->label('Jam mulai'),
+
+                                                                TextEntry::make('jam_selesai')
+                                                                    ->label('Jam selesai'),
+                                                            ]),
                                                         RepeatableEntry::make('kegiatanOutputKunci')
                                                             ->hiddenLabel()
                                                             ->table([
@@ -373,9 +402,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->tabs([
                                         Tab::make('Perencanaan')
                                             ->label(function ($record) {
-                                                $isDesainEmpty = $record->budgetDesain['namaEvent'] == null;
+                                                $hasPerencanaan = $record->budget['hasPerencanaan'] ?? false;
 
-                                                return $isDesainEmpty ? 'Desain' : 'Perencanaan';
+                                                return $hasPerencanaan ? 'Perencanaan' : 'Desain';
                                             })
                                             ->schema([
                                                 Section::make('Event')
@@ -427,7 +456,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->label('Desain')
                                             // 2. Sembunyikan tab jika data desain kosong
                                             ->visible(function ($record) {
-                                                return $record->budgetDesain['namaEvent'] !== null;
+                                                return $record->budget['hasPerencanaan'] ?? false;
                                             })
                                             ->schema([
                                                 Section::make('Event')
@@ -576,13 +605,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ])->grid(1)->columnSpan(1),
 
                                                     // Level 3: Tugas
-                                                    RepeatableEntry::make('tugasPanitiaProgramKerja')
-                                                        ->label('Tugas')
+                                                    Section::make('Tugas')
+                                                        ->collapsible()
                                                         ->schema([
                                                             TextEntry::make('tugas')
                                                                 ->hiddenLabel()
-                                                                ->icon('heroicon-m-check-circle'),
-                                                        ])->grid(1)->columnSpan(1),
+                                                                ->multiLineFormat()
+                                                        ])
                                                 ]),
                                             ]),
                                     ])
@@ -622,14 +651,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->schema([
                                         RepeatableEntry::make('daftarMateri')
                                             ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Materi'),
+                                                TableColumn::make('Deskripsi')
+                                            ])
                                             ->schema([
-                                                Group::make()
-                                                    ->schema([
-                                                        TextEntry::make('materi'),
-                                                        TextEntry::make('deskripsi')
-
-                                                    ])
-                                                    ->columns(2),
+                                                TextEntry::make('materi'),
+                                                TextEntry::make('deskripsi')
+                                                    ->multiLineFormat()
                                                 // RepeatableEntry::make('tujuanMateri')
                                                 //     ->table([
                                                 //         TableColumn::make('Tujuan'),
@@ -695,13 +724,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ])->grid(1)->columnSpan(1),
 
                                                     // Level 3: Tugas
-                                                    RepeatableEntry::make('tugasSdmBukanPanitia')
-                                                        ->label('Tugas')
+                                                    Section::make('Tugas')
+                                                        ->collapsible()
                                                         ->schema([
                                                             TextEntry::make('tugas')
                                                                 ->hiddenLabel()
-                                                                ->icon('heroicon-m-check-circle'),
-                                                        ])->grid(1)->columnSpan(1),
+                                                                ->multiLineFormat()
+                                                        ])
                                                 ]),
                                             ]),
                                     ])
