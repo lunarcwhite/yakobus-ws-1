@@ -19,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Leandrocfe\FilamentApexCharts\FilamentApexChartsPlugin;
@@ -136,7 +137,7 @@ class AdminPanelProvider extends PanelProvider
                     ->pluralModelLabel('Hak Akses')
                     ->navigationLabel('Hak Akses')
                     ->navigationSort(999),
-                FilamentSpatieLaravelBackupPlugin::make(),
+                FilamentSpatieLaravelBackupPlugin::make()->authorize(fn () => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN')),
                 FilamentApexChartsPlugin::make(),
             ]);
     }
