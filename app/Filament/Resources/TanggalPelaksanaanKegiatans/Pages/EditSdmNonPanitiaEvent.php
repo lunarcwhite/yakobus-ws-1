@@ -63,8 +63,9 @@ class EditSdmNonPanitiaEvent extends EditRecord
                             ->relationship('daftarSdmNonPanitia')
                             ->hiddenLabel()
                             ->collapsible()
+                            ->collapsed()
                             ->cloneable()
-                            ->createItemButtonLabel('Tambah SDM')
+                            ->addActionLabel('Tambah SDM')
                             ->itemLabel(function (array $state): string {
                                 $peran = 'Daftar SDM Bukan Panitia';
                                 if (! empty($state['peran'])) {
@@ -73,6 +74,7 @@ class EditSdmNonPanitiaEvent extends EditRecord
 
                                 return $peran;
                             })
+                            ->columns(2) // 2. UX: Membagi isi repeater luar menjadi 2 kolom
                             ->schema([
                                 Hidden::make('id_program_kerja')
                                     ->formatStateUsing(function (Get $get) {
@@ -80,10 +82,16 @@ class EditSdmNonPanitiaEvent extends EditRecord
                                         $event = TanggalPelaksanaanKegiatan::find($idEvent);
                                         return $event->id_program_kerja;
                                     }),
-                                TextInput::make('peran')
-                                    ->label('Peran SDM')
-                                    ->live(true)
-                                    ->required(),
+                                Group::make()->schema([
+                                    TextInput::make('peran')
+                                        ->label('Peran SDM')
+                                        ->live(true)
+                                        ->required(),
+                                    Textarea::make('tugas')
+                                        ->label('Deskripsi Tugas')
+                                        ->rows(5), // UX: Kurangi baris agar sejajar dengan tinggi repeater di sebelahnya
+                                ])->columnSpan(1),
+
                                 Repeater::make('aktorSdmBukanPanitia')
                                     ->relationship('aktorSdmBukanPanitia')
                                     ->reorderable(false)
@@ -120,22 +128,6 @@ class EditSdmNonPanitiaEvent extends EditRecord
                                                         }
                                                     })
                                             ),
-                                    ]),
-                                Repeater::make('tugasSdmBukanPanitia')
-                                    ->relationship('tugasSdmBukanPanitia')
-                                    ->reorderable(false)
-                                    ->hiddenLabel()
-                                    ->label('Tugas SDM')
-                                    ->createItemButtonLabel('Tambah tugas SDM')
-                                    ->table([
-                                        TableColumn::make('Tugas SDM'),
-                                        // TableColumn::make('Tools'),
-                                    ])
-                                    ->schema([
-                                        Textarea::make('tugas')
-                                            ->rows(3),
-                                        // Textarea::make('tools')
-                                        //     ->rows(3),
                                     ]),
                             ]),
                     ])

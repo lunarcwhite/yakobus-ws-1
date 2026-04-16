@@ -49,6 +49,28 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         }
     }
 
+    protected function afterSave(): void
+    {
+        $record = $this->getRecord();
+
+        // 1. Ambil data agregat dari relasi
+        $minTanggal = $record->tanggalFrekuensiPelaksanaanProject()->min('tanggal_mulai');
+        $maxTanggal = $record->tanggalFrekuensiPelaksanaanProject()->max('tanggal_selesai');
+
+        // 2. Validasi: Cek apakah ada perubahan antara data di record saat ini dengan hasil agregat
+        // Kita gunakan perbandingan tidak sama (!=) 
+        if (
+            $record->tanggal_mulai_kegiatan != $minTanggal ||
+            $record->tanggal_selesai_kegiatan != $maxTanggal
+        ) {
+            // 3. Hanya update jika ada perbedaan
+            $record->updateQuietly([
+                'tanggal_mulai_kegiatan' => $minTanggal,
+                'tanggal_selesai_kegiatan' => $maxTanggal
+            ]);
+        }
+    }
+
     protected function getRedirectUrl(): string
     {
         return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);

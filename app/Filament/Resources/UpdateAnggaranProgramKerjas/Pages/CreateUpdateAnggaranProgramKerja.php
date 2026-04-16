@@ -125,61 +125,79 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-
         DB::beginTransaction();
 
         try {
-            // We will track which IDs were submitted so we can handle deleted lines
             $submittedLineIds = [];
 
+            // 1. Kumpulkan semua ID data lama yang dikirimkan dari form
+            $submittedOriginalIds = [];
+            foreach ($data['budgetCategory'] ?? [] as $category) {
+                foreach ($category['items'] ?? [] as $item) {
+                    foreach ($item['budgetLine'] ?? [] as $line) {
+                        if (!empty($line['id_anggaran_program_kerja'])) {
+                            $submittedOriginalIds[] = $line['id_anggaran_program_kerja'];
+                        }
+                    }
+                }
+            }
+
+            // 2. [OPTIMASI] Ambil data lama & status backup SEKALIGUS dari database
+            // Mengubah query di dalam perulangan menjadi satu query di luar
+            $existingRecords = AnggaranProgramKerja::whereIn('id', $submittedOriginalIds)->get()->keyBy('id');
+
+            $existingBackups = UpdateAnggaranProgramKerja::whereIn('id_anggaran_program_kerja', $submittedOriginalIds)
+                ->pluck('id_anggaran_program_kerja')
+                ->toArray();
+
+            // 3. PROSES DATA (Update & Create)
             foreach ($data['budgetCategory'] ?? [] as $category) {
                 foreach ($category['items'] ?? [] as $item) {
                     foreach ($item['budgetLine'] ?? [] as $line) {
 
                         $originalId = $line['id_anggaran_program_kerja'] ?? null;
 
-                        if ($originalId) {
+                        if ($originalId && $existingRecords->has($originalId)) {
                             $submittedLineIds[] = $originalId;
+                            $oldData = $existingRecords->get($originalId);
 
-                            // 1. Get the OLD data from the database
-                            $oldData = AnggaranProgramKerja::find($originalId);
-
-                            if ($oldData) {
-                                // 2. BACKUP OLD DATA: Insert into UpdateAnggaranProgramKerja
-                                if (! UpdateAnggaranProgramKerja::where('id_anggaran_program_kerja', $oldData->id)->exists()) {
-                                    UpdateAnggaranProgramKerja::create([
-                                        'id_anggaran_program_kerja' => $oldData->id,
-                                        'id_program_kerja' => $oldData->id_program_kerja,
-                                        'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
-                                        'id_item_anggaran' => $oldData->id_item_anggaran,
-                                        'id_sumber_dana' => $oldData->id_sumber_dana,
-                                        'keterangan' => $oldData->keterangan,
-                                        'harga_satuan' => $oldData->harga_satuan,
-                                        'q1_kuantitas' => $oldData->q1_kuantitas,
-                                        'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
-                                        'q2_frekuensi' => $oldData->q2_frekuensi,
-                                        'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
-                                        'q3_volume' => $oldData->q3_volume,
-                                        'id_satuan_volume' => $oldData->id_satuan_volume,
-                                    ]);
-                                }
-
-                                // 3. UPDATE REAL DATA: Overwrite AnggaranProgramKerja with form data
-                                $oldData->update([
-                                    'id_item_anggaran' => $item['id_item_anggaran'],
-                                    'id_sumber_dana' => $item['id_sumber_dana'],
-                                    'keterangan' => $line['keterangan'] ?? null,
-                                    'harga_satuan' => $line['harga_satuan'] ?? null,
-                                    'q1_kuantitas' => $line['q1_kuantitas'] ?? null,
-                                    'id_satuan_kuantitas' => $line['id_satuan_kuantitas'] ?? null,
-                                    'q2_frekuensi' => $line['q2_frekuensi'] ?? null,
-                                    'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
-                                    'q3_volume' => $line['q3_volume'] ?? null,
-                                    'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
+                            // BACKUP OLD DATA (Hanya jika belum pernah di-backup)
+                            if (!in_array($oldData->id, $existingBackups) && $oldData->input_phase === 'Desain') {
+                                UpdateAnggaranProgramKerja::create([
+                                    'id_anggaran_program_kerja' => $oldData->id,
+                                    'id_program_kerja' => $oldData->id_program_kerja,
+                                    'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+                                    'id_item_anggaran' => $oldData->id_item_anggaran,
+                                    'id_sumber_dana' => $oldData->id_sumber_dana,
+                                    'keterangan' => $oldData->keterangan,
+                                    'harga_satuan' => $oldData->harga_satuan,
+                                    'q1_kuantitas' => $oldData->q1_kuantitas,
+                                    'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
+                                    'q2_frekuensi' => $oldData->q2_frekuensi,
+                                    'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
+                                    'q3_volume' => $oldData->q3_volume,
+                                    'id_satuan_volume' => $oldData->id_satuan_volume,
                                 ]);
+                                // Masukkan ke array agar tidak ter-backup dua kali jika ada data duplikat di form
+                                $existingBackups[] = $oldData->id;
                             }
+
+                            // UPDATE REAL DATA
+                            $oldData->update([
+                                'id_item_anggaran' => $item['id_item_anggaran'],
+                                'id_sumber_dana' => $item['id_sumber_dana'],
+                                'keterangan' => $line['keterangan'] ?? null,
+                                'harga_satuan' => $line['harga_satuan'] ?? null,
+                                'q1_kuantitas' => $line['q1_kuantitas'] ?? null,
+                                'id_satuan_kuantitas' => $line['id_satuan_kuantitas'] ?? null,
+                                'q2_frekuensi' => $line['q2_frekuensi'] ?? null,
+                                'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
+                                'q3_volume' => $line['q3_volume'] ?? null,
+                                'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
+                                'input_phase' => 'Perencanaan'
+                            ]);
                         } else {
-                            // 4. NEW DATA: User clicked "Tambah budget line", so there is no old data to backup.
+                            // NEW DATA
                             $newRecord = AnggaranProgramKerja::create([
                                 'id_program_kerja' => $data['id_program_kerja'],
                                 'id_tanggal_pelaksanaan_kegiatan' => $data['id_tanggal_pelaksanaan_kegiatan'],
@@ -193,27 +211,29 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                                 'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
                                 'q3_volume' => $line['q3_volume'] ?? null,
                                 'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
+                                'input_phase' => 'Perencanaan'
                             ]);
-
                             $submittedLineIds[] = $newRecord->id;
                         }
                     }
                 }
             }
 
-            // 5. HANDLE DELETED DATA: If the user removed a row in the UI, we should back it up then delete it.
+            // 4. HANDLE DELETED DATA
             $linesToDelete = AnggaranProgramKerja::where('id_program_kerja', $data['id_program_kerja'])
                 ->where('id_tanggal_pelaksanaan_kegiatan', $data['id_tanggal_pelaksanaan_kegiatan'])
                 ->whereNotIn('id', $submittedLineIds)
                 ->get();
 
+            // Ambil status backup untuk data yang akan dihapus (Optimasi N+1)
+            $deletedIds = $linesToDelete->pluck('id')->toArray();
+            $deletedBackups = UpdateAnggaranProgramKerja::whereIn('id_anggaran_program_kerja', $deletedIds)
+                ->pluck('id_anggaran_program_kerja')
+                ->toArray();
+
             foreach ($linesToDelete as $oldData) {
-
-                $backupExist = UpdateAnggaranProgramKerja::where('id_anggaran_program_kerja', $oldData->id)->exists();
-
-                if (! $backupExist) {
-
-                    // Backup before deleting
+                // Backup before deleting (Hanya jika belum pernah di-backup)
+                if (!in_array($oldData->id, $deletedBackups)) {
                     UpdateAnggaranProgramKerja::create([
                         'id_anggaran_program_kerja' => $oldData->id,
                         'id_program_kerja' => $oldData->id_program_kerja,
@@ -241,9 +261,132 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
             throw $e;
         }
 
-        // Return a dummy instance so Filament knows the creation process finished without errors
         return new UpdateAnggaranProgramKerja;
     }
+
+    // protected function handleRecordCreation(array $data): Model
+    // {
+
+    //     DB::beginTransaction();
+
+    //     try {
+    //         // We will track which IDs were submitted so we can handle deleted lines
+    //         $submittedLineIds = [];
+
+    //         foreach ($data['budgetCategory'] ?? [] as $category) {
+    //             foreach ($category['items'] ?? [] as $item) {
+    //                 foreach ($item['budgetLine'] ?? [] as $line) {
+
+    //                     $originalId = $line['id_anggaran_program_kerja'] ?? null;
+
+    //                     if ($originalId) {
+    //                         $submittedLineIds[] = $originalId;
+
+    //                         // 1. Get the OLD data from the database
+    //                         $oldData = AnggaranProgramKerja::find($originalId);
+
+    //                         if ($oldData && $oldData->input_phase === 'Desain') {
+    //                             // 2. BACKUP OLD DATA: Insert into UpdateAnggaranProgramKerja
+    //                             if (! UpdateAnggaranProgramKerja::where('id_anggaran_program_kerja', $oldData->id)->exists()) {
+    //                                 UpdateAnggaranProgramKerja::create([
+    //                                     'id_anggaran_program_kerja' => $oldData->id,
+    //                                     'id_program_kerja' => $oldData->id_program_kerja,
+    //                                     'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+    //                                     'id_item_anggaran' => $oldData->id_item_anggaran,
+    //                                     'id_sumber_dana' => $oldData->id_sumber_dana,
+    //                                     'keterangan' => $oldData->keterangan,
+    //                                     'harga_satuan' => $oldData->harga_satuan,
+    //                                     'q1_kuantitas' => $oldData->q1_kuantitas,
+    //                                     'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
+    //                                     'q2_frekuensi' => $oldData->q2_frekuensi,
+    //                                     'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
+    //                                     'q3_volume' => $oldData->q3_volume,
+    //                                     'id_satuan_volume' => $oldData->id_satuan_volume,
+    //                                 ]);
+    //                             }
+
+    //                             // 3. UPDATE REAL DATA: Overwrite AnggaranProgramKerja with form data
+    //                             $oldData->update([
+    //                                 'id_item_anggaran' => $item['id_item_anggaran'],
+    //                                 'id_sumber_dana' => $item['id_sumber_dana'],
+    //                                 'keterangan' => $line['keterangan'] ?? null,
+    //                                 'harga_satuan' => $line['harga_satuan'] ?? null,
+    //                                 'q1_kuantitas' => $line['q1_kuantitas'] ?? null,
+    //                                 'id_satuan_kuantitas' => $line['id_satuan_kuantitas'] ?? null,
+    //                                 'q2_frekuensi' => $line['q2_frekuensi'] ?? null,
+    //                                 'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
+    //                                 'q3_volume' => $line['q3_volume'] ?? null,
+    //                                 'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
+    //                                 'input_phase' => 'Perencanaan'
+    //                             ]);
+    //                         }
+    //                     } else {
+    //                         // 4. NEW DATA: User clicked "Tambah budget line", so there is no old data to backup.
+    //                         $newRecord = AnggaranProgramKerja::create([
+    //                             'id_program_kerja' => $data['id_program_kerja'],
+    //                             'id_tanggal_pelaksanaan_kegiatan' => $data['id_tanggal_pelaksanaan_kegiatan'],
+    //                             'id_item_anggaran' => $item['id_item_anggaran'],
+    //                             'id_sumber_dana' => $item['id_sumber_dana'],
+    //                             'keterangan' => $line['keterangan'] ?? null,
+    //                             'harga_satuan' => $line['harga_satuan'] ?? null,
+    //                             'q1_kuantitas' => $line['q1_kuantitas'] ?? null,
+    //                             'id_satuan_kuantitas' => $line['id_satuan_kuantitas'] ?? null,
+    //                             'q2_frekuensi' => $line['q2_frekuensi'] ?? null,
+    //                             'id_satuan_frekuensi' => $line['id_satuan_frekuensi'] ?? null,
+    //                             'q3_volume' => $line['q3_volume'] ?? null,
+    //                             'id_satuan_volume' => $line['id_satuan_volume'] ?? null,
+    //                             'input_phase' => 'Perencanaan'
+    //                         ]);
+
+    //                         $submittedLineIds[] = $newRecord->id;
+    //                     }
+    //                 }
+    //             }
+    //         }
+
+    //         // 5. HANDLE DELETED DATA: If the user removed a row in the UI, we should back it up then delete it.
+    //         $linesToDelete = AnggaranProgramKerja::where('id_program_kerja', $data['id_program_kerja'])
+    //             ->where('id_tanggal_pelaksanaan_kegiatan', $data['id_tanggal_pelaksanaan_kegiatan'])
+    //             ->whereNotIn('id', $submittedLineIds)
+    //             ->get();
+
+    //         foreach ($linesToDelete as $oldData) {
+
+    //             $backupExist = UpdateAnggaranProgramKerja::where('id_anggaran_program_kerja', $oldData->id)->exists();
+
+    //             if (! $backupExist) {
+
+    //                 // Backup before deleting
+    //                 UpdateAnggaranProgramKerja::create([
+    //                     'id_anggaran_program_kerja' => $oldData->id,
+    //                     'id_program_kerja' => $oldData->id_program_kerja,
+    //                     'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+    //                     'id_item_anggaran' => $oldData->id_item_anggaran,
+    //                     'id_sumber_dana' => $oldData->id_sumber_dana,
+    //                     'keterangan' => $oldData->keterangan,
+    //                     'harga_satuan' => $oldData->harga_satuan,
+    //                     'q1_kuantitas' => $oldData->q1_kuantitas,
+    //                     'id_satuan_kuantitas' => $oldData->id_satuan_kuantitas,
+    //                     'q2_frekuensi' => $oldData->q2_frekuensi,
+    //                     'id_satuan_frekuensi' => $oldData->id_satuan_frekuensi,
+    //                     'q3_volume' => $oldData->q3_volume,
+    //                     'id_satuan_volume' => $oldData->id_satuan_volume,
+    //                 ]);
+    //             }
+
+    //             // Delete the original
+    //             $oldData->delete();
+    //         }
+
+    //         DB::commit();
+    //     } catch (\Exception $e) {
+    //         DB::rollBack();
+    //         throw $e;
+    //     }
+
+    //     // Return a dummy instance so Filament knows the creation process finished without errors
+    //     return new UpdateAnggaranProgramKerja;
+    // }
 
     public function getBreadcrumbs(): array
     {

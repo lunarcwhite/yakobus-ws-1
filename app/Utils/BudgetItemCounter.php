@@ -264,6 +264,10 @@ class BudgetItemCounter
         $totalBudget = $items->sum('total_budget_line');
         $firstItem = $items->first(); // Ambil item pertama sebagai referensi relasi
 
+        $hasPerencanaan = $items->contains(function ($item) {
+            return $item->input_phase === 'Perencanaan';
+        });
+
         $result = [
             'namaProject' => optional($firstItem->programKerja)->nama_program_kerja,
 
@@ -278,6 +282,7 @@ class BudgetItemCounter
             'total_budget' => FormatAngkaJadiMataUang::rupiah($totalBudget),
             'kategoriGrouped' => self::groupKategoriSummary($items),
             'kategoriGroupedDetail' => self::groupKategoriDetail($items),
+            'hasPerencanaan' => $hasPerencanaan,
         ];
 
         if ($withEventGrouping) {

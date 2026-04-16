@@ -8,6 +8,7 @@ use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
+use Filament\Infolists\Components\TextEntry;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,5 +29,13 @@ class AppServiceProvider extends ServiceProvider
         ProgramKerja::observe(ProgramKerjaObserver::class);
         AktivitasKunci::observe(AktivitasKunciObserver::class);
         Outcome::observe(OutcomeObserver::class);
+        TextEntry::macro('multiLineFormat', function () {
+            /** @var TextEntry $this */
+            $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
+                ->html()
+                ->wrap();
+
+            return $this;
+        });
     }
 }

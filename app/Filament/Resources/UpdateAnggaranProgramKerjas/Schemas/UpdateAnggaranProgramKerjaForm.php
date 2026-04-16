@@ -345,7 +345,7 @@ class UpdateAnggaranProgramKerjaForm
                                                     return (float) $get('harga_satuan') * (float) $get('q1_kuantitas') * (float) ($get('q2_frekuensi') ?: 1) * (float) ($get('q3_volume') ?: 1);
                                                 }),
                                         ])
-                                        ->cloneable()
+                                        // ->cloneable()
                                         ->columnSpanFull(),
                                     TextEntry::make('total_item')
                                         ->hiddenLabel()

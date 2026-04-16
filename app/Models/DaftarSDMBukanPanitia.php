@@ -12,7 +12,8 @@ class DaftarSDMBukanPanitia extends Model
     protected $fillable = [
         'peran',
         'id_program_kerja',
-        'id_tgl_event'
+        'id_tgl_event',
+        'tugas'
     ];
 
     /**
@@ -33,10 +34,5 @@ class DaftarSDMBukanPanitia extends Model
     public function aktorSdmBukanPanitia()
     {
         return $this->hasMany(AktorSdmBukanPanitia::class, 'id_daftar_sdm_bukan_panitia', 'id');
-    }
-
-    public function tugasSdmBukanPanitia()
-    {
-        return $this->hasMany(TugasSdmBukanPanitia::class, 'id_daftar_sdm_bukan_panitia', 'id');
     }
 }
