@@ -3,36 +3,51 @@
 namespace App\Filament\Resources\Honors\Tables;
 
 use App\Models\Honor;
-use App\Utils\QueryUtils;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class HonorsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->query(
-                QueryUtils::applyAccessControl(Honor::query(), 'programKerja')
-            )
+
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('programKerja.nama_program_kerja')
+                TextColumn::make('nama_program_api') // base field, not relationship
                     ->label('Program Kerja')
-                    ->searchable()
+                    ->formatStateUsing(function ($state, Honor $record) {
+                        return $record->programKerja?->nama_program_kerja
+                            ?? $record->nama_program_api;
+                    })
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function ($q) use ($search) {
+                            $q->whereHas('programKerja', function ($subQuery) use ($search) {
+                                $subQuery->where('nama_program_kerja', 'like', "%{$search}%");
+                            })->orWhere('nama_program_api', 'like', "%{$search}%");
+                        });
+                    })
                     ->sortable(),
 
-                TextColumn::make('employee.nama')
-                    ->label('Pegawai')
-                    ->searchable()
+                TextColumn::make('guru_pendukung_api')
+                    ->label('Pelatih / Guru Pendukung')
+                    ->formatStateUsing(function ($state, Honor $record) {
+                        return $record->employee?->nama
+                            ?? $record->guru_pendukung_api;
+                    })
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function ($q) use ($search) {
+                            $q->whereHas('employee', function ($subQuery) use ($search) {
+                                $subQuery->where('nama', 'like', "%{$search}%");
+                            })->orWhere('guru_pendukung_api', 'like', "%{$search}%");
+                        });
+                    })
                     ->sortable(),
 
                 TextColumn::make('ekstrakurikuler')
@@ -71,15 +86,12 @@ class HonorsTable
             ->filters([
                 //
             ])
-            ->actions([ // Valid V3/V4 syntax uses ->actions() instead of ->recordActions()
+            ->recordActions([
                 ViewAction::make(),
-                EditAction::make(),
 
             ])
-            ->bulkActions([ // Valid V3/V4 syntax uses ->bulkActions()
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
+            ->toolbarActions([
+
             ]);
     }
 }

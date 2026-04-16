@@ -14,8 +14,12 @@ class Honor extends Model
         'id_employee',
         'ekstrakurikuler',
         'fee',
-        'transport',
+        'transport', // kalau ada id employee maka false, kalau tidak ada maka true
         'catatan',
+        // from ws2
+        'nama_program_api',
+        'guru_pendukung_api',
+        'id_organization',
     ];
 
     public function programKerja()
@@ -31,5 +35,10 @@ class Honor extends Model
     public function pertemuanHonor()
     {
         return $this->hasMany(PertemuanHonor::class, 'id_honor');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
     }
 }

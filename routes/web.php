@@ -127,3 +127,6 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
 });
+
+
+//bikin cron job sync setiap jam 00:00
