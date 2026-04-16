@@ -42,5 +42,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(SumberDanaSeeder::class);
+        $this->call(BackupPermissionSeeder::class);
     }
 }
