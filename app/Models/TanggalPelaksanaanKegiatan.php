@@ -71,6 +71,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected $fillable = [
         'id_program_kerja',
+        'id_employee',
         'nama_kegiatan',
         'tanggal_mulai_kegiatan',
         'tanggal_selesai_kegiatan',
@@ -78,7 +79,7 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_selesai',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
-        'lokasi_kegiatan'
+        'lokasi_kegiatan',
     ];
 
     public function programKerja()
@@ -105,7 +106,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
         $namaKegiatan = $this->nama_kegiatan ?? 'Belum di isi';
 
-        return Attribute::get(fn() => "{$namaKegiatan} dari {$formatedTanggal}");
+        return Attribute::get(fn () => "{$namaKegiatan} dari {$formatedTanggal}");
     }
 
     public function tanggalFrekuensiPelaksanaanProject()
