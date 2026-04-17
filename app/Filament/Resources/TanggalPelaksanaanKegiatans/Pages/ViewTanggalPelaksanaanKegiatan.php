@@ -2,19 +2,20 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
-use App\Filament\Components\ProgramKerjaTabs;
-use App\Filament\Helpers\AnggaranLinkHelper;
 use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Models\TujuanEvent;
 use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\EmptyState;
 use Filament\Schemas\Components\Grid;
@@ -24,17 +25,11 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\IconPosition;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Repeater;
-use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Fieldset;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\TextSize;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -47,7 +42,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
         $result = BudgetItemCounter::countByEvent($idEvent, false, true);
 
-        $resultDesain = BudgetItemCounter::countByEvent($idEvent, true);
+        $resultDesain = BudgetItemCounter::countByEvent($idEvent, true, false);
 
         $record->budget = $result;
 
@@ -80,6 +75,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     {
         $currentRecord = $this->getRecord();
         $idTanggalPelaksanaanKegiatan = $currentRecord->id;
+        $idProject = $currentRecord->id_program_kerja;
 
         // 2. Hitung jumlah relasi
         $countPanitia = $currentRecord->panitiaEvent()->count();
@@ -103,7 +99,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             ->components([
                 Tabs::make('Tabs')
                     ->tabs([
-                        Tab::make("Event")
+                        Tab::make('Event')
                             ->schema([
                                 Tabs::make('Tabs')
                                     ->tabs([
@@ -132,11 +128,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->color('info')
                                                             ->label('Submit event')
                                                             ->button()
-                                                            ->requiresConfirmation()
-                                                            ->modalHeading('Hapus Catatan?')
-                                                            ->action(function ($state) {
-                                                                dd($state);
+                                                            ->action(function () use ($idProject, $idTanggalPelaksanaanKegiatan) {
+                                                                return redirect()->route('submit.perencanaan', ['idProject' => $idProject, 'idEvent' => $idTanggalPelaksanaanKegiatan]);
                                                             }),
+
                                                         Action::make('add_notes')
                                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                                 // Map collection menjadi array yang sesuai dengan format Repeater
@@ -174,7 +169,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ])
                                                             ->modalHeading('Catatan event')
                                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
-                                                                if (!empty($data['catatanEvent'])) {
+                                                                if (! empty($data['catatanEvent'])) {
                                                                     // 1. Hapus catatan lama agar tidak duplikat
                                                                     $record->catatanEvent()->delete();
 
@@ -190,7 +185,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->success()
                                                                     ->send();
                                                             })
-                                                            ->closeModalByClickingAway(false)
+                                                            ->closeModalByClickingAway(false),
                                                     ])
                                                     ->schema([
                                                         Group::make()
@@ -221,7 +216,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                         }
 
                                                                         return null;
-                                                                    })
+                                                                    }),
                                                             ])->columns(2),
                                                         Group::make()
                                                             ->schema([
@@ -306,7 +301,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
                                                             ])
                                                             ->placeholder('Event tidak memiliki peserta'),
-                                                    ])
+                                                    ]),
                                             ]),
                                         Tab::make('Desain_Asli')
                                             ->label('Desain')
@@ -345,7 +340,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                         }
 
                                                                         return null;
-                                                                    })
+                                                                    }),
                                                             ])->columns(2),
                                                         Group::make()
                                                             ->schema([
@@ -388,11 +383,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
                                                             ])
                                                             ->placeholder('Event tidak memiliki peserta'),
-                                                    ])
+                                                    ]),
                                             ]),
                                     ]),
                             ]),
-                        Tab::make("Event budget")
+                        Tab::make('Event budget')
                             ->schema([
                                 Tabs::make('Tabs')
                                     ->tabs([
@@ -405,7 +400,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 Section::make('Event')
                                                     ->heading(function ($record) {
-                                                        return "Budget " . $record->budget['namaEvent'];
+                                                        return 'Budget ' . $record->budget['namaEvent'];
                                                     })
                                                     ->collapsible()
                                                     ->headerActions([
@@ -420,10 +415,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->color('info')
                                                             ->label('Submit budget')
                                                             ->button()
-                                                            ->requiresConfirmation()
-                                                            ->modalHeading('Hapus Catatan?')
-                                                            ->action(function ($state) {
-                                                                dd($state);
+                                                            ->action(function () use ($idProject, $idTanggalPelaksanaanKegiatan) {
+                                                                return redirect()->route('submit.perencanaan.budget', ['projectId' => $idProject, 'eventId' => $idTanggalPelaksanaanKegiatan]);
                                                             }),
                                                     ])
                                                     ->schema([
@@ -442,10 +435,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->hiddenLabel()
                                                                     ->weight('bold')
                                                                     ->color('info'),
-                                                                ...static::getBudgetTableSchema()
+                                                                ...static::getBudgetTableSchema(),
                                                             ])
                                                             ->contained(false),
-                                                    ])
+                                                    ]),
                                             ]),
 
                                         Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
@@ -457,7 +450,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 Section::make('Event')
                                                     ->heading(function ($record) {
-                                                        return "Budget " . $record->budgetDesain['namaEvent'];
+                                                        return 'Budget ' . $record->budgetDesain['namaEvent'];
                                                     })
                                                     ->collapsible()
                                                     ->schema([
@@ -476,10 +469,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->hiddenLabel()
                                                                     ->weight('bold')
                                                                     ->color('info'),
-                                                                ...static::getBudgetTableSchema()
+                                                                ...static::getBudgetTableSchema(),
                                                             ])
                                                             ->contained(false),
-                                                    ])
+                                                    ]),
                                             ]),
                                     ]),
                             ]),
@@ -495,7 +488,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusTujuan['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusTujuan['color'])
@@ -511,9 +504,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->visible(function ($record) {
                                                 return $record->tujuanEvent()->exists();
                                             })
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
+                                            ])),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('programKerja.outcome')
@@ -545,8 +538,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 TextEntry::make('tujuanKarakterSpiritual.tujuan')
                                                     ->hiddenLabel(),
-                                            ])
-                                    ])
+                                            ]),
+                                    ]),
                             ]),
                         Tab::make('Daftar Panitia')
                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
@@ -560,7 +553,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusPanitia['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusPanitia['color'])
@@ -576,9 +569,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->visible(function ($record) {
                                                 return $record->panitiaEvent()->exists();
                                             })
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
+                                            ])),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('panitiaEvent') // Sesuai key array di state()
@@ -606,11 +599,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ->schema([
                                                             TextEntry::make('tugas')
                                                                 ->hiddenLabel()
-                                                                ->multiLineFormat()
-                                                        ])
+                                                                ->multiLineFormat(),
+                                                        ]),
                                                 ]),
                                             ]),
-                                    ])
+                                    ]),
                             ]),
                         Tab::make('Daftar Materi')
                             ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
@@ -624,7 +617,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionMateri')
                                             ->label('Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusMateri['color'])
@@ -640,21 +633,21 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->visible(function ($record) {
                                                 return $record->daftarMateri()->exists();
                                             })
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
+                                            ])),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('daftarMateri')
                                             ->hiddenLabel()
                                             ->table([
                                                 TableColumn::make('Materi'),
-                                                TableColumn::make('Deskripsi')
+                                                TableColumn::make('Deskripsi'),
                                             ])
                                             ->schema([
                                                 TextEntry::make('materi'),
                                                 TextEntry::make('deskripsi')
-                                                    ->multiLineFormat()
+                                                    ->multiLineFormat(),
                                                 // RepeatableEntry::make('tujuanMateri')
                                                 //     ->table([
                                                 //         TableColumn::make('Tujuan'),
@@ -665,7 +658,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                 //         TextEntry::make('karakter')
                                                 //     ]),
                                             ]),
-                                    ])
+                                    ]),
                             ]),
                         Tab::make('Daftar SDM Non Panitia')
                             ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
@@ -679,7 +672,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusSdm['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusSdm['color'])
@@ -695,9 +688,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->visible(function ($record) {
                                                 return $record->daftarSdmNonPanitia()->exists();
                                             })
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
+                                            ])),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('daftarSdmNonPanitia') // Sesuai key array di state()
@@ -725,11 +718,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ->schema([
                                                             TextEntry::make('tugas')
                                                                 ->hiddenLabel()
-                                                                ->multiLineFormat()
-                                                        ])
+                                                                ->multiLineFormat(),
+                                                        ]),
                                                 ]),
                                             ]),
-                                    ])
+                                    ]),
                             ]),
                         // Tab::make('Daftar Peserta')
                         //     ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
@@ -794,7 +787,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionPanitia')
                                             ->label($statusKebutuhan['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusKebutuhan['color'])
@@ -809,7 +802,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->label('Edit kebutuhan event')
                                             ->icon('heroicon-m-pencil-square')
                                             ->visible(fn($record) => $record->kebutuhanEvent()->exists())
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
                                     ])
@@ -883,7 +876,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ]),
                                             ])
                                             ->columnSpanFull(),
-                                    ])
+                                    ]),
 
                             ]),
                         Tab::make('Rundown event')
@@ -898,7 +891,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->footer([
                                         Action::make('actionRundown')
                                             ->label($statusRundown['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                             ->color($statusRundown['color'])
@@ -915,9 +908,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->visible(function ($record) {
                                                 return $record->rundownEvent()->exists();
                                             })
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown", [
+                                            ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
+                                            ])),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('rundownEvent')
@@ -1043,7 +1036,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->color('info'),
                     Hidden::make('id'),
                     Section::make()
-                        ->heading("Klik untuk melihat kebutuhan Budget")
+                        ->heading('Klik untuk melihat kebutuhan Budget')
                         ->collapsible()
                         ->collapsed()
                         ->columnSpanFull()
@@ -1121,7 +1114,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         ->date('d M Y')
                                                         ->columnSpan(3),
                                                 ]),
-                                        ])
+                                        ]),
                                 ])
                                 ->columnSpanFull(),
                         ]),

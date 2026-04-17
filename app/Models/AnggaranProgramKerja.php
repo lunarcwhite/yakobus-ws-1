@@ -108,7 +108,7 @@ class AnggaranProgramKerja extends Model
         'harga_satuan',
         'id_tanggal_pelaksanaan_kegiatan',
         'id_sumber_dana',
-        'input_phase'
+        'input_phase',
     ];
 
     protected $appends = [
@@ -153,11 +153,6 @@ class AnggaranProgramKerja extends Model
     public function updateAnggaranProgramKerja()
     {
         return $this->hasOne(UpdateAnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
-    }
-
-    public function daftarKebutuhan()
-    {
-        return $this->hasMany(DaftarKebutuhan::class, 'id_anggaran_program_kerja', 'id');
     }
 
     /**
