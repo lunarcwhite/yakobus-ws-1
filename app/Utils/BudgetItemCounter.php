@@ -131,6 +131,7 @@ class BudgetItemCounter
             $i = $r->itemAnggaran;
 
             return [
+                'id' => $r?->id ?? '-',
                 'nama_item_anggaran' => $i?->nama_item_anggaran ?? '-',
                 'harga_satuan' => self::rate($i?->id, $r->harga_satuan, $i?->satuan_item_anggaran),
                 'sumber_dana' => $r->sumberDana?->sumber_dana,

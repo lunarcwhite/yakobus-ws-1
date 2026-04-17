@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -18,12 +19,35 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Group;
 use App\Models\AnggaranProgramKerja;
+use App\Models\Organization;
+use App\Utils\BudgetItemCounter;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
+use Illuminate\Database\Eloquent\Model;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\TextSize;
 
 class EditDaftarKebutuhan extends EditRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    public function getRecord(): Model
+    {
+        $record = parent::getRecord();
+        $idEvent = $record->id;
+
+        $result = BudgetItemCounter::countByEvent($idEvent);
+
+        $record->budget = $result;
+
+        $record->syncOriginal();
+
+        return $record;
+    }
 
     protected function getHeaderActions(): array
     {
@@ -53,7 +77,35 @@ class EditDaftarKebutuhan extends EditRecord
     {
         return $schema
             ->components([
-                Section::make('Daftar Kebutuhan')
+                Section::make('Kebutuhan terkait budget item')
+                    ->collapsible()
+                    ->schema([
+                        TextEntry::make('budget.total_budget') // 1. Targetkan langsung ke key spesifik
+                            ->label('Total budget event')
+                            ->weight('bold')
+                            ->default('Rp 0')
+                            ->color('primary'),
+                        RepeatableEntry::make('budget.kategoriGroupedDetail')
+                            ->hiddenLabel()
+                            ->schema([
+                                Section::make()
+                                    ->collapsible()
+                                    ->collapsed()
+                                    ->heading(function ($state) {
+                                        if ($state) {
+                                            return $state['nama_kategori'] . " (Klik untuk menambahkan kebutuhan budget)";
+                                        } else {
+                                            return null;
+                                        }
+                                    })
+                                    ->schema([
+                                        ...static::getBudgetTableSchema(),
+                                    ])
+                            ])
+                            ->contained(false),
+                    ])
+                    ->columnSpanFull(),
+                Section::make('Kebutuhan tidak terkait budget item')
                     ->description('Silakan tambahkan dan lengkapi rincian kebutuhan event.')
                     ->schema([
                         Hidden::make('id'),
@@ -171,5 +223,173 @@ class EditDaftarKebutuhan extends EditRecord
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    private static function getBudgetTableSchema(): array
+    {
+        return [
+            RepeatableEntry::make('items')
+                ->hiddenLabel()
+                ->schema([
+                    TextEntry::make('nama_item_anggaran')
+                        ->label('Budget item')
+                        ->wrap()
+                        ->placeholder('-')
+                        ->size(TextSize::Large)
+                        ->weight(FontWeight::Bold)
+                        ->color('info'),
+                    Section::make()
+                        ->heading("Klik untuk membuat kebutuhan Budget")
+                        ->collapsible()
+                        ->collapsed()
+                        ->columnSpanFull()
+                        ->columns(7)
+                        ->schema([
+                            // TextEntry::make('id'),
+
+                            TextEntry::make('harga_satuan')
+                                ->label('Rate')
+                                ->html()
+                                ->placeholder('-'),
+                            TextEntry::make('sumber_dana')
+                                ->label('Sumber dana')
+                                ->wrap()
+                                ->placeholder('-'),
+                            TextEntry::make('keterangan')
+                                ->label('Keterangan')
+                                ->placeholder('-'),
+
+                            TextEntry::make('qty')->label('Q1')
+                                ->numeric()
+                                ->placeholder('-'),
+
+                            TextEntry::make('freq')->label('Q2')
+                                ->numeric()
+                                ->placeholder('-'),
+
+                            TextEntry::make('vol')->label('Q3')
+                                ->numeric()
+                                ->placeholder('-'),
+
+                            TextEntry::make('total_budget_line')
+                                ->label('Total')
+                                ->money('IDR', locale: 'id')
+                                ->placeholder('-'),
+
+                            Section::make('Kebutuhan terkait budget item')
+                                ->collapsible()
+                                ->collapsed()
+                                ->description('Silakan tambahkan dan lengkapi rincian kebutuhan budget item.')
+                                ->schema([
+                                    Repeater::make('kebutuhanAnggaran')
+                                        ->hiddenLabel()
+                                        ->collapsible()
+                                        ->cloneable()
+                                        ->itemNumbers()
+                                        ->itemLabel(fn(array $state): ?string => $state['penyedia_kebutuhan'] ?? 'Penyedia kebutuhan')
+                                        ->addActionLabel('Tambah kebutuhan')
+                                        ->schema([
+                                            TextInput::make('penyedia_kebutuhan')
+                                                ->label('Penyedia kebutuhan')
+                                                ->required()
+                                                ->live(onBlur: true)
+                                                ->suffixAction(
+                                                    Action::make('pickOrganization')
+                                                        ->icon('heroicon-o-building-office-2')
+                                                        ->tooltip('Pilih unit')
+                                                        ->modalHeading('Pilih unit')
+                                                        ->modalSubmitActionLabel('Pilih')
+                                                        ->modalWidth('lg')
+                                                        ->schema([
+                                                            Select::make('id_unit')
+                                                                ->label('Pilih unit')
+                                                                ->options(
+                                                                    Organization::pluck('nama_organization', 'id')->toArray()
+                                                                )
+                                                                ->preload(),
+                                                        ])
+                                                        ->action(function (array $data, Set $set) {
+                                                            $unit = Organization::find($data['id_unit']);
+                                                            if ($unit) {
+                                                                $set('penyedia_kebutuhan', $unit->nama_organization);
+                                                            }
+                                                        })
+                                                ),
+                                            Repeater::make('rincianKebutuhanAnggaran')
+                                                ->hiddenLabel()
+                                                ->collapsible()
+                                                ->cloneable()
+                                                ->itemNumbers()
+                                                ->itemLabel(fn(array $state): ?string => $state['item_kebutuhan'] ?? 'Kebutuhan')
+                                                ->addActionLabel('Tambah kebutuhan')
+                                                ->schema([
+                                                    TextInput::make('item_kebutuhan')
+                                                        ->label('Penyedia kebutuhan')
+                                                        ->required()
+                                                        ->live(onBlur: true)
+                                                        ->columnSpan(2),
+
+                                                    Select::make('id_klasifikasi_kebutuhan')
+                                                        ->label('Klasifikasi')
+                                                        ->relationship('anggaranProgramKerja.kebutuhanAnggaran.rincianKebutuhanAnggaran.klasifikasiKebutuhan', 'klasifikasi_kebutuhan')
+                                                        ->createOptionForm([
+                                                            TextInput::make('klasifikasi_kebutuhan')->required(),
+                                                        ])
+                                                        ->preload()
+                                                        ->native(false),
+                                                    TextInput::make('jumlah')
+                                                        ->label('Jml')
+                                                        ->numeric()
+                                                        ->default(1)
+                                                        ->columnSpan(1), // 1/4 lebar
+
+                                                    Select::make('id_satuan_kuantitas')
+                                                        ->label('Satuan')
+                                                        ->relationship('anggaranProgramKerja.satuanKuantitas', 'satuan_kuantitas')
+                                                        ->createOptionForm([
+                                                            TextInput::make('satuan_kuantitas')->required(),
+                                                        ])
+                                                        ->native(false)
+                                                        ->columnSpan(1), // 1/4 lebar
+
+                                                    DatePicker::make('tanggal_mulai_dibutuhkan')
+                                                        ->label('Tanggal mulai dibutuhkan')
+                                                        ->displayFormat('d M Y')
+                                                        ->native(false)
+                                                        ->live(true)
+                                                        ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                                            if (empty($get('tanggal_selesai_dibutuhkan'))) {
+                                                                $set('tanggal_selesai_dibutuhkan', $state);
+                                                            }
+                                                        })
+                                                        ->columnSpan(1), // 1/4 lebar
+
+                                                    DatePicker::make('tanggal_selesai_dibutuhkan')
+                                                        ->label('Tanggal selesai dibutuhkan')
+                                                        ->displayFormat('d M Y')
+                                                        ->native(false)
+                                                        ->columnSpan(1), // 1/4 lebar
+                                                ]),
+                                        ])
+                                        ->columnSpanFull(),
+                                ])
+                                ->columnSpanFull()
+                                ->footerActions([
+                                    fn(string $operation): Action => Action::make('save')
+                                        ->action(function (Section $component, EditRecord $livewire) {
+                                            $livewire->saveFormComponentOnly($component);
+
+                                            Notification::make()
+                                                ->title('Rate limiting saved')
+                                                ->body('The rate limiting settings have been saved successfully.')
+                                                ->success()
+                                                ->send();
+                                        })
+                                        ->visible($operation === 'edit'),
+                                ])
+                        ]),
+
+                ]),
+        ];
     }
 }
