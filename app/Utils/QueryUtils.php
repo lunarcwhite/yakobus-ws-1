@@ -162,11 +162,11 @@ class QueryUtils
                     $group->where('id_organization', $userOrgId);
                 }
 
-                $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
-                $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
-                    $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-                    // $q->where('kategori', 'cat-4')
-                });
+                // $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
+                // $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
+                //     $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                //     // $q->where('kategori', 'cat-4')
+                // });
             }
         });
 

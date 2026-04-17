@@ -459,14 +459,6 @@ class ProgramKerja extends Model
         return $this->hasMany(DaftarSDMBukanPanitia::class, 'id_program_kerja', 'id');
     }
 
-    /**
-     * Get all of the daftarKebutuhan for the ProgramKerja
-     */
-    public function daftarKebutuhan(): HasMany
-    {
-        return $this->hasMany(DaftarKebutuhan::class, 'id_program_kerja', 'id');
-    }
-
     public function tujuanStrategis()
     {
         return $this->belongsTo(TujuanStrategis::class, 'id_tujuan_strategis', 'id');

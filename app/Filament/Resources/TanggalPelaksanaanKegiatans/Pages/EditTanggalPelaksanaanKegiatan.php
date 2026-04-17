@@ -56,6 +56,9 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         // 1. Ambil data agregat dari relasi
         $minTanggal = $record->tanggalFrekuensiPelaksanaanProject()->min('tanggal_mulai');
         $maxTanggal = $record->tanggalFrekuensiPelaksanaanProject()->max('tanggal_selesai');
+        $minJam = $record->tanggalFrekuensiPelaksanaanProject()->max('jam_mulai');
+        $maxJam = $record->tanggalFrekuensiPelaksanaanProject()->max('jam_selesai');
+
 
         // 2. Validasi: Cek apakah ada perubahan antara data di record saat ini dengan hasil agregat
         // Kita gunakan perbandingan tidak sama (!=) 
@@ -67,6 +70,17 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             $record->updateQuietly([
                 'tanggal_mulai_kegiatan' => $minTanggal,
                 'tanggal_selesai_kegiatan' => $maxTanggal
+            ]);
+        }
+
+        if (
+            $record->jam_mulai != $minJam ||
+            $record->jam_selesai != $maxJam
+        ) {
+            // 3. Hanya update jika ada perbedaan
+            $record->updateQuietly([
+                'jam_mulai' => $minJam,
+                'jam_selesai' => $maxJam
             ]);
         }
     }

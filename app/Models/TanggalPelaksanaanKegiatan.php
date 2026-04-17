@@ -180,13 +180,13 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->hasMany(CatatanEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 
-    public function daftarKebutuhan()
-    {
-        return $this->hasMany(DaftarKebutuhan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
-    }
-
     public function rundownEvent()
     {
         return $this->hasMany(RundownEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
+
+    public function kebutuhanEvent()
+    {
+        return $this->hasMany(KebutuhanEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 }
