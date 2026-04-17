@@ -114,8 +114,10 @@ class ProgramKerjaTabs
                         Group::make()->schema([
                             // TextEntry::make('kode_program_kerja')->label('Project Code'),
                             TextEntry::make('latar_belakang_kebutuhan_isu')
+                                ->multiLineFormat()
                                 ->label('Latar belakang kebutuhan / isu'),
                             TextEntry::make('latar_belakang_konteks')
+                                ->multiLineFormat()
                                 ->label('Latar belakang konteks'),
                         ])->columns(2),
                         Group::make()->schema([

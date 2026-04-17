@@ -6,12 +6,23 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiata
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use App\Models\DaftarMateri;
+use App\Models\Employee;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Schemas\Components\Grid;
 
 class EditRundownEvent extends EditRecord
 {
@@ -45,82 +56,99 @@ class EditRundownEvent extends EditRecord
     {
         return $schema
             ->components([
-                Section::make('Project event')
+                Section::make('Event Rundown')
+                    ->description('Susun alur event secara detail')
                     ->schema([
-                        TextEntry::make('nama_kegiatan')
-                            ->label('Nama event project'),
                         Hidden::make('id'),
-                        Repeater::make('rundownEvent')
-                            ->reorderable(false)
-                            ->relationship('rundownEvent')
-                            ->hiddenLabel()
-                            ->collapsible()
-                            ->cloneable()
-                            ->createItemButtonLabel('Tambah panitia')
-                            ->itemLabel(function (array $state): string {
-                                $peran = '';
-                                if (! empty($state['id_peran_panitia'])) {
-                                    $namaPeran = PeranPanitia::find($state['id_peran_panitia']);
-                                    $peran = $namaPeran?->peran_panitia ?? '';
-                                }
 
-                                return $peran;
+                        Repeater::make('rundownEvent')
+                            ->relationship('rundownEvent')
+                            ->reorderable()
+                            ->cloneable()
+                            ->collapsible()
+                            ->collapsed()
+                            ->itemLabel(function (array $state): string {
+                                $aktivitas = $state['aktivitas'] ?? 'Aktivitas';
+                                $tanggal = $state['tanggal'] ?? null;
+
+                                return $tanggal
+                                    ? date('d M Y', strtotime($tanggal)) . ' - ' . $aktivitas
+                                    : $aktivitas;
                             })
+                            ->addActionLabel('➕ Tambah Rundown')
                             ->schema([
-                                Hidden::make('id_program_kerja')
-                                    ->formatStateUsing(function (Get $get) {
-                                        $idEvent = $get('../../id');
-                                        $event = TanggalPelaksanaanKegiatan::find($idEvent);
-                                        return $event->id_program_kerja;
-                                    }),
-                                Select::make('id_peran_panitia')
-                                    ->label('Peran panitia')
-                                    ->relationship('peranPanitia', 'peran_panitia')
-                                    ->preload()
-                                    ->createOptionModalHeading('Tambah peran baru')
-                                    ->createOptionForm([
-                                        TextInput::make('peran_panitia')
-                                            ->label('Peran panitia')
-                                            ->required(),
-                                    ])
-                                    ->live(true)
+
+                                Grid::make(3)->schema([
+                                    DatePicker::make('tanggal')
+                                        ->label('Tanggal')
+                                        ->displayFormat('d M Y')
+                                        ->native(false)
+                                        ->required(),
+
+                                    TimePicker::make('jam_mulai')
+                                        ->label('Mulai')
+                                        ->seconds(false)
+                                        ->required(),
+
+                                    TimePicker::make('jam_selesai')
+                                        ->label('Selesai')
+                                        ->seconds(false)
+                                        ->required(),
+                                ]),
+
+                                Textarea::make('aktivitas')
+                                    ->label('Aktivitas')
+                                    ->placeholder('Contoh: Pembukaan acara')
+                                    ->rows(2)
                                     ->required(),
-                                Group::make()
+
+                                Select::make('id_daftar_materi')
+                                    ->label('Materi')
+                                    ->searchable()
+                                    ->preload()
+                                    ->options(function (Get $get) {
+                                        $idEvent = $get('../../id');
+
+                                        return DaftarMateri::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
+                                            ->pluck('materi', 'id')
+                                            ->toArray();
+                                    }),
+                                Grid::make(2)
                                     ->schema([
-                                        Repeater::make('aktorPanitiaProgramKerja')
-                                            ->relationship('aktorPanitiaProgramKerja')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
-                                            ->label('Aktor')
-                                            ->createItemButtonLabel('Tambah aktor')
-                                            ->table([
-                                                TableColumn::make('Nama panitia project'),
-                                            ])
-                                            ->schema([
-                                                Select::make('id_employee')
-                                                    ->label('Aktor')
-                                                    ->required()
-                                                    ->searchable()
-                                                    ->relationship('employee', 'nama')
-                                                    ->preload(),
-                                            ]),
-                                        Repeater::make('tugasPanitiaProgramKerja')
-                                            ->relationship('tugasPanitiaProgramKerja')
-                                            ->reorderable(false)
-                                            ->hiddenLabel()
-                                            ->label('Tugas panitia')
-                                            ->createItemButtonLabel('Tambah tugas panitia')
-                                            ->table([
-                                                TableColumn::make('Tugas panitia'),
-                                                // TableColumn::make('Tools'),
-                                            ])
-                                            ->schema([
-                                                Textarea::make('tugas')
-                                                    ->rows(3),
-                                                // Textarea::make('tools')
-                                                //     ->rows(3),
-                                            ]),
-                                    ])->columns(2)
+                                        TextInput::make('PIC')
+                                            ->label('PIC')
+                                            ->placeholder('Pilih atau isi manual')
+                                            ->suffixAction(
+                                                Action::make('pickEmployee')
+                                                    ->icon('heroicon-o-users')
+                                                    ->tooltip('Pilih dari daftar')
+                                                    ->modalHeading('Pilih PIC')
+                                                    ->modalSubmitActionLabel('Pilih')
+                                                    ->modalWidth('lg')
+                                                    ->schema([
+                                                        Select::make('id_employee')
+                                                            ->label('Aktor')
+                                                            ->options(Employee::pluck('nama', 'id')->toArray())
+                                                            ->searchable()
+                                                            ->preload(),
+                                                    ])
+                                                    ->action(function (array $data, Set $set) {
+                                                        $employee = Employee::find($data['id_employee']);
+                                                        if ($employee) {
+                                                            $set('PIC', $employee->nama);
+                                                        }
+                                                    })
+                                            ),
+
+                                        TextInput::make('lokasi')
+                                            ->label('Lokasi')
+                                            ->placeholder('Contoh: Aula utama'),
+                                    ]),
+
+                                Textarea::make('keterangan')
+                                    ->label('Keterangan')
+                                    ->placeholder('Opsional')
+                                    ->rows(2),
                             ]),
                     ])
                     ->columnSpanFull()

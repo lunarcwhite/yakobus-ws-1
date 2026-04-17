@@ -886,36 +886,17 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ])
 
                             ]),
-                        Tab::make('Linimasa event')
-                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
-                            ->iconPosition(IconPosition::After)
-                            ->schema([
-                                EmptyState::make('panitia_state')
-                                    ->heading($statusPeserta['data'])
-                                    ->description($statusPeserta['is_found'] ? 'Data peserta sudah dikonfigurasi.' : 'Mulai dengan menambahkan data peserta.')
-                                    ->icon($statusPeserta['icon'])
-                                    ->visible(fn() => ! $statusPeserta['is_found'])
-                                    ->footer([
-                                        Action::make('actionPanitia')
-                                            ->label($statusPeserta['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                                            ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ]))
-                                            ->color($statusPeserta['color'])
-                                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                                    ]),
-                            ]),
                         Tab::make('Rundown event')
                             ->icon($statusRundown['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
-                                EmptyState::make('panitia_state')
+                                EmptyState::make('rundown_state')
                                     ->heading($statusRundown['data'])
-                                    ->description($statusRundown['is_found'] ? 'Data peserta sudah dikonfigurasi.' : 'Mulai dengan menambahkan data peserta.')
+                                    ->description($statusRundown['is_found'] ? 'Data rundown sudah dikonfigurasi.' : 'Mulai dengan menambahkan rundown.')
                                     ->icon($statusRundown['icon'])
                                     ->visible(fn() => ! $statusRundown['is_found'])
                                     ->footer([
-                                        Action::make('actionPanitia')
+                                        Action::make('actionRundown')
                                             ->label($statusRundown['is_found'] ? 'Lihat Data' : 'Tambah Data')
                                             ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown", [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
@@ -923,39 +904,72 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->color($statusRundown['color'])
                                             ->icon($statusRundown['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
-                                Section::make('Informasi Peserta Event')
+                                Section::make('Informasi Event Rundown')
                                     ->visible(fn() => $statusRundown['is_found'])
-                                    ->description('Daftar peserta event.')
+                                    ->contained()
+                                    ->description('Event rundown.')
                                     ->headerActions([
-                                        Action::make('edit_peserta')
-                                            ->label('Edit Peserta')
+                                        Action::make('edit_rundown')
+                                            ->label('Edit Rundown')
                                             ->icon('heroicon-m-pencil-square')
                                             ->visible(function ($record) {
-                                                return $record->pesertaEvent()->exists();
+                                                return $record->rundownEvent()->exists();
                                             })
                                             ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown", [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ]))
                                     ])
                                     ->schema([
-                                        RepeatableEntry::make('pesertaEvent')
+                                        RepeatableEntry::make('rundownEvent')
                                             ->hiddenLabel()
                                             ->table([
-                                                TableColumn::make('Kategori'),
-                                                TableColumn::make('Peran'),
-                                                TableColumn::make('Nama'),
-                                                TableColumn::make('Kelompok'),
+                                                TableColumn::make('Tanggal'),
+                                                TableColumn::make('Jam mulai'),
+                                                TableColumn::make('Jam selesai'),
+                                                TableColumn::make('Aktivitas'),
+                                                TableColumn::make('Daftar materi'),
+                                                TableColumn::make('PIC'),
+                                                TableColumn::make('Lokasi'),
                                                 TableColumn::make('Keterangan'),
                                             ])
                                             ->schema([
-                                                TextEntry::make('internalEksternal.kategori'),
-                                                TextEntry::make('kategoriAktor.kategori'),
-                                                TextEntry::make('nama'),
-                                                TextEntry::make('kelompok'),
+                                                TextEntry::make('tanggal')
+                                                    ->label('Tanggal')
+                                                    ->date('d M Y'),
+
+                                                TextEntry::make('jam_mulai')
+                                                    ->label('Mulai')
+                                                    ->date('H:i'),
+
+                                                TextEntry::make('jam_selesai')
+                                                    ->label('Selesai')
+                                                    ->date('H:i'),
+                                                TextEntry::make('aktivitas')
+                                                    ->multiLineFormat()
+                                                    ->label('Aktivitas')
+                                                    ->placeholder('Contoh: Pembukaan acara'),
+
+                                                TextEntry::make('daftarMateri.materi')
+                                                    ->label('Materi')
+                                                    ->wrap()
+                                                    ->multiLineFormat(),
+                                                TextEntry::make('PIC')
+                                                    ->wrap()
+                                                    ->label('PIC'),
+
+                                                TextEntry::make('lokasi')
+                                                    ->label('Lokasi')
+                                                    ->placeholder('Contoh: Aula utama'),
+
                                                 TextEntry::make('keterangan')
-                                            ])
+                                                    ->label('Keterangan')
+                                            ]),
                                     ])
                             ]),
+                        Tab::make('Linimasa event')
+                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->iconPosition(IconPosition::After)
+                            ->schema([])
                     ])
                     ->columnSpanFull(),
             ]);

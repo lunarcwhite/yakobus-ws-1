@@ -10,6 +10,7 @@ class RundownEvent extends Model
         'tanggal',
         'sesi',
         'jam_mulai',
+        'jam_selesai',
         'id_daftar_materi',
         'aktivitas',
         'PIC',
