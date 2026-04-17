@@ -42,7 +42,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
         $result = BudgetItemCounter::countByEvent($idEvent, false, true);
 
-        $resultDesain = BudgetItemCounter::countByEvent($idEvent, true);
+        $resultDesain = BudgetItemCounter::countByEvent($idEvent, true, false);
 
         $record->budget = $result;
 
@@ -415,10 +415,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->color('info')
                                                             ->label('Submit budget')
                                                             ->button()
-                                                            ->requiresConfirmation()
-                                                            ->modalHeading('Hapus Catatan?')
-                                                            ->action(function ($state) {
-                                                                dd($state);
+                                                            ->action(function () use ($idProject, $idTanggalPelaksanaanKegiatan) {
+                                                                return redirect()->route('submit.perencanaan.budget', ['projectId' => $idProject, 'eventId' => $idTanggalPelaksanaanKegiatan]);
                                                             }),
                                                     ])
                                                     ->schema([

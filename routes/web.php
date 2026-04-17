@@ -130,6 +130,7 @@ Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaContro
     ->middleware(['auth']);
 
 Route::get('/submit/perencanaan', [SubmitPerencanaanProjectController::class, 'submitPerencanaan'])->name('submit.perencanaan');
+Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::class, 'submitPerencanaanBudget'])->name('submit.perencanaan.budget');
 
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])

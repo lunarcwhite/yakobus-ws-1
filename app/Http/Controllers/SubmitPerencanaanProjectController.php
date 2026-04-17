@@ -59,8 +59,17 @@ class SubmitPerencanaanProjectController extends Controller
             'totalAnggaran' => $totalAnggaran,
         ]);
     }
-    
-    public function submitBudget(Request $request) {
-        
+
+    public function submitPerencanaanBudget(Request $request)
+    {
+        $projectId = $request->get('projectId');
+        $eventId = $request->get('eventId');
+
+        $project = ProgramKerja::whereId($projectId)->first();
+        $event = TanggalPelaksanaanKegiatan::whereId($eventId)->first();
+
+        dd($project, $event);
+
+        return view('perencanaan-project.submit-budget');
     }
 }

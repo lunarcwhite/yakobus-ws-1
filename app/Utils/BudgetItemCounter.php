@@ -53,17 +53,21 @@ class BudgetItemCounter
     {
         $anggaran = $desain ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
 
+        $relations = [
+            'itemAnggaran.kategoriItemAnggaran',
+            'tanggalPelaksanaanKegiatan',
+            'programKerja',
+            'satuanKuantitas',
+            'satuanFrekuensi',
+            'satuanVolume',
+            'sumberDana',
+        ];
+        if (! $desain) {
+            $relations[] = 'kebutuhanAnggaran.rincianKebutuhanAnggaran';
+        }
+
         return $anggaran::where($column, $id)
-            ->with([
-                'itemAnggaran.kategoriItemAnggaran',
-                'tanggalPelaksanaanKegiatan',
-                'programKerja',
-                'satuanKuantitas',
-                'satuanFrekuensi',
-                'satuanVolume',
-                'sumberDana',
-                'kebutuhanAnggaran.rincianKebutuhanAnggaran',
-            ])
+            ->with($relations)
             ->get();
     }
 
@@ -92,14 +96,14 @@ class BudgetItemCounter
 
     private static function qty(mixed $v, ?string $unit): string
     {
-        return $v !== null ? trim($v . ' ' . ($unit ?? '')) : '-';
+        return $v !== null ? trim($v.' '.($unit ?? '')) : '-';
     }
 
     private static function rate(?int $itemId, float|int $harga, ?string $satuan): string
     {
         return self::rupiah($harga)
-            . ($satuan ? " / $satuan" : '')
-            . CustomizedRateBadgeHelper::make($itemId, $harga);
+            .($satuan ? " / $satuan" : '')
+            .CustomizedRateBadgeHelper::make($itemId, $harga);
     }
 
     private static function countKategori(Collection $items): int
@@ -160,7 +164,7 @@ class BudgetItemCounter
     private static function groupKategoriSummary(Collection $items): array
     {
         return $items
-            ->groupBy(fn($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
+            ->groupBy(fn ($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
             ->map(function (Collection $rows) {
 
                 $first = $rows->first();
@@ -188,7 +192,7 @@ class BudgetItemCounter
                     })->values()->toArray(),
 
                     'total_budget_kategori' => $total,
-                    'nama_kategori_with_total' => $nama . ' : ' . self::rupiah($total),
+                    'nama_kategori_with_total' => $nama.' : '.self::rupiah($total),
                 ];
             })
             ->values()
@@ -202,7 +206,7 @@ class BudgetItemCounter
     private static function groupPerEvent(Collection $items, bool $withKebutuhan = false): array
     {
         return $items
-            ->groupBy(fn($r) => $r->tanggalPelaksanaanKegiatan?->id)
+            ->groupBy(fn ($r) => $r->tanggalPelaksanaanKegiatan?->id)
             ->map(function (Collection $rows) use ($withKebutuhan) {
 
                 $event = $rows->first()->tanggalPelaksanaanKegiatan;
@@ -210,21 +214,21 @@ class BudgetItemCounter
 
                 return [
                     'id_event' => $event?->id,
-                    'nama_kegiatan' => 'Total budget event ' .
-                        ($event?->nama_event_dengan_tanggal ?? '-') .
-                        ' : ' . self::rupiah($total),
+                    'nama_kegiatan' => 'Total budget event '.
+                        ($event?->nama_event_dengan_tanggal ?? '-').
+                        ' : '.self::rupiah($total),
 
                     'total_budget' => self::rupiah($total),
 
-                    'budgetCategories' => $rows->groupBy(fn($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
+                    'budgetCategories' => $rows->groupBy(fn ($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
                         ->map(function (Collection $catRows) use ($withKebutuhan) {
 
                             $kategori = $catRows->first()->itemAnggaran?->kategoriItemAnggaran;
                             $totalCat = $catRows->sum('total_budget_line');
 
                             return [
-                                'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-') .
-                                    ' : ' . self::rupiah($totalCat),
+                                'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-').
+                                    ' : '.self::rupiah($totalCat),
 
                                 'items' => self::mapItems($catRows, $withKebutuhan),
                             ];
@@ -244,15 +248,15 @@ class BudgetItemCounter
     private static function groupKategoriDetail(Collection $items, bool $withKebutuhan = false): array
     {
         return $items
-            ->groupBy(fn($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
+            ->groupBy(fn ($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
             ->map(function (Collection $rows) use ($withKebutuhan) {
 
                 $kategori = $rows->first()->itemAnggaran?->kategoriItemAnggaran;
                 $total = $rows->sum('total_budget_line');
 
                 return [
-                    'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-') .
-                        ' : ' . self::rupiah($total),
+                    'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-').
+                        ' : '.self::rupiah($total),
 
                     'total_budget' => self::rupiah($total),
 
