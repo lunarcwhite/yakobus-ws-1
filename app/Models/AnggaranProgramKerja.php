@@ -174,4 +174,9 @@ class AnggaranProgramKerja extends Model
     {
         return $this->belongsTo(SumberDana::class, 'id_sumber_dana', 'id');
     }
+
+    public function kebutuhanAnggaran()
+    {
+        return $this->hasMany(KebutuhanAnggaran::class, 'id_anggaran_program_kerja');
+    }
 }
