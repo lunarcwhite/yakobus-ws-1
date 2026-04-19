@@ -288,8 +288,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ])
                                                             ->schema([
                                                                 TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
-                                                            ])
-                                                            ->placeholder('Event tidak memiliki peserta'),
+                                                            ]),
                                                         RepeatableEntry::make('sasaranPeserta')
                                                             ->hiddenLabel()
                                                             ->table([
