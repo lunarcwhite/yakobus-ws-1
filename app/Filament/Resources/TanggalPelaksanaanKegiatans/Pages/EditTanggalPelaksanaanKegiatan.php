@@ -5,12 +5,32 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalPelaksanaanKegiatanDesain;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\DB;
 
 class EditTanggalPelaksanaanKegiatan extends EditRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(function () {
+                    $previousUrl = url()->previous();
+
+                    if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
+                        return static::getResource()::getUrl('index');
+                    }
+
+                    return $previousUrl;
+                }),
+        ];
+    }
 
     protected function beforeSave(): void
     {

@@ -189,4 +189,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(KebutuhanEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
 }

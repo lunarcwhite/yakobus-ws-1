@@ -12,7 +12,13 @@ class LinimasaProgramKerja extends Model
         'id_employee',
         'rencana_mulai',
         'rencana_selesai',
-        'kegiatan'
+        'kegiatan',
+        'output',
+        'aktual_selesai',
+        'url_file',
+        'status',
+        'id_tanggal_pelaksanaan_kegiatan',
+        'input_phase'
     ];
 
     /**
@@ -33,5 +39,10 @@ class LinimasaProgramKerja extends Model
     public function aktivitasKunci(): BelongsTo
     {
         return $this->belongsTo(AktivitasKunci::class, 'id_aktivitas_kunci', 'id');
+    }
+
+    public function tanggalPelaksanaanKegiatan(): BelongsTo
+    {
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

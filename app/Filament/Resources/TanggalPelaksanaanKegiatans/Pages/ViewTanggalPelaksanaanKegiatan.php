@@ -30,6 +30,9 @@ use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -52,6 +55,25 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $record->syncOriginal();
 
         return $record;
+    }
+
+    protected function getAllRelationManagers(): array
+    {
+        return [
+            LinimasaProgramKerjaRelationManager::class,
+        ];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('lihat_project')
+                ->label('Lihat project')
+                ->color('info')
+                ->url(function () {
+                    return ProgramKerjaResource::getUrl('view', ['record' => $this->getRecord()->id_program_kerja]);
+                }),
+        ];
     }
 
     private function getStatusUrlAndIcon(int $count): array
@@ -114,6 +136,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ->heading(function ($record) {
                                                         return $record->nama_kegiatan;
                                                     })
+                                                    ->collapsed()
                                                     ->collapsible()
                                                     ->headerActions([
                                                         Action::make('edit_event')
@@ -314,6 +337,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         return $record->tanggalPelaksanaanKegiatanDesain?->nama_kegiatan;
                                                     })
                                                     ->collapsible()
+                                                    ->collapsed()
                                                     ->schema([
                                                         Group::make()
                                                             ->schema([
@@ -397,7 +421,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                 return $hasPerencanaan ? 'Perencanaan' : 'Desain';
                                             })
                                             ->schema([
-                                                Section::make('Event')
+                                                Section::make('Event budget')
+                                                    ->collapsed()
                                                     ->heading(function ($record) {
                                                         return 'Budget ' . $record->budget['namaEvent'];
                                                     })
@@ -447,10 +472,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                 return $record->budget['hasPerencanaan'] ?? false;
                                             })
                                             ->schema([
-                                                Section::make('Event')
+                                                Section::make('Event budget')
                                                     ->heading(function ($record) {
                                                         return 'Budget ' . $record->budgetDesain['namaEvent'];
                                                     })
+                                                    ->collapsed()
                                                     ->collapsible()
                                                     ->schema([
                                                         TextEntry::make('budgetDesain.total_budget') // 1. Targetkan langsung ke key spesifik
@@ -495,6 +521,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ]),
                                 Section::make('Tujuan event')
                                     ->collapsible()
+                                    ->collapsed()
                                     ->visible(fn() => $statusTujuan['is_found'])
                                     ->headerActions([
                                         Action::make('edit_tujuan')
@@ -559,6 +586,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
                                 Section::make('Informasi Panitia')
+                                    ->collapsible()
+                                    ->collapsed()
                                     ->visible(fn() => $statusPanitia['is_found'])
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
@@ -624,6 +653,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ]),
                                 Section::make('Informasi materi event')
                                     ->visible(fn() => $statusMateri['is_found'])
+                                    ->collapsible()
+                                    ->collapsed()
                                     ->description('Daftar materi event.')
                                     ->headerActions([
                                         Action::make('edit_materi')
@@ -678,6 +709,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->icon($statusSdm['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
                                     ]),
                                 Section::make('Informasi SDM Non Panitia')
+                                    ->collapsible()
+                                    ->collapsed()
                                     ->visible(fn() => $statusSdm['is_found'])
                                     ->description('Daftar sdm non panitia berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
@@ -796,6 +829,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                 Section::make('Informasi Kebutuhan Event')
                                     ->visible(fn() => $statusKebutuhan['is_found'])
                                     ->description('Rincian daftar kebutuhan yang diperlukan untuk event ini.')
+                                    ->collapsible()
+                                    ->collapsed()
                                     ->headerActions([
                                         Action::make('edit_kebutuhan')
                                             ->label('Edit kebutuhan event')
@@ -898,6 +933,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ]),
                                 Section::make('Informasi Event Rundown')
                                     ->visible(fn() => $statusRundown['is_found'])
+                                    ->collapsible()
+                                    ->collapsed()
                                     ->contained()
                                     ->description('Event rundown.')
                                     ->headerActions([
@@ -958,10 +995,87 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ]),
                                     ])
                             ]),
-                        Tab::make('Linimasa event')
-                            ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
-                            ->iconPosition(IconPosition::After)
-                            ->schema([])
+                        // Tab::make('Linimasa event')
+                        //     ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                        //     ->iconPosition(IconPosition::After)
+                        //     ->schema([
+                        //         Section::make('Linimasa event')
+                        //             ->hiddenLabel()
+                        //             ->collapsible()
+                        //             ->schema([
+                        //                 Repeater::make('linimasaProgramKerja')
+                        //                     ->columnSpanFull()
+                        //                     ->collapsible()
+                        //                     ->collapsed()
+                        //                     ->table([
+                        //                         TableColumn::make('Fase')
+                        //                             ->wrapHeader(),
+                        //                         TableColumn::make('Kegiatan Utama'),
+                        //                         TableColumn::make('Output')
+                        //                             ->wrapHeader(),
+                        //                         TableColumn::make('Rencana Mulai')
+                        //                             ->wrapHeader(),
+                        //                         TableColumn::make('Rencana Selesai'),
+                        //                         TableColumn::make('PIC')
+                        //                             ->wrapHeader(),
+                        //                         TableColumn::make('Aktual selesai'),
+                        //                         TableColumn::make('File (opsional)')
+                        //                             ->wrapHeader(),
+                        //                         TableColumn::make('Status')
+                        //                             ->wrapHeader(),
+                        //                     ])
+                        //                     ->schema([
+                        //                         TextInput::make('Fase'),
+                        //                         TextInput::make('Kegiatan Utama'),
+                        //                         TextInput::make('Output'),
+                        //                         TextInput::make('Rencana Mulai'),
+                        //                         TextInput::make('Rencana Selesai'),
+                        //                         TextInput::make('PIC'),
+                        //                         TextInput::make('Aktual selesai'),
+                        //                         TextInput::make('File (opsional)'),
+                        //                         TextInput::make('Status'),
+                        //                     ])
+                        //             ])
+                        //             ->footerActions([
+                        //                 fn(string $operation): Action => Action::make('save')
+                        //                     ->label('Simpan Perubahan')
+                        //                     ->icon('heroicon-o-check')
+                        //                     ->color('primary')
+                        //                     ->action(function (Get $get) {
+
+                        //                         $dataKebutuhan = $get('kebutuhanAnggaran') ?? [];
+
+                        //                         $idAnggaran = $get('id');
+                        //                         $record = AnggaranProgramKerja::find($idAnggaran);
+
+                        //                         if ($record) {
+                        //                             // Hapus data lama hanya jika data form tidak kosong
+                        //                             if (!empty($dataKebutuhan)) {
+                        //                                 $record->kebutuhanAnggaran()->delete();
+
+                        //                                 foreach ($dataKebutuhan as $kebutuhan) {
+                        //                                     $kebutuhanBaru = $record->kebutuhanAnggaran()->create($kebutuhan);
+
+                        //                                     // FIX: Amankan jika rincian belum diisi user
+                        //                                     $rincianList = $kebutuhan['rincianKebutuhanAnggaran'] ?? [];
+
+                        //                                     foreach ($rincianList as $rincian) {
+                        //                                         $kebutuhanBaru->rincianKebutuhanAnggaran()->create($rincian);
+                        //                                     }
+                        //                                 }
+                        //                             }
+                        //                         }
+
+                        //                         Notification::make()
+                        //                             ->title('Kebutuhan budget berhasil disimpan')
+                        //                             ->body('Perubahan kebutuhan budget telah disimpan secara manual.')
+                        //                             ->success()
+                        //                             ->send();
+                        //                     })
+                        //             ])
+
+                        //     ])
+
                     ])
                     ->columnSpanFull(),
             ]);
