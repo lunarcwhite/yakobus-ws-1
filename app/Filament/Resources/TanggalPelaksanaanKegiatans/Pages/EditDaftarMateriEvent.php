@@ -15,9 +15,12 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Traits\HasLoadDataAction;
 
 class EditDaftarMateriEvent extends EditRecord
 {
+    use HasLoadDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getHeaderActions(): array
@@ -36,6 +39,18 @@ class EditDaftarMateriEvent extends EditRecord
 
                     return $previousUrl;
                 }),
+            $this->getLoadDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'daftarMateri' => [
+                        'materi',
+                        'deskripsi',
+                    ],
+                ],
+                'daftarMateri'
+            )
         ];
     }
 

@@ -23,10 +23,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
-
+use App\Traits\HasLoadNestedDataAction;
 
 class EditPanitiaEvent extends EditRecord
 {
+    use HasLoadNestedDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getHeaderActions(): array
@@ -45,6 +46,26 @@ class EditPanitiaEvent extends EditRecord
 
                     return $previousUrl;
                 }),
+            $this->getLoadNestedDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'panitiaEvent' => [
+                        'fields' => [
+                            'id_peran_panitia',
+                            'id_program_kerja',
+                            'tugas',
+                        ],
+                        'children' => [
+                            'aktorPanitiaProgramKerja' => [
+                                'id_employee',
+                            ],
+                        ],
+                    ],
+                ],
+                'panitiaEvent'
+            ),
         ];
     }
 
