@@ -40,6 +40,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
+use App\Enums\StatusFrekuensi;
 
 class ProgramKerjasTable
 {
@@ -121,6 +122,23 @@ class ProgramKerjasTable
                                     $query->whereIn('id_kategori_program_kerja', $realIds);
                                 }
                             }
+                        });
+                    }),
+                SelectFilter::make('frekuensi')
+                    ->label('Frekuensi event')
+                    ->options(function () {
+                        return StatusFrekuensi::getOptions();
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? [];
+
+                        if (empty($value)) {
+                            return $query;
+                        }
+
+
+                        return $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($value) {
+                            $q->where('frekuensi', $value);
                         });
                     }),
             ])
