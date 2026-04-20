@@ -3,7 +3,11 @@
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects;
 
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\CreateTanggalFrekuensiPelaksanaanProject;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditDaftarMateriFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditPanitiaEventFrekuensi;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditRincianKebutuhanEventFrekuensi;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditRundownEventFrekuensi;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditSdmEventFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditTanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ListTanggalFrekuensiPelaksanaanProjects;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
@@ -52,6 +56,10 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             'edit' => EditTanggalFrekuensiPelaksanaanProject::route('/{record}/edit'),
             'view' => ViewTanggalFrekuensiPelaksanaanProject::route('/{record}'),
             'editPanitia' => EditPanitiaEventFrekuensi::route('/{record}/edit/panitia'),
+            'editDaftarMateri' => EditDaftarMateriFrekuensi::route('/{record}/edit/materi'),
+            'editSdmNonPanitia' => EditSdmEventFrekuensi::route('/{record}/edit/sdm'),
+            'editDaftarKebutuhan' => EditRincianKebutuhanEventFrekuensi::route('/{record}/edit/kebutuhan'),
+            'editRundown' => EditRundownEventFrekuensi::route('/{record}/edit/rundown'),
         ];
     }
 }
