@@ -995,87 +995,96 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ]),
                                     ])
                             ]),
-                        // Tab::make('Linimasa event')
-                        //     ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
-                        //     ->iconPosition(IconPosition::After)
-                        //     ->schema([
-                        //         Section::make('Linimasa event')
-                        //             ->hiddenLabel()
-                        //             ->collapsible()
-                        //             ->schema([
-                        //                 Repeater::make('linimasaProgramKerja')
-                        //                     ->columnSpanFull()
-                        //                     ->collapsible()
-                        //                     ->collapsed()
-                        //                     ->table([
-                        //                         TableColumn::make('Fase')
-                        //                             ->wrapHeader(),
-                        //                         TableColumn::make('Kegiatan Utama'),
-                        //                         TableColumn::make('Output')
-                        //                             ->wrapHeader(),
-                        //                         TableColumn::make('Rencana Mulai')
-                        //                             ->wrapHeader(),
-                        //                         TableColumn::make('Rencana Selesai'),
-                        //                         TableColumn::make('PIC')
-                        //                             ->wrapHeader(),
-                        //                         TableColumn::make('Aktual selesai'),
-                        //                         TableColumn::make('File (opsional)')
-                        //                             ->wrapHeader(),
-                        //                         TableColumn::make('Status')
-                        //                             ->wrapHeader(),
-                        //                     ])
-                        //                     ->schema([
-                        //                         TextInput::make('Fase'),
-                        //                         TextInput::make('Kegiatan Utama'),
-                        //                         TextInput::make('Output'),
-                        //                         TextInput::make('Rencana Mulai'),
-                        //                         TextInput::make('Rencana Selesai'),
-                        //                         TextInput::make('PIC'),
-                        //                         TextInput::make('Aktual selesai'),
-                        //                         TextInput::make('File (opsional)'),
-                        //                         TextInput::make('Status'),
-                        //                     ])
-                        //             ])
-                        //             ->footerActions([
-                        //                 fn(string $operation): Action => Action::make('save')
-                        //                     ->label('Simpan Perubahan')
-                        //                     ->icon('heroicon-o-check')
-                        //                     ->color('primary')
-                        //                     ->action(function (Get $get) {
+                        Tab::make('Perencanaan berulang')
+                            ->schema([
+                                Section::make('Event')
+                                    ->heading(function ($record) {
+                                        return $record->nama_kegiatan;
+                                    })
+                                    ->collapsible()
+                                    ->schema([
+                                        Group::make()
+                                            ->schema([
+                                                TextEntry::make('id')
+                                                    ->hidden(),
+                                                TextEntry::make('nama_kegiatan')
+                                                    ->label('Event'),
+                                                TextEntry::make('employee.nama')
+                                                    ->hidden(function ($record) {
+                                                        return $record->id_employee == null;
+                                                    })
+                                                    ->label('PIC Event'),
+                                                TextEntry::make('lokasi_kegiatan')
+                                                    ->hidden(function ($record) {
+                                                        return $record->lokasi_kegiatan == null;
+                                                    })
+                                                    ->label('Lokasi event'),
+                                                TextEntry::make('frekuensi')
+                                                    ->label('Frekuensi pelaksanaan event')
+                                                    ->belowContent(function ($state, Get $get) {
+                                                        $idEvent = $get('id');
+                                                        if ($state->value == 4) {
+                                                            $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                                            if ($biWeeklyDate) {
+                                                                return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
+                                                            }
+                                                        }
 
-                        //                         $dataKebutuhan = $get('kebutuhanAnggaran') ?? [];
+                                                        return null;
+                                                    }),
+                                            ])->columns(2),
+                                        Group::make()
+                                            ->schema([
+                                                TextEntry::make('pelaksanaan_termasuk_hari_weekend')
+                                                    ->hiddenLabel()
+                                                    ->formatStateUsing(
+                                                        fn() => 'Pelaksanaan event termasuk di hari weekend'
+                                                    )
+                                                    ->visible(
+                                                        function ($state) {
+                                                            if ($state === 1) {
+                                                                return true;
+                                                            } else {
+                                                                return false;
+                                                            }
+                                                        }
+                                                    )
+                                                    ->color('info')
+                                                    ->icon('heroicon-o-check-circle'),
+                                            ])->columns(2),
+                                        RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
+                                            ->label('Tanggal pelaksaan')
+                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
+                                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
+                                            })
+                                            ->table([
+                                                TableColumn::make('Event start date'),
+                                                TableColumn::make('Event end date'),
+                                                TableColumn::make('Jam mulai'),
+                                                TableColumn::make('Jam selesai'),
+                                                TableColumn::make('Perencaan')
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('tanggal_mulai')
+                                                    ->label('Event start date')
+                                                    ->date('d M Y'),
 
-                        //                         $idAnggaran = $get('id');
-                        //                         $record = AnggaranProgramKerja::find($idAnggaran);
+                                                TextEntry::make('tanggal_selesai')
+                                                    ->label('Event end date')
+                                                    ->date('d M Y'),
 
-                        //                         if ($record) {
-                        //                             // Hapus data lama hanya jika data form tidak kosong
-                        //                             if (!empty($dataKebutuhan)) {
-                        //                                 $record->kebutuhanAnggaran()->delete();
+                                                TextEntry::make('jam_mulai')
+                                                    ->label('Jam mulai'),
 
-                        //                                 foreach ($dataKebutuhan as $kebutuhan) {
-                        //                                     $kebutuhanBaru = $record->kebutuhanAnggaran()->create($kebutuhan);
-
-                        //                                     // FIX: Amankan jika rincian belum diisi user
-                        //                                     $rincianList = $kebutuhan['rincianKebutuhanAnggaran'] ?? [];
-
-                        //                                     foreach ($rincianList as $rincian) {
-                        //                                         $kebutuhanBaru->rincianKebutuhanAnggaran()->create($rincian);
-                        //                                     }
-                        //                                 }
-                        //                             }
-                        //                         }
-
-                        //                         Notification::make()
-                        //                             ->title('Kebutuhan budget berhasil disimpan')
-                        //                             ->body('Perubahan kebutuhan budget telah disimpan secara manual.')
-                        //                             ->success()
-                        //                             ->send();
-                        //                     })
-                        //             ])
-
-                        //     ])
-
+                                                TextEntry::make('jam_selesai')
+                                                    ->label('Jam selesai'),
+                                                TextEntry::make('aksi')
+                                                    ->label('Kelola'),
+                                                Hidden::make('id')
+                                            ]),
+                                    ]),
+                            ]),
                     ])
                     ->columnSpanFull(),
             ]);

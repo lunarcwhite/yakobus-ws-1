@@ -31,13 +31,13 @@ use Filament\Schemas\Components\Group;
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
     protected static string $relationship = 'linimasaProgramKerja';
-    protected static ?string $pluralModelLabel = 'Linimasa project';
+    protected static ?string $pluralModelLabel = 'Linimasa event';
 
-    protected static ?string $pluralLabel = 'Linimasa project';
+    protected static ?string $pluralLabel = 'Linimasa event';
 
-    protected static ?string $title = 'Linimasa project';
+    protected static ?string $title = 'Linimasa event';
 
-    protected static ?string $label = 'Linimasa project';
+    protected static ?string $label = 'Linimasa event';
 
     public function isReadOnly(): bool
     {
