@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
@@ -65,11 +66,23 @@ class SubmitPerencanaanProjectController extends Controller
         $projectId = $request->get('projectId');
         $eventId = $request->get('eventId');
 
-        $project = ProgramKerja::whereId($projectId)->first();
-        $event = TanggalPelaksanaanKegiatan::whereId($eventId)->first();
+        // Fetch the project and event
+        $project = ProgramKerja::findOrFail($projectId);
+        $event = TanggalPelaksanaanKegiatan::findOrFail($eventId);
 
-        dd($project, $event);
+        // Fetch the budgets specifically for this project and event
+        // Eager load relationships to prevent N+1 query issues
+        $anggarans = AnggaranProgramKerja::with([
+            'itemAnggaran',
+            'satuanKuantitas',
+            'satuanFrekuensi',
+            'satuanVolume',
+            'sumberDana',
+        ])
+            ->where('id_program_kerja', $projectId)
+            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+            ->get();
 
-        return view('perencanaan-project.submit-budget');
+        return view('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'));
     }
 }
