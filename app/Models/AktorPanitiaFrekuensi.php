@@ -14,7 +14,7 @@ class AktorPanitiaFrekuensi extends Model
     ];
 
 
-    public function panitiaEventFrekuensi()
+    public function panitiaEvent()
     {
         return $this->belongsTo(PanitiaEventFrekuensi::class, 'id_panitia_frekuensi_event', 'id');
     }

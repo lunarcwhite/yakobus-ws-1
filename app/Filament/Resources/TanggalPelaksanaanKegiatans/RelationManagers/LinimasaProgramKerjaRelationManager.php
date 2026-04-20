@@ -59,6 +59,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                                 'Reporting and Evaluation' => 'Reporting and Evaluation',
                             ]),
                         Select::make('id_employee')
+                            ->label('PIC')
                             ->relationship('employee', 'nama')
                             ->preload()
                             ->searchable(),

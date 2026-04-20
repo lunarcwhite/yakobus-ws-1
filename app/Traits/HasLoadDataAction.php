@@ -14,7 +14,9 @@ trait HasLoadDataAction
         string $labelField,
         string $programField = 'id_program_kerja',
         array $relations = [],
-        array|string|null $relasi = null
+        array|string|null $relasi = null,
+        bool $doesntHaveIdProgramKerja = false
+
     ): Action {
         return Action::make('loadData')
             ->label('Tarik Data')
@@ -26,10 +28,16 @@ trait HasLoadDataAction
             ->schema([
                 Select::make('source_event')
                     ->label('Pilih Data Sumber')
-                    ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi) {
+                    ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi, $doesntHaveIdProgramKerja) {
 
-                        $query = $sourceModel::where($programField, $record->{$programField})
-                            ->where('id', '!=', $record->id);
+                        $query = $sourceModel::query();
+
+                        if ($doesntHaveIdProgramKerja) {
+                            $query->where($programField, $record->tanggalPelaksanaanKegiatan->id_program_kerja);
+                        } else {
+                            $query->where($programField, $record->{$programField})
+                                ->where('id', '!=', $record->id);
+                        }
 
                         if ($relasi) {
                             foreach ((array) $relasi as $r) {

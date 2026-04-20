@@ -38,7 +38,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
                 ->label('Kembali')
                 ->color('gray')
                 ->icon('heroicon-m-arrow-left')
-                ->url(function () {
+                ->url(function ($record) {
                     $previousUrl = url()->previous();
 
                     if ($previousUrl === url()->current() || $previousUrl === route('filament.admin.auth.login')) {
@@ -52,19 +52,20 @@ class EditPanitiaEventFrekuensi extends EditRecord
                 'nama_kegiatan',
                 'id_program_kerja',
                 [
-                    'panitiaEventFrekuensi' => [
+                    'panitiaEvent' => [
                         'fields' => [
                             'id_peran_panitia',
                             'tugas',
                         ],
                         'children' => [
-                            'aktorPanitiaFrekuensi' => [
+                            'aktorPanitiaProgramKerja' => [
                                 'id_employee',
                             ],
                         ],
                     ],
                 ],
-                'panitiaEvent'
+                'panitiaEvent',
+                true
             ),
         ];
     }
@@ -143,8 +144,8 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                     ->placeholder('Project ini tidak memiliki aktor (RACI)'),
                             ]),
                         // OUTER REPEATER: Kepanitiaan
-                        Repeater::make('panitiaEventFrekuensi')
-                            ->relationship('panitiaEventFrekuensi')
+                        Repeater::make('panitiaEvent')
+                            ->relationship('panitiaEvent')
                             ->default([])
                             ->label('Susunan Panitia')
                             ->addActionLabel('Tambah Peran Panitia') // Pengganti createItemButtonLabel di v3/v4
@@ -193,7 +194,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                                 'id_peran_panitia' => $peranPanitiaId,
                                                 'id_program_kerja' => $record->tanggalPelaksanaanKegiatan->id_program_kerja,
                                                 'tugas' => [],
-                                                'aktorPanitiaFrekuensi' => [],
+                                                'aktorPanitiaProgramKerja' => [],
                                             ];
                                         }
 
@@ -201,7 +202,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                         $grouped[$peranPanitiaId]['tugas'][] = $namaPeran;
 
                                         // aktor juga bisa masuk ke banyak panitia
-                                        $grouped[$peranPanitiaId]['aktorPanitiaFrekuensi'][] = [
+                                        $grouped[$peranPanitiaId]['aktorPanitiaProgramKerja'][] = [
                                             'id_employee' => $aktor->id_employee,
                                         ];
                                     }
@@ -213,7 +214,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                     $item['tugas'] = implode(', ', array_unique($item['tugas']));
 
                                     // remove duplicate employee
-                                    $item['aktorPanitiaFrekuensi'] = collect($item['aktorPanitiaFrekuensi'])
+                                    $item['aktorPanitiaProgramKerja'] = collect($item['aktorPanitiaProgramKerja'])
                                         ->unique('id_employee')
                                         ->values()
                                         ->toArray();
@@ -251,8 +252,8 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                 ])->columnSpan(1),
 
                                 // KOLOM KANAN: INNER REPEATER (Aktor/Pegawai)
-                                Repeater::make('aktorPanitiaFrekuensi')
-                                    ->relationship('aktorPanitiaFrekuensi')
+                                Repeater::make('aktorPanitiaProgramKerja')
+                                    ->relationship('aktorPanitiaProgramKerja')
                                     ->label('Anggota / Aktor')
                                     ->addActionLabel('Tambah Anggota')
                                     ->itemLabel(function (array $state): string {

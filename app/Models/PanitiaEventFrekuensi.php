@@ -16,7 +16,7 @@ class PanitiaEventFrekuensi extends Model
         return $this->belongsTo(PeranPanitia::class, 'id_peran_panitia', 'id');
     }
 
-    public function aktorPanitiaFrekuensi()
+    public function aktorPanitiaProgramKerja()
     {
         return $this->hasMany(AktorPanitiaFrekuensi::class, 'id_panitia_frekuensi_event', 'id');
     }

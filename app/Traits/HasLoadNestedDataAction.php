@@ -15,7 +15,7 @@ trait HasLoadNestedDataAction
         string $programField = 'id_program_kerja',
         array $relations = [],
         array|string|null $relasi = null,
-        $modifyQuery
+        bool $doesntHaveIdProgramKerja = false
     ): Action {
         return Action::make('loadNestedData')
             ->label('Tarik Data')
@@ -27,12 +27,11 @@ trait HasLoadNestedDataAction
             ->schema([
                 Select::make('source_event')
                     ->label('Pilih Data Sumber')
-                    ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi) {
-
+                    ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi, $doesntHaveIdProgramKerja) {
                         $query = $sourceModel::query();
 
-                        if ($modifyQuery) {
-                            $query = $modifyQuery($query, $record);
+                        if ($doesntHaveIdProgramKerja) {
+                            $query->where($programField, $record->tanggalPelaksanaanKegiatan->id_program_kerja);
                         } else {
                             $query->where($programField, $record->{$programField})
                                 ->where('id', '!=', $record->id);
@@ -65,18 +64,11 @@ trait HasLoadNestedDataAction
                     }
                 }
 
+
                 $event = $sourceModel::with($withRelations)
                     ->find($data['source_event']);
 
                 if (!$event) return;
-
-                if ($event->id === $record->id) {
-                    Notification::make()
-                        ->title('Tidak bisa menarik dari data yang sama')
-                        ->danger()
-                        ->send();
-                    return;
-                }
 
                 DB::transaction(function () use ($record, $event, $relations) {
 

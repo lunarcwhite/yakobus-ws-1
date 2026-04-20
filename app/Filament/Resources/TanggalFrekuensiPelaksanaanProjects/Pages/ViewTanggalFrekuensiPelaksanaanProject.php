@@ -91,7 +91,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
         $currentRecord = $this->getRecord();
 
         // 2. Hitung jumlah relasi
-        $countPanitia = $currentRecord->panitiaEventFrekuensi()->count();
+        $countPanitia = $currentRecord->panitiaEvent()->count();
         // $countMateri = $currentRecord->daftarMateri()->count();
         // $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
         // $countPeserta = $currentRecord->pesertaEvent()->count();
@@ -259,14 +259,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                             ->label('Edit Kepanitiaan')
                                             ->icon('heroicon-m-pencil-square')
                                             ->visible(function ($record) {
-                                                return $record->panitiaEventFrekuensi()->exists();
+                                                return $record->panitiaEvent()->exists();
                                             })
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', [
                                                 'record' => $this->record->id,
                                             ])),
                                     ])
                                     ->schema([
-                                        RepeatableEntry::make('panitiaEventFrekuensi') // Sesuai key array di state()
+                                        RepeatableEntry::make('panitiaEvent') // Sesuai key array di state()
                                             ->hiddenLabel()
                                             ->contained(true)
                                             ->schema([
@@ -277,7 +277,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 
                                                 Grid::make(2)->schema([
                                                     // Level 3: Aktor
-                                                    RepeatableEntry::make('aktorPanitiaFrekuensi')
+                                                    RepeatableEntry::make('aktorPanitiaProgramKerja')
                                                         ->label('Anggota Tim')
                                                         ->schema([
                                                             TextEntry::make('employee.nama')
