@@ -11,11 +11,11 @@ use App\Filament\Helpers\DisplayProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Jobs\OccuranceDatesProjectJob;
+use App\Models\KategoriProgramKerja;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Models\KategoriProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Slug\PicProject;
 use App\Utils\BudgetItemCounter;
@@ -40,6 +40,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
+use App\Enums\StatusFrekuensi;
 
 class ProgramKerjasTable
 {
@@ -103,7 +104,7 @@ class ProgramKerjasTable
 
                         // 3. Cek apakah ada opsi 'is_null' dan kumpulkan ID lainnya
                         $hasIsNull = in_array('is_null', $values);
-                        $realIds = array_filter($values, fn($val) => $val !== 'is_null');
+                        $realIds = array_filter($values, fn ($val) => $val !== 'is_null');
 
                         // 4. Bungkus query dengan `where` closure agar kondisi OR tidak bocor ke filter lain
                         return $query->where(function (Builder $query) use ($hasIsNull, $realIds) {
@@ -112,7 +113,7 @@ class ProgramKerjasTable
                                 $query->whereNull('id_kategori_program_kerja');
                             }
 
-                            if (!empty($realIds)) {
+                            if (! empty($realIds)) {
                                 if ($hasIsNull) {
                                     // Jika 'is_null' juga dipilih, gunakan orWhereIn
                                     $query->orWhereIn('id_kategori_program_kerja', $realIds);
@@ -123,9 +124,26 @@ class ProgramKerjasTable
                             }
                         });
                     }),
+                SelectFilter::make('frekuensi')
+                    ->label('Frekuensi event')
+                    ->options(function () {
+                        return StatusFrekuensi::getOptions();
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? [];
+
+                        if (empty($value)) {
+                            return $query;
+                        }
+
+
+                        return $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($value) {
+                            $q->where('frekuensi', $value);
+                        });
+                    }),
             ])
             ->striped()
-            ->description(fn() => new HtmlString(
+            ->description(fn () => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: QueryUtils::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
@@ -134,15 +152,17 @@ class ProgramKerjasTable
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Project'),
+                        : 'Total Budget '.($user->organization->nama_organization ?? 'Project'),
                 )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
-                    . '</div>'
+                    ."<div style='margin-top:6px;'>"
+                    .(PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    .'</div>'
             ))
 
-            ->modifyQueryUsing(function (Builder $query) {
+            ->modifyQueryUsing(function (Builder $query) use ($user) {
                 $query->with(['anggaranProgramKerja', 'organization']);
+
+                $query->where('id_organization', $user->id_organization);
 
                 return QueryUtils::applyAccessControl($query);
             })
@@ -160,7 +180,7 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn (ProgramKerja $record) => DisplayProjectHelper::make($record->id))
                     ->sortable()
                     ->searchable()
                     ->wrap(), // Wrap long names
@@ -196,7 +216,7 @@ class ProgramKerjasTable
                         }
                     }),
                 TextColumn::make('aktor.employee.nama')
-                    ->getStateUsing(fn(ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
+                    ->getStateUsing(fn (ProgramKerja $record) => ProgramKerjaPicPicker::getRaw($record))
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -208,7 +228,7 @@ class ProgramKerjasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn (ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('status_approval')
@@ -219,10 +239,10 @@ class ProgramKerjasTable
                 TextColumn::make('kelengkapan_data')
                     ->label('Status Draft Project')
                     ->badge()
-                    ->getStateUsing(fn($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
-                    ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
-                    ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
-                    ->tooltip(fn($record) => $record->getIncompleteTooltip()),
+                    ->getStateUsing(fn ($record) => $record->isComplete() ? 'Lengkap' : 'Belum Lengkap')
+                    ->color(fn ($record) => $record->isComplete() ? 'success' : 'warning')
+                    ->icon(fn ($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
+                    ->tooltip(fn ($record) => $record->getIncompleteTooltip()),
             ])
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
@@ -230,7 +250,7 @@ class ProgramKerjasTable
                     ->label('Perbaiki Frekuensi Jadwal Rusak')
                     ->icon('heroicon-o-wrench-screwdriver')
                     ->color('danger')
-                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
+                    ->visible(fn () => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
                     ->requiresConfirmation()
                     ->modalHeading('Perbaiki Semua Duplikat Jadwal?')
                     ->modalDescription('Aksi ini akan menghapus semua jadwal harian/mingguan yang duplikat atau rusak, lalu membuatnya ulang dengan bersih dari data master. Lanjutkan?')
@@ -271,18 +291,18 @@ class ProgramKerjasTable
                         return auth()->user()->hasRole(['SUPER_ADMIN']);
                     })
                     // Panggil route yang dibuat di web.php
-                    ->url(fn() => route('export.program-kerja.all'))
+                    ->url(fn () => route('export.program-kerja.all'))
                     // Buka di tab baru
-                    ->openUrlInNewTab()
+                    ->openUrlInNewTab(),
             ])
             ->recordUrl(null)
             ->recordActions([
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
+                    ->visible(fn ($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
                     ->hidden(
-                        fn($record) => in_array(
+                        fn ($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
@@ -331,7 +351,7 @@ class ProgramKerjasTable
 
                         // 3. Download PDF
                         return response()->streamDownload(
-                            fn() => print($pdf->output()),
+                            fn () => print ($pdf->output()),
                             "Detail-Project-{$record->nama_program_kerja}.pdf"
                         );
                     }),
@@ -344,18 +364,21 @@ class ProgramKerjasTable
                         ->label('Ajukan project')
                         ->icon('heroicon-s-check-circle')
                         ->color('info')
-                        ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC']))
+                        ->visible(fn () => auth()->user()?->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
                         ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
                         ->action(function (Collection $records) {
                             $user = auth()->user();
-                            if (!$user) return;
+                            if (! $user) {
+                                return;
+                            }
 
                             // Pastikan kita hanya memproses yang berstatus DIREJECT_PLH
                             $validRecords = $records->where('status_approval', StatusApproval::DIREJECT_PLH);
 
                             if ($validRecords->isEmpty()) {
                                 Notification::make()->title('Tidak ada project yang memenuhi kriteria')->warning()->send();
+
                                 return;
                             }
 
@@ -363,10 +386,10 @@ class ProgramKerjasTable
                             $orgName = $user->organization?->nama_organization;
 
                             // Tentukan Target Status dan Phase berdasarkan Organisasi
-                            $isFastTrack = in_array($orgName, ["GA1", "GA2"]);
+                            $isFastTrack = in_array($orgName, ['GA1', 'GA2']);
 
                             $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
-                            $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
+                            $targetPhase = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
 
                             // Minta array data yang komplit (termasuk timestamp, SLA, dan role) dari Updater
                             $updatePayload = $updater->payload(
@@ -393,8 +416,8 @@ class ProgramKerjasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
-                    DeleteBulkAction::make()
-                ])
+                    DeleteBulkAction::make(),
+                ]),
             ]);
     }
 }
