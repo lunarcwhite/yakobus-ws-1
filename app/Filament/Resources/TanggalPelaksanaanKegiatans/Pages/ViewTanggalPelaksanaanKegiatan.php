@@ -31,6 +31,7 @@ use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\TanggalFrekuensiPelaksanaanProjectRelationManager;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 
 
@@ -61,6 +62,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     {
         return [
             LinimasaProgramKerjaRelationManager::class,
+            TanggalFrekuensiPelaksanaanProjectRelationManager::class
         ];
     }
 
@@ -91,6 +93,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             'color' => $statColor,
             'is_found' => $isDataFound, // Tambahan flag agar mudah mengecek di infolist
         ];
+    }
+
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
     }
 
     public function infolist(Schema $schema): Schema
@@ -994,96 +1001,6 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ->label('Keterangan')
                                             ]),
                                     ])
-                            ]),
-                        Tab::make('Perencanaan berulang')
-                            ->schema([
-                                Section::make('Event')
-                                    ->heading(function ($record) {
-                                        return $record->nama_kegiatan;
-                                    })
-                                    ->collapsible()
-                                    ->schema([
-                                        Group::make()
-                                            ->schema([
-                                                TextEntry::make('id')
-                                                    ->hidden(),
-                                                TextEntry::make('nama_kegiatan')
-                                                    ->label('Event'),
-                                                TextEntry::make('employee.nama')
-                                                    ->hidden(function ($record) {
-                                                        return $record->id_employee == null;
-                                                    })
-                                                    ->label('PIC Event'),
-                                                TextEntry::make('lokasi_kegiatan')
-                                                    ->hidden(function ($record) {
-                                                        return $record->lokasi_kegiatan == null;
-                                                    })
-                                                    ->label('Lokasi event'),
-                                                TextEntry::make('frekuensi')
-                                                    ->label('Frekuensi pelaksanaan event')
-                                                    ->belowContent(function ($state, Get $get) {
-                                                        $idEvent = $get('id');
-                                                        if ($state->value == 4) {
-                                                            $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
-                                                            if ($biWeeklyDate) {
-                                                                return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
-                                                            }
-                                                        }
-
-                                                        return null;
-                                                    }),
-                                            ])->columns(2),
-                                        Group::make()
-                                            ->schema([
-                                                TextEntry::make('pelaksanaan_termasuk_hari_weekend')
-                                                    ->hiddenLabel()
-                                                    ->formatStateUsing(
-                                                        fn() => 'Pelaksanaan event termasuk di hari weekend'
-                                                    )
-                                                    ->visible(
-                                                        function ($state) {
-                                                            if ($state === 1) {
-                                                                return true;
-                                                            } else {
-                                                                return false;
-                                                            }
-                                                        }
-                                                    )
-                                                    ->color('info')
-                                                    ->icon('heroicon-o-check-circle'),
-                                            ])->columns(2),
-                                        RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
-                                            ->label('Tanggal pelaksaan')
-                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
-                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
-                                            })
-                                            ->table([
-                                                TableColumn::make('Event start date'),
-                                                TableColumn::make('Event end date'),
-                                                TableColumn::make('Jam mulai'),
-                                                TableColumn::make('Jam selesai'),
-                                                TableColumn::make('Perencaan')
-                                            ])
-                                            ->schema([
-                                                TextEntry::make('tanggal_mulai')
-                                                    ->label('Event start date')
-                                                    ->date('d M Y'),
-
-                                                TextEntry::make('tanggal_selesai')
-                                                    ->label('Event end date')
-                                                    ->date('d M Y'),
-
-                                                TextEntry::make('jam_mulai')
-                                                    ->label('Jam mulai'),
-
-                                                TextEntry::make('jam_selesai')
-                                                    ->label('Jam selesai'),
-                                                TextEntry::make('aksi')
-                                                    ->label('Kelola'),
-                                                Hidden::make('id')
-                                            ]),
-                                    ]),
                             ]),
                     ])
                     ->columnSpanFull(),

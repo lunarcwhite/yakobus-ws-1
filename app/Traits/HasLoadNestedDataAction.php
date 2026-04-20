@@ -14,7 +14,8 @@ trait HasLoadNestedDataAction
         string $labelField,
         string $programField = 'id_program_kerja',
         array $relations = [],
-        array|string|null $relasi = null
+        array|string|null $relasi = null,
+        $modifyQuery
     ): Action {
         return Action::make('loadNestedData')
             ->label('Tarik Data')
@@ -28,8 +29,14 @@ trait HasLoadNestedDataAction
                     ->label('Pilih Data Sumber')
                     ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi) {
 
-                        $query = $sourceModel::where($programField, $record->{$programField})
-                            ->where('id', '!=', $record->id);
+                        $query = $sourceModel::query();
+
+                        if ($modifyQuery) {
+                            $query = $modifyQuery($query, $record);
+                        } else {
+                            $query->where($programField, $record->{$programField})
+                                ->where('id', '!=', $record->id);
+                        }
 
                         if ($relasi) {
                             foreach ((array) $relasi as $r) {

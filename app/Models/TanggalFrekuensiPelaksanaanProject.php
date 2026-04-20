@@ -18,4 +18,9 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
+
+    public function panitiaEventFrekuensi()
+    {
+        return $this->hasMany(PanitiaEventFrekuensi::class, 'id_tgl_frekuensi', 'id');
+    }
 }
