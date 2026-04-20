@@ -15,6 +15,7 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPe
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -38,6 +39,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
 
     protected static ?string $pluralLabel = 'Event';
 
+    protected static bool $shouldRegisterNavigation = false;
 
     public static function form(Schema $schema): Schema
     {
@@ -52,7 +54,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            // LinimasaProgramKerjaRelationManager::class
         ];
     }
 

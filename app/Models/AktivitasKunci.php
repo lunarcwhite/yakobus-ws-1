@@ -51,11 +51,17 @@ class AktivitasKunci extends Model
 
     public function linimasaProgramKerja()
     {
-        return $this->hasMany(LinimasaProgramKerja::class, 'id_aktivitas_kunci', 'id');
+        return $this->hasOne(LinimasaProgramKerja::class, 'id_aktivitas_kunci', 'id');
     }
 
     protected function outputAktivitas(): Attribute
     {
         return Attribute::get(fn() => "{$this->target} - {$this->output_kunci}");
+    }
+
+    public function linimasaByTanggal($tanggalId)
+    {
+        return $this->hasOne(LinimasaProgramKerja::class, 'id_aktivitas_kunci')
+            ->where('id_tanggal_pelaksanaan_kegiatan', $tanggalId);
     }
 }

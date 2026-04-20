@@ -71,6 +71,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected $fillable = [
         'id_program_kerja',
+        'id_employee',
         'nama_kegiatan',
         'tanggal_mulai_kegiatan',
         'tanggal_selesai_kegiatan',
@@ -78,7 +79,7 @@ class TanggalPelaksanaanKegiatan extends Model
         'jam_selesai',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
-        'lokasi_kegiatan'
+        'lokasi_kegiatan',
     ];
 
     public function programKerja()
@@ -187,5 +188,10 @@ class TanggalPelaksanaanKegiatan extends Model
     public function kebutuhanEvent()
     {
         return $this->hasMany(KebutuhanEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasMany(LinimasaProgramKerja::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

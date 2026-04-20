@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CetakProgramKerjaController;
 use App\Http\Controllers\CetakProgramKerjaInvestasi;
+use App\Http\Controllers\SubmitPerencanaanProjectController;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
 use App\Utils\FormatTerbilang;
@@ -127,6 +128,9 @@ Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class,
 Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
     ->name('program-kerja.cetak-pengembangan-project')
     ->middleware(['auth']);
+
+Route::get('/submit/perencanaan', [SubmitPerencanaanProjectController::class, 'submitPerencanaan'])->name('submit.perencanaan');
+Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::class, 'submitPerencanaanBudget'])->name('submit.perencanaan.budget');
 
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
