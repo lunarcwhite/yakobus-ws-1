@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Utils\FormatRangeTanggal;
 use Carbon\Carbon;
@@ -67,6 +68,8 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected $casts = [
         'frekuensi' => StatusFrekuensi::class,
+        'status_approval_anggaran' => StatusApproval::class,
+        'status_approval_event' => StatusApproval::class
     ];
 
     protected $fillable = [
@@ -80,6 +83,9 @@ class TanggalPelaksanaanKegiatan extends Model
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
         'lokasi_kegiatan',
+        'status_approval_anggaran',
+        'status_approval_event',
+        'stamp_diapprove_keuangan'
     ];
 
     public function programKerja()

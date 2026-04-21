@@ -30,7 +30,7 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return !in_array($ownerRecord->frekuensi, [3, 5, 6]);
+        return !in_array($ownerRecord->frekuensi, [3, 5, 6]) && !auth()->user()->hasRole(['KEUANGAN']);
     }
 
     public function form(Schema $schema): Schema

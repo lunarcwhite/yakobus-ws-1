@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Builder;
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaProgramKerja;
 use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Schemas\Components\Group;
@@ -41,7 +42,11 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        return false;
+        if (auth()->user()->hasRole(['PIC', 'SUPER_ADMIN'])) {
+            return false;
+        }
+
+        return true;
     }
 
     public function form(Schema $schema): Schema
@@ -79,7 +84,9 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 DatePicker::make('aktual_selesai')
                     ->displayFormat('d M Y')
                     ->native(false),
-                TextInput::make('File (opsional)'),
+                FileUpload::make('url_file')
+                    ->label('File (opsional)')
+                    ->acceptedFileTypes(['application/pdf']),
                 Toggle::make('status')
                     ->label('Status selesai'),
             ]);
