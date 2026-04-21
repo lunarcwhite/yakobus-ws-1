@@ -162,7 +162,9 @@ class ProgramKerjasTable
             ->modifyQueryUsing(function (Builder $query) use ($user) {
                 $query->with(['anggaranProgramKerja', 'organization']);
 
-                $query->where('id_organization', $user->id_organization);
+                if (!$user->hasRole(['PIC'])) {
+                    $query->where('id_organization', $user->id_organization);
+                }
 
                 return QueryUtils::applyAccessControl($query);
             })
