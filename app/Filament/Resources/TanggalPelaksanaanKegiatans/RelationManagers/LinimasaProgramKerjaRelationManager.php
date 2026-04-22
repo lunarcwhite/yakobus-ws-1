@@ -95,7 +95,13 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->label('File (opsional)')
                     ->directory('linimasa')
                     ->disk('public')
-                    ->acceptedFileTypes(['application/pdf']),
+                    ->maxSize(12 * 1024)
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->validationMessages([
+                        'max' => 'Ukuran file terlalu besar. Silakan unggah file yang lebih kecil dari 12MB.',
+                        'mimetypes' => 'Hanya file PDF yang diperbolehkan.',
+
+                    ]),
                 Toggle::make('status')
                     ->label('Status selesai'),
             ]);
