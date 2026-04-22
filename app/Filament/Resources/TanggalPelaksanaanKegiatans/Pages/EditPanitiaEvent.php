@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use App\Traits\HasLoadNestedDataAction;
+use App\Models\Darci;
 
 class EditPanitiaEvent extends EditRecord
 {
@@ -158,10 +159,13 @@ class EditPanitiaEvent extends EditRecord
                             ->columns(2) // 2. UX: Membagi isi repeater luar menjadi 2 kolom
                             ->afterStateHydrated(function ($component, $state, $record) {
 
+                                $raci = Darci::where('darci', 'Responsible')->value('id');
+
                                 if (!empty($state)) return;
 
                                 $aktors = Aktor::with(['peran'])
                                     ->where('id_program_kerja', $record->id_program_kerja)
+                                    ->where('id_darci', $raci)
                                     ->get();
 
                                 if ($aktors->isEmpty()) return;
