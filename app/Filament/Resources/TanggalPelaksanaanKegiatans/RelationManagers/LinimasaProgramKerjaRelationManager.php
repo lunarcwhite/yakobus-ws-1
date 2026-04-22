@@ -95,7 +95,6 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->label('File (opsional)')
                     ->directory('linimasa')
                     ->disk('public')
-                    ->maxSize(12 * 1024)
                     ->acceptedFileTypes(['application/pdf']),
                 Toggle::make('status')
                     ->label('Status selesai'),
@@ -217,22 +216,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     protected function syncLinimasa()
     {
-        // 1. Inisiasi Variabel Dasar
-        $record = $this->ownerRecord;
-        $tanggalId = $record->id;
-        $programKerjaId = $record->id_program_kerja;
+        $tanggalId = $this->ownerRecord->id;
+        $programKerjaId = $this->ownerRecord->id_program_kerja;
         $employeeId = auth()->user()?->employee?->id;
 
-        // Pastikan employee tersedia untuk menghindari error 500 pada proses selanjutnya
-        if (!$employeeId) {
-            Notification::make()
-                ->title('Gagal: Data Employee tidak ditemukan')
-                ->danger()
-                ->send();
-            return;
-        }
-
-        // 2. Sync data dari Aktivitas Kunci (Bawaan Asli)
         $aktivitasList = AktivitasKunci::query()
             ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
             ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
@@ -247,19 +234,20 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             )
         ")
             ->select('aktivitas_kunci.*')
-            ->with(['faseProgramKerja.faseAktifitas'])
+            ->with([
+                'faseProgramKerja.faseAktifitas',
+            ])
             ->get();
 
         foreach ($aktivitasList as $aktivitas) {
-            $fase = $aktivitas->faseProgramKerja->faseAktifitas->fase;
-
-            if ($fase == "Design") {
+            if ($aktivitas->faseProgramKerja->faseAktifitas->fase == 'Design') {
                 LinimasaProgramKerja::firstOrCreate(
                     [
                         'id_aktivitas_kunci' => $aktivitas->id,
                         'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
                     ],
                     [
+                        // default dari aktivitas_kunci
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => $aktivitas->created_at,
@@ -267,7 +255,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'aktual_selesai' => $aktivitas->updated_at,
                         'status' => 1,
                         'id_employee' => $employeeId,
-                        'input_phase' => $fase
+                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
                     ]
                 );
             } else {
@@ -277,55 +265,16 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
                     ],
                     [
+                        // default dari aktivitas_kunci
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'status' => 0,
-                        'input_phase' => $fase
+                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
                     ]
                 );
             }
         }
 
-        // 3. Sync Data Tambahan (Dari fungsi afterSave)
-        // Dibuat dalam bentuk array agar rapi dan tidak mengulang kode (DRY)
-        $additionalTasks = [
-            ['relation' => 'kebutuhanEvent', 'kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event'],
-            ['relation' => 'daftarMateri', 'kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event'],
-            ['relation' => 'panitiaEvent', 'kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event'],
-            ['relation' => 'rundownEvent', 'kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event'],
-            ['relation' => 'daftarSdmNonPanitia', 'kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event'],
-            ['relation' => 'tujuanEvent', 'kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event'],
-        ];
-
-        foreach ($additionalTasks as $task) {
-            $relationName = $task['relation'];
-
-            // Ambil min dan max tanggal. Gunakan null coalescing (?? now()) agar aman jika relasi kosong
-            $minTanggal = $record->$relationName()->min('created_at') ?? now();
-            $maxTanggal = $record->$relationName()->max('updated_at') ?? now();
-
-            LinimasaProgramKerja::updateOrCreate(
-                // Kriteria pencarian ditambahkan id_tanggal... agar data tidak bocor/tertimpa event lain
-                [
-                    'kegiatan' => $task['kegiatan'],
-                    'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
-                ],
-                // Data yang diinsert/update
-                [
-                    'id_aktivitas_kunci' => null,
-                    'id_employee' => $employeeId,
-                    'rencana_mulai' => $minTanggal,
-                    'rencana_selesai' => $maxTanggal,
-                    'output' => $task['output'],
-                    'aktual_selesai' => $maxTanggal,
-                    'url_file' => null,
-                    'status' => 1,
-                    'input_phase' => 'Planning'
-                ]
-            );
-        }
-
-        // 4. Notifikasi Sukses
         Notification::make()
             ->title('Penarikan data berhasil')
             ->success()
