@@ -95,6 +95,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->label('File (opsional)')
                     ->directory('linimasa')
                     ->disk('public')
+                    ->maxSize(12 * 1024)
                     ->acceptedFileTypes(['application/pdf']),
                 Toggle::make('status')
                     ->label('Status selesai'),
