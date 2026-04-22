@@ -1104,7 +1104,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ])
                             ]),
                     ])
-                    ->columnSpanFull(),
+                    ->columnSpanFull()
+                    ->vertical(),
             ]);
     }
 
