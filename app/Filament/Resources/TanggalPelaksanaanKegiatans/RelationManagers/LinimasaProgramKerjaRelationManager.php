@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use App\Models\QuartalDate;
+use Illuminate\Support\Carbon;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
@@ -178,7 +180,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->recordActions([
                 Action::make('preview_pdf')
                     ->visible(fn($record) => $record->url_file)
-                    ->label('Lihat PDF')
+                    ->label('Lihat Output')
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->modalHeading('Preview PDF')
                     ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
@@ -208,9 +210,9 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make(),
+                DeleteAction::make(),
 
                 // DissociateAction::make(),
-                // DeleteAction::make(),
             ]);
         // ->toolbarActions([
         //     BulkActionGroup::make([
@@ -222,10 +224,22 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     protected function syncLinimasa()
     {
-        $tanggalId = $this->ownerRecord->id;
-        $programKerjaId = $this->ownerRecord->id_program_kerja;
+        // 1. Inisiasi Variabel Dasar
+        $record = $this->ownerRecord;
+        $tanggalId = $record->id;
+        $programKerjaId = $record->id_program_kerja;
         $employeeId = auth()->user()?->employee?->id;
 
+        // Pastikan employee tersedia untuk menghindari error 500
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // 2. Sync data dari Aktivitas Kunci (Bawaan Asli)
         $aktivitasList = AktivitasKunci::query()
             ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
             ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
@@ -240,20 +254,19 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             )
         ")
             ->select('aktivitas_kunci.*')
-            ->with([
-                'faseProgramKerja.faseAktifitas',
-            ])
+            ->with(['faseProgramKerja.faseAktifitas'])
             ->get();
 
         foreach ($aktivitasList as $aktivitas) {
-            if ($aktivitas->faseProgramKerja->faseAktifitas->fase == 'Design') {
+            $fase = $aktivitas->faseProgramKerja->faseAktifitas->fase;
+
+            if ($fase == "Design") {
                 LinimasaProgramKerja::firstOrCreate(
                     [
                         'id_aktivitas_kunci' => $aktivitas->id,
                         'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
                     ],
                     [
-                        // default dari aktivitas_kunci
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => $aktivitas->created_at,
@@ -261,7 +274,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'aktual_selesai' => $aktivitas->updated_at,
                         'status' => 1,
                         'id_employee' => $employeeId,
-                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
+                        'input_phase' => $fase
                     ]
                 );
             } else {
@@ -271,16 +284,74 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
                     ],
                     [
-                        // default dari aktivitas_kunci
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'status' => 0,
-                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
+                        'input_phase' => $fase
                     ]
                 );
             }
         }
 
+        // 3. Sync Data Tambahan
+        $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
+        $tanggalSelesaiEvent = $record->tanggal_selesai_kegiatan;
+
+        // Catatan: Biasanya logika mencari rentang tanggal adalah: tanggal_mulai <= event dan tanggal_selesai >= event
+        $quartalDate = QuartalDate::where('tanggal_mulai', '<=', $tanggalMulaiEvent)
+            ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
+            ->first();
+
+        $additionalTasks = [
+            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Implementation and Monitoring', 'rencana_mulai' => $tanggalMulaiEvent, 'rencana_selesai' => $tanggalSelesaiEvent],
+            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning'],
+        ];
+
+        foreach ($additionalTasks as $task) {
+            $minTanggal = null;
+            $maxTanggal = null;
+
+            // Cek apakah tanggal sudah ditentukan secara manual di array (contoh: untuk Implementation)
+            if (isset($task['rencana_mulai']) && isset($task['rencana_selesai'])) {
+                $minTanggal = $task['rencana_mulai'];
+                $maxTanggal = $task['rencana_selesai'];
+            }
+            // Logika khusus untuk Planning berdasarkan QuartalDate
+            elseif ($task['input_phase'] === 'Planning' && $quartalDate) {
+                $minTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subMonth();
+                $maxTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subWeek();
+            }
+            // Fallback jika QuartalDate tidak ditemukan (menghindari error null database)
+            else {
+                $minTanggal = now();
+                $maxTanggal = now();
+            }
+
+            LinimasaProgramKerja::updateOrCreate(
+                [
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                ],
+                [
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    'url_file' => null,
+                    'status' => 1,
+                    // Mengambil input_phase dinamis dari array, jangan di-hardcode 'Planning'
+                    'input_phase' => $task['input_phase']
+                ]
+            );
+        }
+
+        // 4. Notifikasi Sukses
         Notification::make()
             ->title('Penarikan data berhasil')
             ->success()
