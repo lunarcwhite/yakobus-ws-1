@@ -162,7 +162,7 @@ class ProgramKerjasTable
             ->modifyQueryUsing(function (Builder $query) use ($user) {
                 $query->with(['anggaranProgramKerja', 'organization']);
 
-                if ($user->id_organization) {
+                if ($user && $user->id_organization) {
                     $query->where('id_organization', $user->id_organization);
                 }
 
