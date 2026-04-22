@@ -168,7 +168,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->title('Event budget berhasil diapprove')
                             ->success()
                             ->send();
-                        return $this->redirect('admin/approval-event');
+                        return $this->redirect('admin/approved-event');
                     })
                     ->closeModalByClickingAway(false)
                     ->successRedirectUrl(url('admin/approval-event')),
@@ -194,7 +194,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->send();
                     })
                     ->closeModalByClickingAway(false)
-                    ->successRedirectUrl(url('admin/approval-event')),
+                    ->successRedirectUrl(url('admin/approval-proposals')),
             ])
             ->recordActions([
                 Action::make('add_notes')
