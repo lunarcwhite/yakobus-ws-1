@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Utils\ProgramKerjaPicPicker;
 use App\Utils\QueryUtils;
@@ -10,43 +11,50 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\RestoreAction;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
-class ProjectRecycleBin extends Page implements HasActions, HasTable
+class ProjectUndangan extends Page implements HasActions, HasTable
 {
+    protected string $view = 'filament.pages.project-undangan';
 
     use HasPageShield;
     use InteractsWithTable;
 
-    protected string $view = 'filament.pages.project-recycle-bin';
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::Trash;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Bookmark;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
 
-    protected static ?string $navigationLabel = 'Project Recycle Bin';
+    protected static ?string $navigationLabel = 'Project Undangan';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 5;
 
     public function table(Table $table): Table
     {
+        $user = Auth::user();
+        $query = ProgramKerja::whereNot('id_organization', $user->id_organization);
         return $table
             ->query(
-                QueryUtils::applyAccessControl(ProgramKerja::onlyTrashed())
+                QueryUtils::applyAccessControl($query)
             )
-            ->defaultSort('deleted_at', 'desc')
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit/division')
+                    ->options(function () {
+                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+                    })
+            ])
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
-                    ->searchable(),
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->searchable()
@@ -54,24 +62,26 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
                     ->wrap(),
 
                 TextColumn::make('organization.nama_organization')
-                    ->label('Unit')
+                    ->label('Project owner')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
-
-                TextColumn::make('pic')
+                TextColumn::make('aktor.employee.nama')
                     ->getStateUsing(function (ProgramKerja $record) {
                         return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
                     })
                     ->label('PIC'),
-                TextColumn::make('deleted_at')
-                    ->label('Dihapus tanggal'),
 
             ])
             ->recordActions([
-                RestoreAction::make()
-                    ->successNotificationTitle('Project restored'),
-                ForceDeleteAction::make(),
-            ]);
+                Action::make('Lihat Project')
+                    ->button()
+                    ->color('info')
+                    ->icon('heroicon-m-eye')
+                    ->url(function ($record) {
+                        return ProgramKerjaResource::getUrl('view', ['record' => $record]);
+                    }),
+            ])
+            ->striped();
     }
 }

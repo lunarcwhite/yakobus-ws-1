@@ -39,6 +39,27 @@ use App\Enums\StatusApproval;
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+    public ?string $activeRelationManager = '0'; // Sebaiknya default sebagai string sesuai tipe datanya
+
+    public function mount(int | string $record): void
+    {
+        // 1. Jalankan fungsi mount bawaan Filament terlebih dahulu
+        parent::mount($record);
+
+        // 2. Baru jalankan logika custom kamu
+        $this->aktifRelation();
+    }
+
+    public function aktifRelation(): void
+    {
+        // 1. Gunakan kurung biasa () untuk method hasRole
+        // 2. Pastikan hasRole menerima string atau array
+        if (auth()->user()->hasRole('KEUANGAN')) {
+            $this->activeRelationManager = '0';
+        } else {
+            $this->activeRelationManager = '1';
+        }
+    }
 
     public function getRecord(): Model
     {
@@ -100,6 +121,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     public function hasCombinedRelationManagerTabsWithContent(): bool
     {
         return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Detail Event';
     }
 
     public function infolist(Schema $schema): Schema
@@ -455,13 +481,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->color('info')
                                                             ->button()
                                                             ->visible(function ($record) {
-                                                                return $record->status_approval_anggaran == StatusApproval::DIAJUKAN_KE_FINANCE;
+                                                                return $record->approvalProposal()->exists();
                                                             }),
                                                         Action::make('edit_budget')
                                                             ->label('Edit budget')
                                                             ->button()
                                                             ->hidden(function ($record) {
-                                                                return $record->status_approval_anggaran == StatusApproval::DIAJUKAN_KE_FINANCE;
+                                                                return $record->approvalProposal()->exists();
                                                             })
                                                             ->url(function ($record) {
                                                                 return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id_program_kerja, 'tanggalPelaksanaanKegiatan' => $record->id]);
@@ -473,11 +499,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->button()
                                                             ->requiresConfirmation()
                                                             ->hidden(function ($record) {
-                                                                return $record->status_approval_anggaran == StatusApproval::DIAJUKAN_KE_FINANCE;
+                                                                return $record->approvalProposal()->exists();
                                                             })
                                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
-                                                                $record->update([
-                                                                    'status_approval_anggaran' => StatusApproval::DIAJUKAN_KE_FINANCE
+                                                                $record->approvalProposal()->create([
+                                                                    'id_program_kerja' => $record->id_program_kerja,
                                                                 ]);
 
                                                                 Notification::make()

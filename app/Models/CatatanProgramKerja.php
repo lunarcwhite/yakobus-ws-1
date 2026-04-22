@@ -17,7 +17,7 @@ class CatatanProgramKerja extends Model
     ];
 
     protected $casts = [
-        'status_catatan' => StatusCatatan::class,
+        'status' => StatusCatatan::class,
     ];
 
     public function programKerja()

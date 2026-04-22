@@ -14,10 +14,6 @@ enum StatusApproval: int implements HasColor, HasLabel
     case DIAJUKAN_KE_PLH = 4;
     case DIREJECT_PLH = 5;
     case DIAPPROVE_PLH = 6;
-    case DIAJUKAN_KE_FINANCE = 7;
-    case DIAPPROVE_FINANCE = 8;
-    case DIREJECT_FINANCE = 9;
-
 
     public function getLabel(): ?string
     {
@@ -29,9 +25,6 @@ enum StatusApproval: int implements HasColor, HasLabel
             self::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
             self::DIREJECT_PLH => 'Direject oleh Executive Director',
             self::DIAPPROVE_PLH => 'Approved oleh Executive Director',
-            self::DIAJUKAN_KE_FINANCE => 'Diajukan ke Finance and Operation',
-            self::DIAPPROVE_FINANCE => 'Approved oleh Finance and Operation',
-            self::DIREJECT_FINANCE => 'Direject oleh Finance and Operation',
         };
     }
 
@@ -39,9 +32,9 @@ enum StatusApproval: int implements HasColor, HasLabel
     {
         return match ($this) {
             self::PENDING => 'gray',
-            self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_PLH, self::DIAPPROVE_FINANCE => 'success',
-            self::DIREJECT_KEPALA_UNIT, self::DIREJECT_PLH, self::DIREJECT_FINANCE => 'danger',
-            self::DIAJUKAN, self::DIAJUKAN_KE_PLH, self::DIAJUKAN_KE_FINANCE => 'info',
+            self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_PLH => 'success',
+            self::DIREJECT_KEPALA_UNIT, self::DIREJECT_PLH => 'danger',
+            self::DIAJUKAN, self::DIAJUKAN_KE_PLH => 'info',
         };
     }
 

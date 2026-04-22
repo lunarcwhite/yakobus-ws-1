@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Aktor;

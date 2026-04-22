@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\KepalaUnit;
 
 use App\Enums\StatusApproval;
 use App\Filament\Actions\ApproveProgramKerjaAction;

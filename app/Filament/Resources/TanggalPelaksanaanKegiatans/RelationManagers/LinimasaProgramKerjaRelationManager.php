@@ -28,6 +28,8 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Schemas\Components\Group;
+use Filament\Resources\Pages\Enums\ContentTabPosition;
+use Illuminate\Database\Eloquent\Model;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
@@ -47,6 +49,11 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         }
 
         return true;
+    }
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return auth()->user()->hasRole(['SUPER_ADMIN', 'PIC']);
     }
 
     public function form(Schema $schema): Schema

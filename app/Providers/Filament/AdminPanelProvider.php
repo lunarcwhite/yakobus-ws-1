@@ -120,8 +120,9 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
+                'Perencanaan Project',
                 'Approval',
-                'Proposal',
+                'Approval Proposal',
                 'Pengelolaan Program Kerja',
                 'Pengajuan Pencairan Anggaran',
                 'Konfirmasi Pengajuan',
