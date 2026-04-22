@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class LinimasaProgramKerja extends Model
 {
@@ -20,6 +21,32 @@ class LinimasaProgramKerja extends Model
         'id_tanggal_pelaksanaan_kegiatan',
         'input_phase'
     ];
+
+    protected static function booted(): void
+    {
+        // 1. Hapus file lama jika user mengupload file baru (Edit/Replace)
+        // atau jika user menghapus file dari form (menekan tanda X)
+        static::updating(function ($record) {
+            // Cek apakah kolom 'url_file' mengalami perubahan
+            if ($record->isDirty('url_file')) {
+                // Ambil nama file yang lama
+                $oldFile = $record->getOriginal('url_file');
+                
+                // Jika file lama ada, hapus dari storage 'public'
+                if ($oldFile && Storage::disk('public')->exists($oldFile)) {
+                    Storage::disk('public')->delete($oldFile);
+                }
+            }
+        });
+
+        // 2. Hapus file jika baris data dihapus (Delete Record)
+        static::deleted(function ($record) {
+            // Jika ada file terlampir, hapus dari storage
+            if ($record->url_file && Storage::disk('public')->exists($record->url_file)) {
+                Storage::disk('public')->delete($record->url_file);
+            }
+        });
+    }
 
     /**
      * Get the user that owns the LinimasaProgramKerja
