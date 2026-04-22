@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
+use App\Models\AktivitasKunci;
+use App\Models\LinimasaProgramKerja;
+use Filament\Actions\Action;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -11,29 +14,26 @@ use Filament\Actions\DissociateAction;
 use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use App\Models\AktivitasKunci;
-use App\Models\LinimasaProgramKerja;
-use Filament\Actions\Action;
-use Filament\Forms\Components\FileUpload;
-use Filament\Notifications\Notification;
-use Filament\Tables\Columns\TextInputColumn;
-use Filament\Schemas\Components\Group;
-use Filament\Resources\Pages\Enums\ContentTabPosition;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
     protected static string $relationship = 'linimasaProgramKerja';
+
     protected static ?string $pluralModelLabel = 'Linimasa event';
 
     protected static ?string $pluralLabel = 'Linimasa event';
@@ -93,6 +93,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->native(false),
                 FileUpload::make('url_file')
                     ->label('File (opsional)')
+                    ->directory('linimasa')
+                    ->disk('public')
                     ->acceptedFileTypes(['application/pdf']),
                 Toggle::make('status')
                     ->label('Status selesai'),
@@ -104,7 +106,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('kegiatan')
             ->modifyQueryUsing(
-                fn(Builder $query) => $query->with([
+                fn (Builder $query) => $query->with([
                     'aktivitasKunci.faseProgramKerja.faseAktifitas',
                     'employee',
                 ])->orderByRaw("
@@ -141,6 +143,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->date('d M Y'),
 
                 IconColumn::make('status')->boolean(),
+
             ])
             ->filters([
                 //
@@ -155,6 +158,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->modalHeading('Tarik Data Linimasa Project?')
                     ->hidden(function () {
                         $idEvent = $this->ownerRecord->id;
+
                         return LinimasaProgramKerja::whereNotNull('id_aktivitas_kunci')
                             ->where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
                             ->exists();
@@ -166,7 +170,39 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 // AssociateAction::make(),
             ])
             ->recordActions([
+                Action::make('preview_pdf')
+                    ->visible(fn ($record) => $record->url_file)
+                    ->label('Lihat PDF')
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->modalHeading('Preview PDF')
+                    ->modalContent(fn ($record): View => view('filament.components.pdf-preview', [
+                        'url' => Storage::url($record->url_file),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(fn ($action) => $action->label('Close'))
+                    ->modalFooterActions([
+                        Action::make('download_pdf')
+                            ->label('Download PDF')
+                            ->icon('heroicon-o-arrow-down-tray') // Swapped to the standard heroicon v2 download icon
+                            ->color('primary')
+                            ->action(function ($record) {
+                                $path = storage_path('app/public/'.$record->url_file);
+
+                                if (! file_exists($path)) {
+                                    Notification::make()
+                                        ->title('File tidak ditemukan')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                return response()
+                                    ->download($path);
+                            }),
+                    ]),
                 EditAction::make(),
+
                 // DissociateAction::make(),
                 // DeleteAction::make(),
             ]);
@@ -204,7 +240,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->get();
 
         foreach ($aktivitasList as $aktivitas) {
-            if ($aktivitas->faseProgramKerja->faseAktifitas->fase == "Design") {
+            if ($aktivitas->faseProgramKerja->faseAktifitas->fase == 'Design') {
                 LinimasaProgramKerja::firstOrCreate(
                     [
                         'id_aktivitas_kunci' => $aktivitas->id,
@@ -219,7 +255,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'aktual_selesai' => $aktivitas->updated_at,
                         'status' => 1,
                         'id_employee' => $employeeId,
-                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase
+                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
                     ]
                 );
             } else {
@@ -233,7 +269,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'status' => 0,
-                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase
+                        'input_phase' => $aktivitas->faseProgramKerja->faseAktifitas->fase,
                     ]
                 );
             }
