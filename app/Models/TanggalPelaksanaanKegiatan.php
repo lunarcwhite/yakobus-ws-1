@@ -210,6 +210,10 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         $linimasa = $this->linimasaProgramKerja;
 
+        if ($linimasa->isEmpty()) {
+            return "Perlu membuat linimasa terlebih dahulu";
+        }
+
         // Cek Rule 1: Tanggal rencana dan PIC (id_employee) belum lengkap
         $isIncompleteData = $linimasa->contains(function ($item) {
             return empty($item->rencana_mulai) ||

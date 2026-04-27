@@ -306,6 +306,31 @@ class ApprovalProposalsTable
                             ->success()
                             ->send();
                     }),
+                Action::make('reject_event')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->visible(function () {
+                        return auth()->user()->hasRole('KEPALA_UNIT');
+                    })
+                    ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $data = [
+                            'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                        ];
+
+                        // Buat data approval
+                        $record->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Event telah di reject')
+                            ->warning()
+                            ->send();
+                    }),
 
                 Action::make('submit_event_unit')
                     ->label('Approve dan Ajukan event (Eskalasi)')

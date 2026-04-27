@@ -38,29 +38,34 @@ use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use App\Utils\FormatAngkaJadiMataUang;
+use App\Enums\FasePerencanaan;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
-    public ?string $activeRelationManager = '0'; // Sebaiknya default sebagai string sesuai tipe datanya
+    public ?string $activeRelationManager = null;
 
     public function mount(int | string $record): void
     {
-        // 1. Jalankan fungsi mount bawaan Filament terlebih dahulu
+        // 1. Jalankan mount bawaan untuk mengisi $this->record
         parent::mount($record);
 
-        // 2. Baru jalankan logika custom kamu
+        // 2. Jalankan logika penentuan tab aktif
         $this->aktifRelation();
     }
 
     public function aktifRelation(): void
     {
-        // 1. Gunakan kurung biasa () untuk method hasRole
-        // 2. Pastikan hasRole menerima string atau array
-        if (auth()->user()->hasRole(['KEUANGAN', 'KEPALA_UNIT'])) {
-            $this->activeRelationManager = '0';
-        } else {
+        // Kita cek apakah relasi linimasaProgramKerja memiliki data atau tidak
+        // Menggunakan exists() lebih efisien daripada count() karena hanya mengecek keberadaan data
+        if (! $this->record->linimasaProgramKerja()->exists()) {
+            // Jika data TIDAK ADA (false), arahkan ke index '1' (tab kedua)
             $this->activeRelationManager = '1';
+        } else {
+            // Jika data ADA, set ke null agar mengikuti default Filament 
+            // (Biasanya akan membuka tab pertama atau index '0')
+            $this->activeRelationManager = null;
         }
     }
 
@@ -115,6 +120,33 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->title('Berhasil!')
                         ->body('Proposal berhasil diajukan ke Finance & Operation.')
                         ->success()
+                        ->send();
+                }),
+            Action::make('reject_event')
+                ->label('Reject event')
+                ->color('danger')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->whereHas('approvalProposal', function ($q) {
+                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                    })->exists();
+                })
+                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                ->tooltip('Reject event')
+                ->requiresConfirmation()
+                ->modalDescription('Reject event')
+                ->action(function ($record) {
+                    $data = [
+                        'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                    ];
+
+                    // Buat data approval
+                    $record->approvalProposal()->update($data);
+
+                    // Kirim notifikasi sukses
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Event telah di reject')
+                        ->warning()
                         ->send();
                 }),
 
@@ -207,29 +239,34 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 })
                 ->closeModalByClickingAway(false)
                 ->successRedirectUrl(url('admin/approved-event')),
-            // Action::make('RejectKeuangan')
-            //     ->visible(function () {
-            //         return auth()->user()->hasRole(['KEUANGAN'])
-            //             && $this->getOwnerRecord()->approvalProposal()->exists();
-            //     })
-            //     ->button()
-            //     ->color('danger')
-            //     ->requiresConfirmation()
-            //     ->modalHeading('Reject event budget')
-            //     ->action(function () {
-            //         $this->getOwnerRecord()->approvalProposal()->update([
-            //             'status_approved' => StatusApprovalProposal::DIREJECT,
-            //             'stamp_waktu_under_review' => null,
-            //             'status_under_review' => StatusApprovalProposal::DIREJECT
-            //         ]);
+            Action::make('reject_event_keuangan')
+                ->label('Reject event')
+                ->color('danger')
+                ->button()
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole('KEUANGAN') && $record->whereHas('approvalProposal', function ($q) {
+                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_FINANCE);
+                    })->exists();
+                })
+                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                ->tooltip('Reject event')
+                ->requiresConfirmation()
+                ->modalDescription('Reject event')
+                ->action(function ($record) {
+                    $data = [
+                        'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                    ];
 
-            //         Notification::make()
-            //             ->title('Event budget berhasil direject')
-            //             ->success()
-            //             ->send();
-            //     })
-            //     ->closeModalByClickingAway(false)
-            //     ->successRedirectUrl(url('admin/approval-proposals')),
+                    // Buat data approval
+                    $record->approvalProposal()->update($data);
+
+                    // Kirim notifikasi sukses
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Event telah di reject')
+                        ->warning()
+                        ->send();
+                }),
             Action::make('lihat_project')
                 ->label('Lihat project')
                 ->color('gray')
@@ -267,7 +304,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             Action::make('submit_event')
                 ->label('Submit proposal event')
                 ->color('info')
-                ->visible(fn($record) => !$record->approvalProposal()->exists() && $record->updateAnggaranProgramKerja()->exists())
+
+                ->visible(fn($record) => !$record->approvalProposal()->exists())
                 ->requiresConfirmation()
                 ->tooltip(function ($record) {
                     $reason = $record->getSubmitBlockReason();
@@ -293,6 +331,39 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     Notification::make()
                         ->title('Berhasil!')
                         ->body('Proposal berhasil disubmit.')
+                        ->success()
+                        ->send();
+                }),
+            Action::make('resubmit_event')
+                ->label('Ajukan kembali proposal event')
+                ->color('info')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole('PIC')
+                        && $record->approvalProposal()->exists() &&
+                        $record->approvalProposal()->whereIn('status_approved', [
+                            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                            StatusApprovalProposal::DIREJECT_FINANCE
+                        ])->exists();
+                })
+                ->requiresConfirmation()
+                ->tooltip(function ($record) {
+                    $reason = $record->getSubmitBlockReason();
+                    return $reason ?? 'Klik untuk submit kembali proposal';
+                })
+                ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
+                ->action(function ($record) {
+
+                    $record->approvalProposal()->update(
+                        [
+                            'id_program_kerja' => $record->id_program_kerja,
+                            'stamp_diajukan_ke_kepala_unit' => now(),
+                            'status_approved' => StatusApprovalProposal::DIAJUKAN,
+                        ]
+                    );
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal berhasil disubmit kembali.')
                         ->success()
                         ->send();
                 })
@@ -326,6 +397,47 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         return 'Perencanaan Event';
     }
 
+    // Menambahkan ikon pada tab konten utama
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-m-document-text';
+    }
+
+    // 1. Method untuk menampilkan Angka/Teks pada Badge
+    public function getContentTabBadge(): ?string
+    {
+        // 1. Ambil data record
+        $record = $this->getRecord();
+
+        // 2. Cegah error jika record belum ter-load sempurna
+        if (! $record) {
+            return null;
+        }
+
+        // 3. Eksekusi query
+        $count = $record->catatanEvent()
+            ->whereIn('fase_perencanaan', [
+                FasePerencanaan::EVENT,
+                FasePerencanaan::TUJUAN_EVENT,
+                FasePerencanaan::DAFTAR_PANITIA,
+                FasePerencanaan::DAFTAR_MATERI,
+                FasePerencanaan::DAFTAR_SDM,
+                FasePerencanaan::DAFTAR_KEBUTUHAN,
+                FasePerencanaan::DAFTAR_RUNDOWN,
+            ])
+            // Gunakan operator '!=' jika method whereNot bermasalah di versi Laravel Anda
+            ->where('created_by', '!=', auth()->id())
+            ->count();
+
+        // 4. (Opsional) Tampilkan "0" untuk saat ini agar Anda yakin fungsinya berjalan. 
+        // Jika sudah yakin jalan, Anda bisa kembalikan ke: return $count > 0 ? (string) $count : null;
+        return (string) $count;
+    }
+
+    public function getContentTabBadgeColor(): ?string
+    {
+        return 'warning';
+    }
     public function infolist(Schema $schema): Schema
     {
         $currentRecord = $this->getRecord();
@@ -356,6 +468,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     ->contained(false)
                     ->tabs([
                         Tab::make('Event')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::EVENT)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->schema([
                                 Tabs::make('Tabs')
                                     ->tabs([
@@ -368,14 +489,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->schema([
                                                 Section::make('Event')
                                                     ->heading(function ($record) {
-                                                        return $record->nama_kegiatan;
+                                                        $budget = '';
+                                                        $adaBudget = $record->anggaranProgramKerja()->exists();
+                                                        if ($adaBudget) {
+                                                            $budget = " - Budget: " . FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja()->sum('total_budget_line'));
+                                                        }
+                                                        return $record->nama_kegiatan . $budget;
                                                     })
                                                     // ->collapsed()
                                                     ->collapsible()
                                                     ->headerActions([
                                                         Action::make('edit_event')
-                                                            ->visible(function () {
-                                                                return auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                                            ->visible(function ($record) {
+                                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                                    ])->exists());
                                                             })
                                                             ->label('Edit event')
                                                             ->button()
@@ -400,17 +530,48 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                                                         Action::make('add_notes')
                                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
-                                                                // Map collection menjadi array yang sesuai dengan format Repeater
-                                                                'catatanEvent' => $record->catatanEvent->map(fn($item) => [
-                                                                    'catatan' => $item->catatan,
-                                                                ])->toArray(),
+                                                                'catatanEvent' => $record->catatanEvent()
+                                                                    ->where('fase_perencanaan', FasePerencanaan::EVENT)
+                                                                    ->where('created_by', auth()->user()->id)
+                                                                    ->get()
+                                                                    ->map(fn($item) => [
+                                                                        'catatan' => $item->catatan,
+                                                                    ])
+                                                                    ->toArray(),
                                                             ])
                                                             ->color('gray')
-                                                            ->label('Buat catatan')
+                                                            ->label('Tambah atau lihat catatan')
+                                                            ->icon('heroicon-m-pencil-square')
                                                             ->button()
                                                             ->requiresConfirmation()
                                                             ->modalWidth('4xl')
                                                             ->schema([
+                                                                RepeatableEntry::make('createdCatatan')
+                                                                    ->label('Catatan yang dibuat')
+                                                                    ->getStateUsing(
+                                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                                        $record->catatanEvent()
+                                                                            ->where('fase_perencanaan', FasePerencanaan::EVENT)
+                                                                            ->get()
+                                                                            ->map(fn($item) => [
+                                                                                'catatan' => $item->catatan,
+                                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                                'created_at' => $item->created_at,
+                                                                            ])
+                                                                            ->toArray()
+                                                                    )
+                                                                    ->table([
+                                                                        TableColumn::make('Catatan'),
+                                                                        TableColumn::make('Dibuat oleh'),
+                                                                        TableColumn::make('Dibuat tanggal')
+                                                                    ])
+                                                                    ->schema([
+                                                                        TextEntry::make('catatan')
+                                                                            ->label('Catatan event')
+                                                                            ->multiLineFormat(),
+                                                                        TextEntry::make('created_by'),
+                                                                        TextEntry::make('created_at')
+                                                                    ]),
                                                                 Repeater::make('catatanEvent')
                                                                     ->reorderable(false)
                                                                     ->hiddenLabel()
@@ -427,6 +588,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                         return $catatan;
                                                                     })
                                                                     ->schema([
+                                                                        Hidden::make('created_by')
+                                                                            ->default(function () {
+                                                                                return auth()->user()->id;
+                                                                            }),
+                                                                        Hidden::make('fase_perencanaan')
+                                                                            ->default(function () {
+                                                                                return FasePerencanaan::EVENT;
+                                                                            }),
                                                                         Textarea::make('catatan')
                                                                             ->label('Catatan event')
                                                                             ->rows(3)
@@ -445,7 +614,6 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     // Jika user menghapus semua repeater, hapus juga di database
                                                                     $record->catatanEvent()->delete();
                                                                 }
-
                                                                 Notification::make()
                                                                     ->title('Catatan berhasil diperbarui')
                                                                     ->success()
@@ -665,6 +833,16 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ]),
 
                         Tab::make('Tujuan event')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
+
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat tujuan event')->count() > 0;
                             })
@@ -694,8 +872,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => $statusTujuan['is_found'])
                                     ->headerActions([
                                         Action::make('edit_tujuan')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
+
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit tujuan event')
                                             ->icon('heroicon-m-pencil-square')
@@ -705,6 +889,98 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::TUJUAN_EVENT;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('programKerja.outcome')
@@ -740,6 +1016,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ]),
                             ]),
                         Tab::make('Daftar Panitia')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->count() > 0;
                             })
@@ -770,8 +1055,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
                                         Action::make('edit_panitia')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
+
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit Kepanitiaan')
                                             ->icon('heroicon-m-pencil-square')
@@ -781,6 +1072,98 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::DAFTAR_PANITIA;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('panitiaEvent') // Sesuai key array di state()
@@ -815,6 +1198,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ]),
                             ]),
                         Tab::make('Daftar Materi')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->count() > 0;
                             })
@@ -845,8 +1237,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->description('Daftar materi event.')
                                     ->headerActions([
                                         Action::make('edit_materi')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
+
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit Materi')
                                             ->icon('heroicon-m-pencil-square')
@@ -856,6 +1254,98 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::DAFTAR_MATERI;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('daftarMateri')
@@ -886,6 +1376,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             })
                             ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->schema([
                                 EmptyState::make('panitia_state')
                                     ->heading($statusSdm['data'])
@@ -911,8 +1410,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->description('Daftar sdm non panitia berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
                                         Action::make('edit_sdm')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
+
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit SDM')
                                             ->icon('heroicon-m-pencil-square')
@@ -922,6 +1427,98 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::DAFTAR_SDM;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('daftarSdmNonPanitia') // Sesuai key array di state()
@@ -1007,6 +1604,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         //             ])
                         //     ]),
                         Tab::make('Daftar Kebutuhan')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->count() > 0;
                             })
@@ -1038,8 +1644,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     // ->collapsed()
                                     ->headerActions([
                                         Action::make('edit_kebutuhan')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit kebutuhan event')
                                             ->icon('heroicon-m-pencil-square')
@@ -1047,6 +1658,98 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::DAFTAR_KEBUTUHAN;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('kebutuhanEvent')
@@ -1160,6 +1863,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                             ]),
                         Tab::make('Rundown event')
+                            ->badge(
+                                function ($record) {
+                                    return $record->catatanEvent()->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)->whereNot('created_by', auth()->user()->id)->count();
+                                }
+                            )
+                            ->badgeColor('info')
+                            ->badgeTooltip(function () {
+                                return "Ada catatan";
+                            })
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->count() > 0;
                             })
@@ -1191,17 +1903,114 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->description('Event rundown.')
                                     ->headerActions([
                                         Action::make('edit_rundown')
-                                            ->hidden(function () {
-                                                return !auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+                                            ->visible(function ($record) {
+                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
+                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                        StatusApprovalProposal::DIREJECT_FINANCE
+                                                    ])->exists());
                                             })
                                             ->label('Edit Rundown')
                                             ->icon('heroicon-m-pencil-square')
                                             ->visible(function ($record) {
                                                 return $record->rundownTanggal()->exists();
                                             })
+                                            ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
+                                        Action::make('add_notes')
+                                            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
+                                                'catatanEvent' => $record->catatanEvent()
+                                                    ->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)
+                                                    ->where('created_by', auth()->user()->id)
+                                                    ->get()
+                                                    ->map(fn($item) => [
+                                                        'catatan' => $item->catatan,
+                                                    ])
+                                                    ->toArray(),
+                                            ])
+                                            ->color('gray')
+                                            ->label('Tambah atau lihat catatan')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->button()
+                                            ->requiresConfirmation()
+                                            ->modalWidth('4xl')
+                                            ->schema([
+                                                RepeatableEntry::make('createdCatatan')
+                                                    ->label('Catatan yang dibuat')
+                                                    ->getStateUsing(
+                                                        fn(TanggalPelaksanaanKegiatan $record): array =>
+                                                        $record->catatanEvent()
+                                                            ->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)
+                                                            ->get()
+                                                            ->map(fn($item) => [
+                                                                'catatan' => $item->catatan,
+                                                                'created_by' => $item->user?->name ?? 'User Tidak Ditemukan',
+                                                                'created_at' => $item->created_at,
+                                                            ])
+                                                            ->toArray()
+                                                    )
+                                                    ->table([
+                                                        TableColumn::make('Catatan'),
+                                                        TableColumn::make('Dibuat oleh'),
+                                                        TableColumn::make('Dibuat tanggal')
+                                                    ])
+                                                    ->schema([
+                                                        TextEntry::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->multiLineFormat(),
+                                                        TextEntry::make('created_by'),
+                                                        TextEntry::make('created_at')
+                                                    ]),
+                                                Repeater::make('catatanEvent')
+                                                    ->reorderable(false)
+                                                    ->hiddenLabel()
+                                                    ->collapsible()
+                                                    ->cloneable()
+                                                    ->addActionLabel('Tambah Catatan')
+                                                    ->live(true)
+                                                    ->itemLabel(function (array $state): string {
+                                                        $catatan = 'Catatan event';
+                                                        if (! empty($state['catatan'])) {
+                                                            $catatan = $state['catatan'];
+                                                        }
+
+                                                        return $catatan;
+                                                    })
+                                                    ->schema([
+                                                        Hidden::make('created_by')
+                                                            ->default(function () {
+                                                                return auth()->user()->id;
+                                                            }),
+                                                        Hidden::make('fase_perencanaan')
+                                                            ->default(function () {
+                                                                return FasePerencanaan::DAFTAR_RUNDOWN;
+                                                            }),
+                                                        Textarea::make('catatan')
+                                                            ->label('Catatan event')
+                                                            ->rows(3)
+                                                            ->required(),
+                                                    ]),
+                                            ])
+                                            ->modalHeading('Catatan event')
+                                            ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
+                                                if (! empty($data['catatanEvent'])) {
+                                                    // 1. Hapus catatan lama agar tidak duplikat
+                                                    $record->catatanEvent()->delete();
+
+                                                    // 2. Simpan ulang semua catatan dari repeater
+                                                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                                                } else {
+                                                    // Jika user menghapus semua repeater, hapus juga di database
+                                                    $record->catatanEvent()->delete();
+                                                }
+                                                Notification::make()
+                                                    ->title('Catatan berhasil diperbarui')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->closeModalByClickingAway(false),
                                     ])
                                     ->schema([
                                         RepeatableEntry::make('rundownTanggal')

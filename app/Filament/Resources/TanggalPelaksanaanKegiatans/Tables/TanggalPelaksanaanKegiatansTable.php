@@ -146,7 +146,7 @@ class TanggalPelaksanaanKegiatansTable
                     ->tooltip(function ($record) {
                         // Tooltip jika linimasa sama sekali belum dibuat
                         if ($record->linimasaProgramKerja->isEmpty()) {
-                            return 'Harap sinkronisasi linimasa terlebih dahulu.';
+                            return 'Harap membuat linimasa terlebih dahulu.';
                         }
 
                         $unfinished = $record->getUnfinishedPlanningActivities();

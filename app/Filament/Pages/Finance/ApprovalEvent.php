@@ -309,6 +309,9 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                 Action::make('submit_event')
                     ->label('Approve event')
                     ->color('info')
+                    ->button()
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+
                     ->requiresConfirmation()
                     ->tooltip('Approve event')
                     ->modalDescription('Approve event')
@@ -327,7 +330,33 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->body('Proposal berhasil diapprove.')
                             ->success()
                             ->send();
+                    }),
+                Action::make('reject_event')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->button()
+                    ->visible(function () {
+                        return auth()->user()->hasRole('KEUANGAN');
                     })
+                    ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $data = [
+                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                        ];
+
+                        // Buat data approval
+                        $record->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Event telah di reject')
+                            ->warning()
+                            ->send();
+                    }),
             ])
             ->defaultSort('stamp_diapprove_kepala_unit', 'desc');
     }
