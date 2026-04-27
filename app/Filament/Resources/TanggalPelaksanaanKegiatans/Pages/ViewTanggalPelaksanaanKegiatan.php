@@ -237,8 +237,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->success()
                         ->send();
                 })
-                ->closeModalByClickingAway(false)
-                ->successRedirectUrl(url('admin/approved-event')),
+                ->closeModalByClickingAway(false),
             Action::make('reject_event_keuangan')
                 ->label('Reject event')
                 ->color('danger')
@@ -403,41 +402,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         return 'heroicon-m-document-text';
     }
 
-    // 1. Method untuk menampilkan Angka/Teks pada Badge
-    public function getContentTabBadge(): ?string
+    public function getTabBadge()
     {
-        // 1. Ambil data record
-        $record = $this->getRecord();
-
-        // 2. Cegah error jika record belum ter-load sempurna
-        if (! $record) {
-            return null;
-        }
-
-        // 3. Eksekusi query
-        $count = $record->catatanEvent()
-            ->whereIn('fase_perencanaan', [
-                FasePerencanaan::EVENT,
-                FasePerencanaan::TUJUAN_EVENT,
-                FasePerencanaan::DAFTAR_PANITIA,
-                FasePerencanaan::DAFTAR_MATERI,
-                FasePerencanaan::DAFTAR_SDM,
-                FasePerencanaan::DAFTAR_KEBUTUHAN,
-                FasePerencanaan::DAFTAR_RUNDOWN,
-            ])
-            // Gunakan operator '!=' jika method whereNot bermasalah di versi Laravel Anda
-            ->where('created_by', '!=', auth()->id())
-            ->count();
-
-        // 4. (Opsional) Tampilkan "0" untuk saat ini agar Anda yakin fungsinya berjalan. 
-        // Jika sudah yakin jalan, Anda bisa kembalikan ke: return $count > 0 ? (string) $count : null;
-        return (string) $count;
+        return 0;
     }
 
-    public function getContentTabBadgeColor(): ?string
-    {
-        return 'warning';
-    }
     public function infolist(Schema $schema): Schema
     {
         $currentRecord = $this->getRecord();
@@ -672,8 +641,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->icon('heroicon-o-check-circle'),
                                                             ])->columns(2),
                                                         Group::make()
-                                                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereIn('frekuensi', [
+                                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return $record->whereNotIn('frekuensi', [
                                                                     StatusFrekuensi::Bulanan,
                                                                     StatusFrekuensi::Bulan2,
                                                                     StatusFrekuensi::Kuartal
@@ -692,8 +661,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->label('Jam selesai event'),
                                                             ])->columns(2),
                                                         Group::make()
-                                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereIn('frekuensi', [
+                                                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return $record->whereNotIn('frekuensi', [
                                                                     StatusFrekuensi::Bulanan,
                                                                     StatusFrekuensi::Bulan2,
                                                                     StatusFrekuensi::Kuartal
