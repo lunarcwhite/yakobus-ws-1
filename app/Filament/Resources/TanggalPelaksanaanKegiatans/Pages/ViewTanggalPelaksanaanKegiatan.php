@@ -505,7 +505,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ])->columns(2),
                                                         Group::make()
                                                             ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereIn('status_frekuensi', [
+                                                                return $record->whereIn('frekuensi', [
                                                                     StatusFrekuensi::Bulanan,
                                                                     StatusFrekuensi::Bulan2,
                                                                     StatusFrekuensi::Kuartal
@@ -523,34 +523,40 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('jam_selesai')
                                                                     ->label('Jam selesai event'),
                                                             ])->columns(2),
-
-                                                        RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
-                                                            ->label('Tanggal pelaksaan')
-                                                            // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                                        Group::make()
                                                             ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
+                                                                return $record->whereIn('frekuensi', [
+                                                                    StatusFrekuensi::Bulanan,
+                                                                    StatusFrekuensi::Bulan2,
+                                                                    StatusFrekuensi::Kuartal
+                                                                ]);
                                                             })
-                                                            ->table([
-                                                                TableColumn::make('Event start date'),
-                                                                TableColumn::make('Event end date'),
-                                                                TableColumn::make('Jam mulai'),
-                                                                TableColumn::make('Jam selesai'),
-                                                            ])
                                                             ->schema([
-                                                                TextEntry::make('tanggal_mulai')
-                                                                    ->label('Event start date')
-                                                                    ->date('d M Y'),
+                                                                RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
+                                                                    ->label('Tanggal pelaksaan')
+                                                                    // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
+                                                                    ->table([
+                                                                        TableColumn::make('Event start date'),
+                                                                        TableColumn::make('Event end date'),
+                                                                        TableColumn::make('Jam mulai'),
+                                                                        TableColumn::make('Jam selesai'),
+                                                                    ])
+                                                                    ->schema([
+                                                                        TextEntry::make('tanggal_mulai')
+                                                                            ->label('Event start date')
+                                                                            ->date('d M Y'),
 
-                                                                TextEntry::make('tanggal_selesai')
-                                                                    ->label('Event end date')
-                                                                    ->date('d M Y'),
+                                                                        TextEntry::make('tanggal_selesai')
+                                                                            ->label('Event end date')
+                                                                            ->date('d M Y'),
 
-                                                                TextEntry::make('jam_mulai')
-                                                                    ->label('Jam mulai'),
+                                                                        TextEntry::make('jam_mulai')
+                                                                            ->label('Jam mulai'),
 
-                                                                TextEntry::make('jam_selesai')
-                                                                    ->label('Jam selesai'),
-                                                            ]),
+                                                                        TextEntry::make('jam_selesai')
+                                                                            ->label('Jam selesai'),
+                                                                    ]),
+                                                            ])->columnSpanFull(),
                                                         RepeatableEntry::make('kegiatanOutputKunci')
                                                             ->hiddenLabel()
                                                             ->table([

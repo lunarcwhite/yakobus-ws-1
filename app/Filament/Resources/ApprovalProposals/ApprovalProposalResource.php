@@ -36,7 +36,10 @@ class ApprovalProposalResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = ApprovalProposal::where('status_approved', StatusApprovalProposal::DIAJUKAN)->count();
+        $count = ApprovalProposal::where('status_approved', StatusApprovalProposal::DIAJUKAN)
+            ->whereHas('programKerja', function ($query) {
+                $query->where('id_organization', auth()->user()->id_organization);
+            })->count();
 
         return $count > 0 ? (string) $count : null;
     }

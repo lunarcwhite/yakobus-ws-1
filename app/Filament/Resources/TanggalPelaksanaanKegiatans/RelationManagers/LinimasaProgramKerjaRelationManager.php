@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use App\Models\QuartalDate;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\Carbon;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
@@ -285,13 +287,12 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 DeleteAction::make(),
 
                 // DissociateAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
             ]);
-        // ->toolbarActions([
-        //     BulkActionGroup::make([
-        //         DissociateBulkAction::make(),
-        //         DeleteBulkAction::make(),
-        //     ]),
-        // ]);
     }
 
     protected function syncLinimasa()
