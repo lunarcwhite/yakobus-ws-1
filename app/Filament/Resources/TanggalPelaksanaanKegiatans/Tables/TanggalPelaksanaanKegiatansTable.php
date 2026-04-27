@@ -160,6 +160,9 @@ class TanggalPelaksanaanKegiatansTable
                         // Return null agar tooltip tidak muncul (karena semua sudah selesai)
                         return null;
                     }),
+                TextColumn::make('approvalProposal.status_approved')
+                    ->badge()
+                    ->label('Status approval'),
             ])
             ->recordActions([
                 ViewAction::make(),

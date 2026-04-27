@@ -50,18 +50,26 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        $status = $this->ownerRecord->whereHas('approvalProposal', function ($query) {
-            $query->whereIn('status_approved', [
-                StatusApprovalProposal::DIREJECT_FINANCE,
-                StatusApprovalProposal::DIREJECT_KEPALA_UNIT
-            ]);
-        })
-            ->exists();
-        if ($status) {
-            return false;
+
+        $isReadOnly = true;
+        $ada = $this->ownerRecord->approvalProposal()->exists();
+
+        if ($ada) {
+            $status = $this->ownerRecord->whereHas('approvalProposal', function ($query) {
+                $query->whereIn('status_approved', [
+                    StatusApprovalProposal::DIREJECT_FINANCE,
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT
+                ]);
+            })
+                ->exists();
+            if ($status) {
+                $isReadOnly = false;
+            }
+        } else {
+            $isReadOnly = false;
         }
 
-        return true;
+        return $isReadOnly;
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -420,11 +428,17 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->label('Total budget')
                             ->html()
                             ->using(function (Builder $query) {
-                                // 1. Hitung total dari data yang sedang difilter/tampil di tabel saat ini
+                                // 1. Hitung total dari data yang sedang difilter/tampil di grup tabel saat ini
                                 $totalSekarang = (float) $query->sum('total_budget_line');
 
-                                // 2. Hitung total dari relasi updateAnggaranProgramKerja melalui ownerRecord
-                                $totalDesain = (float) $this->ownerRecord->updateAnggaranProgramKerja()->sum('total_budget_line');
+                                // [PERBAIKAN ADA DI SINI]
+                                // Ambil ID dari record-record yang tergabung dalam grup/filter saat ini
+                                $recordIdsInGroup = $query->pluck('id')->toArray();
+
+                                // 2. Hitung total dari relasi updateAnggaranProgramKerja HANYA untuk record yang ada di dalam grup ini
+                                $totalDesain = (float) $this->ownerRecord->updateAnggaranProgramKerja()
+                                    ->whereIn('id_anggaran_program_kerja', $recordIdsInGroup)
+                                    ->sum('total_budget_line');
 
                                 // 3. Format secara manual karena kita mereturn string HTML
                                 $formatSekarang = 'Rp ' . number_format($totalSekarang, 0, ',', '.');
@@ -440,7 +454,6 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     $teksPersen = $simbol . round($persentase, 1) . "%";
 
                                     // Tentukan warna berdasarkan persentase
-                                    // Merah (#ef4444) jika > 20%, Kuning/Oranye (#f59e0b) jika naik tapi < 20%, Hijau (#10b981) jika turun/minus
                                     $warnaText = '#f59e0b';
                                     if ($persentase > 20) {
                                         $warnaText = '#ef4444';
@@ -454,58 +467,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                 return "{$formatSekarang}<br><span style='font-size: 0.875rem; color: #000000; font-weight: normal;'>Desain: {$formatDesain}{$htmlPersentase}</span>";
                             })
-                    ),
+                    )
             ])
             ->filters([
                 //
             ])
             ->headerActions([
                 CreateAction::make(),
-                Action::make('Approve')
-                    ->visible(function () {
-                        return auth()->user()->hasRole(['KEUANGAN'])
-                            && $this->getOwnerRecord()->approvalProposal()->exists();
-                    })
-                    ->button()
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve event budget')
-                    ->action(function () {
-                        $this->getOwnerRecord()->approvalProposal()->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                            'stamp_waktu_approved' => now(),
-                        ]);
-
-                        Notification::make()
-                            ->title('Event berhasil diapprove')
-                            ->success()
-                            ->send();
-                    })
-                    ->closeModalByClickingAway(false)
-                    ->successRedirectUrl(url('admin/approved-event')),
-                Action::make('Reject')
-                    ->visible(function () {
-                        return auth()->user()->hasRole(['KEUANGAN'])
-                            && $this->getOwnerRecord()->approvalProposal()->exists();
-                    })
-                    ->button()
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reject event budget')
-                    ->action(function () {
-                        $this->getOwnerRecord()->approvalProposal()->update([
-                            'status_approved' => StatusApprovalProposal::DIREJECT,
-                            'stamp_waktu_under_review' => null,
-                            'status_under_review' => StatusApprovalProposal::DIREJECT
-                        ]);
-
-                        Notification::make()
-                            ->title('Event budget berhasil direject')
-                            ->success()
-                            ->send();
-                    })
-                    ->closeModalByClickingAway(false)
-                    ->successRedirectUrl(url('admin/approval-proposals')),
             ])
             ->recordActions([
                 Action::make('add_notes')

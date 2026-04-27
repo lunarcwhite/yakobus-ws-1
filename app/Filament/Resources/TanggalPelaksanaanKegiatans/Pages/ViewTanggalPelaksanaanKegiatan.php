@@ -36,6 +36,8 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\Anggaran
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -82,6 +84,152 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('submit_event_kepala_unit')
+                ->button()
+                ->label('Approve dan Ajukan event')
+                ->color('info')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->whereHas('approvalProposal', function ($q) {
+                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                    })->exists();
+                })
+                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                ->requiresConfirmation()
+                ->modalDescription('Approve dan ajukan event ke Finance & Operation')
+                ->action(function ($record) {
+                    $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
+                    if (!$record->anggaranProgramKerja()->exists()) {
+                        $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+                    }
+                    $data = [
+                        'status_approved' => $status,
+                        'stamp_diapprove_kepala_unit' => now()
+                    ];
+
+                    // Buat data approval
+                    $record->approvalProposal()->update($data);
+
+                    // Kirim notifikasi sukses
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal berhasil diajukan ke Finance & Operation.')
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('submit_event_unit')
+                ->label('Approve dan Ajukan event (Eskalasi)')
+                ->color('info')
+                ->button()
+                ->requiresConfirmation()
+                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                ->modalDescription('Apakah Anda yakin ingin mengambil alih approval dan mengajukan event ini ke Finance & Operation?')
+                ->visible(function ($record) {
+                    // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
+                    if (!auth()->user()->hasRole('UNIT')) {
+                        return false;
+                    }
+
+                    // 2. Cek Status: Hanya muncul jika statusnya masih DIAJUKAN
+                    // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove)
+                    if ($record->status_approval !== StatusApprovalProposal::DIAJUKAN) {
+                        return false;
+                    }
+
+                    // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
+                    if (empty($record->stamp_diajukan_ke_kepala_unit)) {
+                        return false; // Jaga-jaga jika stamp kosong
+                    }
+
+                    // Ambil data libur dari cache (yang sudah di-set di method table column sebelumnya)
+                    $holidayDates = Cache::get('holiday_dates_array', []);
+
+                    $deadline = Carbon::parse($record->stamp_diajukan_ke_kepala_unit);
+                    $daysAdded = 0;
+
+                    while ($daysAdded < 5) {
+                        $deadline->addDay();
+                        if (!$deadline->isWeekend() && !in_array($deadline->format('Y-m-d'), $holidayDates)) {
+                            $daysAdded++;
+                        }
+                    }
+                    $deadline->endOfDay();
+
+                    // Mengembalikan nilai true (muncul) HANYA jika waktu sekarang melewati deadline
+                    return now()->isAfter($deadline);
+                })
+                ->action(function ($record) {
+                    $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT;
+                    if (!$record->anggaranProgramKerja()->exists()) {
+                        $status = StatusApprovalProposal::DIAPPROVE_UNIT;
+                    }
+                    $data = [
+                        'status_approved' => $status,
+                        'stamp_diapprove_kepala_unit' => now(),
+                        'stamp_waktu_under_review' => now(),
+                    ];
+
+                    // Buat data approval
+                    $record->update($data);
+
+                    // Kirim notifikasi sukses
+                    Notification::make()
+                        ->title('Eskalasi Berhasil!')
+                        ->body('Proposal telah diambil alih dan berhasil diajukan ke Finance & Operation.')
+                        ->success()
+                        ->send();
+                }),
+            Action::make('ApproveKeuangan')
+                ->label('Approve')
+                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['KEUANGAN'])
+                        && $record->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', [StatusApprovalProposal::DIAJUKAN_KE_FINANCE, StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT]);
+                        })->exists();
+                })
+                ->button()
+                ->color('info')
+                ->requiresConfirmation()
+                ->modalHeading('Approve event budget')
+                ->action(function ($record) {
+                    $record->approvalProposal()->update([
+                        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                        'stamp_waktu_approved' => now(),
+                    ]);
+
+                    Notification::make()
+                        ->title('Event berhasil diapprove')
+                        ->success()
+                        ->send();
+                })
+                ->closeModalByClickingAway(false)
+                ->successRedirectUrl(url('admin/approved-event')),
+            // Action::make('RejectKeuangan')
+            //     ->visible(function () {
+            //         return auth()->user()->hasRole(['KEUANGAN'])
+            //             && $this->getOwnerRecord()->approvalProposal()->exists();
+            //     })
+            //     ->button()
+            //     ->color('danger')
+            //     ->requiresConfirmation()
+            //     ->modalHeading('Reject event budget')
+            //     ->action(function () {
+            //         $this->getOwnerRecord()->approvalProposal()->update([
+            //             'status_approved' => StatusApprovalProposal::DIREJECT,
+            //             'stamp_waktu_under_review' => null,
+            //             'status_under_review' => StatusApprovalProposal::DIREJECT
+            //         ]);
+
+            //         Notification::make()
+            //             ->title('Event budget berhasil direject')
+            //             ->success()
+            //             ->send();
+            //     })
+            //     ->closeModalByClickingAway(false)
+            //     ->successRedirectUrl(url('admin/approval-proposals')),
             Action::make('lihat_project')
                 ->label('Lihat project')
                 ->color('gray')
@@ -114,15 +262,12 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->visible(function ($record) {
                     return $record->approvalProposal()->exists();
                 })
-                ->hidden(function () {
-                    return !auth()->user()->hasRole('PIC');
-                })
                 ->disabled(),
 
             Action::make('submit_event')
                 ->label('Submit proposal event')
                 ->color('info')
-                ->hidden(fn($record) => $record->approvalProposal()->exists())
+                ->visible(fn($record) => !$record->approvalProposal()->exists() && $record->updateAnggaranProgramKerja()->exists())
                 ->requiresConfirmation()
                 ->tooltip(function ($record) {
                     $reason = $record->getSubmitBlockReason();
@@ -856,6 +1001,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         //             ])
                         //     ]),
                         Tab::make('Daftar Kebutuhan')
+                            ->visible(function ($record) {
+                                return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->count() > 0;
+                            })
                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([

@@ -62,12 +62,13 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
             'tanggalPelaksanaanKegiatan.employee',
             'tanggalPelaksanaanKegiatan.programKerja'
         ])
-            ->whereNot('status_approved', StatusApprovalProposal::DIAJUKAN);
+            ->whereNot('status_approved', StatusApprovalProposal::DIAJUKAN)
+            ->whereHas('programKerja', function ($q) {
+                $q->where('id_organization', auth()->user()->id_organization);
+            });
 
         return $table
-            ->query(function ($query) {
-                return QueryUtils::applyAccessControl($query, 'programKerja');
-            })
+            ->query($query)
             ->striped()
             ->columns([
                 TextColumn::make('rule_bisnis')
