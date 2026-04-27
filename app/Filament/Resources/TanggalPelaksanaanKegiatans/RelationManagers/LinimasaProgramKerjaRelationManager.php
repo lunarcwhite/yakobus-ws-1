@@ -49,10 +49,6 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         return true;
     }
 
-    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
-    {
-        return auth()->user()->hasRole(['SUPER_ADMIN', 'PIC']);
-    }
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -91,7 +87,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 FileUpload::make('url_file')
                     ->label('File')
                     ->directory('linimasa')
-                    ->belowContent('Maximum file size: 12 MB')
+                    ->belowContent('Maximum file size 12 MB dengan format PDF')
                     ->disk('public')
                     ->maxSize(12 * 1024)
                     ->acceptedFileTypes(['application/pdf'])
@@ -142,7 +138,17 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->label('Fase'),
 
                 TextColumn::make('kegiatan')
-                    ->label('Kegiatan')
+                    ->url(function ($record): ?string {
+                        // Cek apakah data ini memiliki slug (karena ada yang nilainya null)
+                        if ($record->slug) {
+                            // Sesuaikan '/admin/tanggal-pelaksanaan-kegiatans/' dengan prefix URL panel/resource Anda
+                            return url('/admin/tanggal-pelaksanaan-kegiatans/' . $record->slug);
+                        }
+
+                        // Jika null (misal: fase pelaksanaan), kembalikan null agar teks tidak menjadi link
+                        return null;
+                    })
+                    ->color(fn($record) => $record->slug ? 'info' : null) // Beri warna hanya jika ada link
                     ->wrap(),
 
                 TextColumn::make('output')
@@ -151,7 +157,65 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 TextColumn::make('rencana_mulai')
                     ->date('d M Y'),
                 TextColumn::make('rencana_selesai')
-                    ->date('d M Y'),
+                    ->date('d M Y')
+                    ->color(function ($record) {
+                        // Jika sudah selesai, beri warna hijau (opsional) atau kembalikan null
+                        if ($record->status) {
+                            return 'success';
+                        }
+
+                        if (!$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $now = \Carbon\Carbon::now();
+
+                        // Menghitung sisa hari (negatif jika sudah lewat)
+                        $daysLeft = $now->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return 'danger'; // Terlewat (Overdue) -> Merah
+                        } elseif ($daysLeft <= 7) {
+                            return 'warning'; // Mendekati deadline (H-7) -> Kuning/Warning
+                        }
+
+                        return null; // Masih lama -> Warna standar
+                    })
+                    ->icon(function ($record) {
+                        if ($record->status || !$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $daysLeft = \Carbon\Carbon::now()->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return 'heroicon-m-x-circle'; // Ikon silang merah
+                        } elseif ($daysLeft <= 7) {
+                            return 'heroicon-m-exclamation-triangle'; // Ikon peringatan kuning
+                        }
+
+                        return null;
+                    })
+                    ->tooltip(function ($record) {
+                        if ($record->status || !$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $daysLeft = (int) \Carbon\Carbon::now()->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return "Terlambat " . abs($daysLeft) . " hari!";
+                        } elseif ($daysLeft === 0) {
+                            return "Batas waktu adalah hari ini!";
+                        } elseif ($daysLeft <= 7) {
+                            return "Tersisa {$daysLeft} hari lagi";
+                        }
+
+                        return null;
+                    }),
 
                 TextColumn::make('employee.nama')
                     ->label('PIC'),
@@ -160,7 +224,6 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->date('d M Y'),
 
                 IconColumn::make('status')->boolean(),
-
             ])
             ->filters([
                 //
@@ -189,7 +252,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->recordActions([
                 Action::make('preview_pdf')
                     ->visible(fn($record) => $record->url_file)
-                    ->label('Lihat Output')
+                    ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->modalHeading('Preview PDF')
                     ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
@@ -233,7 +296,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     protected function syncLinimasa()
     {
-        // 1. Inisiasi Variabel Dasar
+        // Inisiasi Variabel Dasar
         $record = $this->ownerRecord;
         $tanggalId = $record->id;
         $programKerjaId = $record->id_program_kerja;
@@ -248,7 +311,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             return;
         }
 
-        // 3. Sync Data Tambahan
+        // Sync Data Tambahan
         $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
         $tanggalSelesaiEvent = $record->tanggal_selesai_kegiatan;
 
@@ -257,29 +320,24 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
             ->first();
 
+        // --- MODIFIKASI DIMULAI DI SINI ---
+        // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
-            ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning'],
-            ['kegiatan' => 'Pelaksanaan event ' . $this->ownerRecord->nama_kegiatan, 'output' => 'Dokumentasi pelaksanaan event', 'input_phase' => 'Implementation and Monitoring', 'rencana_mulai' => $tanggalMulaiEvent, 'rencana_selesai' => $tanggalSelesaiEvent],
-            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning'],
-            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning'],
-            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning'],
-            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning'],
-            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning'],
+            ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
+            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
+            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
+            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
+            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
+            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
         ];
 
         foreach ($additionalTasks as $task) {
             $minTanggal = null;
             $maxTanggal = null;
 
-            // Cek apakah tanggal sudah ditentukan secara manual di array (contoh: untuk Implementation)
-            if (isset($task['rencana_mulai']) && isset($task['rencana_selesai'])) {
-                $minTanggal = $task['rencana_mulai'];
-                $maxTanggal = $task['rencana_selesai'];
-            }
-            // Logika khusus untuk Planning berdasarkan QuartalDate
-            elseif ($task['input_phase'] === 'Planning' && $quartalDate) {
+            if ($task['input_phase'] === 'Planning' && $quartalDate) {
                 $minTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subMonth();
-                $maxTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subWeek();
+                $maxTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2);
             }
             // Fallback jika QuartalDate tidak ditemukan (menghindari error null database)
             else {
@@ -298,15 +356,17 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     'rencana_mulai' => $minTanggal,
                     'rencana_selesai' => $maxTanggal,
                     'output' => $task['output'],
-                    'url_file' => null,
+                    // Update bagian slug agar mengambil dari array task
+                    'slug' => $task['slug'] ?? null,
                     'status' => 0,
                     // Mengambil input_phase dinamis dari array, jangan di-hardcode 'Planning'
                     'input_phase' => $task['input_phase']
                 ]
             );
         }
+        // --- MODIFIKASI SELESAI ---
 
-        // 2. Sync data dari Aktivitas Kunci (Bawaan Asli)
+        // Sync data dari Aktivitas Kunci (Bawaan Asli)
         $aktivitasList = AktivitasKunci::query()
             ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
             ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
@@ -354,7 +414,23 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'kegiatan' => $aktivitas->aktivitas_kunci,
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => Carbon::parse($quartalDate->tanggal_mulai)->subMonth(),
-                        'rencana_selesai' => Carbon::parse($quartalDate->tanggal_mulai)->subWeek(),
+                        'rencana_selesai' => Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2),
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else if ($fase == "Implementation and Monitoring") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => $tanggalMulaiEvent,
+                        'rencana_selesai' => $tanggalSelesaiEvent,
                         'status' => 0,
                         'id_employee' => $employeeId,
                         'input_phase' => $fase

@@ -84,7 +84,11 @@ class TanggalPelaksanaanKegiatanForm
                             ->columnSpanFull(),
                         Group::make()
                             ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
+                                return $record->whereIn('status_frekuensi', [
+                                    StatusFrekuensi::Bulanan,
+                                    StatusFrekuensi::Bulan2,
+                                    StatusFrekuensi::Kuartal
+                                ]);
                             })
                             ->schema([
                                 DatePicker::make('tanggal_mulai_kegiatan')

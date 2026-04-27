@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ApprovalProposals;
 
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\ApprovalProposals\Pages\CreateApprovalProposal;
 use App\Filament\Resources\ApprovalProposals\Pages\EditApprovalProposal;
 use App\Filament\Resources\ApprovalProposals\Pages\ListApprovalProposals;
@@ -21,28 +22,28 @@ class ApprovalProposalResource extends Resource
 {
     protected static ?string $model = ApprovalProposal::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentPlus;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal';
 
     protected static ?string $recordTitleAttribute = 'tanggalPelaksanaanKegiatan.nama_kegiatan';
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $pluralModelLabel = 'Approval proposal';
+    protected static ?string $pluralModelLabel = 'Event approval & pengajuan';
 
-    protected static ?string $pluralLabel = 'Approval proposal';
+    protected static ?string $pluralLabel = 'Event approval & pengajuan';
 
     public static function getNavigationBadge(): ?string
     {
-        $count = ApprovalProposal::where('status_approved', 0)->count();
+        $count = ApprovalProposal::where('status_approved', StatusApprovalProposal::DIAJUKAN)->count();
 
         return $count > 0 ? (string) $count : null;
     }
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Total proposal event budget yang diajukan';
+        return 'Total proposal event yang diajukan';
     }
 
     public static function form(Schema $schema): Schema

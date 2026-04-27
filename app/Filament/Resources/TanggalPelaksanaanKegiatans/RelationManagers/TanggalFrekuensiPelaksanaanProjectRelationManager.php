@@ -4,14 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Filament\Actions\Action;
-use Filament\Actions\AssociateAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TimePicker;
@@ -21,6 +14,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\StatusApprovalProposal;
 
 class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 {
@@ -30,7 +24,9 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return !in_array($ownerRecord->frekuensi, [3, 5, 6]) && !auth()->user()->hasRole(['KEUANGAN']);
+        return !in_array($ownerRecord->frekuensi, [3, 5, 6])
+            && auth()->user()->hasRole(['PIC', 'SUPER_ADMIN'])
+            && $ownerRecord->approvalProposal()->exists();
     }
 
     public function form(Schema $schema): Schema

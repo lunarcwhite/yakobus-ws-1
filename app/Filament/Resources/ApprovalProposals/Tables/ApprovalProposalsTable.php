@@ -4,16 +4,19 @@ namespace App\Filament\Resources\ApprovalProposals\Tables;
 
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\HtmlString;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\PenjadwalanHariLibur;
+use App\Models\QuartalDate;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Carbon\CarbonPeriod;
+use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Builder;
 
 class ApprovalProposalsTable
 {
@@ -27,83 +30,346 @@ class ApprovalProposalsTable
             //     )
             // ))
             ->modifyQueryUsing(function ($query) {
-                $query->with('programKerja.organization', 'tanggalPelaksanaanKegiatan.anggaranProgramKerja', 'tanggalPelaksanaanKegiatan.employee')
-                    ->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                $query->with([
+                    'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
+                    'tanggalPelaksanaanKegiatan.employee',
+                    'tanggalPelaksanaanKegiatan.programKerja'
+                ])
+                    ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
+                    ->whereHas('programKerja', function ($query) {
+                        $query->where('id_organization', auth()->user()->id_organization);
+                    })
+                    ->leftJoin(
+                        'tanggal_pelaksanaan_kegiatan', // Nama tabel relasi di database
+                        'approval_proposal.id_tanggal_pelaksanaan_kegiatan', // Foreign key di tabel approval_proposal
+                        '=',
+                        'tanggal_pelaksanaan_kegiatan.id' // Primary key di tabel relasi
+                    )
+
+                    // 3. WAJIB SELECT tabel utama. 
+                    // Jika tidak, kolom 'id' dari tabel relasi akan menimpa 'id' tabel utama dan merusak view/edit record.
+                    ->select('approval_proposal.*');
             })
             ->striped()
             ->columns([
-                TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Project')
-                    ->searchable()
-                    ->sortable(),
+                TextColumn::make('rule_bisnis')
+                    ->label('Aturan bisnis')
+                    ->getStateUsing(function () {
+                        return "Placeholder rule bisnis";
+                    })
+                    ->wrap(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
+                    ->url(function ($record) {
+                        return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                    })
+                    ->description('Lihat event')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('programKerja.nama_program_kerja')
+                    ->label('Project')
+                    ->url(function ($record) {
+                        return ProgramKerjaResource::getUrl('view', ['record' => $record->tanggalPelaksanaanKegiatan->id_program_kerja]);
+                    })
+                    ->description('Lihat project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.employee.nama')
                     ->label('PIC'),
                 TextColumn::make('tanggalPelaksanaanKegiatan.tanggal_mulai_kegiatan')
                     ->date('d F Y')
-                    ->label('Tanggal mulai event'),
-                TextColumn::make('tanggalPelaksanaanKegiatan.tanggal_selesai_kegiatan')
-                    ->date('d F Y')
-                    ->label('Tanggal selesai event'),
+                    ->alignCenter()
+
+                    ->label('Tanggal pelaksanaan')
+                    ->sortable(),
                 TextColumn::make('total_budget')
                     ->getStateUsing(function (Model $record) {
-                        return $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja->sum('total_budget_line');
+                        return $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
                     })
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->label('Waktu diajukan')
-                    ->sortable(),
-                CheckboxColumn::make('status_under_review')
-                    ->getStateUsing(function (Model $record): bool {
-                        if ($record->status_under_review->value == 0) {
-                            return false;
+
+                TextColumn::make('stamp_diajukan_ke_kepala_unit')
+                    ->label('Sisa Hari Approval')
+                    ->badge()
+                    ->alignCenter()
+
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                            return 'Rejected';
                         }
 
-                        return true;
-                    })
-                    ->label('Direview')
-                    ->sortable()
-                    ->updateStateUsing(function (Model $record) {
-                        $record->update([
-                            // Jika dicentang ($state = true), set waktu sekarang. 
-                            // Jika hapus centang ($state = false), set kembali menjadi null.
-                            'stamp_waktu_under_review' => $record->status_under_review->value == 0 ? now() : null,
-                            'status_under_review' => $record->status_under_review->value == 2 ? StatusApprovalProposal::DIAJUKAN : StatusApprovalProposal::DIREVIEW
-                        ]);
+                        if (
+                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
+                            !empty($record->stamps_diapprove_kepala_unit)
+                        ) {
+                            return 'Sudah diapprove';
+                        }
 
-                        Notification::make()
-                            ->title('Status proposal event berhasil diperbarui')
-                            ->success()
-                            ->send();
+                        if (empty($state)) {
+                            return '-';
+                        }
+
+                        // 1. Ambil & Ekstrak semua tanggal libur (Di-cache 1 jam agar web tidak lemot)
+                        $holidayDates = Cache::remember('holiday_dates_array', 3600, function () {
+                            $holidays = PenjadwalanHariLibur::all();
+                            $dates = [];
+                            foreach ($holidays as $holiday) {
+                                // CarbonPeriod otomatis menjabarkan rentang start_date sampai end_date
+                                $period = CarbonPeriod::create($holiday->start_date, $holiday->end_date);
+                                foreach ($period as $date) {
+                                    $dates[] = $date->format('Y-m-d');
+                                }
+                            }
+                            return array_unique($dates);
+                        });
+
+                        $now = now(); // Saat ini (Sesuai konteks: Minggu, 26 April 2026)
+
+                        // 2. Kalkulasi Deadline (Waktu diajukan + 5 Hari Kerja valid)
+                        $deadline = Carbon::parse($state);
+                        $daysAdded = 0;
+
+                        while ($daysAdded < 5) {
+                            $deadline->addDay();
+                            $isHoliday = in_array($deadline->format('Y-m-d'), $holidayDates);
+
+                            // Tambahkan hitungan hanya jika BUKAN weekend DAN BUKAN hari libur
+                            if (!$deadline->isWeekend() && !$isHoliday) {
+                                $daysAdded++;
+                            }
+                        }
+                        $deadline->endOfDay();
+
+                        // 3. Jika sudah MELEWATI deadline
+                        if ($now->isAfter($deadline)) {
+                            $terlewat = 0;
+                            $current = $deadline->copy()->startOfDay();
+                            $end = $now->copy()->startOfDay();
+
+                            // Hitung berapa hari kerja yang sudah terlewat
+                            while ($current->isBefore($end)) {
+                                $current->addDay();
+                                $isHoliday = in_array($current->format('Y-m-d'), $holidayDates);
+                                if (!$current->isWeekend() && !$isHoliday) {
+                                    $terlewat++;
+                                }
+                            }
+
+                            $isTodayHoliday = in_array($now->format('Y-m-d'), $holidayDates);
+                            if ($terlewat === 0 && ($now->isWeekend() || $isTodayHoliday)) {
+                                return 'Menunggu hari kerja (Batas waktu terlewat)';
+                            }
+
+                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi Deputy Head)';
+                        }
+
+                        // 4. Jika MASIH DALAM masa deadline (Hitung sisa hari)
+                        $diff = 0;
+                        $current = $now->copy()->startOfDay();
+                        $end = $deadline->copy()->startOfDay();
+
+                        while ($current->isBefore($end)) {
+                            $current->addDay();
+                            $isHoliday = in_array($current->format('Y-m-d'), $holidayDates);
+                            if (!$current->isWeekend() && !$isHoliday) {
+                                $diff++;
+                            }
+                        }
+
+                        $isTodayHoliday = in_array($now->format('Y-m-d'), $holidayDates);
+
+                        // Pesan jika dibuka pada weekend atau hari libur nasional
+                        if ($now->isWeekend() || $isTodayHoliday) {
+                            return 'Libur/Akhir Pekan (Sisa ' . $diff . ' hari kerja)';
+                        }
+
+                        if ($diff === 0) {
+                            return 'Hari terakhir approval!';
+                        }
+
+                        return $diff . ' Hari kerja tersisa';
                     })
-                    ->alignCenter(),
-                TextColumn::make('stamp_waktu_under_review')
-                    ->label('Waktu Under Review')
-                    ->dateTime()
+                    ->color(function ($state, $record) {
+                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                            return 'danger';
+                        }
+
+                        if (
+                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
+                            !empty($record->stamps_diapprove_kepala_unit)
+                        ) {
+                            return 'success';
+                        }
+
+                        if (empty($state)) {
+                            return 'gray';
+                        }
+
+                        // Ambil array libur dari Cache (instan, karena sudah di-load di formatStateUsing)
+                        $holidayDates = Cache::get('holiday_dates_array', []);
+
+                        $deadline = Carbon::parse($state);
+                        $daysAdded = 0;
+
+                        while ($daysAdded < 5) {
+                            $deadline->addDay();
+                            if (!$deadline->isWeekend() && !in_array($deadline->format('Y-m-d'), $holidayDates)) {
+                                $daysAdded++;
+                            }
+                        }
+                        $deadline->endOfDay();
+                        $now = now();
+
+                        if ($now->isAfter($deadline)) {
+                            return 'danger'; // Lewat deadline -> Merah
+                        }
+
+                        // Estimasi peringatan jika deadline mepet (<= 2 hari normal)
+                        $diffRaw = $now->diffInDays($deadline, false);
+                        if ($diffRaw <= 2) {
+                            return 'warning'; // Kuning
+                        }
+
+                        return 'info'; // Biru
+                    })
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('programKerja.organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                SelectFilter::make('quartal_filter')
+                    ->label('Filter Quartal')
+                    ->indicator('Quartal')
+                    ->options(function () {
+                        return QuartalDate::all()->mapWithKeys(function ($q) {
+                            $start = Carbon::parse($q->tanggal_mulai)->format('d M');
+                            $end = Carbon::parse($q->tanggal_selesai)->format('d M');
+                            return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
+                        });
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (!empty($data['value'])) {
+                            $quartal = QuartalDate::find($data['value']);
 
+                            if ($quartal) {
+                                $start = Carbon::parse($quartal->tanggal_mulai)->format('m-d');
+                                $end = Carbon::parse($quartal->tanggal_selesai)->format('m-d');
+
+                                return $query->whereHas('tanggalPelaksanaanKegiatan', function (Builder $q) use ($start, $end) {
+                                    // Cek apakah tanggal menyilang tahun (misal: Des ke Jan)
+                                    if ($start > $end) {
+                                        // Jika menyilang, gunakan OR (Bulan >= Des ATAU Bulan <= Jan)
+                                        $q->where(function ($subQ) use ($start, $end) {
+                                            $subQ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
+                                                ->orWhereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
+                                        });
+                                    } else {
+                                        // Jika di tahun yang sama, gunakan AND seperti biasa
+                                        $q->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
+                                            ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
+                                    }
+                                });
+                            }
+                        }
+
+                        return $query;
+                    })
             ])
+            ->recordUrl(null)
             ->recordActions([
-                Action::make('lihat_event')
-                    ->label('Lihat event')
-                    ->icon('heroicon-m-eye')
+                Action::make('submit_event')
+                    ->label('Approve dan Ajukan event')
                     ->color('info')
-                    ->url(
-                        fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]),
-                    )
+                    ->visible(function () {
+                        return auth()->user()->hasRole('KEPALA_UNIT');
+                    })
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                    ->requiresConfirmation()
+                    ->modalDescription('Approve dan ajukan event ke Finance & Operation')
+                    ->action(function ($record) {
+                        $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
+                        if (!$record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->exists()) {
+                            $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+                        }
+                        $data = [
+                            'status_approved' => $status,
+                            'stamp_diapprove_kepala_unit' => now()
+                        ];
+
+                        // Buat data approval
+                        $record->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil diajukan ke Finance & Operation.')
+                            ->success()
+                            ->send();
+                    }),
+
+                Action::make('submit_event_unit')
+                    ->label('Approve dan Ajukan event (Eskalasi)')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                    ->modalDescription('Apakah Anda yakin ingin mengambil alih approval dan mengajukan event ini ke Finance & Operation?')
+                    ->visible(function ($record) {
+                        // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
+                        if (!auth()->user()->hasRole('UNIT')) {
+                            return false;
+                        }
+
+                        // 2. Cek Status: Hanya muncul jika statusnya masih DIAJUKAN
+                        // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove)
+                        if ($record->status_approval !== StatusApprovalProposal::DIAJUKAN) {
+                            return false;
+                        }
+
+                        // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
+                        if (empty($record->stamp_diajukan_ke_kepala_unit)) {
+                            return false; // Jaga-jaga jika stamp kosong
+                        }
+
+                        // Ambil data libur dari cache (yang sudah di-set di method table column sebelumnya)
+                        $holidayDates = Cache::get('holiday_dates_array', []);
+
+                        $deadline = Carbon::parse($record->stamp_diajukan_ke_kepala_unit);
+                        $daysAdded = 0;
+
+                        while ($daysAdded < 5) {
+                            $deadline->addDay();
+                            if (!$deadline->isWeekend() && !in_array($deadline->format('Y-m-d'), $holidayDates)) {
+                                $daysAdded++;
+                            }
+                        }
+                        $deadline->endOfDay();
+
+                        // Mengembalikan nilai true (muncul) HANYA jika waktu sekarang melewati deadline
+                        return now()->isAfter($deadline);
+                    })
+                    ->action(function ($record) {
+                        $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT;
+                        if (!$record->tanggalPelaksanaanKegiatan()->anggaranProgramKerja()->exists()) {
+                            $status = StatusApprovalProposal::DIAPPROVE_UNIT;
+                        }
+                        $data = [
+                            'status_approved' => $status,
+                            'stamp_diapprove_kepala_unit' => now(),
+                            'stamp_waktu_under_review' => now(),
+                        ];
+
+                        // Buat data approval
+                        $record->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Eskalasi Berhasil!')
+                            ->body('Proposal telah diambil alih dan berhasil diajukan ke Finance & Operation.')
+                            ->success()
+                            ->send();
+                    }),
             ])
-            ->defaultSort('created_at', 'asc');
+            ->defaultSort('tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan', 'asc');
     }
 }

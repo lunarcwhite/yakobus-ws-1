@@ -146,7 +146,7 @@ class QueryUtils
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
 
         $user = Auth::user();
-        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN'])) return $query;
+        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) return $query;
 
         $userOrgId = $user->id_organization;
 

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class CatatanAnggaran extends Model
 {
     protected $fillable = [
-        'id_anggaran_program_kerja',
+        'id_anggaran',
         'catatan',
         'created_by',
         'status'
@@ -20,7 +20,7 @@ class CatatanAnggaran extends Model
 
     public function anggaranProgramKerja()
     {
-        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran', 'id');
     }
 
     public function user()

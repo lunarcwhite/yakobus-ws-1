@@ -175,6 +175,6 @@ class AnggaranProgramKerja extends Model
 
     public function catatanAnggaran()
     {
-        return $this->hasMany(CatatanAnggaran::class, 'id_anggaran_program_kerja');
+        return $this->hasMany(CatatanAnggaran::class, 'id_anggaran');
     }
 }

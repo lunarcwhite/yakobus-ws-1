@@ -107,23 +107,29 @@ class AdminPanelProvider extends PanelProvider
                     ->url(fn() => route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Pelaporan')
-                    ->sort(2),
+                    ->group(function () {
+                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                            return 'Rencana Kerja Tahunan';
+                        }
+
+                        return "Approval RKT";
+                    })
+                    ->sort(99),
                 NavigationItem::make('Cetak Semua Data Project')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
                     ->url(fn() => route('export.program-kerja.all'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Pelaporan')
-                    ->sort(3),
+                    ->group('Rencana Kerja Tahunan')
+                    ->sort(99),
             ])
             ->navigationGroups([
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
+                'Approval RKT',
                 'Perencanaan Project',
-                'Approval',
                 'Approval Proposal',
-                'Pengelolaan Program Kerja',
+                'Approval Proposal Perencanaan',
                 'Pengajuan Pencairan Anggaran',
                 'Konfirmasi Pengajuan',
                 'Pelaporan',

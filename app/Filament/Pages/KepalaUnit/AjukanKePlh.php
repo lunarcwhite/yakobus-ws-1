@@ -43,9 +43,9 @@ class AjukanKePlh extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Ajukan Project';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval RKT';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Ajukan project ke Executive Director';
     protected string $view = 'filament.pages.ajukan-ke-plh';

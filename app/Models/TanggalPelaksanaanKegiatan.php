@@ -93,6 +93,11 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->hasMany(AnggaranProgramKerja::class, foreignKey: 'id_tanggal_pelaksanaan_kegiatan');
     }
 
+    public function updateAnggaranProgramKerja()
+    {
+        return $this->hasMany(UpdateAnggaranProgramKerja::class, foreignKey: 'id_tgl_event');
+    }
+
     public function sasaranPeserta()
     {
         return $this->hasMany(SasaranPesertaProgramKerja::class, 'id_tgl_event');
@@ -181,9 +186,9 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->hasMany(CatatanEvent::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 
-    public function rundownEvent()
+    public function rundownTanggal()
     {
-        return $this->hasMany(RundownEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
+        return $this->hasMany(RundownTanggal::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 
     public function kebutuhanEvent()
@@ -199,5 +204,41 @@ class TanggalPelaksanaanKegiatan extends Model
     public function approvalProposal()
     {
         return $this->hasOne(ApprovalProposal::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function getSubmitBlockReason(): ?string
+    {
+        $linimasa = $this->linimasaProgramKerja;
+
+        // Cek Rule 1: Tanggal rencana dan PIC (id_employee) belum lengkap
+        $isIncompleteData = $linimasa->contains(function ($item) {
+            return empty($item->rencana_mulai) ||
+                empty($item->rencana_selesai) ||
+                empty($item->id_employee);
+        });
+
+        if ($isIncompleteData) {
+            return 'Tidak bisa submit: Rencana mulai, rencana selesai, dan PIC di linimasa event perlu dilengkapi.';
+        }
+
+        // Cek Rule 2: Ada fase Planning yang belum diselesaikan
+        $hasUnfinishedPlanning = $linimasa->contains(function ($item) {
+            return $item->input_phase === 'Planning' && empty($item->aktual_selesai);
+        });
+
+        if ($hasUnfinishedPlanning) {
+            return 'Tidak bisa submit: Terdapat fase Planning yang belum diselesaikan.';
+        }
+
+        // Jika aman, kembalikan null
+        return null;
+    }
+
+    public function getUnfinishedPlanningActivities()
+    {
+        return $this->linimasaProgramKerja
+            ->filter(function ($item) {
+                return $item->input_phase === 'Planning' && empty($item->aktual_selesai);
+            });
     }
 }

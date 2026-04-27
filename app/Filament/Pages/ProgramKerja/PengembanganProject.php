@@ -39,7 +39,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
 
     protected static ?string $pluralLabel = 'Project Pengembangan';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 7;
 
     public static function canAccess(): bool
     {

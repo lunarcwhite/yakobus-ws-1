@@ -31,6 +31,8 @@ class DaftarSDMBukanPanitiaResource extends Resource
 
     protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Program Kerja';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return DaftarSDMBukanPanitiaForm::configure($schema);

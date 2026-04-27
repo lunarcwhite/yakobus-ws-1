@@ -24,22 +24,25 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class TanggalPelaksanaanKegiatanResource extends Resource
 {
     protected static ?string $model = TanggalPelaksanaanKegiatan::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
-
     protected static ?string $recordTitleAttribute = 'nama_kegiatan';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
-    protected static ?int $navigationSort = 1;
+    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
-    protected static ?string $pluralModelLabel = 'Event';
+    protected static ?int $navigationSort = 99;
 
-    protected static ?string $pluralLabel = 'Event';
+    protected static ?string $navigationLabel = 'Perencanaan Event';
 
-    protected static bool $shouldRegisterNavigation = false;
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()->hasRole(['PIC']);
+    }
 
     public static function form(Schema $schema): Schema
     {

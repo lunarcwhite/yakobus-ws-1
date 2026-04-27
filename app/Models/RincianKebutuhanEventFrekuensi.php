@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class RincianKebutuhanEventFrekuensi extends Model
 {
-    protected $table = 'rincian_kebutuhan_event';
     protected $fillable = [
         'item_kebutuhan',
         'tanggal_mulai_dibutuhkan',
@@ -14,7 +13,7 @@ class RincianKebutuhanEventFrekuensi extends Model
         'jumlah',
         'id_kebutuhan_event',
         'id_satuan_kuantitas',
-        'id_klasifikasi_kebutuhan',
+        'id_klasifikasi',
     ];
 
     public function kebutuhanEvent()
@@ -29,6 +28,6 @@ class RincianKebutuhanEventFrekuensi extends Model
 
     public function klasifikasiKebutuhan()
     {
-        return $this->belongsTo(klasifikasiKebutuhan::class, 'id_klasifikasi_kebutuhan');
+        return $this->belongsTo(klasifikasiKebutuhan::class, 'id_klasifikasi');
     }
 }
