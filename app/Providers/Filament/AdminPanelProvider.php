@@ -95,6 +95,18 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\ProjectDiajukanNotification::class)')
             )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\NotificationEventProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationBudgetProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Pic\NotificationRejectedProposal::class)')
+            )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
                     ->url(fn() => route('go.penjadwalan'))

@@ -29,6 +29,7 @@ use App\Models\QuartalDate;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\Carbon;
+use App\Enums\StatusApprovalProposal;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
@@ -44,11 +45,26 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->hasRole(['PIC', 'SUPER_ADMIN'])) {
-            return false;
+
+        $isReadOnly = true;
+        $ada = $this->ownerRecord->approvalProposal()->exists();
+
+        if ($ada) {
+            $status = $this->ownerRecord->whereHas('approvalProposal', function ($query) {
+                $query->whereIn('status_approved', [
+                    StatusApprovalProposal::DIREJECT_FINANCE,
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT
+                ]);
+            })
+                ->exists();
+            if ($status) {
+                $isReadOnly = false;
+            }
+        } else {
+            $isReadOnly = false;
         }
 
-        return true;
+        return $isReadOnly;
     }
 
     public function form(Schema $schema): Schema

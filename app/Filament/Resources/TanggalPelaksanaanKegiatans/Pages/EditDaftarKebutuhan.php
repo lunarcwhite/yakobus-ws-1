@@ -160,7 +160,7 @@ class EditDaftarKebutuhan extends EditRecord
                                     ->label('Kebutuhan')
                                     ->placeholder('Contoh: ATK / Konsumsi')
                                     ->required(),
-                                TextInput::make('jumlah')
+                                TextInput::make('durasi')
                                     ->numeric()
                                     ->default(1)
                                     ->minValue(1)

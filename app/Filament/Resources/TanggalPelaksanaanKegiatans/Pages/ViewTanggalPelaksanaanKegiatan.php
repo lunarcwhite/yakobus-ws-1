@@ -270,7 +270,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->label('Lihat project')
                 ->color('gray')
                 ->url(function () {
-                    return ProgramKerjaResource::getUrl('view', ['record' => $this->getRecord()->id_program_kerja]);
+                    return ProgramKerjaResource::getUrl('view', ['record' => $this->getRecord()->id_program_kerja, "id_event" => $this->getRecord()->id]);
                 }),
 
             Action::make('disubmit')

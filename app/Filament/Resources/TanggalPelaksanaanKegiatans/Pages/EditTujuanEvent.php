@@ -87,7 +87,8 @@ class EditTujuanEvent extends EditRecord
                                 TableColumn::make('Outcome'),
                             ])
                             ->schema([
-                                TextEntry::make('outcome')->label('Outcome project'),
+                                TextEntry::make('outcome')
+                                    ->label('Outcome project'),
                             ])
                             ->placeholder('Project tidak memiliki outcome'),
                     ])->columnSpanFull(),
