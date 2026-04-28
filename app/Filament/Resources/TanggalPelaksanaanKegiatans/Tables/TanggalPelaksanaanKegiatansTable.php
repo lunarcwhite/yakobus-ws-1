@@ -7,13 +7,9 @@ use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Carbon\Carbon;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\Select;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Request;
-use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\QueryUtils;
 use Filament\Tables\Grouping\Group;
 
@@ -101,6 +97,89 @@ class TanggalPelaksanaanKegiatansTable
             ])
             ->striped()
             ->columns([
+                TextColumn::make('tenggat_waktu')
+                    ->label('Tenggat Perencanaan')
+                    ->badge()
+                    ->state(function ($record) {
+                        // 1. Ambil tanggal mulai dari quartal date (Sesuaikan nama relasi Anda)
+
+                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
+                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
+                            ->first();
+
+                        if (! $tenggat) {
+                            return 'Quartal belum diatur';
+                        }
+
+                        // 2. Jika perencanaan sudah selesai, hentikan hitung mundur
+                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
+                            $record->getUnfinishedPlanningActivities()->isEmpty();
+
+                        if ($isSelesai) {
+                            return 'Perencanaan selesai';
+                        }
+
+                        // 3. Kalkulasi selisih hari (false agar menghasilkan angka minus jika sudah lewat)
+                        // Menggunakan startOfDay() agar perhitungan akurat berbasis pergantian tanggal, bukan jam
+                        $tanggalTenggat = $tenggat->tanggal_mulai;
+                        $selisihHari = now()->startOfDay()->diffInDays($tanggalTenggat, false);
+
+                        // 4. Return teks berdasarkan kondisi
+                        if ($selisihHari < 0) {
+                            return 'Lewat Tenggat (' . abs($selisihHari) . ' hari)';
+                        } elseif ($selisihHari == 0) {
+                            return 'Tenggat Hari Ini!';
+                        } elseif ($selisihHari <= 7) {
+                            return 'H-' . $selisihHari . ' (Kritis)';
+                        } elseif ($selisihHari <= 14) {
+                            return 'H-' . $selisihHari . ' (Warning)';
+                        } else {
+                            return 'H-' . $selisihHari . ' (Aman)';
+                        }
+                    })
+                    ->color(function ($record) {
+                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
+                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
+                            ->first();
+                        if (! $tenggat) return 'gray';
+                        $tanggalTenggat = $tenggat->tanggal_mulai;
+
+                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
+                            $record->getUnfinishedPlanningActivities()->isEmpty();
+                        if ($isSelesai) return 'success';
+
+                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tanggalTenggat)->startOfDay(), false);
+
+                        // Color coding logic
+                        if ($selisihHari <= 0) return 'danger';    // Merah jika hari H atau lewat
+                        if ($selisihHari <= 14) return 'warning';  // Kuning/Orange jika masuk H-14 hingga H-1
+                        return 'info';                             // Biru jika masih lebih dari 14 hari
+                    })
+                    ->icon(function ($record) {
+                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
+                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
+                            ->first();
+                        if (! $tenggat) return 'heroicon-m-minus-circle';
+
+                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
+                            $record->getUnfinishedPlanningActivities()->isEmpty();
+                        if ($isSelesai) return 'heroicon-m-check-badge';
+                        $tanggalTenggat = $tenggat->tanggal_mulai;
+
+                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tanggalTenggat)->startOfDay(), false);
+
+                        if ($selisihHari < 0) return 'heroicon-m-exclamation-triangle'; // Ikon bahaya
+                        if ($selisihHari == 0) return 'heroicon-m-bell-alert';          // Ikon notifikasi nyala
+                        if ($selisihHari <= 14) return 'heroicon-m-clock';              // Ikon jam
+                        return 'heroicon-m-calendar-days';                              // Ikon kalender biasa
+                    })
+                    ->description(function ($record) {
+                        // Opsional: Menampilkan tanggal pastinya di bawah tulisan H-X
+                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
+                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
+                            ->first();
+                        return $tenggat ? $tenggat->nama_quartal . " - " . Carbon::parse($tenggat->tanggal_mulai)->translatedFormat('d M Y') : null;
+                    }),
                 TextColumn::make('nama_kegiatan')
                     ->label('Nama event')
                     ->formatStateUsing(function ($record) {

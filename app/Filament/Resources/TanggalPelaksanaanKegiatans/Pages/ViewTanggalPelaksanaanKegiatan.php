@@ -598,14 +598,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('nama_kegiatan')
                                                                     ->label('Event'),
                                                                 TextEntry::make('employee.nama')
-                                                                    ->hidden(function ($record) {
-                                                                        return $record->id_employee == null;
-                                                                    })
+                                                                    ->placeholder('Belum diset')
                                                                     ->label('PIC Event'),
                                                                 TextEntry::make('lokasi_kegiatan')
-                                                                    ->hidden(function ($record) {
-                                                                        return $record->lokasi_kegiatan == null;
-                                                                    })
+                                                                    ->placeholder('Tidak di set')
                                                                     ->label('Lokasi event'),
                                                                 TextEntry::make('frekuensi')
                                                                     ->label('Frekuensi pelaksanaan event')
@@ -641,11 +637,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->icon('heroicon-o-check-circle'),
                                                             ])->columns(2),
                                                         Group::make()
-                                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereNotIn('frekuensi', [
+                                                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return in_array($record->frekuensi, [
                                                                     StatusFrekuensi::Bulanan,
                                                                     StatusFrekuensi::Bulan2,
-                                                                    StatusFrekuensi::Kuartal
+                                                                    StatusFrekuensi::Kuartal,
                                                                 ]);
                                                             })
                                                             ->schema([
@@ -661,11 +657,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->label('Jam selesai event'),
                                                             ])->columns(2),
                                                         Group::make()
-                                                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return $record->whereNotIn('frekuensi', [
+                                                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
+                                                                return in_array($record->frekuensi, [
                                                                     StatusFrekuensi::Bulanan,
                                                                     StatusFrekuensi::Bulan2,
-                                                                    StatusFrekuensi::Kuartal
+                                                                    StatusFrekuensi::Kuartal,
                                                                 ]);
                                                             })
                                                             ->schema([
