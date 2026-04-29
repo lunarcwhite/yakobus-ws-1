@@ -36,9 +36,6 @@ use Illuminate\Support\HtmlString;
 class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
-
-    protected ?string $title = "Tabel";
-
     protected int $idEvent;
 
     public function getRecord(): Model

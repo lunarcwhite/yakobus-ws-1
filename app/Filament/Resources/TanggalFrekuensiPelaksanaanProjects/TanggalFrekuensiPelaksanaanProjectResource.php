@@ -19,6 +19,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 {
@@ -28,8 +30,22 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     protected static bool $shouldRegisterNavigation = false;
 
+    protected static ?string $recordTitleAttribute = '';
 
-    protected static ?string $recordTitleAttribute = 'tanggal_mulai';
+    public static function getRecordTitle(?Model $record): string|null
+    {
+        // Pastikan record tidak null sebelum memproses
+        if (! $record) {
+            return null;
+        }
+
+        // Parse tanggal dan ubah formatnya. Jika kosong, kembalikan string kosong.
+        $tanggal = $record->tanggal_mulai
+            ? Carbon::parse($record->tanggal_mulai)->translatedFormat('d M Y')
+            : '-';
+
+        return $record->tanggalPelaksanaanKegiatan?->nama_kegiatan . ' Tanggal: ' . $tanggal;
+    }
 
     public static function form(Schema $schema): Schema
     {
