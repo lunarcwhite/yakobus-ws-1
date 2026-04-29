@@ -17,7 +17,7 @@ class DisplayJadwalPelaksanaan
         $relasiDates = $record->tanggalFrekuensiPelaksanaanProject;
 
         if (! $relasiDates || $relasiDates->isEmpty()) {
-            return ['Belum ada data pelaksanaan'];
+            return ['Belum ada data pelaksanaan. Silahkan hubungi tim pengembang'];
         }
 
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';

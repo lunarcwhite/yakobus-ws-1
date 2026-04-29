@@ -257,7 +257,8 @@ class TanggalPelaksanaanKegiatansTable
                     ->label('Status approval'),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->visible(fn($record) => $record->tanggalFrekuensiPelaksanaanProject()->exists()),
             ]);
     }
 }
