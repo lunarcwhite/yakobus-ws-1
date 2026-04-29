@@ -32,15 +32,14 @@ use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
-use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
-use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\TanggalFrekuensiPelaksanaanProjectRelationManager;
-use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 
 class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
-    protected $idEvent;
+    protected ?string $title = "Tabel";
+
+    protected int $idEvent;
 
     public function getRecord(): Model
     {
@@ -579,7 +578,8 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                     ])
                             ]),
                     ])
-                    ->columnSpanFull(),
+                    ->columnSpanFull()
+                    ->vertical(),
             ]);
     }
 

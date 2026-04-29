@@ -252,13 +252,7 @@ class TanggalPelaksanaanKegiatansTable
                         return null;
                     }),
                 TextColumn::make('approvalProposal.status_approved')
-                    ->formatStateUsing(function ($record) {
-                        if ($record->approvalProposal()->exists()) {
-                            return $record->approvalProposal()->status_approved;
-                        }
-
-                        return "Belum mengajukan";
-                    })
+                    ->default('Belum mengajukan')
                     ->badge()
                     ->label('Status approval'),
             ])
