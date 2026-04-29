@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusFrekuensi;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalPelaksanaanKegiatanDesain;
+use App\Services\CreateUserForEmployee;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\DB;
@@ -73,35 +76,59 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
     {
         $record = $this->getRecord();
 
-        // 1. Ambil data agregat dari relasi
-        $minTanggal = $record->tanggalFrekuensiPelaksanaanProject()->min('tanggal_mulai');
-        $maxTanggal = $record->tanggalFrekuensiPelaksanaanProject()->max('tanggal_selesai');
-        $minJam = $record->tanggalFrekuensiPelaksanaanProject()->max('jam_mulai');
-        $maxJam = $record->tanggalFrekuensiPelaksanaanProject()->max('jam_selesai');
+        $isEventBerulang = in_array($record->frekuensi, [
+            StatusFrekuensi::Bulanan,
+            StatusFrekuensi::Bulan2,
+            StatusFrekuensi::Kuartal,
+        ]);
 
+        if ($isEventBerulang) {
+            // 1. Ambil data agregat dari relasi HANYA DENGAN 1 QUERY
+            $agregat = $record->tanggalFrekuensiPelaksanaanProject()
+                ->selectRaw('
+                MIN(tanggal_mulai) as min_tanggal, 
+                MAX(tanggal_selesai) as max_tanggal, 
+                MIN(jam_mulai) as min_jam, 
+                MAX(jam_selesai) as max_jam
+            ')->first();
 
-        // 2. Validasi: Cek apakah ada perubahan antara data di record saat ini dengan hasil agregat
-        // Kita gunakan perbandingan tidak sama (!=) 
-        if (
-            $record->tanggal_mulai_kegiatan != $minTanggal ||
-            $record->tanggal_selesai_kegiatan != $maxTanggal
-        ) {
-            // 3. Hanya update jika ada perbedaan
-            $record->updateQuietly([
-                'tanggal_mulai_kegiatan' => $minTanggal,
-                'tanggal_selesai_kegiatan' => $maxTanggal
-            ]);
+            // Pastikan relasi tidak kosong sebelum melakukan update
+            if ($agregat && $agregat->min_tanggal) {
+
+                // 2 & 3. Validasi dan Update Tanggal
+                if (
+                    $record->tanggal_mulai_kegiatan != $agregat->min_tanggal ||
+                    $record->tanggal_selesai_kegiatan != $agregat->max_tanggal
+                ) {
+                    $record->updateQuietly([
+                        'tanggal_mulai_kegiatan' => $agregat->min_tanggal,
+                        'tanggal_selesai_kegiatan' => $agregat->max_tanggal
+                    ]);
+                }
+
+                // 2 & 3. Validasi dan Update Jam
+                if (
+                    $record->jam_mulai != $agregat->min_jam ||
+                    $record->jam_selesai != $agregat->max_jam
+                ) {
+                    $record->updateQuietly([
+                        'jam_mulai' => $agregat->min_jam,
+                        'jam_selesai' => $agregat->max_jam
+                    ]);
+                }
+            }
+        } else {
+            OccuranceDatesProjectJob::dispatch($record);
         }
 
-        if (
-            $record->jam_mulai != $minJam ||
-            $record->jam_selesai != $maxJam
-        ) {
-            // 3. Hanya update jika ada perbedaan
-            $record->updateQuietly([
-                'jam_mulai' => $minJam,
-                'jam_selesai' => $maxJam
-            ]);
+        if ($record->id_employee) {
+            app(CreateUserForEmployee::class)->execute($record->id_employee);
+            $record->linimasaProgramKerja()->where('kegiatan', "Menentukan PIC Event")->update(
+                [
+                    'aktual_selesai' => now(),
+                    'status' => 1
+                ]
+            );
         }
     }
 

@@ -104,7 +104,7 @@ class EditRundownEvent extends EditRecord
                             ->required(),
                         Repeater::make('rundownEvent')
                             ->relationship('rundownEvent')
-                            ->reorderable()
+                            ->reorderable(false)
                             ->cloneable()
                             ->collapsible()
                             ->collapsed()
@@ -113,10 +113,12 @@ class EditRundownEvent extends EditRecord
                                 TableColumn::make('Mulai'),
                                 TableColumn::make('Selesai'),
                                 TableColumn::make('Aktivitas'),
-                                TableColumn::make('Materi'),
-                                TableColumn::make('PIC'),
-                                TableColumn::make('Lokasi'),
-
+                                TableColumn::make('Materi')
+                                    ->width('300px'),
+                                TableColumn::make('PIC')
+                                    ->width('230px'),
+                                TableColumn::make('Lokasi')
+                                    ->width('155px'),
                             ])
                             ->compact()
                             ->schema([

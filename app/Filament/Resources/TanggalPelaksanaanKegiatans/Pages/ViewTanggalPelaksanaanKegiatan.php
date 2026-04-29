@@ -55,6 +55,16 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $this->aktifRelation();
     }
 
+    protected $listeners = [
+        'linimasaUpdated' => 'refreshData',
+    ];
+
+    public function refreshData()
+    {
+        $this->record->refresh();
+        $this->record->load('linimasaProgramKerja');
+    }
+
     public function aktifRelation(): void
     {
         // Kita cek apakah relasi linimasaProgramKerja memiliki data atau tidak
@@ -94,9 +104,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->label('Approve dan Ajukan event')
                 ->color('info')
                 ->visible(function ($record) {
-                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->whereHas('approvalProposal', function ($q) {
-                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
-                    })->exists();
+                    return auth()->user()->hasRole('KEPALA_UNIT') &&
+                        $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
                 })
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
@@ -121,14 +130,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal berhasil diajukan ke Finance & Operation.')
                         ->success()
                         ->send();
+                    $record->refresh();
                 }),
             Action::make('reject_event')
                 ->label('Reject event')
                 ->color('danger')
                 ->visible(function ($record) {
-                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->whereHas('approvalProposal', function ($q) {
-                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
-                    })->exists();
+                    return auth()->user()->hasRole('KEPALA_UNIT') &&
+                        $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
                 })
                 ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
@@ -148,6 +157,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Event telah di reject')
                         ->warning()
                         ->send();
+                    $record->refresh();
                 }),
 
             Action::make('submit_event_unit')
@@ -166,19 +176,19 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     // 2. Cek Status: Hanya muncul jika statusnya masih DIAJUKAN
                     // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove)
-                    if ($record->status_approval !== StatusApprovalProposal::DIAJUKAN) {
+                    if ($record->approvalProposal->status_approval !== StatusApprovalProposal::DIAJUKAN) {
                         return false;
                     }
 
                     // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
-                    if (empty($record->stamp_diajukan_ke_kepala_unit)) {
+                    if (empty($record->approvalProposal->stamp_diajukan_ke_kepala_unit)) {
                         return false; // Jaga-jaga jika stamp kosong
                     }
 
                     // Ambil data libur dari cache (yang sudah di-set di method table column sebelumnya)
                     $holidayDates = Cache::get('holiday_dates_array', []);
 
-                    $deadline = Carbon::parse($record->stamp_diajukan_ke_kepala_unit);
+                    $deadline = Carbon::parse($record->approvalProposal->stamp_diajukan_ke_kepala_unit);
                     $daysAdded = 0;
 
                     while ($daysAdded < 5) {
@@ -204,7 +214,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     ];
 
                     // Buat data approval
-                    $record->update($data);
+                    $record->approvalProposal()->update($data);
 
                     // Kirim notifikasi sukses
                     Notification::make()
@@ -212,15 +222,17 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal telah diambil alih dan berhasil diajukan ke Finance & Operation.')
                         ->success()
                         ->send();
+                    $record->refresh();
                 }),
             Action::make('ApproveKeuangan')
                 ->label('Approve')
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->whereHas('approvalProposal', function ($q) {
-                            $q->whereIn('status_approved', [StatusApprovalProposal::DIAJUKAN_KE_FINANCE, StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT]);
-                        })->exists();
+                        && in_array($record->approvalProposal?->status_approved, [
+                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
+                        ]);
                 })
                 ->button()
                 ->color('info')
@@ -236,6 +248,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->title('Event berhasil diapprove')
                         ->success()
                         ->send();
+                    $record->refresh();
                 })
                 ->closeModalByClickingAway(false),
             Action::make('reject_event_keuangan')
@@ -243,9 +256,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->color('danger')
                 ->button()
                 ->visible(function ($record) {
-                    return auth()->user()->hasRole('KEUANGAN') && $record->whereHas('approvalProposal', function ($q) {
-                        $q->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_FINANCE);
-                    })->exists();
+                    return auth()->user()->hasRole(['KEUANGAN'])
+                        && in_array($record->approvalProposal?->status_approved, [
+                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
+                        ]);
                 })
                 ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
@@ -265,6 +280,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Event telah di reject')
                         ->warning()
                         ->send();
+                    $record->refresh();
                 }),
             Action::make('lihat_project')
                 ->label('Lihat project')
@@ -332,17 +348,20 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal berhasil disubmit.')
                         ->success()
                         ->send();
+                    $record->refresh();
+                })
+                ->after(function () {
+                    $this->dispatch('proposalCreated');
                 }),
             Action::make('resubmit_event')
                 ->label('Ajukan kembali proposal event')
                 ->color('info')
                 ->visible(function ($record) {
                     return auth()->user()->hasRole('PIC')
-                        && $record->approvalProposal()->exists() &&
-                        $record->approvalProposal()->whereIn('status_approved', [
+                        && in_array($record->approvalProposal?->status_approved, [
                             StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                             StatusApprovalProposal::DIREJECT_FINANCE
-                        ])->exists();
+                        ]);
                 })
                 ->requiresConfirmation()
                 ->tooltip(function ($record) {
@@ -365,7 +384,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal berhasil disubmit kembali.')
                         ->success()
                         ->send();
+                    $record->refresh();
                 })
+                ->after(function () {
+                    $this->dispatch('proposalCreated');
+                }),
         ];
     }
 
@@ -469,12 +492,29 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ->collapsible()
                                                     ->headerActions([
                                                         Action::make('edit_event')
+                                                            ->icon('heroicon-m-pencil-square')
                                                             ->visible(function ($record) {
-                                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                                if (! auth()->user()->hasRole('PIC')) {
+                                                                    return false;
+                                                                }
+
+                                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                                if (! $hasProposal) {
+                                                                    return true;
+                                                                }
+
+                                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                                return $record->approvalProposal()
+                                                                    ->whereIn('status_approved', [
                                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                                    ])->exists());
+                                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                                    ])
+                                                                    ->exists();
                                                             })
                                                             ->label('Edit event')
                                                             ->button()
@@ -497,7 +537,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                         //         return redirect()->route('submit.perencanaan', ['idProject' => $idProject, 'idEvent' => $idTanggalPelaksanaanKegiatan]);
                                                         //     }),
 
-                                                        Action::make('add_notes')
+                                                        Action::make('add_notes_event')
                                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                                 'catatanEvent' => $record->catatanEvent()
                                                                     ->where('fase_perencanaan', FasePerencanaan::EVENT)
@@ -575,13 +615,19 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                                 if (! empty($data['catatanEvent'])) {
                                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                                    $record->catatanEvent()->delete();
+                                                                    $record->catatanEvent()
+                                                                        ->where('fase_perencanaan', FasePerencanaan::EVENT)
+                                                                        ->where('created_by', auth()->user()->id)
+                                                                        ->delete();
 
                                                                     // 2. Simpan ulang semua catatan dari repeater
                                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                                 } else {
                                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                                    $record->catatanEvent()->delete();
+                                                                    $record->catatanEvent()
+                                                                        ->where('fase_perencanaan', FasePerencanaan::EVENT)
+                                                                        ->where('created_by', auth()->user()->id)
+                                                                        ->delete();
                                                                 }
                                                                 Notification::make()
                                                                     ->title('Catatan berhasil diperbarui')
@@ -607,7 +653,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->label('Frekuensi pelaksanaan event')
                                                                     ->belowContent(function ($state, Get $get) {
                                                                         $idEvent = $get('id');
-                                                                        if ($state->value == 4) {
+                                                                        if ($state == 4) {
                                                                             $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
                                                                             if ($biWeeklyDate) {
                                                                                 return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
@@ -737,7 +783,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                     ->belowContent(function ($state, $record) {
                                                                         // Pengecekan frekuensi untuk data desain
                                                                         // Asumsi state berupa enum atau angka
-                                                                        $val = is_object($state) ? $state->value : $state;
+                                                                        $val = is_object($state) ? $state : $state;
 
                                                                         if ($val == 4) {
                                                                             // Query biweekly dates khusus milik desain
@@ -814,7 +860,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->icon($statusTujuan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
-                                EmptyState::make('panitia_state')
+                                EmptyState::make('tujuan_state')
                                     ->heading($statusTujuan['data'])
                                     ->description($statusTujuan['is_found'] ? 'Tujuan event sudah dibuat.' : 'Mulai dengan menambahkan data tujuan event.')
                                     ->icon($statusTujuan['icon'])
@@ -838,23 +884,35 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->headerActions([
                                         Action::make('edit_tujuan')
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
-
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit tujuan event')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(function ($record) {
-                                                return $record->tujuanEvent()->exists();
-                                            })
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_tujuan')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)
@@ -928,17 +986,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan tujuan event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::TUJUAN_EVENT)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')
@@ -1021,23 +1085,35 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->headerActions([
                                         Action::make('edit_panitia')
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
-
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit Kepanitiaan')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(function ($record) {
-                                                return $record->panitiaEvent()->exists();
-                                            })
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_panitia')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)
@@ -1111,17 +1187,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan panitia event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_PANITIA)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')
@@ -1205,21 +1287,34 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
 
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit Materi')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(function ($record) {
-                                                return $record->daftarMateri()->exists();
-                                            })
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_materi')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)
@@ -1293,17 +1388,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan materi event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_MATERI)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')
@@ -1351,7 +1452,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                 return "Ada catatan";
                             })
                             ->schema([
-                                EmptyState::make('panitia_state')
+                                EmptyState::make('sdm_state')
                                     ->heading($statusSdm['data'])
                                     ->description($statusSdm['is_found'] ? 'Data sdm non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data sdm non panitia.')
                                     ->icon($statusSdm['icon'])
@@ -1378,21 +1479,34 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
 
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit SDM')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(function ($record) {
-                                                return $record->daftarSdmNonPanitia()->exists();
-                                            })
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_sdm')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)
@@ -1466,17 +1580,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan daftar sdm bukan panitia event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_SDM)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')
@@ -1611,19 +1731,34 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                         Action::make('edit_kebutuhan')
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit kebutuhan event')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->kebutuhanEvent()->exists())
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_kebutuhan')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)
@@ -1697,17 +1832,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan kebutuhan event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_KEBUTUHAN)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')
@@ -1869,22 +2010,35 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->headerActions([
                                         Action::make('edit_rundown')
                                             ->visible(function ($record) {
-                                                return (auth()->user()->hasRole('PIC') && !$record->approvalProposal()->exists())
-                                                    || (auth()->user()->hasRole('PIC') && $record->approvalProposal()->whereIn('status_approved', [
+                                                // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
+                                                if (! auth()->user()->hasRole('PIC')) {
+                                                    return false;
+                                                }
+
+                                                // 2. Cek apakah relasi approvalProposal sudah ada di database
+                                                $hasProposal = $record->approvalProposal()->exists();
+
+                                                // Jika belum ada proposal sama sekali (null), tampilkan tombol
+                                                if (! $hasProposal) {
+                                                    return true;
+                                                }
+
+                                                // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
+                                                // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
+                                                return $record->approvalProposal()
+                                                    ->whereIn('status_approved', [
                                                         StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                        StatusApprovalProposal::DIREJECT_FINANCE
-                                                    ])->exists());
+                                                        StatusApprovalProposal::DIREJECT_FINANCE,
+                                                    ])
+                                                    ->exists();
                                             })
                                             ->label('Edit Rundown')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(function ($record) {
-                                                return $record->rundownTanggal()->exists();
-                                            })
                                             ->hidden(auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'UNIT']))
                                             ->url(route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
                                                 'record' => $idTanggalPelaksanaanKegiatan,
                                             ])),
-                                        Action::make('add_notes')
+                                        Action::make('add_notes_rundown')
                                             ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
                                                 'catatanEvent' => $record->catatanEvent()
                                                     ->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)
@@ -1958,17 +2112,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->required(),
                                                     ]),
                                             ])
-                                            ->modalHeading('Catatan event')
+                                            ->modalHeading('Catatan rundown event')
                                             ->action(function (array $data, TanggalPelaksanaanKegiatan $record): void {
                                                 if (! empty($data['catatanEvent'])) {
                                                     // 1. Hapus catatan lama agar tidak duplikat
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
 
                                                     // 2. Simpan ulang semua catatan dari repeater
                                                     $record->catatanEvent()->createMany($data['catatanEvent']);
                                                 } else {
                                                     // Jika user menghapus semua repeater, hapus juga di database
-                                                    $record->catatanEvent()->delete();
+                                                    $record->catatanEvent()
+                                                        ->where('fase_perencanaan', FasePerencanaan::DAFTAR_RUNDOWN)
+                                                        ->where('created_by', auth()->user()->id)
+                                                        ->delete();
                                                 }
                                                 Notification::make()
                                                     ->title('Catatan berhasil diperbarui')

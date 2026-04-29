@@ -10,9 +10,9 @@ use Illuminate\Support\Str;
 
 class CreateUserForEmployee
 {
-    public function execute(int $employeeId): void
+    public function execute(int $employeeId, bool $picEvent = false): void
     {
-        DB::transaction(function () use ($employeeId) {
+        DB::transaction(function () use ($employeeId, $picEvent) {
             $employee = Employee::lockForUpdate()->find($employeeId);
             if (! $employee || $employee->user_id) {
                 return;
@@ -30,9 +30,14 @@ class CreateUserForEmployee
                 ]
             );
 
-            if (! $user->hasRole('PIC')) {
+            if ($picEvent) {
+                if (! $user->hasRole('PIC_EVENT')) {
+                    $user->assignRole('PIC_EVENT');
+                }
+            } elseif (! $user->hasRole('PIC')) {
                 $user->assignRole('PIC');
             }
+
 
             $employee->update(['user_id' => $user->id]);
         });

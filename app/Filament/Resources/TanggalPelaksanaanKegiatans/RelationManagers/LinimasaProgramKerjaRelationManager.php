@@ -43,28 +43,32 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
     protected static ?string $label = 'Linimasa event';
 
+    protected $listeners = [
+        'proposalCreated' => 'isReadOnly',
+    ];
+
     public function isReadOnly(): bool
     {
+        if (!auth()->user()->hasRole('PIC')) {
+            return true;
+        }
+        // 1. Tarik relasi proposal ke dalam variabel agar lebih mudah dicek
+        $proposal = $this->ownerRecord->approvalProposal;
 
-        $isReadOnly = true;
-        $ada = $this->ownerRecord->approvalProposal()->exists();
-
-        if ($ada) {
-            $status = $this->ownerRecord->whereHas('approvalProposal', function ($query) {
-                $query->whereIn('status_approved', [
-                    StatusApprovalProposal::DIREJECT_FINANCE,
-                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT
-                ]);
-            })
-                ->exists();
-            if ($status) {
-                $isReadOnly = false;
-            }
-        } else {
-            $isReadOnly = false;
+        // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
+        if (! $proposal) {
+            return false;
         }
 
-        return $isReadOnly;
+        // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
+        $isRejected = in_array($proposal->status_approved, [
+            StatusApprovalProposal::DIREJECT_FINANCE,
+            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+        ]);
+
+        // 4. Jika Direject -> kembalikan false (bisa diedit). 
+        //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
+        return ! $isRejected;
     }
 
     public function form(Schema $schema): Schema
@@ -248,6 +252,26 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ])
             ->recordUrl(null)
             ->headerActions([
+                Action::make('restore_additional_tasks')
+                    ->visible(function () {
+                        return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
+                    })
+                    ->hidden($this->ownerRecord->approvalProposal()->exists() && ! in_array($this->ownerRecord->approvalProposal?->status_approved, [
+                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                        StatusApprovalProposal::DIREJECT_FINANCE
+                    ]))
+                    ->label('Pulihkan Linimasa Default')
+                    ->icon('heroicon-m-arrow-path-rounded-square')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Pulihkan Linimasa yang Terhapus?')
+                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Tujuan, Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                    ->action(function () {
+                        $this->restoreDefaultLinimasa();
+                    })
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
+                    }),
                 Action::make('sync')
                     ->label('Tarik data linimasa event')
                     ->icon('heroicon-o-arrow-path')
@@ -264,7 +288,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->action(function () {
                         $this->syncLinimasa();
                     }),
-                CreateAction::make(),
+                CreateAction::make()
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
+                    })
                 // AssociateAction::make(),
             ])
             ->recordActions([
@@ -299,14 +326,23 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                                     ->download($path);
                             }),
                     ]),
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
+                    }),
+                DeleteAction::make()
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
+                    })
 
                 // DissociateAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->after(function () {
+                            $this->dispatch('linimasaUpdated');
+                        })
                 ]),
             ]);
     }
@@ -337,6 +373,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
             ->first();
 
+        if (!$quartalDate) {
+            $quartalDate = QuartalDate::first();
+        }
+
         // --- MODIFIKASI DIMULAI DI SINI ---
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
@@ -346,6 +386,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
             ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
             ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
         ];
 
         foreach ($additionalTasks as $task) {
@@ -473,5 +514,92 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->title('Penarikan data berhasil')
             ->success()
             ->send();
+    }
+
+    protected function restoreDefaultLinimasa()
+    {
+        // 1. Inisiasi Variabel Dasar
+        $record = $this->ownerRecord;
+        $tanggalId = $record->id;
+        $employeeId = auth()->user()?->employee?->id;
+
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // 2. Setup Rentang Waktu
+        $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
+        $quartalDate = QuartalDate::where('tanggal_mulai', '<=', $tanggalMulaiEvent)
+            ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
+            ->first() ?? QuartalDate::first();
+
+        // 3. Daftar Task Default
+        $additionalTasks = [
+            ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
+            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
+            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
+            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
+            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
+            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+        ];
+
+        // OPTIMASI 1: Ambil semua kegiatan yang SUDAH ADA untuk event ini DALAM 1 QUERY
+        $existingTaskNames = LinimasaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $tanggalId)
+            ->whereIn('kegiatan', array_column($additionalTasks, 'kegiatan'))
+            ->pluck('kegiatan')
+            ->toArray();
+
+        // OPTIMASI 2: Parsing tanggal hanya SATU KALI di luar loop
+        $planningMinTanggal = $quartalDate ? Carbon::parse($quartalDate->tanggal_mulai)->subMonth() : now();
+        $planningMaxTanggal = $quartalDate ? Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2) : now();
+        $defaultTanggal = now();
+
+        $restoredCount = 0;
+
+        // 4. Proses Pengecekan & Pemulihan
+        foreach ($additionalTasks as $task) {
+
+            // Cek menggunakan PHP In-Array (Mencegah query database berulang)
+            if (! in_array($task['kegiatan'], $existingTaskNames)) {
+
+                // Tentukan tanggal berdasarkan fase
+                $isPlanning = $task['input_phase'] === 'Planning' && $quartalDate;
+                $minTanggal = $isPlanning ? $planningMinTanggal : $defaultTanggal;
+                $maxTanggal = $isPlanning ? $planningMaxTanggal : $defaultTanggal;
+
+                LinimasaProgramKerja::create([
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    'slug' => $task['slug'] ?? null,
+                    'status' => 0,
+                    'input_phase' => $task['input_phase']
+                ]);
+
+                $restoredCount++;
+            }
+        }
+
+        // 5. Beri Notifikasi yang Jelas
+        if ($restoredCount > 0) {
+            Notification::make()
+                ->title("Berhasil memulihkan {$restoredCount} linimasa default.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Semua linimasa default masih ada. Tidak ada data yang diubah.')
+                ->info()
+                ->send();
+        }
     }
 }

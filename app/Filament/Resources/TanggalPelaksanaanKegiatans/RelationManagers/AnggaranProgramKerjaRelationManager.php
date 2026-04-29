@@ -48,28 +48,33 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
     protected static ?string $label = 'Event Budget';
 
+    protected $listeners = [
+        'proposalCreated' => 'isReadOnly',
+    ];
+
     public function isReadOnly(): bool
     {
-
-        $isReadOnly = true;
-        $ada = $this->ownerRecord->approvalProposal()->exists();
-
-        if ($ada) {
-            $status = $this->ownerRecord->whereHas('approvalProposal', function ($query) {
-                $query->whereIn('status_approved', [
-                    StatusApprovalProposal::DIREJECT_FINANCE,
-                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT
-                ]);
-            })
-                ->exists();
-            if ($status) {
-                $isReadOnly = false;
-            }
-        } else {
-            $isReadOnly = false;
+        if (!auth()->user()->hasRole('PIC')) {
+            return true;
         }
 
-        return $isReadOnly;
+        // 1. Tarik relasi proposal ke dalam variabel agar lebih mudah dicek
+        $proposal = $this->ownerRecord->approvalProposal;
+
+        // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
+        if (! $proposal) {
+            return false;
+        }
+
+        // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
+        $isRejected = in_array($proposal->status_approved, [
+            StatusApprovalProposal::DIREJECT_FINANCE,
+            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+        ]);
+
+        // 4. Jika Direject -> kembalikan false (bisa diedit). 
+        //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
+        return ! $isRejected;
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool

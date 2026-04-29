@@ -9,8 +9,8 @@ enum StatusFrekuensi: int implements HasLabel
 {
     case Sekali = 0;
     case Harian = 1;
-    case BiWeekly = 4;
     case Mingguan = 2;
+    case BiWeekly = 4;
 
     case Bulanan = 3;
 

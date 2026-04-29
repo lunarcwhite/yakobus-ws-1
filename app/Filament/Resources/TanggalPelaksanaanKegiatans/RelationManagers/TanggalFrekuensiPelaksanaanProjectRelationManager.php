@@ -15,6 +15,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusFrekuensi;
 
 class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 {
@@ -22,11 +23,26 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 
     protected static ?string $title = 'Perencanaan berulang';
 
+    protected $listeners = [
+        'proposalCreated' => 'isReadOnly',
+    ];
+
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return !in_array($ownerRecord->frekuensi, [3, 5, 6])
-            && auth()->user()->hasRole(['PIC', 'SUPER_ADMIN'])
-            && $ownerRecord->approvalProposal()->exists();
+        return in_array($ownerRecord->frekuensi, [
+            StatusFrekuensi::Bulanan,
+            StatusFrekuensi::Bulan2,
+            StatusFrekuensi::Kuartal,
+        ]);
+    }
+
+    public function isReadOnly(): bool
+    {
+        if (auth()->user()->hasRole('PIC')) {
+            return false;
+        }
+
+        return true;
     }
 
     public function form(Schema $schema): Schema

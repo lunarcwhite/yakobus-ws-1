@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use UnitEnum;
 use App\Utils\QueryUtils;
+use Filament\Actions\Action;
 
 class ApprovedEventKU extends Page implements HasActions, HasTable
 {
@@ -45,7 +46,13 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        $count = ApprovalProposal::whereNot('status_approved', StatusApprovalProposal::DIAJUKAN)
+        $count = ApprovalProposal::whereIn('status_approved', [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+            StatusApprovalProposal::DIAPPROVE_UNIT,
+            StatusApprovalProposal::DIAPPROVE_FINANCE,
+            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
+        ])
             ->whereHas('programKerja', function ($query) {
                 $query->where('id_organization', auth()->user()->id_organization);
             })->count();
@@ -60,12 +67,18 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
 
     public static function table(Table $table): Table
     {
-        $query = ApprovalProposal::with([
-            'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
-            'tanggalPelaksanaanKegiatan.employee',
-            'tanggalPelaksanaanKegiatan.programKerja'
+        $query = ApprovalProposal::whereIn('status_approved', [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+            StatusApprovalProposal::DIAPPROVE_UNIT,
+            StatusApprovalProposal::DIAPPROVE_FINANCE,
+            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
         ])
-            ->whereNot('status_approved', StatusApprovalProposal::DIAJUKAN)
+            ->with([
+                'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
+                'tanggalPelaksanaanKegiatan.employee',
+                'tanggalPelaksanaanKegiatan.programKerja'
+            ])
             ->whereHas('programKerja', function ($q) {
                 $q->where('id_organization', auth()->user()->id_organization);
             });
@@ -169,6 +182,16 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
                         });
                     })
             ])
-            ->recordUrl(null);
+            ->recordUrl(null)
+            ->recordActions([
+                Action::make('cetak_proposal')
+                    ->label('Cetak proposal')
+                    ->icon('heroicon-m-printer')
+                    ->color('success')
+                    ->url(function ($record) {
+                        return route('submit.perencanaan.budget', ['projectId' => $record->id_program_kerja, 'eventId' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                    })
+                    ->openUrlInNewTab(),
+            ]);
     }
 }

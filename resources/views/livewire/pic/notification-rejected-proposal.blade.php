@@ -5,9 +5,9 @@
 
             {{-- TRIGGER BUTTON --}}
             <x-slot name="trigger">
-                <button style="position: relative; padding: 8px; color: #b0eb25; transition: color 0.2s;"
-                    onmouseover="this.style.color='#b0eb25'"
-                    onmouseout="this.style.color='#b0eb25'">
+                <button style="position: relative; padding: 8px; color: #eb2525; transition: color 0.2s;"
+                    onmouseover="this.style.color='#ea0000'"
+                    onmouseout="this.style.color='#ea0000'">
 
                     {{-- Icon: Document Text --}}
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 24px; height: 24px;">
@@ -33,7 +33,7 @@
                 </div>
 
                 @forelse($this->proposalDiajukan as $proposal)
-                <div style="padding: 20px; margin-bottom: 16px; border: 1px solid #bfdbfe; background-color: #eff6ff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                <div style="padding: 20px; margin-bottom: 16px; border: 1px solid #d74141; background-color: #ed8b8b59; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
 
                     {{-- Header --}}
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">

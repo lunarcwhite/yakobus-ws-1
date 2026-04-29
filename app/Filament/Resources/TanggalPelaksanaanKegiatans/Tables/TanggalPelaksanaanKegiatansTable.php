@@ -12,9 +12,37 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use App\Utils\QueryUtils;
 use Filament\Tables\Grouping\Group;
+use App\Enums\StatusApprovalProposal;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use App\Utils\DisplayJadwalPelaksanaan;
 
 class TanggalPelaksanaanKegiatansTable
 {
+    // Cache quartal di property agar hanya diambil 1x dari Database
+    protected static ?Collection $allQuartals = null;
+
+    protected static function getQuartalForRecord(Model $record)
+    {
+        if (self::$allQuartals === null) {
+            self::$allQuartals = QuartalDate::all();
+        }
+
+        $tanggal = Carbon::parse($record->tanggal_mulai_kegiatan)->startOfDay();
+
+        return self::$allQuartals->first(function ($q) use ($tanggal) {
+            return $tanggal->between(
+                Carbon::parse($q->tanggal_mulai)->startOfDay(),
+                Carbon::parse($q->tanggal_selesai)->endOfDay()
+            );
+        });
+    }
+
+    protected static function isPlanningSelesai(Model $record): bool
+    {
+        return $record->linimasaProgramKerja->isNotEmpty() &&
+            $record->getUnfinishedPlanningActivities()->isEmpty();
+    }
     public static function configure(Table $table): Table
     {
 
@@ -26,7 +54,8 @@ class TanggalPelaksanaanKegiatansTable
                         'programKerja',
                         'anggaranProgramKerja',
                         'linimasaProgramKerja',
-                        'programKerja'
+                        'tanggalFrekuensiPelaksanaanProject',
+                        'biWeeklyDates'
                     ])
                     ->whereHas('programKerja', function ($q) {
                         $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
@@ -48,48 +77,61 @@ class TanggalPelaksanaanKegiatansTable
                     ->indicator('Quartal')
                     ->options(function () {
                         return QuartalDate::all()->mapWithKeys(function ($q) {
-                            $start = Carbon::parse($q->tanggal_mulai)->format('d M');
-                            $end = Carbon::parse($q->tanggal_selesai)->format('d M');
+                            $start = Carbon::parse($q->tanggal_mulai)->format('d M Y');
+                            $end = Carbon::parse($q->tanggal_selesai)->format('d M Y');
                             return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
                         });
                     })
                     ->default(function () {
-                        $CurrenDate = now()->format('Y-m-d');
-
-                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $CurrenDate)
-                            ->whereDate('tanggal_selesai', '>=', $CurrenDate)
+                        $currentDate = now()->format('Y-m-d');
+                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $currentDate)
+                            ->whereDate('tanggal_selesai', '>=', $currentDate)
                             ->first();
 
-                        if ($currentQuartal) {
-                            return $currentQuartal?->id;
-                        } else {
-                            return QuartalDate::first()->value('id');
-                        }
+                        return $currentQuartal ? $currentQuartal->id : QuartalDate::first()->value('id');
                     })
-
                     ->query(function (Builder $query, array $data): Builder {
                         if (!empty($data['value'])) {
                             $quartal = QuartalDate::find($data['value']);
 
                             if ($quartal) {
-                                $start = Carbon::parse($quartal->tanggal_mulai)->format('m-d');
-                                $end = Carbon::parse($quartal->tanggal_selesai)->format('m-d');
-
-                                return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function (Builder $q) use ($start, $end) {
-                                    // Cek apakah tanggal menyilang tahun (misal: Des ke Jan)
-                                    if ($start > $end) {
-                                        // Jika menyilang, gunakan OR (Bulan >= Des ATAU Bulan <= Jan)
-                                        $q->where(function ($subQ) use ($start, $end) {
-                                            $subQ->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') >= ?", [$start])
-                                                ->orWhereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') <= ?", [$end]);
-                                        });
-                                    } else {
-                                        // Jika di tahun yang sama, gunakan AND seperti biasa
-                                        $q->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') >= ?", [$start])
-                                            ->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') <= ?", [$end]);
-                                    }
+                                return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function (Builder $q) use ($quartal) {
+                                    $q->whereBetween('tanggal_mulai', [
+                                        $quartal->tanggal_mulai,
+                                        $quartal->tanggal_selesai
+                                    ]);
                                 });
                             }
+                        }
+                        return $query;
+                    }),
+                SelectFilter::make('status_approved')
+                    ->label('Status approval')
+                    ->indicator('Status approval')
+                    ->options(function () {
+                        // 1. Ambil opsi bawaan dari enum/class Anda
+                        $options = StatusApprovalProposal::getOptions();
+
+                        // 2. Tambahkan opsi custom untuk yang belum mengajukan
+                        // Gunakan key string yang tidak akan bentrok dengan value status_approved Anda
+                        $options['belum_mengajukan'] = 'Belum Mengajukan';
+
+                        return $options;
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (!empty($data['value'])) {
+                            $status = $data['value'];
+
+                            // 3. Cek apakah user memilih opsi custom 'belum_mengajukan'
+                            if ($status === 'belum_mengajukan') {
+                                // Filter data yang BELUM memiliki relasi approvalProposal
+                                return $query->whereDoesntHave('approvalProposal');
+                            }
+
+                            // 4. Jika user memilih status normal, jalankan query seperti biasa
+                            return $query->whereHas('approvalProposal', function ($q) use ($status) {
+                                $q->where('status_approved', $status);
+                            });
                         }
 
                         return $query;
@@ -101,83 +143,46 @@ class TanggalPelaksanaanKegiatansTable
                     ->label('Tenggat Perencanaan')
                     ->badge()
                     ->state(function ($record) {
-                        // 1. Ambil tanggal mulai dari quartal date (Sesuaikan nama relasi Anda)
+                        $tenggat = self::getQuartalForRecord($record);
+                        if (! $tenggat) return 'Quartal belum diatur';
 
-                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
-                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
-                            ->first();
+                        if (self::isPlanningSelesai($record)) return 'Perencanaan selesai';
 
-                        if (! $tenggat) {
-                            return 'Quartal belum diatur';
-                        }
+                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tenggat->tanggal_mulai)->startOfDay(), false);
 
-                        // 2. Jika perencanaan sudah selesai, hentikan hitung mundur
-                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
-                            $record->getUnfinishedPlanningActivities()->isEmpty();
-
-                        if ($isSelesai) {
-                            return 'Perencanaan selesai';
-                        }
-
-                        // 3. Kalkulasi selisih hari (false agar menghasilkan angka minus jika sudah lewat)
-                        // Menggunakan startOfDay() agar perhitungan akurat berbasis pergantian tanggal, bukan jam
-                        $tanggalTenggat = $tenggat->tanggal_mulai;
-                        $selisihHari = now()->startOfDay()->diffInDays($tanggalTenggat, false);
-
-                        // 4. Return teks berdasarkan kondisi
-                        if ($selisihHari < 0) {
-                            return 'Lewat Tenggat (' . abs($selisihHari) . ' hari)';
-                        } elseif ($selisihHari == 0) {
-                            return 'Tenggat Hari Ini!';
-                        } elseif ($selisihHari <= 7) {
-                            return 'H-' . $selisihHari . ' (Kritis)';
-                        } elseif ($selisihHari <= 14) {
-                            return 'H-' . $selisihHari . ' (Warning)';
-                        } else {
-                            return 'H-' . $selisihHari . ' (Aman)';
-                        }
+                        if ($selisihHari < 0) return 'Lewat Tenggat (' . abs($selisihHari) . ' hari)';
+                        if ($selisihHari == 0) return 'Tenggat Hari Ini!';
+                        if ($selisihHari <= 7) return 'H-' . $selisihHari . ' (Kritis)';
+                        if ($selisihHari <= 14) return 'H-' . $selisihHari . ' (Warning)';
+                        return 'H-' . $selisihHari . ' (Aman)';
                     })
                     ->color(function ($record) {
-                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
-                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
-                            ->first();
+                        $tenggat = self::getQuartalForRecord($record);
                         if (! $tenggat) return 'gray';
-                        $tanggalTenggat = $tenggat->tanggal_mulai;
 
-                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
-                            $record->getUnfinishedPlanningActivities()->isEmpty();
-                        if ($isSelesai) return 'success';
+                        if (self::isPlanningSelesai($record)) return 'success';
 
-                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tanggalTenggat)->startOfDay(), false);
+                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tenggat->tanggal_mulai)->startOfDay(), false);
 
-                        // Color coding logic
-                        if ($selisihHari <= 0) return 'danger';    // Merah jika hari H atau lewat
-                        if ($selisihHari <= 14) return 'warning';  // Kuning/Orange jika masuk H-14 hingga H-1
-                        return 'info';                             // Biru jika masih lebih dari 14 hari
+                        if ($selisihHari <= 0) return 'danger';
+                        if ($selisihHari <= 14) return 'warning';
+                        return 'info';
                     })
                     ->icon(function ($record) {
-                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
-                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
-                            ->first();
+                        $tenggat = self::getQuartalForRecord($record);
                         if (! $tenggat) return 'heroicon-m-minus-circle';
 
-                        $isSelesai = $record->linimasaProgramKerja->isNotEmpty() &&
-                            $record->getUnfinishedPlanningActivities()->isEmpty();
-                        if ($isSelesai) return 'heroicon-m-check-badge';
-                        $tanggalTenggat = $tenggat->tanggal_mulai;
+                        if (self::isPlanningSelesai($record)) return 'heroicon-m-check-badge';
 
-                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tanggalTenggat)->startOfDay(), false);
+                        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($tenggat->tanggal_mulai)->startOfDay(), false);
 
-                        if ($selisihHari < 0) return 'heroicon-m-exclamation-triangle'; // Ikon bahaya
-                        if ($selisihHari == 0) return 'heroicon-m-bell-alert';          // Ikon notifikasi nyala
-                        if ($selisihHari <= 14) return 'heroicon-m-clock';              // Ikon jam
-                        return 'heroicon-m-calendar-days';                              // Ikon kalender biasa
+                        if ($selisihHari < 0) return 'heroicon-m-exclamation-triangle';
+                        if ($selisihHari == 0) return 'heroicon-m-bell-alert';
+                        if ($selisihHari <= 14) return 'heroicon-m-clock';
+                        return 'heroicon-m-calendar-days';
                     })
                     ->description(function ($record) {
-                        // Opsional: Menampilkan tanggal pastinya di bawah tulisan H-X
-                        $tenggat = QuartalDate::where('tanggal_mulai', '<=', $record->tanggal_mulai_kegiatan)
-                            ->where('tanggal_selesai', '>=', $record->tanggal_mulai_kegiatan)
-                            ->first();
+                        $tenggat = self::getQuartalForRecord($record);
                         return $tenggat ? $tenggat->nama_quartal . " - " . Carbon::parse($tenggat->tanggal_mulai)->translatedFormat('d M Y') : null;
                     }),
                 TextColumn::make('nama_kegiatan')
@@ -197,6 +202,13 @@ class TanggalPelaksanaanKegiatansTable
                     ->date('d F Y')
                     ->label('Tanggal selesai event'),
                 TextColumn::make('frekuensi'),
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Tanggal Frekuensi Pelaksanaan')
+                    ->state(fn($record) => DisplayJadwalPelaksanaan::fetch($record))
+                    ->color(fn($record) => DisplayJadwalPelaksanaan::getColor($record))
+                    ->tooltip(fn($record) => DisplayJadwalPelaksanaan::getTooltip($record))
+                    ->bulleted()
+                    ->listWithLineBreaks(),
                 TextColumn::make('total_budget')
                     ->money('IDR', locale: 'id'),
                 TextColumn::make('status_perencanaan')
@@ -240,6 +252,13 @@ class TanggalPelaksanaanKegiatansTable
                         return null;
                     }),
                 TextColumn::make('approvalProposal.status_approved')
+                    ->formatStateUsing(function ($record) {
+                        if ($record->approvalProposal()->exists()) {
+                            return $record->approvalProposal()->status_approved;
+                        }
+
+                        return "Belum mengajukan";
+                    })
                     ->badge()
                     ->label('Status approval'),
             ])

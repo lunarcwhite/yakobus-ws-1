@@ -68,7 +68,6 @@ class ApprovedEvent extends Page implements HasActions, HasTable
         ])
             ->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE);
 
-
         return $table
             ->query($query)
             ->striped()
@@ -155,7 +154,16 @@ class ApprovedEvent extends Page implements HasActions, HasTable
                         return $query;
                     })
             ])
-            ->recordActions([])
+            ->recordActions([
+                Action::make('cetak_proposal')
+                    ->label('Cetak proposal')
+                    ->icon('heroicon-m-printer')
+                    ->color('success')
+                    ->url(function ($record) {
+                        return route('submit.perencanaan.budget', ['projectId' => $record->id_program_kerja, 'eventId' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                    })
+                    ->openUrlInNewTab(),
+            ])
             ->defaultSort('stamp_waktu_approved', 'desc');
     }
 }
