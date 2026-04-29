@@ -55,8 +55,10 @@ class ApprovalProposalsTable
                 TextColumn::make('rule_bisnis')
                     ->label('Aturan bisnis')
                     ->getStateUsing(function () {
-                        return "Placeholder rule bisnis";
+                        return "Aman";
                     })
+                    ->badge()
+                    ->color('success')
                     ->wrap(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
@@ -93,7 +95,6 @@ class ApprovalProposalsTable
                     ->label('Sisa Hari Approval')
                     ->badge()
                     ->alignCenter()
-
                     ->formatStateUsing(function ($state, $record) {
                         if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
                             return 'Rejected';
