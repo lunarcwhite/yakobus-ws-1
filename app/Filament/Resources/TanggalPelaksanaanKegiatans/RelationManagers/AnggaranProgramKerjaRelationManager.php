@@ -77,11 +77,6 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
         return ! $isRejected;
     }
 
-    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
-    {
-        return $ownerRecord->anggaranProgramKerja()->exists();
-    }
-
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
         return Tab::make('Event Budget')
@@ -124,21 +119,24 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Select::make('kategori_item_anggaran_id')
                     ->label('Kategori budget item')
                     ->options(function () {
-                        // 1. Ambil ID dari semua item anggaran yang sudah pernah dibuat/diinput di kegiatan ini
-                        $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
-                            ->pluck('id_item_anggaran')
-                            ->filter() // Menghindari nilai null
-                            ->toArray();
+                        if ($this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                            // 1. Ambil ID dari semua item anggaran yang sudah pernah dibuat/diinput di kegiatan ini
+                            $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
+                                ->pluck('id_item_anggaran')
+                                ->filter() // Menghindari nilai null
+                                ->toArray();
 
-                        // 2. Ambil ID Kategori dari item-item tersebut
-                        $usedCategoryIds = ItemAnggaran::whereIn('id', $usedItemAnggaranIds)
-                            ->pluck('kategori_item_anggaran_id')
-                            ->unique()
-                            ->toArray();
+                            // 2. Ambil ID Kategori dari item-item tersebut
+                            $usedCategoryIds = ItemAnggaran::whereIn('id', $usedItemAnggaranIds)
+                                ->pluck('kategori_item_anggaran_id')
+                                ->unique()
+                                ->toArray();
 
-                        // 3. Tampilkan hanya Kategori yang ID-nya ada di daftar usedCategoryIds
-                        return KategoriItemAnggaran::whereIn('id', $usedCategoryIds)
-                            ->pluck('nama_kategori_item_anggaran', 'id');
+                            // 3. Tampilkan hanya Kategori yang ID-nya ada di daftar usedCategoryIds
+                            return KategoriItemAnggaran::whereIn('id', $usedCategoryIds)
+                                ->pluck('nama_kategori_item_anggaran', 'id');
+                        }
+                        return KategoriItemAnggaran::pluck('nama_kategori_item_anggaran', 'id');
                     })
                     ->live()
                     ->hidden(function ($operation) {
@@ -243,26 +241,35 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         // 1. Ambil data mentah (menggunakan get() lebih baik daripada toArray di awal)
                         $anggarans = $this->ownerRecord->anggaranProgramKerja;
 
-                        // 2. Gunakan Database Transaction untuk keamanan data
-                        DB::transaction(function () use ($anggarans) {
-                            foreach ($anggarans as $anggaran) {
-                                // Siapkan data yang akan diinsert
-                                $dataToInsert = $anggaran->toArray();
-                                $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
+                        if (count($anggarans) > 0) {
+                            // 2. Gunakan Database Transaction untuk keamanan data
+                            DB::transaction(function () use ($anggarans) {
+                                foreach ($anggarans as $anggaran) {
+                                    // Siapkan data yang akan diinsert
+                                    $dataToInsert = $anggaran->toArray();
+                                    $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
 
-                                // Pastikan menghapus 'id' asli agar tidak conflict saat create di tabel baru
-                                unset($dataToInsert['total_budget_line']);
-                                unset($dataToInsert['id']);
+                                    // Pastikan menghapus 'id' asli agar tidak conflict saat create di tabel baru
+                                    unset($dataToInsert['total_budget_line']);
+                                    unset($dataToInsert['id']);
 
-                                // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
-                                $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
-                            }
-                        });
+                                    // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
+                                    $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
+                                }
+                            });
+
+                            Notification::make()
+                                ->title('Budget berhasil disinkronisasi')
+                                ->success()
+                                ->send();
+                            return;
+                        }
 
                         Notification::make()
-                            ->title('Budget berhasil disinkronisasi')
-                            ->success()
+                            ->title('Event ini tidak memiliki budget')
+                            ->warning()
                             ->send();
+                        return;
                     }),
             ])
             ->recordTitleAttribute('itemAnggaran.nama_item_anggaran')

@@ -7,6 +7,7 @@ use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Carbon\Carbon;
 use Filament\Actions\ViewAction;
+use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -18,7 +19,16 @@ use Illuminate\Database\Eloquent\Model;
 use App\Utils\DisplayJadwalPelaksanaan;
 use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TimePicker;
+use Closure;
+use App\Enums\StatusFrekuensi;
+use Filament\Forms\Components\Select;
+use App\Enums\Hari;
+use Filament\Forms\Components\Checkbox;
+use Filament\Schemas\Components\Section;
 
 class TanggalPelaksanaanKegiatansTable
 {
@@ -267,7 +277,7 @@ class TanggalPelaksanaanKegiatansTable
                     ->color('info')
                     ->button()
                     ->icon('heroicon-o-arrow-path')
-                    ->visible(fn($record) => !$record->tanggalFrekuensiPelaksanaanProject()->exists())
+                    ->visible(fn($record) => $record->tanggal_mulai_kegiatan && !$record->tanggalFrekuensiPelaksanaanProject()->exists())
                     ->action(function ($record) {
                         App(GenerateOccuranceDatesProject::class)->execute($record);
 
@@ -275,7 +285,122 @@ class TanggalPelaksanaanKegiatansTable
                             ->title('Sinkronisasi tanggal pelaksanaan berhasil')
                             ->success()
                             ->send();
-                    })
+                    }),
+                Action::make('buat_tanggal')
+                    ->label('Input tanggal pelaksanaan')
+                    ->color('info')
+                    ->button()
+                    // Ganti icon agar tidak kembar dengan sinkronisasi
+                    ->icon('heroicon-o-calendar-days')
+                    ->visible(fn($record) => empty($record->tanggal_mulai_kegiatan))
+                    // WAJIB ADA: Agar data lama (seperti nama_kegiatan) masuk ke form sebagai default
+                    ->fillForm(fn($record): array => $record->toArray())
+                    ->schema([
+                        TextInput::make('nama_kegiatan')
+                            ->label('Nama event'),
+
+                        DatePicker::make('tanggal_mulai_kegiatan')
+                            ->label('Event start date')
+                            ->afterStateUpdated(function ($set, $state) {
+                                // Pakai $state langsung lebih aman untuk mengambil value diri sendiri
+                                if ($state) {
+                                    $set('tanggal_selesai_kegiatan', $state);
+                                }
+                            })
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->live()
+                            ->rules([
+                                // Pengecekan Weekend yang kamu tanyakan sebelumnya diimplementasikan di sini
+                                fn($get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                    $isWeekendAllowed = $get('pelaksanaan_termasuk_hari_weekend');
+
+                                    // Jika checkbox weekend TIDAK dicentang, dan tanggalnya adalah weekend
+                                    if (! $isWeekendAllowed && Carbon::parse($value)->isWeekend()) {
+                                        $fail('Tanggal mulai jatuh pada akhir pekan. Centang opsi "Pelaksanaan di hari weekend" di bawah jika ini disengaja.');
+                                    }
+                                },
+                            ]),
+
+                        DatePicker::make('tanggal_selesai_kegiatan')
+                            ->label('Event end date')
+                            ->afterOrEqual('tanggal_mulai_kegiatan')
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->live(),
+
+                        TimePicker::make('jam_mulai')
+                            ->label('Jam mulai')
+                            ->seconds(false)
+                            ->live(),
+
+                        TimePicker::make('jam_selesai')
+                            ->label('Jam selesai')
+                            ->seconds(false)
+                            ->rules([
+                                fn($get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                    $tanggalMulai = $get('tanggal_mulai_kegiatan');
+                                    $tanggalSelesai = $get('tanggal_selesai_kegiatan');
+                                    $jamMulai = $get('jam_mulai');
+
+                                    if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
+                                        return;
+                                    }
+
+                                    if ($tanggalMulai === $tanggalSelesai) {
+                                        if ($value <= $jamMulai) {
+                                            $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
+                                        }
+                                    }
+                                },
+                            ]),
+
+                        Select::make('frekuensi')
+                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                            ->label('Frekuensi pelaksanaan event')
+                            ->options(fn() => StatusFrekuensi::getOptions())
+                            ->required()
+                            ->default(0)
+                            ->live(),
+
+                        Section::make()
+                            ->relationship('biWeeklyDates')
+                            ->schema([
+                                Select::make('hari1')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari pertama')
+                                    ->label('Hari 1')
+                                    ->options(fn() => Hari::getOptions())
+                                    ->required(),
+                                Select::make('hari2')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Hari kedua')
+                                    ->label('Hari 2')
+                                    ->options(fn() => Hari::getOptions())
+                                    ->required(),
+                            ])
+                            ->columns(2)
+                            // Jika frekuensi '4' adalah BiWeekly, sesuaikan angkanya atau lebih aman panggil value Enumnya
+                            ->visible(fn($get): bool => $get('frekuensi') == '4')
+                            ->disabled(fn($get): bool => $get('frekuensi') != '4'),
+
+                        Checkbox::make('pelaksanaan_termasuk_hari_weekend')
+                            ->label('Pelaksanaan event ini dilakukan di hari weekend?')
+                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai')
+                            ->live(), // Wajib live agar Rule DatePicker di atas bisa mengecek secara realtime
+                    ])
+                    ->action(function (array $data, $record): void {
+                        // 1. KODE UTAMA YANG DIPERBAIKI: Harus pakai update($data)
+                        $record->update($data);
+
+                        // 2. OTOMATIS SINKRONISASI
+                        // Setelah user membuat tanggal, kita langsung generate kemunculannya.
+                        // Sehingga user tidak perlu menutup modal lalu klik tombol "Sinkronisasi" lagi secara manual.
+                        App(GenerateOccuranceDatesProject::class)->execute($record);
+
+                        Notification::make()
+                            ->title('Tanggal pelaksanaan berhasil diinput dan disinkronisasi')
+                            ->success()
+                            ->send();
+                    }),
             ]);
     }
 }

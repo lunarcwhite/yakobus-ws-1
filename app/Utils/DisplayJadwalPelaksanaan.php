@@ -16,6 +16,12 @@ class DisplayJadwalPelaksanaan
         $frekuensi = $record->frekuensi;
         $relasiDates = $record->tanggalFrekuensiPelaksanaanProject;
 
+        if (! $record->tanggal_mulai_kegiatan) {
+            return [
+                'Tanggal pelaksanaan event belum diisi',
+            ];
+        }
+
         if (! $relasiDates || $relasiDates->isEmpty()) {
             return [
                 'Belum ada data pelaksanaan.',
