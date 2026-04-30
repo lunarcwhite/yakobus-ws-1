@@ -5,12 +5,13 @@ namespace App\Utils\FrekuensiTanggal;
 use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
 class GenerateOccuranceDatesProject
 {
-    public function execute($kegiatan): void
+    public function execute(TanggalPelaksanaanKegiatan $kegiatan): void
     {
         if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
             return;
@@ -19,6 +20,15 @@ class GenerateOccuranceDatesProject
         $start = Carbon::parse($kegiatan->tanggal_mulai_kegiatan);
         $end = Carbon::parse($kegiatan->tanggal_selesai_kegiatan);
         $includeWeekend = $kegiatan->pelaksanaan_termasuk_hari_weekend ?? false;
+
+        $isWeekend = Hari::fromCarbon($start)->isWeekend();
+
+        if ($isWeekend && !$includeWeekend) {
+            $includeWeekend = true;
+            $kegiatan->update([
+                'pelaksanaan_termasuk_hari_weekend' => $includeWeekend
+            ]);
+        }
 
         $dates = $this->generateDates($kegiatan, $start, $end, $includeWeekend);
 

@@ -122,7 +122,7 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         }
 
         if ($record->id_employee) {
-            app(CreateUserForEmployee::class)->execute($record->id_employee);
+            app(CreateUserForEmployee::class)->execute($record->id_employee, true);
             $record->linimasaProgramKerja()->where('kegiatan', "Menentukan PIC Event")->update(
                 [
                     'aktual_selesai' => now(),

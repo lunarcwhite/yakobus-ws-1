@@ -16,6 +16,9 @@ use App\Enums\StatusApprovalProposal;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use App\Utils\DisplayJadwalPelaksanaan;
+use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesProject;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 
 class TanggalPelaksanaanKegiatansTable
 {
@@ -259,6 +262,20 @@ class TanggalPelaksanaanKegiatansTable
             ->recordActions([
                 ViewAction::make()
                     ->visible(fn($record) => $record->tanggalFrekuensiPelaksanaanProject()->exists()),
+                Action::make('sinkronisasi_tanggal')
+                    ->label('Sinkronisasi tanggal pelaksanaan')
+                    ->color('info')
+                    ->button()
+                    ->icon('heroicon-o-arrow-path')
+                    ->visible(fn($record) => !$record->tanggalFrekuensiPelaksanaanProject()->exists())
+                    ->action(function ($record) {
+                        App(GenerateOccuranceDatesProject::class)->execute($record);
+
+                        Notification::make()
+                            ->title('Sinkronisasi tanggal pelaksanaan berhasil')
+                            ->success()
+                            ->send();
+                    })
             ]);
     }
 }

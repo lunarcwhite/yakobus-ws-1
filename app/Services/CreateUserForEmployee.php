@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class CreateUserForEmployee
 {
-    public function execute(int $employeeId, bool $picEvent = false): void
+    public function execute(int $employeeId, bool $picEvent = false)
     {
         DB::transaction(function () use ($employeeId, $picEvent) {
             $employee = Employee::lockForUpdate()->find($employeeId);
