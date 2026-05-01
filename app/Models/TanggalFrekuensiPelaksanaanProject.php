@@ -41,9 +41,14 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return $this->hasMany(KebutuhanEventFrekuensi::class, 'id_tgl_frekuensi');
     }
 
+    public function rundownTanggal()
+    {
+        return $this->hasMany(RundownTanggalFrekuensi::class, 'id_tgl_frekuensi');
+    }
+
     public function rundownEvent()
     {
-        return $this->hasMany(RundownEventFrekuensi::class, 'id_tgl_frekuensi');
+        return $this->hasManyThrough(RundownEventFrekuensi::class, RundownTanggalFrekuensi::class, 'id_tgl_frekuensi', 'id_tanggal_rundown');
     }
 
     public function sasaranPeserta()

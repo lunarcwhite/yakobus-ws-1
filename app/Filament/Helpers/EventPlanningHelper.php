@@ -4,23 +4,42 @@ namespace App\Filament\Helpers;
 
 use App\Enums\FasePerencanaan;
 use App\Enums\StatusApprovalProposal;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
-use Filament\Forms\Components\Repeater\TableColumn;
+use Illuminate\Database\Eloquent\Model;
 
 class EventPlanningHelper
 {
+    /**
+     * Resolve the TanggalPelaksanaanKegiatan (blueprint) from any supported record.
+     * For TanggalFrekuensiPelaksanaanProject, we route through the parent blueprint.
+     */
+    private static function resolveBlueprint(Model $record): TanggalPelaksanaanKegiatan
+    {
+        if ($record instanceof TanggalFrekuensiPelaksanaanProject) {
+            return $record->tanggalPelaksanaanKegiatan;
+        }
+
+        return $record;
+    }
+
+    /**
+     * Build the catatan (notes) action for any planning phase.
+     * Works for both TanggalPelaksanaanKegiatan and TanggalFrekuensiPelaksanaanProject.
+     */
     public static function catatanAction(string $name, FasePerencanaan $fase, string $modalHeading): Action
     {
         return Action::make($name)
-            ->fillForm(fn(TanggalPelaksanaanKegiatan $record): array => [
-                'catatanEvent' => $record->catatanEvent()
+            ->fillForm(fn(Model $record): array => [
+                'catatanEvent' => self::resolveBlueprint($record)->catatanEvent()
                     ->where('fase_perencanaan', $fase)
                     ->where('created_by', auth()->user()->id)
                     ->get()
@@ -41,8 +60,8 @@ class EventPlanningHelper
                 RepeatableEntry::make('createdCatatan')
                     ->label('Catatan yang dibuat')
                     ->getStateUsing(
-                        fn(TanggalPelaksanaanKegiatan $record): array =>
-                        $record->catatanEvent()
+                        fn(Model $record): array =>
+                        self::resolveBlueprint($record)->catatanEvent()
                             ->where('fase_perencanaan', $fase)
                             ->get()
                             ->map(fn($item) => [
@@ -95,19 +114,21 @@ class EventPlanningHelper
                     ]),
             ])
             ->modalHeading($modalHeading)
-            ->action(function (array $data, TanggalPelaksanaanKegiatan $record) use ($fase): void {
+            ->action(function (array $data, Model $record) use ($fase): void {
+                $blueprint = self::resolveBlueprint($record);
+
                 if (! empty($data['catatanEvent'])) {
                     // 1. Hapus catatan lama agar tidak duplikat
-                    $record->catatanEvent()
+                    $blueprint->catatanEvent()
                         ->where('fase_perencanaan', $fase)
                         ->where('created_by', auth()->user()->id)
                         ->delete();
 
                     // 2. Simpan ulang semua catatan dari repeater
-                    $record->catatanEvent()->createMany($data['catatanEvent']);
+                    $blueprint->catatanEvent()->createMany($data['catatanEvent']);
                 } else {
                     // Jika user menghapus semua repeater, hapus juga di database
-                    $record->catatanEvent()
+                    $blueprint->catatanEvent()
                         ->where('fase_perencanaan', $fase)
                         ->where('created_by', auth()->user()->id)
                         ->delete();
@@ -120,6 +141,9 @@ class EventPlanningHelper
             ->closeModalByClickingAway(false);
     }
 
+    /**
+     * Check if the current user (PIC) can edit – used only for TanggalPelaksanaanKegiatan.
+     */
     public static function canEdit(TanggalPelaksanaanKegiatan $record): bool
     {
         // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
@@ -136,7 +160,6 @@ class EventPlanningHelper
         }
 
         // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
-        // Catatan: Laravel otomatis mendeteksi Enum pada whereIn, jadi tidak perlu 
         return $record->approvalProposal()
             ->whereIn('status_approved', [
                 StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
@@ -145,14 +168,21 @@ class EventPlanningHelper
             ->exists();
     }
 
-    public static function getUnreadNotesCount(TanggalPelaksanaanKegiatan $record, FasePerencanaan $fase): int
+    /**
+     * Count unread notes for any supported record type.
+     * For TanggalFrekuensiPelaksanaanProject, reads from the parent blueprint.
+     */
+    public static function getUnreadNotesCount(Model $record, FasePerencanaan $fase): int
     {
-        return $record->catatanEvent()
+        return self::resolveBlueprint($record)->catatanEvent()
             ->where('fase_perencanaan', $fase)
             ->whereNot('created_by', auth()->user()->id)
             ->count();
     }
 
+    /**
+     * Build the empty state footer action (add/view data button).
+     */
     public static function emptyStateFooterAction(string $name, array $statusData, string $url): Action
     {
         return Action::make($name)
@@ -165,6 +195,9 @@ class EventPlanningHelper
             ->icon('heroicon-m-plus');
     }
 
+    /**
+     * Build the edit action – for blueprint only (uses canEdit).
+     */
     public static function editAction(string $name, string $label, string $url): Action
     {
         return Action::make($name)

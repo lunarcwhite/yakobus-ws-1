@@ -15,7 +15,8 @@ trait HasLoadNestedDataAction
         string $programField = 'id_program_kerja',
         array $relations = [],
         array|string|null $relasi = null,
-        bool $doesntHaveIdProgramKerja = false
+        bool $doesntHaveIdProgramKerja = false,
+        array $nullifyFields = [] // Parameter nullifyFields
     ): Action {
         return Action::make('loadNestedData')
             ->label('Tarik Data')
@@ -47,7 +48,7 @@ trait HasLoadNestedDataAction
                     })
                     ->required()
             ])
-            ->action(function (array $data, $livewire) use ($sourceModel, $relations) {
+            ->action(function (array $data, $livewire) use ($sourceModel, $relations, $nullifyFields) {
 
                 $record = $livewire->getRecord();
 
@@ -64,13 +65,20 @@ trait HasLoadNestedDataAction
                     }
                 }
 
-
                 $event = $sourceModel::with($withRelations)
                     ->find($data['source_event']);
 
                 if (!$event) return;
 
-                DB::transaction(function () use ($record, $event, $relations) {
+                if ($event->id === $record->id) {
+                    Notification::make()
+                        ->title('Tidak bisa menarik dari data yang sama')
+                        ->danger()
+                        ->send();
+                    return;
+                }
+
+                DB::transaction(function () use ($record, $event, $relations, $nullifyFields) {
 
                     foreach ($relations as $relation => $config) {
 
@@ -86,14 +94,21 @@ trait HasLoadNestedDataAction
 
                         foreach ($event->{$relation} as $item) {
 
-                            // parent mapping
+                            // 1. PARENT MAPPING
                             $parentData = collect($item->toArray())
                                 ->only($fields)
                                 ->toArray();
 
+                            // MENGUBAH NILAI PARENT MENJADI NULL JIKA ADA DI $nullifyFields
+                            foreach ($nullifyFields as $nullField) {
+                                if (array_key_exists($nullField, $parentData)) {
+                                    $parentData[$nullField] = null;
+                                }
+                            }
+
                             $parent = $record->{$relation}()->create($parentData);
 
-                            // handle children
+                            // 2. HANDLE CHILDREN
                             foreach ($children as $childRelation => $childFields) {
 
                                 if (!$item->{$childRelation} || $item->{$childRelation}->isEmpty()) {
@@ -101,10 +116,19 @@ trait HasLoadNestedDataAction
                                 }
 
                                 $childData = $item->{$childRelation}
-                                    ->map(function ($child) use ($childFields) {
-                                        return collect($child->toArray())
+                                    ->map(function ($child) use ($childFields, $nullifyFields) {
+                                        $mappedChild = collect($child->toArray())
                                             ->only($childFields)
                                             ->toArray();
+
+                                        // MENGUBAH NILAI CHILD MENJADI NULL JIKA ADA DI $nullifyFields
+                                        foreach ($nullifyFields as $nullField) {
+                                            if (array_key_exists($nullField, $mappedChild)) {
+                                                $mappedChild[$nullField] = null;
+                                            }
+                                        }
+
+                                        return $mappedChild;
                                     })
                                     ->values()
                                     ->toArray();
