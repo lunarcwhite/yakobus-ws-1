@@ -41,6 +41,48 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
         };
     }
 
+    public static function pendingFinance(): array
+    {
+        return [
+            self::DIAJUKAN_KE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+        ];
+    }
+
+    public function isPendingFinance(): bool
+    {
+        return in_array($this, self::pendingFinance());
+    }
+
+    public static function rejected(): array
+    {
+        return [
+            self::DIREJECT_KEPALA_UNIT,
+            self::DIREJECT_FINANCE,
+        ];
+    }
+
+    public function isRejected(): bool
+    {
+        return in_array($this, self::rejected());
+    }
+
+    public static function approvedOrAdvancedKU(): array
+    {
+        return [
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_UNIT,
+            self::DIAPPROVE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+        ];
+    }
+
+    public function isApprovedOrAdvancedKU(): bool
+    {
+        return in_array($this, self::approvedOrAdvancedKU());
+    }
+
     /**
      * Helper untuk mendapatkan opsi di Select Filter atau Form
      */

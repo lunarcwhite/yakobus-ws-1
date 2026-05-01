@@ -230,10 +230,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
-                        && in_array($record->approvalProposal?->status_approved, [
-                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
-                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
-                        ]);
+                        && $record->approvalProposal?->status_approved?->isPendingFinance();
                 })
                 ->button()
                 ->color('info')
@@ -244,6 +241,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
                         'stamp_waktu_approved' => now(),
                     ]);
+
+                    // Salin data ke frekuensi pertama setelah di approve finance
+                    \App\Filament\Helpers\EventPlanningHelper::copyDataToFirstFrekuensi($record);
 
                     Notification::make()
                         ->title('Event berhasil diapprove')
@@ -258,10 +258,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->button()
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
-                        && in_array($record->approvalProposal?->status_approved, [
-                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
-                            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
-                        ]);
+                        && $record->approvalProposal?->status_approved?->isPendingFinance();
                 })
                 ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
@@ -359,10 +356,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->color('info')
                 ->visible(function ($record) {
                     return auth()->user()->hasRole('PIC')
-                        && in_array($record->approvalProposal?->status_approved, [
-                            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                            StatusApprovalProposal::DIREJECT_FINANCE
-                        ]);
+                        && $record->approvalProposal?->status_approved?->isRejected();
                 })
                 ->requiresConfirmation()
                 ->tooltip(function ($record) {

@@ -67,10 +67,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
         }
 
         // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
-        $isRejected = in_array($proposal->status_approved, [
-            StatusApprovalProposal::DIREJECT_FINANCE,
-            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-        ]);
+        $isRejected = $proposal->status_approved?->isRejected() ?? false;
 
         // 4. Jika Direject -> kembalikan false (bisa diedit). 
         //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).

@@ -61,10 +61,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         }
 
         // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
-        $isRejected = in_array($proposal->status_approved, [
-            StatusApprovalProposal::DIREJECT_FINANCE,
-            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-        ]);
+        $isRejected = $proposal->status_approved?->isRejected() ?? false;
 
         // 4. Jika Direject -> kembalikan false (bisa diedit). 
         //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
@@ -256,10 +253,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->visible(function () {
                         return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
                     })
-                    ->hidden($this->ownerRecord->approvalProposal()->exists() && ! in_array($this->ownerRecord->approvalProposal?->status_approved, [
-                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                        StatusApprovalProposal::DIREJECT_FINANCE
-                    ]))
+                    ->hidden($this->ownerRecord->approvalProposal()->exists() && ! $this->ownerRecord->approvalProposal?->status_approved?->isRejected())
                     ->label('Pulihkan Linimasa Default')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')

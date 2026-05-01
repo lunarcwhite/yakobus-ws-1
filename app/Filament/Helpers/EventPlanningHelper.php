@@ -15,6 +15,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class EventPlanningHelper
 {
@@ -161,10 +162,7 @@ class EventPlanningHelper
 
         // 3. Jika proposal sudah ada, cek langsung ke database apakah statusnya Reject
         return $record->approvalProposal()
-            ->whereIn('status_approved', [
-                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                StatusApprovalProposal::DIREJECT_FINANCE,
-            ])
+            ->whereIn('status_approved', StatusApprovalProposal::rejected())
             ->exists();
     }
 
@@ -206,5 +204,120 @@ class EventPlanningHelper
             ->label($label)
             ->icon('heroicon-m-pencil-square')
             ->url($url);
+    }
+
+    /**
+     * Copy data from TanggalPelaksanaanKegiatan to its first TanggalFrekuensiPelaksanaanProject.
+     */
+    public static function copyDataToFirstFrekuensi(TanggalPelaksanaanKegiatan $event): void
+    {
+        $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()->orderBy('id')->first();
+        if (!$firstFrekuensi) {
+            return;
+        }
+
+        $relationsConfig = [
+            'daftarMateri' => [
+                'materi',
+                'deskripsi',
+            ],
+            'panitiaEvent' => [
+                'fields' => ['id_peran_panitia', 'tugas'],
+                'children' => [
+                    'aktorPanitiaProgramKerja' => ['id_employee'],
+                ],
+            ],
+            'kebutuhanEvent' => [
+                'fields' => ['penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
+                'children' => [
+                    'rincianKebutuhanEvent' => ['item_kebutuhan', 'jumlah', 'durasi'],
+                ],
+            ],
+            'rundownTanggal' => [
+                'fields' => ['tanggal', 'keterangan'],
+                'children' => [
+                    'rundownEvent' => ['jam_mulai', 'jam_selesai', 'aktivitas', 'id_daftar_materi', 'PIC', 'lokasi'],
+                ],
+            ],
+            'daftarSdmNonPanitia' => [
+                'fields' => ['peran', 'tugas', 'id_program_kerja'],
+                'children' => [
+                    'aktorSdmBukanPanitia' => ['nama'],
+                ],
+            ],
+        ];
+
+        $foreignKeyMappings = [
+            'id_daftar_materi' => 'daftarMateri'
+        ];
+
+        DB::transaction(function () use ($event, $firstFrekuensi, $relationsConfig, $foreignKeyMappings) {
+            $idMapping = [];
+
+            foreach ($relationsConfig as $relation => $config) {
+                if ($event->{$relation}->isEmpty()) {
+                    continue;
+                }
+
+                // Hapus data lama di frekuensi pertama jika ada
+                $firstFrekuensi->{$relation}()->delete();
+
+                $isNested = isset($config['fields']) || isset($config['children']);
+
+                if (!$isNested) {
+                    $fields = $config;
+                    foreach ($event->{$relation} as $item) {
+                        $dataInsert = collect($item->toArray())->only($fields)->toArray();
+
+                        foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                            if (array_key_exists($fkCol, $dataInsert) && $dataInsert[$fkCol] !== null) {
+                                $oldId = $dataInsert[$fkCol];
+                                $dataInsert[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
+                            }
+                        }
+
+                        $newChild = $firstFrekuensi->{$relation}()->create($dataInsert);
+                        $idMapping[$relation][$item->id] = $newChild->id;
+                    }
+                } else {
+                    $fields = $config['fields'] ?? [];
+                    $children = $config['children'] ?? [];
+
+                    foreach ($event->{$relation} as $item) {
+                        $parentData = collect($item->toArray())->only($fields)->toArray();
+
+                        foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                            if (array_key_exists($fkCol, $parentData) && $parentData[$fkCol] !== null) {
+                                $oldId = $parentData[$fkCol];
+                                $parentData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
+                            }
+                        }
+
+                        $parent = $firstFrekuensi->{$relation}()->create($parentData);
+                        $idMapping[$relation][$item->id] = $parent->id;
+
+                        foreach ($children as $childRelation => $childFields) {
+                            if (!$item->{$childRelation} || $item->{$childRelation}->isEmpty()) {
+                                continue;
+                            }
+
+                            foreach ($item->{$childRelation} as $childItem) {
+                                $childData = collect($childItem->toArray())->only($childFields)->toArray();
+
+                                foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                                    if (array_key_exists($fkCol, $childData) && $childData[$fkCol] !== null) {
+                                        $oldId = $childData[$fkCol];
+                                        $childData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
+                                    }
+                                }
+
+                                $newNestedChild = $parent->{$childRelation}()->create($childData);
+                                $idMapping[$childRelation][$childItem->id] = $newNestedChild->id;
+                            }
+                        }
+                    }
+                }
+            }
+        });
     }
 }

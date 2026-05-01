@@ -46,13 +46,7 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        $count = ApprovalProposal::whereIn('status_approved', [
-            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-            StatusApprovalProposal::DIAPPROVE_UNIT,
-            StatusApprovalProposal::DIAPPROVE_FINANCE,
-            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
-            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
-        ])
+        $count = ApprovalProposal::whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())
             ->whereHas('programKerja', function ($query) {
                 $query->where('id_organization', auth()->user()->id_organization);
             })->count();
@@ -67,13 +61,7 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
 
     public static function table(Table $table): Table
     {
-        $query = ApprovalProposal::whereIn('status_approved', [
-            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-            StatusApprovalProposal::DIAPPROVE_UNIT,
-            StatusApprovalProposal::DIAPPROVE_FINANCE,
-            StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
-            StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT
-        ])
+        $query = ApprovalProposal::whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())
             ->with([
                 'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
                 'tanggalPelaksanaanKegiatan.employee',

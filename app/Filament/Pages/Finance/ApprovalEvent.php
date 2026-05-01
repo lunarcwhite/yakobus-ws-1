@@ -324,6 +324,9 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         // Buat data approval
                         $record->update($data);
 
+                        // Salin data ke frekuensi pertama setelah di approve finance
+                        \App\Filament\Helpers\EventPlanningHelper::copyDataToFirstFrekuensi($record->tanggalPelaksanaanKegiatan);
+
                         // Kirim notifikasi sukses
                         Notification::make()
                             ->title('Berhasil!')
