@@ -12,28 +12,30 @@ class BudgetItemCounterBak
     /**
      * Hitung ringkasan budget program kerja.
      */
-    public static function count(int $idProgramKerja, bool $desain = false): array
+    /**
+     * Hitung ringkasan budget berdasarkan Program Kerja.
+     * (Tetap mempertahankan method lama agar kode di tempat lain tidak error)
+     */
+    /**
+     * Hitung ringkasan budget berdasarkan Program Kerja.
+     */
+    public static function count(int $idProgramKerja, bool $desain = false, bool $withKebutuhan = false): array
     {
-        $items = self::fetch($idProgramKerja, $desain);
+        $items = self::fetch('id_program_kerja', $idProgramKerja, $desain);
 
-        if ($items->isEmpty()) {
-            return self::emptyResult();
-        }
+        // true: Lakukan grouping berdasarkan event
+        return self::generateSummary($items, $desain, $withKebutuhan);
+    }
 
-        $totalBudget = $items->sum('total_budget_line');
+    /**
+     * Hitung ringkasan budget berdasarkan Event / Tanggal Pelaksanaan.
+     */
+    public static function countByEvent(int $idEvent, bool $desain = false, bool $withKebutuhan = false): array
+    {
+        $items = self::fetch('id_tanggal_pelaksanaan_kegiatan', $idEvent, $desain);
 
-        return [
-            'namaProject' => optional($items->first()->programKerja)->nama_program_kerja,
-            'jumlahItemAnggaran' => $items->count(),
-            'jumlahCustomizedRate' => self::countCustomizedRate($items),
-            'jumlahKategoriItemAnggaran' => self::countKategori($items),
-
-            'total_budget' => FormatAngkaJadiMataUang::rupiah($totalBudget),
-
-            'kategoriGrouped' => self::groupKategoriSummary($items),
-            'tanggalPelaksanaanGrouped' => self::groupPerEvent($items),
-            'kategoriGroupedDetail' => self::groupKategoriDetail($items),
-        ];
+        // false: Skip grouping berdasarkan event karena data sudah spesifik 1 event
+        return self::generateSummary($items, $desain, $withKebutuhan);
     }
 
     /* ----------------------------------------------------------------
@@ -43,23 +45,29 @@ class BudgetItemCounterBak
     /**
      * Fetch seluruh data anggaran lengkap dengan relasi.
      */
-    private static function fetch(int $id, bool $desain = false): Collection
-    {
-        $anggaran = AnggaranProgramKerja::class;
+    // SEBELUMNYA:
+    // private static function fetch(int $id, bool $desain = false): Collection
 
-        if ($desain) {
-            $anggaran = UpdateAnggaranProgramKerja::class;
+    // UBAH MENJADI:
+    private static function fetch(string $column, int $id, bool $desain = false): Collection
+    {
+        $anggaran = $desain ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
+
+        $relations = [
+            'itemAnggaran.kategoriItemAnggaran',
+            'tanggalPelaksanaanKegiatan',
+            'programKerja',
+            'satuanKuantitas',
+            'satuanFrekuensi',
+            'satuanVolume',
+            'sumberDana',
+        ];
+        if (! $desain) {
+            $relations[] = 'kebutuhanAnggaran.rincianKebutuhanAnggaran';
         }
-        return $anggaran::where('id_program_kerja', $id)
-            ->with([
-                'itemAnggaran.kategoriItemAnggaran',
-                'tanggalPelaksanaanKegiatan',
-                'programKerja',
-                'satuanKuantitas',
-                'satuanFrekuensi',
-                'satuanVolume',
-                'sumberDana',
-            ])
+
+        return $anggaran::where($column, $id)
+            ->with($relations)
             ->get();
     }
 
@@ -70,6 +78,7 @@ class BudgetItemCounterBak
     {
         return [
             'namaProject' => null,
+            'namaEvent' => null, // <-- Tambahan baru
             'jumlahItemAnggaran' => 0,
             'jumlahCustomizedRate' => 0,
             'jumlahKategoriItemAnggaran' => 0,
@@ -120,13 +129,14 @@ class BudgetItemCounterBak
      * SHARED ITEM MAPPER
      * --------------------------------------------------------------*/
 
-    private static function mapItems(Collection $rows): array
+    private static function mapItems(Collection $rows, bool $withKebutuhan = false): array
     {
-        return $rows->map(function ($r) {
+        return $rows->map(function ($r) use ($withKebutuhan) {
 
             $i = $r->itemAnggaran;
 
-            return [
+            $data = [
+                'id' => $r?->id ?? '-',
                 'nama_item_anggaran' => $i?->nama_item_anggaran ?? '-',
                 'harga_satuan' => self::rate($i?->id, $r->harga_satuan, $i?->satuan_item_anggaran),
                 'sumber_dana' => $r->sumberDana?->sumber_dana,
@@ -138,6 +148,12 @@ class BudgetItemCounterBak
 
                 'total_budget_line' => $r->total_budget_line,
             ];
+
+            if ($withKebutuhan) {
+                $data['kebutuhanAnggaran'] = self::mapKebutuhan($r);
+            }
+
+            return $data;
         })->values()->toArray();
     }
 
@@ -187,11 +203,11 @@ class BudgetItemCounterBak
      * GROUP 2 — Per Tanggal Pelaksanaan (INCLUDE total_budget)
      * --------------------------------------------------------------*/
 
-    private static function groupPerEvent(Collection $items): array
+    private static function groupPerEvent(Collection $items, bool $withKebutuhan = false): array
     {
         return $items
             ->groupBy(fn($r) => $r->tanggalPelaksanaanKegiatan?->id)
-            ->map(function (Collection $rows) {
+            ->map(function (Collection $rows) use ($withKebutuhan) {
 
                 $event = $rows->first()->tanggalPelaksanaanKegiatan;
                 $total = $rows->sum('total_budget_line');
@@ -205,7 +221,7 @@ class BudgetItemCounterBak
                     'total_budget' => self::rupiah($total),
 
                     'budgetCategories' => $rows->groupBy(fn($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
-                        ->map(function (Collection $catRows) {
+                        ->map(function (Collection $catRows) use ($withKebutuhan) {
 
                             $kategori = $catRows->first()->itemAnggaran?->kategoriItemAnggaran;
                             $totalCat = $catRows->sum('total_budget_line');
@@ -214,7 +230,7 @@ class BudgetItemCounterBak
                                 'nama_kategori' => ($kategori?->nama_kategori_item_anggaran ?? '-') .
                                     ' : ' . self::rupiah($totalCat),
 
-                                'items' => self::mapItems($catRows),
+                                'items' => self::mapItems($catRows, $withKebutuhan),
                             ];
                         })
                         ->values()
@@ -229,11 +245,11 @@ class BudgetItemCounterBak
      * GROUP 3 — Kategori Detail (INCLUDE total_budget)
      * --------------------------------------------------------------*/
 
-    private static function groupKategoriDetail(Collection $items): array
+    private static function groupKategoriDetail(Collection $items, bool $withKebutuhan = false): array
     {
         return $items
             ->groupBy(fn($r) => $r->itemAnggaran?->kategoriItemAnggaran?->id)
-            ->map(function (Collection $rows) {
+            ->map(function (Collection $rows) use ($withKebutuhan) {
 
                 $kategori = $rows->first()->itemAnggaran?->kategoriItemAnggaran;
                 $total = $rows->sum('total_budget_line');
@@ -244,10 +260,69 @@ class BudgetItemCounterBak
 
                     'total_budget' => self::rupiah($total),
 
-                    'items' => self::mapItems($rows),
+                    'items' => self::mapItems($rows, $withKebutuhan),
                 ];
             })
             ->values()
             ->toArray();
+    }
+
+    private static function generateSummary(Collection $items, bool $withEventGrouping = true, bool $withKebutuhan = false): array
+    {
+        if ($items->isEmpty()) {
+            return self::emptyResult();
+        }
+
+        $totalBudget = $items->sum('total_budget_line');
+        $firstItem = $items->first(); // Ambil item pertama sebagai referensi relasi
+
+        $hasPerencanaan = $items->contains(function ($item) {
+            return $item->input_phase === 'Perencanaan';
+        });
+
+        $result = [
+            'namaProject' => optional($firstItem->programKerja)->nama_program_kerja,
+
+            // <-- LOGIKA BARU UNTUK NAMA EVENT
+            'namaEvent' => $withEventGrouping
+                ? null
+                : optional($firstItem->tanggalPelaksanaanKegiatan)->nama_event_dengan_tanggal,
+
+            'jumlahItemAnggaran' => $items->count(),
+            'jumlahCustomizedRate' => self::countCustomizedRate($items),
+            'jumlahKategoriItemAnggaran' => self::countKategori($items),
+            'total_budget' => FormatAngkaJadiMataUang::rupiah($totalBudget),
+            'kategoriGrouped' => self::groupKategoriSummary($items),
+            'kategoriGroupedDetail' => self::groupKategoriDetail($items, $withKebutuhan),
+            'hasPerencanaan' => $hasPerencanaan,
+        ];
+
+        if ($withEventGrouping) {
+            $result['tanggalPelaksanaanGrouped'] = self::groupPerEvent($items);
+        } else {
+            $result['tanggalPelaksanaanGrouped'] = [];
+        }
+
+        return $result;
+    }
+
+    private static function mapKebutuhan($anggaran): array
+    {
+        return $anggaran->kebutuhanAnggaran->map(function ($k) {
+            return [
+                'penyedia_kebutuhan' => $k->penyedia_kebutuhan,
+
+                'rincianKebutuhanAnggaran' => $k->rincianKebutuhanAnggaran->map(function ($r) {
+                    return [
+                        'item_kebutuhan' => $r->item_kebutuhan,
+                        'id_klasifikasi_kebutuhan' => $r->id_klasifikasi_kebutuhan,
+                        'jumlah' => $r->jumlah,
+                        'id_satuan_kuantitas' => $r->id_satuan_kuantitas,
+                        'tanggal_mulai_dibutuhkan' => $r->tanggal_mulai_dibutuhkan,
+                        'tanggal_selesai_dibutuhkan' => $r->tanggal_selesai_dibutuhkan,
+                    ];
+                })->toArray(),
+            ];
+        })->values()->toArray();
     }
 }
