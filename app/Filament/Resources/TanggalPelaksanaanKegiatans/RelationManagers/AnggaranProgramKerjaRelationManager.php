@@ -35,6 +35,7 @@ use Filament\Schemas\Components\Section;
 use Illuminate\Support\HtmlString;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Models\CatatanAnggaran;
+use App\Filament\Helpers\EventPlanningHelper;
 
 class AnggaranProgramKerjaRelationManager extends RelationManager
 {
@@ -229,6 +230,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->description(function () {
+                $rule = EventPlanningHelper::checkBudgetRule($this->ownerRecord);
+                if (!$rule['status']) {
+                    return new HtmlString("<span class='text-danger-600 font-bold flex items-center gap-1'><x-heroicon-m-exclamation-triangle class='w-5 h-5'/> {$rule['message']}</span>");
+                }
+                return new HtmlString("<span class='text-success-600 flex items-center gap-1'><x-heroicon-m-check-circle class='w-5 h-5'/> {$rule['message']}</span>");
+            })
             ->emptyStateActions([
                 Action::make('sync')
                     ->label('Sinkronisasi data budget')

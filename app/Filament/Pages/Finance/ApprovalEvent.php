@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
+use App\Filament\Helpers\EventPlanningHelper;
 
 class ApprovalEvent extends Page implements HasActions, HasTable
 {
@@ -76,8 +77,26 @@ class ApprovalEvent extends Page implements HasActions, HasTable
             ->columns([
                 TextColumn::make('rule_bisnis')
                     ->label('Aturan bisnis')
-                    ->getStateUsing(function () {
-                        return "Placeholder rule bisnis";
+                    ->getStateUsing(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
+                    })
+                    ->color(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['color'];
+                    })
+                    ->icon(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['icon'];
+                    })
+                    ->wrap(),
+                TextColumn::make('jadwal_conflict')
+                    ->label('Status Jadwal')
+                    ->getStateUsing(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['message'];
+                    })
+                    ->color(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['color'];
+                    })
+                    ->icon(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['icon'];
                     })
                     ->wrap(),
                 TextColumn::make('programKerja.organization.nama_organization')
@@ -325,7 +344,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         $record->update($data);
 
                         // Salin data ke frekuensi pertama setelah di approve finance
-                        \App\Filament\Helpers\EventPlanningHelper::copyDataToFirstFrekuensi($record->tanggalPelaksanaanKegiatan);
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record->tanggalPelaksanaanKegiatan);
 
                         // Kirim notifikasi sukses
                         Notification::make()

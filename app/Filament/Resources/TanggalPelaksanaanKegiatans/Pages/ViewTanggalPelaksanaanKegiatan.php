@@ -111,7 +111,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
                 ->requiresConfirmation()
-                ->modalDescription('Approve dan ajukan event ke Finance & Operation')
+                ->modalDescription(function ($record) {
+                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
+                    $base = 'Approve dan ajukan event ke Finance & Operation.';
+                    if ($conflict) {
+                        return new HtmlString("{$conflict}<br><br><strong>{$base}</strong><br>Apakah Anda tetap ingin melanjutkan?");
+                    }
+                    return $base;
+                })
                 ->action(function ($record) {
                     $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
                     if (!$record->anggaranProgramKerja()->exists()) {
@@ -168,7 +175,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->requiresConfirmation()
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
-                ->modalDescription('Apakah Anda yakin ingin mengambil alih approval dan mengajukan event ini ke Finance & Operation?')
+                ->modalDescription(function ($record) {
+                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
+                    $base = 'Apakah Anda yakin ingin mengambil alih approval dan mengajukan event ini ke Finance & Operation?';
+                    if ($conflict) {
+                        return new HtmlString("{$conflict}<br><br><strong>{$base}</strong>");
+                    }
+                    return $base;
+                })
                 ->visible(function ($record) {
                     // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
                     if (!auth()->user()->hasRole('UNIT')) {
@@ -243,7 +257,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     ]);
 
                     // Salin data ke frekuensi pertama setelah di approve finance
-                    \App\Filament\Helpers\EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                    EventPlanningHelper::copyDataToFirstFrekuensi($record);
 
                     Notification::make()
                         ->title('Event berhasil diapprove')
@@ -731,8 +745,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusTujuan['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionTujuan', $statusTujuan, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
                                 Section::make('Tujuan event')
                                     ->collapsible()
@@ -801,8 +815,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusPanitia['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionPanitia', $statusPanitia, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
                                 Section::make('Informasi Panitia')
                                     ->collapsible()
@@ -871,8 +885,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusMateri['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionMateri', $statusMateri, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
                                 Section::make('Informasi materi event')
                                     ->visible(fn() => $statusMateri['is_found'])
@@ -933,8 +947,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusSdm['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionSdm', $statusSdm, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
                                 Section::make('Informasi SDM Non Panitia')
                                     ->collapsible()
@@ -1055,8 +1069,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusKebutuhan['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionKebutuhan', $statusKebutuhan, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
 
                                 Section::make('Informasi Kebutuhan Event')
@@ -1205,8 +1219,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->visible(fn() => ! $statusRundown['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionRundown', $statusRundown, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
-                                                'record' => $idTanggalPelaksanaanKegiatan,
-                                            ])),
+                                            'record' => $idTanggalPelaksanaanKegiatan,
+                                        ])),
                                     ]),
                                 Section::make('Informasi Event Rundown')
                                     ->visible(fn() => $statusRundown['is_found'])
@@ -1274,6 +1288,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->columnSpanFull()
                                     ])
                             ]),
+                        EventPlanningHelper::jadwalBentrokTab(),
                     ])
                     ->columnSpanFull()
                     ->vertical(),

@@ -564,6 +564,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                             ->columnSpanFull()
                                     ])
                             ]),
+                        EventPlanningHelper::jadwalBentrokTab(),
                     ])
                     ->columnSpanFull()
                     ->vertical()

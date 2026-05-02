@@ -15,6 +15,10 @@ class CreateUserForEmployee
         DB::transaction(function () use ($employeeId, $picEvent) {
             $employee = Employee::lockForUpdate()->find($employeeId);
             if (! $employee || $employee->user_id) {
+                if ($picEvent && ! $employee->user->hasRole('PIC_EVENT')) {
+                    $employee->user->assignRole('PIC_EVENT');
+                }
+
                 return;
             }
 
@@ -30,14 +34,9 @@ class CreateUserForEmployee
                 ]
             );
 
-            if ($picEvent) {
-                if (! $user->hasRole('PIC_EVENT')) {
-                    $user->assignRole('PIC_EVENT');
-                }
-            } elseif (! $user->hasRole('PIC')) {
+            if (! $user->hasRole('PIC')) {
                 $user->assignRole('PIC');
             }
-
 
             $employee->update(['user_id' => $user->id]);
         });

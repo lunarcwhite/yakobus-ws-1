@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Enums\StatusFrekuensi;
+use App\Filament\Helpers\EventPlanningHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -10,11 +11,39 @@ use App\Models\TanggalPelaksanaanKegiatanDesain;
 use App\Services\CreateUserForEmployee;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 class EditTanggalPelaksanaanKegiatan extends EditRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    public bool $ignoreConflicts = false;
+
+    public function openConflictConfirmationAction(): Action
+    {
+        return Action::make('openConflictConfirmation')
+            ->requiresConfirmation()
+            ->modalHeading('Konflik Jadwal Terdeteksi')
+            ->modalWidth('2xl')
+            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
+            ->modalCancelActionLabel('Ubah Data')
+            ->color('warning')
+            ->action(function () {
+                $this->ignoreConflicts = true;
+                $this->save();
+            });
+    }
+
+    protected function getFormActions(): array
+    {
+        return [
+            ...parent::getFormActions(),
+            $this->openConflictConfirmationAction()->hidden(),
+        ];
+    }
 
     protected function getHeaderActions(): array
     {
@@ -37,6 +66,17 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
 
     protected function beforeSave(): void
     {
+        // Cek konflik jadwal terlebih dahulu (sebelum proses desain)
+        if (!$this->ignoreConflicts) {
+            $record = $this->getRecord();
+            $formState = $this->form->getState();
+            $message = EventPlanningHelper::checkScheduleConflictFromFormState($formState, $record);
+            if ($message) {
+                $this->mountAction('openConflictConfirmation', ['message' => $message]);
+                throw new Halt;
+            }
+        }
+
         $record = $this->getRecord();
         $idTglEvent = $record->id;
 

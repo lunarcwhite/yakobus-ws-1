@@ -61,6 +61,7 @@ class TanggalPelaksanaanKegiatanForm
                                     ->addActionLabel('Tambah output kunci')
                                     ->hiddenLabel()
                                     ->collapsible()
+                                    ->collapsed()
                                     ->relationship('kegiatanOutputKunci')
                                     ->itemLabel(function (array $state): ?string {
                                         if (empty($state['id_output_outcome'])) {

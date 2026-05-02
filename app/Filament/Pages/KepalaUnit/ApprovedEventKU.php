@@ -77,8 +77,14 @@ class ApprovedEventKU extends Page implements HasActions, HasTable
             ->columns([
                 TextColumn::make('rule_bisnis')
                     ->label('Aturan bisnis')
-                    ->getStateUsing(function () {
-                        return "Placeholder rule bisnis";
+                    ->getStateUsing(function (Model $record) {
+                        return \App\Filament\Helpers\EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
+                    })
+                    ->color(function (Model $record) {
+                        return \App\Filament\Helpers\EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['color'];
+                    })
+                    ->icon(function (Model $record) {
+                        return \App\Filament\Helpers\EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['icon'];
                     })
                     ->wrap(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')

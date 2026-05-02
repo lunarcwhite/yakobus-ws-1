@@ -6,6 +6,7 @@ use App\Enums\FasePerencanaan;
 use App\Enums\StatusApprovalProposal;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\ScheduleConflict\EventFrekuensiConflictChecker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -14,6 +15,9 @@ use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -319,5 +323,153 @@ class EventPlanningHelper
                 }
             }
         });
+    }
+
+    /**
+     * Check if budget change exceeds 20%
+     */
+    public static function checkBudgetRule(TanggalPelaksanaanKegiatan $event): array
+    {
+        $message = '';
+        if (!$event->anggaranProgramKerja()->exists()) {
+            $message = 'Event tidak memiliki budget';
+        } else {
+            $currentBudget = $event->anggaranProgramKerja()->sum('total_budget_line');
+            $originalBudget = $event->updateAnggaranProgramKerja()->sum('total_budget_line');
+
+            if ($originalBudget > 0) {
+                $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;
+                if ($persentase > 20) {
+                    return [
+                        'status' => false,
+                        'message' => 'Perubahan budget melebihi batas maksimal (20%)',
+                        'color' => 'danger',
+                        'icon' => 'heroicon-m-exclamation-triangle'
+                    ];
+                }
+            }
+        }
+
+        return [
+            'status' => true,
+            'message' => $message,
+            'color' => 'success',
+            'icon' => 'heroicon-m-check-circle'
+        ];
+    }
+
+    /**
+     * Cek konflik jadwal event berdasarkan tanggal frekuensi aktual.
+     * Return null jika tidak ada konflik, atau HTML string jika ada.
+     */
+    public static function checkScheduleConflict(TanggalPelaksanaanKegiatan $event): ?string
+    {
+        return app(EventFrekuensiConflictChecker::class)->check($event);
+    }
+
+    /**
+     * Cek konflik jadwal dari form state (saat edit, sebelum simpan).
+     */
+    public static function checkScheduleConflictFromFormState(array $formState, TanggalPelaksanaanKegiatan $record): ?string
+    {
+        return app(EventFrekuensiConflictChecker::class)->checkFromFormState($formState, $record);
+    }
+
+    /**
+     * Return badge info untuk kolom tabel.
+     */
+    public static function getScheduleConflictBadge(TanggalPelaksanaanKegiatan $event): array
+    {
+        $conflict = self::checkScheduleConflict($event);
+        if ($conflict) {
+            return [
+                'status' => false,
+                'message' => 'Ada konflik jadwal',
+                'color' => 'warning',
+                'icon' => 'heroicon-m-exclamation-triangle',
+            ];
+        }
+
+        return [
+            'status' => true,
+            'message' => 'Jadwal aman',
+            'color' => 'success',
+            'icon' => 'heroicon-m-check-circle',
+        ];
+    }
+
+    public static function jadwalBentrokTab(): Tab
+    {
+        return Tab::make('Jadwal Bentrok')
+            ->badge(function ($record) {
+                // Determine if $record is TanggalPelaksanaanKegiatan or TanggalFrekuensiPelaksanaanProject
+                $event = $record instanceof TanggalFrekuensiPelaksanaanProject
+                    ? $record->tanggalPelaksanaanKegiatan
+                    : $record;
+
+                if (!$event) return null;
+
+                $conflicts = app(EventFrekuensiConflictChecker::class)->checkDetailed($event);
+                return count($conflicts) > 0 ? count($conflicts) : null;
+            })
+            ->badgeColor('warning')
+            ->icon('heroicon-m-exclamation-triangle')
+            ->schema([
+                Section::make('Informasi Jadwal Bentrok')
+                    ->description('Daftar event lain yang memiliki jadwal beririsan dengan event ini pada sasaran peserta yang sama.')
+                    ->schema([
+                        RepeatableEntry::make('konflikJadwalData')
+                            ->hiddenLabel()
+                            ->state(function ($record) {
+                                $event = $record instanceof TanggalFrekuensiPelaksanaanProject
+                                    ? $record->tanggalPelaksanaanKegiatan
+                                    : $record;
+
+                                if (!$event) return [];
+                                return app(EventFrekuensiConflictChecker::class)->checkDetailed($event);
+                            })
+                            ->schema([
+                                Grid::make(3)->schema([
+                                    TextEntry::make('project_name')
+                                        ->label('Program Kerja')
+                                        ->weight('bold')
+                                        ->columnSpan(1),
+                                    TextEntry::make('event_name')
+                                        ->label('Event')
+                                        ->weight('bold')
+                                        ->color('warning')
+                                        ->columnSpan(1),
+                                    TextEntry::make('unit')
+                                        ->label('Unit / Bagian')
+                                        ->columnSpan(1),
+                                ]),
+                                Grid::make(4)->schema([
+                                    TextEntry::make('tanggal')
+                                        ->label('Tanggal Pelaksanaan')
+                                        ->icon('heroicon-o-calendar')
+                                        ->columnSpan(2),
+                                    TextEntry::make('jam_mulai')
+                                        ->label('Jam Mulai')
+                                        ->icon('heroicon-o-clock')
+                                        ->columnSpan(1),
+                                    TextEntry::make('jam_selesai')
+                                        ->label('Jam Selesai')
+                                        ->icon('heroicon-o-clock')
+                                        ->columnSpan(1),
+                                ]),
+                                Grid::make(2)->schema([
+                                    TextEntry::make('pic')
+                                        ->label('PIC Event Lain')
+                                        ->icon('heroicon-o-user'),
+                                    TextEntry::make('clash_count')
+                                        ->label('Jumlah Bentrok')
+                                        ->formatStateUsing(fn($state) => "{$state}x bentrok pada frekuensi ini")
+                                        ->color('danger'),
+                                ]),
+                            ])
+                            ->placeholder('Tidak ada konflik jadwal ditemukan. Jadwal aman.')
+                            ->columnSpanFull()
+                    ])
+            ]);
     }
 }
