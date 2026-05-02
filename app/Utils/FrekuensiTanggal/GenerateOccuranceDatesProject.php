@@ -64,17 +64,29 @@ class GenerateOccuranceDatesProject
             return $dates;
         }
 
-        $targetDays = [
-            Hari::carbonDowFromIndo($config->hari1),
-            Hari::carbonDowFromIndo($config->hari2),
-        ];
+        $targetDays = [];
+
+        // Check if hari1 is not null/empty before adding
+        if (!empty($config->hari1)) {
+            $targetDays[] = Hari::carbonDowFromIndo($config->hari1);
+        }
+
+        // Check if hari2 is not null/empty before adding
+        if (!empty($config->hari2)) {
+            $targetDays[] = Hari::carbonDowFromIndo($config->hari2);
+        }
+
+        // If neither day was set in the database, prevent an infinite loop of doing nothing
+        if (empty($targetDays)) {
+            return $dates;
+        }
 
         $current = $start->copy();
 
         while ($current->lte($end)) {
             if (
                 (! $current->isWeekend() || $includeWeekend) &&
-                in_array($current->dayOfWeek, $targetDays)
+                in_array($current->dayOfWeek, $targetDays, true) // Added strict check (true) for safety
             ) {
                 $dates[] = $current->copy();
             }
