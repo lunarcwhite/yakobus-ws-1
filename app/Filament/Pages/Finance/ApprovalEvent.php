@@ -27,11 +27,20 @@ use Carbon\CarbonPeriod;
 use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
 use App\Filament\Helpers\EventPlanningHelper;
+use Filament\Schemas\Components\Tabs\Tab;
+
 
 class ApprovalEvent extends Page implements HasActions, HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+
+    public ?string $activeTab = 'Submited';
+
+    public function updatedActiveTab()
+    {
+        $this->resetTable();
+    }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentPlus;
 
@@ -60,16 +69,37 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         return 'Total event budget yang diajukan';
     }
 
-    public static function table(Table $table): Table
+    public function getTabs(): array
+    {
+        return [
+            'Submited' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingFinance())->count()),
+            'Approved' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-check')
+                ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE)->count()),
+            'Rejected' => Tab::make()
+                ->icon('heroicon-m-document-minus')
+                ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE)->count()),
+        ];
+    }
+
+    public function table(Table $table): Table
     {
         $query = ApprovalProposal::with([
             'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
             'tanggalPelaksanaanKegiatan.employee',
             'tanggalPelaksanaanKegiatan.programKerja',
             'programKerja.organization'
-        ])
-            ->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_FINANCE);
+        ]);
 
+        // Aplikasikan query berdasarkan tab yang sedang di-klik
+        match ($this->activeTab) {
+            'Submited' => $query->whereiN('status_approved', StatusApprovalProposal::pendingFinance()),
+            'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
+            'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
+            default => $query,
+        };
 
         return $table
             ->query($query)
@@ -133,19 +163,17 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
 
-                TextColumn::make('stamp_diapprove_kepala_unit')
+                TextColumn::make('stamp_diapprove_finance')
                     ->label('Sisa Hari Approval')
                     ->badge()
                     ->alignCenter()
-
                     ->formatStateUsing(function ($state, $record) {
-                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                        if ($record->status_approved === StatusApprovalProposal::DIREJECT_FINANCE) {
                             return 'Rejected';
                         }
 
                         if (
-                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
-                            !empty($record->stamps_diapprove_kepala_unit)
+                            $record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
                         ) {
                             return 'Sudah diapprove';
                         }
@@ -235,13 +263,12 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         return $diff . ' Hari kerja tersisa';
                     })
                     ->color(function ($state, $record) {
-                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                        if ($record->status_approved === StatusApprovalProposal::DIREJECT_FINANCE) {
                             return 'danger';
                         }
 
                         if (
-                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
-                            !empty($record->stamps_diapprove_kepala_unit)
+                            $record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
                         ) {
                             return 'success';
                         }
@@ -334,6 +361,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->requiresConfirmation()
                     ->tooltip('Approve event')
                     ->modalDescription('Approve event')
+                    ->visible(fn($record) => $record->status_approved?->isPendingFinance())
                     ->action(function ($record) {
                         $data = [
                             'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
@@ -357,9 +385,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->label('Reject event')
                     ->color('danger')
                     ->button()
-                    ->visible(function () {
-                        return auth()->user()->hasRole('KEUANGAN');
-                    })
+                    ->visible(fn($record) => $record->status_approved?->isPendingFinance())
                     ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                     ->tooltip('Reject event')
                     ->requiresConfirmation()

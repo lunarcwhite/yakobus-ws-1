@@ -142,6 +142,7 @@ class AdminPanelProvider extends PanelProvider
                 'Perencanaan Project',
                 'Approval Proposal',
                 'Approval Proposal Perencanaan',
+                'Persiapan Project',
                 'Pengajuan Pencairan Anggaran',
                 'Konfirmasi Pengajuan',
                 'Pelaporan',

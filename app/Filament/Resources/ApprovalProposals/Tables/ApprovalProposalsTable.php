@@ -17,25 +17,20 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Schemas\Components\Tabs\Tab;
+
 
 class ApprovalProposalsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            // ->description(fn() => new HtmlString(
-            //     FormatAngkaJadiMataUang::rupiahHtml(
-            //         amount: QueryUtils::getGrandTotal(),
-            //         label: 'Total Budget Seluruh Unit/divisi',
-            //     )
-            // ))
             ->modifyQueryUsing(function ($query) {
                 $query->with([
                     'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalPelaksanaanKegiatan.programKerja'
                 ])
-                    ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                     ->whereHas('programKerja', function ($query) {
                         $query->where('id_organization', auth()->user()->id_organization);
                     })
@@ -45,9 +40,6 @@ class ApprovalProposalsTable
                         '=',
                         'tanggal_pelaksanaan_kegiatan.id' // Primary key di tabel relasi
                     )
-
-                    // 3. WAJIB SELECT tabel utama. 
-                    // Jika tidak, kolom 'id' dari tabel relasi akan menimpa 'id' tabel utama dan merusak view/edit record.
                     ->select('approval_proposal.*');
             })
             ->striped()
@@ -96,13 +88,12 @@ class ApprovalProposalsTable
                     ->badge()
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                        if ($record->status_approved === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
                             return 'Rejected';
                         }
 
                         if (
-                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
-                            !empty($record->stamps_diapprove_kepala_unit)
+                            $record->status_approved?->isPendingFinance()
                         ) {
                             return 'Sudah diapprove';
                         }
@@ -192,13 +183,12 @@ class ApprovalProposalsTable
                         return $diff . ' Hari kerja tersisa';
                     })
                     ->color(function ($state, $record) {
-                        if ($record->status_approval === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
+                        if ($record->status_approved === StatusApprovalProposal::DIREJECT_KEPALA_UNIT) {
                             return 'danger';
                         }
 
                         if (
-                            $record->status_approval === StatusApprovalProposal::DIAJUKAN_KE_FINANCE &&
-                            !empty($record->stamps_diapprove_kepala_unit)
+                            $record->status_approved?->isPendingFinance()
                         ) {
                             return 'success';
                         }
@@ -280,8 +270,8 @@ class ApprovalProposalsTable
                 Action::make('submit_event')
                     ->label('Approve dan Ajukan event')
                     ->color('info')
-                    ->visible(function () {
-                        return auth()->user()->hasRole('KEPALA_UNIT');
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_approved == StatusApprovalProposal::DIAJUKAN;
                     })
                     ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                     ->tooltip('Approve dan ajukan event ke Finance & Operation')
@@ -310,8 +300,8 @@ class ApprovalProposalsTable
                 Action::make('reject_event')
                     ->label('Reject event')
                     ->color('danger')
-                    ->visible(function () {
-                        return auth()->user()->hasRole('KEPALA_UNIT');
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_approved == StatusApprovalProposal::DIAJUKAN;
                     })
                     ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                     ->tooltip('Reject event')
@@ -348,7 +338,7 @@ class ApprovalProposalsTable
 
                         // 2. Cek Status: Hanya muncul jika statusnya masih DIAJUKAN
                         // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove)
-                        if ($record->status_approval !== StatusApprovalProposal::DIAJUKAN) {
+                        if ($record->status_approved !== StatusApprovalProposal::DIAJUKAN) {
                             return false;
                         }
 

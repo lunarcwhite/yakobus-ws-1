@@ -101,7 +101,7 @@ class TanggalPelaksanaanKegiatansTable
                             ->whereDate('tanggal_selesai', '>=', $currentDate)
                             ->first();
 
-                        return $currentQuartal ? $currentQuartal->id : QuartalDate::first()->value('id');
+                        return $currentQuartal ? $currentQuartal->id : QuartalDate::value('id');
                     })
                     ->query(function (Builder $query, array $data): Builder {
                         if (!empty($data['value'])) {
