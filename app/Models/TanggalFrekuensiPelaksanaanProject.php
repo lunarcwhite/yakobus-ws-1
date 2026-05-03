@@ -61,4 +61,9 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->belongsTo(Employee::class, 'id_employee', 'id');
     }
+
+    public function linimasaProgramKerja()
+    {
+        return $this->hasMany(LinimasaEventFrekuensi::class, 'id_tgl_frekuensi', 'id');
+    }
 }

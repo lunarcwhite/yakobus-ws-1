@@ -14,6 +14,10 @@ Route::get('/login', function () {
     return redirect('/admin/login'); // auto redirect untung handling error route login mot defined, atau gunakan route('filament.admin.auth.login')
 })->name('login');
 
+// Route::get('/admin/tanggal-frekuensi-pelaksanaan-projects', function () {
+//     return redirect('/admin/tabel-persiapan-event'); // auto redirect untung handling error route login mot defined, atau gunakan route('filament.admin.auth.login')
+// });
+
 Route::get('/excel/seeder', function () {
     $path = public_path('excel/data_seeder.xlsx');
 

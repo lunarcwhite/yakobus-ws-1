@@ -123,6 +123,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
                     if (!$record->anggaranProgramKerja()->exists()) {
                         $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
                     }
                     $data = [
                         'status_approved' => $status,
@@ -221,6 +222,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT;
                     if (!$record->anggaranProgramKerja()->exists()) {
                         $status = StatusApprovalProposal::DIAPPROVE_UNIT;
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
                     }
                     $data = [
                         'status_approved' => $status,

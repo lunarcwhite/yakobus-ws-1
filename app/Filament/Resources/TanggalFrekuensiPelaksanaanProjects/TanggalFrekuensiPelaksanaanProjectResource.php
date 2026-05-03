@@ -10,6 +10,7 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditRundown
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditSdmEventFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditTanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ListTanggalFrekuensiPelaksanaanProjects;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas\TanggalFrekuensiPelaksanaanProjectForm;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Tables\TanggalFrekuensiPelaksanaanProjectsTable;
@@ -76,6 +77,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             'editSdmNonPanitia' => EditSdmEventFrekuensi::route('/{record}/edit/sdm'),
             'editDaftarKebutuhan' => EditRincianKebutuhanEventFrekuensi::route('/{record}/edit/kebutuhan'),
             'editRundown' => EditRundownEventFrekuensi::route('/{record}/edit/rundown'),
+            'view-persiapan' => ViewPersiapan::route('/{record}/persiapan'),
         ];
     }
 }

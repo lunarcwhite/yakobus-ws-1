@@ -83,6 +83,20 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
         return in_array($this, self::approvedOrAdvancedKU());
     }
 
+    public static function readyForPersiapan(): array
+    {
+        return [
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_UNIT,
+            self::DIAPPROVE_FINANCE,
+        ];
+    }
+
+    public function isReadyForPersiapan(): bool
+    {
+        return in_array($this, self::readyForPersiapan());
+    }
+
     /**
      * Helper untuk mendapatkan opsi di Select Filter atau Form
      */

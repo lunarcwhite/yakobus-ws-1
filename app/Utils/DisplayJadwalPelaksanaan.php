@@ -124,4 +124,50 @@ class DisplayJadwalPelaksanaan
             ->sortBy('tanggal_mulai')
             ->first();
     }
+
+    /**
+     * Mendapatkan format teks untuk satu baris jadwal (Child Model)
+     */
+    public static function getDetailState(Model $record): string
+    {
+        $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
+        return $formatDate($record->tanggal_mulai) . ' - ' . $formatDate($record->tanggal_selesai);
+    }
+
+    /**
+     * Mendapatkan warna badge untuk satu baris jadwal (Child Model)
+     */
+    public static function getDetailColor(Model $record): string
+    {
+        if (! $record->tanggal_mulai) {
+            return 'gray';
+        }
+
+        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($record->tanggal_mulai)->startOfDay(), false);
+
+        if ($selisihHari < 0) return 'gray'; // Sudah lewat
+        if ($selisihHari == 0) return 'danger'; // Hari ini
+        if ($selisihHari <= 7) return 'warning'; // Kurang dari 7 hari
+
+        return 'success'; // Masih lama
+    }
+
+    /**
+     * Mendapatkan teks tooltip untuk satu baris jadwal (Child Model)
+     */
+    public static function getDetailTooltip(Model $record): string
+    {
+        if (! $record->tanggal_mulai) {
+            return 'Tanggal belum diatur.';
+        }
+
+        $selisihHari = now()->startOfDay()->diffInDays(Carbon::parse($record->tanggal_mulai)->startOfDay(), false);
+        $tglFormat = Carbon::parse($record->tanggal_mulai)->translatedFormat('d M Y');
+
+        if ($selisihHari < 0) return 'Jadwal telah terlewati.';
+        if ($selisihHari == 0) return "Perhatian: Jadwal adalah Hari Ini ({$tglFormat})!";
+        if ($selisihHari <= 7) return "Mendekati jadwal: H-{$selisihHari} ({$tglFormat})";
+
+        return "Jadwal dalam {$selisihHari} hari ({$tglFormat})";
+    }
 }

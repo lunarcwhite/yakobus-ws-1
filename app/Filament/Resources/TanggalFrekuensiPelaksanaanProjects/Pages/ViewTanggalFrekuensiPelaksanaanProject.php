@@ -32,6 +32,11 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
     protected int $idEvent;
     protected int $id;
 
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
     public function getRecord(): Model
     {
         $record = parent::getRecord();

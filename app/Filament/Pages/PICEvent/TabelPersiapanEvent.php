@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Utils\DisplayJadwalPelaksanaan;
 use Filament\Tables\Grouping\Group;
+use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
 
 class TabelPersiapanEvent extends Page implements HasActions, HasTable
 {
@@ -40,20 +41,6 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'Persiapan Event';
 
-    public static function getNavigationBadge(): ?string
-    {
-        $count = TanggalPelaksanaanKegiatan::whereHas('approvalProposal', function ($q) {
-            $q->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE);
-        })->count();
-
-        return $count > 0 ? (string) $count : null;
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Total proposal yang diapprove';
-    }
-
     public static function table(Table $table): Table
     {
         $query = TanggalPelaksanaanKegiatan::with([
@@ -62,7 +49,7 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
             'programKerja',
         ])
             ->whereHas('approvalProposal', function ($q) {
-                $q->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
             });
         return $table
             ->query($query)
@@ -122,7 +109,7 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
                         '11' => 'November',
                         '12' => 'Desember',
                     ])
-                    ->default(now()->month)
+                    // ->default(now()->month + 1)
                     ->query(function ($query, array $data) {
                         if (!empty($data['value'])) {
                             $bulan = $data['value'];
@@ -145,7 +132,13 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
                         return $query;
                     }),
             ])
-            ->recordActions([])
+            ->recordActions([
+                Action::make('lihat_persiapan')
+                    ->label('Lihat Tanggal Pelaksanaan')
+                    ->icon('heroicon-o-list-bullet')
+                    ->url(fn(Model $record): string => ListFrekuensiPersiapan::getUrl(['record' => $record->id]))
+                    ->button()
+            ])
             ->defaultSort('tanggal_mulai_kegiatan', 'asc');
     }
 }

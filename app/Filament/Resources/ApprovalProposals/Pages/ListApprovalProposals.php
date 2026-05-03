@@ -32,6 +32,10 @@ class ListApprovalProposals extends ListRecords
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingFinance())->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance())),
+            'Diapprove' => Tab::make()
+                ->icon('heroicon-m-document-check')
+                ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())->count())
+                ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())),
             'Direject' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)->count())

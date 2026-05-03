@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages;
+
+use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Models\BiWeeklyDates;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
+
+class ViewPersiapan extends ViewRecord
+{
+    protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('Kembali')
+                ->color('gray')
+                ->icon('heroicon-m-arrow-left')
+                ->url(fn(Model $record): string => ListFrekuensiPersiapan::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]))
+        ];
+    }
+
+    public function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Event')
+                    ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
+                    ->collapsible()
+                    ->schema([
+                        Grid::make(2)
+                            ->schema([
+                                TextEntry::make('id')->hidden(),
+                                TextEntry::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                                    ->label('Event'),
+                                TextEntry::make('employee.nama')
+                                    ->placeholder('Tidak diset')
+                                    ->label('PIC Event'),
+                                TextEntry::make('lokasi_kegiatan')
+                                    ->placeholder('Tidak diset')
+                                    ->label('Lokasi event'),
+                                TextEntry::make('tanggalPelaksanaanKegiatan.frekuensi')
+                                    ->label('Frekuensi pelaksanaan event')
+                                    ->belowContent(function ($state, $record) {
+                                        $idEvent = $record->id_tanggal_pelaksanaan_kegiatan;
+                                        if ($state?->value == 4) {
+                                            $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                            if ($biWeeklyDate) {
+                                                return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
+                                            }
+                                        }
+                                        return null;
+                                    }),
+                            ]),
+                        Grid::make(2)
+                            ->schema([
+                                TextEntry::make('tanggalPelaksanaanKegiatan.pelaksanaan_termasuk_hari_weekend')
+                                    ->hiddenLabel()
+                                    ->formatStateUsing(fn() => 'Pelaksanaan event termasuk di hari weekend')
+                                    ->visible(fn($state) => $state === 1)
+                                    ->color('info')
+                                    ->icon('heroicon-o-check-circle'),
+                            ]),
+                        Grid::make(2)
+                            ->schema([
+                                TextEntry::make('tanggal_mulai')
+                                    ->label('Event start date')
+                                    ->date('d F Y'),
+                                TextEntry::make('tanggal_selesai')
+                                    ->label('Event end date')
+                                    ->date('d F Y'),
+                                TextEntry::make('jam_mulai')
+                                    ->label('Jam mulai event'),
+                                TextEntry::make('jam_selesai')
+                                    ->label('Jam selesai event'),
+                            ]),
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan.kegiatanOutputKunci')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Output kunci'),
+                            ])
+                            ->schema([
+                                TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
+                            ]),
+                        RepeatableEntry::make('sasaranPeserta')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Peserta event'),
+                                TableColumn::make('Jumlah peserta'),
+                            ])
+                            ->schema([
+                                TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
+                                TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                            ])
+                            ->placeholder('Event tidak memiliki peserta'),
+                    ])
+                    ->columnSpanFull(),
+                Section::make('Tujuan event')
+                    ->collapsible()
+                    ->schema([
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan.programKerja.outcome')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Outcome'),
+                            ])
+                            ->schema([
+                                TextEntry::make('outcome')->label('Outcome project'),
+                            ])
+                            ->placeholder('Project tidak memiliki outcome'),
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan.tujuanEvent')
+                            ->hiddenLabel()
+                            ->table([
+                                TableColumn::make('Tujuan event'),
+                            ])
+                            ->schema([
+                                TextEntry::make('tujuan_event')
+                                    ->hiddenLabel(),
+                            ]),
+                        RepeatableEntry::make('tanggalPelaksanaanKegiatan.karakterSpiritualEvent')
+                            ->hiddenLabel()
+                            ->visible(function ($record) {
+                                return $record->tanggalPelaksanaanKegiatan->karakterSpiritualEvent()->exists();
+                            })
+                            ->table([
+                                TableColumn::make('Karakter yang dituju'),
+                            ])
+                            ->schema([
+                                TextEntry::make('tujuanKarakterSpiritual.tujuan')
+                                    ->hiddenLabel(),
+                            ]),
+                    ])
+                    ->columnSpanFull(),
+            ]);
+    }
+}

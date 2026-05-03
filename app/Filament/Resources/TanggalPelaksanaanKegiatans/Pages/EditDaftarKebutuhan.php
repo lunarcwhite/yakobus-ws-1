@@ -26,20 +26,6 @@ class EditDaftarKebutuhan extends EditRecord
     use HasLoadNestedDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
-    public function getRecord(): Model
-    {
-        $record = parent::getRecord();
-        $idEvent = $record->id;
-
-        $result = BudgetItemCounter::countByEvent($idEvent, false, true);
-
-        $record->budget = $result;
-
-        $record->syncOriginal();
-
-        return $record;
-    }
-
     protected function getHeaderActions(): array
     {
         return [

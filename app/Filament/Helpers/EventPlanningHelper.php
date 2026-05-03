@@ -256,6 +256,10 @@ class EventPlanningHelper
         ];
 
         DB::transaction(function () use ($event, $firstFrekuensi, $relationsConfig, $foreignKeyMappings) {
+            $firstFrekuensi->update([
+                'id_employee' => $event->id_employee ?? null,
+                'lokasi_kegiatan' => $event->lokasi_kegiatan ?? null
+            ]);
             $idMapping = [];
 
             foreach ($relationsConfig as $relation => $config) {

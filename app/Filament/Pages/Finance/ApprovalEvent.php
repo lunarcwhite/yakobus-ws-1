@@ -29,7 +29,6 @@ use Illuminate\Database\Eloquent\Builder;
 use App\Filament\Helpers\EventPlanningHelper;
 use Filament\Schemas\Components\Tabs\Tab;
 
-
 class ApprovalEvent extends Page implements HasActions, HasTable
 {
     use HasPageShield;
@@ -163,7 +162,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
 
-                TextColumn::make('stamp_diapprove_finance')
+                TextColumn::make('stamp_diapprove_kepala_unit')
                     ->label('Sisa Hari Approval')
                     ->badge()
                     ->alignCenter()

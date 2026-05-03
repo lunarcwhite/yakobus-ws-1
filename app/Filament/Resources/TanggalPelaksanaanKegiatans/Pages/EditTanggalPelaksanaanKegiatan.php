@@ -122,8 +122,24 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             StatusFrekuensi::Kuartal,
         ]);
 
+        // 1. FIX: Mapping data peserta agar ID (primary key) tidak ikut terbawa
+        $peserta = $record->sasaranPeserta->map(function ($p) {
+            return [
+                'jumlah_peserta'    => $p->jumlah_peserta,
+                'id_jenjang'        => $p->id_jenjang,
+                'id_satuan_peserta' => $p->id_satuan_peserta,
+            ];
+        })->toArray();
+
         if ($isEventBerulang) {
-            // 1. Ambil data agregat dari relasi HANYA DENGAN 1 QUERY
+            $frekuensis = $record->tanggalFrekuensiPelaksanaanProject;
+
+            foreach ($frekuensis as $frekuensi) {
+                // 2. FIX: Tambahkan () pada sasaranPeserta agar menjadi query builder
+                $frekuensi->sasaranPeserta()->createMany($peserta);
+            }
+
+            // Ambil data agregat dari relasi HANYA DENGAN 1 QUERY
             $agregat = $record->tanggalFrekuensiPelaksanaanProject()
                 ->selectRaw('
                 MIN(tanggal_mulai) as min_tanggal, 
@@ -135,40 +151,46 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             // Pastikan relasi tidak kosong sebelum melakukan update
             if ($agregat && $agregat->min_tanggal) {
 
-                // 2 & 3. Validasi dan Update Tanggal
-                if (
-                    $record->tanggal_mulai_kegiatan != $agregat->min_tanggal ||
-                    $record->tanggal_selesai_kegiatan != $agregat->max_tanggal
-                ) {
-                    $record->updateQuietly([
-                        'tanggal_mulai_kegiatan' => $agregat->min_tanggal,
-                        'tanggal_selesai_kegiatan' => $agregat->max_tanggal
-                    ]);
+                // 3. OPTIMASI: Kumpulkan payload update agar database hanya di-hit 1x
+                $updates = [];
+
+                if ($record->tanggal_mulai_kegiatan != $agregat->min_tanggal) {
+                    $updates['tanggal_mulai_kegiatan'] = $agregat->min_tanggal;
+                }
+                if ($record->tanggal_selesai_kegiatan != $agregat->max_tanggal) {
+                    $updates['tanggal_selesai_kegiatan'] = $agregat->max_tanggal;
+                }
+                if ($record->jam_mulai != $agregat->min_jam) {
+                    $updates['jam_mulai'] = $agregat->min_jam;
+                }
+                if ($record->jam_selesai != $agregat->max_jam) {
+                    $updates['jam_selesai'] = $agregat->max_jam;
                 }
 
-                // 2 & 3. Validasi dan Update Jam
-                if (
-                    $record->jam_mulai != $agregat->min_jam ||
-                    $record->jam_selesai != $agregat->max_jam
-                ) {
-                    $record->updateQuietly([
-                        'jam_mulai' => $agregat->min_jam,
-                        'jam_selesai' => $agregat->max_jam
-                    ]);
+                if (!empty($updates)) {
+                    $record->updateQuietly($updates);
                 }
             }
         } else {
+            // 4. FIX: Tambahkan pemanggilan relasi sasaranPeserta() dan pengamanan jika first() null
+            $firstFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->first();
+            if ($firstFrekuensi) {
+                $firstFrekuensi->sasaranPeserta()->createMany($peserta);
+            }
+
             OccuranceDatesProjectJob::dispatch($record);
         }
 
+        // 5. Linimasa program kerja logic
         if ($record->id_employee) {
             app(CreateUserForEmployee::class)->execute($record->id_employee, true);
-            $record->linimasaProgramKerja()->where('kegiatan', "Menentukan PIC Event")->update(
-                [
+
+            $record->linimasaProgramKerja()
+                ->where('kegiatan', "Menentukan PIC Event")
+                ->update([
                     'aktual_selesai' => now(),
                     'status' => 1
-                ]
-            );
+                ]);
         }
     }
 

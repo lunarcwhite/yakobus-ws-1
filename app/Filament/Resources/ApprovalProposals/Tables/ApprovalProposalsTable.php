@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
-use Filament\Schemas\Components\Tabs\Tab;
+use App\Filament\Helpers\EventPlanningHelper;
 
 
 class ApprovalProposalsTable
@@ -46,11 +46,27 @@ class ApprovalProposalsTable
             ->columns([
                 TextColumn::make('rule_bisnis')
                     ->label('Aturan bisnis')
-                    ->getStateUsing(function () {
-                        return "Aman";
+                    ->getStateUsing(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
                     })
-                    ->badge()
-                    ->color('success')
+                    ->color(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['color'];
+                    })
+                    ->icon(function (Model $record) {
+                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['icon'];
+                    })
+                    ->wrap(),
+                TextColumn::make('jadwal_conflict')
+                    ->label('Status Jadwal')
+                    ->getStateUsing(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['message'];
+                    })
+                    ->color(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['color'];
+                    })
+                    ->icon(function (Model $record) {
+                        return EventPlanningHelper::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['icon'];
+                    })
                     ->wrap(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
@@ -93,7 +109,7 @@ class ApprovalProposalsTable
                         }
 
                         if (
-                            $record->status_approved?->isPendingFinance()
+                            $record->status_approved?->isApprovedOrAdvancedKU()
                         ) {
                             return 'Sudah diapprove';
                         }
@@ -188,7 +204,7 @@ class ApprovalProposalsTable
                         }
 
                         if (
-                            $record->status_approved?->isPendingFinance()
+                            $record->status_approved?->isApprovedOrAdvancedKU()
                         ) {
                             return 'success';
                         }
@@ -280,6 +296,7 @@ class ApprovalProposalsTable
                     ->action(function ($record) {
                         $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
                         if (!$record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->exists()) {
+                            EventPlanningHelper::copyDataToFirstFrekuensi($record->tanggalPelaksanaanKegiatan);
                             $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
                         }
                         $data = [
