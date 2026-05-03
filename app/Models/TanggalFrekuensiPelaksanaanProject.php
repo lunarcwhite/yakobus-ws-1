@@ -66,4 +66,29 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasMany(LinimasaEventFrekuensi::class, 'id_tgl_frekuensi', 'id');
     }
+
+    public function panitiaEventPersiapan()
+    {
+        return $this->hasMany(PanitiaEventFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function daftarMateriPersiapan()
+    {
+        return $this->hasMany(DaftarMateriEventFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function daftarSdmPersiapan()
+    {
+        return $this->hasMany(DaftarSDMEventFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function kebutuhanEventPersiapan()
+    {
+        return $this->hasMany(KebutuhanEventFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function rundownPersiapan()
+    {
+        return $this->hasMany(RundownTanggalFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
 }

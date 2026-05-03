@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
+
+use App\Models\DaftarSDMEventFrekuensi;
+use App\Models\DaftarSDMEventFrekuensiPersiapan;
+use App\Models\AktorSdmEventFrekuensiPersiapan;
+use App\Models\Employee;
+use Filament\Actions\Action;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
+use Filament\Notifications\Notification;
+use Filament\Forms\Components\Actions\Action as FormAction;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
+
+class DaftarSDMEventFrekuensiRelationManager extends RelationManager
+{
+    protected static string $relationship = 'daftarSdmPersiapan';
+
+    protected static ?string $title = 'Daftar SDM Bukan Panitia';
+
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return true;
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->schema([
+                Group::make()
+                    ->schema([
+                        TextInput::make('peran')
+                            ->label('Peran SDM')
+                            ->live(true)
+                            ->required(),
+                        Repeater::make('aktorSdmPersiapan')
+                            ->relationship('aktorSdmPersiapan')
+                            ->reorderable(false)
+                            ->hiddenLabel()
+                            ->label('Aktor')
+                            ->addActionLabel('Tambah aktor')
+                            ->table([
+                                TableColumn::make('Nama aktor'),
+                            ])
+                            ->schema([
+                                TextInput::make('nama')
+                                    ->label('Nama aktor')
+                                    ->suffixAction(
+                                        Action::make('pickEmployee')
+                                            ->icon('heroicon-o-users')
+                                            ->tooltip('Pilih guru')
+                                            ->modalHeading('Pilih aktor')
+                                            ->modalSubmitActionLabel('Pilih')
+                                            ->modalWidth('lg')
+                                            ->schema([
+                                                Select::make('id_employee')
+                                                    ->label('Pilih aktor')
+                                                    ->options(
+                                                        Employee::pluck('nama', 'id')
+                                                            ->toArray()
+                                                    )
+                                                    ->preload()
+                                                    ->searchable(),
+                                            ])
+                                            ->action(function (array $data, Set $set) {
+                                                $employee = Employee::find($data['id_employee']);
+                                                if ($employee) {
+                                                    $set('nama', $employee->nama);
+                                                }
+                                            })
+                                    ),
+                            ]),
+                        Textarea::make('tugas')
+                            ->label('Deskripsi Tugas')
+                            ->rows(5), // UX: Kurangi baris agar sejajar dengan tinggi repeater di sebelahnya
+                    ])->columnSpanFull(),
+
+            ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('peran')
+            ->emptyStateActions([
+                Action::make('sync')
+                    ->label('Sinkronisasi data materi')
+                    ->icon('heroicon-m-arrow-path')
+                    ->button()
+                    ->action(function () {
+                        $record = $this->getOwnerRecord();
+
+                        DB::transaction(function () use ($record) {
+
+                            //Copy current data
+                            $currentSdms = $record->daftarSdmNonPanitia()->with('aktorSdmBukanPanitia')->get();
+
+                            foreach ($currentSdms as $current) {
+                                $persiapan = DaftarSDMEventFrekuensiPersiapan::create([
+                                    'id_tgl_frekuensi' => $record->id,
+                                    'id_original' => $current->id,
+                                    'peran' => $current->peran,
+                                    'tugas' => $current->tugas,
+                                ]);
+
+                                foreach ($current->aktorSdmBukanPanitia as $aktor) {
+                                    AktorSdmEventFrekuensiPersiapan::create([
+                                        'id_daftar_sdm_frekuensi_persiapan' => $persiapan->id,
+                                        'nama' => $aktor->nama,
+                                        'sumber' => $aktor->sumber,
+                                    ]);
+                                }
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('SDM berhasil disinkronkan')
+                            ->success()
+                            ->send();
+                    }),
+            ])
+            ->columns([
+                TextColumn::make('peran')
+                    ->label('Peran')
+                    ->sortable(),
+                TextColumn::make('aktorSdmPersiapan.nama')
+                    ->label('Aktor')
+                    ->listWithLineBreaks()
+                    ->bulleted(),
+                TextColumn::make('tugas')
+                    ->multiLineFormat()
+                    ->label('Tugas')
+                    ->limit(50)
+                    ->placeholder('-'),
+            ])
+            ->filters([
+                //
+            ])
+            ->headerActions([
+                CreateAction::make()
+                    ->label('Tambah SDM'),
+
+            ])
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ]);
+    }
+}

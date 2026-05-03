@@ -10,6 +10,11 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\PanitiaEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\DaftarMateriEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\DaftarSDMEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KebutuhanEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RundownTanggalFrekuensiRelationManager;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -20,6 +25,27 @@ use Illuminate\Support\HtmlString;
 class ViewPersiapan extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
+
+    public function getRelationManagers(): array
+    {
+        return [
+            PanitiaEventFrekuensiRelationManager::class,
+            DaftarMateriEventFrekuensiRelationManager::class,
+            DaftarSDMEventFrekuensiRelationManager::class,
+            KebutuhanEventFrekuensiRelationManager::class,
+            RundownTanggalFrekuensiRelationManager::class,
+        ];
+    }
+
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Event Preparation';
+    }
 
     public function getBreadcrumbs(): array
     {

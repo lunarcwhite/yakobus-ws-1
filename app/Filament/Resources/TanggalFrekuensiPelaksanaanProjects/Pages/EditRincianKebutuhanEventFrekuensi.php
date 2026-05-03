@@ -25,20 +25,6 @@ class EditRincianKebutuhanEventFrekuensi extends EditRecord
     use HasLoadNestedDataAction;
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
-    public function getRecord(): Model
-    {
-        $record = parent::getRecord();
-        $idEvent = $record->id_tanggal_pelaksanaan_kegiatan;
-
-        $result = BudgetItemCounter::countByEvent($idEvent, false, true);
-
-        $record->budget = $result;
-
-        $record->syncOriginal();
-
-        return $record;
-    }
-
     protected function getHeaderActions(): array
     {
         return [
