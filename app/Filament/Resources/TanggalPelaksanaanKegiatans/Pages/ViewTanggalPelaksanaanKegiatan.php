@@ -1122,85 +1122,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->label('Kebutuhan')
                                                             ->multiLineFormat()
                                                             ->placeholder('Contoh: ATK / Konsumsi'),
-                                                        TextEntry::make('jumlah')
+                                                        TextEntry::make('durasi')
                                                             ->numeric()
                                                             ->label('Durasi dibutuhkan (Hari)'),
                                                     ]),
                                             ])
                                             ->columnSpanFull(),
                                     ])
-                                // ->schema([
-                                //     Tabs::make('Tabs')
-                                //         ->tabs([
-                                //             Tab::make('Kebutuhan terkait budget item')
-                                //                 ->schema([
-                                //                     TextEntry::make('budget.total_budget') // 1. Targetkan langsung ke key spesifik
-                                //                         ->label('Total budget event')
-                                //                         ->weight('bold')
-                                //                         ->default('Rp 0')
-                                //                         ->color('primary'),
-                                //                     RepeatableEntry::make('budget.kategoriGroupedDetail')
-                                //                         ->hiddenLabel()
-                                //                         ->schema([
-                                //                             ...static::getBudgetTableSchemaWithKebutuhan(),
-                                //                         ])
-                                //                         ->contained(false),
-                                //                 ]),
-                                //             Tab::make('Kebutuhan tidak terkait budget item')
-                                //                 ->schema([
-                                //                     RepeatableEntry::make('kebutuhanEvent')
-                                //                         ->hiddenLabel()
-                                //                         ->schema([
-                                //                             Grid::make(2)->schema([
-                                //                                 TextEntry::make('penyedia_kebutuhan')
-                                //                                     ->label('Nama Penyedia')
-                                //                                     ->placeholder('Contoh: PT ABC / Sarpras')
-                                //                                     ->columnSpanFull(),
-                                //                             ]),
-
-                                //                             RepeatableEntry::make('rincianKebutuhanEvent')
-                                //                                 ->hiddenLabel()
-                                //                                 ->schema([
-
-                                //                                     Grid::make(12)->schema([
-
-                                //                                         TextEntry::make('item_kebutuhan')
-                                //                                             ->label('Nama Item')
-                                //                                             ->placeholder('Contoh: ATK / Konsumsi')
-                                //                                             ->columnSpan(6),
-
-                                //                                         TextEntry::make('klasifikasiKebutuhan.klasifikasi_kebutuhan')
-                                //                                             ->label('Klasifikasi')
-                                //                                             ->columnSpan(6),
-
-                                //                                         TextEntry::make('jumlah')
-                                //                                             ->label('Jumlah')
-                                //                                             ->numeric()
-                                //                                             ->default(1)
-                                //                                             ->columnSpan(3),
-
-                                //                                         TextEntry::make('satuanKuantitas.satuan_kuantitas')
-                                //                                             ->label('Satuan')
-                                //                                             ->columnSpan(3),
-
-                                //                                         TextEntry::make('tanggal_mulai_dibutuhkan')
-                                //                                             ->label('Mulai Dibutuhkan')
-                                //                                             ->date('d M Y')
-                                //                                             ->columnSpan(3),
-
-                                //                                         TextEntry::make('tanggal_selesai_dibutuhkan')
-                                //                                             ->label('Selesai Dibutuhkan')
-                                //                                             ->date('d M Y')
-                                //                                             ->columnSpan(3),
-                                //                                     ]),
-                                //                                 ]),
-                                //                         ])
-                                //                         ->columnSpanFull(),
-                                //                 ]),
-                                //         ])
-                                //         ->columnSpanFull(),
-                                // ]),
-
                             ]),
                         Tab::make('Rundown event')
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_RUNDOWN))
@@ -1275,7 +1203,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->label('Aktivitas')
                                                             ->placeholder('Contoh: Pembukaan acara'),
 
-                                                        TextEntry::make('id_daftar_materi')
+                                                        TextEntry::make('daftarMateri.materi')
                                                             ->label('Materi'),
                                                         TextEntry::make('PIC')
                                                             ->label('PIC')
