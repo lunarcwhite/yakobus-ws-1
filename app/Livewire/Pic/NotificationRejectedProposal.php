@@ -5,6 +5,7 @@ namespace App\Livewire\Pic;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\ApprovalProposal;
+use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -45,14 +46,22 @@ class NotificationRejectedProposal extends Component
             return collect();
         }
 
-        return ApprovalProposal::whereIn(
-            'status_approved',
-            [
+        $query = ApprovalProposal::query()
+            ->whereIn('status_approved', [
                 StatusApprovalProposal::DIREJECT_FINANCE,
                 StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-            ]
-        )
-            ->with(['tanggalPelaksanaanKegiatan', 'programKerja', 'programKerja.organization', 'tanggalPelaksanaanKegiatan.employee'])->get();
+            ])
+            ->with([
+                'programKerja.organization',
+                'tanggalPelaksanaanKegiatan.employee'
+            ]);
+
+        QueryUtils::applyAccessControl(
+            $query,
+            'tanggalPelaksanaanKegiatan.programKerja'
+        );
+
+        return $query->get();
     }
 
     /**

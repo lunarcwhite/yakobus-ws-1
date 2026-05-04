@@ -52,7 +52,15 @@ class NotificationEventProposal extends Component
             'status_approved',
             StatusApprovalProposal::DIAJUKAN,
         )
-            ->with(['tanggalPelaksanaanKegiatan', 'programKerja', 'programKerja.organization', 'tanggalPelaksanaanKegiatan.employee'])
+            ->with([
+                'tanggalPelaksanaanKegiatan',
+                'programKerja',
+                'programKerja.organization',
+                'tanggalPelaksanaanKegiatan.employee'
+            ])
+            ->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
+                $q->where('id_organization', $user->id_organization);
+            })
             ->get();
     }
 
