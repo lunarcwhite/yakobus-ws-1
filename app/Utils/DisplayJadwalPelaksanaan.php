@@ -25,7 +25,8 @@ class DisplayJadwalPelaksanaan
         if (! $relasiDates || $relasiDates->isEmpty()) {
             return [
                 'Belum ada data pelaksanaan.',
-                'Silahkan klik tombol "Sinkronisasi Tanggal Pelaksanaan"'
+                'Silahkan klik tombol "Sinkronisasi Tanggal Pelaksanaan"',
+                'Silahkan scroll ke kanan untuk menemukan tombol sinkronisasi'
             ];
         }
 
