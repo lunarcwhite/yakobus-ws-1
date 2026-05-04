@@ -49,8 +49,13 @@ class EditTujuanEvent extends EditRecord
                 'nama_kegiatan',
                 'id_program_kerja',
                 [
-                    'tujuanEvent' => ['tujuan_event'],
-                    'karakterSpiritualEvent' => ['id_tujuan_karakter_spiritual'],
+                    'tujuanEvent' => [
+                        'target',
+                        'tujuan_event'
+                    ],
+                    'karakterSpiritualEvent' => [
+                        'id_tujuan_karakter_spiritual'
+                    ],
                 ],
                 'tujuanEvent'
             ),
@@ -102,9 +107,12 @@ class EditTujuanEvent extends EditRecord
                             ->relationship('tujuanEvent')
                             // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                             ->table([
+                                TableColumn::make('Target (Opsional, diisi jika ada target saja)')
+                                    ->width('150px'),
                                 TableColumn::make('Tujuan event'),
                             ])
                             ->schema([
+                                TextInput::make('target'),
                                 Textarea::make('tujuan_event')
                                     ->rows(3)
                                     ->hiddenLabel(),

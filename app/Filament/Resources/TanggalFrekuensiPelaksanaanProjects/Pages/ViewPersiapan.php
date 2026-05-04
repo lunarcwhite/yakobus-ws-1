@@ -75,6 +75,9 @@ class ViewPersiapan extends ViewRecord
                             ->schema([
                                 TextEntry::make('id')->hidden(),
                                 TextEntry::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                                    ->belowContent(function ($record) {
+                                        return $record->nama_sub_kegiatan ?? null;
+                                    })
                                     ->label('Event'),
                                 TextEntry::make('employee.nama')
                                     ->placeholder('Tidak diset')
@@ -153,9 +156,13 @@ class ViewPersiapan extends ViewRecord
                         RepeatableEntry::make('tanggalPelaksanaanKegiatan.tujuanEvent')
                             ->hiddenLabel()
                             ->table([
+                                TableColumn::make('Target')
+                                    ->width('50px'),
                                 TableColumn::make('Tujuan event'),
                             ])
                             ->schema([
+                                TextEntry::make('target')
+                                    ->placeholder('-'),
                                 TextEntry::make('tujuan_event')
                                     ->hiddenLabel(),
                             ]),

@@ -26,7 +26,6 @@ class DisplayJadwalPelaksanaan
             return [
                 'Belum ada data pelaksanaan.',
                 'Silahkan klik tombol "Sinkronisasi Tanggal Pelaksanaan"',
-                'Silahkan scroll ke kanan untuk menemukan tombol sinkronisasi'
             ];
         }
 

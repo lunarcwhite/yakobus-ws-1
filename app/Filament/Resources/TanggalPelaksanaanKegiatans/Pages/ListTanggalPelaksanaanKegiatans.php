@@ -2,10 +2,105 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\QueryUtils;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListTanggalPelaksanaanKegiatans extends ListRecords
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+
+    public function getTabs(): array
+    {
+        return [
+            'Belum Diajukan' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge(function () {
+                    $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })->whereDoesntHave('approvalProposal');
+
+                    return QueryUtils::applyAccessControl($query, 'programKerja')->count();
+                })
+                ->modifyQueryUsing(function (Builder $query) {
+                    return $query->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereDoesntHave('approvalProposal');
+                }),
+            'Diajukan ke Head division' => Tab::make()
+                ->icon('heroicon-m-clipboard-document')
+                ->badge(function () {
+                    $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                        });
+
+                    return QueryUtils::applyAccessControl($query, 'programKerja')->count();
+                })
+                ->modifyQueryUsing(function (Builder $query) {
+                    return $query->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                        });
+                }),
+            'Diajukan ke Finance' => Tab::make()
+                ->icon('heroicon-m-document-arrow-up')
+                ->badge(function () {
+                    $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::pendingFinance());
+                        });
+
+                    return QueryUtils::applyAccessControl($query, 'programKerja')->count();
+                })
+                ->modifyQueryUsing(function (Builder $query) {
+                    return $query->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::pendingFinance());
+                        });
+                }),
+            'Diapprove' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-check')
+                ->badge(function () {
+                    $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
+                        });
+
+                    return QueryUtils::applyAccessControl($query, 'programKerja')->count();
+                })
+                ->modifyQueryUsing(function (Builder $query) {
+                    return $query->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
+                        });
+                }),
+            // 'Diapprove' => Tab::make()
+            //     ->icon('heroicon-m-document-check')
+            //     ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())->count())
+            //     ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())),
+            // 'Direject' => Tab::make()
+            //     ->icon('heroicon-m-document-minus')
+            //     ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)->count())
+            //     ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)),
+        ];
+    }
 }

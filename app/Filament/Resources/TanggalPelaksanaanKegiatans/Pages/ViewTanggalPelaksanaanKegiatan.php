@@ -527,6 +527,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TextEntry::make('id')
                                                                     ->hidden(),
                                                                 TextEntry::make('nama_kegiatan')
+                                                                    ->belowContent(function ($record) {
+                                                                        return $record->nama_sub_kegiatan ?? null;
+                                                                    })
                                                                     ->label('Event'),
                                                                 TextEntry::make('employee.nama')
                                                                     ->placeholder('Belum diset')
@@ -778,9 +781,13 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                         RepeatableEntry::make('tujuanEvent')
                                             ->hiddenLabel()
                                             ->table([
+                                                TableColumn::make('Target')
+                                                    ->width('50px'),
                                                 TableColumn::make('Tujuan event'),
                                             ])
                                             ->schema([
+                                                TextEntry::make('target')
+                                                    ->placeholder('-'),
                                                 TextEntry::make('tujuan_event')
                                                     ->hiddenLabel(),
                                             ]),

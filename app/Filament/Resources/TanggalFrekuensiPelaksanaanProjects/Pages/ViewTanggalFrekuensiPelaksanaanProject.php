@@ -168,6 +168,9 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                             ->schema([
                                                 TextEntry::make('id')->hidden(),
                                                 TextEntry::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                                                    ->belowContent(function ($record) {
+                                                        return $record->nama_sub_kegiatan ?? null;
+                                                    })
                                                     ->label('Event'),
                                                 TextEntry::make('employee.nama')
                                                     ->placeholder('Tidak diset')

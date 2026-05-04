@@ -38,6 +38,8 @@ class TanggalPelaksanaanKegiatanForm
                         TextInput::make('nama_kegiatan')
                             ->label('Nama event')
                             ->live(true),
+                        TextInput::make('nama_sub_kegiatan')
+                            ->label('Nama sub event'),
                         TextInput::make('id_program_kerja')
                             ->hiddenLabel()
                             ->hidden(),

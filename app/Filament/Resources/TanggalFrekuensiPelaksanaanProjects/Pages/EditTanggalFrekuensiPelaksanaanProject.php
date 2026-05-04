@@ -32,4 +32,9 @@ class EditTanggalFrekuensiPelaksanaanProject extends EditRecord
             // );
         }
     }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+    }
 }

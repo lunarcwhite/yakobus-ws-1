@@ -29,6 +29,7 @@ use Filament\Forms\Components\Select;
 use App\Enums\Hari;
 use Filament\Forms\Components\Checkbox;
 use Filament\Schemas\Components\Section;
+use Filament\Tables\Enums\RecordActionsPosition;
 
 class TanggalPelaksanaanKegiatansTable
 {
@@ -70,9 +71,6 @@ class TanggalPelaksanaanKegiatansTable
                         'tanggalFrekuensiPelaksanaanProject',
                         'biWeeklyDates'
                     ])
-                    ->whereHas('programKerja', function ($q) {
-                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
-                    })
                     ->whereDoesntHave('eventDuaJoin')
                     ->orderBy('tanggal_mulai_kegiatan', 'asc')
                     ->withSum('anggaranProgramKerja as total_budget', 'total_budget_line');
@@ -118,37 +116,37 @@ class TanggalPelaksanaanKegiatansTable
                         }
                         return $query;
                     }),
-                SelectFilter::make('status_approved')
-                    ->label('Status approval')
-                    ->indicator('Status approval')
-                    ->options(function () {
-                        // 1. Ambil opsi bawaan dari enum/class Anda
-                        $options = StatusApprovalProposal::getOptions();
+                // SelectFilter::make('status_approved')
+                //     ->label('Status approval')
+                //     ->indicator('Status approval')
+                //     ->options(function () {
+                //         // 1. Ambil opsi bawaan dari enum/class Anda
+                //         $options = StatusApprovalProposal::getOptions();
 
-                        // 2. Tambahkan opsi custom untuk yang belum mengajukan
-                        // Gunakan key string yang tidak akan bentrok dengan value status_approved Anda
-                        $options['belum_mengajukan'] = 'Belum Mengajukan';
+                //         // 2. Tambahkan opsi custom untuk yang belum mengajukan
+                //         // Gunakan key string yang tidak akan bentrok dengan value status_approved Anda
+                //         $options['belum_mengajukan'] = 'Belum Mengajukan';
 
-                        return $options;
-                    })
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            $status = $data['value'];
+                //         return $options;
+                //     })
+                //     ->query(function (Builder $query, array $data): Builder {
+                //         if (!empty($data['value'])) {
+                //             $status = $data['value'];
 
-                            // 3. Cek apakah user memilih opsi custom 'belum_mengajukan'
-                            if ($status === 'belum_mengajukan') {
-                                // Filter data yang BELUM memiliki relasi approvalProposal
-                                return $query->whereDoesntHave('approvalProposal');
-                            }
+                //             // 3. Cek apakah user memilih opsi custom 'belum_mengajukan'
+                //             if ($status === 'belum_mengajukan') {
+                //                 // Filter data yang BELUM memiliki relasi approvalProposal
+                //                 return $query->whereDoesntHave('approvalProposal');
+                //             }
 
-                            // 4. Jika user memilih status normal, jalankan query seperti biasa
-                            return $query->whereHas('approvalProposal', function ($q) use ($status) {
-                                $q->where('status_approved', $status);
-                            });
-                        }
+                //             // 4. Jika user memilih status normal, jalankan query seperti biasa
+                //             return $query->whereHas('approvalProposal', function ($q) use ($status) {
+                //                 $q->where('status_approved', $status);
+                //             });
+                //         }
 
-                        return $query;
-                    })
+                //         return $query;
+                //     })
             ])
             ->striped()
             ->columns([
@@ -264,10 +262,10 @@ class TanggalPelaksanaanKegiatansTable
                         // Return null agar tooltip tidak muncul (karena semua sudah selesai)
                         return null;
                     }),
-                TextColumn::make('approvalProposal.status_approved')
-                    ->default('Belum mengajukan')
-                    ->badge()
-                    ->label('Status approval'),
+                // TextColumn::make('approvalProposal.status_approved')
+                //     ->default('Belum mengajukan')
+                //     ->badge()
+                //     ->label('Status approval'),
             ])
             ->recordActions([
                 ViewAction::make()
@@ -401,6 +399,6 @@ class TanggalPelaksanaanKegiatansTable
                             ->success()
                             ->send();
                     }),
-            ]);
+            ], position: RecordActionsPosition::BeforeColumns);
     }
 }

@@ -14,7 +14,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         'jam_selesai',
         'id_employee',
         'lokasi_kegiatan',
-        'status_persiapan'
+        'status_persiapan',
+        'nama_sub_kegiatan'
     ];
 
     public function tanggalPelaksanaanKegiatan()

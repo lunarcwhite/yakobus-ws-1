@@ -78,6 +78,7 @@ class ListFrekuensiPersiapan extends Page implements HasTable
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Nama Kegiatan / Event')
+                    ->description(fn($record) => $record->nama_sub_kegiatan ?? null)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('jadwal_pelaksanaan')

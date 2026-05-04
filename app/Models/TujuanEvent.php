@@ -8,7 +8,8 @@ class TujuanEvent extends Model
 {
     protected $fillable = [
         'tujuan_event',
-        'id_tanggal_pelaksanaan_kegiatan'
+        'id_tanggal_pelaksanaan_kegiatan',
+        'target'
     ];
 
     public function tanggalPelaksanaanKegiatan()

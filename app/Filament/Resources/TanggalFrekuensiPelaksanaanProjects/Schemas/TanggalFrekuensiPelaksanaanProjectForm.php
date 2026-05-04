@@ -23,6 +23,9 @@ class TanggalFrekuensiPelaksanaanProjectForm
             ->components([
                 Group::make()
                     ->schema([
+                        TextInput::make('nama_sub_kegiatan')
+                            ->label('Nama sub event (Opsional)')
+                            ->columnSpanFull(),
                         TextInput::make('lokasi_kegiatan')
                             ->placeholder('Optional'),
                         Select::make('id_employee')
@@ -30,7 +33,6 @@ class TanggalFrekuensiPelaksanaanProjectForm
                             ->relationship('employee', 'nama')
                             ->searchable()
                             ->preload()
-                            ->required()
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
