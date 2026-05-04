@@ -362,6 +362,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal berhasil disubmit.')
                         ->success()
                         ->send();
+                    EventPlanningHelper::copyPesertaToDateFrekuensi($record);
                     $record->refresh();
                 })
                 ->after(function () {
@@ -395,6 +396,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->body('Proposal berhasil disubmit kembali.')
                         ->success()
                         ->send();
+                    EventPlanningHelper::copyPesertaToDateFrekuensi($record);
                     $record->refresh();
                 })
                 ->after(function () {

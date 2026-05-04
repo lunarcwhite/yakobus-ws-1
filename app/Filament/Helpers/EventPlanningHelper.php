@@ -20,6 +20,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use App\Enums\StatusFrekuensi;
+use Illuminate\Support\Arr;
 
 class EventPlanningHelper
 {
@@ -476,5 +478,54 @@ class EventPlanningHelper
                             ->columnSpanFull()
                     ])
             ]);
+    }
+
+    public static function copyPesertaToDateFrekuensi(TanggalPelaksanaanKegiatan $event): void
+    {
+        // Ambil peserta, tapi buang attribute yang tidak boleh di-copy (id, foreign key parent, timestamps)
+        // Sesuaikan 'tanggal_pelaksanaan_id' dengan nama foreign key Anda yang sebenarnya
+        $pesertas = $event->sasaranPeserta->map(function ($peserta) {
+            return Arr::except($peserta->toArray(), ['id', 'id_tgl_event', 'created_at', 'updated_at']);
+        })->toArray();
+
+        // Jika tidak ada peserta, tidak perlu menjalankan transaksi
+        if (empty($pesertas)) {
+            return;
+        }
+
+        DB::transaction(function () use ($event, $pesertas) {
+            $isPeriodic = in_array($event->frekuensi, [
+                StatusFrekuensi::Bulanan,
+                StatusFrekuensi::Bulan2,
+                StatusFrekuensi::Kuartal,
+            ]);
+
+            if ($isPeriodic) {
+                // Gunakan orderBy('id') agar urutan konsisten
+                $fullFrekuensiDate = $event->tanggalFrekuensiPelaksanaanProject()->orderBy('id')->get();
+
+                foreach ($fullFrekuensiDate as $index => $singleDate) {
+                    if ($index === 0) {
+                        // Logika untuk Frekuensi Pertama: Selalu Reset & Timpa (Sync)
+                        $singleDate->sasaranPeserta()->delete();
+                        $singleDate->sasaranPeserta()->createMany($pesertas);
+                    } else {
+                        // Logika untuk Frekuensi Berikutnya: Insert hanya jika kosong
+                        if (!$singleDate->sasaranPeserta()->exists()) {
+                            $singleDate->sasaranPeserta()->createMany($pesertas);
+                        }
+                    }
+                }
+            } else {
+                $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()
+                    ->orderBy('id')
+                    ->first();
+
+                if ($firstFrekuensi) {
+                    $firstFrekuensi->sasaranPeserta()->delete();
+                    $firstFrekuensi->sasaranPeserta()->createMany($pesertas);
+                }
+            }
+        });
     }
 }
