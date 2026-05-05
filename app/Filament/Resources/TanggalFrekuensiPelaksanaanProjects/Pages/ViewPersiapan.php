@@ -31,13 +31,13 @@ class ViewPersiapan extends ViewRecord
     public function getRelationManagers(): array
     {
         return [
-            LinimasaEventFrekuensiRelationManager::class,
-            RincianPesertaEventFrekuensiRelationManager::class,
-            PanitiaEventFrekuensiRelationManager::class,
-            DaftarMateriEventFrekuensiRelationManager::class,
-            DaftarSDMEventFrekuensiRelationManager::class,
-            KebutuhanEventFrekuensiRelationManager::class,
-            RundownTanggalFrekuensiRelationManager::class,
+            'linimasa' => LinimasaEventFrekuensiRelationManager::class,
+            'peserta' => RincianPesertaEventFrekuensiRelationManager::class,
+            'panitia' => PanitiaEventFrekuensiRelationManager::class,
+            'materi' => DaftarMateriEventFrekuensiRelationManager::class,
+            'sdm' => DaftarSDMEventFrekuensiRelationManager::class,
+            'kebutuhan' => KebutuhanEventFrekuensiRelationManager::class,
+            'rundown' => RundownTanggalFrekuensiRelationManager::class,
         ];
     }
 

@@ -261,6 +261,12 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
                                     $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
                                 }
+                                $this->ownerRecord->linimasaProgramKerja()
+                                    ->where('kegiatan', 'Sinkronisasi budget event')
+                                    ->update([
+                                        'status' => 1,
+                                        'aktual_selesai' => now()
+                                    ]);
                             });
 
                             Notification::make()
@@ -275,6 +281,9 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->warning()
                             ->send();
                         return;
+                    })
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
                     }),
             ])
             ->recordTitleAttribute('itemAnggaran.nama_item_anggaran')

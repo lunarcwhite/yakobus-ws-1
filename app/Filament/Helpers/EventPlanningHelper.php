@@ -337,7 +337,7 @@ class EventPlanningHelper
      */
     public static function checkBudgetRule(TanggalPelaksanaanKegiatan $event): array
     {
-        $message = '';
+        $message = 'Tidak ada perubahan';
         if (!$event->anggaranProgramKerja()->exists()) {
             $message = 'Event tidak memiliki budget';
         } else {
@@ -505,6 +505,10 @@ class EventPlanningHelper
                 $fullFrekuensiDate = $event->tanggalFrekuensiPelaksanaanProject()->orderBy('id')->get();
 
                 foreach ($fullFrekuensiDate as $index => $singleDate) {
+                    $singleDate->update([
+                        'id_employee' => $event->id_employee
+                    ]);
+
                     if ($index === 0) {
                         // Logika untuk Frekuensi Pertama: Selalu Reset & Timpa (Sync)
                         $singleDate->sasaranPeserta()->delete();
@@ -520,6 +524,10 @@ class EventPlanningHelper
                 $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()
                     ->orderBy('id')
                     ->first();
+
+                $firstFrekuensi->update([
+                    'id_employee' => $event->id_employee
+                ]);
 
                 if ($firstFrekuensi) {
                     $firstFrekuensi->sasaranPeserta()->delete();

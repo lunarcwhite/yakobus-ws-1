@@ -4,8 +4,6 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -13,16 +11,13 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\EditRecord;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use App\Models\DaftarMateri;
 use App\Models\Employee;
 use Filament\Forms\Components\Repeater\TableColumn;
-use Filament\Schemas\Components\Grid;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Traits\HasLoadNestedDataAction;
 
@@ -114,7 +109,7 @@ class EditRundownEvent extends EditRecord
                                 TableColumn::make('Selesai'),
                                 TableColumn::make('Aktivitas'),
                                 TableColumn::make('Materi')
-                                    ->width('300px'),
+                                    ->width('280px'),
                                 TableColumn::make('PIC')
                                     ->width('230px'),
                                 TableColumn::make('Lokasi')

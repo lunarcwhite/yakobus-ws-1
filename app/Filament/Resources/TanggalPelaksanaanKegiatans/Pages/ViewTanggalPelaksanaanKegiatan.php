@@ -64,15 +64,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
     public function aktifRelation(): void
     {
-        // Kita cek apakah relasi linimasaProgramKerja memiliki data atau tidak
-        // Menggunakan exists() lebih efisien daripada count() karena hanya mengecek keberadaan data
+        // 1. Cek apakah relasi linimasaProgramKerja KOSONG
         if (! $this->record->linimasaProgramKerja()->exists()) {
-            // Jika data TIDAK ADA (false), arahkan ke index '1' (tab kedua)
-            $this->activeRelationManager = '1';
+            $this->activeRelationManager = 'linimasa';
+
+            // 2. Cek apakah ada linimasa dengan kegiatan & status tertentu pada record INI
+        } elseif (
+            $this->record->linimasaProgramKerja()
+            ->where('kegiatan', 'Sinkronisasi budget event')
+            ->where('status', 0)
+            ->whereNull('aktual_selesai')
+            ->exists()
+        ) {
+            $this->activeRelationManager = 'budget'; // Arahkan ke tab pertama
+
+            // 3. Jika ada data relasi, TAPI tidak memenuhi kriteria di atas
         } else {
-            // Jika data ADA, set ke null agar mengikuti default Filament 
-            // (Biasanya akan membuka tab pertama atau index '0')
-            $this->activeRelationManager = null;
+            $this->activeRelationManager = null; // Default Filament
         }
     }
 
@@ -87,9 +95,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     protected function getAllRelationManagers(): array
     {
         return [
-            AnggaranProgramKerjaRelationManager::class,
-            LinimasaProgramKerjaRelationManager::class,
-            TanggalFrekuensiPelaksanaanProjectRelationManager::class
+            'budget' => AnggaranProgramKerjaRelationManager::class,
+            'linimasa' => LinimasaProgramKerjaRelationManager::class,
+            'perencanaanBerulang' => TanggalFrekuensiPelaksanaanProjectRelationManager::class
         ];
     }
 
@@ -1180,8 +1188,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ->label('Selesai'),
                                                         TextEntry::make('aktivitas')
                                                             ->label('Aktivitas')
+                                                            ->multiLineFormat()
                                                             ->placeholder('Contoh: Pembukaan acara'),
-
                                                         TextEntry::make('daftarMateri.materi')
                                                             ->label('Materi'),
                                                         TextEntry::make('PIC')

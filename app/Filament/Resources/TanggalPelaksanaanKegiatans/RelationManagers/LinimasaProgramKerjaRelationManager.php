@@ -14,7 +14,6 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Group;
@@ -23,7 +22,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Filament\Actions\BulkActionGroup;
@@ -104,7 +102,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 Hidden::make('aktual_selesai'),
                 FileUpload::make('url_file')
                     ->label('File')
-                    ->directory('linimasa')
+                    ->directory('linimasa/perencanaan')
                     ->belowContent('Maximum file size 12 MB dengan format PDF')
                     ->disk('public')
                     ->maxSize(12 * 1024)
@@ -156,17 +154,33 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->label('Fase'),
 
                 TextColumn::make('kegiatan')
-                    ->url(function ($record): ?string {
-                        // Cek apakah data ini memiliki slug (karena ada yang nilainya null)
+                    ->action(function ($record, $livewire) {
                         if ($record->slug) {
-                            // Sesuaikan '/admin/tanggal-pelaksanaan-kegiatans/' dengan prefix URL panel/resource Anda
-                            return url('/admin/tanggal-pelaksanaan-kegiatans/' . $record->slug);
-                        }
+                            $url = url('/admin/tanggal-pelaksanaan-kegiatans/' . $record->slug);
 
-                        // Jika null (misal: fase pelaksanaan), kembalikan null agar teks tidak menjadi link
-                        return null;
+                            if (str_contains($record->slug, 'relation=')) {
+                                // Menggunakan SPA redirect Livewire (memunculkan progress bar di atas halaman)
+                                return $livewire->redirect($url, navigate: true);
+                            }
+
+                            return redirect($url);
+                        }
                     })
-                    ->color(fn($record) => $record->slug ? 'info' : null) // Beri warna hanya jika ada link
+                    ->color(fn($record) => $record->slug ? 'info' : null)
+                    // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
+                    ->icon(fn($record) => $record->slug ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->iconPosition('after')
+                    // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
+                    ->extraAttributes(fn($record) => $record->slug ? [
+                        'style' => '
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 300ms ease-in-out;
+    ',
+                        'onmouseover' => "this.style.textDecoration='underline'; this.style.opacity='0.75';",
+                        'onmouseout' => "this.style.textDecoration='none'; this.style.opacity='1';",
+                        'title' => 'Klik untuk menuju halaman terkait',
+                    ] : [])
                     ->wrap(),
 
                 TextColumn::make('output')
@@ -373,13 +387,14 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         // --- MODIFIKASI DIMULAI DI SINI ---
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            ['kegiatan' => 'Sinkronisasi budget event', 'output' => 'Budget event tersinkronisasi', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}?relation=budget"],
             ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
             ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
             ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
             ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
             ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
             ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
         ];
 
         foreach ($additionalTasks as $task) {
@@ -471,6 +486,22 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'input_phase' => $fase
                     ]
                 );
+            } else if ($fase == "Preparation") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => Carbon::parse($tanggalMulaiEvent)->subMonth(),
+                        'rencana_selesai' => Carbon::parse($tanggalSelesaiEvent)->subWeek(),
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
             } else if ($fase == "Implementation and Monitoring") {
                 LinimasaProgramKerja::firstOrCreate(
                     [
@@ -482,6 +513,22 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => $tanggalMulaiEvent,
                         'rencana_selesai' => $tanggalSelesaiEvent,
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else if ($fase == "Reporting and Evaluation") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => Carbon::parse($tanggalSelesaiEvent)->addDay(),
+                        'rencana_selesai' => Carbon::parse($tanggalSelesaiEvent)->addWeeks(2),
                         'status' => 0,
                         'id_employee' => $employeeId,
                         'input_phase' => $fase
@@ -532,13 +579,14 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
         // 3. Daftar Task Default
         $additionalTasks = [
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            ['kegiatan' => 'Sinkronisasi budget event', 'output' => 'Budget event tersinkronisasi', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}?relation=budget"],
             ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
             ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
             ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
             ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
             ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
             ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
         ];
 
         // OPTIMASI 1: Ambil semua kegiatan yang SUDAH ADA untuk event ini DALAM 1 QUERY

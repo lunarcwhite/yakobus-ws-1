@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationMan
 
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaEventFrekuensi;
+use App\Models\LinimasaProgramKerja;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -41,31 +42,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $label = 'Linimasa event';
 
-    protected $listeners = [
-        'proposalCreated' => 'isReadOnly',
-    ];
-
     public function isReadOnly(): bool
     {
-        if (!auth()->user()->hasRole('PIC')) {
-            return true;
-        }
-
-        // 1. Tarik relasi proposal ke dalam variabel agar lebih mudah dicek
-        // Di sini ownerRecord adalah TanggalFrekuensiPelaksanaanProject
-        $proposal = $this->ownerRecord->tanggalPelaksanaanKegiatan?->approvalProposal;
-
-        // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
-        if (! $proposal) {
-            return false;
-        }
-
-        // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
-        $isRejected = $proposal->status_approved?->isRejected() ?? false;
-
-        // 4. Jika Direject -> kembalikan false (bisa diedit). 
-        //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
-        return ! $isRejected;
+        return false;
     }
 
     public function form(Schema $schema): Schema
@@ -78,7 +57,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             ->label('Phase')
                             ->required()
                             ->options([
-                                'Planning' => 'Planning',
                                 'Preparation' => 'Preparation',
                                 'Implementation and Monitoring' => 'Implementation and Monitoring',
                                 'Reporting and Evaluation' => 'Reporting and Evaluation',
@@ -105,7 +83,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 Hidden::make('aktual_selesai'),
                 FileUpload::make('url_file')
                     ->label('File')
-                    ->directory('linimasa')
+                    ->directory('linimasa/persiapan')
                     ->belowContent('Maximum file size 12 MB dengan format PDF')
                     ->disk('public')
                     ->maxSize(12 * 1024)
@@ -157,17 +135,27 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->label('Fase'),
 
                 TextColumn::make('kegiatan')
-                    ->url(function ($record): ?string {
-                        // Cek apakah data ini memiliki slug (karena ada yang nilainya null)
+                    ->action(function ($record, $livewire) {
                         if ($record->slug) {
-                            // Sesuaikan dengan prefix URL resource TanggalFrekuensiPelaksanaanProject
-                            return url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
+                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
+                            return $livewire->redirect($url, navigate: true);
                         }
-
-                        // Jika null (misal: fase pelaksanaan), kembalikan null agar teks tidak menjadi link
-                        return null;
                     })
-                    ->color(fn($record) => $record->slug ? 'info' : null) // Beri warna hanya jika ada link
+                    ->color(fn($record) => $record->slug ? 'info' : null)
+                    // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
+                    ->icon(fn($record) => $record->slug ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->iconPosition('after')
+                    // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
+                    ->extraAttributes(fn($record) => $record->slug ? [
+                        'style' => '
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 300ms ease-in-out;
+    ',
+                        'onmouseover' => "this.style.textDecoration='underline'; this.style.opacity='0.75';",
+                        'onmouseout' => "this.style.textDecoration='none'; this.style.opacity='1';",
+                        'title' => 'Klik untuk menuju halaman terkait',
+                    ] : [])
                     ->wrap(),
 
                 TextColumn::make('output')
@@ -250,45 +238,25 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->recordUrl(null)
             ->headerActions([
                 Action::make('restore_additional_tasks')
-                    ->visible(function () {
-                        return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
-                    })
-                    ->hidden(function () {
-                        $proposal = $this->ownerRecord->tanggalPelaksanaanKegiatan?->approvalProposal;
-                        return $proposal && ! $proposal->status_approved?->isRejected();
-                    })
                     ->label('Pulihkan Linimasa Default')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')
                     ->requiresConfirmation()
                     ->modalHeading('Pulihkan Linimasa yang Terhapus?')
-                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
                     ->action(function () {
                         $this->restoreDefaultLinimasa();
-                    })
-                    ->after(function () {
-                        $this->dispatch('linimasaUpdated');
                     }),
                 Action::make('sync')
-                    ->label('Tarik data linimasa event')
+                    ->label('Tarik data linimasa event fase persiapan')
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Tarik Data Linimasa Project?')
-                    ->hidden(function () {
-                        $idEventFrekuensi = $this->ownerRecord->id;
-
-                        return LinimasaEventFrekuensi::whereNotNull('id_aktivitas_kunci')
-                            ->where('id_tgl_frekuensi', $idEventFrekuensi)
-                            ->exists();
-                    })
+                    ->modalHeading('Tarik data linimasa project fase persiapan?')
                     ->action(function () {
                         $this->syncLinimasa();
                     }),
                 CreateAction::make()
-                    ->after(function () {
-                        $this->dispatch('linimasaUpdated');
-                    })
             ])
             ->recordActions([
                 Action::make('preview_pdf')
@@ -322,21 +290,12 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                                     ->download($path);
                             }),
                     ]),
-                EditAction::make()
-                    ->after(function () {
-                        $this->dispatch('linimasaUpdated');
-                    }),
+                EditAction::make(),
                 DeleteAction::make()
-                    ->after(function () {
-                        $this->dispatch('linimasaUpdated');
-                    })
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->after(function () {
-                            $this->dispatch('linimasaUpdated');
-                        })
                 ]),
             ]);
     }
@@ -346,7 +305,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         // Inisiasi Variabel Dasar
         $record = $this->ownerRecord;
         $tanggalId = $record->id;
-        $programKerjaId = $record->tanggalPelaksanaanKegiatan?->id_program_kerja;
         $employeeId = auth()->user()?->employee?->id;
 
         // Pastikan employee tersedia untuk menghindari error 500
@@ -359,41 +317,54 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         }
 
         // Sync Data Tambahan
-        $tanggalMulaiEvent = $record->tanggal_mulai;
-        $tanggalSelesaiEvent = $record->tanggal_selesai;
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
 
-        // Catatan: Biasanya logika mencari rentang tanggal adalah: tanggal_mulai <= event dan tanggal_selesai >= event
-        $quartalDate = QuartalDate::where('tanggal_mulai', '<=', $tanggalMulaiEvent)
-            ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
-            ->first();
-
-        if (!$quartalDate) {
-            $quartalDate = QuartalDate::first();
-        }
+        $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
+        $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
 
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
-            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
-            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
-            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
-            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
-            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdm"],
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            [
+                'kegiatan' => 'Membuat daftar rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=materi"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown"
+            ],
         ];
 
-        foreach ($additionalTasks as $task) {
-            $minTanggal = null;
-            $maxTanggal = null;
 
-            if ($task['input_phase'] === 'Planning' && $quartalDate) {
-                $minTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subMonth();
-                $maxTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2);
-            }
-            // Fallback jika QuartalDate tidak ditemukan (menghindari error null database)
-            else {
-                $minTanggal = now();
-                $maxTanggal = now();
-            }
+        foreach ($additionalTasks as $task) {
 
             LinimasaEventFrekuensi::updateOrCreate(
                 [
@@ -406,98 +377,27 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     'rencana_mulai' => $minTanggal,
                     'rencana_selesai' => $maxTanggal,
                     'output' => $task['output'],
-                    'slug' => $task['slug'] ?? null,
                     'status' => 0,
-                    'input_phase' => $task['input_phase']
+                    'input_phase' => $task['input_phase'],
+                    'slug' => $task['slug']
                 ]
             );
         }
 
         // Sync data dari Aktivitas Kunci (Bawaan Asli)
-        $aktivitasList = AktivitasKunci::query()
-            ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
-            ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
-            ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
-            ->orderByRaw("
-            FIELD(fase_aktifitas.fase, 
-                'Design', 
-                'Planning', 
-                'Preparation', 
-                'Implementation and Monitoring', 
-                'Reporting and Evaluation'
-            )
-        ")
-            ->select('aktivitas_kunci.*')
-            ->with(['faseProgramKerja.faseAktifitas'])
-            ->get();
+        $linimasaList = LinimasaProgramKerja::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->where('input_phase', 'Preparation')
+            ->get()
+            ->toArray();
 
-        foreach ($aktivitasList as $aktivitas) {
-            $fase = $aktivitas->faseProgramKerja->faseAktifitas->fase;
-
-            if ($fase == "Design") {
-                LinimasaEventFrekuensi::firstOrCreate(
-                    [
-                        'id_aktivitas_kunci' => $aktivitas->id,
-                        'id_tgl_frekuensi' => $tanggalId,
-                    ],
-                    [
-                        'kegiatan' => $aktivitas->aktivitas_kunci,
-                        'output' => $aktivitas->output_kunci,
-                        'rencana_mulai' => $aktivitas->created_at,
-                        'rencana_selesai' => $aktivitas->updated_at,
-                        'aktual_selesai' => $aktivitas->updated_at,
-                        'status' => 1,
-                        'id_employee' => $employeeId,
-                        'input_phase' => $fase
-                    ]
-                );
-            } else if ($fase == "Planning") {
-                LinimasaEventFrekuensi::firstOrCreate(
-                    [
-                        'id_aktivitas_kunci' => $aktivitas->id,
-                        'id_tgl_frekuensi' => $tanggalId,
-                    ],
-                    [
-                        'kegiatan' => $aktivitas->aktivitas_kunci,
-                        'output' => $aktivitas->output_kunci,
-                        'rencana_mulai' => Carbon::parse($quartalDate->tanggal_mulai)->subMonth(),
-                        'rencana_selesai' => Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2),
-                        'status' => 0,
-                        'id_employee' => $employeeId,
-                        'input_phase' => $fase
-                    ]
-                );
-            } else if ($fase == "Implementation and Monitoring") {
-                LinimasaEventFrekuensi::firstOrCreate(
-                    [
-                        'id_aktivitas_kunci' => $aktivitas->id,
-                        'id_tgl_frekuensi' => $tanggalId,
-                    ],
-                    [
-                        'kegiatan' => $aktivitas->aktivitas_kunci,
-                        'output' => $aktivitas->output_kunci,
-                        'rencana_mulai' => $tanggalMulaiEvent,
-                        'rencana_selesai' => $tanggalSelesaiEvent,
-                        'status' => 0,
-                        'id_employee' => $employeeId,
-                        'input_phase' => $fase
-                    ]
-                );
-            } else {
-                LinimasaEventFrekuensi::firstOrCreate(
-                    [
-                        'id_aktivitas_kunci' => $aktivitas->id,
-                        'id_tgl_frekuensi' => $tanggalId,
-                    ],
-                    [
-                        'kegiatan' => $aktivitas->aktivitas_kunci,
-                        'output' => $aktivitas->output_kunci,
-                        'status' => 0,
-                        'input_phase' => $fase
-                    ]
-                );
-            }
+        foreach ($linimasaList as $linimasa) {
+            $linimasa['rencana_mulai'] = $minTanggal;
+            $linimasa['rencana_selesai'] = $maxTanggal;
+            $linimasa['id_employee'] = $employeeId;
+            $this->ownerRecord->linimasaProgramKerja()->create($linimasa);
         }
+
 
         Notification::make()
             ->title('Penarikan data berhasil')
@@ -507,7 +407,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     protected function restoreDefaultLinimasa()
     {
-        // 1. Inisiasi Variabel Dasar
         $record = $this->ownerRecord;
         $tanggalId = $record->id;
         $employeeId = auth()->user()?->employee?->id;
@@ -520,20 +419,43 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             return;
         }
 
-        // 2. Setup Rentang Waktu
-        $tanggalMulaiEvent = $record->tanggal_mulai;
-        $quartalDate = QuartalDate::where('tanggal_mulai', '<=', $tanggalMulaiEvent)
-            ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
-            ->first() ?? QuartalDate::first();
-
-        // 3. Daftar Task Default
         $additionalTasks = [
-            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
-            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
-            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
-            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
-            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdm"],
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            [
+                'kegiatan' => 'Membuat daftar rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=materi"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown"
+            ],
         ];
 
         // Ambil semua kegiatan yang SUDAH ADA untuk event ini DALAM 1 QUERY
@@ -542,10 +464,13 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->pluck('kegiatan')
             ->toArray();
 
+        // Sync Data Tambahan
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
         // Parsing tanggal hanya SATU KALI di luar loop
-        $planningMinTanggal = $quartalDate ? Carbon::parse($quartalDate->tanggal_mulai)->subMonth() : now();
-        $planningMaxTanggal = $quartalDate ? Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2) : now();
-        $defaultTanggal = now();
+        $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
+        $maxTanggal = Carbon::parse($tanggalSelesai)->subWeeks();
 
         $restoredCount = 0;
 
@@ -555,11 +480,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             // Cek menggunakan PHP In-Array (Mencegah query database berulang)
             if (! in_array($task['kegiatan'], $existingTaskNames)) {
 
-                // Tentukan tanggal berdasarkan fase
-                $isPlanning = $task['input_phase'] === 'Planning' && $quartalDate;
-                $minTanggal = $isPlanning ? $planningMinTanggal : $defaultTanggal;
-                $maxTanggal = $isPlanning ? $planningMaxTanggal : $defaultTanggal;
-
                 LinimasaEventFrekuensi::create([
                     'kegiatan' => $task['kegiatan'],
                     'id_tgl_frekuensi' => $tanggalId,
@@ -568,9 +488,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     'rencana_mulai' => $minTanggal,
                     'rencana_selesai' => $maxTanggal,
                     'output' => $task['output'],
-                    'slug' => $task['slug'] ?? null,
                     'status' => 0,
-                    'input_phase' => $task['input_phase']
+                    'input_phase' => $task['input_phase'],
+                    'slug' => $task['slug']
                 ]);
 
                 $restoredCount++;
