@@ -2,18 +2,13 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
-use App\Filament\Helpers\DisplayBudgetWithJustifyContentHelper;
 use App\Filament\Helpers\EventPlanningHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\BudgetItemCounter;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
-use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -26,9 +21,7 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\IconPosition;
-use Filament\Support\Enums\TextSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
@@ -41,6 +34,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Enums\FasePerencanaan;
+use App\Models\AktivitasKunci;
+use App\Models\LinimasaProgramKerja;
+use App\Models\QuartalDate;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -449,6 +445,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $idProject = $currentRecord->id_program_kerja;
 
         // 2. Hitung jumlah relasi
+        $countLinimasa = $currentRecord->linimasaProgramKerja()->count();
         $countPanitia = $currentRecord->panitiaEvent()->count();
         $countTujuan = $currentRecord->tujuanEvent()->count();
         $countMateri = $currentRecord->daftarMateri()->count();
@@ -457,6 +454,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $countRundown = $currentRecord->rundownTanggal()->count();
 
         // 3. Dapatkan Status & URL
+        $statusLinimasa = $this->getStatusUrlAndIcon($countLinimasa);
         $statusPanitia = $this->getStatusUrlAndIcon($countPanitia);
         $statusTujuan = $this->getStatusUrlAndIcon($countTujuan);
         $statusMateri = $this->getStatusUrlAndIcon($countMateri);
@@ -476,7 +474,29 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                 return "Ada catatan";
                             })
                             ->schema([
+                                EmptyState::make('linimasa_state')
+                                    ->heading($statusLinimasa['data'])
+                                    ->description($statusLinimasa['is_found'] ? 'Linimasa event belum dibuat.' : 'Mulai dengan sinkronisasi linimasa event.')
+                                    ->icon($statusLinimasa['icon'])
+                                    ->hidden(function ($record) {
+                                        return $record->linimasaProgramKerja()->exists();
+                                    })
+                                    ->footer([
+                                        Action::make('sync')
+                                            ->label('Tarik data linimasa event')
+                                            ->icon('heroicon-o-arrow-path')
+                                            ->color('info')
+                                            ->requiresConfirmation()
+                                            ->modalHeading('Tarik Data Linimasa Event Project?')
+                                            ->action(function ($record) {
+                                                $this->syncLinimasa();
+                                                $record->refresh();
+                                            }),
+                                    ]),
                                 Tabs::make('Tabs')
+                                    ->visible(function ($record) {
+                                        return $record->linimasaProgramKerja()->count() > 0;
+                                    })
                                     ->tabs([
                                         Tab::make('Perencanaan')
                                             ->label(function ($record) {
@@ -1010,57 +1030,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ]),
                                     ]),
                             ]),
-                        // Tab::make('Daftar Peserta')
-                        //     ->icon($statusPeserta['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
-                        //     ->iconPosition(IconPosition::After)
-                        //     ->schema([
-                        //         EmptyState::make('panitia_state')
-                        //             ->heading($statusPeserta['data'])
-                        //             ->description($statusPeserta['is_found'] ? 'Data peserta sudah dikonfigurasi.' : 'Mulai dengan menambahkan data peserta.')
-                        //             ->icon($statusPeserta['icon'])
-                        //             ->visible(fn() => ! $statusPeserta['is_found'])
-                        //             ->footer([
-                        //                 Action::make('actionPanitia')
-                        //                     ->label($statusPeserta['is_found'] ? 'Lihat Data' : 'Tambah Data')
-                        //                     ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
-                        //                         'record' => $idTanggalPelaksanaanKegiatan,
-                        //                     ]))
-                        //                     ->color($statusPeserta['color'])
-                        //                     ->icon($statusPeserta['is_found'] ? 'heroicon-m-eye' : 'heroicon-m-plus'),
-                        //             ]),
-                        //         Section::make('Informasi Peserta Event')
-                        //             ->visible(fn() => $statusPeserta['is_found'])
-                        //             ->description('Daftar peserta event.')
-                        //             ->headerActions([
-                        //                 Action::make('edit_peserta')
-                        //                     ->label('Edit Peserta')
-                        //                     ->icon('heroicon-m-pencil-square')
-                        //                     ->visible(function ($record) {
-                        //                         return $record->pesertaEvent()->exists();
-                        //                     })
-                        //                     ->url(route("filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPeserta", [
-                        //                         'record' => $idTanggalPelaksanaanKegiatan,
-                        //                     ]))
-                        //             ])
-                        //             ->schema([
-                        //                 RepeatableEntry::make('pesertaEvent')
-                        //                     ->hiddenLabel()
-                        //                     ->table([
-                        //                         TableColumn::make('Kategori'),
-                        //                         TableColumn::make('Peran'),
-                        //                         TableColumn::make('Nama'),
-                        //                         TableColumn::make('Kelompok'),
-                        //                         TableColumn::make('Keterangan'),
-                        //                     ])
-                        //                     ->schema([
-                        //                         TextEntry::make('internalEksternal.kategori'),
-                        //                         TextEntry::make('kategoriAktor.kategori'),
-                        //                         TextEntry::make('nama'),
-                        //                         TextEntry::make('kelompok'),
-                        //                         TextEntry::make('keterangan')
-                        //                     ])
-                        //             ])
-                        //     ]),
+
                         Tab::make('Daftar Kebutuhan')
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_KEBUTUHAN))
                             ->badgeColor('info')
@@ -1232,5 +1202,174 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     ->columnSpanFull()
                     ->vertical(),
             ]);
+    }
+
+    protected function syncLinimasa()
+    {
+        // Inisiasi Variabel Dasar
+        $record = $this->getRecord();
+        $tanggalId = $record->id;
+        $programKerjaId = $record->id_program_kerja;
+        $employeeId = auth()->user()?->employee?->id;
+
+        // Pastikan employee tersedia untuk menghindari error 500
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // Sync Data Tambahan
+        $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
+        $tanggalSelesaiEvent = $record->tanggal_selesai_kegiatan;
+
+        // Catatan: Biasanya logika mencari rentang tanggal adalah: tanggal_mulai <= event dan tanggal_selesai >= event
+        $quartalDate = QuartalDate::where('tanggal_mulai', '<=', $tanggalMulaiEvent)
+            ->where('tanggal_selesai', '>=', $tanggalMulaiEvent)
+            ->first();
+
+        if (!$quartalDate) {
+            $quartalDate = QuartalDate::first();
+        }
+
+        // --- MODIFIKASI DIMULAI DI SINI ---
+        // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
+        $additionalTasks = [
+            ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
+            ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
+            ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
+            ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
+            ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
+            ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+        ];
+
+        foreach ($additionalTasks as $task) {
+            $minTanggal = null;
+            $maxTanggal = null;
+
+            if ($task['input_phase'] === 'Planning' && $quartalDate) {
+                $minTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subMonth();
+                $maxTanggal = Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2);
+            }
+            // Fallback jika QuartalDate tidak ditemukan (menghindari error null database)
+            else {
+                $minTanggal = now();
+                $maxTanggal = now();
+            }
+
+            LinimasaProgramKerja::updateOrCreate(
+                [
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                ],
+                [
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    // Update bagian slug agar mengambil dari array task
+                    'slug' => $task['slug'] ?? null,
+                    'status' => 0,
+                    // Mengambil input_phase dinamis dari array, jangan di-hardcode 'Planning'
+                    'input_phase' => $task['input_phase']
+                ]
+            );
+        }
+        // --- MODIFIKASI SELESAI ---
+
+        // Sync data dari Aktivitas Kunci (Bawaan Asli)
+        $aktivitasList = AktivitasKunci::query()
+            ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
+            ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
+            ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+            ->orderByRaw("
+            FIELD(fase_aktifitas.fase, 
+                'Design', 
+                'Planning', 
+                'Preparation', 
+                'Implementation and Monitoring', 
+                'Reporting and Evaluation'
+            )
+        ")
+            ->select('aktivitas_kunci.*')
+            ->with(['faseProgramKerja.faseAktifitas'])
+            ->get();
+
+        foreach ($aktivitasList as $aktivitas) {
+            $fase = $aktivitas->faseProgramKerja->faseAktifitas->fase;
+
+            if ($fase == "Design") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => $aktivitas->created_at,
+                        'rencana_selesai' => $aktivitas->updated_at,
+                        'aktual_selesai' => $aktivitas->updated_at,
+                        'status' => 1,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else if ($fase == "Planning") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => Carbon::parse($quartalDate->tanggal_mulai)->subMonth(),
+                        'rencana_selesai' => Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2),
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else if ($fase == "Implementation and Monitoring") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => $tanggalMulaiEvent,
+                        'rencana_selesai' => $tanggalSelesaiEvent,
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'status' => 0,
+                        'input_phase' => $fase
+                    ]
+                );
+            }
+        }
+
+        Notification::make()
+            ->title('Penarikan data berhasil')
+            ->success()
+            ->send();
     }
 }

@@ -15,6 +15,8 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\DaftarSDMEventFrekuensiRelationManager;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KebutuhanEventFrekuensiRelationManager;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RundownTanggalFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RincianPesertaEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -29,6 +31,8 @@ class ViewPersiapan extends ViewRecord
     public function getRelationManagers(): array
     {
         return [
+            LinimasaEventFrekuensiRelationManager::class,
+            RincianPesertaEventFrekuensiRelationManager::class,
             PanitiaEventFrekuensiRelationManager::class,
             DaftarMateriEventFrekuensiRelationManager::class,
             DaftarSDMEventFrekuensiRelationManager::class,

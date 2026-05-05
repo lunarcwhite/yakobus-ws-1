@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaProgramKerja;
+use App\Models\QuartalDate;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -25,11 +26,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use App\Models\QuartalDate;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\Carbon;
-use App\Enums\StatusApprovalProposal;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
 {
@@ -271,7 +270,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Tarik Data Linimasa Project?')
+                    ->modalHeading('Tarik Data Linimasa Event Project?')
                     ->hidden(function () {
                         $idEvent = $this->ownerRecord->id;
 

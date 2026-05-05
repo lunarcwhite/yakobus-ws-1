@@ -190,6 +190,12 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
             //     'md' => 1, // Memastikan tampilannya 1 baris penuh per record
             // ])
             ->headerActions([
+                Action::make('cetak_kebutuhan')
+                    ->label('Cetak Kebutuhan')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->url(fn () => route('cetak.kebutuhan', $this->getOwnerRecord()->id))
+                    ->openUrlInNewTab(),
                 CreateAction::make()
                     ->label('Tambah kebutuhan'),
             ])

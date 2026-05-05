@@ -130,7 +130,7 @@
                     @if($item->status_kesiapan)
                     <span class="vanilla-badge vanilla-badge-siap">Siap</span>
                     @else
-                    <span class="vanilla-badge vanilla-badge-belum">Belum</span>
+                    <span class="vanilla-badge vanilla-badge-belum">Belum siap</span>
                     @endif
                 </td>
             </tr>

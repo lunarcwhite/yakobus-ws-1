@@ -92,4 +92,9 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasMany(RundownTanggalFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
     }
+
+    public function rincianPeserta()
+    {
+        return $this->hasMany(RincianPesertaEventFrekuensi::class, 'id_tgl_frekuensi');
+    }
 }

@@ -202,6 +202,12 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                 'md' => 1, // Memastikan tampilannya 1 baris penuh per record
             ])
             ->headerActions([
+                Action::make('cetak_rundown')
+                    ->label('Cetak Rundown')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->url(fn() => route('cetak.rundown', $this->getOwnerRecord()->id))
+                    ->openUrlInNewTab(),
                 CreateAction::make()
                     ->label('Tambah rundown'),
             ])

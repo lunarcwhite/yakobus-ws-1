@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\CetakKebutuhanController;
+use App\Http\Controllers\CetakRundownController;
 use App\Http\Controllers\CetakProgramKerjaController;
 use App\Http\Controllers\CetakProgramKerjaInvestasi;
 use App\Http\Controllers\SubmitPerencanaanProjectController;
@@ -105,6 +107,9 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
 
     return $pdf->stream($filename);
 })->name('cetak.kwitansi');
+
+Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
+Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
 
 Route::get('/go-to-penjadwalan', function () {
     $user = auth()->user();
