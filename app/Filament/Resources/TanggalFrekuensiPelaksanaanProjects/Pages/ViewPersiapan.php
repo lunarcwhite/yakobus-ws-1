@@ -23,12 +23,22 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use Filament\Notifications\Notification;
 
 class ViewPersiapan extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
-    public function getRelationManagers(): array
+    protected $listeners = [
+        'linimasaUpdated' => 'refreshData',
+    ];
+
+    public function refreshData()
+    {
+        $this->record->refresh();
+    }
+
+    public function getAllRelationManagers(): array
     {
         return [
             'linimasa' => LinimasaEventFrekuensiRelationManager::class,
@@ -59,6 +69,28 @@ class ViewPersiapan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('submit_persiapan')
+                ->label('Submit Persiapan Event')
+                ->color('success')
+                ->icon('heroicon-o-check-circle')
+                ->button()
+                ->requiresConfirmation()
+                ->modalHeading('Submit Persiapan Event?')
+                ->modalDescription('Pastikan semua tugas persiapan telah selesai divalidasi. Setelah disubmit, persiapan dianggap selesai.')
+                ->disabled(fn(Model $record) => $record->getSubmitBlockReason() !== null)
+                ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua tugas persiapan selesai. Klik untuk mensubmit.')
+                ->action(function (Model $record) {
+                    $record->update([
+                        'submitted_at' => now(),
+                    ]);
+
+                    Notification::make()
+                        ->title('Persiapan event berhasil disubmit')
+                        ->success()
+                        ->send();
+                })
+                ->visible(fn(Model $record) => $record->submitted_at === null),
+
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')
@@ -101,6 +133,13 @@ class ViewPersiapan extends ViewRecord
                                         }
                                         return null;
                                     }),
+                                TextEntry::make('submitted_at')
+                                    ->label('Persiapan disubmit pada')
+                                    ->dateTime('d F Y H:i')
+                                    ->placeholder('Belum disubmit')
+                                    ->color('success')
+                                    ->weight('bold')
+                                    ->visible(fn($record) => $record->submitted_at !== null),
                             ]),
                         Grid::make(2)
                             ->schema([

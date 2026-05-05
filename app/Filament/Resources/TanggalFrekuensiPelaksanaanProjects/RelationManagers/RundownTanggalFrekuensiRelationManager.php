@@ -40,14 +40,24 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
 
     protected static ?string $title = 'Rundown Event';
 
-    public function isReadOnly(): bool
-    {
-        return false;
-    }
-
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return true;
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar rundown')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar rundown')
+            ->first();
+
+        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -202,6 +212,28 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                 'md' => 1, // Memastikan tampilannya 1 baris penuh per record
             ])
             ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data rundown?')
+                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->action(function () {
+                        $this->getOwnerRecord()->linimasaProgramKerja()
+                            ->where('kegiatan', 'Validasi daftar rundown')
+                            ->update([
+                                'aktual_selesai' => now(),
+                                'status' => 1,
+                            ]);
+
+                        Notification::make()
+                            ->title('Data rundown berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('cetak_rundown')
                     ->label('Cetak Rundown')
                     ->icon('heroicon-o-printer')

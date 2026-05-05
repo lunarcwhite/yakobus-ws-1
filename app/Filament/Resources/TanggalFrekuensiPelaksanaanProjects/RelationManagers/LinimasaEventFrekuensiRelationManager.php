@@ -44,7 +44,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        return false;
+        return $this->getOwnerRecord()->submitted_at !== null;
     }
 
     public function form(Schema $schema): Schema
@@ -244,19 +244,24 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Pulihkan Linimasa yang Terhapus?')
                     ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                    ->visible(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->restoreDefaultLinimasa();
-                    }),
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('sync')
                     ->label('Tarik data linimasa event fase persiapan')
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
                     ->modalHeading('Tarik data linimasa project fase persiapan?')
+                    ->hidden(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->syncLinimasa();
-                    }),
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
+                    ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->recordActions([
                 Action::make('preview_pdf')
@@ -290,12 +295,15 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                                     ->download($path);
                             }),
                     ]),
-                EditAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 DeleteAction::make()
+                    ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->after(fn() => $this->dispatch('linimasaUpdated'))
                 ]),
             ]);
     }

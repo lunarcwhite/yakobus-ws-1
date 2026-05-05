@@ -39,14 +39,24 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $title = 'Daftar Kebutuhan';
 
-    public function isReadOnly(): bool
-    {
-        return false;
-    }
-
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return true;
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar kebutuhan')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar kebutuhan')
+            ->first();
+
+        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -190,6 +200,28 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
             //     'md' => 1, // Memastikan tampilannya 1 baris penuh per record
             // ])
             ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data kebutuhan?')
+                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->action(function () {
+                        $this->getOwnerRecord()->linimasaProgramKerja()
+                            ->where('kegiatan', 'Validasi daftar kebutuhan')
+                            ->update([
+                                'aktual_selesai' => now(),
+                                'status' => 1,
+                            ]);
+
+                        Notification::make()
+                            ->title('Data kebutuhan berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('cetak_kebutuhan')
                     ->label('Cetak Kebutuhan')
                     ->icon('heroicon-o-printer')

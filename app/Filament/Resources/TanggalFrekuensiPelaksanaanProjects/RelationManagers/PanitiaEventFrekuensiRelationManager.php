@@ -33,14 +33,24 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $title = 'Susunan Panitia';
 
-    public function isReadOnly(): bool
-    {
-        return false;
-    }
-
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return true;
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->first();
+
+        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -150,6 +160,28 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data panitia?')
+                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->action(function () {
+                        $this->getOwnerRecord()->linimasaProgramKerja()
+                            ->where('kegiatan', 'Validasi daftar panitia')
+                            ->update([
+                                'aktual_selesai' => now(),
+                                'status' => 1,
+                            ]);
+
+                        Notification::make()
+                            ->title('Data panitia berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
                     ->label('Tambah panitia'),
             ])

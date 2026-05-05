@@ -35,14 +35,24 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $title = 'Daftar SDM Bukan Panitia';
 
-    public function isReadOnly(): bool
-    {
-        return false;
-    }
-
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return true;
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar SDM non panitia')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar SDM non panitia')
+            ->first();
+
+        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -159,6 +169,28 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data SDM?')
+                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->action(function () {
+                        $this->getOwnerRecord()->linimasaProgramKerja()
+                            ->where('kegiatan', 'Validasi daftar SDM non panitia')
+                            ->update([
+                                'aktual_selesai' => now(),
+                                'status' => 1,
+                            ]);
+
+                        Notification::make()
+                            ->title('Data SDM berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
                     ->label('Tambah SDM'),
 

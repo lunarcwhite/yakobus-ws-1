@@ -31,14 +31,24 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $title = 'Rincian Peserta';
 
-    public function isReadOnly(): bool
-    {
-        return false;
-    }
-
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return true;
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->first();
+
+        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -100,11 +110,34 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data peserta?')
+                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->action(function () {
+                        $this->getOwnerRecord()->linimasaProgramKerja()
+                            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+                            ->update([
+                                'aktual_selesai' => now(),
+                                'status' => 1,
+                            ]);
+
+                        Notification::make()
+                            ->title('Data peserta berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('tarikDataSiswa')
                     ->label('Tarik Data Siswa')
                     ->icon('heroicon-m-arrow-down-tray')
                     ->color('info')
                     ->closeModalByClickingAway(false)
+                    ->hidden(fn() => $this->isReadOnly())
                     ->schema([
                         Select::make('id_sasaran_peserta')
                             ->label('Sasaran Peserta')
@@ -115,8 +148,8 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                     ->mapWithKeys(function ($item) {
                                         return [$item->id => $item->jenjang->jenjang ?? 'Unknown Jenjang'];
                                     });
-                            })
-                            ->required(),
+                             })
+                             ->required(),
                     ])
                     ->action(function (array $data) {
                         $sasaran = SasaranPesertaEventFrekuensi::find($data['id_sasaran_peserta']);
@@ -170,6 +203,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->icon('heroicon-m-user-group')
                     ->color('success')
                     ->closeModalByClickingAway(false)
+                    ->hidden(fn() => $this->isReadOnly())
                     ->schema([
                         Select::make('id_employees')
                             ->label('Pilih Guru / Karyawan')
@@ -232,6 +266,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             ->required(),
                     ])
                     ->closeModalByClickingAway(false)
+                    ->hidden(fn() => $this->isReadOnly())
                     ->action(function (array $data) {
                         $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Head division']);
                         $kepalaUnits = KepalaUnit::whereIn('id', $data['id_kepala_units'])->with(['employee', 'organization'])->get();

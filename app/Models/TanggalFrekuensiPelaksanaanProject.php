@@ -15,7 +15,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         'id_employee',
         'lokasi_kegiatan',
         'status_persiapan',
-        'nama_sub_kegiatan'
+        'nama_sub_kegiatan',
+        'submitted_at'
     ];
 
     public function tanggalPelaksanaanKegiatan()
@@ -66,6 +67,25 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     public function linimasaProgramKerja()
     {
         return $this->hasMany(LinimasaEventFrekuensi::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function getSubmitBlockReason(): ?string
+    {
+        $linimasa = $this->linimasaProgramKerja()
+            ->where('input_phase', 'Preparation')
+            ->get();
+
+        if ($linimasa->isEmpty()) {
+            return "Perlu membuat linimasa persiapan terlebih dahulu";
+        }
+
+        $unfinishedCount = $linimasa->filter(fn($task) => $task->status != 1 || $task->aktual_selesai === null)->count();
+
+        if ($unfinishedCount > 0) {
+            return "Masih ada {$unfinishedCount} tugas persiapan yang belum divalidasi.";
+        }
+
+        return null;
     }
 
     public function panitiaEventPersiapan()
