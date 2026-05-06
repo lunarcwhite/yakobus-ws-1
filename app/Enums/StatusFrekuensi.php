@@ -11,6 +11,7 @@ enum StatusFrekuensi: int implements HasLabel
     case Harian = 1;
     case Mingguan = 2;
     case BiWeekly = 4;
+    case DuaMingguan = 7;
 
     case Bulanan = 3;
 
@@ -29,6 +30,7 @@ enum StatusFrekuensi: int implements HasLabel
             self::Mingguan => 'Mingguan',
             self::Bulanan => 'Bulanan',
             self::Bulan2 => '2 bulan sekali',
+            self::DuaMingguan => '2 minggu sekali',
             self::Kuartal => '3 bulan sekali (Kuartal)',
         };
     }
@@ -39,6 +41,7 @@ enum StatusFrekuensi: int implements HasLabel
             StatusFrekuensi::Harian,
             StatusFrekuensi::BiWeekly,
             StatusFrekuensi::Mingguan,
+            StatusFrekuensi::DuaMingguan,
             StatusFrekuensi::Bulanan,
             StatusFrekuensi::Bulan2,
             StatusFrekuensi::Kuartal,

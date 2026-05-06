@@ -40,7 +40,8 @@ class GenerateOccuranceDatesProject
         return match ($kegiatan->frekuensi) {
             StatusFrekuensi::Sekali => [$start->copy()],
             StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
-            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
+            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend),
+            StatusFrekuensi::DuaMingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend, 2),
             StatusFrekuensi::BiWeekly => $this->generateBiWeekly($kegiatan, $start, $end, $includeWeekend),
             StatusFrekuensi::Bulanan => $this->generateMonthlyInterval($start, $end, $includeWeekend),
             StatusFrekuensi::Bulan2 => $this->generateMonthlyInterval($start, $end, $includeWeekend, 2),
@@ -49,7 +50,7 @@ class GenerateOccuranceDatesProject
         };
     }
 
-    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend): array
+    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend, int $count = 1): array
     {
         $dates = [];
         $current = $start->copy();
@@ -59,7 +60,7 @@ class GenerateOccuranceDatesProject
                 $dates[] = $current->copy();
             }
 
-            $current->{$incrementMethod}();
+            $current->{$incrementMethod}($count);
         }
 
         return $dates;
@@ -106,64 +107,6 @@ class GenerateOccuranceDatesProject
 
         return $dates;
     }
-
-    // private function generateMonthly(Carbon $start, Carbon $end, bool $includeWeekend, int $intervalMonth = 1): array
-    // {
-    //     $dates = [];
-    //     $current = $start->copy();
-
-    //     $occurrence = (int) ceil($start->day / 7);
-    //     $dayOfWeek = $start->dayOfWeek;
-
-    //     while ($current->lte($end)) {
-    //         if (! $current->isWeekend() || $includeWeekend) {
-    //             $dates[] = $current->copy();
-    //         }
-
-    //         $current->firstOfMonth()->addMonths($intervalMonth);
-    //         $expectedMonth = $current->month;
-
-    //         $current->nthOfMonth($occurrence, $dayOfWeek);
-
-    //         if ($current->month !== $expectedMonth) {
-    //             $current->subMonth()->nthOfMonth(4, $dayOfWeek);
-    //         }
-    //     }
-
-    //     return $dates;
-    // }
-
-    //yang sebelumnya digunakan
-    // private function generateMonthlyInterval(
-    //     Carbon $start,
-    //     Carbon $end,
-    //     bool $includeWeekend,
-    //     int $intervalMonth = 1
-    // ): array {
-
-    //     $dates = [];
-
-    //     $occurrence = (int) ceil($start->day / 7);
-    //     $dayOfWeek = $start->dayOfWeek;
-
-    //     $current = $start->copy();
-
-    //     while ($current->lte($end)) {
-
-    //         $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
-
-    //         if ($date->betweenIncluded($start, $end)) {
-
-    //             if (! $date->isWeekend() || $includeWeekend) {
-    //                 $dates[] = $date->copy();
-    //             }
-    //         }
-
-    //         $current->addMonths($intervalMonth);
-    //     }
-
-    //     return $dates;
-    // }
 
     private function generateMonthlyInterval(
         Carbon $start,
