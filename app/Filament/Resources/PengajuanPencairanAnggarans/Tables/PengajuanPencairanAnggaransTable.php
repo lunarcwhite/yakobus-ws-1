@@ -2,53 +2,42 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Tables;
 
-use App\Models\PengajuanPencairanAnggaran;
-use App\Utils\QueryUtils;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Request;
 
 class PengajuanPencairanAnggaransTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->query(
-                QueryUtils::applyAccessControl(PengajuanPencairanAnggaran::query(), 'programKerja')
-            )
+            ->groups([
+                Group::make('jenis_pencairan_anggaran')
+                    ->label('Jenis pencairan')
+                    ->collapsible(),
+                Group::make('tanggal_dibutuhkan')
+                    ->label('Tanggal dibutuhkan')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('jenis_pencairan_anggaran')
             ->columns([
-                TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
-                    ->numeric()
+                TextColumn::make('tanggal_dibutuhkan')
+                    ->date('d m Y')
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->label('Kebutuhan anggaran')
                     ->searchable(),
-                TextColumn::make('jumlah_pengajuan_pencairan_anggaran')
-                    ->label('Jumlah anggaran yang diperlukan')
-                    ->prefix('Rp ')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('kategoriItemAnggaranPengajuanPencairanAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
-                    ->label('Kategori item anggaran')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('tanggal_dibutuhkan')
-                    ->date()
-                    ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Nama bank')
-                    ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.atas_nama')
-                    ->label('Atas nama')
-                    ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.no_rekening')
-                    ->label('No rekening')
-                    ->badge(),
+                TextColumn::make('total_pencairan')
+                    ->money('IDR', locale: 'id')
+                    ->label('Total pencairan'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -58,16 +47,7 @@ class PengajuanPencairanAnggaransTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                //
-            ])
-            ->recordActions([
-                EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->recordActions([])
+            ->defaultSort('tanggal_dibutuhkan', 'asc');;
     }
 }

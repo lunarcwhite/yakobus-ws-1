@@ -23,6 +23,11 @@ class PengajuanPencairanAnggaranResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return PengajuanPencairanAnggaranForm::configure($schema);
@@ -44,8 +49,8 @@ class PengajuanPencairanAnggaranResource extends Resource
     {
         return [
             'index' => ListPengajuanPencairanAnggarans::route('/'),
-            'create' => CreatePengajuanPencairanAnggaran::route('/create'),
-            'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
+            // 'create' => CreatePengajuanPencairanAnggaran::route('/create'),
+            // 'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
         ];
     }
 }

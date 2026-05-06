@@ -16,24 +16,9 @@ class PengajuanAnggaranTransfersTable
     {
         return $table
             ->query(
-                QueryUtils::applyAccessControl(
-                    PengajuanAnggaranTransfer::query(),
-                    relationName: 'transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja'
-                )
+                PengajuanAnggaranTransfer::query()
             )
             ->columns([
-                TextColumn::make('transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
-                    ->searchable()
-                    ->label('Unit')
-                    ->sortable(),
-                TextColumn::make('transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja.kode_program_kerja')
-                    ->searchable()
-                    ->label('Kode Program')
-                    ->sortable(),
-                TextColumn::make('transferPencairanAnggaran.pengajuanPencairanAnggaran.programKerja.nama_program_kerja')
-                    ->searchable()
-                    ->label('Nama Program')
-                    ->sortable(),
                 TextColumn::make('transferPencairanAnggaran.atas_nama')
                     ->label('Pembayaran Pada (Nama)')
                     ->searchable()
@@ -44,12 +29,6 @@ class PengajuanAnggaranTransfersTable
                     ->sortable(),
                 TextColumn::make('transferPencairanAnggaran.no_rekening')
                     ->label('No Rekening')
-                    ->searchable(),
-                TextColumn::make('transferPencairanAnggaran.pengajuanPencairanAnggaran.jumlah_pengajuan_pencairan_anggaran')
-                    ->numeric()
-                    ->money('IDR')
-                    ->sortable()
-                    ->label('Jumlah Pembayaran')
                     ->searchable(),
                 TextColumn::make('tanggal_pembayaran')
                     ->label('Tanggal Pembayaran')

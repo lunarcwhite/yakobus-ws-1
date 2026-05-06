@@ -49,7 +49,12 @@ class NotificationBudgetProposal extends Component
         }
 
         return ApprovalProposal::whereIn('status_approved', StatusApprovalProposal::pendingFinance())
-            ->with(['tanggalPelaksanaanKegiatan', 'programKerja', 'programKerja.organization', 'tanggalPelaksanaanKegiatan.employee'])
+            ->with([
+                'tanggalPelaksanaanKegiatan',
+                'programKerja',
+                'programKerja.organization',
+                'tanggalPelaksanaanKegiatan.employee'
+            ])
             ->get();
     }
 

@@ -56,19 +56,17 @@ class NotificationRejectedProposal extends Component
                 'tanggalPelaksanaanKegiatan.employee'
             ]);
 
-        QueryUtils::applyAccessControl(
+        return QueryUtils::applyAccessControl(
             $query,
             'tanggalPelaksanaanKegiatan.programKerja'
-        );
-
-        return $query->get();
+        )->get();
     }
 
     /**
      * Handle the "Perbaiki" button click.
      * Redirects to the Filament Edit page for that record.
      */
-    public function lihat($recordId)
+    public function lihat(int $recordId)
     {
         return redirect()->to(
             TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $recordId])

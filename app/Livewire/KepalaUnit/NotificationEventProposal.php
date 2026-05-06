@@ -68,7 +68,7 @@ class NotificationEventProposal extends Component
      * Handle the "Perbaiki" button click.
      * Redirects to the Filament Edit page for that record.
      */
-    public function lihat($recordId)
+    public function lihat(int $recordId)
     {
         return redirect()->to(
             TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $recordId])

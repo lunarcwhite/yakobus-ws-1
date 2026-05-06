@@ -33,7 +33,7 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Persiapan Event';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $pluralModelLabel = 'Persiapan Event';
 
@@ -50,7 +50,8 @@ class TabelPersiapanEvent extends Page implements HasActions, HasTable
         ])
             ->whereHas('approvalProposal', function ($q) {
                 $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
-            });
+            })
+            ->where('id_employee', auth()->user()->employee->id);
         return $table
             ->query($query)
             ->striped()

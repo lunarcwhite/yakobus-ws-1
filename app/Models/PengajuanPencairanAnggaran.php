@@ -9,31 +9,23 @@ class PengajuanPencairanAnggaran extends Model
     protected $table = 'pengajuan_pencairan_anggarans';
 
     protected $fillable = [
-        'id_program_kerja',
+        'id_tgl_frekuensi',
+        'id_tanggal_pelaksanaan_kegiatan',
         'keterangan_kebutuhan_anggaran',
-        'jumlah_pengajuan_pencairan_anggaran',
         'tanggal_dibutuhkan',
         'jenis_pencairan_anggaran',
+        'total_pencairan',
     ];
 
-    /**
-     * Get the programKerja that owns the PengajuanPencairanAnggaran
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
-     */
-    public function programKerja()
+
+    public function tanggalFrekuensiPelaksanaanProject()
     {
-        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
+        return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi');
     }
 
-    /**
-     * Get all of the comments for the PengajuanPencairanAnggaran
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function kategoriItemAnggaranPengajuanPencairanAnggaran()
+    public function tanggalPelaksanaanKegiatan()
     {
-        return $this->hasMany(KategoriItemAnggaranPengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 
     /**
@@ -44,6 +36,11 @@ class PengajuanPencairanAnggaran extends Model
     public function ifJenisPengajuanPencairanAnggaranIsTransfer()
     {
         return $this->hasOne(IfJenisPengajuanPencairanAnggaranIsTransfer::class, 'id_pencairan_anggaran', 'id');
+    }
+
+    public function rincianItemPencairanAnggaran()
+    {
+        return $this->hasMany(RincianItemPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
 
     public function pengajuanAnggaranDiterima()

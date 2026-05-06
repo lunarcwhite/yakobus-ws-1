@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class RincianItemPencairanAnggaran extends Model
+{
+    protected $table = 'rincian_item_pencairan_anggarans';
+
+    protected $fillable = [
+        'id_pencairan_anggaran',
+        'id_anggaran',
+        'keterangan',
+        'jumlah_pengajuan',
+    ];
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            $model->updateParentTotal();
+            
+            // If id_pencairan_anggaran was changed, update the old parent too
+            if ($model->wasChanged('id_pencairan_anggaran')) {
+                $oldParentId = $model->getOriginal('id_pencairan_anggaran');
+                if ($oldParentId) {
+                    $oldParent = PengajuanPencairanAnggaran::find($oldParentId);
+                    if ($oldParent) {
+                        $oldParent->update(['total_pencairan' => $oldParent->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan')]);
+                    }
+                }
+            }
+        });
+
+        static::deleted(function ($model) {
+            $model->updateParentTotal();
+        });
+    }
+
+    public function updateParentTotal()
+    {
+        if ($this->pengajuanPencairanAnggaran) {
+            $total = $this->pengajuanPencairanAnggaran->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan');
+            $this->pengajuanPencairanAnggaran->update(['total_pencairan' => $total]);
+        }
+    }
+
+    /**
+     * Get the pengajuanPencairanAnggaran that owns the RincianItemPencairanAnggaran
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
+    }
+
+    /**
+     * Get the anggaranProgramKerja that owns the RincianItemPencairanAnggaran
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function anggaranProgramKerja()
+    {
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran', 'id');
+    }
+}

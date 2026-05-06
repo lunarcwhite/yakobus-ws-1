@@ -246,4 +246,8 @@ class TanggalPelaksanaanKegiatan extends Model
                 return $item->input_phase === 'Planning' && empty($item->aktual_selesai);
             });
     }
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
 }

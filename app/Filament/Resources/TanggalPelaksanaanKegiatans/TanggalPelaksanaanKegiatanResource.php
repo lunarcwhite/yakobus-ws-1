@@ -15,6 +15,7 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPe
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
@@ -77,6 +78,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'editPeserta' => EditPesertaEvent::route('/{record}/edit/editPeserta'),
             'editDaftarKebutuhan' => EditDaftarKebutuhan::route('/{record}/edit/kebutuhan'),
             'editRundown' => EditRundownEvent::route('/{record}/edit/rundown'),
+            'view-pencairan' => ViewPencairan::route('/{record}/pencairan')
         ];
     }
 }
