@@ -58,6 +58,7 @@ class RecurrenceExpander
             2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
             3 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend),
             4 => $this->biWeeklyDates($event, $startDate, $endDate, $includeWeekend),
+            7 => $this->weeklyDates($startDate, $endDate, $includeWeekend, 2),
             5 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 2),
             6 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 3),
             default => $this->dailyDates($startDate, $endDate, $includeWeekend),
@@ -111,7 +112,7 @@ class RecurrenceExpander
         return $out;
     }
 
-    private function weeklyDates(Carbon $start, Carbon $end, bool $includeWeekend): array
+    private function weeklyDates(Carbon $start, Carbon $end, bool $includeWeekend, int $weeks = 1): array
     {
         $targetDow = $start->dayOfWeek;
         $out = [];
@@ -123,7 +124,7 @@ class RecurrenceExpander
                 if ($includeWeekend || !DayNameMapper::isWeekend($cur)) {
                     $out[] = $cur->copy();
                 }
-                $cur->addWeek();
+                $cur->addWeeks($weeks);
                 continue;
             }
             $cur->addDay();
@@ -302,6 +303,7 @@ class RecurrenceExpander
             2 => $this->weeklyDates($startDate, $endDate, $includeWeekend),
             3 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend),
             4 => $this->biWeeklyDatesFromPayload($payload, $startDate, $endDate, $includeWeekend),
+            7 => $this->weeklyDates($startDate, $endDate, $includeWeekend, 2),
             5 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 2),
             6 => $this->monthlyDatesByDay($startDate, $endDate, $includeWeekend, 3),
             default => $this->dailyDates($startDate, $endDate, $includeWeekend),

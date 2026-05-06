@@ -27,7 +27,8 @@ class GenerateOccuranceDatesEvent
         return match ($activity->frekuensi) {
             StatusFrekuensi::Sekali => [$start->copy()],
             StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
-            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
+            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend),
+            StatusFrekuensi::DuaMingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend, 2),
             StatusFrekuensi::BiWeekly => $this->generateBiWeekly($activity, $start, $end, $includeWeekend),
             StatusFrekuensi::Bulanan => $this->generateMonthly($start, $end, $includeWeekend),
             StatusFrekuensi::Bulan2 => $this->generateMonthly($start, $end, $includeWeekend, 2),
@@ -36,7 +37,7 @@ class GenerateOccuranceDatesEvent
         };
     }
 
-    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend): array
+    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend, int $count = 1): array
     {
         $dates = [];
         $current = $start->copy();
@@ -46,7 +47,7 @@ class GenerateOccuranceDatesEvent
                 $dates[] = $current->copy();
             }
 
-            $current->{$incrementMethod}();
+            $current->{$incrementMethod}($count);
         }
 
         return $dates;
