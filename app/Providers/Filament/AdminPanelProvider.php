@@ -148,6 +148,7 @@ class AdminPanelProvider extends PanelProvider
                 'Rencana Kerja Tahunan',
                 'Approval RKT',
                 'Perencanaan Project',
+                'Approval Proposal',
                 'Approval Proposal Perencanaan',
                 'Persiapan Project',
                 'Approval Pengajuan',
