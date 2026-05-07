@@ -21,7 +21,11 @@ class PengajuanPencairanAnggaranResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Wallet;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $navigationLabel = 'Pengajuan Anggaran Unit/Divisi';
 
     public static function shouldRegisterNavigation(): bool
     {

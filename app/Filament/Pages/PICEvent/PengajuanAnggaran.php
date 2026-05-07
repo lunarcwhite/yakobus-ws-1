@@ -82,11 +82,17 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
                 TextColumn::make('total_budget_diajukan')
+                    ->getStateUsing(function ($record) {
+                        return $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                    })
                     ->alignRight()
                     ->default(0)
                     ->money('IDR', locale: 'id')
                     ->label('Budget diajukan'),
                 TextColumn::make('sisa_budget')
+                    ->getStateUsing(function ($record) {
+                        return $record->anggaranProgramKerja()->sum('total_budget_line') - $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                    })
                     ->alignRight()
                     ->default(0)
                     ->money('IDR', locale: 'id')

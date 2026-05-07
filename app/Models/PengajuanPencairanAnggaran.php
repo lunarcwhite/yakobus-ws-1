@@ -15,6 +15,11 @@ class PengajuanPencairanAnggaran extends Model
         'tanggal_dibutuhkan',
         'jenis_pencairan_anggaran',
         'total_pencairan',
+        'submitted_at',
+    ];
+
+    protected $casts = [
+        'submitted_at' => 'datetime',
     ];
 
 

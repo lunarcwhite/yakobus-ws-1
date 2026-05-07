@@ -2,36 +2,36 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
-use Filament\Actions\AssociateAction;
-use Filament\Actions\BulkActionGroup;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\RincianItemPencairanAnggaran;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
 use Illuminate\Support\Carbon;
+use Filament\Schemas\Components\Fieldset;
+use Filament\Tables\Grouping\Group;
+use Illuminate\Support\Facades\Cache;
 
 class PengajuanPencairanAnggaranRelationManager extends RelationManager
 {
@@ -46,41 +46,42 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                Section::make('Informasi tanggal')
+                Fieldset::make('Informasi tanggal')
                     ->schema([
-                        Group::make()
-                            ->schema([
-                                Select::make('id_tgl_frekuensi')
-                                    ->label('Tanggal pelaksanaan')
-                                    ->options(
-                                        function () {
-                                            return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                                ->get()
-                                                ->mapWithKeys(fn($item) => [$item->id => $item->nama_sub_kegiatan . " (" . Carbon::parse($item->tanggal_mulai)->format('d M Y') . ")" ?: $item->tanggal_mulai]);
-                                        }
-                                    )
-                                    ->preload()
-                                    ->required()
-                                    ->default(function () {
-                                        if ($this->ownerRecord->id) {
-                                            return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)->first()->id;
-                                        }
-                                        return null;
-                                    }),
-                                DatePicker::make('tanggal_dibutuhkan')
-                                    ->label('Tanggal Dibutuhkan')
-                                    ->displayFormat('d M Y')
-                                    ->native(false)
-                                    ->required(),
-                                Textarea::make('keterangan_kebutuhan_anggaran')
-                                    ->label('Keterangan')
-                                    ->rows(3),
-                            ])->columns(3),
-                    ])->columnSpanFull(),
+                        Select::make('id_tgl_frekuensi')
+                            ->label('Tanggal pelaksanaan')
+                            ->options(
+                                function () {
+                                    return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                        ->get()
+                                        ->mapWithKeys(fn($item) => [$item->id => $item->nama_sub_kegiatan . " (" . Carbon::parse($item->tanggal_mulai)->format('d M Y') . ")" ?: $item->tanggal_mulai]);
+                                }
+                            )
+                            ->preload()
+                            ->required()
+                            ->default(function () {
+                                if ($this->ownerRecord->id) {
+                                    return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)->first()->id;
+                                }
+                                return null;
+                            }),
+                        DatePicker::make('tanggal_dibutuhkan')
+                            ->label('Tanggal Dibutuhkan')
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->required(),
+                        Textarea::make('keterangan_kebutuhan_anggaran')
+                            ->label('Keterangan')
+                            ->rows(3),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
 
                 Repeater::make('rincianItemPencairanAnggaran')
                     ->relationship()
                     ->collapsible()
+                    ->collapsed()
+                    ->default([])
                     ->itemLabel(function (array $state): ?string {
                         $anggaranId = $state['id_anggaran'] ?? null;
 
@@ -100,34 +101,51 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         Select::make('id_anggaran')
                             ->label('Item Anggaran')
                             ->live()
-                            ->options(function () {
+                            ->options(function ($record) {
                                 return AnggaranProgramKerja::query()
                                     ->where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
                                     ->with('itemAnggaran')
                                     ->get()
+                                    ->filter(function ($apk) use ($record) {
+                                        // Hitung yang sudah diajukan untuk item ini di pengajuan LAIN
+                                        $diajukan = RincianItemPencairanAnggaran::where('id_anggaran', $apk->id)
+                                            ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
+                                            ->sum('jumlah_pengajuan');
+
+                                        return ($apk->total_budget_line - $diajukan) > 0;
+                                    })
                                     ->mapWithKeys(fn($apk) => [
                                         $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "")
                                     ]);
                             })
-                            ->afterStateUpdated(function ($state, $set) {
+                            ->afterStateUpdated(function ($state, $set, $record) {
+                                if (!$state) return;
 
                                 $budget = AnggaranProgramKerja::find($state);
-                                if ($budget) {
-                                    return $set('jumlah_pengajuan', $budget->total_budget_line);
-                                }
+                                if (!$budget) return;
 
-                                return false;
+                                // Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN (DB)
+                                $diajukanDiLain = RincianItemPencairanAnggaran::where('id_anggaran', $state)
+                                    ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
+                                    ->sum('jumlah_pengajuan');
+
+                                $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
+
+                                return $set('jumlah_pengajuan', max(0, $sisaBudget));
                             })
                             ->preload()
                             ->required(),
-                        TextInput::make('keterangan')
-                            ->label('Keterangan Item'),
+                        Textarea::make('keterangan')
+                            ->rows(3)
+                            ->label('Keterangan'),
                         TextInput::make('jumlah_pengajuan')
                             ->prefix('Rp ')
                             ->live(onBlur: true)
                             ->mask(RawJs::make('$money($input)'))
                             ->stripCharacters(',')
-                            ->afterStateUpdated(function (?string $state, Set $set, Get $get) {
+                            ->minValue(1)
+                            ->required()
+                            ->afterStateUpdated(function (?string $state, Set $set, Get $get, $record) {
                                 if (blank($state)) {
                                     return;
                                 }
@@ -140,18 +158,27 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
 
                                 if ($idAnggaran) {
                                     $budget = AnggaranProgramKerja::find($idAnggaran);
+                                    if (!$budget) return;
 
-                                    // 3. Cek apakah input lebih besar dari total_budget_line
-                                    if ($budget && $inputValue > $budget->total_budget_line) {
+                                    // 3. Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN (DB)
+                                    // Kita mengecualikan pengajuan saat ini agar perhitungannya akurat
+                                    $diajukanDiLain = RincianItemPencairanAnggaran::where('id_anggaran', $idAnggaran)
+                                        ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
+                                        ->sum('jumlah_pengajuan');
 
-                                        // 4. Paksa set state (nilai) kembali ke nilai maksimal
-                                        $set('jumlah_pengajuan', $budget->total_budget_line);
+                                    $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
 
-                                        // 5. Tampilkan Notifikasi Toast kepada user
+                                    // 4. Cek apakah input lebih besar dari sisa budget
+                                    if ($inputValue > $sisaBudget) {
+
+                                        // 5. Paksa set state (nilai) kembali ke sisa budget
+                                        $set('jumlah_pengajuan', max(0, $sisaBudget));
+
+                                        // 6. Tampilkan Notifikasi Toast kepada user
                                         Notification::make()
                                             ->warning()
-                                            ->title('Melebihi Batas Budget')
-                                            ->body('Jumlah maksimal yang dapat diajukan untuk item ini adalah Rp ' . number_format($budget->total_budget_line, 0, ',', '.'))
+                                            ->title('Melebihi Sisa Budget')
+                                            ->body('Sisa budget yang tersedia untuk item ini adalah Rp ' . number_format($sisaBudget, 0, ',', '.'))
                                             ->send();
                                     }
                                 }
@@ -173,33 +200,47 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         Select::make('jenis_pencairan_anggaran')
                             ->hiddenLabel()
                             ->options([
+                                'Cash' => 'Cash',
                                 'Transfer Langsung' => 'Transfer Langsung',
                                 'Transfer PIC' => 'Transfer PIC',
-                                'Cash' => 'Cash',
                             ])
                             ->live()
-                            ->required(),
-                        Group::make()
-                            ->relationship('ifJenisPengajuanPencairanAnggaranIsTransfer')
-                            ->schema(fn(Get $get): array => match ($get('jenis_pencairan_anggaran')) {
-                                'Transfer Langsung', 'Transfer PIC' => [
-                                    TextInput::make('nama_bank')
-                                        ->autocapitalize('words')
-                                        ->label('Nama Bank')
-                                        ->required()
-                                        ->live()
-                                        ->extraInputAttributes(['style' => 'text-transform: uppercase;'])
-                                        ->dehydrateStateUsing(fn(string $state): string => strtoupper($state)),
-                                    TextInput::make('atas_nama')
-                                        ->label('Atas Nama')
-                                        ->required(),
-                                    TextInput::make('no_rekening')
-                                        ->label('No Rekening')
-                                        ->numeric()
-                                        ->required(),
-                                ],
-                                default => [],
+                            ->afterStateUpdated(function ($state, $record) {
+                                if ($state === 'Cash' && $record) {
+                                    $record->ifJenisPengajuanPencairanAnggaranIsTransfer()->delete();
+                                }
                             })
+                            ->required(),
+                        Fieldset::make('Informasi transfer')
+                            ->relationship('ifJenisPengajuanPencairanAnggaranIsTransfer')
+                            ->visible(function ($get) {
+                                $jenisPembayaran = $get('jenis_pencairan_anggaran');
+                                if ($jenisPembayaran == 'Transfer Langsung' || $jenisPembayaran == 'Transfer PIC') {
+                                    return true;
+                                }
+                                return false;
+                            })
+                            ->schema([
+                                TextInput::make('nama_bank')
+                                    ->autocapitalize('words')
+                                    ->label('Nama Bank')
+                                    ->required()
+                                    ->extraInputAttributes([
+                                        'style' => 'text-transform: uppercase;'
+                                    ])
+                                    ->dehydrateStateUsing(fn(string $state): string => strtoupper($state)),
+                                TextInput::make('atas_nama')
+                                    ->extraInputAttributes([
+                                        'style' => 'text-transform: uppercase;'
+                                    ])
+                                    ->dehydrateStateUsing(fn(string $state): string => strtoupper($state))
+                                    ->label('Atas Nama')
+                                    ->required(),
+                                TextInput::make('no_rekening')
+                                    ->label('No Rekening')
+                                    ->numeric()
+                                    ->required(),
+                            ])
                             ->columns(3)
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
@@ -210,45 +251,126 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                TextEntry::make('id_tgl_frekuensi')
-                    ->numeric()
-                    ->placeholder('-'),
-                TextEntry::make('keterangan_kebutuhan_anggaran')
-                    ->placeholder('-'),
-                TextEntry::make('tanggal_dibutuhkan')
-                    ->date()
-                    ->placeholder('-'),
-                TextEntry::make('jenis_pencairan_anggaran')
-                    ->badge(),
-                TextEntry::make('total_pencairan')
-                    ->numeric(),
-                TextEntry::make('created_at')
-                    ->dateTime()
-                    ->placeholder('-'),
-                TextEntry::make('updated_at')
-                    ->dateTime()
-                    ->placeholder('-'),
+                Fieldset::make('Informasi tanggal')
+                    ->schema([
+                        TextEntry::make('tanggalFrekuensiPelaksanaanProject.nama_sub_kegiatan')
+                            ->label('Tanggal pelaksanaan')
+                            ->formatStateUsing(function ($record) {
+                                $tf = $record->tanggalFrekuensiPelaksanaanProject;
+                                if (!$tf) return '-';
+                                return $tf->nama_sub_kegiatan . " (" . Carbon::parse($tf->tanggal_mulai)->format('d M Y') . ")";
+                            })
+                            ->placeholder('-'),
+                        TextEntry::make('tanggal_dibutuhkan')
+                            ->label('Tanggal Dibutuhkan')
+                            ->date('d M Y')
+                            ->placeholder('-'),
+                        TextEntry::make('keterangan_kebutuhan_anggaran')
+                            ->label('Keterangan')
+                            ->placeholder('-'),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
+
+                RepeatableEntry::make('rincianItemPencairanAnggaran')
+                    ->schema([
+                        TextEntry::make('id_anggaran')
+                            ->label('Item Anggaran')
+                            ->formatStateUsing(function ($record) {
+                                $apk = $record->anggaranProgramKerja;
+                                if (!$apk) return 'N/A';
+                                return ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "");
+                            })
+                            ->placeholder('-'),
+                        TextEntry::make('keterangan')
+                            ->label('Keterangan')
+                            ->placeholder('-'),
+                        TextEntry::make('jumlah_pengajuan')
+                            ->label('Jumlah Pengajuan')
+                            ->money('IDR', locale: 'id')
+                            ->placeholder('-'),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
+
+                Section::make('Jenis Pembayaran')
+                    ->schema([
+                        TextEntry::make('jenis_pencairan_anggaran')
+                            ->hiddenLabel()
+                            ->badge(),
+                        Fieldset::make('Informasi transfer')
+                            ->schema([
+                                TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
+                                    ->label('Nama Bank')
+                                    ->placeholder('-'),
+                                TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.atas_nama')
+                                    ->label('Atas Nama')
+                                    ->placeholder('-'),
+                                TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.no_rekening')
+                                    ->label('No Rekening')
+                                    ->placeholder('-'),
+                            ])
+                            ->visible(fn($record) => in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC']))
+                            ->columns(3)
+                            ->columnSpanFull(),
+                    ])->columnSpanFull(),
             ]);
     }
 
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('jenis_pencairan_anggaran')
+            ->modifyQueryUsing(function ($query) {
+                return $query->with([
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran'
+                ]);
+            })
+            ->headerActions([
+                CreateAction::make()
+                    ->hidden(function () {
+                        if ($this->isReadOnly()) return true;
+
+                        $ownerRecord = $this->getOwnerRecord();
+                        $totalBudget = (float) $ownerRecord->anggaranProgramKerja()->sum('total_budget_line');
+                        $totalDisbursed = (float) $ownerRecord->pengajuanPencairanAnggaran()->sum('total_pencairan');
+
+                        return ($totalBudget - $totalDisbursed) <= 0;
+                    })
+                    ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
+            ])
+            ->groups([
+                Group::make('jenis_pencairan_anggaran')
+                    ->label('Jenis pencairan')
+                    ->collapsible(),
+                Group::make('tanggal_dibutuhkan')
+                    ->label('Tanggal dibutuhkan')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('jenis_pencairan_anggaran')
             ->columns([
-                TextColumn::make('id_tgl_frekuensi')
-                    ->numeric()
+                TextColumn::make('submitted_at')
+                    ->label('Status')
+                    ->badge()
+                    ->getStateUsing(fn($record) => $record->submitted_at ? 'Submitted' : 'Draft')
+                    ->color(fn($state) => $state === 'Submitted' ? 'success' : 'gray'),
+                TextColumn::make('tanggal_dibutuhkan')
+                    ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
+                    ->multiLineFormat()
+                    ->label('Kebutuhan anggaran')
                     ->searchable(),
-                TextColumn::make('tanggal_dibutuhkan')
-                    ->date()
-                    ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
+                    ->alignCenter()
                     ->badge(),
+                TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran')
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->label('Budget item'),
                 TextColumn::make('total_pencairan')
-                    ->numeric()
-                    ->sortable(),
+                    ->money('IDR', locale: 'id')
+                    ->label('Total pencairan')
+                    ->alignRight(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -258,24 +380,57 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                //
-            ])
-            ->headerActions([
-                CreateAction::make(),
-                AssociateAction::make(),
-            ])
-            ->recordActions([
+            ->defaultSort('tanggal_dibutuhkan', 'asc')
+            ->actions([
                 ViewAction::make(),
-                EditAction::make(),
-                DissociateAction::make(),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DissociateBulkAction::make(),
-                    DeleteBulkAction::make(),
-                ]),
+                EditAction::make()
+                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
+                DeleteAction::make()
+                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
+                Action::make('submit')
+                    ->label('Submit')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Submit Pengajuan Anggaran')
+                    ->modalDescription('Setelah disubmit, data ini tidak dapat diubah lagi. Apakah Anda yakin?')
+                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->disabled(function ($record) {
+                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3;
+                    })
+                    ->tooltip(function ($record) {
+                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3) {
+                            return 'Pengajuan minimal dilakukan 3 hari kerja sebelum tanggal dibutuhkan';
+                        }
+                        return null;
+                    })
+                    ->action(function ($record, $livewire) {
+                        $record->update(['submitted_at' => now()]);
+                        $livewire->dispatch('refreshPencairan');
+                        Notification::make()
+                            ->title('Pengajuan Berhasil Disubmit')
+                            ->success()
+                            ->send();
+                    }),
             ]);
+    }
+
+    private function getWorkingDaysCount(Carbon $from, Carbon $to): int
+    {
+        $holidayDates = Cache::get('holiday_dates_array', []);
+        $workingDaysCount = 0;
+        $tempDate = $from->copy()->startOfDay();
+        $endDate = $to->copy()->startOfDay();
+
+        while ($tempDate->lt($endDate)) {
+            $tempDate->addDay();
+            if (!$tempDate->isWeekend() && !in_array($tempDate->format('Y-m-d'), $holidayDates)) {
+                $workingDaysCount++;
+            }
+        }
+
+        return $workingDaysCount;
     }
 }

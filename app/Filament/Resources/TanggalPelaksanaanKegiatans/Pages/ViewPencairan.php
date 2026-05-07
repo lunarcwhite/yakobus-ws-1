@@ -4,22 +4,23 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use Filament\Actions\EditAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
-use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Model;
 
 class ViewPencairan extends ViewRecord
 {
-    protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
+    protected $listeners = [
+        'refreshPencairan' => 'refreshData',
+    ];
 
-    public function getRecord(): Model
+    public function refreshData()
     {
-        $record = parent::getRecord();
-        return $record;
+        $this->record->refresh();
     }
+
+    protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getAllRelationManagers(): array
     {
@@ -32,11 +33,27 @@ class ViewPencairan extends ViewRecord
     {
         return $schema
             ->components([
-                Grid::make()
+                Fieldset::make('Budget')
                     ->schema([
-                        TextEntry::make('tes')
-                            ->default('tes')
+                        TextEntry::make('budget_plan')
+                            ->state(function ($record) {
+                                return $record->anggaranProgramKerja()->sum('total_budget_line');
+                            })
+                            ->money('IDR', locale: 'id')
+                            ->default('tes'),
+                        TextEntry::make('pengajuan_pencairan')
+                            ->label('Submitted')
+                            ->state(function ($record) {
+                                return $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                            })
+                            ->money('IDR', locale: 'id'),
+                        TextEntry::make('budget_left')
+                            ->state(function ($record) {
+                                return $record->anggaranProgramKerja()->sum('total_budget_line') - $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                            })
+                            ->money('IDR', locale: 'id'),
                     ])
+                    ->columnSpanFull()
                     ->columns(3)
             ]);
     }
