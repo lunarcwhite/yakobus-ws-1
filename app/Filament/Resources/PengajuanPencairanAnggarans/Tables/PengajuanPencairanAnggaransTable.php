@@ -5,12 +5,15 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Tables;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\PenjadwalanHariLibur;
 use Carbon\CarbonPeriod;
+use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 
 class PengajuanPencairanAnggaransTable
 {
@@ -21,7 +24,8 @@ class PengajuanPencairanAnggaransTable
                 return $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensiPelaksanaanProject',
-                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer'
                 ])->whereNotNull('submitted_at');
             })
             ->groups([
@@ -36,6 +40,7 @@ class PengajuanPencairanAnggaransTable
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
                     ->label('Unit/division')
+                    ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->description(function ($record) {
@@ -50,17 +55,29 @@ class PengajuanPencairanAnggaransTable
                     ->color('primary')
                     ->sortable(),
                 TextColumn::make('tanggal_dibutuhkan')
+                    ->alignCenter()
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
+                    ->alignCenter()
+
                     ->badge(),
+                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
+                    ->label('Informasi Transfer')
+                    ->description(function ($record) {
+                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if (!$transfer) return null;
+                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                    })
+                    ->placeholder('-'),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
+                    ->alignStart()
                     ->listWithLineBreaks()
                     ->bulleted()
                     ->label('Budget item'),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Kebutuhan kebutuhan anggaran')
+                    ->label('Keterangan kebutuhan anggaran')
                     ->searchable(),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
@@ -209,7 +226,61 @@ class PengajuanPencairanAnggaransTable
                     })
                     ->sortable(),
             ])
-            ->recordActions([])
+            ->filters([
+                SelectFilter::make('organization')
+                    ->label('Unit/Division')
+                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
+                    ->preload(),
+                SelectFilter::make('bulan')
+                    ->label('Bulan')
+                    ->options([
+                        '01' => 'Januari',
+                        '02' => 'Februari',
+                        '03' => 'Maret',
+                        '04' => 'April',
+                        '05' => 'Mei',
+                        '06' => 'Juni',
+                        '07' => 'Juli',
+                        '08' => 'Agustus',
+                        '09' => 'September',
+                        '10' => 'Oktober',
+                        '11' => 'November',
+                        '12' => 'Desember',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->whereMonth('tanggal_dibutuhkan', $data['value']);
+                        }
+                    }),
+            ])
+            ->recordActions([
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => $record->submitted_at !== null && $record->approved_at === null && $record->rejected_at === null)
+                    ->action(function ($record) {
+                        $record->update(['approved_at' => now()]);
+                        Notification::make()
+                            ->title('Pengajuan Berhasil Diapprove')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => $record->submitted_at !== null && $record->approved_at === null && $record->rejected_at === null)
+                    ->action(function ($record) {
+                        $record->update(['rejected_at' => now()]);
+                        Notification::make()
+                            ->title('Pengajuan Telah Direject')
+                            ->danger()
+                            ->send();
+                    }),
+            ])
             ->striped()
             ->defaultSort('tanggal_dibutuhkan', 'asc');;
     }

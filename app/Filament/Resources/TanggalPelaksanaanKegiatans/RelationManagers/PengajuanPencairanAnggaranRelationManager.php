@@ -322,7 +322,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(function ($query) {
                 return $query->with([
-                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran'
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran',
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer'
                 ]);
             })
             ->headerActions([
@@ -351,9 +352,21 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 TextColumn::make('submitted_at')
                     ->label('Status')
                     ->badge()
-                    ->getStateUsing(fn($record) => $record->submitted_at ? 'Submitted' : 'Draft')
-                    ->color(fn($state) => $state === 'Submitted' ? 'success' : 'gray'),
+                    ->getStateUsing(function ($record) {
+                        if ($record->rejected_at) return 'Rejected';
+                        if ($record->approved_at) return 'Approved';
+                        if ($record->submitted_at) return 'Submitted';
+                        return 'Draft';
+                    })
+                    ->color(fn($state) => match ($state) {
+                        'Approved' => 'success',
+                        'Rejected' => 'danger',
+                        'Submitted' => 'info',
+                        'Draft' => 'gray',
+                        default => 'gray',
+                    }),
                 TextColumn::make('tanggal_dibutuhkan')
+                    ->alignCenter()
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
@@ -363,6 +376,14 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->alignCenter()
                     ->badge(),
+                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
+                    ->label('Informasi Transfer')
+                    ->description(function ($record) {
+                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if (!$transfer) return null;
+                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                    })
+                    ->placeholder('-'),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran')
                     ->listWithLineBreaks()
                     ->bulleted()
@@ -371,17 +392,9 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->money('IDR', locale: 'id')
                     ->label('Total pencairan')
                     ->alignRight(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('tanggal_dibutuhkan', 'asc')
-            ->actions([
+            ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
                     ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())

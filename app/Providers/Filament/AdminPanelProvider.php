@@ -105,7 +105,15 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationPencairanAnggaran::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\Pic\NotificationRejectedProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\PicEvent\NotificationRejectedPencairan::class)')
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')

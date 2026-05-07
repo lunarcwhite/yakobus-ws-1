@@ -296,6 +296,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         $this->syncLinimasa();
                     }),
                 CreateAction::make()
+                    ->label('Tambah linimasa')
                     ->after(function () {
                         $this->dispatch('linimasaUpdated');
                     })
