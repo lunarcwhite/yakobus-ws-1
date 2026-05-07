@@ -42,6 +42,8 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
+
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }
@@ -136,6 +138,8 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                             }
                         });
 
+                        $this->updateLinimasa();
+
                         Notification::make()
                             ->title('Berhasil disinkronkan')
                             ->success()
@@ -167,27 +171,36 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data panitia?')
                     ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(true)
                     ->action(function () {
-                        $this->getOwnerRecord()->linimasaProgramKerja()
-                            ->where('kegiatan', 'Validasi daftar panitia')
-                            ->update([
-                                'aktual_selesai' => now(),
-                                'status' => 1,
-                            ]);
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('Data panitia berhasil divalidasi')
                             ->success()
                             ->send();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    }),
                 CreateAction::make()
-                    ->label('Tambah panitia'),
+                    ->label('Tambah panitia')
+                    ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

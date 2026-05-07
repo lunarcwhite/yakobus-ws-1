@@ -40,6 +40,8 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
+
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }
@@ -117,21 +119,15 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data peserta?')
                     ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(true)
                     ->action(function () {
-                        $this->getOwnerRecord()->linimasaProgramKerja()
-                            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
-                            ->update([
-                                'aktual_selesai' => now(),
-                                'status' => 1,
-                            ]);
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('Data peserta berhasil divalidasi')
                             ->success()
                             ->send();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    }),
                 Action::make('tarikDataSiswa')
                     ->label('Tarik Data Siswa')
                     ->icon('heroicon-m-arrow-down-tray')
@@ -148,8 +144,28 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                     ->mapWithKeys(function ($item) {
                                         return [$item->id => $item->jenjang->jenjang ?? 'Unknown Jenjang'];
                                     });
-                             })
-                             ->required(),
+                            })
+                            ->required()
+                            ->live(),
+                        Select::make('nama_rombongan_belajar')
+                            ->label('Kelas')
+                            ->multiple()
+                            ->preload()
+                            ->options(function (callable $get) {
+                                $idSasaran = $get('id_sasaran_peserta');
+                                if (!$idSasaran) return [];
+
+                                $sasaran = SasaranPesertaEventFrekuensi::find($idSasaran);
+                                if (!$sasaran || !$sasaran->id_jenjang) return [];
+
+                                return Siswa::whereIn('id_kelas', function ($query) use ($sasaran) {
+                                    $query->select('id')->from('kelas')->where('id_jenjang', $sasaran->id_jenjang);
+                                })
+                                    ->whereNotNull('nama_rombongan_belajar')
+                                    ->distinct()
+                                    ->pluck('nama_rombongan_belajar', 'nama_rombongan_belajar');
+                            })
+                            ->visible(fn(callable $get) => filled($get('id_sasaran_peserta'))),
                     ])
                     ->action(function (array $data) {
                         $sasaran = SasaranPesertaEventFrekuensi::find($data['id_sasaran_peserta']);
@@ -160,10 +176,17 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
                         $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Peserta Didik']);
 
-                        // Get all Siswa in this Jenjang
-                        $siswas = Siswa::whereIn('id_kelas', function ($query) use ($jenjang) {
+                        // Get Siswa in this Jenjang
+                        $query = Siswa::whereIn('id_kelas', function ($query) use ($jenjang) {
                             $query->select('id')->from('kelas')->where('id_jenjang', $jenjang->id);
-                        })->get();
+                        });
+
+                        // Filter by rombongan belajar if selected
+                        if (!empty($data['nama_rombongan_belajar'])) {
+                            $query->whereIn('nama_rombongan_belajar', $data['nama_rombongan_belajar']);
+                        }
+
+                        $siswas = $query->get();
 
                         $countAdded = 0;
                         foreach ($siswas as $siswa) {
@@ -177,7 +200,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                     'id_kategori_aktor' => $kategoriAktor->id,
-                                    'jenjang' => $jenjang->jenjang,
+                                    'jenjang' => $siswa->nama_rombongan_belajar,
                                     'nama_peserta' => $siswa->nama_lengkap,
                                 ]);
                                 $countAdded++;

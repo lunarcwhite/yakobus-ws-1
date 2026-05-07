@@ -44,6 +44,8 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
+
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }
@@ -116,7 +118,7 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
             ->recordTitleAttribute('peran')
             ->emptyStateActions([
                 Action::make('sync')
-                    ->label('Sinkronisasi data materi')
+                    ->label('Sinkronisasi data SDM')
                     ->icon('heroicon-m-arrow-path')
                     ->button()
                     ->action(function () {
@@ -144,6 +146,8 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                                 }
                             }
                         });
+
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('SDM berhasil disinkronkan')
@@ -176,28 +180,37 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data SDM?')
                     ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(true)
                     ->action(function () {
-                        $this->getOwnerRecord()->linimasaProgramKerja()
-                            ->where('kegiatan', 'Validasi daftar SDM non panitia')
-                            ->update([
-                                'aktual_selesai' => now(),
-                                'status' => 1,
-                            ]);
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('Data SDM berhasil divalidasi')
                             ->success()
                             ->send();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    }),
                 CreateAction::make()
-                    ->label('Tambah SDM'),
+                    ->label('Tambah SDM')
+                    ->after(fn() => $this->updateLinimasa()),
 
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar SDM non panitia')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

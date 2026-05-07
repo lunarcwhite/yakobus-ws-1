@@ -34,6 +34,7 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }
@@ -98,6 +99,8 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                             }
                         });
 
+                        $this->updateLinimasa();
+
                         Notification::make()
                             ->title('Berhasil disinkronkan')
                             ->success()
@@ -125,23 +128,18 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data materi?')
                     ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(true)
                     ->action(function () {
-                        $this->getOwnerRecord()->linimasaProgramKerja()
-                            ->where('kegiatan', 'Validasi daftar materi event')
-                            ->update([
-                                'aktual_selesai' => now(),
-                                'status' => 1,
-                            ]);
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('Data materi berhasil divalidasi')
                             ->success()
                             ->send();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    }),
                 CreateAction::make()
-                    ->label('Tambah materi'),
+                    ->label('Tambah materi')
+                    ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
                 Action::make('preview_pdf')
@@ -175,8 +173,22 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                                     ->download($path);
                             }),
                     ]),
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar materi event')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

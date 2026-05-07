@@ -49,6 +49,8 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
+
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }
@@ -176,6 +178,8 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                             }
                         });
 
+                        $this->updateLinimasa();
+
                         Notification::make()
                             ->title('Rundown berhasil disinkronkan')
                             ->success()
@@ -219,21 +223,15 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data rundown?')
                     ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(true)
                     ->action(function () {
-                        $this->getOwnerRecord()->linimasaProgramKerja()
-                            ->where('kegiatan', 'Validasi daftar rundown')
-                            ->update([
-                                'aktual_selesai' => now(),
-                                'status' => 1,
-                            ]);
+                        $this->updateLinimasa();
 
                         Notification::make()
                             ->title('Data rundown berhasil divalidasi')
                             ->success()
                             ->send();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    }),
                 Action::make('cetak_rundown')
                     ->label('Cetak Rundown')
                     ->icon('heroicon-o-printer')
@@ -241,11 +239,26 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->url(fn() => route('cetak.rundown', $this->getOwnerRecord()->id))
                     ->openUrlInNewTab(),
                 CreateAction::make()
-                    ->label('Tambah rundown'),
+                    ->label('Tambah rundown')
+                    ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar rundown')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

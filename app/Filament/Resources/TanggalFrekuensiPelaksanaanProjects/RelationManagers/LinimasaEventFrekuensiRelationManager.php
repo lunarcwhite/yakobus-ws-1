@@ -44,6 +44,8 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
+        return false;
+
         return $this->getOwnerRecord()->submitted_at !== null;
     }
 

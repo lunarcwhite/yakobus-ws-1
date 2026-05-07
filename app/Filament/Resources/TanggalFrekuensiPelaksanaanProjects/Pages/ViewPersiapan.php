@@ -69,27 +69,27 @@ class ViewPersiapan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('submit_persiapan')
-                ->label('Submit Persiapan Event')
-                ->color('success')
-                ->icon('heroicon-o-check-circle')
-                ->button()
-                ->requiresConfirmation()
-                ->modalHeading('Submit Persiapan Event?')
-                ->modalDescription('Pastikan semua tugas persiapan telah selesai divalidasi. Setelah disubmit, persiapan dianggap selesai.')
-                ->disabled(fn(Model $record) => $record->getSubmitBlockReason() !== null)
-                ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua tugas persiapan selesai. Klik untuk mensubmit.')
-                ->action(function (Model $record) {
-                    $record->update([
-                        'submitted_at' => now(),
-                    ]);
+            // Action::make('submit_persiapan')
+            //     ->label('Submit Persiapan Event')
+            //     ->color('success')
+            //     ->icon('heroicon-o-check-circle')
+            //     ->button()
+            //     ->requiresConfirmation()
+            //     ->modalHeading('Submit Persiapan Event?')
+            //     ->modalDescription('Pastikan semua tugas persiapan telah selesai divalidasi. Setelah disubmit, persiapan dianggap selesai.')
+            //     ->disabled(fn(Model $record) => $record->getSubmitBlockReason() !== null)
+            //     ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua tugas persiapan selesai. Klik untuk mensubmit.')
+            //     ->action(function (Model $record) {
+            //         $record->update([
+            //             'submitted_at' => now(),
+            //         ]);
 
-                    Notification::make()
-                        ->title('Persiapan event berhasil disubmit')
-                        ->success()
-                        ->send();
-                })
-                ->visible(fn(Model $record) => $record->submitted_at === null),
+            //         Notification::make()
+            //             ->title('Persiapan event berhasil disubmit')
+            //             ->success()
+            //             ->send();
+            //     })
+            //     ->visible(fn(Model $record) => $record->submitted_at === null),
 
             Action::make('back')
                 ->label('Kembali')
