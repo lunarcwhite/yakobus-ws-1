@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use Illuminate\Database\Eloquent\Model;
 
 class PengajuanPencairanAnggaran extends Model
@@ -18,12 +19,14 @@ class PengajuanPencairanAnggaran extends Model
         'submitted_at',
         'approved_at',
         'rejected_at',
+        'status_approval',
     ];
 
     protected $casts = [
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'status_approval' => StatusApprovalPencairanAnggaran::class,
     ];
 
 
@@ -55,5 +58,10 @@ class PengajuanPencairanAnggaran extends Model
     public function pengajuanAnggaranDiterima()
     {
         return $this->hasOne(PengajuanAnggaranDiterima::class, 'id_pengajuan_pencairan_anggaran', 'id');
+    }
+
+    public function catatanPengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(CatatanPengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
 }

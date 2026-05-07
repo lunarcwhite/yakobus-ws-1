@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Tables;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\PenjadwalanHariLibur;
 use Carbon\CarbonPeriod;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
@@ -26,7 +29,7 @@ class PengajuanPencairanAnggaransTable
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
                     'ifJenisPengajuanPencairanAnggaranIsTransfer'
-                ])->whereNotNull('submitted_at');
+                ])->where('status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
             })
             ->groups([
                 Group::make('jenis_pencairan_anggaran')
@@ -83,18 +86,20 @@ class PengajuanPencairanAnggaransTable
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->label('Jumlah yang diperlukan'),
+                TextColumn::make('status_approval')
+                    ->label('Status')
+                    ->badge()
+                    ->sortable(),
                 TextColumn::make('submitted_at')
                     ->label('Sisa Hari Approval')
                     ->badge()
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-                        if ($record->rejected_at !== null) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
                             return 'Rejected';
                         }
 
-                        if (
-                            $record->approved_at !== null
-                        ) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
                             return 'Sudah diapprove';
                         }
 
@@ -183,13 +188,11 @@ class PengajuanPencairanAnggaransTable
                         return $diff . ' Hari kerja tersisa';
                     })
                     ->color(function ($state, $record) {
-                        if ($record->rejected_at !== null) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
                             return 'danger';
                         }
 
-                        if (
-                            $record->approved_at !== null
-                        ) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
                             return 'success';
                         }
 
@@ -254,14 +257,19 @@ class PengajuanPencairanAnggaransTable
                     }),
             ])
             ->recordActions([
+                ViewAction::make()
+                    ->label('Lihat catatan'),
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->submitted_at !== null && $record->approved_at === null && $record->rejected_at === null)
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->action(function ($record) {
-                        $record->update(['approved_at' => now()]);
+                        $record->update([
+                            'approved_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                        ]);
                         Notification::make()
                             ->title('Pengajuan Berhasil Diapprove')
                             ->success()
@@ -272,9 +280,23 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->submitted_at !== null && $record->approved_at === null && $record->rejected_at === null)
-                    ->action(function ($record) {
-                        $record->update(['rejected_at' => now()]);
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->schema([
+                        Textarea::make('catatan')
+                            ->label('Alasan Reject')
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $record->update([
+                            'rejected_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                        ]);
+
+                        $record->catatanPengajuanPencairanAnggaran()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
+
                         Notification::make()
                             ->title('Pengajuan Telah Direject')
                             ->danger()

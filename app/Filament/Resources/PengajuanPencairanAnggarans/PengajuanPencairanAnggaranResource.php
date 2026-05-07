@@ -6,6 +6,7 @@ use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\CreatePengajuanPenc
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\EditPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ListPengajuanPencairanAnggarans;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranForm;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranInfolist;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Tables\PengajuanPencairanAnggaransTable;
 use App\Models\PengajuanPencairanAnggaran;
 use BackedEnum;
@@ -35,6 +36,11 @@ class PengajuanPencairanAnggaranResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return PengajuanPencairanAnggaranForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return PengajuanPencairanAnggaranInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

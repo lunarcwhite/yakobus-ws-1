@@ -2,6 +2,7 @@
 
 namespace App\Livewire\PicEvent;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Utils\QueryUtils;
@@ -41,11 +42,11 @@ class NotificationRejectedPencairan extends Component
             return collect();
         }
 
-        return PengajuanPencairanAnggaran::whereNotNull('rejected_at')
-            ->with([
-                'tanggalPelaksanaanKegiatan.programKerja.organization',
-                'tanggalPelaksanaanKegiatan.employee'
-            ])
+        return PengajuanPencairanAnggaran::with([
+            'tanggalPelaksanaanKegiatan.programKerja.organization',
+            'tanggalPelaksanaanKegiatan.employee'
+        ])
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
             ->latest('rejected_at')
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
                 $q->where('id_employee', auth()->user()->employee->id);

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Finance;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use App\Models\PengajuanPencairanAnggaran;
 use Illuminate\Support\Facades\Auth;
@@ -40,14 +41,11 @@ class NotificationPencairanAnggaran extends Component
             return collect();
         }
 
-        return PengajuanPencairanAnggaran::query()
-            ->whereNotNull('submitted_at')
-            ->whereNull('approved_at')
-            ->whereNull('rejected_at')
-            ->with([
-                'tanggalPelaksanaanKegiatan.programKerja.organization',
-                'tanggalPelaksanaanKegiatan.employee'
-            ])
+        return PengajuanPencairanAnggaran::with([
+            'tanggalPelaksanaanKegiatan.programKerja.organization',
+            'tanggalPelaksanaanKegiatan.employee'
+        ])
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
             ->latest('submitted_at')
             ->get();
     }

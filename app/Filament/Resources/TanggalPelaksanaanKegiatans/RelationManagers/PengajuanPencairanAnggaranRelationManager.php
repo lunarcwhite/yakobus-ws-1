@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,7 +23,6 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -39,7 +39,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        return false;
+        if (auth()->user()->hasRole('PIC_EVENT') && $this->ownerRecord->id_employee == auth()->user()->employee->id) {
+            return false;
+        }
+        return true;
     }
 
     public function form(Schema $schema): Schema
@@ -314,6 +317,24 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->columns(3)
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
+
+                RepeatableEntry::make('catatanPengajuanPencairanAnggaran')
+                    ->label('Catatan Approval')
+                    ->schema([
+                        TextEntry::make('catatan')
+                            ->label('Catatan')
+                            ->placeholder('-'),
+                        TextEntry::make('user.name')
+                            ->label('Oleh')
+                            ->placeholder('-'),
+                        TextEntry::make('created_at')
+                            ->label('Waktu')
+                            ->dateTime('d M Y H:i')
+                            ->placeholder('-'),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull()
+                    ->visible(fn($record) => $record->catatanPengajuanPencairanAnggaran()->exists()),
             ]);
     }
 
@@ -349,22 +370,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ])
             ->defaultGroup('jenis_pencairan_anggaran')
             ->columns([
-                TextColumn::make('submitted_at')
+                TextColumn::make('status_approval')
                     ->label('Status')
                     ->badge()
-                    ->getStateUsing(function ($record) {
-                        if ($record->rejected_at) return 'Rejected';
-                        if ($record->approved_at) return 'Approved';
-                        if ($record->submitted_at) return 'Submitted';
-                        return 'Draft';
-                    })
-                    ->color(fn($state) => match ($state) {
-                        'Approved' => 'success',
-                        'Rejected' => 'danger',
-                        'Submitted' => 'info',
-                        'Draft' => 'gray',
-                        default => 'gray',
-                    }),
+                    ->sortable(),
                 TextColumn::make('tanggal_dibutuhkan')
                     ->alignCenter()
                     ->date('d M Y')
@@ -397,10 +406,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
-                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
                 DeleteAction::make()
-                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
                 Action::make('submit')
                     ->label('Submit')
@@ -409,7 +418,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Submit Pengajuan Anggaran')
                     ->modalDescription('Setelah disubmit, data ini tidak dapat diubah lagi. Apakah Anda yakin?')
-                    ->hidden(fn($record) => $record->submitted_at !== null || $this->isReadOnly())
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
                         return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3;
                     })
@@ -420,11 +430,59 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
-                        $record->update(['submitted_at' => now()]);
+                        $record->update([
+                            'submitted_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                        ]);
                         $livewire->dispatch('refreshPencairan');
                         Notification::make()
                             ->title('Pengajuan Berhasil Disubmit')
                             ->success()
+                            ->send();
+                    }),
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->action(function ($record, $livewire) {
+                        $record->update([
+                            'approved_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                        ]);
+                        $livewire->dispatch('refreshPencairan');
+                        Notification::make()
+                            ->title('Pengajuan Berhasil Diapprove')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->form([
+                        Textarea::make('catatan')
+                            ->label('Alasan Reject')
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data, $livewire) {
+                        $record->update([
+                            'rejected_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                        ]);
+
+                        $record->catatanPengajuanPencairanAnggaran()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
+
+                        $livewire->dispatch('refreshPencairan');
+                        Notification::make()
+                            ->title('Pengajuan Telah Direject')
+                            ->danger()
                             ->send();
                     }),
             ]);

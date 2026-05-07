@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Pages;
 
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\PengajuanPencairanAnggaran;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -20,28 +21,24 @@ class ListPengajuanPencairanAnggarans extends ListRecords
             'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->whereNotNull('submitted_at')
-                    ->whereNull('approved_at')
-                    ->whereNull('rejected_at')
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->whereNotNull('submitted_at')
-                    ->whereNull('approved_at')
-                    ->whereNull('rejected_at')),
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->whereNotNull('approved_at')
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->whereNotNull('approved_at')),
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
             'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->whereNotNull('rejected_at')
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->whereNotNull('rejected_at')),
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)),
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Fieldset;
@@ -26,6 +27,21 @@ class ViewPencairan extends ViewRecord
     {
         return [
             'pencairan-anggaran' => PengajuanPencairanAnggaranRelationManager::class,
+        ];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('lihat_event')
+                ->label('Kembali')
+                ->color('info')
+                ->url(function () {
+                    if (auth()->user()->hasRole('PIC_EVENT')) {
+                        return url('/admin/pengajuan-anggaran');
+                    }
+                    return url()->previous();
+                }),
         ];
     }
 
