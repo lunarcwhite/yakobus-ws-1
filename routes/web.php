@@ -11,6 +11,10 @@ use App\Utils\FormatTerbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use App\Models\IfJenisPengajuanPencairanAnggaranIsTransfer;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/login', function () {
     return redirect('/admin/login'); // auto redirect untung handling error route login mot defined, atau gunakan route('filament.admin.auth.login')
@@ -145,5 +149,29 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
 });
+
+Route::get('/download-bukti', function (Request $request) {
+    $encryptedId = $request->query('token');
+
+    try {
+        $decryptedId = Crypt::decryptString($encryptedId);
+    } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+        abort(403, 'Tautan tidak valid.');
+    }
+
+    $transfer = IfJenisPengajuanPencairanAnggaranIsTransfer::findOrFail($decryptedId);
+
+    if (!$transfer->bukti_transfer) {
+        abort(404, 'Bukti transfer tidak ditemukan.');
+    }
+
+    $path = $transfer->bukti_transfer;
+
+    if (!Storage::disk('public')->exists($path)) {
+        abort(404, 'File tidak ditemukan di storage.');
+    }
+
+    return Storage::disk('public')->download($path);
+})->name('download.bukti');
 
 // bikin cron job sync setiap jam 00:00

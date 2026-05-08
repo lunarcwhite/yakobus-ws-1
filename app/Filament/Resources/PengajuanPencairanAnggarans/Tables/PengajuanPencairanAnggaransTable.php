@@ -46,6 +46,7 @@ class PengajuanPencairanAnggaransTable
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                    ->label('Nama event')
                     ->description(function ($record) {
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
@@ -304,6 +305,6 @@ class PengajuanPencairanAnggaransTable
                     }),
             ])
             ->striped()
-            ->defaultSort('tanggal_dibutuhkan', 'asc');;
+            ->defaultSort('tanggal_dibutuhkan', 'asc');
     }
 }
