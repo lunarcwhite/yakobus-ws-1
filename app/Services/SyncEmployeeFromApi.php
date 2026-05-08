@@ -15,9 +15,9 @@ class SyncEmployeeFromApi
             // Make API request to get employees
             $response = Ws4Client::get('/employees/all');
 
+
             if ($response->successful()) {
                 $apiResponse = $response->json();
-
                 // Check if API response has the expected structure
                 if (! isset($apiResponse['status']) || $apiResponse['status'] !== 'success' || ! isset($apiResponse['data'])) {
                     Log::error('Invalid API response structure', $apiResponse);
@@ -40,6 +40,7 @@ class SyncEmployeeFromApi
                             'nama' => $employeeData['full_name'] ?? '',
                             'job_position' => $employeeData['main_job_position'] ?? null,
                             'job_level' => $employeeData['main_job_level'] ?? null,
+                            'mobile_phone' => $employeeData['mobile_phone'] ?? null
                         ];
 
                         // Use updateOrCreate to avoid duplicates
@@ -51,12 +52,14 @@ class SyncEmployeeFromApi
                                 'nama' => $employeeDataMapped['nama'],
                                 'job_position' => $employeeDataMapped['job_position'],
                                 'job_level' => $employeeDataMapped['job_level'],
+                                'mobile_phone' => $employeeDataMapped['mobile_phone'] ?? null
+
                             ]
                         );
                         $syncedCount++;
                     } catch (\Exception $e) {
                         $errorCount++;
-                        Log::error('Failed to sync employee: '.($employeeData['employee_code'] ?? 'unknown'), [
+                        Log::error('Failed to sync employee: ' . ($employeeData['employee_code'] ?? 'unknown'), [
                             'error' => $e->getMessage(),
                             'data' => $employeeData,
                         ]);
@@ -79,11 +82,11 @@ class SyncEmployeeFromApi
 
                 return [
                     'success' => false,
-                    'error' => 'API request failed with status: '.$response->status(),
+                    'error' => 'API request failed with status: ' . $response->status(),
                 ];
             }
         } catch (\Exception $e) {
-            Log::error('Employee sync failed: '.$e->getMessage());
+            Log::error('Employee sync failed: ' . $e->getMessage());
 
             return [
                 'success' => false,

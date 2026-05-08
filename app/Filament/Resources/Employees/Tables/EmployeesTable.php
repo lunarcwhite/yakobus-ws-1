@@ -20,6 +20,9 @@ class EmployeesTable
                     ->searchable(),
                 TextColumn::make('nama')
                     ->searchable(),
+                TextColumn::make('mobile_phone')
+                    ->label('No. Telepon / WA')
+                    ->searchable(),
                 TextColumn::make('job_position')->label('Jabatan')
                     ->searchable(),
                 TextColumn::make('job_level')->label('Level Jabatan')

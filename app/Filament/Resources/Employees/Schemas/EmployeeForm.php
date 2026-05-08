@@ -19,6 +19,9 @@ class EmployeeForm
 
                     TextInput::make('nama')
                         ->required(),
+                    TextInput::make('mobile_phone')
+                        ->label('No. Telepon / WA')
+                        ->tel(),
                     Group::make([
 
                         Select::make('job_position')

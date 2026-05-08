@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
+
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\CreatePengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\EditPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ListPengajuanPencairanAnggarans;
@@ -27,6 +29,16 @@ class PengajuanPencairanAnggaranResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $navigationLabel = 'Pengajuan Anggaran Unit/Divisi';
+
+    public static function getNavigationBadge(): ?string
+    {
+        return static::getModel()::where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'info';
+    }
 
     public static function shouldRegisterNavigation(): bool
     {
