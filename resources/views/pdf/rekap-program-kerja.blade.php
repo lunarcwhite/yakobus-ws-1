@@ -221,6 +221,8 @@
         <tbody>
             @php
             $totalBudget = 0;
+            $totalSpp = 0;
+            $totalBos = 0;
             $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
             $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
             @endphp
@@ -237,6 +239,8 @@
                 $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
                 $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
                 $totalBudget += $subTotalBaris;
+                $totalSpp += $valSpp;
+                $totalBos += $valBos;
                 @endphp
 
                 <td class="text-right">Rp {{ number_format($subTotalBaris, 0, ',', '.') }}</td>
@@ -257,6 +261,13 @@
             ? 'semua unit/division'
             : "unit/division " . (auth()->user()->organization->nama_organization ?? '-');
             @endphp
+            <tr>
+                <td colspan="3" class="text-right"><strong>TOTAL</strong></td>
+                <td class="text-right"><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
+                <td class="text-right"><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
+                <td class="text-right"><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                <td colspan="3"></td>
+            </tr>
             <tr>
                 <td colspan="9" class="text-right">
                     <strong>Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>

@@ -320,6 +320,13 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="investasi">Tampilkan Investasi?</label>
+                    <select name="investasi" id="investasi">
+                        <option value="all" {{ $filterInvestasi == 'all' ? 'selected' : '' }}>Semua Project</option>
+                        <option value="non-investasi" {{ $filterInvestasi == 'non-investasi' ? 'selected' : '' }}>Hanya Project Non-Investasi</option>
+                    </select>
+                </div>
         </div>
 
         <div class="btn-container">
@@ -380,6 +387,8 @@
                 <tbody>
                     @php
                     $totalBudget = 0;
+                    $totalSpp = 0;
+                    $totalBos = 0;
                     // Ambil ID sumber dana sekali saja di luar loop untuk efisiensi
                     $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
                     $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id'); // Sesuaikan stringnya
@@ -405,6 +414,8 @@
                         $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
 
                         $totalBudget += $totalAnggaranBaris;
+                        $totalSpp += $valSpp;
+                        $totalBos += $valBos;
                         @endphp
 
                         <td>Rp {{ number_format($totalAnggaranBaris, 0, ',', '.') }}</td>
@@ -442,6 +453,13 @@
                     : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
                     @endphp
                     <tr>
+                        <td colspan="3" class="text-right"><strong>TOTAL</strong></td>
+                        <td><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
+                        <td><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
+                        <td><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                        <td colspan="4"></td>
+                    </tr>
+                    <tr>
                         <td colspan="10" class="text-right">
                             <strong>Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>
                         </td>
@@ -456,6 +474,7 @@
         function resetForm() {
             document.getElementById('organization').value = 'all';
             document.getElementById('status_approval').value = 'all';
+            document.getElementById('investasi').value = 'all';
             // document.getElementById('tahun_ajaran').value = 'all';
             document.getElementById('filterForm').submit();
         }
@@ -464,12 +483,14 @@
             const form = document.getElementById('filterForm');
             const organization = document.getElementById('organization').value;
             const statusApproval = document.getElementById('status_approval').value;
+            const investasi = document.getElementById('investasi').value;
             // const tahunAjaran = document.getElementById('tahun_ajaran').value;
 
             // Buat URL dengan parameter cetak=pdf
             const url = new URL(form.action);
             url.searchParams.set('organization', organization);
             url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('investasi', investasi);
             // url.searchParams.set('tahun_ajaran', tahunAjaran);
             url.searchParams.set('cetak', 'pdf');
 
