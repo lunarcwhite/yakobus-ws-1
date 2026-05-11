@@ -38,6 +38,41 @@ class ViewProgramKerja extends ViewRecord
                     'record' => $record->id,
                 ])),
             ApproveProgramKerjaAction::make(),
+            Action::make('approveProgramPlh')
+                ->label('Approve Project')
+                ->icon('heroicon-s-check-circle')
+                ->color('success')
+                ->visible(fn(ProgramKerja $record) => $user->hasRole('PLH') && $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
+                ->requiresConfirmation()
+                ->modalHeading('Approve Project?')
+                ->action(function (ProgramKerja $record) {
+                    app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
+                        record: $record,
+                        toStatus: StatusApproval::DIAPPROVE_PLH,
+                        phase: 'Approved',
+                        actor: auth()->user(),
+                    );
+                    \Filament\Notifications\Notification::make()->title('Project Approved')->success()->send();
+                })
+                ->successRedirectUrl(\App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index')),
+
+            Action::make('rejectProgramPlh')
+                ->label('Reject Project')
+                ->icon('heroicon-m-x-circle')
+                ->color('danger')
+                ->visible(fn(ProgramKerja $record) => $user->hasRole('PLH') && $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
+                ->requiresConfirmation()
+                ->modalHeading('Reject Project?')
+                ->action(function (ProgramKerja $record) {
+                    app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
+                        record: $record,
+                        toStatus: StatusApproval::DIREJECT_PLH,
+                        phase: 'Rejected',
+                        actor: auth()->user(),
+                    );
+                    \Filament\Notifications\Notification::make()->title('Project Rejected')->success()->send();
+                })
+                ->successRedirectUrl(\App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index')),
             // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
                 ->visible(fn($record) => ($record->id_organization == Auth::user()->id_organization && $user->hasRole('UNIT')) || $user->hasRole('PIC'))
