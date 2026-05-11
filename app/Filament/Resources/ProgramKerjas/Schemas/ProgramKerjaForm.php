@@ -413,10 +413,12 @@ class ProgramKerjaForm
                                     Section::make()
                                         ->collapsible()
                                         ->heading(function (Get $get) {
+                                            $items = $get('sasaran_Peserta') ?? [];
 
-                                            $items = $get('sasaran_Peserta');
-
-                                            $total = collect($items)->sum('jumlah_peserta');
+                                            // Cast each value to integer before summing
+                                            $total = collect($items)->sum(function ($item) {
+                                                return (int) ($item['jumlah_peserta'] ?? 0);
+                                            });
 
                                             return "Total peserta: {$total} Peserta";
                                         })
@@ -463,7 +465,10 @@ class ProgramKerjaForm
                                                 ])
                                                 ->cloneable()
                                                 ->itemNumbers()
-                                                ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                                                ->itemLabel(function (array $state): ?string {
+                                                    $jumlah = $state['jumlah_peserta'] ?? 0;
+                                                    return "{$jumlah} - Peserta nomor - ";
+                                                })
                                         ]),
                                 ])
                                 ->deleteAction(
