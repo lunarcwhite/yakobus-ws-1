@@ -34,7 +34,10 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        return false;
+        if (auth()->user()->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+        return true;
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
         }

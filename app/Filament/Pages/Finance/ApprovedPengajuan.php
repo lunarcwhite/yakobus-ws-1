@@ -191,9 +191,9 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                 ViewAction::make()
                     ->label('Lihat catatan'),
                 Action::make('upload_bukti')
-                    ->label(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->bukti_transfer ? 'Bukti Terupload' : 'Upload Bukti')
-                    ->icon(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->bukti_transfer ? 'heroicon-o-check-circle' : 'heroicon-o-arrow-up-tray')
-                    ->color(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->bukti_transfer ? 'success' : 'info')
+                    ->label(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'Bukti Terupload' : 'Upload Bukti')
+                    ->icon(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'heroicon-o-check-circle' : 'heroicon-o-arrow-up-tray')
+                    ->color(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'success' : 'info')
                     ->visible(fn($record) => $record->jenis_pencairan_anggaran !== 'Cash')
                     ->schema([
                         FileUpload::make('bukti_transfer')
@@ -201,15 +201,16 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                             ->directory('bukti-transfer')
                             ->disk('public')
                             ->image()
-                            ->default(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->bukti_transfer)
+                            ->default(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer)
                             ->required(),
                     ])
                     ->action(function ($record, array $data) {
-                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
-                        if ($transfer) {
-                            $transfer->update([
-                                'bukti_transfer' => $data['bukti_transfer'],
-                            ]);
+                        $transferInfo = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if ($transferInfo) {
+                            $transferInfo->pengajuanAnggaranTransfer()->updateOrCreate(
+                                ['id_transfer_pencairan_anggaran' => $transferInfo->id],
+                                ['bukti_transfer' => $data['bukti_transfer']]
+                            );
                         }
 
                         Notification::make()
@@ -259,12 +260,14 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             $body = str_replace('{{kontak_person}}', 'Finance & Operation', $body);
         } else {
             $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+            $transferExec = $transfer?->pengajuanAnggaranTransfer;
+
             $body = str_replace('{{bank}}', $transfer->nama_bank ?? '-', $body);
             $body = str_replace('{{rekening}}', $transfer->no_rekening ?? '-', $body);
             $body = str_replace('{{atas_nama}}', $transfer->atas_nama ?? '-', $body);
 
-            if ($transfer && $transfer->bukti_transfer) {
-                $body .= "\n\nBukti Transfer: " . route('download.bukti', ['token' => Crypt::encryptString($transfer->id)]);
+            if ($transferExec && $transferExec->bukti_transfer) {
+                $body .= "\n\nBukti Transfer: ".route('download.bukti', ['token' => Crypt::encryptString($transferExec->id)]);
             }
         }
 

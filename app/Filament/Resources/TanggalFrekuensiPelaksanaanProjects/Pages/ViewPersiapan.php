@@ -29,6 +29,26 @@ class ViewPersiapan extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
+    public ?string $activeRelationManager = null;
+
+    public function mount(int | string $record): void
+    {
+        // 1. Jalankan mount bawaan untuk mengisi $this->record
+        parent::mount($record);
+
+        // 2. Jalankan logika penentuan tab aktif
+        $this->aktifRelation();
+    }
+
+    public function aktifRelation(): void
+    {
+        if (! $this->record->linimasaProgramKerja()->exists()) {
+            $this->activeRelationManager = 'linimasa';
+        } else {
+            $this->activeRelationManager = null; // Default Filament
+        }
+    }
+
     protected $listeners = [
         'linimasaUpdated' => 'refreshData',
     ];

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use App\Models\IfJenisPengajuanPencairanAnggaranIsTransfer;
+use App\Models\PengajuanAnggaranTransfer;
 use Illuminate\Support\Facades\Storage;
 
 Route::get('/login', function () {
@@ -159,7 +159,7 @@ Route::get('/download-bukti', function (Request $request) {
         abort(403, 'Tautan tidak valid.');
     }
 
-    $transfer = IfJenisPengajuanPencairanAnggaranIsTransfer::findOrFail($decryptedId);
+    $transfer = PengajuanAnggaranTransfer::findOrFail($decryptedId);
 
     if (!$transfer->bukti_transfer) {
         abort(404, 'Bukti transfer tidak ditemukan.');
