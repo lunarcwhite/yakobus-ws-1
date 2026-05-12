@@ -11,6 +11,10 @@ class GroupCek extends Model
         'tanggal',
     ];
 
+    protected $casts = [
+        'tanggal' => 'date',
+    ];
+
     public function pengajuanPencairanAnggarans()
     {
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_group_cek');

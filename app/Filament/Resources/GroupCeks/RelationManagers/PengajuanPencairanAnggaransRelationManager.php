@@ -2,12 +2,8 @@
 
 namespace App\Filament\Resources\GroupCeks\RelationManagers;
 
-use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
-use Filament\Actions\CreateAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
-use Filament\Actions;
-use Filament\Actions\AttachAction;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -15,10 +11,14 @@ class PengajuanPencairanAnggaransRelationManager extends RelationManager
 {
     protected static string $relationship = 'pengajuanPencairanAnggarans';
 
-    public function isReadOnly(): bool
-    {
-        return true;
-    }
+    protected static ?string $title = 'Data pengajuan';
+
+
+    // public function isReadOnly(): bool
+    // {
+    //     return true;
+    // }
+
     public function table(Table $table): Table
     {
         return $table
@@ -57,12 +57,7 @@ class PengajuanPencairanAnggaransRelationManager extends RelationManager
                     ->label('Unit/division')
                     ->sortable(),
             ])
-            ->headerActions([
-                AttachAction::make()
-                    ->recordSelectOptionsQuery(function ($query) {
-                        return $query->whereNull('id_group_cek')->where('jenis_pencairan_anggaran', 'Cash');
-                    }),
-            ])
+            ->headerActions([])
             ->striped();
     }
 }

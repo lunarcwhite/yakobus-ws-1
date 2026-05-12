@@ -23,6 +23,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use App\Models\GroupCek;
 use Filament\Schemas\Components\Utilities\Get;
 
@@ -267,13 +269,55 @@ class PengajuanPencairanAnggaransTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->action(function ($record) {
+                    ->schema(fn($livewire) => ($livewire->activeTab ?? null) === 'Cash' ? [
+                        Radio::make('group_cek_option')
+                            ->label('Opsi Group Cek')
+                            ->options([
+                                'none' => 'Tidak Ada',
+                                'new' => 'Buat Baru',
+                                'existing' => 'Pilih Existing',
+                            ])
+                            ->default('new')
+                            ->live(),
+                        TextInput::make('no_cek')
+                            ->label('No Cek')
+                            ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                        DatePicker::make('tanggal')
+                            ->label('Tanggal Cek')
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->default(now())
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                        Select::make('id_group_cek')
+                            ->label('Pilih Group Cek')
+                            ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                            ->searchable()
+                            ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
+                    ] : [])
+                    ->action(function ($record, array $data, $livewire) {
+                        $idGroupCek = null;
+                        if (($livewire->activeTab ?? null) === 'Cash') {
+                            if ($data['group_cek_option'] === 'new') {
+                                $groupCek = GroupCek::create([
+                                    'no_cek' => $data['no_cek'] ?? null,
+                                    'tanggal' => $data['tanggal'] ?? null,
+                                ]);
+                                $idGroupCek = $groupCek->id;
+                            } elseif ($data['group_cek_option'] === 'existing') {
+                                $idGroupCek = $data['id_group_cek'];
+                            }
+                        }
+
                         $record->update([
                             'approved_at' => now(),
                             'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                            'id_group_cek' => $idGroupCek,
                         ]);
+
                         Notification::make()
-                            ->title('Pengajuan Berhasil Diapprove')
+                            ->title('Pengajuan Berhasil Diapprove' . ($idGroupCek ? ' dan dikelompokkan ke Group Cek' : ''))
                             ->success()
                             ->send();
                     }),
@@ -312,38 +356,53 @@ class PengajuanPencairanAnggaransTable
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
                         ->schema([
-                            Toggle::make('create_group_cek')
-                                ->label('Buat Group Cek?')
-                                ->default(true)
+                            Radio::make('group_cek_option')
+                                ->label('Opsi Group Cek')
+                                ->options([
+                                    'none' => 'Tidak Ada',
+                                    'new' => 'Buat Baru',
+                                    'existing' => 'Pilih Existing',
+                                ])
+                                ->default('new')
                                 ->live(),
                             TextInput::make('no_cek')
                                 ->label('No Cek')
-                                ->visible(fn(Get $get) => $get('create_group_cek')),
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
                             DatePicker::make('tanggal')
                                 ->label('Tanggal Cek')
                                 ->displayFormat('d M Y')
                                 ->native(false)
                                 ->default(now())
-                                ->visible(fn(Get $get) => $get('create_group_cek')),
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                            Select::make('id_group_cek')
+                                ->label('Pilih Group Cek')
+                                ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                                ->searchable()
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
                         ])
                         ->action(function (Collection $records, array $data) {
-                            $groupCek = null;
-                            if ($data['create_group_cek'] ?? false) {
+                            $idGroupCek = null;
+                            if ($data['group_cek_option'] === 'new') {
                                 $groupCek = GroupCek::create([
                                     'no_cek' => $data['no_cek'] ?? null,
                                     'tanggal' => $data['tanggal'] ?? null,
                                 ]);
+                                $idGroupCek = $groupCek->id;
+                            } elseif ($data['group_cek_option'] === 'existing') {
+                                $idGroupCek = $data['id_group_cek'];
                             }
 
-                            $records->each(function ($record) use ($groupCek) {
+                            $records->each(function ($record) use ($idGroupCek) {
                                 $record->update([
                                     'approved_at' => now(),
                                     'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
-                                    'id_group_cek' => $groupCek?->id,
+                                    'id_group_cek' => $idGroupCek,
                                 ]);
                             });
                             Notification::make()
-                                ->title('Pengajuan Berhasil Diapprove' . ($groupCek ? ' dan dikelompokkan ke Group Cek' : ''))
+                                ->title('Pengajuan Berhasil Diapprove' . ($idGroupCek ? ' dan dikelompokkan ke Group Cek' : ''))
                                 ->success()
                                 ->send();
                         })

@@ -13,7 +13,9 @@ class GroupCekForm
         return $schema
             ->components([
                 TextInput::make('no_cek'),
-                DatePicker::make('tanggal'),
+                DatePicker::make('tanggal')
+                    ->displayFormat('d M Y')
+                    ->native(false),
             ]);
     }
 }
