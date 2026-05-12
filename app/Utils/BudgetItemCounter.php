@@ -111,7 +111,7 @@ class BudgetItemCounter
         return $items->filter(function ($r) {
             return CustomizedRateChecker::check(
                 $r->itemAnggaran?->id,
-                $r->harga_satuan
+                (float) ($r->harga_satuan ?? 0)
             )['status'] === 'berubah';
         })->count();
     }
@@ -128,7 +128,7 @@ class BudgetItemCounter
 
             return [
                 'nama_item_anggaran' => $i?->nama_item_anggaran ?? '-',
-                'harga_satuan' => self::rate($i?->id, $r->harga_satuan, $i?->satuan_item_anggaran),
+                'harga_satuan' => self::rate($i?->id, (float) ($r->harga_satuan ?? 0), $i?->satuan_item_anggaran),
                 'sumber_dana' => $r->sumberDana?->sumber_dana,
                 'keterangan' => $r->keterangan,
 
@@ -162,7 +162,7 @@ class BudgetItemCounter
 
                     'items' => $rows->map(function ($r) {
                         $item = $r->itemAnggaran;
-                        $check = CustomizedRateChecker::check($item->id, $r->harga_satuan);
+                        $check = CustomizedRateChecker::check($item?->id, (float) ($r->harga_satuan ?? 0));
 
                         return [
                             'id_item_anggaran' => $item->id,

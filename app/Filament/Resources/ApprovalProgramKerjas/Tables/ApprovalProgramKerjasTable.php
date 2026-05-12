@@ -203,6 +203,42 @@ class ApprovalProgramKerjasTable
                     ])),
 
                 ApproveProgramKerjaAction::make(),
+
+                Action::make('approveProgramPlh')
+                    ->label('Approve Project')
+                    ->icon('heroicon-s-check-circle')
+                    ->color('success')
+                    ->visible(fn(ProgramKerja $record) => $user->hasRole('PLH') && $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve Project?')
+                    ->action(function (ProgramKerja $record) {
+                        app(ProgramKerjaStatusUpdater::class)->update(
+                            record: $record,
+                            toStatus: StatusApproval::DIAPPROVE_PLH,
+                            phase: 'Approved',
+                            actor: auth()->user(),
+                        );
+                        Notification::make()->title('Project Approved')->success()->send();
+                    })
+                    ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+
+                Action::make('rejectProgramPlh')
+                    ->label('Reject Project')
+                    ->icon('heroicon-m-x-circle')
+                    ->color('danger')
+                    ->visible(fn(ProgramKerja $record) => $user->hasRole('PLH') && $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
+                    ->requiresConfirmation()
+                    ->modalHeading('Reject Project?')
+                    ->action(function (ProgramKerja $record) {
+                        app(ProgramKerjaStatusUpdater::class)->update(
+                            record: $record,
+                            toStatus: StatusApproval::DIREJECT_PLH,
+                            phase: 'Rejected',
+                            actor: auth()->user(),
+                        );
+                        Notification::make()->title('Project Rejected')->success()->send();
+                    })
+                    ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
                 // Action::make('ajukanProgramKU')
                 //     ->label('Ajukan project')
                 //     ->icon('heroicon-s-check-circle')
@@ -303,6 +339,88 @@ class ApprovalProgramKerjasTable
                                     $updatedCount > 0
                                         ? "{$updatedCount} Project di approve"
                                         : 'Tidak ada project yang di approve'
+                                )
+                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion()
+                        ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+
+                    BulkAction::make('approveProgramPlhBulk')
+                        ->label('Approve Project')
+                        ->icon('heroicon-s-check-circle')
+                        ->color('success')
+                        ->visible(fn() => $user->hasRole('PLH'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Approve Project?')
+                        ->action(function (Collection $records) {
+                            $updatedCount = 0;
+                            $updater = app(ProgramKerjaStatusUpdater::class);
+
+                            $records->each(function ($record) use (&$updatedCount, $updater) {
+                                if ($record->status_approval == StatusApproval::DIAJUKAN_KE_PLH) {
+                                    try {
+                                        $updater->update(
+                                            record: $record,
+                                            toStatus: StatusApproval::DIAPPROVE_PLH,
+                                            phase: 'Approved',
+                                            actor: auth()->user(),
+                                            enforceTransition: true
+                                        );
+
+                                        $updatedCount++;
+                                    } catch (\Throwable $th) {
+                                        // silent
+                                    }
+                                }
+                            });
+
+                            Notification::make()
+                                ->title(
+                                    $updatedCount > 0
+                                        ? "{$updatedCount} Project di approve"
+                                        : 'Tidak ada project yang di approve'
+                                )
+                                ->{$updatedCount > 0 ? 'success' : 'warning'}()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion()
+                        ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
+
+                    BulkAction::make('rejectProgramPlhBulk')
+                        ->label('Reject Project')
+                        ->icon('heroicon-m-x-circle')
+                        ->color('danger')
+                        ->visible(fn() => $user->hasRole('PLH'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Reject Project?')
+                        ->action(function (Collection $records) {
+                            $updatedCount = 0;
+                            $updater = app(ProgramKerjaStatusUpdater::class);
+
+                            $records->each(function ($record) use (&$updatedCount, $updater) {
+                                if ($record->status_approval == StatusApproval::DIAJUKAN_KE_PLH) {
+                                    try {
+                                        $updater->update(
+                                            record: $record,
+                                            toStatus: StatusApproval::DIREJECT_PLH,
+                                            phase: 'Rejected',
+                                            actor: auth()->user(),
+                                            enforceTransition: true
+                                        );
+
+                                        $updatedCount++;
+                                    } catch (\Throwable $th) {
+                                        // silent
+                                    }
+                                }
+                            });
+
+                            Notification::make()
+                                ->title(
+                                    $updatedCount > 0
+                                        ? "{$updatedCount} Project di reject"
+                                        : 'Tidak ada project yang di reject'
                                 )
                                 ->{$updatedCount > 0 ? 'success' : 'warning'}()
                                 ->send();
