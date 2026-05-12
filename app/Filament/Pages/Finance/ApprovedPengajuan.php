@@ -267,7 +267,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             $body = str_replace('{{atas_nama}}', $transfer->atas_nama ?? '-', $body);
 
             if ($transferExec && $transferExec->bukti_transfer) {
-                $body .= "\n\nBukti Transfer: ".route('download.bukti', ['token' => Crypt::encryptString($transferExec->id)]);
+                $body .= "\n\nBukti Transfer: " . route('download.bukti', ['token' => Crypt::encryptString($transferExec->id)]);
             }
         }
 

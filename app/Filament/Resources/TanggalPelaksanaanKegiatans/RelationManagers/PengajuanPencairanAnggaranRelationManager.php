@@ -104,16 +104,32 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         Select::make('id_anggaran')
                             ->label('Item Anggaran')
                             ->live()
-                            ->options(function ($record) {
+                            ->options(function ($record, Get $get) {
+                                $currentParentId = $record?->id ?? null;
+
+                                // Ambil ID Rincian saat ini jika sedang dalam mode edit repeater
+                                // Filament menyimpan ID primary key baris tersebut di dalam key 'id'
+                                $currentDetailId = $get('id');
+
                                 return AnggaranProgramKerja::query()
-                                    ->where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                    ->where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord?->id)
                                     ->with('itemAnggaran')
                                     ->get()
-                                    ->filter(function ($apk) use ($record) {
-                                        // Hitung yang sudah diajukan untuk item ini di pengajuan LAIN
-                                        $diajukan = RincianItemPencairanAnggaran::where('id_anggaran', $apk->id)
-                                            ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
-                                            ->sum('jumlah_pengajuan');
+                                    ->filter(function ($apk) use ($currentParentId, $currentDetailId) {
+                                        // Hitung yang sudah diajukan di pengajuan LAIN
+                                        $queryDiajukan = RincianItemPencairanAnggaran::where('id_anggaran', $apk->id);
+
+                                        // Jika sudah ada parent (Pencairan Anggaran), kecualikan parent ini
+                                        if ($currentParentId) {
+                                            $queryDiajukan->where('id_pencairan_anggaran', '!=', $currentParentId);
+                                        }
+
+                                        // CRITICAL FIX: Jika sedang edit baris rincian ini, kecualikan id rincian ini agar tidak mengurangi budget sendiri
+                                        if ($currentDetailId) {
+                                            $queryDiajukan->where('id', '!=', $currentDetailId);
+                                        }
+
+                                        $diajukan = $queryDiajukan->sum('jumlah_pengajuan');
 
                                         return ($apk->total_budget_line - $diajukan) > 0;
                                     })
@@ -121,20 +137,31 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                         $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "")
                                     ]);
                             })
-                            ->afterStateUpdated(function ($state, $set, $record) {
+                            ->afterStateUpdated(function ($state, Set $set, Get $get, $record) {
                                 if (!$state) return;
 
                                 $budget = AnggaranProgramKerja::find($state);
                                 if (!$budget) return;
 
-                                // Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN (DB)
-                                $diajukanDiLain = RincianItemPencairanAnggaran::where('id_anggaran', $state)
-                                    ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
-                                    ->sum('jumlah_pengajuan');
+                                $currentParentId = $record?->id ?? null;
+                                $currentDetailId = $get('id'); // Ambil ID baris rincian saat ini
 
+                                // Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN
+                                $queryDiajukan = RincianItemPencairanAnggaran::where('id_anggaran', $state);
+
+                                if ($currentParentId) {
+                                    $queryDiajukan->where('id_pencairan_anggaran', '!=', $currentParentId);
+                                }
+
+                                if ($currentDetailId) {
+                                    $queryDiajukan->where('id', '!=', $currentDetailId);
+                                }
+
+                                $diajukanDiLain = $queryDiajukan->sum('jumlah_pengajuan');
                                 $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
 
-                                return $set('jumlah_pengajuan', max(0, $sisaBudget));
+                                // Set nilai default ke sisa budget maksimal yang tersedia
+                                $set('jumlah_pengajuan', max(0, (int)$sisaBudget));
                             })
                             ->preload()
                             ->required(),
@@ -149,39 +176,38 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->minValue(1)
                             ->required()
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get, $record) {
-                                if (blank($state)) {
-                                    return;
-                                }
+                                if (blank($state)) return;
 
-                                // 1. Ubah inputan user menjadi angka asli (hapus koma)
-                                $inputValue = (int) str_replace(',', '', $state);
-
-                                // 2. Ambil ID Anggaran yang sedang dipilih di baris (repeater) ini
+                                $inputValue = (int) preg_replace('/[^0-9]/', '', $state);
                                 $idAnggaran = $get('id_anggaran');
 
                                 if ($idAnggaran) {
                                     $budget = AnggaranProgramKerja::find($idAnggaran);
                                     if (!$budget) return;
 
-                                    // 3. Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN (DB)
-                                    // Kita mengecualikan pengajuan saat ini agar perhitungannya akurat
-                                    $diajukanDiLain = RincianItemPencairanAnggaran::where('id_anggaran', $idAnggaran)
-                                        ->where('id_pencairan_anggaran', '!=', $record->id ?? null)
-                                        ->sum('jumlah_pengajuan');
+                                    $currentParentId = $record?->id ?? null;
+                                    $currentDetailId = $get('id'); // Pastikan ambil ID rincian juga di sini
 
+                                    $queryDiajukan = RincianItemPencairanAnggaran::where('id_anggaran', $idAnggaran);
+
+                                    if ($currentParentId) {
+                                        $queryDiajukan->where('id_pencairan_anggaran', '!=', $currentParentId);
+                                    }
+
+                                    if ($currentDetailId) {
+                                        $queryDiajukan->where('id', '!=', $currentDetailId);
+                                    }
+
+                                    $diajukanDiLain = $queryDiajukan->sum('jumlah_pengajuan');
                                     $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
 
-                                    // 4. Cek apakah input lebih besar dari sisa budget
                                     if ($inputValue > $sisaBudget) {
+                                        $set('jumlah_pengajuan', max(0, (int)$sisaBudget));
 
-                                        // 5. Paksa set state (nilai) kembali ke sisa budget
-                                        $set('jumlah_pengajuan', max(0, $sisaBudget));
-
-                                        // 6. Tampilkan Notifikasi Toast kepada user
                                         Notification::make()
                                             ->warning()
                                             ->title('Melebihi Sisa Budget')
-                                            ->body('Sisa budget yang tersedia untuk item ini adalah Rp ' . number_format($sisaBudget, 0, ',', '.'))
+                                            ->body('Sisa budget tersedia: Rp ' . number_format($sisaBudget, 0, ',', '.'))
                                             ->send();
                                     }
                                 }
@@ -421,10 +447,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
-                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3;
+                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 2;
                     })
                     ->tooltip(function ($record) {
-                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3) {
+                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 2) {
                             return 'Pengajuan minimal dilakukan 3 hari kerja sebelum tanggal dibutuhkan';
                         }
                         return null;

@@ -32,14 +32,11 @@ class PengajuanPencairanAnggaransTable
                 ])->where('status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
             })
             ->groups([
-                Group::make('jenis_pencairan_anggaran')
-                    ->label('Jenis pencairan')
-                    ->collapsible(),
                 Group::make('tanggal_dibutuhkan')
                     ->label('Tanggal dibutuhkan')
                     ->collapsible(),
             ])
-            ->defaultGroup('jenis_pencairan_anggaran')
+            ->defaultGroup('tanggal_dibutuhkan')
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
                     ->label('Unit/division')
@@ -73,7 +70,7 @@ class PengajuanPencairanAnggaransTable
                         if (!$transfer) return null;
                         return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
                     })
-                    ->placeholder('-'),
+                    ->default('Cash'),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->alignStart()
                     ->listWithLineBreaks()
@@ -87,10 +84,6 @@ class PengajuanPencairanAnggaransTable
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->label('Jumlah yang diperlukan'),
-                TextColumn::make('status_approval')
-                    ->label('Status')
-                    ->badge()
-                    ->sortable(),
                 TextColumn::make('submitted_at')
                     ->label('Sisa Hari Approval')
                     ->badge()

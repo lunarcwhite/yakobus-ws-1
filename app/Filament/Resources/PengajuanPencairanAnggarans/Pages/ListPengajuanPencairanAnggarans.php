@@ -18,20 +18,31 @@ class ListPengajuanPencairanAnggarans extends ListRecords
     public function getTabs(): array
     {
         return [
-            'Submitted' => Tab::make()
+            'Submitted Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()
                     ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->where('jenis_pencairan_anggaran', 'Cash')
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('jenis_pencairan_anggaran', 'Cash')
                     ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
-            'Approved' => Tab::make()
-                ->icon('heroicon-m-clipboard-document-check')
+            'Submitted Transfer' => Tab::make()
+                ->icon('heroicon-m-document-text')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
+                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
+            // 'Approved' => Tab::make()
+            //     ->icon('heroicon-m-clipboard-document-check')
+            //     ->badge(PengajuanPencairanAnggaran::query()
+            //         ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            //         ->count())
+            //     ->modifyQueryUsing(fn(Builder $query) => $query
+            //         ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
             'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(PengajuanPencairanAnggaran::query()
