@@ -93,14 +93,26 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
                             $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
                         });
                 }),
-            // 'Diapprove' => Tab::make()
-            //     ->icon('heroicon-m-document-check')
-            //     ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())->count())
-            //     ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())),
-            // 'Direject' => Tab::make()
-            //     ->icon('heroicon-m-document-minus')
-            //     ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)->count())
-            //     ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)),
+            'Direject' => Tab::make()
+                ->icon('heroicon-m-document-minus')
+                ->badge(function () {
+                    $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::rejected());
+                        });
+
+                    return QueryUtils::applyAccessControl($query, 'programKerja')->count();
+                })
+                ->modifyQueryUsing(function (Builder $query) {
+                    return $query->whereHas('programKerja', function ($q) {
+                        $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+                    })
+                        ->whereHas('approvalProposal', function ($q) {
+                            $q->whereIn('status_approved', StatusApprovalProposal::rejected());
+                        });
+                }),
         ];
     }
 }
