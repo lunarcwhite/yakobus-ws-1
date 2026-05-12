@@ -10,6 +10,7 @@ class PengajuanPencairanAnggaran extends Model
     protected $table = 'pengajuan_pencairan_anggarans';
 
     protected $fillable = [
+        'id_group_cek',
         'id_tgl_frekuensi',
         'id_tanggal_pelaksanaan_kegiatan',
         'keterangan_kebutuhan_anggaran',
@@ -29,6 +30,10 @@ class PengajuanPencairanAnggaran extends Model
         'status_approval' => StatusApprovalPencairanAnggaran::class,
     ];
 
+    public function groupCek()
+    {
+        return $this->belongsTo(GroupCek::class, 'id_group_cek');
+    }
 
     public function tanggalFrekuensiPelaksanaanProject()
     {

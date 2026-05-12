@@ -17,6 +17,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Illuminate\Database\Eloquent\Collection;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\DatePicker;
+use App\Models\GroupCek;
+use Filament\Schemas\Components\Utilities\Get;
 
 class PengajuanPencairanAnggaransTable
 {
@@ -296,6 +304,80 @@ class PengajuanPencairanAnggaransTable
                             ->danger()
                             ->send();
                     }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulkApprove')
+                        ->label('Bulk Approve')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->schema([
+                            Toggle::make('create_group_cek')
+                                ->label('Buat Group Cek?')
+                                ->default(true)
+                                ->live(),
+                            TextInput::make('no_cek')
+                                ->label('No Cek')
+                                ->visible(fn(Get $get) => $get('create_group_cek')),
+                            DatePicker::make('tanggal')
+                                ->label('Tanggal Cek')
+                                ->displayFormat('d M Y')
+                                ->native(false)
+                                ->default(now())
+                                ->visible(fn(Get $get) => $get('create_group_cek')),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $groupCek = null;
+                            if ($data['create_group_cek'] ?? false) {
+                                $groupCek = GroupCek::create([
+                                    'no_cek' => $data['no_cek'] ?? null,
+                                    'tanggal' => $data['tanggal'] ?? null,
+                                ]);
+                            }
+
+                            $records->each(function ($record) use ($groupCek) {
+                                $record->update([
+                                    'approved_at' => now(),
+                                    'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                                    'id_group_cek' => $groupCek?->id,
+                                ]);
+                            });
+                            Notification::make()
+                                ->title('Pengajuan Berhasil Diapprove' . ($groupCek ? ' dan dikelompokkan ke Group Cek' : ''))
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkReject')
+                        ->label('Bulk Reject')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->schema([
+                            Textarea::make('catatan')
+                                ->label('Alasan Reject')
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $records->each(function ($record) use ($data) {
+                                $record->update([
+                                    'rejected_at' => now(),
+                                    'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                                ]);
+
+                                $record->catatanPengajuanPencairanAnggaran()->create([
+                                    'catatan' => $data['catatan'],
+                                    'created_by' => auth()->id(),
+                                ]);
+                            });
+
+                            Notification::make()
+                                ->title('Pengajuan Telah Direject')
+                                ->danger()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ])->visible(fn($livewire) => ($livewire->activeTab ?? null) === 'Cash'),
             ])
             ->striped()
             ->defaultSort('tanggal_dibutuhkan', 'asc');
