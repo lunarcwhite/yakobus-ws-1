@@ -15,7 +15,7 @@ class GroupCek extends Model
         'tanggal' => 'date',
     ];
 
-    public function pengajuanPencairanAnggarans()
+    public function pengajuanPencairanAnggaran()
     {
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_group_cek');
     }

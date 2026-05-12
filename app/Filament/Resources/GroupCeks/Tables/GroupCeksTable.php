@@ -13,31 +13,22 @@ class GroupCeksTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn($query) => $query->withCount('pengajuanPencairanAnggaran as totalPengajuan'))
             ->columns([
                 TextColumn::make('no_cek')
                     ->searchable(),
                 TextColumn::make('tanggal')
-                    ->date()
+                    ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('totalPengajuan')
+                    ->alignCenter()
+                    ->sortable(),
             ])
             ->filters([
                 //
             ])
             ->recordActions([
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }

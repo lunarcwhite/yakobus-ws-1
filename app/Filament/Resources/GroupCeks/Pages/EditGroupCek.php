@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\GroupCeks\Pages;
 
 use App\Filament\Resources\GroupCeks\GroupCekResource;
-use Filament\Actions\DeleteAction;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 
 class EditGroupCek extends EditRecord
@@ -13,7 +13,12 @@ class EditGroupCek extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            Action::make('lihat_group')
+                ->label('Kembali')
+                ->color('info')
+                ->url(function () {
+                    return url()->previous();
+                }),
         ];
     }
 }

@@ -35,7 +35,7 @@ class GroupCekResource extends Resource
     public static function getRelations(): array
     {
         return [
-            RelationManagers\PengajuanPencairanAnggaransRelationManager::class,
+            RelationManagers\PengajuanPencairanAnggaranRelationManager::class,
         ];
     }
 

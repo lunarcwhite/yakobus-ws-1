@@ -2,14 +2,19 @@
 
 namespace App\Filament\Resources\GroupCeks\RelationManagers;
 
+use Filament\Actions\AssociateAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DissociateAction;
+use Filament\Actions\DissociateBulkAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
+use App\Enums\StatusApprovalPencairanAnggaran;
 
-class PengajuanPencairanAnggaransRelationManager extends RelationManager
+class PengajuanPencairanAnggaranRelationManager extends RelationManager
 {
-    protected static string $relationship = 'pengajuanPencairanAnggarans';
+    protected static string $relationship = 'pengajuanPencairanAnggaran';
 
     protected static ?string $title = 'Data pengajuan';
 
@@ -57,7 +62,26 @@ class PengajuanPencairanAnggaransRelationManager extends RelationManager
                     ->label('Unit/division')
                     ->sortable(),
             ])
-            ->headerActions([])
+            ->headerActions([
+                AssociateAction::make()
+                    ->label('Tambah Pengajuan Cash')
+                    ->modalHeading('Tambah Pengajuan Cash ke Group')
+                    ->preloadRecordSelect()
+                    ->recordSelectOptionsQuery(
+                        fn(Builder $query) => $query
+                            ->where('jenis_pencairan_anggaran', 'Cash')
+                            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                            ->whereNull('id_group_cek')
+                    ),
+            ])
+            ->recordActions([
+                DissociateAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DissociateBulkAction::make(),
+                ]),
+            ])
             ->striped();
     }
 }
