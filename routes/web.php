@@ -77,26 +77,30 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
         'pengajuanPencairanAnggaran.programKerja',
     ]);
 
-    $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
+    $amount = $record->pengajuanPencairanAnggaran?->total_pencairan ?? 0;
     $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
 
     $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
     $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
-    $fullDescription = "$descPart1 $descPart2";
+    $fullDescription = "$descPart1 - $descPart2";
 
     $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+    $namaYangMengambil = $record->pengajuanAnggaranDiambil?->nama_yang_mengambil ?? '-';
+    $noKwitansi = $record->no_kwitansi ?? '-';
 
     $pdf = Pdf::loadView('pdf.kwitansi', [
-        'record' => $record,
+        'noKwitansi' => $noKwitansi,
+        'namaYangMengambil' => $namaYangMengambil,
         'amountText' => $amountText,
         'description' => $fullDescription,
         'tanggalDiambil' => $tanggalDiambilPIC,
+        'amountNumber' => $amount,
     ]);
 
-    $pdf->setPaper('a4', 'portrait');
+    $pdf->setPaper('a5', 'portrait');
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
-    $safeNo = str_replace(['/', '\\'], '-', $record->no_kwitansi ?? 'draft');
+    $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
     $filename = 'Kwitansi-' . $safeNo . '.pdf';
 
     $pdf->getDomPDF()->setHttpContext(
@@ -112,8 +116,102 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
     return $pdf->stream($filename);
 })->name('cetak.kwitansi');
 
+Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanPencairanAnggaran $record) {
+    $record->load([
+        'pengajuanAnggaranDiambil',
+        'tanggalPelaksanaanKegiatan.programKerja',
+        'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
+    ]);
+
+    $amount = $record->total_pencairan ?? 0;
+    $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
+
+    $descPart1 = $record->keterangan_kebutuhan_anggaran ?? '-';
+    $descPart2 = $record->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? $record->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
+    $fullDescription = "$descPart1 - $descPart2";
+
+    $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+    $namaYangMengambil = $record->pengajuanAnggaranDiambil?->nama_yang_mengambil ?? '-';
+    $noKwitansi = $record->pengajuanAnggaranDiambil?->no_kwitansi ?? '-';
+
+    $pdf = Pdf::loadView('pdf.kwitansi', [
+        'noKwitansi' => $noKwitansi,
+        'namaYangMengambil' => $namaYangMengambil,
+        'amountText' => $amountText,
+        'description' => $fullDescription,
+        'tanggalDiambil' => $tanggalDiambilPIC,
+        'amountNumber' => $amount,
+    ]);
+
+    $pdf->setPaper('a5', 'portrait');
+
+    $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
+    $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
+    $filename = 'Kwitansi-' . $safeNo . '.pdf';
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    return $pdf->stream($filename);
+})->name('cetak.pengambilan-dana');
+
 Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
 Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
+
+Route::get('/cetak-group-cek/{record}', function (\App\Models\GroupCek $record) {
+    $record->load([
+        'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
+        'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+        'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
+    ]);
+
+    $pdf = Pdf::loadView('cetak.group-cek', ['record' => $record])
+        ->setPaper('a4', 'portrait');
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    $safeNo = str_replace(['/', '\\'], '-', $record->no_cek ?? 'draft');
+    return $pdf->stream('GroupCek-' . $safeNo . '.pdf');
+})->name('cetak.group-cek');
+
+Route::get('/cetak-transfer-pengajuan/{record}', function (\App\Models\PengajuanPencairanAnggaran $record) {
+    $record->load([
+        'tanggalPelaksanaanKegiatan.programKerja.organization',
+        'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+        'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
+        'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
+    ]);
+
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
+        ->setPaper('a5', 'portrait');
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    return $pdf->stream('Transfer-Pengajuan-' . $record->id . '.pdf');
+})->name('cetak.transfer-pengajuan');
 
 Route::get('/go-to-penjadwalan', function () {
     $user = auth()->user();

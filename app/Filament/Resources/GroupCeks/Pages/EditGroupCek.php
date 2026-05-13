@@ -13,6 +13,12 @@ class EditGroupCek extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('Cetak')
+                ->label('Cetak')
+                ->icon('heroicon-o-printer')
+                ->url(fn(\App\Models\GroupCek $record) => route('cetak.group-cek', $record))
+                ->openUrlInNewTab()
+                ->color('success'),
             Action::make('lihat_group')
                 ->label('Kembali')
                 ->color('info')

@@ -19,7 +19,7 @@ class RincianItemPencairanAnggaran extends Model
     {
         static::saved(function ($model) {
             $model->updateParentTotal();
-            
+
             // If id_pencairan_anggaran was changed, update the old parent too
             if ($model->wasChanged('id_pencairan_anggaran')) {
                 $oldParentId = $model->getOriginal('id_pencairan_anggaran');

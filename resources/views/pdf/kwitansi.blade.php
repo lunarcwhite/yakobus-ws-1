@@ -1,48 +1,46 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Kwitansi</title>
     <style>
         * {
             box-sizing: border-box;
-            /* outline: 1px solid blue; */
         }
 
         body {
-
+            font-family: 'Courier New', Courier, monospace;
             font-size: 14px;
             color: #000;
+            margin: 0;
+            padding: 0;
         }
 
         .container {
-            font-family: monospace;
             width: 100%;
             padding: 20px;
         }
 
         .header-table {
             width: 100%;
-            margin-bottom: 5px;
+            margin-bottom: 15px;
         }
 
         .title {
             font-weight: bold;
-            font-size: 18px;
+            font-size: 16px;
             text-transform: uppercase;
+            margin-bottom: 5px;
         }
 
         .address {
-            /* font-weight: bold; */
+            font-weight: bold;
             font-size: 14px;
-        }
-
-        .logo-text {
-            margin-left: 20em;
-            height: auto;
+            line-height: 1.4;
         }
 
         .divider {
-            border-bottom: 3px solid #000;
+            border-bottom: 2px solid #000;
             margin-bottom: 25px;
             width: 100%;
         }
@@ -55,11 +53,12 @@
 
         .content-table td {
             vertical-align: top;
-            padding-bottom: 10px;
+            padding-bottom: 12px;
+            line-height: 1.4;
         }
 
         .label-col {
-            width: 140px;
+            width: 160px;
             white-space: nowrap;
         }
 
@@ -69,61 +68,43 @@
         }
 
         .value-col {
-            font-family: monospace;
-            /* Typewriter look */
-            font-size: 15px;
+            font-size: 14px;
         }
 
         .amount-text-box {
-            /* font-style: italic; */
             font-weight: bold;
         }
 
         /* Footer */
         .footer-table {
             width: 100%;
-            margin-top: 50px;
+            margin-top: 40px;
         }
 
         .amount-box {
             border: 2px solid #000;
-            padding: 10px 20px;
+            padding: 8px 15px;
             font-weight: bold;
             font-size: 14px;
             display: inline-block;
-            box-shadow: 3px 3px 0 #000;
-            /* Simulated shadow */
         }
 
         .signature-area {
             text-align: center;
-            width: 250px;
+            width: 350px;
         }
 
         .signature-line {
-            /* border-bottom: 1px solid #000;
-            padding-bottom: 5px;
-            font-weight: bold; */
+            margin-top: 60px;
         }
-
     </style>
 </head>
+
 <body>
-
-    {{--
-    <script type="text/php">
-        if ( isset($pdf) ) {
-            $script = "this.print({bUI: true, bSilent: false, bShrinkToFit: true});";
-            $pdf->get_cpdf()->addJS($script);
-        }
-    </script> --}}
-
     <div class="container">
-
-
         <table class="header-table">
             <tr>
-                <td style="align-items: center;">
+                <td style="vertical-align: top; text-align: left;">
                     <div class="title">YAYASAN ST. YAKOBUS</div>
                     <div class="address">
                         Jl. Pegangsaan Dua Km. 3,5<br>
@@ -131,30 +112,24 @@
                         14250
                     </div>
                 </td>
-                <td style="align-items: center;">
-
-                    <div class="logo-text">
-                        <img width="120px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="">
-                    </div>
+                <td style="vertical-align: top; text-align: right;">
+                    <img width="110px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="Logo">
                 </td>
             </tr>
         </table>
 
         <div class="divider"></div>
 
-
         <table class="content-table">
             <tr>
                 <td class="label-col">No. Kwitansi</td>
                 <td class="separator-col">:</td>
-                <td class="value-col">{{ $record->no_kwitansi ?? '-' }}</td>
+                <td class="value-col">{{ $noKwitansi }}</td>
             </tr>
             <tr>
                 <td class="label-col">Sudah terima dari</td>
                 <td class="separator-col">:</td>
-                <td class="value-col" style="text-transform: uppercase;">
-                    {{ $record->pengajuanAnggaranDiambil->nama_yang_mengambil ?? '-' }}
-                </td>
+                <td class="value-col">Yayasan Santo Yakobus</td>
             </tr>
             <tr>
                 <td class="label-col">Banyaknya Uang</td>
@@ -168,32 +143,28 @@
             <tr>
                 <td class="label-col">Untuk pembayaran</td>
                 <td class="separator-col">:</td>
-                <td class="value-col">
-                    {{ $description }}
-                </td>
+                <td class="value-col">{{ $description }}</td>
             </tr>
         </table>
-
 
         <table class="footer-table">
             <tr>
                 <td style="vertical-align: bottom;">
                     <div class="amount-box">
-                        Rp{{ number_format($record->pengajuanAnggaranDiambil->anggaran ?? 0, 0, ',', '.') }},00
+                        Rp{{ number_format($amountNumber, 0, ',', '.') }},00
                     </div>
                 </td>
                 <td style="text-align: right; vertical-align: bottom;">
                     <div style="float: right;">
                         <div class="signature-area">
-                            <p style="margin-bottom: 70px;">Jakarta, {{ $tanggalDiambil != '-' ? \Carbon\Carbon::parse($tanggalDiambil)->format('d F Y') : '-' }}
-                            </p>
-                            <div class="signature-line">( {{ $record->pengajuanAnggaranDiambil->nama_yang_mengambil ?? '' }} )</div>
+                            <p style="margin: 0;">Jakarta, {{ $tanggalDiambil != '-' ? \Carbon\Carbon::parse($tanggalDiambil)->format('d F Y') : '-' }}</p>
+                            <div class="signature-line">( {{ $namaYangMengambil }} )</div>
                         </div>
                     </div>
                 </td>
             </tr>
         </table>
-
     </div>
 </body>
+
 </html>

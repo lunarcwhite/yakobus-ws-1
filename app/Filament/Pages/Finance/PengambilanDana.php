@@ -128,7 +128,7 @@ class PengambilanDana extends Page implements HasTable
                 Action::make('pengambilanDana')
                     ->label('Pengambilan Dana')
                     ->icon('heroicon-o-banknotes')
-                    ->color('success')
+                    ->color('info')
                     ->modalHeading('Input Pengambilan Dana')
                     // Menggunakan mountUsing lebih stabil daripada fillForm untuk logika kompleks
                     ->mountUsing(function ($form, PengajuanPencairanAnggaran $record) {
@@ -198,7 +198,14 @@ class PengambilanDana extends Page implements HasTable
                             ->success()
                             ->send();
                     })
-                    ->modalWidth('md')
+                    ->modalWidth('md'),
+                Action::make('cetak')
+                    ->label('Cetak')
+                    ->icon('heroicon-o-printer')
+                    ->color('success')
+                    ->visible(fn(PengajuanPencairanAnggaran $record) => $record->pengajuanAnggaranDiambil !== null)
+                    ->url(fn(PengajuanPencairanAnggaran $record) => route('cetak.pengambilan-dana', $record))
+                    ->openUrlInNewTab()
             ])
             ->striped();
     }

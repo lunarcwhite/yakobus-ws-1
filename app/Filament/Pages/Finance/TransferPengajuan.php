@@ -165,6 +165,12 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     }),
             ])
             ->recordActions([
+                Action::make('cetak')
+                    ->label('Cetak')
+                    ->icon('heroicon-o-printer')
+                    ->color('success')
+                    ->url(fn (PengajuanPencairanAnggaran $record) => route('cetak.transfer-pengajuan', $record))
+                    ->openUrlInNewTab(),
                 Action::make('pembayaran')
                     ->label('Update bank sumber')
                     ->icon('heroicon-o-check-circle')
