@@ -9,15 +9,15 @@ class PengajuanAnggaranDiambil extends Model
     protected $table = 'pengajuan_anggaran_diambil';
 
     protected $fillable = [
-        'id_pengajuan_anggaran_diterima',
+        'id_pengajuan_pencairan_anggaran',
         'tanggal_diambil',
         'nama_yang_mengambil',
-        'anggaran',
+        'no_kwitansi',
         'keterangan',
     ];
 
-    public function pengajuanAnggaranDiterima()
+    public function pengajuanPencairanAnggaran()
     {
-        return $this->belongsTo(PengajuanAnggaranDiterima::class, 'id_pengajuan_anggaran_diterima');
+        return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pengajuan_pencairan_anggaran');
     }
 }

@@ -11,6 +11,7 @@ use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 use App\Enums\StatusApprovalPencairanAnggaran;
+use Filament\Tables\Columns\Summarizers\Sum;
 
 class PengajuanPencairanAnggaranRelationManager extends RelationManager
 {
@@ -49,6 +50,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
                     ->sortable(),
+                TextColumn::make('tanggal_dibutuhkan')
+                    ->label('Tanggal dibutuhkan')
+                    ->date('d M Y')
+                    ->sortable(),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->alignStart()
                     ->listWithLineBreaks()
@@ -57,7 +62,12 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->label('Jumlah yang diperlukan'),
+                    ->label('Jumlah yang diperlukan')
+                    ->summarize(
+                        Sum::make()
+                            ->label('Total')
+                            ->money('IDR', locale: 'id')
+                    ),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
                     ->label('Unit/division')
                     ->sortable(),
@@ -66,7 +76,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 AssociateAction::make()
                     ->label('Tambah Pengajuan Cash')
                     ->modalHeading('Tambah Pengajuan Cash ke Group')
+                    ->recordTitleAttribute('tanggal_dibutuhkan')
                     ->preloadRecordSelect()
+                    ->recordSelectSearchColumns(['tanggal_dibutuhkan'])
+                    ->multiple()
                     ->recordSelectOptionsQuery(
                         fn(Builder $query) => $query
                             ->where('jenis_pencairan_anggaran', 'Cash')

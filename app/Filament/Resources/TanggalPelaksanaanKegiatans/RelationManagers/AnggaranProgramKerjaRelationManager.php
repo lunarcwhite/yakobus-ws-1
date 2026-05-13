@@ -23,7 +23,6 @@ use Filament\Notifications\Notification;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\Repeater\TableColumn;
-use App\Enums\StatusApprovalProposal;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ItemAnggaran;

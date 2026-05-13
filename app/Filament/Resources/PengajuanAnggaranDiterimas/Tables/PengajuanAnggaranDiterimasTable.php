@@ -60,7 +60,7 @@ class PengajuanAnggaranDiterimasTable
                 //         ->action(function ($record, array $data) {
 
                 //             PengajuanAnggaranDiambil::firstOrCreate(
-                //                 ['id_pengajuan_anggaran_diterima' => $record->id],
+                //                 ['id_pengajuan_pencairan_anggaran' => $record->id_pengajuan_pencairan_anggaran],
                 //             );
 
                 //             $record->update($data);
@@ -118,7 +118,7 @@ class PengajuanAnggaranDiterimasTable
                     ->after(function (PengajuanAnggaranDiterima $record) {
 
                         PengajuanAnggaranDiambil::firstOrCreate(
-                            ['id_pengajuan_anggaran_diterima' => $record->id],
+                            ['id_pengajuan_pencairan_anggaran' => $record->id_pengajuan_pencairan_anggaran],
                         );
 
                     }),
@@ -133,18 +133,18 @@ class PengajuanAnggaranDiterimasTable
                     ->modalCancelActionLabel('Tutup')
                     ->modalContent(function ($record) {
                         $record->load([
-                            'pengajuanAnggaranDiambil',
+                            'pengajuanPencairanAnggaran.pengajuanAnggaranDiambil',
                             'pengajuanPencairanAnggaran.programKerja',
                         ]);
 
-                        $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
+                        $amount = $record->pengajuanPencairanAnggaran?->total_pencairan ?? 0;
                         $amountText = strtoupper(FormatTerbilang::make($amount)).' RUPIAH';
 
                         $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
                         $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
                         $fullDescription = "$descPart1 $descPart2";
 
-                        $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+                        $tanggalDiambilPIC = $record->pengajuanPencairanAnggaran?->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
 
                         return view('pdf.kwitansi-preview', [
                             'record' => $record,

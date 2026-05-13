@@ -45,6 +45,11 @@ class PengajuanPencairanAnggaranResource extends Resource
         return auth()->user()?->hasRole('KEUANGAN') ?? false;
     }
 
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Total pengajuan yang perlu approval';
+    }
+
     public static function form(Schema $schema): Schema
     {
         return PengajuanPencairanAnggaranForm::configure($schema);

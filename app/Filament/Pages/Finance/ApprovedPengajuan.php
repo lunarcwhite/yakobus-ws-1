@@ -43,7 +43,9 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
+
+    protected static ?string $pluralModelName = 'Approved Pengajuan';
 
     protected static ?string $navigationLabel = 'Approved Pengajuan';
 
@@ -68,9 +70,9 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             'Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Cash')->count()),
-            'Transfer langsung' => Tab::make()
+            'Transfer Langsung' => Tab::make()
                 ->icon('heroicon-m-clipboard-document')
-                ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer langsung')->count()),
+                ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer Langsung')->count()),
             'Transfer PIC' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer PIC')->count()),

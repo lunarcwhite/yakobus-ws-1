@@ -13,12 +13,21 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class GroupCekResource extends Resource
 {
     protected static ?string $model = GroupCek::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Tag;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $navigationLabel = 'Cek Tunai';
+
+    protected static ?string $pluralModelLabel = 'Cek Tunai';
 
     protected static ?string $recordTitleAttribute = 'no_cek';
 
