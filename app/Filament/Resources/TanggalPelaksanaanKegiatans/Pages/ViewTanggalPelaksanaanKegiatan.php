@@ -455,6 +455,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         // 2. Hitung jumlah relasi
         $countLinimasa = $currentRecord->linimasaProgramKerja()->count();
         $countPanitia = $currentRecord->panitiaEvent()->count();
+        $countTujuanKarakter = $currentRecord->karakterSpiritualEvent()->count();
         $countTujuan = $currentRecord->tujuanEvent()->count();
         $countMateri = $currentRecord->daftarMateri()->count();
         $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
@@ -770,12 +771,12 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat tujuan event')->count() > 0;
                             })
-                            ->icon($statusTujuan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusTujuan['is_found'] || $countTujuanKarakter > 0 ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('tujuan_state')
                                     ->heading($statusTujuan['data'])
-                                    ->description($statusTujuan['is_found'] ? 'Tujuan event sudah dibuat.' : 'Mulai dengan menambahkan data tujuan event.')
+                                    ->description($statusTujuan['is_found'] || $countTujuanKarakter > 0 ? 'Tujuan event sudah dibuat.' : 'Mulai dengan menambahkan data tujuan event.')
                                     ->icon($statusTujuan['icon'])
                                     ->visible(fn() => ! $statusTujuan['is_found'])
                                     ->footer([

@@ -498,7 +498,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-                CreateAction::make(),
+                CreateAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
             ])
             ->recordActions([
                 Action::make('add_notes')
@@ -931,8 +934,26 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                     ->closeModalByClickingAway(false),
 
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
+                DeleteAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Sinkronisasi budget event')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

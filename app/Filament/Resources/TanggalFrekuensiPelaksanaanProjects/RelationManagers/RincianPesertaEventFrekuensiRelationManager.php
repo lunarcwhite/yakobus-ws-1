@@ -211,6 +211,8 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         }
 
                         if ($countAdded > 0) {
+                            $this->updateLinimasa();
+
                             Notification::make()
                                 ->title('Berhasil menarik data')
                                 ->body($countAdded . " data siswa baru telah ditambahkan.")
@@ -262,7 +264,11 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             }
                         }
 
+
+
                         if ($countAdded > 0) {
+                            $this->updateLinimasa();
+
                             Notification::make()
                                 ->title('Berhasil menarik data guru')
                                 ->body($countAdded . " data guru baru telah ditambahkan.")
@@ -320,6 +326,8 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         }
 
                         if ($countAdded > 0) {
+                            $this->updateLinimasa();
+
                             Notification::make()
                                 ->title('Berhasil menarik data Head Division')
                                 ->body($countAdded . " data Head Division baru telah ditambahkan.")
@@ -334,16 +342,32 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         }
                     }),
                 CreateAction::make()
-                    ->label('Tambah peserta'),
+                    ->label('Tambah peserta')
+                    ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->after(fn() => $this->updateLinimasa()),
                 ]),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }
