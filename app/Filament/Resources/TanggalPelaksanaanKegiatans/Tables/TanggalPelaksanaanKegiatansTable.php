@@ -76,12 +76,12 @@ class TanggalPelaksanaanKegiatansTable
                     ->withSum('anggaranProgramKerja as total_budget', 'total_budget_line');
                 return QueryUtils::applyAccessControl($data, 'programKerja');
             })
-            ->groups([
-                Group::make('programKerja.nama_program_kerja')
-                    ->label('Project')
-                    ->collapsible(),
-            ])
-            ->defaultGroup('programKerja.nama_program_kerja')
+            // ->groups([
+            //     Group::make('programKerja.nama_program_kerja')
+            //         ->label('Project')
+            //         ->collapsible(),
+            // ])
+            // ->defaultGroup('programKerja.nama_program_kerja')
             ->filters([
                 SelectFilter::make('quartal_filter')
                     ->label('Filter Quartal')
@@ -116,37 +116,6 @@ class TanggalPelaksanaanKegiatansTable
                         }
                         return $query;
                     }),
-                // SelectFilter::make('status_approved')
-                //     ->label('Status approval')
-                //     ->indicator('Status approval')
-                //     ->options(function () {
-                //         // 1. Ambil opsi bawaan dari enum/class Anda
-                //         $options = StatusApprovalProposal::getOptions();
-
-                //         // 2. Tambahkan opsi custom untuk yang belum mengajukan
-                //         // Gunakan key string yang tidak akan bentrok dengan value status_approved Anda
-                //         $options['belum_mengajukan'] = 'Belum Mengajukan';
-
-                //         return $options;
-                //     })
-                //     ->query(function (Builder $query, array $data): Builder {
-                //         if (!empty($data['value'])) {
-                //             $status = $data['value'];
-
-                //             // 3. Cek apakah user memilih opsi custom 'belum_mengajukan'
-                //             if ($status === 'belum_mengajukan') {
-                //                 // Filter data yang BELUM memiliki relasi approvalProposal
-                //                 return $query->whereDoesntHave('approvalProposal');
-                //             }
-
-                //             // 4. Jika user memilih status normal, jalankan query seperti biasa
-                //             return $query->whereHas('approvalProposal', function ($q) use ($status) {
-                //                 $q->where('status_approved', $status);
-                //             });
-                //         }
-
-                //         return $query;
-                //     })
             ])
             ->striped()
             ->columns([
@@ -196,6 +165,9 @@ class TanggalPelaksanaanKegiatansTable
                         $tenggat = self::getQuartalForRecord($record);
                         return $tenggat ? $tenggat->nama_quartal . " - " . Carbon::parse($tenggat->tanggal_mulai)->translatedFormat('d M Y') : null;
                     }),
+                TextColumn::make('programKerja.nama_program_kerja')
+                    ->label('Nama project')
+                    ->wrap(),
                 TextColumn::make('nama_kegiatan')
                     ->label('Nama event')
                     ->formatStateUsing(function ($record) {
