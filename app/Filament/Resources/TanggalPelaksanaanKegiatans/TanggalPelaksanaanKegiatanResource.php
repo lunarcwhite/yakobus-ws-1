@@ -40,6 +40,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
 
     protected static ?string $navigationLabel = 'Perencanaan Event';
 
+    protected static ?string $pluralModelLabel = 'Perencanaan Event';
+
     public static function shouldRegisterNavigation(): bool
     {
         return auth()->user()->hasRole(['PIC']);
