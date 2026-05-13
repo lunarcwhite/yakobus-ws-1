@@ -90,7 +90,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
         // Aplikasikan query berdasarkan tab yang sedang di-klik
         match ($this->activeTab) {
             'Cash' => $query->where('jenis_pencairan_anggaran', 'Cash'),
-            'Transfer langsung' => $query->where('jenis_pencairan_anggaran', 'Transfer langsung'),
+            'Transfer Langsung' => $query->where('jenis_pencairan_anggaran', 'Transfer Langsung'),
             'Transfer PIC' => $query->where('jenis_pencairan_anggaran', 'Transfer PIC'),
             default => $query,
         };
@@ -273,7 +273,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             }
         }
 
-        $phone = preg_replace('/[^0-9]/', '', '089638878345'); //semestara kirim ke nomor rizuki, di prod ganti nomor ke $employee->mobile_phone
+        $phone = preg_replace('/[^0-9]/', '', '081247667191'); //semestara kirim ke nomor rizuki, di prod ganti nomor ke $employee->mobile_phone
         if (str_starts_with($phone, '0')) {
             $phone = '62' . substr($phone, 1);
         }

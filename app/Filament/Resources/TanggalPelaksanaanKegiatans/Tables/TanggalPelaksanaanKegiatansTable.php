@@ -76,12 +76,12 @@ class TanggalPelaksanaanKegiatansTable
                     ->withSum('anggaranProgramKerja as total_budget', 'total_budget_line');
                 return QueryUtils::applyAccessControl($data, 'programKerja');
             })
-            // ->groups([
-            //     Group::make('programKerja.nama_program_kerja')
-            //         ->label('Project')
-            //         ->collapsible(),
-            // ])
-            // ->defaultGroup('programKerja.nama_program_kerja')
+            ->groups([
+                Group::make('programKerja.nama_program_kerja')
+                    ->label('Project')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('programKerja.nama_program_kerja')
             ->filters([
                 SelectFilter::make('quartal_filter')
                     ->label('Filter Quartal')
