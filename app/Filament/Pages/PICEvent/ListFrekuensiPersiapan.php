@@ -111,21 +111,21 @@ class ListFrekuensiPersiapan extends Page implements HasTable
                 TextColumn::make('employee.nama')
                     ->label('PIC')
                     ->searchable(),
-                TextColumn::make('submitted_at')
-                    ->label('Status Persiapan')
-                    ->getStateUsing(function ($record) {
-                        if ($record->submitted_at !== null) {
-                            return 'Sudah submit';
-                        }
-                        return 'Belum submit';
-                    })
-                    ->badge()
-                    ->color(function ($record) {
-                        if ($record->submitted_at !== null) {
-                            return 'success';
-                        }
-                        return 'gray';
-                    }),
+                // TextColumn::make('submitted_at')
+                //     ->label('Status Persiapan')
+                //     ->getStateUsing(function ($record) {
+                //         if ($record->submitted_at !== null) {
+                //             return 'Sudah submit';
+                //         }
+                //         return 'Belum submit';
+                //     })
+                //     ->badge()
+                //     ->color(function ($record) {
+                //         if ($record->submitted_at !== null) {
+                //             return 'success';
+                //         }
+                //         return 'gray';
+                //     }),
             ])
             ->recordActions([
                 ViewAction::make()

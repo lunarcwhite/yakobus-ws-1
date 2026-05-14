@@ -81,6 +81,9 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->label('Nama Peserta')
                     ->placeholder('Nama lengkap peserta')
                     ->columnSpanFull(),
+                TextInput::make('unit')
+                    ->label('Unit / Rombongan Belajar')
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -94,6 +97,10 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('jenjang')
                     ->label('Jenjang')
+                    ->sortable()
+                    ->placeholder('-'),
+                TextColumn::make('unit')
+                    ->label('Unit / Rombel')
                     ->sortable()
                     ->placeholder('-'),
                 TextColumn::make('nama_peserta')
@@ -203,8 +210,9 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                     'id_kategori_aktor' => $kategoriAktor->id,
-                                    'jenjang' => $siswa->nama_rombongan_belajar,
+                                    'jenjang' => $jenjang->jenjang,
                                     'nama_peserta' => $siswa->nama_lengkap,
+                                    'unit' => $siswa->nama_rombongan_belajar,
                                 ]);
                                 $countAdded++;
                             }
@@ -227,26 +235,44 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         }
                     }),
                 Action::make('tarikDataGuru')
-                    ->label('Tarik Data Guru')
+                    ->label('Tarik Data Guru/Karyawan')
                     ->icon('heroicon-m-user-group')
                     ->color('success')
                     ->closeModalByClickingAway(false)
                     ->hidden(fn() => $this->isReadOnly())
                     ->schema([
-                        Select::make('id_employees')
-                            ->label('Pilih Guru / Karyawan')
+                        Select::make('unit')
+                            ->label('Unit')
+                            ->options(Employee::whereNotNull('unit')->distinct()->pluck('unit', 'unit'))
+                            ->searchable()
+                            ->preload()
+                            ->live(),
+                        Select::make('job_positions')
+                            ->label('Pilih Kategori')
                             ->multiple()
-                            ->options(Employee::pluck('nama', 'id'))
+                            ->options(function (callable $get) {
+                                $unit = $get('unit');
+                                $query = Employee::whereNotNull('job_position')->distinct();
+                                if ($unit) {
+                                    $query->where('unit', $unit);
+                                }
+                                return $query->pluck('job_position', 'job_position');
+                            })
                             ->searchable()
                             ->preload()
                             ->required(),
                     ])
                     ->action(function (array $data) {
-                        $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Guru']);
-                        $employees = Employee::whereIn('id', $data['id_employees'])->get();
+                        $query = Employee::whereIn('job_position', $data['job_positions']);
+                        if (!empty($data['unit'])) {
+                            $query->where('unit', $data['unit']);
+                        }
+                        $employees = $query->get();
 
                         $countAdded = 0;
                         foreach ($employees as $employee) {
+                            $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => $employee->job_position ?? 'Guru']);
+
                             $exists = RincianPesertaEventFrekuensi::where([
                                 'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                 'id_kategori_aktor' => $kategoriAktor->id,
@@ -257,8 +283,9 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                     'id_kategori_aktor' => $kategoriAktor->id,
-                                    'jenjang' => 'Guru',
+                                    'jenjang' => $employee->job_level ?? 'Guru',
                                     'nama_peserta' => $employee->nama,
+                                    'unit' => $employee->unit,
                                 ]);
                                 $countAdded++;
                             }
@@ -320,6 +347,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                     'id_kategori_aktor' => $kategoriAktor->id,
                                     'jenjang' => $namaOrg,
                                     'nama_peserta' => $namaPeserta,
+                                    'unit' => $namaOrg
                                 ]);
                                 $countAdded++;
                             }

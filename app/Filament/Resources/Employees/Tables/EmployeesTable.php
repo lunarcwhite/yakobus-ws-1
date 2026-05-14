@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Employees\Tables;
 use App\Models\Employee;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -22,6 +23,12 @@ class EmployeesTable
                     ->searchable(),
                 TextColumn::make('mobile_phone')
                     ->label('No. Telepon / WA')
+                    ->searchable(),
+                TextColumn::make('email')
+                    ->label('Email')
+                    ->searchable(),
+                TextColumn::make('unit')
+                    ->label('Unit')
                     ->searchable(),
                 TextColumn::make('job_position')->label('Jabatan')
                     ->searchable(),
@@ -61,7 +68,9 @@ class EmployeesTable
                             ->mapWithKeys(fn($value) => [$value => Str::limit($value, 30)])
                     ),
             ])
-            ->recordActions([])
+            ->recordActions([
+                EditAction::make()
+            ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),

@@ -41,7 +41,9 @@ class SyncEmployeeFromApi
                             'nama' => $employeeData['full_name'] ?? '',
                             'job_position' => $employeeData['main_job_position'] ?? null,
                             'job_level' => $employeeData['main_job_level'] ?? null,
-                            'mobile_phone' => $employeeData['mobile_phone'] ?? null
+                            'mobile_phone' => $employeeData['mobile_phone'] ?? null,
+                            'email' => $employeeData['email'] ?? null,
+                            'unit' => $employeeData['main_branch'] ?? null
                         ];
 
                         // Use updateOrCreate to avoid duplicates
@@ -53,8 +55,9 @@ class SyncEmployeeFromApi
                                 'nama' => $employeeDataMapped['nama'],
                                 'job_position' => $employeeDataMapped['job_position'],
                                 'job_level' => $employeeDataMapped['job_level'],
-                                'mobile_phone' => $employeeDataMapped['mobile_phone'] ?? null
-
+                                'mobile_phone' => $employeeDataMapped['mobile_phone'] ?? null,
+                                'email' => $employeeData['email'] ?? null,
+                                'unit' => $employeeData['main_branch'] ?? null
                             ]
                         );
                         $syncedCount++;

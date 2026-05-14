@@ -11,6 +11,7 @@ class RincianPesertaEventFrekuensi extends Model
         'id_tgl_frekuensi',
         'jenjang',
         'nama_peserta',
+        'unit',
     ];
 
     public function kategoriAktor()
