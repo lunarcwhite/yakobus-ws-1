@@ -78,7 +78,7 @@ class ViewPersiapan extends ViewRecord
 
     public function getContentTabLabel(): ?string
     {
-        return 'Event Preparation';
+        return 'Data Event';
     }
 
     public function getBreadcrumbs(): array
