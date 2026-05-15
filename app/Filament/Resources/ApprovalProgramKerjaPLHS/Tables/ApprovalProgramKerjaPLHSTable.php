@@ -24,6 +24,10 @@ use Illuminate\Support\HtmlString;
 
 class ApprovalProgramKerjaPLHSTable
 {
+    protected static array $memoizedGrandTotal = [];
+    protected static array $memoizedPlafonHtml = [];
+    protected static array $memoizedIssuesHtml = [];
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -63,9 +67,12 @@ class ApprovalProgramKerjaPLHSTable
                 ->label('Total budget unit')
                 ->money('IDR', locale: 'id')
                 ->state(function ($record) {
-                    return QueryUtils::getGrandTotalOwnerUnit([
-                        'organization_id' => $record->id
-                    ]);
+                    if (!isset(self::$memoizedGrandTotal[$record->id])) {
+                        self::$memoizedGrandTotal[$record->id] = QueryUtils::getGrandTotalOwnerUnit([
+                            'organization_id' => $record->id
+                        ]);
+                    }
+                    return self::$memoizedGrandTotal[$record->id];
                 })
                 ->alignCenter(),
 
@@ -73,9 +80,13 @@ class ApprovalProgramKerjaPLHSTable
                 ->label('Plafon Unit')
                 ->color('gray')
                 ->money('IDR', locale: 'id')
-                ->description(fn(Organization $record) => new HtmlString(
-                    "<div style='margin-top:6px;'>" . (OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '') . '</div>'
-                ))
+                ->description(function (Organization $record) {
+                    if (!isset(self::$memoizedPlafonHtml[$record->id])) {
+                        $html = OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '';
+                        self::$memoizedPlafonHtml[$record->id] = new HtmlString("<div style='margin-top:6px;'>{$html}</div>");
+                    }
+                    return self::$memoizedPlafonHtml[$record->id];
+                })
                 ->alignCenter(),
 
             TextColumn::make('validasi_isu')
@@ -83,7 +94,12 @@ class ApprovalProgramKerjaPLHSTable
                 ->html()
                 ->wrap()
                 ->width('40%')
-                ->state(fn(Organization $record) => OrganizationValidationBadgeHelper::issuesBadgeHtml($record))
+                ->state(function (Organization $record) {
+                    if (!isset(self::$memoizedIssuesHtml[$record->id])) {
+                        self::$memoizedIssuesHtml[$record->id] = OrganizationValidationBadgeHelper::issuesBadgeHtml($record);
+                    }
+                    return self::$memoizedIssuesHtml[$record->id];
+                })
                 ->action(self::viewValidationDetailsAction()),
 
         ];
@@ -161,22 +177,24 @@ class ApprovalProgramKerjaPLHSTable
                 ->modalDescription('Catatan revisi yang ditulis akan diterapkan ke SEMUA project yang diajukan oleh unit/division ini.')
                 ->modalSubmitActionLabel('Reject semua')
                 ->schema(function (Organization $record) {
-                    $result = OrganizationApprovalIssueChecker::execute(
-                        organizationId: (int) $record->id,
-                        status: [
-                            StatusApproval::DIAJUKAN_KE_PLH,
-                            StatusApproval::DIAPPROVE_PLH,
-                        ],
-                    );
-                    // dd($result);
-                    $issuesList = OrganizationIssueListMapper::make($result);
-
-                    return IssuePickerFormHelper::schema(
-                        issuesList: $issuesList,
-                        repeaterName: 'revisi',
-                        repeaterLabel: 'Keterangan revisi',
-                        maxHeight: 300,
-                    );
+                    static $schemaCache = [];
+                    if (!isset($schemaCache[$record->id])) {
+                        $result = OrganizationApprovalIssueChecker::execute(
+                            organizationId: (int) $record->id,
+                            status: [
+                                StatusApproval::DIAJUKAN_KE_PLH,
+                                StatusApproval::DIAPPROVE_PLH,
+                            ],
+                        );
+                        $issuesList = OrganizationIssueListMapper::make($result);
+                        $schemaCache[$record->id] = IssuePickerFormHelper::schema(
+                            issuesList: $issuesList,
+                            repeaterName: 'revisi',
+                            repeaterLabel: 'Keterangan revisi',
+                            maxHeight: 300,
+                        );
+                    }
+                    return $schemaCache[$record->id];
                 })
                 ->action(function (Organization $record, array $data) {
                     $pendingProkers = ProgramKerja::where('id_organization', $record->id)

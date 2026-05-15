@@ -30,7 +30,8 @@ class GenerateOccuranceDatesProject
         return match ($kegiatan->frekuensi) {
             StatusFrekuensi::Sekali => [$start->copy()],
             StatusFrekuensi::Harian => $this->generateByInterval($start, $end, 'addDay', $includeWeekend),
-            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeek', $includeWeekend),
+            StatusFrekuensi::Mingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend),
+            StatusFrekuensi::DuaMingguan => $this->generateByInterval($start, $end, 'addWeeks', $includeWeekend, 2),
             StatusFrekuensi::BiWeekly => $this->generateBiWeekly($kegiatan, $start, $end, $includeWeekend),
             StatusFrekuensi::Bulanan => $this->generateMonthlyInterval($start, $end, $includeWeekend),
             StatusFrekuensi::Bulan2 => $this->generateMonthlyInterval($start, $end, $includeWeekend, 2),
@@ -39,7 +40,7 @@ class GenerateOccuranceDatesProject
         };
     }
 
-    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend): array
+    private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend, int $count = 1): array
     {
         $dates = [];
         $current = $start->copy();
@@ -49,7 +50,7 @@ class GenerateOccuranceDatesProject
                 $dates[] = $current->copy();
             }
 
-            $current->{$incrementMethod}();
+            $current->{$incrementMethod}($count);
         }
 
         return $dates;
@@ -64,17 +65,29 @@ class GenerateOccuranceDatesProject
             return $dates;
         }
 
-        $targetDays = [
-            Hari::carbonDowFromIndo($config->hari1),
-            Hari::carbonDowFromIndo($config->hari2),
-        ];
+        $targetDays = [];
+
+        // Check if hari1 is not null/empty before adding
+        if (!empty($config->hari1)) {
+            $targetDays[] = Hari::carbonDowFromIndo($config->hari1);
+        }
+
+        // Check if hari2 is not null/empty before adding
+        if (!empty($config->hari2)) {
+            $targetDays[] = Hari::carbonDowFromIndo($config->hari2);
+        }
+
+        // If neither day was set in the database, prevent an infinite loop of doing nothing
+        if (empty($targetDays)) {
+            return $dates;
+        }
 
         $current = $start->copy();
 
         while ($current->lte($end)) {
             if (
                 (! $current->isWeekend() || $includeWeekend) &&
-                in_array($current->dayOfWeek, $targetDays)
+                in_array($current->dayOfWeek, $targetDays, true) // Added strict check (true) for safety
             ) {
                 $dates[] = $current->copy();
             }

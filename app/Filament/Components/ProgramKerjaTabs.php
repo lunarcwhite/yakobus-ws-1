@@ -239,7 +239,7 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function tanggalPelaksanaanTab($edit): Tab
+    protected static function tanggalPelaksanaanTab(bool $edit): Tab
     {
         return Tab::make('Tanggal pelaksanaan project')
             ->badge(function ($record) {
@@ -491,7 +491,7 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function projectBudgetTab($edit): Tab
+    protected static function projectBudgetTab(): Tab
     {
         return Tab::make('Project budget')
             ->badge(function ($record) {
@@ -511,176 +511,110 @@ class ProgramKerjaTabs
                     'Event budget distribution',
                     'Budget project',
                     [
-                        Tabs::make('Tabs')
-                            ->tabs([
-                                Tab::make('Perencanaan')
-                                    ->label(function ($record) {
-                                        $isDesainEmpty = empty($record->budgetGroupedTanggalPelaksanaanKegiatanDesain);
+                        TextEntry::make('total_budget')
+                            ->label('Total budget')
+                            ->weight('bold')
+                            ->default('Rp 0')
+                            ->belowContent(function ($state, $record) {
+                                if ($state == 'Rp 0') {
+                                    return AnggaranLinkHelper::make($record);
+                                } else {
+                                    return AnggaranLinkHelper::make(
+                                        record: $record,
+                                        isEdit: true
+                                    );
+                                }
+                            })
+                            ->color('primary'),
+                        RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
+                            ->hiddenLabel()
+                            ->schema([
+                                Section::make(function ($get) {
 
-                                        return $isDesainEmpty ? 'Desain' : 'Perencanaan';
-                                    })
+                                    $fullString = $get('nama_kegiatan') ?? 'Event';
+
+                                    return DisplayBudgetWithJustifyContentHelper::render($fullString);
+                                })
+                                    ->collapsed()
+                                    ->collapsible()
                                     ->schema([
-                                        Group::make()
-                                            ->schema([
-                                                TextEntry::make('total_budget')
-                                                    ->label('Total budget')
-                                                    ->weight('bold')
-                                                    ->default('Rp 0')
-                                                    ->belowContent(function ($state, $record) {
-                                                        if ($state == 'Rp 0') {
-                                                            return AnggaranLinkHelper::make($record);
-                                                        } else {
-                                                            return AnggaranLinkHelper::make(
-                                                                record: $record,
-                                                                isEdit: true
-                                                            );
-                                                        }
-                                                    })
-                                                    ->color('primary'),
-                                                TextEntry::make('max_anggaran')
-                                                    ->label('Project maximum budget')
-                                                    ->weight('bold')
-                                                    ->money('IDR', locale: 'id')
-                                                    ->hidden(function ($record) {
-                                                        if ($record->max_anggaran == 0) {
-                                                            return true;
-                                                        } else {
-                                                            return false;
-                                                        }
-                                                    })
-                                                    ->color('info'),
-                                            ])
-                                            ->columns(2),
-                                        RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
+                                        TextEntry::make('nama_kegiatan')
+                                            ->hiddenLabel()
+                                            ->hidden()
+                                            ->weight('bold')
+                                            ->color('primary'),
+                                        RepeatableEntry::make('budgetCategories')
                                             ->hiddenLabel()
                                             ->schema([
-                                                Section::make(function ($get) {
-
-                                                    $fullString = $get('nama_kegiatan') ?? 'Event';
-
-                                                    return DisplayBudgetWithJustifyContentHelper::render($fullString);
-                                                })
-                                                    ->collapsed()
-                                                    ->collapsible()
-                                                    ->schema([
-                                                        TextEntry::make('nama_kegiatan')
-                                                            ->hiddenLabel()
-                                                            ->hidden()
-                                                            ->weight('bold')
-                                                            ->color('primary')
-                                                            ->suffixAction(
-                                                                Action::make('edit_budget')
-                                                                    ->label('Edit budget event ini')
-                                                                    ->button()
-                                                                    ->action(function ($component, $record) {})
-                                                                    ->url(function ($component, $record) {
-                                                                        $itemPath = $component->getContainer()->getStatePath();
-
-                                                                        $itemData = data_get($record, $itemPath);
-
-                                                                        FacadesLog::info('itemData: ' . json_encode($itemData));
-                                                                        $kegiatanId = $itemData['id_event'] ?? null;
-
-                                                                        return UpdateAnggaranProgramKerjaResource::getUrl('create', ['programKerja' => $record->id, 'tanggalPelaksanaanKegiatan' => $kegiatanId]);
-                                                                    })
-
-                                                                    ->visible(function () use ($edit) {
-                                                                        return $edit;
-                                                                    })
-
-                                                                // ->url(function () {
-                                                                //     return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
-                                                                // }),
-                                                            )
-                                                            ->suffixAction(
-                                                                Action::make('submit_budget_event')
-                                                                    ->color('info')
-                                                                    ->label('Submit budget event ini')
-                                                                    ->button()
-                                                                    ->visible(function () use ($edit) {
-                                                                        return $edit;
-                                                                    })
-                                                                    ->requiresConfirmation()
-                                                                    ->modalHeading('Hapus Catatan?')
-                                                                    ->action(function ($state) {
-                                                                        dd($state);
-                                                                    })
-                                                            ),
-                                                        ...static::getBudgetTableSchema()
-                                                    ])
-                                                    ->columnSpanFull(),
-                                            ])
-                                            ->columnSpanFull()
-                                            ->contained(false),
-                                    ]),
-                                Tab::make('Desain_Asli') // Gunakan key unik agar tidak bentrok dengan label
-                                    ->label('Desain')
-                                    // 2. Sembunyikan tab jika data desain kosong
-                                    ->visible(function ($record) {
-                                        return ! empty($record->budgetGroupedTanggalPelaksanaanKegiatanDesain);
-                                    })
-                                    ->schema([
-                                        Group::make()
-                                            ->schema([
-                                                TextEntry::make('total_budget_desain')
-                                                    ->label('Total budget')
-                                                    ->weight('bold')
-                                                    ->default('Rp 0')
-                                                    ->belowContent(function ($state, $record) {
-                                                        if ($state == 'Rp 0') {
-                                                            return AnggaranLinkHelper::make($record);
-                                                        } else {
-                                                            return AnggaranLinkHelper::make(
-                                                                record: $record,
-                                                                isEdit: true
-                                                            );
-                                                        }
+                                                TextEntry::make('nama_kategori')
+                                                    ->formatStateUsing(function ($state) {
+                                                        return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
                                                     })
-                                                    ->color('primary'),
-                                                TextEntry::make('max_anggaran')
-                                                    ->label('Project maximum budget')
+                                                    ->hiddenLabel()
                                                     ->weight('bold')
-                                                    ->money('IDR', locale: 'id')
-                                                    ->hidden(function ($record) {
-                                                        if ($record->max_anggaran == 0) {
-                                                            return true;
-                                                        } else {
-                                                            return false;
-                                                        }
-                                                    })
                                                     ->color('info'),
-                                            ])
-                                            ->columns(2),
-                                        RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatanDesain')
-                                            ->hiddenLabel()
-                                            ->schema([
-                                                Section::make(function ($get) {
-
-                                                    $fullString = $get('nama_kegiatan') ?? 'Event';
-
-                                                    return DisplayBudgetWithJustifyContentHelper::render($fullString);
-                                                })
-                                                    ->collapsed()
-                                                    ->collapsible()
-                                                    ->schema([
-                                                        TextEntry::make('nama_kegiatan')
-                                                            ->hiddenLabel()
-                                                            ->hidden()
-                                                            ->weight('bold')
-                                                            ->color('primary'),
-                                                        ...static::getBudgetTableSchema()
-
+                                                RepeatableEntry::make('items')
+                                                    ->hiddenLabel()
+                                                    ->table([
+                                                        TableColumn::make('Budget item'),
+                                                        TableColumn::make('Rate'),
+                                                        TableColumn::make('Keterangan'),
+                                                        TableColumn::make('Qty'),
+                                                        TableColumn::make('Freq'),
+                                                        TableColumn::make('Vol'),
+                                                        TableColumn::make('Total'),
                                                     ])
-                                                    ->columnSpanFull(),
-                                            ])
-                                            ->columnSpanFull()
-                                            ->contained(false),
-                                    ]),
-                            ]),
+                                                    ->schema([
+                                                        TextEntry::make('nama_item_anggaran')
+                                                            ->label('Item Anggaran')
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('harga_satuan')
+                                                            ->label('Rate')
+                                                            ->html()
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('keterangan')
+                                                            ->label('Keterangan')
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('qty')->label('Q1')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('freq')->label('Q2')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('vol')->label('Q3')
+                                                            ->numeric()
+                                                            ->placeholder('-'),
+
+                                                        TextEntry::make('total_budget_line')
+                                                            ->label('Total')
+                                                            ->money('IDR', locale: 'id')
+                                                            ->placeholder('-'),
+                                                        // ->suffixAction(
+                                                        //     Action::make('delete_note_')
+                                                        //         ->icon('heroicon-m-trash')
+                                                        //         ->color('danger')
+                                                        //         ->tooltip('Hapus catatan ini')
+                                                        //         ->requiresConfirmation()
+                                                        //         ->modalHeading('Hapus Catatan?')
+                                                        //         ->action(function ($state) {
+                                                        //             dd($state);
+                                                        //         })
+                                                        // )
+                                                    ]),
+                                            ]),
+                                    ])
+                                    ->columnSpanFull(),
+                            ])
+                            ->columnSpanFull(),
                     ],
                 )->columnSpanFull(),
             ]);
     }
+
+
 
     protected static function overlapDateTab(): Tab
     {
@@ -834,69 +768,5 @@ class ProgramKerjaTabs
             ->map(fn($tab) => self::only($tab, $user))
             ->values()
             ->all();
-    }
-
-    private static function getBudgetTableSchema(): array
-    {
-        return [
-            RepeatableEntry::make('budgetCategories')
-                ->hiddenLabel()
-                ->schema([
-                    TextEntry::make('nama_kategori')
-                        ->formatStateUsing(function ($state) {
-                            return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
-                        })
-                        ->hiddenLabel()
-                        ->weight('bold')
-                        ->color('info'),
-                    RepeatableEntry::make('items')
-                        ->hiddenLabel()
-                        ->table([
-                            TableColumn::make('Budget item'),
-                            TableColumn::make('Rate'),
-                            TableColumn::make('Sumber dana'),
-                            TableColumn::make('Keterangan'),
-                            TableColumn::make('Qty'),
-                            TableColumn::make('Freq'),
-                            TableColumn::make('Vol'),
-                            TableColumn::make('Total'),
-
-                        ])
-                        ->schema([
-                            TextEntry::make('nama_item_anggaran')
-                                ->label('Item Anggaran')
-                                ->wrap()
-                                ->placeholder('-'),
-                            TextEntry::make('harga_satuan')
-                                ->label('Rate')
-                                ->html()
-                                ->placeholder('-'),
-                            TextEntry::make('sumber_dana')
-                                ->label('Sumber dana')
-                                ->wrap()
-                                ->placeholder('-'),
-                            TextEntry::make('keterangan')
-                                ->label('Keterangan')
-                                ->placeholder('-'),
-
-                            TextEntry::make('qty')->label('Q1')
-                                ->numeric()
-                                ->placeholder('-'),
-
-                            TextEntry::make('freq')->label('Q2')
-                                ->numeric()
-                                ->placeholder('-'),
-
-                            TextEntry::make('vol')->label('Q3')
-                                ->numeric()
-                                ->placeholder('-'),
-
-                            TextEntry::make('total_budget_line')
-                                ->label('Total')
-                                ->money('IDR', locale: 'id')
-                                ->placeholder('-'),
-                        ]),
-                ]),
-        ];
     }
 }

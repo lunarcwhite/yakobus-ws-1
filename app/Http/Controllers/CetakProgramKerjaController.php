@@ -34,6 +34,7 @@ class CetakProgramKerjaController extends Controller
         $filterOrganization = $request->input('organization', 'all');
         // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
         $filterStatus = $request->input('status_approval', 'all');
+        $filterInvestasi = $request->input('investasi', 'all');
 
         $query = ProgramKerja::with([
             'organization',
@@ -55,6 +56,11 @@ class CetakProgramKerjaController extends Controller
         // Apply filter status jika ada
         if (filled($filterStatus) && $filterStatus != 'all') {
             $query->where('status_approval', $filterStatus);
+        }
+
+        // Apply filter investasi jika ada
+        if ($filterInvestasi == 'non-investasi') {
+            $query->doesntHave('programKerjaInvestasi');
         }
 
         // Subquery untuk mendapatkan nama organization
@@ -101,6 +107,7 @@ class CetakProgramKerjaController extends Controller
             'filterOrganization' => $filterOrganization,
             // 'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
+            'filterInvestasi' => $filterInvestasi,
             'statusApproval' => $statusApproval,
         ]);
     }

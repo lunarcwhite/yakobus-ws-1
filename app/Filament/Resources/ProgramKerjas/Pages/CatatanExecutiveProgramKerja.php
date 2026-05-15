@@ -25,6 +25,8 @@ class CatatanExecutiveProgramKerja extends EditRecord
 {
     use HandlesDraftAction;
 
+    public ?string $actionType = null;
+
     protected static string $resource = ProgramKerjaResource::class;
 
     public function getRecord(): Model
@@ -105,7 +107,29 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 ->modalHeading('Beri catatan ke project ini?')
                 ->modalSubmitActionLabel('Ya')
                 ->action(function () {
+                    $this->actionType = 'catatan';
+                    $this->save();
+                }),
 
+            Action::make('approve')
+                ->label('Approve Project')
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalHeading('Approve Project?')
+                ->modalSubmitActionLabel('Ya, Approve')
+                ->action(function () {
+                    $this->actionType = 'approve';
+                    $this->save();
+                }),
+
+            Action::make('reject')
+                ->label('Reject Project')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading('Reject Project?')
+                ->modalSubmitActionLabel('Ya, Reject')
+                ->action(function () {
+                    $this->actionType = 'reject';
                     $this->save();
                 }),
 
@@ -126,6 +150,22 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 data: $data,
             );
 
+        if ($this->actionType === 'approve') {
+            app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
+                record: $record,
+                toStatus: \App\Enums\StatusApproval::DIAPPROVE_PLH,
+                phase: 'Approved',
+                actor: auth()->user(),
+            );
+        } elseif ($this->actionType === 'reject') {
+            app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
+                record: $record,
+                toStatus: \App\Enums\StatusApproval::DIREJECT_PLH,
+                phase: 'Rejected',
+                actor: auth()->user(),
+            );
+        }
+
         return $record;
     }
 
@@ -141,6 +181,11 @@ class CatatanExecutiveProgramKerja extends EditRecord
 
     protected function getSavedNotificationTitle(): ?string
     {
+        if ($this->actionType === 'approve') {
+            return 'Project Approved';
+        } elseif ($this->actionType === 'reject') {
+            return 'Project Rejected';
+        }
         return 'Project telah di beri catatan.';
     }
 }

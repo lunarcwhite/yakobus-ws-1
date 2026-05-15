@@ -9,7 +9,7 @@ use Illuminate\Support\HtmlString;
 class DisplayBudgetProjectHelper
 {
 
-    public static function make($idProgramKerja)
+    public static function make(int $idProgramKerja)
     {
         if (! $idProgramKerja) {
             return false;
