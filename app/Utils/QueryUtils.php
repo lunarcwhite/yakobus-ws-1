@@ -12,6 +12,7 @@ use App\Models\ProgramKerja;
 use App\Models\TujuanStrategis;
 use Illuminate\Support\Collection;
 use Carbon\Carbon;
+use App\Slug\PicProject;
 
 class QueryUtils
 {
@@ -154,7 +155,10 @@ class QueryUtils
         $query->where(function ($group) use ($userOrgId, $relationToProgram, $user) {
             if ($user->hasRole('PIC')) {
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
-                $group->whereHas($path, fn($q) => $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id)));
+                $group->whereHas($path, function ($q) use ($user) {
+                    $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                        ->where('id_peran', PicProject::getId());
+                });
             } else {
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
