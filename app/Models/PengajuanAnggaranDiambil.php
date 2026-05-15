@@ -13,6 +13,7 @@ class PengajuanAnggaranDiambil extends Model
         'tanggal_diambil',
         'nama_yang_mengambil',
         'no_kwitansi',
+        'jumlah_anggaran_yang_diambil',
         'keterangan',
     ];
 

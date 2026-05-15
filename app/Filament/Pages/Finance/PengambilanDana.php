@@ -11,6 +11,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use Filament\Pages\Page;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -56,7 +57,7 @@ class PengambilanDana extends Page implements HasTable
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
-                ]);
+                ])->withSum('pengajuanAnggaranDiambil', 'jumlah_anggaran_yang_diambil');
             })
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
@@ -75,19 +76,23 @@ class PengambilanDana extends Page implements HasTable
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
                     ->sortable(),
-                TextColumn::make('tanggal_dibutuhkan')
-                    ->label('Tanggal dibutuhkan')
-                    ->date('d M Y')
-                    ->sortable(),
-                TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
-                    ->alignStart()
-                    ->listWithLineBreaks()
-                    ->bulleted()
-                    ->label('Budget item'),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->label('Jumlah yang diperlukan'),
+                TextColumn::make('pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil')
+                    ->label('Total diambil')
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->placeholder('Rp 0'),
+                TextColumn::make('sisa_anggaran')
+                    ->label('Sisa')
+                    ->state(function ($record) {
+                        return $record->total_pencairan - ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
+                    })
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->color(fn($state) => $state > 0 ? 'warning' : 'success'),
             ])
             ->filters([
                 SelectFilter::make('id_group_cek')
@@ -129,83 +134,7 @@ class PengambilanDana extends Page implements HasTable
                     ->label('Pengambilan Dana')
                     ->icon('heroicon-o-banknotes')
                     ->color('info')
-                    ->modalHeading('Input Pengambilan Dana')
-                    // Menggunakan mountUsing lebih stabil daripada fillForm untuk logika kompleks
-                    ->mountUsing(function ($form, PengajuanPencairanAnggaran $record) {
-                        $record->refresh();
-                        $existingData = $record->pengajuanAnggaranDiambil;
-
-                        $form->fill([
-                            'tanggal_diambil' => $existingData?->tanggal_diambil ?? now(),
-                            'no_kwitansi' => $existingData?->no_kwitansi,
-                            'keterangan' => $existingData?->keterangan,
-
-                            // Logika Default:
-                            // 1. Ambil dari database jika sudah pernah diinput (existingData)
-                            // 2. Jika NULL (baru pertama kali), ambil dari relasi employee
-                            'nama_yang_mengambil' => $existingData?->nama_yang_mengambil
-                                ?? $record->tanggalPelaksanaanKegiatan?->employee?->nama,
-                        ]);
-                    })
-                    ->schema([
-                        DatePicker::make('tanggal_diambil')
-                            ->required()
-                            ->displayFormat('d M Y')
-                            ->native(false),
-                        Select::make('nama_yang_mengambil')
-                            ->label('Nama Yang Mengambil')
-                            ->options(function (PengajuanPencairanAnggaran $record) {
-                                // 1. Ambil semua panitia/aktor
-                                $options = AktorPanitiaProgramKerja::query()
-                                    ->whereHas('panitiaProgramKerja', function ($q) use ($record) {
-                                        $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan);
-                                    })
-                                    ->with('employee')
-                                    ->get()
-                                    ->pluck('employee.nama', 'employee.nama')
-                                    ->toArray();
-
-                                // 2. Ambil nama default dari employee kegiatan
-                                $defaultName = $record->tanggalPelaksanaanKegiatan?->employee?->nama;
-
-                                // 3. Jika nama default tidak ada di dalam list panitia, masukkan secara manual
-                                // agar tidak terkena validasi "invalid"
-                                if ($defaultName && !isset($options[$defaultName])) {
-                                    $options[$defaultName] = $defaultName;
-                                }
-
-                                return $options;
-                            })
-                            ->preload()
-                            ->required()
-                            ->searchable(),
-
-                        TextInput::make('no_kwitansi')
-                            ->label('Nomor Kwitansi'),
-
-                        Textarea::make('keterangan')
-                            ->rows(3)
-                    ])
-                    ->action(function (PengajuanPencairanAnggaran $record, array $data) {
-                        $record->pengajuanAnggaranDiambil()->updateOrCreate(
-                            ['id_pengajuan_pencairan_anggaran' => $record->id],
-                            $data
-                        );
-
-                        // Opsional: Notifikasi sukses
-                        Notification::make()
-                            ->title('Data berhasil disimpan')
-                            ->success()
-                            ->send();
-                    })
-                    ->modalWidth('md'),
-                Action::make('cetak')
-                    ->label('Cetak')
-                    ->icon('heroicon-o-printer')
-                    ->color('success')
-                    ->visible(fn(PengajuanPencairanAnggaran $record) => $record->pengajuanAnggaranDiambil !== null)
-                    ->url(fn(PengajuanPencairanAnggaran $record) => route('cetak.pengambilan-dana', $record))
-                    ->openUrlInNewTab()
+                    ->url(fn(PengajuanPencairanAnggaran $record) => PengajuanPencairanAnggaranResource::getUrl('view', ['record' => $record])),
             ])
             ->striped();
     }

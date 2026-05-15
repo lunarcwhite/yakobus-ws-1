@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\PengajuanPencairanAnggarans;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Filament\Resources\PengajuanPencairanAnggarans\RelationManagers\PengajuanAnggaranDiambilRelationManager;
 
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\CreatePengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\EditPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ListPengajuanPencairanAnggarans;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranForm;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranInfolist;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Tables\PengajuanPencairanAnggaransTable;
@@ -68,7 +70,7 @@ class PengajuanPencairanAnggaranResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            PengajuanAnggaranDiambilRelationManager::class,
         ];
     }
 
@@ -77,7 +79,8 @@ class PengajuanPencairanAnggaranResource extends Resource
         return [
             'index' => ListPengajuanPencairanAnggarans::route('/'),
             // 'create' => CreatePengajuanPencairanAnggaran::route('/create'),
-            // 'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
+            'view' => ViewPengajuanPencairanAnggaran::route('/{record}'),
+            'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
         ];
     }
 }

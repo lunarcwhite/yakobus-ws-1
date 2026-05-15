@@ -116,23 +116,24 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
     return $pdf->stream($filename);
 })->name('cetak.kwitansi');
 
-Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanPencairanAnggaran $record) {
+Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAnggaranDiambil $record) {
     $record->load([
-        'pengajuanAnggaranDiambil',
-        'tanggalPelaksanaanKegiatan.programKerja',
-        'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
+        'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja',
+        'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
     ]);
 
-    $amount = $record->total_pencairan ?? 0;
+    $parent = $record->pengajuanPencairanAnggaran;
+
+    $amount = $record->jumlah_anggaran_yang_diambil ?? 0;
     $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
 
-    $descPart1 = $record->keterangan_kebutuhan_anggaran ?? '-';
-    $descPart2 = $record->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? $record->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
+    $descPart1 = $parent->keterangan_kebutuhan_anggaran ?? '-';
+    $descPart2 = $parent->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? $parent->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? '-';
     $fullDescription = "$descPart1 - $descPart2";
 
-    $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
-    $namaYangMengambil = $record->pengajuanAnggaranDiambil?->nama_yang_mengambil ?? '-';
-    $noKwitansi = $record->pengajuanAnggaranDiambil?->no_kwitansi ?? '-';
+    $tanggalDiambilPIC = $record->tanggal_diambil ?? '-';
+    $namaYangMengambil = $record->nama_yang_mengambil ?? '-';
+    $noKwitansi = $record->no_kwitansi ?? '-';
 
     $pdf = Pdf::loadView('pdf.kwitansi', [
         'noKwitansi' => $noKwitansi,

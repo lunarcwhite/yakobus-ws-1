@@ -67,7 +67,7 @@ class PengajuanPencairanAnggaran extends Model
 
     public function pengajuanAnggaranDiambil()
     {
-        return $this->hasOne(PengajuanAnggaranDiambil::class, 'id_pengajuan_pencairan_anggaran', 'id');
+        return $this->hasMany(PengajuanAnggaranDiambil::class, 'id_pengajuan_pencairan_anggaran', 'id');
     }
 
     public function catatanPengajuanPencairanAnggaran()
