@@ -255,7 +255,6 @@
         .text-right {
             text-align: right;
         }
-
     </style>
 </head>
 
@@ -349,6 +348,8 @@
                     <tbody>
                         @php
                         $totalBudget = 0;
+                        $totalSpp = 0;
+                        $totalBos = 0;
                         $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
                         $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
 
@@ -373,6 +374,8 @@
                             $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
 
                             $totalBudget += $totalAnggaranBaris;
+                            $totalSpp += $valSpp;
+                            $totalBos += $valBos;
                             @endphp
 
                             <td>Rp {{ number_format($totalAnggaranBaris, 0, ',', '.') }}</td>
@@ -435,6 +438,13 @@
                         : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
                         @endphp
                         <tr>
+                            <td colspan="3" class="text-right"><strong>TOTAL</strong></td>
+                            <td class="text-right"><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
+                            <td class="text-right"><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
+                            <td class="text-right"><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                            <td colspan="3"></td>
+                        </tr>
+                        <tr>
                             <td colspan="9" class="text-right">
                                 <strong style="font-size: 16px;">Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>
                             </td>
@@ -466,7 +476,6 @@
             // Buka di tab baru
             window.open(url.toString(), '_blank');
         }
-
     </script>
 </body>
 
