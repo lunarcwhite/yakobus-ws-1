@@ -73,9 +73,9 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             'Transfer Langsung' => Tab::make()
                 ->icon('heroicon-m-clipboard-document')
                 ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer Langsung')->count()),
-            'Transfer PIC' => Tab::make()
-                ->icon('heroicon-m-document-text')
-                ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer PIC')->count()),
+            // 'Transfer PIC' => Tab::make()
+            //     ->icon('heroicon-m-document-text')
+            //     ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer PIC')->count()),
         ];
     }
 
@@ -91,7 +91,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
         match ($this->activeTab) {
             'Cash' => $query->where('jenis_pencairan_anggaran', 'Cash'),
             'Transfer Langsung' => $query->where('jenis_pencairan_anggaran', 'Transfer Langsung'),
-            'Transfer PIC' => $query->where('jenis_pencairan_anggaran', 'Transfer PIC'),
+            // 'Transfer PIC' => $query->where('jenis_pencairan_anggaran', 'Transfer PIC'),
             default => $query,
         };
 

@@ -79,9 +79,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                                 'Preparation' => 'Preparation',
                                 'Implementation and Monitoring' => 'Implementation and Monitoring',
                                 'Reporting and Evaluation' => 'Reporting and Evaluation',
-                            ])
-                            ->dehydrated(true)
-                            ->disabled(),
+                            ]),
                         Select::make('id_employee')
                             ->label('PIC')
                             ->relationship('employee', 'nama')

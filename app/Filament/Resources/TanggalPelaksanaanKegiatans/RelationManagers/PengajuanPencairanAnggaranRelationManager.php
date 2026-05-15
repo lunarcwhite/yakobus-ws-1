@@ -231,7 +231,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->options([
                                 'Cash' => 'Cash',
                                 'Transfer Langsung' => 'Transfer Langsung',
-                                'Transfer PIC' => 'Transfer PIC',
+                                // 'Transfer PIC' => 'Transfer PIC',
                             ])
                             ->live()
                             ->afterStateUpdated(function ($state, $record) {

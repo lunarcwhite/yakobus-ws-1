@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
@@ -52,15 +53,31 @@ class ViewPencairan extends ViewRecord
                 Fieldset::make('Budget')
                     ->schema([
                         TextEntry::make('budget_plan')
+                            ->color('primary')
                             ->state(function ($record) {
                                 return $record->anggaranProgramKerja()->sum('total_budget_line');
                             })
                             ->money('IDR', locale: 'id')
                             ->default('tes'),
+                        TextEntry::make('draft_pengajuan')
+                            ->color('gray')
+                            ->label('Draft / Rejected')
+                            ->state(function ($record) {
+                                return $record->pengajuanPencairanAnggaran()->whereIn('status_approval', StatusApprovalPencairanAnggaran::canEdit())->sum('total_pencairan');
+                            })
+                            ->money('IDR', locale: 'id'),
                         TextEntry::make('pengajuan_pencairan')
+                            ->color('info')
                             ->label('Submitted')
                             ->state(function ($record) {
-                                return $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                                return $record->pengajuanPencairanAnggaran()->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)->sum('total_pencairan');
+                            })
+                            ->money('IDR', locale: 'id'),
+                        TextEntry::make('approved')
+                            ->color('success')
+                            ->label('Approved')
+                            ->state(function ($record) {
+                                return $record->pengajuanPencairanAnggaran()->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)->sum('total_pencairan');
                             })
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('budget_left')
@@ -70,7 +87,7 @@ class ViewPencairan extends ViewRecord
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
-                    ->columns(3)
+                    ->columns(5)
             ]);
     }
 }

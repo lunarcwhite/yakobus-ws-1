@@ -339,7 +339,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
             [
-                'kegiatan' => 'Membuat daftar rincian daftar peserta',
+                'kegiatan' => 'Membuat rincian daftar peserta',
                 'output' => 'Daftar peserta event',
                 'input_phase' => 'Preparation',
                 'slug' => "{$tanggalId}/persiapan?relation=peserta"
@@ -434,7 +434,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
         $additionalTasks = [
             [
-                'kegiatan' => 'Membuat daftar rincian daftar peserta',
+                'kegiatan' => 'Membuat rincian daftar peserta',
                 'output' => 'Daftar peserta event',
                 'input_phase' => 'Preparation',
                 'slug' => "{$tanggalId}/persiapan?relation=peserta"

@@ -277,7 +277,7 @@ class PengajuanPencairanAnggaransTable
                                 Radio::make('group_cek_option')
                                     ->label('Opsi Group Cek')
                                     ->options([
-                                        'none' => 'Tidak Ada',
+                                        // 'none' => 'Tidak Ada',
                                         'new' => 'Buat Baru',
                                         'existing' => 'Pilih Existing',
                                     ])
@@ -408,7 +408,7 @@ class PengajuanPencairanAnggaransTable
                             Radio::make('group_cek_option')
                                 ->label('Opsi Group Cek')
                                 ->options([
-                                    'none' => 'Tidak Ada',
+                                    // 'none' => 'Tidak Ada',
                                     'new' => 'Buat Baru',
                                     'existing' => 'Pilih Existing',
                                 ])

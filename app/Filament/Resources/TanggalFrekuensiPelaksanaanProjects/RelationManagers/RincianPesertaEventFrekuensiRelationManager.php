@@ -34,7 +34,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->where('kegiatan', 'Membuat rincian daftar peserta')
             ->exists();
     }
 
@@ -50,7 +50,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
         }
 
         $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->where('kegiatan', 'Membuat rincian daftar peserta')
             ->first();
 
         return $linimasa?->status === 1;
@@ -390,7 +390,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
     protected function updateLinimasa(): void
     {
         $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Membuat daftar rincian daftar peserta')
+            ->where('kegiatan', 'Membuat rincian daftar peserta')
             ->update([
                 'aktual_selesai' => now(),
                 'status' => 1,
