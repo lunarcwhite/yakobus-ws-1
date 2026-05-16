@@ -3,6 +3,9 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TujuanKarakterSpiritual;
+use App\Traits\HasLoadDataAction;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -13,13 +16,16 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\DB;
 
 class EditTujuanEvent extends EditRecord
 {
+    use HasLoadDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getHeaderActions(): array
@@ -38,6 +44,16 @@ class EditTujuanEvent extends EditRecord
 
                     return $previousUrl;
                 }),
+            $this->getLoadDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'tujuanEvent' => ['tujuan_event'],
+                    'karakterSpiritualEvent' => ['id_tujuan_karakter_spiritual'],
+                ],
+                'tujuanEvent'
+            ),
         ];
     }
 
@@ -111,7 +127,9 @@ class EditTujuanEvent extends EditRecord
                             ->schema([
                                 Select::make('id_tujuan_karakter_spiritual')
                                     ->preload()
-                                    ->relationship('tujuanKarakterSpiritual', 'tujuan')
+                                    ->options(
+                                        TujuanKarakterSpiritual::pluck('tujuan', 'id')->toArray()
+                                    )
                                     ->hiddenLabel(),
                             ])
                     ])->columnSpanFull(),
@@ -130,13 +148,13 @@ class EditTujuanEvent extends EditRecord
             return;
         }
 
-        $minTanggal = $record->tujuanEvent()->min('created_at');
-        $maxTanggal = $record->tujuanEvent()->max('updated_at');
+        $minTanggal = $record->tujuanEvent()->min('created_at') ?? now();
+        $maxTanggal = $record->tujuanEvent()->max('updated_at') ?? now();
 
         // Gunakan updateOrCreate untuk efisiensi
         $record->linimasaProgramKerja()->updateOrCreate(
             // Kriteria pencarian data (unik)
-            ['kegiatan' => "Membuat daftar tujuan"],
+            ['kegiatan' => "Membuat tujuan event"],
 
             // Data yang diinsert (jika baru) atau diupdate (jika ada)
             [
@@ -144,7 +162,7 @@ class EditTujuanEvent extends EditRecord
                 'id_employee' => $employeeId,
                 'rencana_mulai' => $minTanggal,
                 'rencana_selesai' => $maxTanggal,
-                'output' => "Daftar tujuan event",
+                'output' => "Tujuan event",
                 'aktual_selesai' => $maxTanggal,
                 'url_file' => null,
                 'status' => true,

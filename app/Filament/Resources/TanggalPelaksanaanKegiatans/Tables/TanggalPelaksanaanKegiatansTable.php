@@ -7,10 +7,12 @@ use Carbon\Carbon;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Request;
+use App\Models\TanggalPelaksanaanKegiatan;
 
 class TanggalPelaksanaanKegiatansTable
 {
@@ -21,65 +23,57 @@ class TanggalPelaksanaanKegiatansTable
 
         return $table
             ->heading(function () use ($namaProgramKerja) {
-                // Perbaikan minor: Tambahkan kurung pada ?? agar string tidak error saat null
                 return "List event dari project " . ($namaProgramKerja ?? '');
             })
             ->modifyQueryUsing(function (Builder $query) use ($idProgramKerja) {
                 return $query->where('id_program_kerja', $idProgramKerja)
-                    // 1. Eager Load Relasi
+                    // Eager Load Relasi
                     ->with('eventSatuJoin:id_event_1,nama_kegiatan') // Optimal: Ambil kolom yg butuh saja
-
-                    // 2. Filter id_event_2 menggunakan Relasi Eloquent (Sangat Cepat & Hemat Memori)
-                    // Pastikan Anda sudah membuat relasi eventDuaJoin() di model TanggalPelaksanaanKegiatan
                     ->whereDoesntHave('eventDuaJoin')
                     ->orderBy('tanggal_mulai_kegiatan', 'asc');
-
-                /* Alternatif jika Anda TIDAK ingin menggunakan relasi whereDoesntHave:
-                    ->whereNotIn('id', function ($subquery) {
-                        $subquery->select('id_event_2')
-                                 ->from('join_tanggal_pelaksanaan_kegiatans')
-                                 ->whereNotNull('id_event_2');
-                    });
-                    */
             })
             ->filters([
                 SelectFilter::make('quartal_filter')
-                    ->schema([
-                        Select::make('quartal_id')
-                            ->label('Filter Quartal')
-                            ->options(function () {
-                                return QuartalDate::all()->mapWithKeys(function ($q) {
-                                    $start = Carbon::parse($q->tanggal_mulai)->format('d M');
-                                    $end = Carbon::parse($q->tanggal_selesai)->format('d M');
-                                    return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
-                                });
-                            })
-                            ->placeholder('Pilih Quartal')
-                            // TAMBAHKAN KODE DEFAULT DI SINI
-                            ->default(function () {
-                                // Ambil tanggal hari ini, tapi ubah tahunnya ke 2000 (sesuai data dummy di DB)
-                                $fakeCurrentDate = now()->year(2000)->format('Y-m-d');
+                    ->label('Filter Quartal')
+                    ->indicator('Quartal')
+                    ->options(function () {
+                        return QuartalDate::all()->mapWithKeys(function ($q) {
+                            $start = Carbon::parse($q->tanggal_mulai)->format('d M');
+                            $end = Carbon::parse($q->tanggal_selesai)->format('d M');
+                            return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
+                        });
+                    })
+                    ->default(function () {
+                        $fakeCurrentDate = now()->year(2000)->format('Y-m-d');
 
-                                // Cari quartal di mana tanggal hari ini berada di antara mulai dan selesai
-                                $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $fakeCurrentDate)
-                                    ->whereDate('tanggal_selesai', '>=', $fakeCurrentDate)
-                                    ->first();
+                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $fakeCurrentDate)
+                            ->whereDate('tanggal_selesai', '>=', $fakeCurrentDate)
+                            ->first();
 
-                                // Kembalikan ID-nya jika ketemu, jika tidak kembalikan null
-                                return $currentQuartal?->id;
-                            })
-                    ])
+                        return $currentQuartal?->id;
+                    })
+
                     ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['quartal_id'])) {
-                            $quartal = QuartalDate::find($data['quartal_id']);
+                        if (!empty($data['value'])) {
+                            $quartal = QuartalDate::find($data['value']);
 
                             if ($quartal) {
                                 $start = Carbon::parse($quartal->tanggal_mulai)->format('m-d');
                                 $end = Carbon::parse($quartal->tanggal_selesai)->format('m-d');
 
                                 return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function (Builder $q) use ($start, $end) {
-                                    $q->whereRaw("DATE_FORMAT(tanggal_mulai, '%m-%d') >= ?", [$start])
-                                        ->whereRaw("DATE_FORMAT(tanggal_mulai, '%m-%d') <= ?", [$end]);
+                                    // Cek apakah tanggal menyilang tahun (misal: Des ke Jan)
+                                    if ($start > $end) {
+                                        // Jika menyilang, gunakan OR (Bulan >= Des ATAU Bulan <= Jan)
+                                        $q->where(function ($subQ) use ($start, $end) {
+                                            $subQ->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') >= ?", [$start])
+                                                ->orWhereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') <= ?", [$end]);
+                                        });
+                                    } else {
+                                        // Jika di tahun yang sama, gunakan AND seperti biasa
+                                        $q->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') >= ?", [$start])
+                                            ->whereRaw("DATE_FORMAT(tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai, '%m-%d') <= ?", [$end]);
+                                    }
                                 });
                             }
                         }

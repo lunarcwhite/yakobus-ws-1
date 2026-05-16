@@ -23,9 +23,12 @@ use App\Models\DaftarMateri;
 use App\Models\Employee;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Schemas\Components\Grid;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Traits\HasLoadDataAction;
 
 class EditRundownEvent extends EditRecord
 {
+    use HasLoadDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getHeaderActions(): array
@@ -44,6 +47,25 @@ class EditRundownEvent extends EditRecord
 
                     return $previousUrl;
                 }),
+
+            $this->getLoadDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'rundownEvent' => [
+                        'tanggal',
+                        'jam_mulai',
+                        'jam_selesai',
+                        'aktivitas',
+                        'id_daftar_materi',
+                        'PIC',
+                        'lokasi',
+                        'keterangan',
+                    ],
+                ],
+                'rundownEvent'
+            ),
         ];
     }
 

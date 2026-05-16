@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\ProgramKerja;
 
 use App\Enums\StatusApproval;
 use App\Filament\Helpers\DisplayBudgetProjectHelper;
@@ -37,7 +37,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
+    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
     protected static ?int $navigationSort = 99;
 

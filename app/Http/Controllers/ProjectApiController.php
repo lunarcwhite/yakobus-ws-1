@@ -51,6 +51,10 @@ class ProjectApiController extends Controller
                 $query->where('id_organization', $request->unit_id);
             }
 
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
+            }
+
             $projects = $query->get();
 
             $formattedProjects = $projects->map(function ($project) {
@@ -76,6 +80,10 @@ class ProjectApiController extends Controller
 
             if ($request->filled('unit_id')) {
                 $query->where('id_organization', $request->unit_id);
+            }
+
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
             }
 
             $projects = $query->get();
@@ -162,13 +170,19 @@ class ProjectApiController extends Controller
         }
     }
 
-    public function getAllProjectPhase()
+    public function getAllProjectPhase(Request $request)
     {
         try {
-            $projects = ProgramKerja::with([
+            $query = ProgramKerja::with([
                 'faseProgramKerja.faseAktifitas',
                 'faseProgramKerja.aktivitasKunci',
-            ])->orderBy('created_at', 'desc')->get();
+            ])->orderBy('created_at', 'desc');
+
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
+            }
+
+            $projects = $query->get();
 
             $formattedData = $projects->map(function ($project) {
                 return $this->formatPhaseProjectGroup($project);
@@ -206,13 +220,18 @@ class ProjectApiController extends Controller
         }
     }
 
-    public function getAllProjectTanggalPelaksanaan()
+    public function getAllProjectTanggalPelaksanaan(Request $request)
     {
         try {
 
-            $projects = ProgramKerja::with('tanggalPelaksanaanKegiatan')
-                ->orderBy('created_at', 'desc')
-                ->get();
+            $query = ProgramKerja::with('tanggalPelaksanaanKegiatan')
+                ->orderBy('created_at', 'desc');
+
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
+            }
+
+            $projects = $query->get();
 
             $formattedData = $projects->map(function ($project) {
                 return $this->formatProjectSchedule($project);
@@ -248,15 +267,21 @@ class ProjectApiController extends Controller
         }
     }
 
-    public function getAllProjectRaci()
+    public function getAllProjectRaci(Request $request)
     {
         try {
 
-            $projects = ProgramKerja::with([
+            $query = ProgramKerja::with([
                 'aktor.employee',
                 'aktor.darci',
                 'aktor.peran',
-            ])->orderBy('created_at', 'desc')->get();
+            ])->orderBy('created_at', 'desc');
+
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
+            }
+
+            $projects = $query->get();
 
             $formattedData = $projects->map(function ($project) {
                 return $this->formatProjectRaci($project);
@@ -295,10 +320,10 @@ class ProjectApiController extends Controller
         }
     }
 
-    public function getAllPICProject()
+    public function getAllPICProject(Request $request)
     {
         try {
-            $projects = ProgramKerja::with([
+            $query = ProgramKerja::with([
                 'aktor' => function ($query) {
 
                     $query->whereHas('peran', function ($q) {
@@ -306,7 +331,13 @@ class ProjectApiController extends Controller
                     })
                         ->with(['employee', 'darci', 'peran']);
                 },
-            ])->orderBy('created_at', 'desc')->get();
+            ])->orderBy('created_at', 'desc');
+
+            if ($request->filled('status_approval')) {
+                $query->where('status_approval', $request->status_approval);
+            }
+
+            $projects = $query->get();
 
             $formattedData = $projects->map(function ($project) {
                 return $this->formatProjectPIC($project);

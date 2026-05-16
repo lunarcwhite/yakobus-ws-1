@@ -23,10 +23,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
-
+use App\Traits\HasLoadNestedDataAction;
+use App\Models\Darci;
 
 class EditPanitiaEvent extends EditRecord
 {
+    use HasLoadNestedDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     protected function getHeaderActions(): array
@@ -45,6 +47,26 @@ class EditPanitiaEvent extends EditRecord
 
                     return $previousUrl;
                 }),
+            $this->getLoadNestedDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'panitiaEvent' => [
+                        'fields' => [
+                            'id_peran_panitia',
+                            'id_program_kerja',
+                            'tugas',
+                        ],
+                        'children' => [
+                            'aktorPanitiaProgramKerja' => [
+                                'id_employee',
+                            ],
+                        ],
+                    ],
+                ],
+                'panitiaEvent'
+            ),
         ];
     }
 
@@ -137,10 +159,13 @@ class EditPanitiaEvent extends EditRecord
                             ->columns(2) // 2. UX: Membagi isi repeater luar menjadi 2 kolom
                             ->afterStateHydrated(function ($component, $state, $record) {
 
+                                $raci = Darci::where('darci', 'Responsible')->value('id');
+
                                 if (!empty($state)) return;
 
                                 $aktors = Aktor::with(['peran'])
                                     ->where('id_program_kerja', $record->id_program_kerja)
+                                    ->where('id_darci', $raci)
                                     ->get();
 
                                 if ($aktors->isEmpty()) return;

@@ -111,18 +111,16 @@ class AnggaranProgramKerja extends Model
         'input_phase',
     ];
 
-    protected $appends = [
-        'total_budget_line',
-    ];
-
-    public function getTotalBudgetLineAttribute()
+    protected static function booted()
     {
-        $q1 = $this->q1_kuantitas ?? 1;
-        $q2 = $this->q2_frekuensi ?? 1;
-        $q3 = $this->q3_volume ?? 1;
-        $harga = $this->harga_satuan ?? 0;
+        static::saving(function ($model) {
+            $q1 = $model->q1_kuantitas ?? 1;
+            $q2 = $model->q2_frekuensi ?? 1;
+            $q3 = $model->q3_volume ?? 1;
+            $harga = $model->harga_satuan ?? 0;
 
-        return $q1 * $q2 * $q3 * $harga;
+            $model->total_budget_line = $q1 * $q2 * $q3 * $harga;
+        });
     }
 
     public function programKerja()
@@ -173,5 +171,10 @@ class AnggaranProgramKerja extends Model
     public function kebutuhanAnggaran()
     {
         return $this->hasMany(KebutuhanAnggaran::class, 'id_anggaran_program_kerja');
+    }
+
+    public function catatanAnggaran()
+    {
+        return $this->hasMany(CatatanAnggaran::class, 'id_anggaran_program_kerja');
     }
 }

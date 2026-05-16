@@ -16,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Organization;
+use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\BudgetItemCounter;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -26,9 +27,11 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use App\Traits\HasLoadNestedDataAction;
 
 class EditDaftarKebutuhan extends EditRecord
 {
+    use HasLoadNestedDataAction;
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     public function getRecord(): Model
@@ -61,6 +64,29 @@ class EditDaftarKebutuhan extends EditRecord
 
                     return $previousUrl;
                 }),
+            $this->getLoadNestedDataAction(
+                TanggalPelaksanaanKegiatan::class,
+                'nama_kegiatan',
+                'id_program_kerja',
+                [
+                    'kebutuhanEvent' => [
+                        'fields' => [
+                            'penyedia_kebutuhan',
+                        ],
+                        'children' => [
+                            'rincianKebutuhanEvent' => [
+                                'item_kebutuhan',
+                                'jumlah',
+                                'id_satuan_kuantitas',
+                                'id_klasifikasi_kebutuhan',
+                                'tanggal_mulai_dibutuhkan',
+                                'tanggal_selesai_dibutuhkan',
+                            ],
+                        ],
+                    ],
+                ],
+                'kebutuhanEvent'
+            )
         ];
     }
 

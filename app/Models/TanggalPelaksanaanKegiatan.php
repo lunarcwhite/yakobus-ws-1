@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Utils\FormatRangeTanggal;
 use Carbon\Carbon;
@@ -80,6 +81,7 @@ class TanggalPelaksanaanKegiatan extends Model
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
         'lokasi_kegiatan',
+        'is_active',
     ];
 
     public function programKerja()
@@ -193,5 +195,10 @@ class TanggalPelaksanaanKegiatan extends Model
     public function linimasaProgramKerja()
     {
         return $this->hasMany(LinimasaProgramKerja::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function approvalProposal()
+    {
+        return $this->hasOne(ApprovalProposal::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

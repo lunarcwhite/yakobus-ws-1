@@ -21,6 +21,7 @@ class PenjadwalanAktivitas extends Model
         'id_tanggal_pelaksanaan_kegiatan',
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
+        'is_active',
     ];
 
     protected $casts = [

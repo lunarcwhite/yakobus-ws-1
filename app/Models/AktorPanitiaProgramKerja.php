@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AktorPanitiaProgramKerja extends Model
 {
-    protected $table = 'aktor_panitia_program_kerjas';
-
     protected $fillable = [
         'id_employee',
         'id_panitia_program_kerja',

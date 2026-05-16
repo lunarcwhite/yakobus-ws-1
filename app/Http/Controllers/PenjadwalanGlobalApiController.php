@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusApproval;
 use App\Models\Kelas;
 use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
@@ -377,6 +378,28 @@ class PenjadwalanGlobalApiController extends Controller
             [
                 'success' => true,
                 'message' => 'Get units successfully',
+                'data' => $mapped,
+            ],
+            200,
+        );
+    }
+
+    public function getStatusApprovals()
+    {
+        $statuses = StatusApproval::cases();
+
+        $mapped = collect($statuses)->map(function ($status) {
+            return [
+                'id' => $status->value,
+                'name' => $status->getLabel(),
+               
+            ];
+        });
+
+        return response()->json(
+            [
+                'success' => true,
+                'message' => 'Get status approvals successfully',
                 'data' => $mapped,
             ],
             200,
