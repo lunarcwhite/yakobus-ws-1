@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalender Pendidikan — Yayasan Santo Yakobus</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+        colors: {
+          primary: {
+            50:  '#fffbeb',
+            100: '#fef3c7',
+            200: '#fde68a',
+            300: '#fcd34d',
+            400: '#fbbf24',
+            500: '#f59e0b',
+            600: '#d97706',
+            700: '#b45309',
+            800: '#92400e',
+            900: '#78350f',
+          },
+        },
+        boxShadow: {
+          'panel': '0 1px 2px rgb(0 0 0 / 0.05), 0 1px 3px rgb(0 0 0 / 0.1)',
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { font-family: 'Inter', sans-serif; }
+  .scrollbar-thin::-webkit-scrollbar { width: 8px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  .field-input {
+    width: 100%; padding: 9px 12px;
+    background: #fff; border: 1px solid #d1d5db;
+    border-radius: 8px; font-size: 14px; transition: all 0.15s;
+  }
+  .field-input:focus {
+    outline: none; border-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+  }
+  .field-label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: #374151; margin-bottom: 6px;
+  }
+  textarea.field-input { resize: vertical; min-height: 80px; line-height: 1.5; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-radius: 8px;
+    font-size: 13.5px; font-weight: 500;
+    color: #4b5563; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { background: #f3f4f6; color: #111827; }
+  .nav-item.active { background: #fef3c7; color: #92400e; font-weight: 600; }
+  .nav-icon { width: 18px; height: 18px; flex-shrink: 0; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; border: 0;
+    line-height: 1;
+  }
+  .btn-primary { background: #f59e0b; color: white; }
+  .btn-primary:hover { background: #d97706; }
+  .btn-secondary { background: white; color: #374151; border: 1px solid #d1d5db; }
+  .btn-secondary:hover { background: #f9fafb; }
+  .btn-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-success { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+  .btn-success:hover { background: #a7f3d0; }
+  .btn-info { background: #dbeafe; color: #1e3a8a; border: 1px solid #bfdbfe; }
+  .btn-info:hover { background: #bfdbfe; }
+  .card {
+    background: white; border-radius: 12px;
+    border: 1px solid #e5e7eb; padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 16px; font-weight: 700; color: #111827;
+    margin-bottom: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  table.editor-table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    font-size: 13px;
+  }
+  table.editor-table th {
+    background: #f9fafb; padding: 8px 12px;
+    text-align: left; font-weight: 600;
+    color: #6b7280; font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  table.editor-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  table.editor-table td input, table.editor-table td select {
+    width: 100%; padding: 6px 10px; font-size: 13px;
+    border: 1px solid transparent; background: transparent;
+    border-radius: 6px;
+  }
+  table.editor-table td input:focus, table.editor-table td select:focus {
+    outline: none; background: white; border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.1);
+  }
+  table.editor-table td input:hover, table.editor-table td select:hover {
+    background: #fffbeb;
+  }
+  .toast {
+    position: fixed; top: 20px; right: 20px; z-index: 1000;
+    padding: 12px 18px; border-radius: 8px; color: white;
+    font-weight: 600; font-size: 13px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    animation: slideIn 0.2s ease-out;
+  }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } }
+  .badge {
+    display: inline-block; padding: 2px 8px;
+    background: #fef3c7; color: #92400e;
+    border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<div id="toast-container"></div>
+
+<div class="flex min-h-screen">
+  <!-- ======================== SIDEBAR ======================== -->
+  <aside class="w-64 bg-white border-r border-gray-200 fixed top-0 bottom-0 left-0 flex flex-col">
+    <div class="px-5 py-4 border-b border-gray-100 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-primary-500 flex items-center justify-center text-white font-bold text-lg">Y</div>
+      <div class="leading-tight">
+        <div class="text-[13px] font-bold text-gray-900">Yayasan Santo Yakobus</div>
+        <div class="text-[11px] text-gray-500">Workspace Admin</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto scrollbar-thin px-3 py-4">
+      <div class="text-[10px] font-bold text-gray-400 px-3 mb-2 tracking-wider">DOKUMEN</div>
+      <div class="nav-item active">
+        <span style="width:18px;text-align:center">📅</span>
+        Kalender Pendidikan
+      </div>
+    </nav>
+
+    <div class="px-4 py-3 border-t border-gray-100 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white text-xs font-bold">A</div>
+      <div class="leading-tight flex-1">
+        <div class="text-[12px] font-semibold text-gray-900">Admin</div>
+        <div class="text-[10px] text-gray-500">admin@yakobus.id</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================== MAIN ======================== -->
+  <main class="flex-1 ml-64">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+      <div class="px-8 py-4 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] text-gray-500 mb-0.5">Dokumen / Panduan Guru</div>
+          <h1 class="text-xl font-bold text-gray-900">📅 Kalender Pendidikan SMA</h1>
+        </div>
+        <div class="flex items-center gap-2">
+          <button class="btn btn-info" onclick="uploadXlsx()" title="Upload spreadsheet untuk feed data">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Upload Spreadsheet
+          </button>
+          <button class="btn btn-success" onclick="downloadXlsx()" title="Download spreadsheet template untuk feed data">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download Spreadsheet
+          </button>
+          <button class="btn btn-danger" onclick="resetConfig()">↺ Reset</button>
+          <button class="btn btn-secondary" onclick="saveDraft()">💾 Simpan</button>
+          <button class="btn btn-primary" onclick="openPreview()">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            Preview &amp; Print
+          </button>
+        </div>
+      </div>
+      <div class="px-8 pb-3 flex items-center gap-3 text-xs text-gray-500">
+        <span class="badge">T.A. <span id="header-ay">2024/2025</span></span>
+        <span>•</span>
+        <span id="last-saved">Belum disimpan</span>
+        <span>•</span>
+        <span class="text-amber-600">⚠ Mockup tampilan, tidak terhubung database. Data persist di browser localStorage.</span>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="px-8 py-6 grid gap-6" style="grid-template-columns: 240px 1fr;">
+
+      <!-- Section navigation -->
+      <aside class="card !p-3 sticky top-32 h-fit">
+        <div class="text-[10px] font-bold text-gray-400 px-2 mb-2 tracking-wider">BAGIAN DOKUMEN</div>
+        <div id="section-nav"></div>
+
+        <div class="text-[10px] font-bold text-gray-400 px-2 mt-5 mb-2 tracking-wider">FEED DATA</div>
+        <div class="px-2 text-[12px] text-gray-600 leading-relaxed">
+          <p class="mb-2">📊 <b>Spreadsheet</b> = sumber data utama.</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>Klik <b>Download Spreadsheet</b> untuk dapat template berisi data sekarang.</li>
+            <li>Edit di Excel / Google Sheets.</li>
+            <li>Klik <b>Upload Spreadsheet</b> untuk feed data ke halaman ini.</li>
+          </ol>
+        </div>
+      </aside>
+
+      <!-- Active section content -->
+      <section id="section-content"></section>
+
+    </div>
+  </main>
+</div>
+
+<input type="file" id="xlsx-input" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+
+<!-- =================== DATA & APP =================== -->
+<script src="data/panduan-data.js"></script>
+<script src="data/render-preview.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
