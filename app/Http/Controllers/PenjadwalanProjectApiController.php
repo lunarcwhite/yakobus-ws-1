@@ -98,6 +98,8 @@ class PenjadwalanProjectApiController extends Controller
             'data' => [
                 // --- OCCURRENCE DATA ---
                 'id' => $event->id,
+                'is_active' => $kegiatan->is_active ? (bool) $event->is_active : false,
+                'is_parent_active' => (bool) $kegiatan->is_active,
                 'tanggalMulai' => $event->tanggal_mulai,
                 'tanggalSelesai' => $event->tanggal_selesai,
                 'jamMulai' => $event->jam_mulai,
@@ -246,6 +248,12 @@ class PenjadwalanProjectApiController extends Controller
                     FacadesLog::debug($request->id_unit);
                 });
             }
+
+            if ($request->has('status_approval') && $request->filled('status_approval')) {
+                $q->whereHas('programKerja', function ($sq) use ($request) {
+                    $sq->where('status_approval', $request->status_approval);
+                });
+            }
         });
 
         // Date Filter applied directly to occurrence table!
@@ -300,6 +308,8 @@ class PenjadwalanProjectApiController extends Controller
                 // OCCURRENCE LEVEL
                 'id' => $event->id,
                 'unique_id' => $event->id.'_'.$date->format('Ymd'),
+                'is_active' => $kegiatan->is_active ? (bool) $event->is_active : false,
+                'is_parent_active' => (bool) $kegiatan->is_active,
                 'tanggalMulai' => $event->tanggal_mulai,
                 'tanggalSelesai' => $event->tanggal_selesai,
                 'jamMulai' => $event->jam_mulai,
@@ -321,6 +331,7 @@ class PenjadwalanProjectApiController extends Controller
                     'nama' => $programKerja->nama_program_kerja,
                     'kode' => $programKerja->kode_program_kerja,
                     'statusApproval' => optional($programKerja->status_approval)->value,
+                    'statusApprovalLabel' => optional($programKerja->status_approval)->getLabel(),
                 ],
 
                 'kegiatan' => $kegiatan,
@@ -338,5 +349,37 @@ class PenjadwalanProjectApiController extends Controller
 
             ];
         })->filter()->values();
+    }
+
+    public function toggleActiveOccurrence($id)
+    {
+        $event = TanggalFrekuensiPelaksanaanProject::findOrFail($id);
+        $event->is_active = !$event->is_active;
+        $event->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Project occurrence active status toggled',
+            'data' => [
+                'id' => $event->id,
+                'is_active' => $event->is_active
+            ]
+        ], 200);
+    }
+
+    public function toggleActiveParent($id)
+    {
+        $parent = TanggalPelaksanaanKegiatan::findOrFail($id);
+        $parent->is_active = !$parent->is_active;
+        $parent->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Project parent event active status toggled',
+            'data' => [
+                'id' => $parent->id,
+                'is_active' => $parent->is_active
+            ]
+        ], 200);
     }
 }

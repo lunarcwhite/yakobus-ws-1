@@ -114,6 +114,8 @@ class PenjadwalanApiController extends Controller
                 // --- OCCURRENCE DATA ---
                 'id' => $event->id, // ID of the specific date occurrence
                 'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+                'is_active' => $activity->is_active ? (bool) $event->is_active : false,
+                'is_parent_active' => (bool) $activity->is_active,
                 'tanggalMulai' => $event->tanggal_mulai,
                 'tanggalSelesai' => $event->tanggal_selesai,
                 'jamMulai' => $event->jam_mulai,
@@ -367,6 +369,8 @@ class PenjadwalanApiController extends Controller
                 return [
                     'id' => $activity->id,
                     'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+                    'is_active' => (bool) $activity->is_active,
+                    'is_parent_active' => (bool) $activity->is_active,
                     'nama' => $activity->nama,
                     'kategori' => $activity->kategori,
 
@@ -439,6 +443,8 @@ class PenjadwalanApiController extends Controller
             // --- OCCURRENCE DATA ---
             'id' => $event->id,
             'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+            'is_active' => $activity->is_active ? (bool) $event->is_active : false,
+            'is_parent_active' => (bool) $activity->is_active,
             'tanggalMulai' => $event->tanggal_mulai,
             'tanggalSelesai' => $event->tanggal_selesai,
             'jamMulai' => $event->jam_mulai,
@@ -633,5 +639,37 @@ class PenjadwalanApiController extends Controller
             ],
             200,
         );
+    }
+
+    public function toggleActiveOccurrence($id)
+    {
+        $event = TanggalFrekuensiPenjadwalanEvent::findOrFail($id);
+        $event->is_active = !$event->is_active;
+        $event->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Occurrence active status toggled',
+            'data' => [
+                'id' => $event->id,
+                'is_active' => $event->is_active
+            ]
+        ], 200);
+    }
+
+    public function toggleActiveParent($id)
+    {
+        $parent = PenjadwalanAktivitas::findOrFail($id);
+        $parent->is_active = !$parent->is_active;
+        $parent->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Parent event active status toggled',
+            'data' => [
+                'id' => $parent->id,
+                'is_active' => $parent->is_active
+            ]
+        ], 200);
     }
 }

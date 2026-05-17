@@ -22,7 +22,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         'status_persiapan',
         'status_perencanaan',
         'nama_sub_kegiatan',
-        'submitted_at'
+        'submitted_at',
+        'is_active',
     ];
 
     public function tanggalPelaksanaanKegiatan()

@@ -152,6 +152,7 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(99),
             ])
             ->navigationGroups([
+                'Dokumen',
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
                 'Approval RKT',

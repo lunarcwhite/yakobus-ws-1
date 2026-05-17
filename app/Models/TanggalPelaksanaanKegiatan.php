@@ -81,7 +81,8 @@ class TanggalPelaksanaanKegiatan extends Model
         'frekuensi',
         'pelaksanaan_termasuk_hari_weekend',
         'lokasi_kegiatan',
-        'nama_sub_kegiatan'
+        'nama_sub_kegiatan',
+        'is_active',
     ];
 
     public function programKerja()

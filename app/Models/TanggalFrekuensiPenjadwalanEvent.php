@@ -12,6 +12,7 @@ class TanggalFrekuensiPenjadwalanEvent extends Model
         'tanggal_selesai',
         'jam_mulai',
         'jam_selesai',
+        'is_active',
     ];
 
     public function penjadwalanAktivitas()
