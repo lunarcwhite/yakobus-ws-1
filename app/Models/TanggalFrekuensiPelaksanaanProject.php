@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use App\Enums\StatusPerencanaan;
 use Illuminate\Database\Eloquent\Model;
 
 class TanggalFrekuensiPelaksanaanProject extends Model
 {
+    protected $casts = [
+        'status_perencanaan' => StatusPerencanaan::class,
+    ];
+
     protected $fillable = [
         'id_tanggal_pelaksanaan_kegiatan',
         'tanggal_mulai',
@@ -15,6 +20,7 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         'id_employee',
         'lokasi_kegiatan',
         'status_persiapan',
+        'status_perencanaan',
         'nama_sub_kegiatan',
         'submitted_at'
     ];
@@ -116,5 +122,10 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     public function rincianPeserta()
     {
         return $this->hasMany(RincianPesertaEventFrekuensi::class, 'id_tgl_frekuensi');
+    }
+
+    public function revisiPerencanaan()
+    {
+        return $this->hasMany(RevisiPerencanaan::class, 'id_tgl_frekuensi');
     }
 }

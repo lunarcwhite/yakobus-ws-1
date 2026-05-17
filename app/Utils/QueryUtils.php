@@ -13,6 +13,8 @@ use App\Models\TujuanStrategis;
 use Illuminate\Support\Collection;
 use Carbon\Carbon;
 use App\Slug\PicProject;
+use App\Models\TanggalPelaksanaanKegiatan;
+
 
 class QueryUtils
 {
@@ -152,14 +154,47 @@ class QueryUtils
         $userOrgId = $user->id_organization;
 
         // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user) {
+        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user, $query) {
+            $hasSpecialRole = false;
+
+            // 1. PIC Project Access
             if ($user->hasRole('PIC')) {
+                $hasSpecialRole = true;
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
-                $group->whereHas($path, function ($q) use ($user) {
-                    $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
-                        ->where('id_peran', PicProject::getId());
+                $group->where(function ($q) use ($path, $user) {
+                    $q->whereHas($path, function ($sq) use ($user) {
+                        $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                            ->where('id_peran', PicProject::getId());
+                    });
                 });
-            } else {
+            }
+
+            // 2. PIC Event Access
+            if ($user->hasRole('PIC_EVENT')) {
+                $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
+                    if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
+                        $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                    } else {
+                        $path = 'tanggalPelaksanaanKegiatan';
+                        if ($relationToProgram && !method_exists($query->getModel(), 'tanggalPelaksanaanKegiatan')) {
+                            $path = $relationToProgram . '.tanggalPelaksanaanKegiatan';
+                        }
+                        $q->whereHas($path, function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                        });
+                    }
+                };
+
+                if ($hasSpecialRole) {
+                    $group->orWhere($eventCondition);
+                } else {
+                    $group->where($eventCondition);
+                    $hasSpecialRole = true;
+                }
+            }
+
+            // 3. Default Organization Access (if no special roles)
+            if (!$hasSpecialRole) {
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
                 } else {
@@ -169,7 +204,6 @@ class QueryUtils
                 $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
                 $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
                     $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-                    // $q->where('kategori', 'cat-4')
                 });
             }
         });

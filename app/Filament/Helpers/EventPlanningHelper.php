@@ -4,6 +4,7 @@ namespace App\Filament\Helpers;
 
 use App\Enums\FasePerencanaan;
 use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusPerencanaan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\ScheduleConflict\EventFrekuensiConflictChecker;
@@ -251,6 +252,19 @@ class EventPlanningHelper
                     'aktorSdmBukanPanitia' => ['nama'],
                 ],
             ],
+            'linimasaProgramKerja' => [
+                'id_aktivitas_kunci',
+                'id_employee',
+                'rencana_mulai',
+                'rencana_selesai',
+                'kegiatan',
+                'output',
+                'aktual_selesai',
+                'url_file',
+                'status',
+                'input_phase',
+                'slug',
+            ],
         ];
 
         $foreignKeyMappings = [
@@ -261,7 +275,8 @@ class EventPlanningHelper
             $firstFrekuensi->update([
                 'id_employee' => $event->id_employee ?? null,
                 'lokasi_kegiatan' => $event->lokasi_kegiatan ?? null,
-                'nama_sub_kegiatan' => $event->nama_sub_kegiatan ?? null
+                'nama_sub_kegiatan' => $event->nama_sub_kegiatan ?? null,
+                'status_perencanaan' => StatusPerencanaan::APPROVED
             ]);
             $idMapping = [];
 
@@ -532,6 +547,88 @@ class EventPlanningHelper
                 if ($firstFrekuensi) {
                     $firstFrekuensi->sasaranPeserta()->delete();
                     $firstFrekuensi->sasaranPeserta()->createMany($pesertas);
+                }
+            }
+        });
+    }
+
+    /**
+     * Copy data from Planning to Preparation phase for a specific frequency record.
+     */
+    public static function copyPlanningToPreparation(TanggalFrekuensiPelaksanaanProject $record): void
+    {
+        $planningRelations = [
+            'panitiaEvent' => [
+                'target' => 'panitiaEventPersiapan',
+                'fields' => ['id_peran_panitia', 'tugas'],
+                'children' => [
+                    'aktorPanitiaProgramKerja' => [
+                        'target' => 'aktorPanitiaPersiapan',
+                        'fields' => ['id_employee'],
+                    ],
+                ],
+            ],
+            'daftarMateri' => [
+                'target' => 'daftarMateriPersiapan',
+                'fields' => ['materi', 'deskripsi'],
+            ],
+            'daftarSdmNonPanitia' => [
+                'target' => 'daftarSdmPersiapan',
+                'fields' => ['peran', 'tugas'],
+                'children' => [
+                    'aktorSdmBukanPanitia' => [
+                        'target' => 'aktorSdmPersiapan',
+                        'fields' => ['nama'],
+                    ],
+                ],
+            ],
+            'kebutuhanEvent' => [
+                'target' => 'kebutuhanEventPersiapan',
+                'fields' => ['penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
+                'children' => [
+                    'rincianKebutuhanEvent' => [
+                        'target' => 'rincianKebutuhanEventPersiapan',
+                        'fields' => ['item_kebutuhan', 'jumlah', 'durasi'],
+                    ],
+                ],
+            ],
+            'rundownTanggal' => [
+                'target' => 'rundownPersiapan',
+                'fields' => ['tanggal', 'keterangan'],
+                'children' => [
+                    'rundownEvent' => [
+                        'target' => 'rundownEventPersiapan',
+                        'fields' => ['jam_mulai', 'jam_selesai', 'aktivitas', 'id_daftar_materi', 'PIC', 'lokasi']
+                    ],
+                ],
+            ],
+        ];
+
+        DB::transaction(function () use ($record, $planningRelations) {
+            foreach ($planningRelations as $sourceRel => $config) {
+                $targetRel = $config['target'];
+
+                // Hapus data lama di persiapan
+                // Gunakan query builder delete untuk efisiensi jika tidak ada model events yang perlu di-trigger
+                $record->{$targetRel}()->delete();
+
+                foreach ($record->{$sourceRel} as $sourceItem) {
+                    $data = collect($sourceItem->toArray())->only($config['fields'])->toArray();
+                    $data['id_original'] = $sourceItem->id;
+
+                    $targetItem = $record->{$targetRel}()->create($data);
+
+                    if (isset($config['children'])) {
+                        foreach ($config['children'] as $childSourceRel => $childConfig) {
+                            $childTargetRel = $childConfig['target'];
+                            $childFields = $childConfig['fields'];
+
+                            foreach ($sourceItem->{$childSourceRel} as $childSourceItem) {
+                                $childData = collect($childSourceItem->toArray())->only($childFields)->toArray();
+                                $targetItem->{$childTargetRel}()->create($childData);
+                            }
+                        }
+                    }
                 }
             }
         });

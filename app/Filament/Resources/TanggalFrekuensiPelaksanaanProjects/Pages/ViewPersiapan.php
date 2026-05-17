@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
+use Filament\Forms\Components\TextInput;
 
 class ViewPersiapan extends ViewRecord
 {
@@ -140,7 +141,25 @@ class ViewPersiapan extends ViewRecord
                                     ->label('PIC Event'),
                                 TextEntry::make('lokasi_kegiatan')
                                     ->placeholder('Tidak diset')
-                                    ->label('Lokasi event'),
+                                    ->label('Lokasi event')
+                                    ->hintAction(
+                                        Action::make('edit_lokasi')
+                                            ->icon('heroicon-m-pencil-square')
+                                            ->schema([
+                                                TextInput::make('lokasi_kegiatan')
+                                                    ->required()
+                                                    ->placeholder('Lokasi event'),
+                                            ])
+                                            ->action(function (Model $record, array $data): void {
+                                                $record->update($data);
+
+                                                Notification::make()
+                                                    ->title('Lokasi kegiatan berhasil diupdate')
+                                                    ->success()
+                                                    ->send();
+                                            })
+                                            ->visible(fn($record) => auth()->user()->employee?->id === $record->id_employee)
+                                    ),
                                 TextEntry::make('tanggalPelaksanaanKegiatan.frekuensi')
                                     ->label('Frekuensi pelaksanaan event')
                                     ->belowContent(function ($state, $record) {

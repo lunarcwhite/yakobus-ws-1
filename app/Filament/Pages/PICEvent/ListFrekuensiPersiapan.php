@@ -53,6 +53,7 @@ class ListFrekuensiPersiapan extends Page implements HasTable
         return $table
             ->query(
                 TanggalFrekuensiPelaksanaanProject::query()
+                    ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
                     ->when($this->record, function (Builder $query) {
                         return $query->where('id_tanggal_pelaksanaan_kegiatan', $this->record);
                     })
@@ -64,6 +65,7 @@ class ListFrekuensiPersiapan extends Page implements HasTable
                     // AMBIL ID baris pertama (jadwal paling awal) untuk di-render sebagai perwakilan
                     $firstRecordId = TanggalFrekuensiPelaksanaanProject::query()
                         ->where('id_tanggal_pelaksanaan_kegiatan', $this->record)
+                        ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
                         ->orderBy('tanggal_mulai', 'asc')
                         ->value('id');
 

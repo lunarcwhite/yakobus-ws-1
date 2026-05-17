@@ -128,8 +128,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data peserta?')
-                    ->modalDescription('Setelah divalidasi, data tidak dapat diubah lagi.')
-                    ->hidden(true)
+                    ->modalDescription('Validasi data ini untuk menyelesaikan kegiatan di linimasa.')
                     ->action(function () {
                         $this->updateLinimasa();
 

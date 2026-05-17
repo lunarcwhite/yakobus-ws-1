@@ -103,7 +103,72 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 foreignKeyMappings: [
                     'id_daftar_materi' => 'daftarMateri'
                 ]
-            )
+            ),
+            Action::make('submit_perencanaan')
+                ->label('Submit Perencanaan')
+                ->color('success')
+                ->icon('heroicon-m-paper-airplane')
+                ->requiresConfirmation()
+                ->modalHeading('Submit Perencanaan Event?')
+                ->modalDescription('Pastikan semua data perencanaan (Panitia, Materi, Kebutuhan, Rundown) sudah lengkap sebelum melakukan submit.')
+                ->action(function (Model $record) {
+                    $record->update([
+                        'status_perencanaan' => \App\Enums\StatusPerencanaan::SUBMITTED,
+                        'submitted_at' => now(),
+                    ]);
+
+                    \Filament\Notifications\Notification::make()
+                        ->title('Perencanaan berhasil disubmit')
+                        ->success()
+                        ->send();
+                })
+                ->visible(fn(Model $record) => $record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED),
+
+            Action::make('approve_perencanaan')
+                ->label('Approve Perencanaan')
+                ->color('success')
+                ->icon('heroicon-m-check-circle')
+                ->requiresConfirmation()
+                ->action(function (Model $record) {
+                    $record->update([
+                        'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
+                    ]);
+
+                    EventPlanningHelper::copyPlanningToPreparation($record);
+
+                    \Filament\Notifications\Notification::make()
+                        ->title('Perencanaan berhasil di-approve dan data persiapan telah disiapkan')
+                        ->success()
+                        ->send();
+                })
+                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED),
+
+            Action::make('reject_perencanaan')
+                ->label('Reject Perencanaan')
+                ->color('danger')
+                ->icon('heroicon-m-x-circle')
+                ->form([
+                    \Filament\Forms\Components\Textarea::make('keterangan_revisi')
+                        ->label('Catatan Revisi')
+                        ->required(),
+                ])
+                ->modalHeading('Reject Perencanaan?')
+                ->action(function (Model $record, array $data) {
+                    $record->update([
+                        'status_perencanaan' => \App\Enums\StatusPerencanaan::REJECTED,
+                    ]);
+
+                    $record->revisiPerencanaan()->create([
+                        'keterangan_revisi' => $data['keterangan_revisi'],
+                        'id_user' => auth()->id(),
+                    ]);
+
+                    \Filament\Notifications\Notification::make()
+                        ->title('Perencanaan berhasil di-reject dengan catatan')
+                        ->danger()
+                        ->send();
+                })
+                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED),
         ];
     }
 
@@ -150,6 +215,27 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->schema([
+                                Section::make('Catatan Revisi Perencanaan')
+                                    ->visible(fn($record) => $record->revisiPerencanaan()->exists())
+                                    ->collapsible()
+                                    ->collapsed()
+                                    ->schema([
+                                        RepeatableEntry::make('revisiPerencanaan')
+                                            ->hiddenLabel()
+                                            ->schema([
+                                                TextEntry::make('user.nama')
+                                                    ->label('Oleh')
+                                                    ->weight('bold'),
+                                                TextEntry::make('created_at')
+                                                    ->label('Tanggal')
+                                                    ->dateTime('d M Y H:i'),
+                                                TextEntry::make('keterangan_revisi')
+                                                    ->label('Catatan')
+                                                    ->columnSpanFull()
+                                                    ->multiLineFormat(),
+                                            ])
+                                            ->columns(2),
+                                    ]),
                                 Section::make('Event')
                                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
                                     ->headerActions([
