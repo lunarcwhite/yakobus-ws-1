@@ -97,7 +97,7 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
         'amountNumber' => $amount,
     ]);
 
-    $pdf->setPaper('a5', 'portrait');
+    $pdf->setPaper('a5', 'landscape');
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
@@ -144,7 +144,7 @@ Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAn
         'amountNumber' => $amount,
     ]);
 
-    $pdf->setPaper('a5', 'portrait');
+    $pdf->setPaper('a5', 'landscape');
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
@@ -174,7 +174,7 @@ Route::get('/cetak-group-cek/{record}', function (\App\Models\GroupCek $record) 
     ]);
 
     $pdf = Pdf::loadView('cetak.group-cek', ['record' => $record])
-        ->setPaper('a4', 'portrait');
+        ->setPaper('a4', 'landscape');
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([
@@ -198,8 +198,8 @@ Route::get('/cetak-transfer-pengajuan/{record}', function (\App\Models\Pengajuan
         'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
     ]);
 
-    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
-        ->setPaper('a5', 'portrait');
+    $pdf = Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
+        ->setPaper('a5', 'landscape');
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([
