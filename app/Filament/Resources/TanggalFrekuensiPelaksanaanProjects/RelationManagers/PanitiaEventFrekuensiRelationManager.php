@@ -26,12 +26,24 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class PanitiaEventFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'panitiaEventPersiapan';
 
     protected static ?string $title = 'Susunan Panitia';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->panitiaEvent()->exists();
+
+        return Tab::make('Susunan Panitia')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-identification');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

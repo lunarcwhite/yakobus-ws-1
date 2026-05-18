@@ -32,12 +32,24 @@ use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Grouping\Group;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class KebutuhanEventFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'kebutuhanEventPersiapan';
 
     protected static ?string $title = 'Daftar Kebutuhan';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->kebutuhanEvent()->exists();
+
+        return Tab::make('Daftar Kebutuhan')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-shopping-bag');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

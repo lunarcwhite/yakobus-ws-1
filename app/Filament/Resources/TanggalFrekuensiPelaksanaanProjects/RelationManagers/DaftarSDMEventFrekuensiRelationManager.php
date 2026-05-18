@@ -28,12 +28,24 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'daftarSdmPersiapan';
 
     protected static ?string $title = 'Daftar SDM Bukan Panitia';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->daftarSdmNonPanitia()->exists();
+
+        return Tab::make('Daftar SDM Bukan Panitia')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-users');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

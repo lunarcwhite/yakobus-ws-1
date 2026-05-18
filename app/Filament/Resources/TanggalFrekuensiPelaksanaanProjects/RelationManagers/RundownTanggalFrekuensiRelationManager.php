@@ -33,12 +33,24 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class RundownTanggalFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'rundownPersiapan';
 
     protected static ?string $title = 'Rundown Event';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->rundownTanggal()->exists();
+
+        return Tab::make('Rundown Event')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-clock');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

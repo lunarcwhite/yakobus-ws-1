@@ -24,12 +24,22 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'rincianPeserta';
 
     protected static ?string $title = 'Rincian Peserta';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Rincian Peserta')
+            ->badge('✗')
+            ->badgeColor('gray')
+            ->badgeTooltip('Belum ada data di fase Planning')
+            ->icon('heroicon-o-users');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {

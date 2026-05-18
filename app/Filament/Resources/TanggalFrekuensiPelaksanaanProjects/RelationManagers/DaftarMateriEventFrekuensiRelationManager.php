@@ -18,12 +18,24 @@ use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 {
     protected static string $relationship = 'daftarMateriPersiapan';
 
     protected static ?string $title = 'Daftar Materi';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->daftarMateri()->exists();
+
+        return Tab::make('Daftar Materi')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-book-open');
+    }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
