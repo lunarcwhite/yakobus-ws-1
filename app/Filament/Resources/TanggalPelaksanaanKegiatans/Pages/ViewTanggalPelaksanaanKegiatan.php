@@ -1246,13 +1246,14 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         // --- MODIFIKASI DIMULAI DI SINI ---
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
+            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            ['kegiatan' => 'Sinkronisasi budget event', 'output' => 'Budget event tersinkronisasi', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}?relation=budget"],
             ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
             ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
             ['kegiatan' => 'Membuat daftar panitia', 'output' => 'Daftar panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/panitia"],
             ['kegiatan' => 'Membuat daftar kebutuhan', 'output' => 'Daftar kebutuhan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/kebutuhan"],
             ['kegiatan' => 'Membuat daftar rundown', 'output' => 'Daftar rundown event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/rundown"],
             ['kegiatan' => 'Membuat daftar SDM non panitia', 'output' => 'Daftar SDM non panitia event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/sdmNonPanitia"],
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
         ];
 
         foreach ($additionalTasks as $task) {
@@ -1344,6 +1345,22 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         'input_phase' => $fase
                     ]
                 );
+            } else if ($fase == "Preparation") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => Carbon::parse($tanggalMulaiEvent)->subMonth(),
+                        'rencana_selesai' => Carbon::parse($tanggalSelesaiEvent)->subWeek(),
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
             } else if ($fase == "Implementation and Monitoring") {
                 LinimasaProgramKerja::firstOrCreate(
                     [
@@ -1355,6 +1372,22 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => $tanggalMulaiEvent,
                         'rencana_selesai' => $tanggalSelesaiEvent,
+                        'status' => 0,
+                        'id_employee' => $employeeId,
+                        'input_phase' => $fase
+                    ]
+                );
+            } else if ($fase == "Reporting and Evaluation") {
+                LinimasaProgramKerja::firstOrCreate(
+                    [
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                    ],
+                    [
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => Carbon::parse($tanggalSelesaiEvent)->addDay(),
+                        'rencana_selesai' => Carbon::parse($tanggalSelesaiEvent)->addWeeks(2),
                         'status' => 0,
                         'id_employee' => $employeeId,
                         'input_phase' => $fase

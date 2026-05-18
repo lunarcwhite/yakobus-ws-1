@@ -53,7 +53,7 @@ class ListFrekuensiPersiapan extends Page implements HasTable
         return $table
             ->query(
                 TanggalFrekuensiPelaksanaanProject::query()
-                    ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
+                    // ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
                     ->when($this->record, function (Builder $query) {
                         return $query->where('id_tanggal_pelaksanaan_kegiatan', $this->record);
                     })
@@ -131,8 +131,17 @@ class ListFrekuensiPersiapan extends Page implements HasTable
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->label('Lihat persiapan')
+                    ->visible(
+                        fn($record) => $record->status_perencanaan == \App\Enums\StatusPerencanaan::APPROVED
+                    )
+                    ->label('Lihat Persiapan')
                     ->url(fn($record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $record->id])),
+                ViewAction::make()
+                    ->hidden(
+                        fn($record) => $record->status_perencanaan == \App\Enums\StatusPerencanaan::APPROVED
+                    )
+                    ->label('Lihat Perencanaan')
+                    ->url(fn($record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $record->id])),
             ])
             ->defaultSort('tanggal_mulai', 'asc')
             ->striped();

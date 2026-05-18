@@ -16,6 +16,8 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
 use UnitEnum;
 
 class ApprovalPerencanaan extends Page implements HasTable
@@ -27,13 +29,47 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Approval Perencanaan';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval RKT';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal';
 
     protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Approval Perencanaan Event';
 
     protected string $view = 'filament.pages.kepala-unit.approval-perencanaan';
+
+    public ?string $activeTab = 'Submitted';
+
+    public function updatedActiveTab()
+    {
+        $this->resetTable();
+    }
+
+    public function getTabs(): array
+    {
+        $user = auth()->user();
+
+        if (!$user || !$user->id_organization) {
+            return [];
+        }
+
+        $baseQuery = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
+            $query->whereHas('programKerja', function ($q) use ($user) {
+                $q->where('id_organization', $user->id_organization);
+            });
+        });
+
+        return [
+            'Submitted' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge((clone $baseQuery)->where('status_perencanaan', StatusPerencanaan::SUBMITTED)->count()),
+            'Approved' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-check')
+                ->badge((clone $baseQuery)->where('status_perencanaan', StatusPerencanaan::APPROVED)->count()),
+            'Rejected' => Tab::make()
+                ->icon('heroicon-m-document-minus')
+                ->badge((clone $baseQuery)->where('status_perencanaan', StatusPerencanaan::REJECTED)->count()),
+        ];
+    }
 
     public static function getNavigationBadge(): ?string
     {
@@ -44,7 +80,9 @@ class ApprovalPerencanaan extends Page implements HasTable
         }
 
         $count = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereHas('programKerja', function ($q) use ($user) {
+                $q->where('id_organization', $user->id_organization);
+            });
         })
             ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
             ->count();
@@ -58,9 +96,17 @@ class ApprovalPerencanaan extends Page implements HasTable
 
         $query = TanggalFrekuensiPelaksanaanProject::query()
             ->whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
-                $query->where('id_organization', $user->id_organization);
-            })
-            ->where('status_perencanaan', StatusPerencanaan::SUBMITTED);
+                $query->whereHas('programKerja', function ($q) use ($user) {
+                    $q->where('id_organization', $user->id_organization);
+                });
+            });
+
+        match ($this->activeTab) {
+            'Submitted' => $query->where('status_perencanaan', StatusPerencanaan::SUBMITTED),
+            'Approved' => $query->where('status_perencanaan', StatusPerencanaan::APPROVED),
+            'Rejected' => $query->where('status_perencanaan', StatusPerencanaan::REJECTED),
+            default => $query->where('status_perencanaan', StatusPerencanaan::SUBMITTED),
+        };
 
         return $table
             ->query($query)
@@ -88,6 +134,7 @@ class ApprovalPerencanaan extends Page implements HasTable
                     ->icon('heroicon-m-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
+                    ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->status_perencanaan === StatusPerencanaan::SUBMITTED)
                     ->action(function (TanggalFrekuensiPelaksanaanProject $record) {
                         $record->update(['status_perencanaan' => StatusPerencanaan::APPROVED]);
 
@@ -107,6 +154,7 @@ class ApprovalPerencanaan extends Page implements HasTable
                             ->required(),
                     ])
                     ->modalHeading('Reject Perencanaan?')
+                    ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->status_perencanaan === StatusPerencanaan::SUBMITTED)
                     ->action(function (TanggalFrekuensiPelaksanaanProject $record, array $data) {
                         $record->update(['status_perencanaan' => StatusPerencanaan::REJECTED]);
 

@@ -165,9 +165,9 @@ class TanggalPelaksanaanKegiatansTable
                         $tenggat = self::getQuartalForRecord($record);
                         return $tenggat ? $tenggat->nama_quartal . " - " . Carbon::parse($tenggat->tanggal_mulai)->translatedFormat('d M Y') : null;
                     }),
-                TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Nama project')
-                    ->wrap(),
+                // TextColumn::make('programKerja.nama_program_kerja')
+                //     ->label('Nama project')
+                //     ->wrap(),
                 TextColumn::make('nama_kegiatan')
                     ->label('Nama event')
                     ->formatStateUsing(function ($record) {

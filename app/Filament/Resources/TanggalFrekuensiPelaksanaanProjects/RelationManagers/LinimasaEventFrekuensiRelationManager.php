@@ -243,11 +243,11 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->recordUrl(null)
             ->headerActions([
                 Action::make('restore_additional_tasks')
-                    ->label('Pulihkan Linimasa Default')
+                    ->label('Generate Linimasa Default Fase Persiapan')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Pulihkan Linimasa yang Terhapus?')
+                    ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
                     ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
                     ->visible(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
@@ -266,7 +266,12 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
-                    ->after(fn() => $this->dispatch('linimasaUpdated'))
+                    ->after(function (LinimasaEventFrekuensi $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
+                        $this->dispatch('linimasaUpdated');
+                    })
             ])
             ->recordActions([
                 Action::make('preview_pdf')
@@ -301,7 +306,12 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    ->after(function (LinimasaEventFrekuensi $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
+                        $this->dispatch('linimasaUpdated');
+                    }),
                 DeleteAction::make()
                     ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
@@ -328,6 +338,8 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 ->send();
             return;
         }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
         // Sync Data Tambahan
         $tanggalMulai = $record->tanggal_mulai;
@@ -431,6 +443,8 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 ->send();
             return;
         }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
         $additionalTasks = [
             [

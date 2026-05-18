@@ -21,6 +21,7 @@ trait HasLoadAllDataAction
         return Action::make('loadAllEventData')
             ->label('Tarik Semua Data Event')
             ->icon('heroicon-m-document-duplicate')
+            ->hidden(!auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
             ->color('warning')
             ->requiresConfirmation()
             ->modalHeading('Tarik Semua Data dari Event Sebelumnya?')
@@ -153,6 +154,9 @@ trait HasLoadAllDataAction
                 $livewire->refreshFormData(array_keys($relationsConfig));
 
                 Notification::make()->title('Semua Data Event Berhasil Ditarik!')->success()->send();
+            })
+            ->after(function () {
+                $this->dispatch('dataUpdated');
             });
     }
 }

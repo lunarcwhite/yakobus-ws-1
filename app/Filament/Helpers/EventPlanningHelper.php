@@ -23,6 +23,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use App\Enums\StatusFrekuensi;
 use Illuminate\Support\Arr;
+use App\Models\LinimasaEventFrekuensi;
+use App\Models\LinimasaProgramKerja;
+use Illuminate\Support\Carbon;
 
 class EventPlanningHelper
 {
@@ -191,8 +194,12 @@ class EventPlanningHelper
     public static function emptyStateFooterAction(string $name, array $statusData, string $url): Action
     {
         return Action::make($name)
-            ->visible(function () {
-                return auth()->user()->hasRole(['PIC', 'SUPER_ADMIN']);
+            ->visible(function (Model $record) {
+                if ($record instanceof TanggalFrekuensiPelaksanaanProject) {
+                    return auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) &&
+                        ($record->status_perencanaan === null || $record->status_perencanaan === StatusPerencanaan::REJECTED);
+                }
+                return auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']);
             })
             ->label('Tambah Data')
             ->url($url)
@@ -344,6 +351,8 @@ class EventPlanningHelper
                     }
                 }
             }
+
+            self::copyPlanningToPreparation($firstFrekuensi);
         });
     }
 
@@ -629,6 +638,104 @@ class EventPlanningHelper
                             }
                         }
                     }
+                }
+            }
+
+            // Sync linimasa preparation
+            $tanggalId = $record->id;
+            $employeeId = $record->id_employee;
+
+            if ($employeeId) {
+                app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+
+                $tanggalMulai = $record->tanggal_mulai;
+                $tanggalSelesai = $record->tanggal_selesai;
+
+                $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
+                $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
+
+                $additionalTasks = [
+                    [
+                        'kegiatan' => 'Membuat rincian daftar peserta',
+                        'output' => 'Daftar peserta event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=peserta"
+                    ],
+                    [
+                        'kegiatan' => 'Validasi daftar panitia',
+                        'output' => 'Daftar panitia event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=panitia"
+                    ],
+                    [
+                        'kegiatan' => 'Validasi daftar materi event',
+                        'output' => 'Materi event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=materi"
+                    ],
+                    [
+                        'kegiatan' => 'Validasi daftar SDM non panitia',
+                        'output' => 'Daftar SDM non panitia event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=sdm"
+                    ],
+                    [
+                        'kegiatan' => 'Validasi daftar kebutuhan',
+                        'output' => 'Daftar kebutuhan event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+                    ],
+                    [
+                        'kegiatan' => 'Validasi daftar rundown',
+                        'output' => 'Daftar rundown event',
+                        'input_phase' => 'Preparation',
+                        'slug' => "{$tanggalId}/persiapan?relation=rundown"
+                    ],
+                ];
+
+                foreach ($additionalTasks as $task) {
+                    LinimasaEventFrekuensi::updateOrCreate(
+                        [
+                            'kegiatan' => $task['kegiatan'],
+                            'id_tgl_frekuensi' => $tanggalId,
+                        ],
+                        [
+                            'id_aktivitas_kunci' => null,
+                            'id_employee' => $employeeId,
+                            'rencana_mulai' => $minTanggal,
+                            'rencana_selesai' => $maxTanggal,
+                            'output' => $task['output'],
+                            'status' => 0,
+                            'input_phase' => $task['input_phase'],
+                            'slug' => $task['slug']
+                        ]
+                    );
+                }
+
+                // Sync data dari Aktivitas Kunci (Bawaan Asli)
+                $linimasaList = LinimasaProgramKerja::query()
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+                    ->where('input_phase', 'Preparation')
+                    ->get()
+                    ->toArray();
+
+                foreach ($linimasaList as $linimasa) {
+                    LinimasaEventFrekuensi::updateOrCreate(
+                        [
+                            'kegiatan' => $linimasa['kegiatan'],
+                            'id_tgl_frekuensi' => $tanggalId,
+                        ],
+                        [
+                            'id_aktivitas_kunci' => $linimasa['id'] ?? null,
+                            'id_employee' => $employeeId,
+                            'rencana_mulai' => $minTanggal,
+                            'rencana_selesai' => $maxTanggal,
+                            'output' => $linimasa['output'] ?? null,
+                            'status' => 0,
+                            'input_phase' => 'Preparation',
+                            'slug' => $linimasa['slug'] ?? null
+                        ]
+                    );
                 }
             }
         });

@@ -297,7 +297,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     }),
                 CreateAction::make()
                     ->label('Tambah linimasa')
-                    ->after(function () {
+                    ->after(function (LinimasaProgramKerja $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
                         $this->dispatch('linimasaUpdated');
                     })
                 // AssociateAction::make(),
@@ -335,7 +338,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
-                    ->after(function () {
+                    ->after(function (LinimasaProgramKerja $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
@@ -371,6 +377,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 ->send();
             return;
         }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
         // Sync Data Tambahan
         $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
@@ -571,6 +579,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 ->send();
             return;
         }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
         // 2. Setup Rentang Waktu
         $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;

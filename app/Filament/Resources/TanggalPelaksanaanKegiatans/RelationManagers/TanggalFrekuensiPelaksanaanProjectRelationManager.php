@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
+use App\Enums\StatusPerencanaan;
+use Illuminate\Support\Facades\Auth;
 
 class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 {
@@ -33,7 +35,7 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
             StatusFrekuensi::Bulanan,
             StatusFrekuensi::Bulan2,
             StatusFrekuensi::Kuartal,
-        ]);
+        ]) && Auth::user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']);
     }
 
     public function isReadOnly(): bool
@@ -78,6 +80,12 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('jam_selesai')
                     ->time()
+                    ->sortable(),
+                TextColumn::make('status_perencanaan')
+                    ->label('Status Perencanaan')
+                    ->badge()
+                    ->color(fn ($state) => $state?->getColor() ?? 'gray')
+                    ->formatStateUsing(fn ($state) => $state?->getLabel() ?? 'Belum Diajukan')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
