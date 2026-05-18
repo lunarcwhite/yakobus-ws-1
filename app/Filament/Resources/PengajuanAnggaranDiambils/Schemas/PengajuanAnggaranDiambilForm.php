@@ -19,10 +19,8 @@ class PengajuanAnggaranDiambilForm
 
                     DatePicker::make('tanggal_diambil'),
                     TextInput::make('nama_yang_mengambil'),
-                    TextInput::make('anggaran')
-                        ->prefix('Rp ')
-
-                        ->numeric(),
+                    TextInput::make('no_kwitansi')
+                        ->label('Nomor Kwitansi'),
                 ])->columns(3)->columnSpanFull(),
                 Textarea::make('keterangan')
                     ->rows(3)

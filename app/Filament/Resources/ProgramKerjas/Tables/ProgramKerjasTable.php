@@ -32,7 +32,6 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -302,13 +301,115 @@ class ProgramKerjasTable
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole('PIC'))
+                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole(['PIC', 'SUPER_ADMIN']))
                     ->hidden(
                         fn($record) => in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
                         ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
                     ),
+                Action::make('duplicate_project')
+                    ->label('Duplikasi')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('success')
+                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Duplikasi Project')
+                    ->modalDescription('Apakah Anda yakin ingin menduplikasi project ini? Semua data terkait (aktivitas, outcome, tanggal, dll) akan disalin.')
+                    ->modalSubmitActionLabel('Ya, Duplikasi')
+                    ->action(function (ProgramKerja $record) {
+                        $newRecord = $record->replicate();
+                        $newRecord->nama_program_kerja = 'duplikasi_' . $record->nama_program_kerja;
+                        $newRecord->status_approval = StatusApproval::PENDING;
+                        $newRecord->save();
+
+                        if ($record->programOrganization()->exists()) {
+                            $newRecord->programOrganization()->sync($record->programOrganization->pluck('id'));
+                        }
+
+                        foreach ($record->outcome as $outcome) {
+                            $newOutcome = $outcome->replicate();
+                            $newRecord->outcome()->save($newOutcome);
+
+                            foreach ($outcome->indikatorOutcome as $indikator) {
+                                $newIndikator = $indikator->replicate();
+                                $newOutcome->indikatorOutcome()->save($newIndikator);
+                            }
+
+                            foreach ($outcome->outputOutcome as $output) {
+                                $newOutput = $output->replicate();
+                                $newOutcome->outputOutcome()->save($newOutput);
+                            }
+                        }
+
+                        $eventMapping = [];
+                        foreach ($record->tanggalPelaksanaanKegiatan as $tgl) {
+                            $newTgl = $tgl->replicate();
+                            $newRecord->tanggalPelaksanaanKegiatan()->save($newTgl);
+
+                            $eventMapping[$tgl->id] = $newTgl->id;
+
+                            foreach ($tgl->sasaranPeserta as $sasaran) {
+                                $newSasaran = $sasaran->replicate();
+                                $newTgl->sasaranPeserta()->save($newSasaran);
+                            }
+
+                            if ($tgl->biWeeklyDates) {
+                                $newBiweekly = $tgl->biWeeklyDates->replicate();
+                                $newTgl->biWeeklyDates()->save($newBiweekly);
+                            }
+
+                            \App\Jobs\OccuranceDatesProjectJob::dispatch($newTgl);
+                        }
+
+                        // Replicate anggaranProgramKerja
+                        foreach ($record->anggaranProgramKerja as $anggaran) {
+                            $newAnggaran = $anggaran->replicate();
+
+                            if ($anggaran->id_tanggal_pelaksanaan_kegiatan && isset($eventMapping[$anggaran->id_tanggal_pelaksanaan_kegiatan])) {
+                                $newAnggaran->id_tanggal_pelaksanaan_kegiatan = $eventMapping[$anggaran->id_tanggal_pelaksanaan_kegiatan];
+                            }
+
+                            $newRecord->anggaranProgramKerja()->save($newAnggaran);
+
+                            // Replicate kebutuhanAnggaran
+                            foreach ($anggaran->kebutuhanAnggaran as $kebutuhan) {
+                                $newKebutuhan = $kebutuhan->replicate();
+                                $newAnggaran->kebutuhanAnggaran()->save($newKebutuhan);
+
+                                // Replicate rincianKebutuhanAnggaran
+                                foreach ($kebutuhan->rincianKebutuhanAnggaran as $rincian) {
+                                    $newRincian = $rincian->replicate();
+                                    $newKebutuhan->rincianKebutuhanAnggaran()->save($newRincian);
+                                }
+                            }
+                        }
+
+                        foreach ($record->faseProgramKerja as $fase) {
+                            $newFase = $fase->replicate();
+                            $newRecord->faseProgramKerja()->save($newFase);
+
+                            foreach ($fase->aktivitasKunci as $aktivitas) {
+                                $newAktivitas = $aktivitas->replicate();
+                                $newFase->aktivitasKunci()->save($newAktivitas);
+                            }
+                        }
+
+                        foreach ($record->aktor as $aktor) {
+                            $newAktor = $aktor->replicate();
+                            $newRecord->aktor()->save($newAktor);
+                        }
+
+                        if ($record->prokerPengembanganPembinaanHR) {
+                            $newRecord->prokerPengembanganPembinaanHR()->save($record->prokerPengembanganPembinaanHR->replicate());
+                        }
+
+                        if ($record->programKerjaInvestasi) {
+                            $newRecord->programKerjaInvestasi()->save($record->programKerjaInvestasi->replicate());
+                        }
+
+                        Notification::make()->success()->title('Project berhasil diduplikasi!')->send();
+                    }),
                 Action::make('export_pdf')
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
@@ -418,7 +519,8 @@ class ProgramKerjasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC', 'SUPER_ADMIN'])),
                 ]),
             ]);
     }

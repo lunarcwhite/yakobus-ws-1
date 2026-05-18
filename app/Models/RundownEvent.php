@@ -7,22 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 class RundownEvent extends Model
 {
     protected $fillable = [
-        'tanggal',
-        'sesi',
         'jam_mulai',
         'jam_selesai',
         'id_daftar_materi',
         'aktivitas',
         'PIC',
         'lokasi',
-        'keterangan',
-        'kelompok',
-        'id_tanggal_pelaksanaan_kegiatan'
+        'id_tanggal_rundown'
     ];
 
-    public function tanggalPelaksanaanKegiatan()
+    public function rundownTanggal()
     {
-        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan');
+        return $this->belongsTo(RundownTanggal::class, 'id_tanggal_rundown');
     }
 
     public function daftarMateri()

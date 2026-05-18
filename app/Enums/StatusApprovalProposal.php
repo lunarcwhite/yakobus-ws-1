@@ -8,12 +8,13 @@ use Filament\Support\Contracts\HasLabel;
 enum StatusApprovalProposal: int implements HasColor, HasLabel
 {
     case DIAJUKAN = 0;
-    case DIAPPROVE_KEPALA_UNIT = 1;
+    case DIAPPROVE_FINANCE = 1;
     case DIAJUKAN_KE_FINANCE = 2;
-    case DIAPPROVE_FINANCE = 3;
-    case DIREVIEW_FINANCE = 5;
-    case DIREJECT_KEPALA_UNIT = 6;
-    case DIREJECT_FINANCE = 7;
+    case DIREJECT_KEPALA_UNIT = 3;
+    case DIREJECT_FINANCE = 4;
+    case DIAJUKAN_KE_FINANCE_OLEH_UNIT = 5;
+    case DIAPPROVE_KEPALA_UNIT = 6;
+    case DIAPPROVE_UNIT = 7;
 
 
 
@@ -21,23 +22,79 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
     {
         return match ($this) {
             self::DIAJUKAN => 'Diajukan',
-            self::DIAPPROVE_KEPALA_UNIT => 'Diapprove kepela unit',
             self::DIAJUKAN_KE_FINANCE => 'Diajukan ke Finance',
             self::DIAPPROVE_FINANCE => 'Diapprove Finance',
-            self::DIREVIEW_FINANCE => 'Direview Finance',
+            self::DIAPPROVE_KEPALA_UNIT => 'Diapprove Kepala Unit',
+            self::DIAPPROVE_UNIT => 'Diapprove Unit',
             self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
-            self::DIREJECT_FINANCE => 'Direject Finance'
+            self::DIREJECT_FINANCE => 'Direject Finance',
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Diajukan oleh Unit'
         };
     }
 
     public function getColor(): string|array|null
     {
         return match ($this) {
-            self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE => 'info',
-            self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT => 'success',
-            self::DIREVIEW_FINANCE => 'primary',
+            self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE, self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'info',
+            self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_UNIT => 'success',
             self::DIREJECT_FINANCE, self::DIREJECT_KEPALA_UNIT => 'danger',
         };
+    }
+
+    public static function pendingFinance(): array
+    {
+        return [
+            self::DIAJUKAN_KE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+        ];
+    }
+
+    public function isPendingFinance(): bool
+    {
+        return in_array($this, self::pendingFinance());
+    }
+
+    public static function rejected(): array
+    {
+        return [
+            self::DIREJECT_KEPALA_UNIT,
+            self::DIREJECT_FINANCE,
+        ];
+    }
+
+    public function isRejected(): bool
+    {
+        return in_array($this, self::rejected());
+    }
+
+    public static function approvedOrAdvancedKU(): array
+    {
+        return [
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_UNIT,
+            self::DIAPPROVE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE,
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+        ];
+    }
+
+    public function isApprovedOrAdvancedKU(): bool
+    {
+        return in_array($this, self::approvedOrAdvancedKU());
+    }
+
+    public static function readyForPersiapan(): array
+    {
+        return [
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_UNIT,
+            self::DIAPPROVE_FINANCE,
+        ];
+    }
+
+    public function isReadyForPersiapan(): bool
+    {
+        return in_array($this, self::readyForPersiapan());
     }
 
     /**

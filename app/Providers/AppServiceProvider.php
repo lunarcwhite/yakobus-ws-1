@@ -9,6 +9,7 @@ use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +32,14 @@ class AppServiceProvider extends ServiceProvider
         Outcome::observe(OutcomeObserver::class);
         TextEntry::macro('multiLineFormat', function () {
             /** @var TextEntry $this */
+            $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
+                ->html()
+                ->wrap();
+
+            return $this;
+        });
+        TextColumn::macro('multiLineFormat', function () {
+            /** @var TextColumn $this */
             $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
                 ->html()
                 ->wrap();

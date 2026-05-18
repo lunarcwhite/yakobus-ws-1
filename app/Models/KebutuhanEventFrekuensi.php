@@ -9,6 +9,7 @@ class KebutuhanEventFrekuensi extends Model
     protected $fillable = [
         'id_tgl_frekuensi',
         'penyedia_kebutuhan',
+        'tanggal_mulai_dibutuhkan'
     ];
 
     public function tanggalPelaksanaanKegiatanFrekuensi()

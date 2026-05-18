@@ -2,10 +2,15 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Filament\Resources\PengajuanPencairanAnggarans\RelationManagers\PengajuanAnggaranDiambilRelationManager;
+
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\CreatePengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\EditPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ListPengajuanPencairanAnggarans;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranForm;
+use App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranInfolist;
 use App\Filament\Resources\PengajuanPencairanAnggarans\Tables\PengajuanPencairanAnggaransTable;
 use App\Models\PengajuanPencairanAnggaran;
 use BackedEnum;
@@ -21,11 +26,40 @@ class PengajuanPencairanAnggaranResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Wallet;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Pencairan Anggaran';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $navigationLabel = 'Pengajuan Anggaran Unit/Divisi';
+
+    public static function getNavigationBadge(): ?string
+    {
+        return static::getModel()::where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'info';
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Total pengajuan yang perlu approval';
+    }
 
     public static function form(Schema $schema): Schema
     {
         return PengajuanPencairanAnggaranForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return PengajuanPencairanAnggaranInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table
@@ -36,7 +70,7 @@ class PengajuanPencairanAnggaranResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            PengajuanAnggaranDiambilRelationManager::class,
         ];
     }
 
@@ -44,7 +78,8 @@ class PengajuanPencairanAnggaranResource extends Resource
     {
         return [
             'index' => ListPengajuanPencairanAnggarans::route('/'),
-            'create' => CreatePengajuanPencairanAnggaran::route('/create'),
+            // 'create' => CreatePengajuanPencairanAnggaran::route('/create'),
+            'view' => ViewPengajuanPencairanAnggaran::route('/{record}'),
             'edit' => EditPengajuanPencairanAnggaran::route('/{record}/edit'),
         ];
     }

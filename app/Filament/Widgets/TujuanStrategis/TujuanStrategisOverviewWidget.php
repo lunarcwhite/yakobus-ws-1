@@ -7,15 +7,18 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use App\Models\TujuanStrategis;
 use App\Models\ProgramKerja;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Filament\Schemas\Components\Group;
 
 class TujuanStrategisOverviewWidget extends BaseWidget
 {
-    // public static function canView(): bool
-    // {
-    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
-    // }
+    use HasPageShield;
+
+    public static function canView(): bool
+    {
+        return Auth::user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
+    }
 
     protected function getStats(): array
     {

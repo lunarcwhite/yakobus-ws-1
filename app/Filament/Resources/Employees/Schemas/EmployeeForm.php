@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Employees\Schemas;
 
+use App\Models\Organization;
 use App\Utils\Ws4Client;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -19,18 +20,28 @@ class EmployeeForm
 
                     TextInput::make('nama')
                         ->required(),
+                    TextInput::make('mobile_phone')
+                        ->label('No. Telepon / WA')
+                        ->tel(),
+                    TextInput::make('email')
+                        ->label('Email')
+                        ->tel(),
                     Group::make([
-
+                        Select::make('unit')
+                            ->label('Unit')
+                            ->preload()
+                            ->options(fn() => Organization::pluck('nama_organization', 'nama_organization')->toArray()),
                         Select::make('job_position')
                             ->label('Jabatan')
                             ->searchable()
-                            ->options(fn () => EmployeeForm::getJobPositions()),
+                            ->options(fn() => EmployeeForm::getJobPositions()),
 
                         Select::make('job_level')
                             ->label('Level Jabatan')
                             ->searchable()
-                            ->options(fn () => EmployeeForm::getJobLevels()),
-                    ])->columns(2),
+                            ->options(fn() => EmployeeForm::getJobLevels()),
+
+                    ])->columns(3),
                 ])->columnSpanFull(),
 
             ]);

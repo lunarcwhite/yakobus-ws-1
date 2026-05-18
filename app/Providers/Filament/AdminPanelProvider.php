@@ -95,6 +95,34 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\ProjectDiajukanNotification::class)')
             )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\NotificationEventProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationBudgetProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationPencairanAnggaran::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Pic\NotificationRejectedProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\PicEvent\NotificationRejectedPencairan::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\NotificationSubmittedPerencanaan::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\PicEvent\NotificationRejectedPerencanaan::class)')
+            )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
                     ->url(fn() => route('go.penjadwalan'))
@@ -107,27 +135,32 @@ class AdminPanelProvider extends PanelProvider
                     ->url(fn() => route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Pelaporan')
-                    ->sort(2),
+                    ->group(function () {
+                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                            return 'Rencana Kerja Tahunan';
+                        }
+
+                        return "Approval RKT";
+                    })
+                    ->sort(99),
                 NavigationItem::make('Cetak Semua Data Project')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
                     ->url(fn() => route('export.program-kerja.all'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Pelaporan')
-                    ->sort(3),
+                    ->group('Rencana Kerja Tahunan')
+                    ->sort(99),
             ])
             ->navigationGroups([
                 'Dokumen',
                 'Kelola Master Data',
                 'Rencana Kerja Tahunan',
+                'Approval RKT',
                 'Perencanaan Project',
-                'Approval',
                 'Approval Proposal',
-                'Pengelolaan Program Kerja',
-                'Pengajuan Pencairan Anggaran',
-                'Konfirmasi Pengajuan',
-                'Pelaporan',
+                'Approval Proposal Perencanaan',
+                'Persiapan Project',
+                'Approval Pengajuan',
                 'Satuan Item Anggaran',
                 'Penjadwalan',
                 'Lainnya',

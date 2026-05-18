@@ -21,7 +21,7 @@ class ApprovalProgramKerjaPLHResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval RKT';
 
     protected static ?string $pluralModelLabel = 'Unit/Division Projects Approval';
 

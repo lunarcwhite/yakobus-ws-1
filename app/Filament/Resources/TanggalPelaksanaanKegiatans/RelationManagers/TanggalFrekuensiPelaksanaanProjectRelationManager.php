@@ -4,14 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Filament\Actions\Action;
-use Filament\Actions\AssociateAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TimePicker;
@@ -21,6 +14,10 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusFrekuensi;
+use App\Enums\StatusPerencanaan;
+use Illuminate\Support\Facades\Auth;
 
 class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 {
@@ -28,9 +25,26 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
 
     protected static ?string $title = 'Perencanaan berulang';
 
+    protected $listeners = [
+        'proposalCreated' => 'isReadOnly',
+    ];
+
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return !in_array($ownerRecord->frekuensi, [3, 5, 6]) && !auth()->user()->hasRole(['KEUANGAN']);
+        return in_array($ownerRecord->frekuensi, [
+            StatusFrekuensi::Bulanan,
+            StatusFrekuensi::Bulan2,
+            StatusFrekuensi::Kuartal,
+        ]) && Auth::user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']);
+    }
+
+    public function isReadOnly(): bool
+    {
+        if (auth()->user()->hasRole('PIC')) {
+            return false;
+        }
+
+        return true;
     }
 
     public function form(Schema $schema): Schema
@@ -66,6 +80,12 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('jam_selesai')
                     ->time()
+                    ->sortable(),
+                TextColumn::make('status_perencanaan')
+                    ->label('Status Perencanaan')
+                    ->badge()
+                    ->color(fn ($state) => $state?->getColor() ?? 'gray')
+                    ->formatStateUsing(fn ($state) => $state?->getLabel() ?? 'Belum Diajukan')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

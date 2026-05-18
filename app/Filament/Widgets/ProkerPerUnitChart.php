@@ -10,7 +10,7 @@ use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class ProkerPerUnitChart extends ApexChartWidget
 {
-    // use HasPageShield;
+    use HasPageShield;
 
     protected static ?string $chartId = 'prokerPerUnitChart';
 

@@ -10,11 +10,19 @@ use Illuminate\Support\Str;
 
 class CreateUserForEmployee
 {
-    public function execute(int $employeeId): void
+    public function execute(int $employeeId, bool $picEvent = false, bool $picLinimasa = false)
     {
-        DB::transaction(function () use ($employeeId) {
+        DB::transaction(function () use ($employeeId, $picEvent, $picLinimasa) {
             $employee = Employee::lockForUpdate()->find($employeeId);
             if (! $employee || $employee->user_id) {
+                if ($picEvent && ! $employee->user->hasRole('PIC_EVENT')) {
+                    $employee->user->assignRole('PIC_EVENT');
+                }
+
+                if ($picLinimasa && ! $employee->user->hasRole('PIC_LINIMASA')) {
+                    $employee->user->assignRole('PIC_LINIMASA');
+                }
+
                 return;
             }
 
@@ -32,6 +40,18 @@ class CreateUserForEmployee
 
             if (! $user->hasRole('PIC')) {
                 $user->assignRole('PIC');
+            }
+
+            if ($picEvent) {
+                if (! $user->hasRole('PIC_EVENT')) {
+                    $user->assignRole('PIC_EVENT');
+                }
+            }
+
+            if ($picLinimasa) {
+                if (! $user->hasRole('PIC_LINIMASA')) {
+                    $user->assignRole('PIC_LINIMASA');
+                }
             }
 
             $employee->update(['user_id' => $user->id]);

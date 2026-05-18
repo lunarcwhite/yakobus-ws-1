@@ -49,8 +49,13 @@ class EditTujuanEvent extends EditRecord
                 'nama_kegiatan',
                 'id_program_kerja',
                 [
-                    'tujuanEvent' => ['tujuan_event'],
-                    'karakterSpiritualEvent' => ['id_tujuan_karakter_spiritual'],
+                    'tujuanEvent' => [
+                        'target',
+                        'tujuan_event'
+                    ],
+                    'karakterSpiritualEvent' => [
+                        'id_tujuan_karakter_spiritual'
+                    ],
                 ],
                 'tujuanEvent'
             ),
@@ -87,7 +92,8 @@ class EditTujuanEvent extends EditRecord
                                 TableColumn::make('Outcome'),
                             ])
                             ->schema([
-                                TextEntry::make('outcome')->label('Outcome project'),
+                                TextEntry::make('outcome')
+                                    ->label('Outcome project'),
                             ])
                             ->placeholder('Project tidak memiliki outcome'),
                     ])->columnSpanFull(),
@@ -101,9 +107,12 @@ class EditTujuanEvent extends EditRecord
                             ->relationship('tujuanEvent')
                             // ->hintIcon('heroicon-m-information-circle', tooltip: 'Need some more information?')
                             ->table([
+                                TableColumn::make('Target (Opsional, diisi jika ada target saja)')
+                                    ->width('150px'),
                                 TableColumn::make('Tujuan event'),
                             ])
                             ->schema([
+                                TextInput::make('target'),
                                 Textarea::make('tujuan_event')
                                     ->rows(3)
                                     ->hiddenLabel(),
@@ -140,33 +149,11 @@ class EditTujuanEvent extends EditRecord
     {
         $record = $this->getRecord();
 
-        // Pastikan employee tersedia untuk menghindari error 500
-        $employeeId = auth()->user()?->employee?->id;
-
-        if (!$employeeId) {
-            // Logika tambahan jika employee tidak ditemukan, misal: return;
-            return;
-        }
-
-        $minTanggal = $record->tujuanEvent()->min('created_at') ?? now();
-        $maxTanggal = $record->tujuanEvent()->max('updated_at') ?? now();
-
         // Gunakan updateOrCreate untuk efisiensi
-        $record->linimasaProgramKerja()->updateOrCreate(
-            // Kriteria pencarian data (unik)
-            ['kegiatan' => "Membuat tujuan event"],
-
-            // Data yang diinsert (jika baru) atau diupdate (jika ada)
+        $record->linimasaProgramKerja()->where('kegiatan', "Membuat tujuan event")->update(
             [
-                'id_aktivitas_kunci' => null,
-                'id_employee' => $employeeId,
-                'rencana_mulai' => $minTanggal,
-                'rencana_selesai' => $maxTanggal,
-                'output' => "Tujuan event",
-                'aktual_selesai' => $maxTanggal,
-                'url_file' => null,
-                'status' => true,
-                'input_phase' => 'Planning'
+                'aktual_selesai' => now(),
+                'status' => 1
             ]
         );
     }

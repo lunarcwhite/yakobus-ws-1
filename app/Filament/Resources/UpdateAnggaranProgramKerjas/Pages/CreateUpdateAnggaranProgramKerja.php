@@ -55,14 +55,14 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
         // 2. Fetch the flat original data, including relationships to know the category
         $originalBudgets = AnggaranProgramKerja::with('itemAnggaran.kategoriItemAnggaran')
             ->where('id_program_kerja', $this->idProgramKerja)
-            ->where('id_tanggal_pelaksanaan_kegiatan', $this->tanggalPelaksanaanKegiatan)
+            ->where('id_tgl_event', $this->tanggalPelaksanaanKegiatan)
             ->get();
 
         if ($originalBudgets->isEmpty()) {
             // Fill just the parent IDs if there's no data yet
             $this->form->fill([
                 'id_program_kerja' => $this->idProgramKerja,
-                'id_tanggal_pelaksanaan_kegiatan' => $this->tanggalPelaksanaanKegiatan,
+                'id_tgl_event' => $this->tanggalPelaksanaanKegiatan,
             ]);
 
             return;
@@ -118,7 +118,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
         // 4. Fill the form!
         $this->form->fill([
             'id_program_kerja' => $this->idProgramKerja,
-            'id_tanggal_pelaksanaan_kegiatan' => $this->tanggalPelaksanaanKegiatan,
+            'id_tgl_event' => $this->tanggalPelaksanaanKegiatan,
             'budgetCategory' => $budgetCategoryArray,
         ]);
     }
@@ -166,7 +166,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                                 UpdateAnggaranProgramKerja::create([
                                     'id_anggaran_program_kerja' => $oldData->id,
                                     'id_program_kerja' => $oldData->id_program_kerja,
-                                    'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+                                    'id_tgl_event' => $oldData->id_tgl_event,
                                     'id_item_anggaran' => $oldData->id_item_anggaran,
                                     'id_sumber_dana' => $oldData->id_sumber_dana,
                                     'keterangan' => $oldData->keterangan,
@@ -200,7 +200,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                             // NEW DATA
                             $newRecord = AnggaranProgramKerja::create([
                                 'id_program_kerja' => $data['id_program_kerja'],
-                                'id_tanggal_pelaksanaan_kegiatan' => $data['id_tanggal_pelaksanaan_kegiatan'],
+                                'id_tgl_event' => $data['id_tgl_event'],
                                 'id_item_anggaran' => $item['id_item_anggaran'],
                                 'id_sumber_dana' => $item['id_sumber_dana'],
                                 'keterangan' => $line['keterangan'] ?? null,
@@ -221,7 +221,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
 
             // 4. HANDLE DELETED DATA
             $linesToDelete = AnggaranProgramKerja::where('id_program_kerja', $data['id_program_kerja'])
-                ->where('id_tanggal_pelaksanaan_kegiatan', $data['id_tanggal_pelaksanaan_kegiatan'])
+                ->where('id_tgl_event', $data['id_tgl_event'])
                 ->whereNotIn('id', $submittedLineIds)
                 ->get();
 
@@ -237,7 +237,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
                     UpdateAnggaranProgramKerja::create([
                         'id_anggaran_program_kerja' => $oldData->id,
                         'id_program_kerja' => $oldData->id_program_kerja,
-                        'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+                        'id_tgl_event' => $oldData->id_tgl_event,
                         'id_item_anggaran' => $oldData->id_item_anggaran,
                         'id_sumber_dana' => $oldData->id_sumber_dana,
                         'keterangan' => $oldData->keterangan,
@@ -291,7 +291,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
     //                                 UpdateAnggaranProgramKerja::create([
     //                                     'id_anggaran_program_kerja' => $oldData->id,
     //                                     'id_program_kerja' => $oldData->id_program_kerja,
-    //                                     'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+    //                                     'id_tgl_event' => $oldData->id_tgl_event,
     //                                     'id_item_anggaran' => $oldData->id_item_anggaran,
     //                                     'id_sumber_dana' => $oldData->id_sumber_dana,
     //                                     'keterangan' => $oldData->keterangan,
@@ -324,7 +324,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
     //                         // 4. NEW DATA: User clicked "Tambah budget line", so there is no old data to backup.
     //                         $newRecord = AnggaranProgramKerja::create([
     //                             'id_program_kerja' => $data['id_program_kerja'],
-    //                             'id_tanggal_pelaksanaan_kegiatan' => $data['id_tanggal_pelaksanaan_kegiatan'],
+    //                             'id_tgl_event' => $data['id_tgl_event'],
     //                             'id_item_anggaran' => $item['id_item_anggaran'],
     //                             'id_sumber_dana' => $item['id_sumber_dana'],
     //                             'keterangan' => $line['keterangan'] ?? null,
@@ -346,7 +346,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
 
     //         // 5. HANDLE DELETED DATA: If the user removed a row in the UI, we should back it up then delete it.
     //         $linesToDelete = AnggaranProgramKerja::where('id_program_kerja', $data['id_program_kerja'])
-    //             ->where('id_tanggal_pelaksanaan_kegiatan', $data['id_tanggal_pelaksanaan_kegiatan'])
+    //             ->where('id_tgl_event', $data['id_tgl_event'])
     //             ->whereNotIn('id', $submittedLineIds)
     //             ->get();
 
@@ -360,7 +360,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
     //                 UpdateAnggaranProgramKerja::create([
     //                     'id_anggaran_program_kerja' => $oldData->id,
     //                     'id_program_kerja' => $oldData->id_program_kerja,
-    //                     'id_tanggal_pelaksanaan_kegiatan' => $oldData->id_tanggal_pelaksanaan_kegiatan,
+    //                     'id_tgl_event' => $oldData->id_tgl_event,
     //                     'id_item_anggaran' => $oldData->id_item_anggaran,
     //                     'id_sumber_dana' => $oldData->id_sumber_dana,
     //                     'keterangan' => $oldData->keterangan,

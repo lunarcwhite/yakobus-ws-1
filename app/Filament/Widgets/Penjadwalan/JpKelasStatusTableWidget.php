@@ -5,6 +5,7 @@ namespace App\Filament\Widgets\Penjadwalan;
 use App\Models\Kelas;
 use App\Models\Organization; // Pastikan import model Organization
 use App\Utils\Penjadwalan\JpCalculator;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -13,6 +14,8 @@ use Filament\Tables\Filters\SelectFilter; // Import komponen filter tabel
 
 class JpKelasStatusTableWidget extends BaseWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'JpKelasStatusTableWidget';
 
     protected static ?int $sort = 2;

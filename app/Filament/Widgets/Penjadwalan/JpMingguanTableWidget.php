@@ -5,6 +5,7 @@ namespace App\Filament\Widgets\Penjadwalan;
 use App\Models\Kelas;
 use App\Models\Organization; // Pastikan import model ini
 use App\Utils\Penjadwalan\JpCalculator;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -13,6 +14,8 @@ use Filament\Tables\Filters\SelectFilter; // Import filter bawaan tabel
 
 class JpMingguanTableWidget extends BaseWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'JpMingguanTableWidget';
 
     protected static ?int $sort = 2;

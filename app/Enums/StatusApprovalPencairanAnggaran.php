@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Enums;
+
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
+{
+    case PENDING = 0;
+    case DIAJUKAN_KE_FINANCE = 1;
+    case DIAPPROVE_FINANCE = 2;
+    case DIREJECT_FINANCE = 3;
+
+    public function getLabel(): ?string
+    {
+        return match ($this) {
+            self::PENDING => 'Draft',
+            self::DIAJUKAN_KE_FINANCE => 'Diajukan ke Finance',
+            self::DIAPPROVE_FINANCE => 'Diapprove Finance',
+            self::DIREJECT_FINANCE => 'Direject Finance',
+        };
+    }
+
+    public function getColor(): string|array|null
+    {
+        return match ($this) {
+            self::PENDING => 'gray',
+            self::DIAJUKAN_KE_FINANCE => 'info',
+            self::DIAPPROVE_FINANCE => 'success',
+            self::DIREJECT_FINANCE => 'danger',
+        };
+    }
+
+    public static function canEdit(): array
+    {
+        return [
+            self::PENDING,
+            self::DIREJECT_FINANCE,
+        ];
+    }
+
+    public function isCanEdit(): bool
+    {
+        return in_array($this, self::canEdit());
+    }
+
+    /**
+     * Helper untuk mendapatkan opsi di Select Filter atau Form
+     */
+    public static function getOptions(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn($status) => [
+            $status->value => $status->getLabel(),
+        ])->toArray();
+    }
+
+    public static function values(array $cases): array
+    {
+        return array_map(fn($case) => $case->value, $cases);
+
+        //penggunaan di query
+        //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))
+    }
+}

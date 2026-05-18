@@ -2,72 +2,492 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Tables;
 
-use App\Models\PengajuanPencairanAnggaran;
-use App\Utils\QueryUtils;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
+use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Models\PenjadwalanHariLibur;
+use Carbon\CarbonPeriod;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Illuminate\Database\Eloquent\Collection;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
+use App\Models\GroupCek;
+use Filament\Forms\Components\FileUpload;
+use Filament\Schemas\Components\Utilities\Get;
 
 class PengajuanPencairanAnggaransTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-            ->query(
-                QueryUtils::applyAccessControl(PengajuanPencairanAnggaran::query(), 'programKerja')
-            )
+            ->modifyQueryUsing(function ($query) {
+                return $query->with([
+                    'tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalFrekuensiPelaksanaanProject',
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer'
+                ])->where('status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
+            })
+            ->groups([
+                Group::make('tanggal_dibutuhkan')
+                    ->label('Tanggal dibutuhkan')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('tanggal_dibutuhkan')
             ->columns([
-                TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
-                    ->numeric()
+                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
+                    ->label('Unit/division')
+                    ->alignCenter()
                     ->sortable(),
-                TextColumn::make('keterangan_kebutuhan_anggaran')
-                    ->label('Kebutuhan anggaran')
-                    ->searchable(),
-                TextColumn::make('jumlah_pengajuan_pencairan_anggaran')
-                    ->label('Jumlah anggaran yang diperlukan')
-                    ->prefix('Rp ')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('kategoriItemAnggaranPengajuanPencairanAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
-                    ->label('Kategori item anggaran')
-                    ->numeric()
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                    ->label('Nama event')
+                    ->description(function ($record) {
+                        return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
+                    })
+                    ->tooltip('Klik untuk melihat semua list pengajuan event')
+                    ->url(function ($record) {
+                        return TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', [
+                            'record' => $record->id_tanggal_pelaksanaan_kegiatan
+                        ]);
+                    })
+                    ->color('primary')
                     ->sortable(),
                 TextColumn::make('tanggal_dibutuhkan')
-                    ->date()
+                    ->alignCenter()
+                    ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
+                    ->alignCenter()
+
                     ->badge(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Nama bank')
-                    ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.atas_nama')
-                    ->label('Atas nama')
-                    ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.no_rekening')
-                    ->label('No rekening')
-                    ->badge(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->label('Informasi Transfer')
+                    ->description(function ($record) {
+                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if (!$transfer) return null;
+                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                    })
+                    ->default('Cash'),
+                TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
+                    ->alignStart()
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->label('Budget item'),
+                TextColumn::make('keterangan_kebutuhan_anggaran')
+                    ->multiLineFormat()
+                    ->label('Keterangan kebutuhan anggaran')
+                    ->searchable(),
+                TextColumn::make('total_pencairan')
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->label('Jumlah yang diperlukan'),
+                TextColumn::make('submitted_at')
+                    ->label('Sisa Hari Approval')
+                    ->badge()
+                    ->alignCenter()
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
+                            return 'Rejected';
+                        }
+
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
+                            return 'Sudah diapprove';
+                        }
+
+                        if (empty($state)) {
+                            return '-';
+                        }
+
+                        // 1. Ambil & Ekstrak semua tanggal libur (Di-cache 1 jam agar web tidak lemot)
+                        $holidayDates = Cache::remember('holiday_dates_array', 3600, function () {
+                            $holidays = PenjadwalanHariLibur::all();
+                            $dates = [];
+                            foreach ($holidays as $holiday) {
+                                // CarbonPeriod otomatis menjabarkan rentang start_date sampai end_date
+                                $period = CarbonPeriod::create($holiday->start_date, $holiday->end_date);
+                                foreach ($period as $date) {
+                                    $dates[] = $date->format('Y-m-d');
+                                }
+                            }
+                            return array_unique($dates);
+                        });
+
+                        $now = now();
+
+                        // 2. Kalkulasi Deadline (Waktu diajukan + 7 Hari Kerja valid)
+                        $deadline = Carbon::parse($state);
+                        $daysAdded = 0;
+
+                        while ($daysAdded < 7) {
+                            $deadline->addDay();
+                            $isHoliday = in_array($deadline->format('Y-m-d'), $holidayDates);
+
+                            // Tambahkan hitungan hanya jika BUKAN weekend DAN BUKAN hari libur
+                            if (!$deadline->isWeekend() && !$isHoliday) {
+                                $daysAdded++;
+                            }
+                        }
+                        $deadline->endOfDay();
+
+                        // 3. Jika sudah MELEWATI deadline
+                        if ($now->isAfter($deadline)) {
+                            $terlewat = 0;
+                            $current = $deadline->copy()->startOfDay();
+                            $end = $now->copy()->startOfDay();
+
+                            // Hitung berapa hari kerja yang sudah terlewat
+                            while ($current->isBefore($end)) {
+                                $current->addDay();
+                                $isHoliday = in_array($current->format('Y-m-d'), $holidayDates);
+                                if (!$current->isWeekend() && !$isHoliday) {
+                                    $terlewat++;
+                                }
+                            }
+
+                            $isTodayHoliday = in_array($now->format('Y-m-d'), $holidayDates);
+                            if ($terlewat === 0 && ($now->isWeekend() || $isTodayHoliday)) {
+                                return 'Menunggu hari kerja (Batas waktu terlewat)';
+                            }
+
+                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi ke Executive Director)';
+                        }
+
+                        // 4. Jika MASIH DALAM masa deadline (Hitung sisa hari)
+                        $diff = 0;
+                        $current = $now->copy()->startOfDay();
+                        $end = $deadline->copy()->startOfDay();
+
+                        while ($current->isBefore($end)) {
+                            $current->addDay();
+                            $isHoliday = in_array($current->format('Y-m-d'), $holidayDates);
+                            if (!$current->isWeekend() && !$isHoliday) {
+                                $diff++;
+                            }
+                        }
+
+                        $isTodayHoliday = in_array($now->format('Y-m-d'), $holidayDates);
+
+                        // Pesan jika dibuka pada weekend atau hari libur nasional
+                        if ($now->isWeekend() || $isTodayHoliday) {
+                            return 'Libur/Akhir Pekan (Sisa ' . $diff . ' hari kerja)';
+                        }
+
+                        if ($diff === 0) {
+                            return 'Hari terakhir approval!';
+                        }
+
+                        return $diff . ' Hari kerja tersisa';
+                    })
+                    ->color(function ($state, $record) {
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
+                            return 'danger';
+                        }
+
+                        if ($record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
+                            return 'success';
+                        }
+
+                        if (empty($state)) {
+                            return 'gray';
+                        }
+
+                        // Ambil array libur dari Cache (instan, karena sudah di-load di formatStateUsing)
+                        $holidayDates = Cache::get('holiday_dates_array', []);
+
+                        $deadline = Carbon::parse($state);
+                        $daysAdded = 0;
+
+                        while ($daysAdded < 7) {
+                            $deadline->addDay();
+                            if (!$deadline->isWeekend() && !in_array($deadline->format('Y-m-d'), $holidayDates)) {
+                                $daysAdded++;
+                            }
+                        }
+                        $deadline->endOfDay();
+                        $now = now();
+
+                        if ($now->isAfter($deadline)) {
+                            return 'danger'; // Lewat deadline -> Merah
+                        }
+
+                        // Estimasi peringatan jika deadline mepet (<= 2 hari normal)
+                        $diffRaw = $now->diffInDays($deadline, false);
+                        if ($diffRaw <= 2) {
+                            return 'warning'; // Kuning
+                        }
+
+                        return 'info'; // Biru
+                    })
+                    ->sortable(),
             ])
             ->filters([
-                //
+                SelectFilter::make('organization')
+                    ->label('Unit/Division')
+                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
+                    ->preload(),
+                SelectFilter::make('bulan')
+                    ->label('Bulan')
+                    ->options([
+                        '01' => 'Januari',
+                        '02' => 'Februari',
+                        '03' => 'Maret',
+                        '04' => 'April',
+                        '05' => 'Mei',
+                        '06' => 'Juni',
+                        '07' => 'Juli',
+                        '08' => 'Agustus',
+                        '09' => 'September',
+                        '10' => 'Oktober',
+                        '11' => 'November',
+                        '12' => 'Desember',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->whereMonth('tanggal_dibutuhkan', $data['value']);
+                        }
+                    }),
             ])
             ->recordActions([
-                EditAction::make(),
+                ViewAction::make()
+                    ->label('Lihat catatan'),
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->schema(function ($livewire) {
+                        $activeTab = $livewire->activeTab ?? null;
+                        if ($activeTab === 'Cash') {
+                            return [
+                                Radio::make('group_cek_option')
+                                    ->label('Opsi Group Cek')
+                                    ->options([
+                                        // 'none' => 'Tidak Ada',
+                                        'new' => 'Buat Baru',
+                                        'existing' => 'Pilih Existing',
+                                    ])
+                                    ->default('new')
+                                    ->live(),
+                                TextInput::make('no_cek')
+                                    ->label('No Cek')
+                                    ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                                    ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                                DatePicker::make('tanggal')
+                                    ->label('Tanggal Cek')
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
+                                    ->default(now())
+                                    ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                                Select::make('id_group_cek')
+                                    ->label('Pilih Group Cek')
+                                    ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                                    ->searchable()
+                                    ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                                    ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
+                            ];
+                        }
+
+                        if ($activeTab === 'Transfer') {
+                            return [
+                                Select::make('bank_sumber')
+                                    ->label('Bank Sumber')
+                                    ->options([
+                                        'BCA' => 'BCA',
+                                        'CIMB' => 'CIMB',
+                                        'Mandiri' => 'Mandiri',
+                                        'Permata' => 'Permata',
+                                    ])
+                                    ->required(),
+                                DatePicker::make('tanggal_pembayaran')
+                                    ->label('Tanggal Pembayaran')
+                                    ->default(now())
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
+                                    ->required(),
+                                // FileUpload::make('bukti_transfer')
+                                //     ->label('Bukti Transfer')
+                                //     ->directory('bukti-transfer')
+                                //     ->image(),
+                            ];
+                        }
+
+                        return [];
+                    })
+                    ->action(function ($record, array $data, $livewire) {
+                        $idGroupCek = null;
+                        $activeTab = $livewire->activeTab ?? null;
+
+                        if ($activeTab === 'Cash') {
+                            if ($data['group_cek_option'] === 'new') {
+                                $groupCek = GroupCek::create([
+                                    'no_cek' => $data['no_cek'] ?? null,
+                                    'tanggal' => $data['tanggal'] ?? null,
+                                ]);
+                                $idGroupCek = $groupCek->id;
+                            } elseif ($data['group_cek_option'] === 'existing') {
+                                $idGroupCek = $data['id_group_cek'];
+                            }
+                        }
+
+                        if ($activeTab === 'Transfer') {
+                            $transferInfo = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+
+                            if ($transferInfo) {
+                                $transferInfo->pengajuanAnggaranTransfer()->updateOrCreate(
+                                    ['id_transfer_pencairan_anggaran' => $transferInfo->id],
+                                    [
+                                        'bank_sumber' => $data['bank_sumber'],
+                                        'tanggal_pembayaran' => $data['tanggal_pembayaran'],
+                                        'bukti_transfer' => $data['bukti_transfer'] ?? null,
+                                    ]
+                                );
+                            }
+                        }
+
+                        $record->update([
+                            'approved_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                            'id_group_cek' => $idGroupCek,
+                        ]);
+
+                        Notification::make()
+                            ->title('Pengajuan Berhasil Diapprove' . ($idGroupCek ? ' dan dikelompokkan ke Group Cek' : ''))
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->schema([
+                        Textarea::make('catatan')
+                            ->label('Alasan Reject')
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $record->update([
+                            'rejected_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                        ]);
+
+                        $record->catatanPengajuanPencairanAnggaran()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Pengajuan Telah Direject')
+                            ->danger()
+                            ->send();
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+                    BulkAction::make('bulkApprove')
+                        ->label('Bulk Approve')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->schema([
+                            Radio::make('group_cek_option')
+                                ->label('Opsi Group Cek')
+                                ->options([
+                                    // 'none' => 'Tidak Ada',
+                                    'new' => 'Buat Baru',
+                                    'existing' => 'Pilih Existing',
+                                ])
+                                ->default('new')
+                                ->live(),
+                            TextInput::make('no_cek')
+                                ->label('No Cek')
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                            DatePicker::make('tanggal')
+                                ->label('Tanggal Cek')
+                                ->displayFormat('d M Y')
+                                ->native(false)
+                                ->default(now())
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                            Select::make('id_group_cek')
+                                ->label('Pilih Group Cek')
+                                ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                                ->searchable()
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $idGroupCek = null;
+                            if ($data['group_cek_option'] === 'new') {
+                                $groupCek = GroupCek::create([
+                                    'no_cek' => $data['no_cek'] ?? null,
+                                    'tanggal' => $data['tanggal'] ?? null,
+                                ]);
+                                $idGroupCek = $groupCek->id;
+                            } elseif ($data['group_cek_option'] === 'existing') {
+                                $idGroupCek = $data['id_group_cek'];
+                            }
+
+                            $records->each(function ($record) use ($idGroupCek) {
+                                $record->update([
+                                    'approved_at' => now(),
+                                    'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                                    'id_group_cek' => $idGroupCek,
+                                ]);
+                            });
+                            Notification::make()
+                                ->title('Pengajuan Berhasil Diapprove' . ($idGroupCek ? ' dan dikelompokkan ke Group Cek' : ''))
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('bulkReject')
+                        ->label('Bulk Reject')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->schema([
+                            Textarea::make('catatan')
+                                ->label('Alasan Reject')
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $records->each(function ($record) use ($data) {
+                                $record->update([
+                                    'rejected_at' => now(),
+                                    'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                                ]);
+
+                                $record->catatanPengajuanPencairanAnggaran()->create([
+                                    'catatan' => $data['catatan'],
+                                    'created_by' => auth()->id(),
+                                ]);
+                            });
+
+                            Notification::make()
+                                ->title('Pengajuan Telah Direject')
+                                ->danger()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ])->visible(fn($livewire) => ($livewire->activeTab ?? null) === 'Cash'),
+            ])
+            ->striped()
+            ->defaultSort('tanggal_dibutuhkan', 'asc');
     }
 }

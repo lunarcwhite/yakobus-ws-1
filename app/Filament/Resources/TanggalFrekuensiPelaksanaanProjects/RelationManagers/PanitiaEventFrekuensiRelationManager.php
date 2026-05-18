@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
+
+use App\Models\PanitiaEventFrekuensi;
+use App\Models\PanitiaEventFrekuensiPersiapan;
+use App\Models\AktorPanitiaFrekuensiPersiapan;
+use App\Models\Employee;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Filament\Tables\Actions\HeaderAction;
+use Illuminate\Support\Facades\DB;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Illuminate\Database\Eloquent\Model;
+use Filament\Schemas\Components\Tabs\Tab;
+
+class PanitiaEventFrekuensiRelationManager extends RelationManager
+{
+    protected static string $relationship = 'panitiaEventPersiapan';
+
+    protected static ?string $title = 'Susunan Panitia';
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        $hasPlanningData = $ownerRecord->panitiaEvent()->exists();
+
+        return Tab::make('Susunan Panitia')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
+            ->icon('heroicon-o-identification');
+    }
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->exists();
+    }
+
+    public function isReadOnly(): bool
+    {
+        if (auth()->user()->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+        return true;
+
+        if ($this->getOwnerRecord()->submitted_at !== null) {
+            return true;
+        }
+
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->first();
+
+        return $linimasa?->status === 1;
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Select::make('id_peran_panitia')
+                    ->label('Peran panitia')
+                    ->relationship('peranPanitia', 'peran_panitia')
+                    ->preload()
+                    ->searchable()
+                    ->createOptionModalHeading('Tambah peran baru')
+                    ->createOptionForm([
+                        TextInput::make('peran_panitia')
+                            ->label('Peran panitia')
+                            ->required(),
+                    ])
+                    ->live(onBlur: true)
+                    ->required()
+                    ->columnSpanFull(),
+                Repeater::make('aktorPanitiaPersiapan')
+                    ->relationship('aktorPanitiaPersiapan')
+                    ->label('Anggota / Aktor')
+                    ->addActionLabel('Tambah Anggota')
+                    ->itemLabel(function (array $state): string {
+                        if (! empty($state['id_employee'])) {
+                            return Employee::find($state['id_employee'])?->nama ?? 'Nama anggota';
+                        }
+                        return 'Nama anggota';
+                    })
+                    ->defaultItems(1) // UX: Otomatis sediakan 1 form kosong
+                    ->table([
+                        TableColumn::make('Nama anggota')
+                    ])
+                    ->schema([
+                        Select::make('id_employee')
+                            ->hiddenLabel() // UX: Sembunyikan label karena sudah diwakili label Repeater
+                            ->placeholder('Pilih anggota tim...')
+                            ->required()
+                            ->searchable()
+                            ->relationship('employee', 'nama')
+                            ->preload(),
+                    ])
+                    ->columnSpanFull(),
+                Textarea::make('tugas')
+                    ->label('Deskripsi Tugas')
+                    ->rows(5)
+                    ->columnSpanFull(), // UX: Kurangi baris agar sejajar dengan tinggi repeater di sebelahnya
+            ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->emptyStateActions([
+                Action::make('sync')
+                    ->label('Sinkronisasi data panitia')
+                    ->icon('heroicon-m-arrow-path')
+                    ->button()
+                    ->action(function (): void {
+                        $record = $this->getOwnerRecord();
+
+                        DB::transaction(function () use ($record) {
+
+                            // Copy current data
+                            $currentPanitias = $record->panitiaEvent()->with('aktorPanitiaProgramKerja')->get();
+
+                            foreach ($currentPanitias as $current) {
+                                $persiapan = PanitiaEventFrekuensiPersiapan::create([
+                                    'id_tgl_frekuensi' => $record->id,
+                                    'id_original' => $current->id,
+                                    'id_peran_panitia' => $current->id_peran_panitia,
+                                    'tugas' => $current->tugas,
+                                ]);
+
+                                foreach ($current->aktorPanitiaProgramKerja as $aktor) {
+                                    AktorPanitiaFrekuensiPersiapan::create([
+                                        'id_panitia_frekuensi_persiapan' => $persiapan->id,
+                                        'id_employee' => $aktor->id_employee,
+                                        'sumber' => $aktor->sumber,
+                                    ]);
+                                }
+                            }
+                        });
+
+                        $this->updateLinimasa();
+
+                        Notification::make()
+                            ->title('Berhasil disinkronkan')
+                            ->success()
+                            ->send();
+                    }),
+            ])
+            ->recordTitleAttribute('tugas')
+            ->columns([
+                TextColumn::make('peranPanitia.peran_panitia')
+                    ->label('Peran')
+                    ->sortable(),
+                TextColumn::make('aktorPanitiaPersiapan.employee.nama')
+                    ->label('Anggota')
+                    ->listWithLineBreaks()
+                    ->bulleted(),
+                TextColumn::make('tugas')
+                    ->multiLineFormat()
+                    ->label('Tugas')
+                    ->limit(50),
+            ])
+            ->filters([
+                //
+            ])
+            ->headerActions([
+                Action::make('validate_data')
+                    ->label('Validasi Data')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Validasi data panitia?')
+                    ->modalDescription('Validasi data ini untuk menyelesaikan kegiatan di linimasa.')
+                    ->action(function () {
+                        $this->updateLinimasa();
+
+                        Notification::make()
+                            ->title('Data panitia berhasil divalidasi')
+                            ->success()
+                            ->send();
+                    }),
+                CreateAction::make()
+                    ->label('Tambah panitia')
+                    ->after(fn() => $this->updateLinimasa()),
+            ])
+            ->recordActions([
+                EditAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+                DeleteAction::make()
+                    ->after(fn() => $this->updateLinimasa()),
+            ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
+    }
+}

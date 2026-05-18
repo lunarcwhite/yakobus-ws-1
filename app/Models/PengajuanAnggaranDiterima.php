@@ -20,9 +20,4 @@ class PengajuanAnggaranDiterima extends Model
     {
         return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pengajuan_pencairan_anggaran', 'id');
     }
-
-    public function pengajuanAnggaranDiambil()
-    {
-        return $this->hasOne(PengajuanAnggaranDiambil::class, 'id_pengajuan_anggaran_diterima');
-    }
 }

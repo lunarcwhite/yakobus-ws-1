@@ -56,6 +56,7 @@ class ProgramKerjaForm
                     ->view('filament.components.draft-manager-v1')
                     ->columnSpanFull()
                     ->visible(fn($livewire) => $livewire instanceof CreateRecord)
+                    ->hidden(Auth::user()->hasRole('SUPER_ADMIN'))
                     ->hiddenLabel(),
 
                 // 5. Auto Submit Timer (kanan bawah, di atas notifikasi draft)
@@ -176,11 +177,12 @@ class ProgramKerjaForm
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
                                     ->label('Kategori Outcome')
+                                    // ->hidden(auth()->user()->hasRole('SUPER_ADMIN'))
                                     ->options(function ($record) use ($user) {
-                                        return KategoriOutcomeMaper::fetch($user->organization->nama_organization ?? $record->organization->nama_organization);
+                                        return KategoriOutcomeMaper::fetch($user?->organization?->nama_organization ?? $record?->organization?->nama_organization ?? 'SD');
                                     })
                                     ->default(function () use ($user) {
-                                        if (! in_array($user->organization->nama_organization, ['TK', 'SD', 'SMP', 'SMA', 'CCD'])) {
+                                        if (! in_array($user?->organization?->nama_organization, ['TK', 'SD', 'SMP', 'SMA', 'CCD'])) {
                                             return 5 ?? null;
                                         }
                                     }),
