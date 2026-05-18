@@ -60,31 +60,52 @@ class PengambilanDana extends Page implements HasTable
                 ])->withSum('pengajuanAnggaranDiambil', 'jumlah_anggaran_yang_diambil');
             })
             ->columns([
+                TextColumn::make('tanggal_dibutuhkan')
+                    ->label('Tgl Dibutuhkan')
+                    ->date('d F Y', 'Asia/Jakarta')
+                    ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
-                    ->label('Unit/division')
+                    ->label('Unit/Division')
                     ->searchable()
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
-                    ->label('Nama project')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Nama event')
+                    ->label('Nama Project / Event')
                     ->searchable()
                     ->description(function ($record) {
-                        return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
+                        $event = $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '';
+                        $subEvent = $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
+                        return $subEvent ? "Event: {$event} ({$subEvent})" : ($event ? "Event: {$event}" : null);
                     })
                     ->sortable(),
+                TextColumn::make('rincianItemPencairanAnggaran')
+                    ->label('Uraian Kategori')
+                    ->state(function ($record) {
+                        $uraianItems = [];
+                        if ($record->rincianItemPencairanAnggaran) {
+                            foreach ($record->rincianItemPencairanAnggaran as $rincian) {
+                                $katName = $rincian->anggaranProgramKerja->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '';
+                                $ket = $rincian->keterangan ?? '';
+                                if ($katName) {
+                                    $uraianItems[] = $ket ? "{$katName} ({$ket})" : $katName;
+                                }
+                            }
+                        }
+                        return count($uraianItems) > 0 ? implode(', ', $uraianItems) : '-';
+                    })
+                    ->wrap()
+                    ->limit(100),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->label('Jumlah yang diperlukan'),
+                    ->label('Diperlukan')
+                    ->sortable(),
                 TextColumn::make('pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil')
-                    ->label('Total diambil')
+                    ->label('Diambil')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->placeholder('Rp 0'),
+                    ->placeholder('Rp 0')
+                    ->sortable(),
                 TextColumn::make('sisa_anggaran')
                     ->label('Sisa')
                     ->state(function ($record) {
@@ -92,7 +113,28 @@ class PengambilanDana extends Page implements HasTable
                     })
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->color(fn($state) => $state > 0 ? 'warning' : 'success'),
+                    ->color(fn($state) => $state > 0 ? 'warning' : 'success')
+                    ->sortable(),
+                TextColumn::make('status_pengambilan')
+                    ->label('Status')
+                    ->state(function ($record) {
+                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
+                        $sisa = $record->total_pencairan - $taken;
+                        if ($taken == 0) {
+                            return 'Belum Diambil';
+                        }
+                        if ($sisa > 0) {
+                            return 'Diambil Sebagian';
+                        }
+                        return 'Lunas / Selesai';
+                    })
+                    ->badge()
+                    ->color(fn ($state) => match ($state) {
+                        'Belum Diambil' => 'danger',
+                        'Diambil Sebagian' => 'warning',
+                        'Lunas / Selesai' => 'success',
+                        default => 'gray',
+                    }),
             ])
             ->filters([
                 SelectFilter::make('id_group_cek')
@@ -129,6 +171,7 @@ class PengambilanDana extends Page implements HasTable
                     ->label('Nomor Cek'),
             ])
             ->defaultGroup('groupCek.no_cek')
+            ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([
                 Action::make('pengambilanDana')
                     ->label('Pengambilan Dana')

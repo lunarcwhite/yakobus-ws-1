@@ -3,25 +3,12 @@
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Schemas;
 
 use App\Filament\Components\CatatanPengajuanSection;
-use App\Enums\StatusApprovalPencairanAnggaran;
-use App\Models\GroupCek;
-use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Actions;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
-use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
-use Filament\Support\Enums\Alignment;
 
 class PengajuanPencairanAnggaranInfolist
 {
@@ -44,7 +31,7 @@ class PengajuanPencairanAnggaranInfolist
                     ->schema([
                         TextEntry::make('tanggalFrekuensiPelaksanaanProject.nama_sub_kegiatan')
                             ->label('Tanggal pelaksanaan')
-                            ->formatStateUsing(function ($record) {
+                            ->getStateUsing(function ($record) {
                                 $tf = $record->tanggalFrekuensiPelaksanaanProject;
                                 if (!$tf) return '-';
                                 return $tf->nama_sub_kegiatan . " (" . Carbon::parse($tf->tanggal_mulai)->format('d M Y') . ")";
