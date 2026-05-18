@@ -97,7 +97,7 @@ Route::get('/cetak-kwitansi/{record}', function (PengajuanAnggaranDiterima $reco
         'amountNumber' => $amount,
     ]);
 
-    $pdf->setPaper('a5', 'portrait');
+    $pdf->setPaper('a5', 'landscape');
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
@@ -120,6 +120,7 @@ Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAn
     $record->load([
         'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja',
         'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
+        'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
     ]);
 
     $parent = $record->pengajuanPencairanAnggaran;
@@ -127,9 +128,17 @@ Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAn
     $amount = $record->jumlah_anggaran_yang_diambil ?? 0;
     $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
 
-    $descPart1 = $parent->keterangan_kebutuhan_anggaran ?? '-';
-    $descPart2 = $parent->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? $parent->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? '-';
-    $fullDescription = "$descPart1 - $descPart2";
+    $uraianItems = [];
+    if ($parent && $parent->rincianItemPencairanAnggaran) {
+        foreach ($parent->rincianItemPencairanAnggaran as $rincian) {
+            $katName = $rincian->anggaranProgramKerja->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '';
+            $ket = $rincian->keterangan ?? '';
+            if ($katName) {
+                $uraianItems[] = $ket ? "{$katName} ({$ket})" : $katName;
+            }
+        }
+    }
+    $fullDescription = count($uraianItems) > 0 ? implode(', ', $uraianItems) : '-';
 
     $tanggalDiambilPIC = $record->tanggal_diambil ?? '-';
     $namaYangMengambil = $record->nama_yang_mengambil ?? '-';
@@ -144,7 +153,7 @@ Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAn
         'amountNumber' => $amount,
     ]);
 
-    $pdf->setPaper('a5', 'portrait');
+    $pdf->setPaper('a5', 'landscape');
 
     $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
     $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
@@ -174,7 +183,7 @@ Route::get('/cetak-group-cek/{record}', function (\App\Models\GroupCek $record) 
     ]);
 
     $pdf = Pdf::loadView('cetak.group-cek', ['record' => $record])
-        ->setPaper('a4', 'portrait');
+        ->setPaper('a4', 'landscape');
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([
@@ -198,8 +207,8 @@ Route::get('/cetak-transfer-pengajuan/{record}', function (\App\Models\Pengajuan
         'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
     ]);
 
-    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
-        ->setPaper('a5', 'portrait');
+    $pdf = Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
+        ->setPaper('a5', 'landscape');
 
     $pdf->getDomPDF()->setHttpContext(
         stream_context_create([

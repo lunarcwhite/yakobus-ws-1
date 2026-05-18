@@ -273,7 +273,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             }
         }
 
-        $phone = preg_replace('/[^0-9]/', '', '081247667191'); //semestara kirim ke nomor rizuki, di prod ganti nomor ke $employee->mobile_phone
+        $phone = preg_replace('/[^0-9]/', '', $employee->mobile_phone); //semestara kirim ke nomor rizuki, di prod ganti nomor ke $employee->mobile_phone
         if (str_starts_with($phone, '0')) {
             $phone = '62' . substr($phone, 1);
         }
