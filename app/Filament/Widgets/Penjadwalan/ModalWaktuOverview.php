@@ -7,11 +7,14 @@ use App\Models\PenjadwalanEfektif;
 use App\Utils\Penjadwalan\AcademicCalendar;
 use App\Utils\FormatRangeTanggal;
 use App\Utils\Penjadwalan\JpCalculator;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class ModalWaktuOverview extends StatsOverviewWidget
 {
+    use HasPageShield;
+
     protected function getStats(): array
     {
         $user = auth()->user();

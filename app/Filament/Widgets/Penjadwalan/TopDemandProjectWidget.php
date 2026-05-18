@@ -5,10 +5,13 @@ namespace App\Filament\Widgets\Penjadwalan;
 use App\Models\ProgramKerja;
 use App\Models\Organization; // Wajib di-import untuk filter
 use App\Utils\Penjadwalan\JpCalculator;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\ChartWidget;
 
 class TopDemandProjectWidget extends ChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'TopDemandProjectWidget';
 
     public ?string $heading = 'Top 10 Project dengan Demand Tertinggi';

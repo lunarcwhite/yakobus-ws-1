@@ -6,12 +6,15 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Models\Organization;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
 class AnggaranPerKategoriChart extends ApexChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'anggaranPerKategoriChart';
     protected static ?string $heading = 'Budget Kategori Overview';
     protected static ?int $sort = 3;

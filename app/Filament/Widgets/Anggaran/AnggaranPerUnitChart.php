@@ -6,6 +6,7 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Enums\StatusApproval;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
@@ -13,6 +14,8 @@ use Filament\Support\RawJs;
 
 class AnggaranPerUnitChart extends ApexChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'anggaranPerUnitChart';
 
     protected static ?string $heading = 'Budget overview';

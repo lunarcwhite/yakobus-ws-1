@@ -69,7 +69,7 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         // Cek konflik jadwal terlebih dahulu (sebelum proses desain)
         if (!$this->ignoreConflicts) {
             $record = $this->getRecord();
-            $formState = $this->form->getState();
+            $formState = $this->form->getRawState();
             $message = EventPlanningHelper::checkScheduleConflictFromFormState($formState, $record);
             if ($message) {
                 $this->mountAction('openConflictConfirmation', ['message' => $message]);

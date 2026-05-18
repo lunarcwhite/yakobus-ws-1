@@ -6,6 +6,7 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use App\Models\TujuanStrategis;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
 use Illuminate\Support\Facades\Auth;
@@ -13,16 +14,18 @@ use Illuminate\Support\HtmlString;
 
 class TujuanStrategisDetailWidget extends BaseWidget
 {
+    use HasPageShield;
+
     protected int | string | array $columnSpan = 'full';
 
     protected static ?string $heading = 'Distribusi Strategic objectives'; // More succinct heading
 
     protected static ?int $sort = 2;
 
-    // public static function canView(): bool
-    // {
-    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
-    // }
+    public static function canView(): bool
+    {
+        return Auth::user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);
+    }
 
     public function table(Table $table): Table
     {

@@ -280,16 +280,7 @@ class EventFrekuensiConflictChecker
      */
     private function buildSlotsForEvent(TanggalPelaksanaanKegiatan $event): array
     {
-        $freq = $event->frekuensi instanceof StatusFrekuensi
-            ? $event->frekuensi
-            : StatusFrekuensi::tryFrom((int) $event->frekuensi);
-
-        if (in_array($freq, [StatusFrekuensi::Bulanan, StatusFrekuensi::Bulan2, StatusFrekuensi::Kuartal, StatusFrekuensi::BiWeekly])) {
-            // Generate dari RecurrenceExpander (lebih akurat untuk frekuensi kompleks)
-            return $this->expander->expandEventSlots($event);
-        }
-
-        // Sekali/Harian/Mingguan → gunakan data frekuensi di DB
+        // Untuk setiap frekuensi langsung query ke tanggal_frekuensi_pelaksanaan_projects di DB
         return $this->buildSlotsFromFrekuensiDB($event);
     }
 
@@ -299,16 +290,37 @@ class EventFrekuensiConflictChecker
     private function buildSlotsFromFormState(array $formState, TanggalPelaksanaanKegiatan $existingRecord, ?StatusFrekuensi $freqEnum): array
     {
         if (in_array($freqEnum, [StatusFrekuensi::Bulanan, StatusFrekuensi::Bulan2, StatusFrekuensi::Kuartal])) {
-            // Expand dari form state (data baru yang belum disimpan)
-            $payload = [
-                'tanggal_mulai_kegiatan' => $formState['tanggal_mulai_kegiatan'] ?? $existingRecord->tanggal_mulai_kegiatan,
-                'tanggal_selesai_kegiatan' => $formState['tanggal_selesai_kegiatan'] ?? $existingRecord->tanggal_selesai_kegiatan,
-                'jam_mulai' => $formState['jam_mulai'] ?? $existingRecord->jam_mulai ?? '00:00:00',
-                'jam_selesai' => $formState['jam_selesai'] ?? $existingRecord->jam_selesai ?? '23:59:59',
-                'frekuensi' => $freqEnum?->value ?? 0,
-                'pelaksanaan_termasuk_hari_weekend' => $formState['pelaksanaan_termasuk_hari_weekend'] ?? $existingRecord->pelaksanaan_termasuk_hari_weekend ?? false,
-            ];
-            return $this->expander->expandEventSlotsFromPayload($payload);
+            // Ambil dari repeater tanggalFrekuensiPelaksanaanProject di formState
+            $repeaterItems = $formState['tanggalFrekuensiPelaksanaanProject'] ?? [];
+            $slots = [];
+            foreach ($repeaterItems as $row) {
+                $tglMulaiVal = $row['tanggal_mulai'] ?? null;
+                $tglSelesaiVal = $row['tanggal_selesai'] ?? null;
+                if (!$tglMulaiVal || !$tglSelesaiVal) {
+                    continue;
+                }
+
+                $tglMulai = Carbon::parse($tglMulaiVal)->toDateString();
+                $tglSelesai = Carbon::parse($tglSelesaiVal)->toDateString();
+
+                $jamMulai = Carbon::parse($row['jam_mulai'] ?? '00:00:00')->toTimeString();
+                $jamSelesai = Carbon::parse($row['jam_selesai'] ?? '23:59:59')->toTimeString();
+
+                $startAt = Carbon::parse($tglMulai . ' ' . $jamMulai);
+                $endAt   = Carbon::parse($tglSelesai . ' ' . $jamSelesai);
+
+                if ($endAt->lte($startAt)) {
+                    $endAt->addDay();
+                }
+
+                $slots[] = new Slot(
+                    startAt: $startAt,
+                    endAt: $endAt,
+                    sourceType: 'event',
+                    sourceId: $existingRecord->id,
+                );
+            }
+            return $slots;
         }
 
         if ($freqEnum === StatusFrekuensi::BiWeekly) {
@@ -324,8 +336,19 @@ class EventFrekuensiConflictChecker
             $tempEvent->id = $existingRecord->id; // Agar biWeeklyDates bisa di-resolve
             return $this->expander->expandEventSlots($tempEvent);
         }
+        // Sekali/Harian/Mingguan/DuaMingguan: generate dari form state
+        if (in_array($freqEnum, [StatusFrekuensi::Sekali, StatusFrekuensi::Harian, StatusFrekuensi::Mingguan, StatusFrekuensi::DuaMingguan])) {
+            $payload = [
+                'tanggal_mulai_kegiatan' => $formState['tanggal_mulai_kegiatan'] ?? $existingRecord->tanggal_mulai_kegiatan,
+                'tanggal_selesai_kegiatan' => $formState['tanggal_selesai_kegiatan'] ?? $existingRecord->tanggal_selesai_kegiatan,
+                'jam_mulai' => $formState['jam_mulai'] ?? $existingRecord->jam_mulai ?? '00:00:00',
+                'jam_selesai' => $formState['jam_selesai'] ?? $existingRecord->jam_selesai ?? '23:59:59',
+                'frekuensi' => $freqEnum?->value ?? 0,
+                'pelaksanaan_termasuk_hari_weekend' => $formState['pelaksanaan_termasuk_hari_weekend'] ?? $existingRecord->pelaksanaan_termasuk_hari_weekend ?? false,
+            ];
+            return $this->expander->expandEventSlotsFromPayload($payload);
+        }
 
-        // Sekali/Harian/Mingguan: gunakan data frekuensi di DB (tidak berubah)
         return $this->buildSlotsFromFrekuensiDB($existingRecord);
     }
 

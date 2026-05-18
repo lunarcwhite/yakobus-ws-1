@@ -29,13 +29,6 @@ class TanggalFrekuensiPelaksanaanProjectPolicy
 
     public function update(AuthUser $authUser, TanggalFrekuensiPelaksanaanProject $tanggalFrekuensiPelaksanaanProject): bool
     {
-        if (in_array($tanggalFrekuensiPelaksanaanProject->status_perencanaan, [
-            \App\Enums\StatusPerencanaan::SUBMITTED,
-            \App\Enums\StatusPerencanaan::APPROVED
-        ])) {
-            return false;
-        }
-
         return $authUser->can('Update:TanggalFrekuensiPelaksanaanProject');
     }
 

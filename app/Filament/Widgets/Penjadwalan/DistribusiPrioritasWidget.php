@@ -4,10 +4,13 @@ namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\ProgramKerja;
 use App\Models\Organization; // Pastikan untuk import model Organization
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class DistribusiPrioritasWidget extends ApexChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'DistribusiPrioritasWidget';
 
     protected static ?string $heading = 'Distribusi Prioritas Project';
