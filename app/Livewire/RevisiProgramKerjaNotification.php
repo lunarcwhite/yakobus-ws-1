@@ -63,6 +63,56 @@ class RevisiProgramKerjaNotification extends Component
         );
     }
 
+    public function markAsRead($id)
+    {
+        $revisi = RevisiProgramKerja::find($id);
+        if ($revisi) {
+            $user = Auth::user();
+            
+            // Create a system-generated acknowledgement reply
+            $revisi->balasanRevisiProgramKerja()->create([
+                'catatan' => 'Catatan revisi telah dibaca.',
+                'created_by' => $user->id,
+                'status' => 0, // Set to 0 so it doesn't notify PLH/Kepala Unit as unread
+            ]);
+
+            \Filament\Notifications\Notification::make()
+                ->title('Catatan revisi ditandai sebagai dibaca')
+                ->success()
+                ->send();
+
+        }
+    }
+
+    public function markAllAsRead()
+    {
+        $user = Auth::user();
+        $revisions = $this->activeRevisions;
+
+        if ($revisions->isNotEmpty()) {
+            foreach ($revisions as $revisi) {
+                $hasReply = $revisi->balasanRevisiProgramKerja()
+                    ->where('created_by', $user->id)
+                    ->exists();
+
+                if (!$hasReply) {
+                    $revisi->balasanRevisiProgramKerja()->create([
+                        'catatan' => 'Catatan revisi telah dibaca.',
+                        'created_by' => $user->id,
+                        'status' => 0,
+                    ]);
+                }
+            }
+
+            \Filament\Notifications\Notification::make()
+                ->title('Semua catatan revisi ditandai sebagai dibaca')
+                ->success()
+                ->send();
+
+            return redirect(request()->header('Referer'));
+        }
+    }
+
     public function render()
     {
         return view('livewire.revisi-program-kerja-notification');

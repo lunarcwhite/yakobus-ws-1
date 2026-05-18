@@ -27,9 +27,20 @@
             <div style="padding: 20px; max-height: 80vh; overflow-y: auto;">
 
                 {{-- Title --}}
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h3 style="font-weight: 700; font-size: 18px; color: #9f1239;">Catatan Revisi Baru</h3>
-                    <button x-on:click="close" style="color: #9ca3af; cursor: pointer;">✕</button>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <h3 style="font-weight: 700; font-size: 18px; color: #9f1239; margin: 0;">Catatan Revisi Baru</h3>
+                        @if($this->activeRevisions->count() > 0)
+                        <button wire:click="markAllAsRead"
+                            wire:loading.attr="disabled"
+                            style="font-size: 12px; font-weight: 600; color: #e11d48; background-color: #ffe4e6; border: 1px solid #fecdd3; padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s;"
+                            onmouseover="this.style.backgroundColor='#fecdd3'"
+                            onmouseout="this.style.backgroundColor='#ffe4e6'">
+                            Tandai Semua Dibaca
+                        </button>
+                        @endif
+                    </div>
+                    <button x-on:click="close" style="color: #9ca3af; cursor: pointer; border: none; background: none; font-size: 16px;">✕</button>
                 </div>
 
                 @forelse($this->activeRevisions as $revisi)
@@ -73,7 +84,15 @@
                     </div>
 
                     {{-- Action --}}
-                    <div style="display: flex; justify-content: flex-end; border-top: 1px solid #fecdd3; padding-top: 12px;">
+                    <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1px solid #fecdd3; padding-top: 12px;">
+                        <button wire:click="markAsRead({{ $revisi->id }})"
+                            wire:loading.attr="disabled"
+                            style="display: flex; align-items: center; gap: 6px; padding: 6px 15px; background-color: transparent; color: #4b5563; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;"
+                            onmouseover="this.style.backgroundColor='#f3f4f6'"
+                            onmouseout="this.style.backgroundColor='transparent'">
+                            Tandai Dibaca
+                        </button>
+
                         <button wire:click="viewProject({{ $project->id ?? 0 }})"
                             wire:loading.attr="disabled"
                             style="display: flex; align-items: center; gap: 6px; padding: 6px 20px; background-color: #e11d48; color: white; border: 1px solid #e11d48; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s;"
