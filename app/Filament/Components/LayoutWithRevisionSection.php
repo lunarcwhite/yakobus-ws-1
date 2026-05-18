@@ -26,8 +26,8 @@ class LayoutWithRevisionSection
                     'style' => 'background-color: #DBDBDB; border: 1px solid #808080; border-left: 6px solid #808080; margin-bottom: -1rem; position: relative; z-index: 10;',
                 ])
                 ->schema([
-                    Action::make('viewHistory_'.str($revisionKey)->slug()) // wajib unik per tab
-                        ->label('Lihat riwayat perubahan '.$title)
+                    Action::make('viewHistory_' . str($revisionKey)->slug()) // wajib unik per tab
+                        ->label('Lihat riwayat perubahan ' . $title)
                         ->icon('heroicon-m-clock')
                         ->color('info')
                         ->size('sm')
@@ -45,15 +45,15 @@ class LayoutWithRevisionSection
                                 ->whereIn('event', ['updated', 'deleted', 'created'])
                                 ->latest()
                                 ->get()
-                                ->filter(fn ($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
+                                ->filter(fn($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
 
                             return view('filament.components.history-table', [
                                 'activities' => $activities,
                             ]);
                         }),
-                    RepeatableEntry::make('revisi_notes_'.str($revisionKey)->slug())
+                    RepeatableEntry::make('revisi_notes_' . str($revisionKey)->slug())
                         ->state(
-                            fn ($record) => $record->revisiProgramKerja
+                            fn($record) => $record->revisiProgramKerja
                                 ->where('bagian_yang_perlu_direvisi', $revisionKey)
                                 ->whereIn('status_revisi', [
                                     StatusRevisi::Aktif,
@@ -62,14 +62,87 @@ class LayoutWithRevisionSection
                         )
                         ->hiddenLabel()
                         ->schema([
-                            Grid::make(2)->schema([
-                                TextEntry::make('keterangan_revisi')
-                                    ->label(fn ($record) => '⚠️ Catatan dari '.strtoupper($record->user->name ?? 'Unit/Division Head'))
-                                    ->color('danger')
-                                    ->weight('bold')
-                                    ->columnSpan(1),
+                            TextEntry::make('keterangan_revisi')
+                                ->label(fn($record) => '⚠️ Catatan dari ' . strtoupper($record->user->name ?? 'Unit/Division Head'))
+                                ->color('danger')
+                                ->weight('bold')
+                                ->columnSpan(1)
+                                ->suffixAction(function ($record) {
+                                    return Action::make('balas_revisi_single_' . $record->id)
+                                        ->label('Balas Catatan')
+                                        ->icon('heroicon-m-chat-bubble-left-right')
+                                        ->color('primary')
+                                        ->button()
+                                        ->visible(fn() => auth()->user()->hasRole(['PIC', 'UNIT']))
+                                        ->modalHeading('Balas Catatan Revisi')
+                                        ->modalDescription('⚠️ Catatan: ' . $record->keterangan_revisi)
+                                        ->modalWidth('3xl')
+                                        ->modalSubmitActionLabel('Simpan Balasan')
+                                        ->fillForm(function () use ($record): array {
+                                            return [
+                                                'balasanRevisi' => $record->balasanRevisiProgramKerja->map(fn($balasan) => [
+                                                    'id' => $balasan->id,
+                                                    'created_by' => $balasan->user->name ?? '--',
+                                                    'catatan' => $balasan->catatan,
+                                                    'created_at' => $balasan->created_at->format('d M Y H:i'),
+                                                ])->toArray(),
+                                            ];
+                                        })
+                                        ->schema([
 
-                            ]),
+                                            // Repeater for replies
+                                            \Filament\Forms\Components\Repeater::make('balasanRevisi')
+                                                ->label('Riwayat Balasan')
+                                                ->reorderable(false)
+                                                ->collapsible()
+                                                ->addActionLabel('Tambah Balasan')
+                                                ->live(true)
+                                                ->itemLabel(function (array $state): string {
+                                                    $catatan = 'Balasan';
+                                                    if (! empty($state['catatan'])) {
+                                                        $catatan = $state['catatan'];
+                                                    }
+                                                    if (! empty($state['created_by'])) {
+                                                        $catatan .= ' (Oleh: ' . $state['created_by'] . ')';
+                                                    }
+                                                    return $catatan;
+                                                })
+                                                ->schema([
+                                                    \Filament\Forms\Components\Hidden::make('created_by')
+                                                        ->default(function () {
+                                                            return auth()->user()->id;
+                                                        }),
+                                                    \Filament\Forms\Components\Textarea::make('catatan')
+                                                        ->label('Isi Balasan')
+                                                        ->rows(2)
+                                                        ->required(),
+                                                ])
+                                                ->columnSpanFull(),
+                                        ])
+                                        ->action(function (array $data) use ($record): void {
+                                            $userId = auth()->id();
+                                            $balasanBaru = [];
+
+                                            foreach ($data['balasanRevisi'] ?? [] as $balasanData) {
+                                                if (empty($balasanData['id'])) {
+                                                    $balasanBaru[] = [
+                                                        'catatan' => $balasanData['catatan'],
+                                                        'created_by' => $userId,
+                                                        'status' => 1, // Unread/Active
+                                                    ];
+                                                }
+                                            }
+
+                                            if (!empty($balasanBaru)) {
+                                                $record->balasanRevisiProgramKerja()->createMany($balasanBaru);
+                                            }
+
+                                            \Filament\Notifications\Notification::make()
+                                                ->title('Balasan revisi berhasil disimpan')
+                                                ->success()
+                                                ->send();
+                                        });
+                                }),
                         ]),
                 ]),
 
@@ -77,7 +150,7 @@ class LayoutWithRevisionSection
             Section::make($title)
                 ->collapsible()
                 ->schema($schema)
-                ->extraAttributes(fn ($record) => [
+                ->extraAttributes(fn($record) => [
                     'style' => self::hasRevision($record, $revisionKey)
                         ? 'border-top: none; border-top-left-radius: 0; border-top-right-radius: 0;'
                         : '',
@@ -104,7 +177,7 @@ class LayoutWithRevisionSection
 
         return collect($state)
             ->forget(['updated_at', 'id', 'id_program_kerja'])
-            ->map(fn ($v, $k) => str($k)->replace('_', ' ')->title().': '.(is_array($v) ? json_encode($v) : $v))
+            ->map(fn($v, $k) => str($k)->replace('_', ' ')->title() . ': ' . (is_array($v) ? json_encode($v) : $v))
             ->implode("\n");
     }
 }

@@ -36,4 +36,9 @@ class RevisiProgramKerja extends Model
     {
         return $this->belongsTo(User::class, 'id_user', 'id');
     }
+
+    public function balasanRevisiProgramKerja()
+    {
+        return $this->hasMany(BalasanRevisiProgramKerja::class, 'id_revisi_program_kerja', 'id');
+    }
 }
