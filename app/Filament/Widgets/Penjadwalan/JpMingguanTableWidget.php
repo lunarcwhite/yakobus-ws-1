@@ -22,6 +22,30 @@ class JpMingguanTableWidget extends BaseWidget
     protected static ?string $heading = 'Monitoring JP & Gangguan Jadwal (Minggu Ini)';
     protected int | string | array $columnSpan = 'full';
 
+    private function getWeeklyRange(Kelas $record): array
+    {
+        $targetDate = Carbon::now();
+        
+        $calendar = app(\App\Utils\Penjadwalan\AcademicCalendar::class);
+        [$minDate, $maxDate] = $calendar->getYearRange($record->id);
+        
+        if ($minDate && $maxDate) {
+            $min = Carbon::parse($minDate)->startOfDay();
+            $max = Carbon::parse($maxDate)->endOfDay();
+            
+            if ($targetDate->lt($min)) {
+                $targetDate = $min->copy();
+            } elseif ($targetDate->gt($max)) {
+                $targetDate = $max->copy();
+            }
+        }
+        
+        return [
+            $targetDate->copy()->startOfWeek(),
+            $targetDate->copy()->endOfWeek(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $user = auth()->user();
@@ -47,10 +71,9 @@ class JpMingguanTableWidget extends BaseWidget
                 // Kolom Peringatan Bentrok
                 Tables\Columns\TextColumn::make('status_gangguan')
                     ->label('Status Gangguan (P2-P4)')
-                    ->getStateUsing(function (Kelas $record) {
+                    ->state(function (Kelas $record) {
                         $jpService = app(JpCalculator::class);
-                        $weekStart = Carbon::now()->startOfWeek();
-                        $weekEnd = Carbon::now()->endOfWeek();
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
 
                         $adaGangguan = $jpService->adaGangguanPembelajaranPerMinggu(
                             $record->id,
@@ -73,10 +96,9 @@ class JpMingguanTableWidget extends BaseWidget
                 // Kolom Supply Mingguan
                 Tables\Columns\TextColumn::make('supply_mingguan')
                     ->label('Supply (Minggu Ini)')
-                    ->getStateUsing(function (Kelas $record) {
+                    ->state(function (Kelas $record) {
                         $jpService = app(JpCalculator::class);
-                        $weekStart = Carbon::now()->startOfWeek();
-                        $weekEnd = Carbon::now()->endOfWeek();
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
 
                         $supply = $jpService->hitungJpSupplyPerKelasPerMinggu($record->id, $weekStart, $weekEnd);
                         return round($supply, 1) . ' JP';
@@ -86,10 +108,9 @@ class JpMingguanTableWidget extends BaseWidget
                 // Kolom Demand Mingguan
                 Tables\Columns\TextColumn::make('demand_mingguan')
                     ->label('Demand (Minggu Ini)')
-                    ->getStateUsing(function (Kelas $record) {
+                    ->state(function (Kelas $record) {
                         $jpService = app(JpCalculator::class);
-                        $weekStart = Carbon::now()->startOfWeek();
-                        $weekEnd = Carbon::now()->endOfWeek();
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
 
                         $demand = $jpService->hitungJpDemandPerKelasPerMinggu($record->id, $weekStart, $weekEnd);
                         return round($demand, 1) . ' JP';
