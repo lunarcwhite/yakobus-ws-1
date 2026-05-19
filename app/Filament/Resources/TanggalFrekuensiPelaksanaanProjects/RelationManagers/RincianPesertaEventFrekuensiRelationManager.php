@@ -275,14 +275,38 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             })
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->live()
+                            ->required(fn (callable $get) => empty($get('employee_ids'))),
+                        Select::make('employee_ids')
+                            ->label('Pilih Guru/Karyawan Secara Langsung')
+                            ->multiple()
+                            ->options(function (callable $get) {
+                                $unit = $get('unit');
+                                $jobPositions = $get('job_positions');
+                                $query = Employee::query();
+                                if ($unit) {
+                                    $query->where('unit', $unit);
+                                }
+                                if (!empty($jobPositions)) {
+                                    $query->whereIn('job_position', $jobPositions);
+                                }
+                                return $query->pluck('nama', 'id');
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->required(fn (callable $get) => empty($get('job_positions'))),
                     ])
                     ->action(function (array $data) {
-                        $query = Employee::whereIn('job_position', $data['job_positions']);
-                        if (!empty($data['unit'])) {
-                            $query->where('unit', $data['unit']);
+                        $employees = collect();
+                        if (!empty($data['employee_ids'])) {
+                            $employees = Employee::whereIn('id', $data['employee_ids'])->get();
+                        } elseif (!empty($data['job_positions'])) {
+                            $query = Employee::whereIn('job_position', $data['job_positions']);
+                            if (!empty($data['unit'])) {
+                                $query->where('unit', $data['unit']);
+                            }
+                            $employees = $query->get();
                         }
-                        $employees = $query->get();
 
                         $countAdded = 0;
                         foreach ($employees as $employee) {
