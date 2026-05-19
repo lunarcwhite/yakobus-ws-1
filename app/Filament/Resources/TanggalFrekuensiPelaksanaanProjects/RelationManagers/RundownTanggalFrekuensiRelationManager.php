@@ -43,13 +43,20 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar rundown')
+            ->first();
+        $isValidated = $linimasa?->status === 1;
+
         $hasPlanningData = $ownerRecord->rundownTanggal()->exists();
 
         return Tab::make('Rundown Event')
             ->badge($hasPlanningData ? '✓' : '✗')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
-            ->icon('heroicon-o-clock');
+            ->badgeTooltip($isValidated 
+                ? 'Data sudah divalidasi' 
+                : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
+            ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-clock');
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool

@@ -99,8 +99,8 @@ class LinimasaEventFrekuensi extends Model
             ->get();
 
         if ($linimasa->isEmpty()) {
-            if ($parent->submitted_at !== null) {
-                $parent->update(['submitted_at' => null]);
+            if ($parent->status_persiapan !== null) {
+                $parent->update(['status_persiapan' => null]);
             }
             return;
         }
@@ -109,12 +109,12 @@ class LinimasaEventFrekuensi extends Model
         $allFinished = $linimasa->every(fn($task) => (int)$task->status === 1);
 
         if ($allFinished) {
-            if ($parent->submitted_at === null) {
-                $parent->update(['submitted_at' => now()]);
+            if ($parent->status_persiapan === null) {
+                $parent->update(['status_persiapan' => 1]);
             }
         } else {
-            if ($parent->submitted_at !== null) {
-                $parent->update(['submitted_at' => null]);
+            if ($parent->status_persiapan !== null) {
+                $parent->update(['status_persiapan' => null]);
             }
         }
     }

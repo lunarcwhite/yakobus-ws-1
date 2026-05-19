@@ -5,6 +5,7 @@ namespace App\Filament\Pages\DashboardMonitoring\Widgets;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
+use App\Enums\StatusFrekuensi;
 use App\Utils\QueryUtils;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
@@ -66,38 +67,77 @@ class ProgresEventChartWidget extends ApexChartWidget
             $perencanaanScore = 0;
             $persiapanScore = 0;
 
-            $frequencies = $event->tanggalFrekuensiPelaksanaanProject;
-            if ($frequencies->isNotEmpty()) {
-                $totalFrequencies = $frequencies->count();
+            $frekuensi = $event->frekuensi;
+            $isRepresentativeOnly = in_array($frekuensi, [
+                StatusFrekuensi::Sekali,
+                StatusFrekuensi::Harian,
+                StatusFrekuensi::Mingguan,
+                StatusFrekuensi::BiWeekly,
+            ]);
 
-                $totalPerencanaan = 0;
-                $totalPersiapan = 0;
+            if ($isRepresentativeOnly) {
+                // AMBIL baris pertama (jadwal paling awal) sebagai perwakilan
+                $freq = $event->tanggalFrekuensiPelaksanaanProject()
+                    ->orderBy('tanggal_mulai', 'asc')
+                    ->first();
 
-                foreach ($frequencies as $freq) {
-                    // Skor Perencanaan per frekuensi
+                if ($freq) {
+                    // Skor Perencanaan
                     if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                        $totalPerencanaan += 20;
+                        $perencanaanScore = 20;
                     } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                        $totalPerencanaan += 10;
+                        $perencanaanScore = 10;
                     }
 
-                    // Skor Persiapan per frekuensi
-                    if ($freq->submitted_at !== null) {
-                        $totalPersiapan += 20;
+                    // Skor Persiapan
+                    if ($freq->status_persiapan !== null) {
+                        $persiapanScore = 20;
                     } else {
                         $linimasa = $freq->linimasaProgramKerja
                             ->where('input_phase', 'Preparation');
-
+                        
                         if ($linimasa->isNotEmpty()) {
                             $totalTasks = $linimasa->count();
                             $completedTasks = $linimasa->where('status', 1)->count();
-                            $totalPersiapan += ($completedTasks / $totalTasks) * 20;
+                            $persiapanScore = ($completedTasks / $totalTasks) * 20;
                         }
                     }
                 }
+            } else {
+                // Untuk frekuensi periodik lainnya (Bulanan, Bulan2, Kuartal), kita rata-rata dari semua frekuensi
+                $frequencies = $event->tanggalFrekuensiPelaksanaanProject;
+                if ($frequencies->isNotEmpty()) {
+                    $totalFrequencies = $frequencies->count();
+                    
+                    $totalPerencanaan = 0;
+                    $totalPersiapan = 0;
 
-                $perencanaanScore = $totalPerencanaan / $totalFrequencies;
-                $persiapanScore = $totalPersiapan / $totalFrequencies;
+                    foreach ($frequencies as $freq) {
+                        // Skor Perencanaan per frekuensi
+                        if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
+                            $totalPerencanaan += 20;
+                        } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
+                            $totalPerencanaan += 10;
+                        }
+
+                        // Skor Persiapan per frekuensi
+                        if ($freq->status_persiapan !== null) {
+                            $totalPersiapan += 20;
+                        } else {
+                            $linimasa = $freq->linimasaProgramKerja
+                                ->where('input_phase', 'Preparation');
+                            
+                            if ($linimasa->isNotEmpty()) {
+                                $totalTasks = $linimasa->count();
+                                $completedTasks = $linimasa->where('status', 1)->count();
+                                $totalPersiapan += ($completedTasks / $totalTasks) * 20;
+                            }
+                        }
+                    }
+
+                    $perencanaanScore = $totalPerencanaan / $totalFrequencies;
+                    $persiapanScore = $totalPersiapan / $totalFrequencies;
+                }
             }
 
             // Fase masa depan (Akan menyusul)

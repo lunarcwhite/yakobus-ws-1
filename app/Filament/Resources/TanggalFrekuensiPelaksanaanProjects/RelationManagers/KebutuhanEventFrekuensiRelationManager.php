@@ -42,13 +42,20 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar kebutuhan')
+            ->first();
+        $isValidated = $linimasa?->status === 1;
+
         $hasPlanningData = $ownerRecord->kebutuhanEvent()->exists();
 
         return Tab::make('Daftar Kebutuhan')
             ->badge($hasPlanningData ? '✓' : '✗')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
-            ->icon('heroicon-o-shopping-bag');
+            ->badgeTooltip($isValidated 
+                ? 'Data sudah divalidasi' 
+                : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
+            ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-shopping-bag');
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
