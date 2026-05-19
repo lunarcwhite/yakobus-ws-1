@@ -726,7 +726,7 @@ class EventPlanningHelper
                             'id_tgl_frekuensi' => $tanggalId,
                         ],
                         [
-                            'id_aktivitas_kunci' => $linimasa['id'] ?? null,
+                            'id_aktivitas_kunci' => $linimasa['id_aktivitas_kunci'] ?? null,
                             'id_employee' => $employeeId,
                             'rencana_mulai' => $minTanggal,
                             'rencana_selesai' => $maxTanggal,
