@@ -447,10 +447,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
-                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 2;
+                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3;
                     })
                     ->tooltip(function ($record) {
-                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 2) {
+                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3) {
                             return 'Pengajuan minimal dilakukan 3 hari kerja sebelum tanggal dibutuhkan';
                         }
                         return null;
