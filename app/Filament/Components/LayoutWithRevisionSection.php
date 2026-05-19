@@ -73,7 +73,7 @@ class LayoutWithRevisionSection
                                         ->icon('heroicon-m-chat-bubble-left-right')
                                         ->color('primary')
                                         ->button()
-                                        ->visible(fn() => auth()->user()->hasRole(['PIC', 'UNIT']))
+                                        ->visible(fn() => auth()->user()->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT']))
                                         ->modalHeading('Balas Catatan Revisi')
                                         ->modalDescription('⚠️ Catatan: ' . $record->keterangan_revisi)
                                         ->modalWidth('3xl')

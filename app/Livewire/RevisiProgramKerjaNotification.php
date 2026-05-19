@@ -21,7 +21,7 @@ class RevisiProgramKerjaNotification extends Component
     {
         $user = Auth::user();
 
-        if (! $user || ! $user->hasRole(['PIC', 'UNIT'])) {
+        if (! $user || ! $user->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT'])) {
             return false;
         }
 
@@ -36,7 +36,7 @@ class RevisiProgramKerjaNotification extends Component
     {
         $user = Auth::user();
 
-        if (! $user || ! $user->hasRole(['PIC', 'UNIT'])) {
+        if (! $user || ! $user->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT'])) {
             return collect();
         }
 
@@ -68,7 +68,7 @@ class RevisiProgramKerjaNotification extends Component
         $revisi = RevisiProgramKerja::find($id);
         if ($revisi) {
             $user = Auth::user();
-            
+
             // Create a system-generated acknowledgement reply
             $revisi->balasanRevisiProgramKerja()->create([
                 'catatan' => 'Catatan revisi telah dibaca.',
@@ -80,7 +80,6 @@ class RevisiProgramKerjaNotification extends Component
                 ->title('Catatan revisi ditandai sebagai dibaca')
                 ->success()
                 ->send();
-
         }
     }
 
