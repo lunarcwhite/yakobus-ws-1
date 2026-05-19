@@ -34,10 +34,16 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Membuat rincian daftar peserta')
+            ->first();
+
+        $hasPlanningData = $linimasa?->status === 1;
+
         return Tab::make('Rincian Peserta')
-            ->badge('✗')
-            ->badgeColor('gray')
-            ->badgeTooltip('Belum ada data di fase Planning')
+            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badgeColor($hasPlanningData ? 'success' : 'gray')
+            ->badgeTooltip($hasPlanningData ? 'Data peserta sudah diisi' : 'Belum ada data peserta')
             ->icon('heroicon-o-users');
     }
 

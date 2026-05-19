@@ -173,7 +173,7 @@ class ViewPersiapan extends ViewRecord
                                         return null;
                                     }),
                                 TextEntry::make('submitted_at')
-                                    ->label('Persiapan disubmit pada')
+                                    ->label('Perencanaan disubmit pada')
                                     ->dateTime('d F Y H:i')
                                     ->placeholder('Belum disubmit')
                                     ->color('success')

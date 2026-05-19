@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Support\Icons\Heroicon;
 
 class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 {
@@ -28,13 +30,20 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar materi event')
+            ->first();
+        $isValidated = $linimasa?->status === 1;
+
         $hasPlanningData = $ownerRecord->daftarMateri()->exists();
 
         return Tab::make('Daftar Materi')
             ->badge($hasPlanningData ? '✓' : '✗')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
-            ->icon('heroicon-o-book-open');
+            ->badgeTooltip($isValidated 
+                ? 'Data sudah divalidasi' 
+                : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
+            ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-book-open');
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -131,6 +140,14 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                     ->multiLineFormat()
                     ->limit(50)
                     ->placeholder('-'),
+                TextColumn::make('attachment')
+                    ->formatStateUsing(function ($state) {
+                        if ($state == null) {
+                            return 'Belum mengunggah materi';
+                        }
+
+                        return "Materi sudah di unggah";
+                    })
             ])
             ->filters([
                 //

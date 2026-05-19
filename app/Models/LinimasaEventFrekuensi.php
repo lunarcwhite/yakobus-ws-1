@@ -46,6 +46,14 @@ class LinimasaEventFrekuensi extends Model
             if ($record->url_file && Storage::disk('public')->exists($record->url_file)) {
                 Storage::disk('public')->delete($record->url_file);
             }
+
+            // Sync parent submitted_at
+            $record->checkAndUpdateParentSubmission();
+        });
+
+        // 3. Sync parent submitted_at ketika data disimpan (created/updated)
+        static::saved(function ($record) {
+            $record->checkAndUpdateParentSubmission();
         });
     }
 
@@ -72,5 +80,42 @@ class LinimasaEventFrekuensi extends Model
     public function tanggalFrekuensi(): BelongsTo
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    /**
+     * Check if all preparation tasks for the parent are completed, and update submitted_at.
+     */
+    public function checkAndUpdateParentSubmission(): void
+    {
+        // Fetch parent freshly from database to avoid stale cached properties
+        $parent = $this->tanggalFrekuensi()->first();
+        if (!$parent) {
+            return;
+        }
+
+        // Ambil semua linimasa event fase persiapan (Preparation) untuk parent ini
+        $linimasa = $parent->linimasaProgramKerja()
+            ->where('input_phase', 'Preparation')
+            ->get();
+
+        if ($linimasa->isEmpty()) {
+            if ($parent->status_persiapan !== null) {
+                $parent->update(['status_persiapan' => null]);
+            }
+            return;
+        }
+
+        // Cek apakah semua statusnya bernilai 1
+        $allFinished = $linimasa->every(fn($task) => (int)$task->status === 1);
+
+        if ($allFinished) {
+            if ($parent->status_persiapan === null) {
+                $parent->update(['status_persiapan' => 1]);
+            }
+        } else {
+            if ($parent->status_persiapan !== null) {
+                $parent->update(['status_persiapan' => null]);
+            }
+        }
     }
 }

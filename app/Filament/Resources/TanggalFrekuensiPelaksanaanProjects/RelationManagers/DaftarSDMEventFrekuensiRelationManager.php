@@ -38,13 +38,20 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar SDM non panitia')
+            ->first();
+        $isValidated = $linimasa?->status === 1;
+
         $hasPlanningData = $ownerRecord->daftarSdmNonPanitia()->exists();
 
         return Tab::make('Daftar SDM Bukan Panitia')
             ->badge($hasPlanningData ? '✓' : '✗')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
-            ->icon('heroicon-o-users');
+            ->badgeTooltip($isValidated 
+                ? 'Data sudah divalidasi' 
+                : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
+            ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-users');
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool

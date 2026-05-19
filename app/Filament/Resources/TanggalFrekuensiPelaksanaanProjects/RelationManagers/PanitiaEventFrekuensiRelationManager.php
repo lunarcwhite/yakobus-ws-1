@@ -36,13 +36,20 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
+        $linimasa = $ownerRecord->linimasaProgramKerja()
+            ->where('kegiatan', 'Validasi daftar panitia')
+            ->first();
+        $isValidated = $linimasa?->status === 1;
+
         $hasPlanningData = $ownerRecord->panitiaEvent()->exists();
 
         return Tab::make('Susunan Panitia')
             ->badge($hasPlanningData ? '✓' : '✗')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($hasPlanningData ? 'Data diisi di fase Planning' : 'Belum ada data di fase Planning')
-            ->icon('heroicon-o-identification');
+            ->badgeTooltip($isValidated 
+                ? 'Data sudah divalidasi' 
+                : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
+            ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-identification');
     }
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
