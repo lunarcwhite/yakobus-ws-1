@@ -73,7 +73,7 @@ class BalasanRevisiPLHNotification extends Component
         }
 
         return redirect()->to(
-            \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $idProgramKerja])
+            \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('catatan', ['record' => $idProgramKerja])
         );
     }
 

@@ -113,6 +113,22 @@ class ListFrekuensiPersiapan extends Page implements HasTable
                 TextColumn::make('employee.nama')
                     ->label('PIC')
                     ->searchable(),
+                TextColumn::make('status_persiapan')
+                    ->label('Status persiapan event')
+                    ->badge()
+                    ->getStateUsing(function ($record) {
+                        if ($record->getSubmitBlockReason() !== null) {
+                            return 'Persiapan event belum selesai';
+                        }
+                        return 'Persiapan event selesai';
+                    })
+                    ->color(function ($record) {
+                        if ($record->getSubmitBlockReason() !== null) {
+                            return 'primary';
+                        }
+                        return 'success';
+                    })
+                    ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua kegiatan di fase persiapan selesai.'),
                 // TextColumn::make('submitted_at')
                 //     ->label('Status Persiapan')
                 //     ->getStateUsing(function ($record) {
