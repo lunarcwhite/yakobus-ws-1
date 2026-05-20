@@ -20,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use App\Enums\StatusApproval;
 
 class CatatanExecutiveProgramKerja extends EditRecord
 {
@@ -117,6 +118,7 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 ->requiresConfirmation()
                 ->modalHeading('Approve Project?')
                 ->modalSubmitActionLabel('Ya, Approve')
+                ->visible(fn($record) => $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
                 ->action(function () {
                     $this->actionType = 'approve';
                     $this->save();
@@ -128,6 +130,7 @@ class CatatanExecutiveProgramKerja extends EditRecord
                 ->requiresConfirmation()
                 ->modalHeading('Reject Project?')
                 ->modalSubmitActionLabel('Ya, Reject')
+                ->visible(fn($record) => $record->status_approval == StatusApproval::DIAJUKAN_KE_PLH)
                 ->action(function () {
                     $this->actionType = 'reject';
                     $this->save();
@@ -153,14 +156,14 @@ class CatatanExecutiveProgramKerja extends EditRecord
         if ($this->actionType === 'approve') {
             app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
                 record: $record,
-                toStatus: \App\Enums\StatusApproval::DIAPPROVE_PLH,
+                toStatus: StatusApproval::DIAPPROVE_PLH,
                 phase: 'Approved',
                 actor: auth()->user(),
             );
         } elseif ($this->actionType === 'reject') {
             app(\App\Services\ProgramKerjaStatusUpdater::class)->update(
                 record: $record,
-                toStatus: \App\Enums\StatusApproval::DIREJECT_PLH,
+                toStatus: StatusApproval::DIREJECT_PLH,
                 phase: 'Rejected',
                 actor: auth()->user(),
             );
