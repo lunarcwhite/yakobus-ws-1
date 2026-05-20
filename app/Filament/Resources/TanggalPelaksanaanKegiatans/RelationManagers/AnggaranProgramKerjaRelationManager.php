@@ -81,14 +81,14 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 function () use ($ownerRecord) {
                     if (auth()->user()->hasRole('PIC')) {
                         return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
-                            return $anggaran->catatanAnggaran()->count();
+                            return $anggaran?->catatanAnggaran()->count() ?? 0;
                         });
                     } else {
                         return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
                             return $anggaran->catatanAnggaran->sum(function ($catatan) {
                                 // Gunakan kurung () pada balasanCatatanAnggaran agar langsung query COUNT ke DB, 
                                 // bukan me-load semua data ke memory
-                                return $catatan->balasanCatatanAnggaran()->count();
+                                return $catatan?->balasanCatatanAnggaran()->count() ?? 0;
                             });
                         });
                     }

@@ -20,7 +20,7 @@ class CatatanAnggaran extends Model
 
     public function anggaranProgramKerja()
     {
-        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran', 'id');
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
     }
 
     public function user()
