@@ -184,6 +184,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->wrap(),
 
                 TextColumn::make('output')
+                    ->multiLineFormat()
                     ->wrap(),
 
                 TextColumn::make('rencana_mulai')
