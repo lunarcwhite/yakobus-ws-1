@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Enums\StatusApprovalProposal;
 use App\Models\ApprovalProposal;
+use App\Utils\QueryUtils;
 
 class ListApprovalProposals extends ListRecords
 {
@@ -26,19 +27,38 @@ class ListApprovalProposals extends ListRecords
         return [
             'Diajukan' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
-                ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN)->count())
+                ->badge(function () {
+                    $data = ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+
+                    return QueryUtils::applyAccessControl($data, 'programKerja')->count();
+                })
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)),
             'Diajukan ke Finance' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
-                ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingFinance())->count())
+                ->badge(function () {
+                    $data = ApprovalProposal::query()->whereIn(
+                        'status_approved',
+                        StatusApprovalProposal::pendingFinance()
+                    );
+
+                    return QueryUtils::applyAccessControl($data, 'programKerja')->count();
+                })
                 ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance())),
             'Diapprove' => Tab::make()
                 ->icon('heroicon-m-document-check')
-                ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())->count())
+                ->badge(function () {
+                    $data = ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU());
+
+                    return QueryUtils::applyAccessControl($data, 'programKerja')->count();
+                })
                 ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())),
             'Direject' => Tab::make()
                 ->icon('heroicon-m-document-minus')
-                ->badge(ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)->count())
+                ->badge(function () {
+                    $data = ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT);
+
+                    return QueryUtils::applyAccessControl($data, 'programKerja')->count();
+                })
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)),
         ];
     }
