@@ -57,4 +57,59 @@ enum StatusFrekuensi: int implements HasLabel
             $status->value => $status->getLabel()
         ])->toArray();
     }
+
+    /**
+     * Menentukan apakah frekuensi ini menggunakan multi-tanggal (Bulanan, 2 Bulanan, Kuartal)
+     */
+    public function isMultiTanggal(): bool
+    {
+        return match ($this) {
+            self::Bulanan,
+            self::Bulan2,
+            self::Kuartal => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Menentukan apakah frekuensi ini menggunakan single-tanggal (Sekali, Harian, Mingguan, BiWeekly, DuaMingguan)
+     */
+    public function isSingleTanggal(): bool
+    {
+        return !$this->isMultiTanggal();
+    }
+
+    /**
+     * Cek apakah value frekuensi (int/string/Enum) bertipe multi tanggal.
+     */
+    public static function isMultiTanggalValue(mixed $value): bool
+    {
+        if ($value instanceof self) {
+            return $value->isMultiTanggal();
+        }
+
+        if (is_null($value)) {
+            return false;
+        }
+
+        $enum = self::tryFrom((int) $value);
+        return $enum ? $enum->isMultiTanggal() : false;
+    }
+
+    /**
+     * Cek apakah value frekuensi (int/string/Enum) bertipe single tanggal.
+     */
+    public static function isSingleTanggalValue(mixed $value): bool
+    {
+        if ($value instanceof self) {
+            return $value->isSingleTanggal();
+        }
+
+        if (is_null($value)) {
+            return false;
+        }
+
+        $enum = self::tryFrom((int) $value);
+        return $enum ? $enum->isSingleTanggal() : false;
+    }
 }

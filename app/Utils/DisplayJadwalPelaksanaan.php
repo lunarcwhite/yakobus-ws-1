@@ -31,11 +31,10 @@ class DisplayJadwalPelaksanaan
 
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
 
-        if (in_array($frekuensi, [StatusFrekuensi::Sekali, StatusFrekuensi::Harian, StatusFrekuensi::Mingguan])) {
-            $minDate = $relasiDates->min('tanggal_mulai');
-            $maxDate = $relasiDates->max('tanggal_selesai');
-
-            return [$formatDate($minDate) . ' - ' . $formatDate($maxDate)];
+        if (StatusFrekuensi::isMultiTanggalValue($frekuensi)) {
+            return $relasiDates->map(function ($item) use ($formatDate) {
+                return $formatDate($item->tanggal_mulai) . ' - ' . $formatDate($item->tanggal_selesai);
+            })->toArray();
         }
 
         if ($frekuensi === StatusFrekuensi::BiWeekly) {
@@ -50,11 +49,11 @@ class DisplayJadwalPelaksanaan
             return [$formatDate($minDate) . ' - ' . $formatDate($maxDate) . $textHari];
         }
 
-        if (in_array($frekuensi, [StatusFrekuensi::Bulanan, StatusFrekuensi::Bulan2, StatusFrekuensi::Kuartal])) {
-            return $relasiDates->map(function ($item) use ($formatDate) {
-                return $formatDate($item->tanggal_mulai) . ' - ' . $formatDate($item->tanggal_selesai);
-            })->toArray();
-        }
+        // Sekali, Harian, Mingguan, DuaMingguan
+        $minDate = $relasiDates->min('tanggal_mulai');
+        $maxDate = $relasiDates->max('tanggal_selesai');
+
+        return [$formatDate($minDate) . ' - ' . $formatDate($maxDate)];
 
         return [];
     }

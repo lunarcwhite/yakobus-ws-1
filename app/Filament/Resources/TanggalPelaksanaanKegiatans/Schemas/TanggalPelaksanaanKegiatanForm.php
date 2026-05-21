@@ -86,11 +86,7 @@ class TanggalPelaksanaanKegiatanForm
                             ])
                             ->columnSpanFull(),
                         Group::make()
-                            ->hidden(fn(Get $get): bool => in_array($get('frekuensi'), [
-                                StatusFrekuensi::Bulanan->value,
-                                StatusFrekuensi::Bulan2->value,
-                                StatusFrekuensi::Kuartal->value,
-                            ]))
+                            ->hidden(fn(Get $get): bool => StatusFrekuensi::isMultiTanggalValue($get('frekuensi')))
                             ->schema([
                                 DatePicker::make('tanggal_mulai_kegiatan')
                                     ->label('Event start date')
@@ -182,11 +178,7 @@ class TanggalPelaksanaanKegiatanForm
                             ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
                         Group::make()
-                            ->visible(fn(Get $get): bool => in_array($get('frekuensi'), [
-                                StatusFrekuensi::Bulanan->value,
-                                StatusFrekuensi::Bulan2->value,
-                                StatusFrekuensi::Kuartal->value,
-                            ]))
+                            ->visible(fn(Get $get): bool => StatusFrekuensi::isMultiTanggalValue($get('frekuensi')))
                             ->schema([
                                 Repeater::make('tanggalFrekuensiPelaksanaanProject')
                                     ->addActionLabel('Tambah tanggal')
