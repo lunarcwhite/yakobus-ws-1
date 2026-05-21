@@ -603,11 +603,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ])->columns(2),
                                                         Group::make()
                                                             ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return in_array($record->frekuensi, [
-                                                                    StatusFrekuensi::Bulanan,
-                                                                    StatusFrekuensi::Bulan2,
-                                                                    StatusFrekuensi::Kuartal,
-                                                                ]);
+                                                                return StatusFrekuensi::isMultiTanggalValue($record->frekuensi);
                                                             })
                                                             ->schema([
                                                                 TextEntry::make('tanggal_mulai_kegiatan')
@@ -623,11 +619,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             ])->columns(2),
                                                         Group::make()
                                                             ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                                                return in_array($record->frekuensi, [
-                                                                    StatusFrekuensi::Bulanan,
-                                                                    StatusFrekuensi::Bulan2,
-                                                                    StatusFrekuensi::Kuartal,
-                                                                ]);
+                                                                return StatusFrekuensi::isMultiTanggalValue($record->frekuensi);
                                                             })
                                                             ->schema([
                                                                 RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')

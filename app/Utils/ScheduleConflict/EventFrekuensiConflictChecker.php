@@ -289,7 +289,7 @@ class EventFrekuensiConflictChecker
      */
     private function buildSlotsFromFormState(array $formState, TanggalPelaksanaanKegiatan $existingRecord, ?StatusFrekuensi $freqEnum): array
     {
-        if (in_array($freqEnum, [StatusFrekuensi::Bulanan, StatusFrekuensi::Bulan2, StatusFrekuensi::Kuartal])) {
+        if (StatusFrekuensi::isMultiTanggalValue($freqEnum)) {
             // Ambil dari repeater tanggalFrekuensiPelaksanaanProject di formState
             $repeaterItems = $formState['tanggalFrekuensiPelaksanaanProject'] ?? [];
             $slots = [];
@@ -337,7 +337,7 @@ class EventFrekuensiConflictChecker
             return $this->expander->expandEventSlots($tempEvent);
         }
         // Sekali/Harian/Mingguan/DuaMingguan: generate dari form state
-        if (in_array($freqEnum, [StatusFrekuensi::Sekali, StatusFrekuensi::Harian, StatusFrekuensi::Mingguan, StatusFrekuensi::DuaMingguan])) {
+        if (StatusFrekuensi::isSingleTanggalValue($freqEnum) && $freqEnum !== StatusFrekuensi::BiWeekly) {
             $payload = [
                 'tanggal_mulai_kegiatan' => $formState['tanggal_mulai_kegiatan'] ?? $existingRecord->tanggal_mulai_kegiatan,
                 'tanggal_selesai_kegiatan' => $formState['tanggal_selesai_kegiatan'] ?? $existingRecord->tanggal_selesai_kegiatan,
