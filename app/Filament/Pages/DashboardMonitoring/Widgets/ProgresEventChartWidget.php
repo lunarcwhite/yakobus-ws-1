@@ -68,12 +68,7 @@ class ProgresEventChartWidget extends ApexChartWidget
             $persiapanScore = 0;
 
             $frekuensi = $event->frekuensi;
-            $isRepresentativeOnly = in_array($frekuensi, [
-                StatusFrekuensi::Sekali,
-                StatusFrekuensi::Harian,
-                StatusFrekuensi::Mingguan,
-                StatusFrekuensi::BiWeekly,
-            ]);
+            $isRepresentativeOnly = StatusFrekuensi::isSingleTanggalValue($frekuensi);
 
             if ($isRepresentativeOnly) {
                 // AMBIL baris pertama (jadwal paling awal) sebagai perwakilan
@@ -148,7 +143,16 @@ class ProgresEventChartWidget extends ApexChartWidget
             // Total Progress
             $totalProgress = $desainScore + $perencanaanScore + $persiapanScore + $pelaksanaanScore + $evaluasiScore + $submitLaporanScore;
 
-            $progressData[] = round($totalProgress, 1);
+            $progressData[] = [
+                'x' => $event->nama_kegiatan ?? 'Belum diisi',
+                'y' => round($totalProgress, 1),
+                'desain' => round($desainScore, 1),
+                'perencanaan' => round($perencanaanScore, 1),
+                'persiapan' => round($persiapanScore, 1),
+                'pelaksanaan' => round($pelaksanaanScore, 1),
+                'evaluasi' => round($evaluasiScore, 1),
+                'laporan' => round($submitLaporanScore, 1),
+            ];
         }
 
         // Palette custom: modern blue theme
@@ -239,10 +243,92 @@ class ProgresEventChartWidget extends ApexChartWidget
                 }
             },
             tooltip: {
-                y: {
-                    formatter: function (val) {
-                        return val + '%';
+                custom: function({ series, seriesIndex, dataPointIndex, w }) {
+                    var data = w.globals.initialSeries[seriesIndex].data[dataPointIndex];
+                    var eventName = w.globals.labels[dataPointIndex] || '';
+                    
+                    var total = 0;
+                    var ds = 0;
+                    var pr = 0;
+                    var ps = 0;
+                    var pl = 0;
+                    var ev = 0;
+                    var lp = 0;
+
+                    if (typeof data === 'object' && data !== null) {
+                        total = data.y || 0;
+                        ds = data.desain || 0;
+                        pr = data.perencanaan || 0;
+                        ps = data.persiapan || 0;
+                        pl = data.pelaksanaan || 0;
+                        ev = data.evaluasi || 0;
+                        lp = data.laporan || 0;
+                    } else {
+                        total = data || 0;
                     }
+
+                    var bgDs = ds >= 10 ? '#10b981' : (ds > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
+                    var bgPr = pr >= 20 ? '#10b981' : (pr > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
+                    var bgPs = ps >= 20 ? '#10b981' : (ps > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
+                    var bgPl = pl >= 20 ? '#10b981' : (pl > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
+                    var bgEv = (ev + lp) >= 30 ? '#10b981' : ((ev + lp) > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
+
+                    var isDark = document.querySelector('html').classList.contains('dark');
+                    var bgColor = isDark ? '#1e293b' : '#ffffff';
+                    var textColor = isDark ? '#f1f5f9' : '#1e293b';
+                    var labelColor = isDark ? '#cbd5e1' : '#475569';
+                    var valueColor = isDark ? '#f8fafc' : '#0f172a';
+                    var borderColor = isDark ? '#334155' : '#f1f5f9';
+                    var headerBg = isDark ? 'linear-gradient(135deg, #1d4ed8, #3730a3)' : 'linear-gradient(135deg, #2563eb, #4f46e5)';
+
+                    return `
+                    <div style='background-color: ${bgColor}; color: ${textColor}; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid ${borderColor}; overflow: hidden; min-width: 260px; font-family: system-ui, -apple-system, sans-serif; transition: all 0.2s ease;'>
+                        <div style='background: ${headerBg}; padding: 12px 16px; color: #ffffff;'>
+                            <span style='font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.8); display: block;'>Rincian Progres Event</span>
+                            <div style='font-size: 14px; font-weight: 800; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; color: #ffffff;' title='${eventName}'>${eventName}</div>
+                            <div style='display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.15);'>
+                                <span style='font-size: 12px; color: rgba(255, 255, 255, 0.9); font-weight: 500;'>Total Progres</span>
+                                <span style='font-size: 18px; font-weight: 900; color: #facc15;'>${total}%</span>
+                            </div>
+                        </div>
+                        <div style='padding: 16px; display: flex; flex-direction: column; gap: 10px;'>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgDs};'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${ds}% <span style='color: #94a3b8; font-weight: 400;'>/ 10%</span></span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgPr};'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Perencanaan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${pr}% <span style='color: #94a3b8; font-weight: 400;'>/ 20%</span></span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgPs};'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${ps}% <span style='color: #94a3b8; font-weight: 400;'>/ 20%</span></span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgPl};'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Pelaksanaan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${pl}% <span style='color: #94a3b8; font-weight: 400;'>/ 20%</span></span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgEv};'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Evaluasi & Laporan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${ev + lp}% <span style='color: #94a3b8; font-weight: 400;'>/ 30%</span></span>
+                            </div>
+                        </div>
+                    </div>`;
                 }
             }
         }

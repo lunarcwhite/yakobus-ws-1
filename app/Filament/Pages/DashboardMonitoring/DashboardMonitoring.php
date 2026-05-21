@@ -24,6 +24,7 @@ class DashboardMonitoring extends Page
         return [
             Widgets\DashboardMonitoringStatsOverview::class,
             Widgets\ProgresEventChartWidget::class,
+            Widgets\SebaranFaseEventChartWidget::class,
         ];
     }
 }
