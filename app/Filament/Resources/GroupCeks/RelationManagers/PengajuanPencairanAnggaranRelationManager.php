@@ -6,6 +6,9 @@ use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DissociateAction;
 use Filament\Actions\DissociateBulkAction;
+use Filament\Actions\Action;
+use App\Models\PengajuanPencairanAnggaran;
+use App\Services\WhatsAppUrlGenerator;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -32,7 +35,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 $query->with([
                     // Eager load untuk kolom 'Nama project', 'Nama event', dan 'Unit/division'
                     'tanggalPelaksanaanKegiatan' => function ($q) {
-                        $q->with(['programKerja.organization']);
+                        $q->with(['programKerja.organization', 'employee']);
                     },
                     // Eager load untuk deskripsi 'Nama event' ($record->tanggalFrekuensiPelaksanaanProject)
                     'tanggalFrekuensiPelaksanaanProject',
@@ -89,6 +92,15 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ])
             ->recordActions([
                 DissociateAction::make(),
+                Action::make('whatsapp')
+                    ->label('Kirim WA')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('success')
+                    ->url(fn($record) => WhatsAppUrlGenerator::generate($record, 'notifikasi_pengambilan_dana'))
+                    ->openUrlInNewTab()
+                    ->visible(fn($record) => 
+                        !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
+                    ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
