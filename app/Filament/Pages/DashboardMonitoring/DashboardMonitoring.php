@@ -3,12 +3,14 @@
 namespace App\Filament\Pages\DashboardMonitoring;
 
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 class DashboardMonitoring extends Page
 {
+    use HasPageShield;
     protected static ?string $navigationLabel = 'Dashboard Monitoring';
 
     protected static ?int $navigationSort = 4;
