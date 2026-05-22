@@ -196,7 +196,10 @@ class DashboardMonitoring extends Page implements HasTable
                 TextColumn::make('kegiatan_belum_berjalan')
                     ->label('Kegiatan Belum Berjalan')
                     ->wrap()
-                    ->html()
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
+                    ->expandableLimitedList()
                     ->getStateUsing(function (TanggalPelaksanaanKegiatan $record) {
                         $unfinished = [];
                         foreach ($record->tanggalFrekuensiPelaksanaanProject as $freq) {
@@ -209,14 +212,7 @@ class DashboardMonitoring extends Page implements HasTable
                                 ->toArray();
                             $unfinished = array_merge($unfinished, $tasks);
                         }
-                        $unfinished = array_unique($unfinished);
-
-                        if (empty($unfinished)) {
-                            return '<span class="text-gray-400 dark:text-gray-500">-</span>';
-                        }
-
-                        $list = array_map(fn($task) => '<li>' . e($task) . '</li>', $unfinished);
-                        return '<ul class="list-disc list-inside space-y-1 text-sm text-gray-600 dark:text-gray-400">' . implode('', $list) . '</ul>';
+                        return $unfinished = array_unique($unfinished);
                     }),
                 TextColumn::make('tanggal_mulai_kegiatan')
                     ->label('Tanggal Mulai Pelaksanaan')
