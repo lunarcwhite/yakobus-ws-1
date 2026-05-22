@@ -31,21 +31,48 @@ class ProgresEventChartWidget extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
+    public ?string $filter = 'recent_10';
+
+    public function mount(): void
+    {
+        $this->filter = 'recent_10';
+        parent::mount();
+    }
+
+    protected function getFilters(): ?array
+    {
+        return [
+            'recent_10' => '10 Event Terkini',
+            'recent_20' => '20 Event Terkini',
+            'all' => 'Semua Event',
+            'incomplete' => 'Belum Selesai (< 100%)',
+            'completed' => 'Selesai (100%)',
+        ];
+    }
+
     protected function getOptions(): array
     {
+        $currentFilter = $this->filter ?: 'recent_10';
+
         // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
         $eventQuery = TanggalPelaksanaanKegiatan::query()
-            ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
+            ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
+            ->orderBy('id', 'desc');
 
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+
+        if ($currentFilter === 'recent_10') {
+            $eventQuery->limit(10);
+        } elseif ($currentFilter === 'recent_20') {
+            $eventQuery->limit(20);
+        }
+
         $events = $eventQuery->get();
 
         $eventNames = [];
         $progressData = [];
 
         foreach ($events as $event) {
-            $eventNames[] = $event->nama_kegiatan ?? 'Belum diisi';
-
             // --- PERHITUNGAN PROGRES TIAP FASE ---
 
             // Fase 1: Desain (Maksimal 10%)
@@ -142,10 +169,22 @@ class ProgresEventChartWidget extends ApexChartWidget
 
             // Total Progress
             $totalProgress = $desainScore + $perencanaanScore + $persiapanScore + $pelaksanaanScore + $evaluasiScore + $submitLaporanScore;
+            $totalProgress = round($totalProgress, 1);
+
+            // Filter berdasarkan status progres di PHP
+            if ($currentFilter === 'incomplete' && $totalProgress >= 100) {
+                continue;
+            }
+            if ($currentFilter === 'completed' && $totalProgress < 100) {
+                continue;
+            }
+
+            $name = $event->nama_kegiatan ?? 'Belum diisi';
+            $eventNames[] = $name;
 
             $progressData[] = [
-                'x' => $event->nama_kegiatan ?? 'Belum diisi',
-                'y' => round($totalProgress, 1),
+                'x' => $name,
+                'y' => $totalProgress,
                 'desain' => round($desainScore, 1),
                 'perencanaan' => round($perencanaanScore, 1),
                 'persiapan' => round($persiapanScore, 1),
@@ -159,7 +198,7 @@ class ProgresEventChartWidget extends ApexChartWidget
         $primaryColor = '#3b82f6';
 
         // Tentukan tinggi chart yang dinamis agar bar chart tidak sempit jika banyak event
-        $chartHeight = max(350, count($events) * 60);
+        $chartHeight = max(300, count($progressData) * 38);
 
         return [
             'chart' => [
@@ -178,7 +217,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                     'horizontal' => true,
                     'borderRadius' => 6,
                     'borderRadiusApplication' => 'end',
-                    'barHeight' => '55%',
+                    'barHeight' => '70%',
                     'dataLabels' => [
                         'position' => 'center',
                     ],
@@ -267,13 +306,13 @@ class ProgresEventChartWidget extends ApexChartWidget
                         total = data || 0;
                     }
 
+                    var isDark = document.querySelector('html').classList.contains('dark');
                     var bgDs = ds >= 10 ? '#10b981' : (ds > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
                     var bgPr = pr >= 20 ? '#10b981' : (pr > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
                     var bgPs = ps >= 20 ? '#10b981' : (ps > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
                     var bgPl = pl >= 20 ? '#10b981' : (pl > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
                     var bgEv = (ev + lp) >= 30 ? '#10b981' : ((ev + lp) > 0 ? '#f59e0b' : (isDark ? '#475569' : '#cbd5e1'));
 
-                    var isDark = document.querySelector('html').classList.contains('dark');
                     var bgColor = isDark ? '#1e293b' : '#ffffff';
                     var textColor = isDark ? '#f1f5f9' : '#1e293b';
                     var labelColor = isDark ? '#cbd5e1' : '#475569';
@@ -333,5 +372,39 @@ class ProgresEventChartWidget extends ApexChartWidget
             }
         }
         JS);
+    }
+
+    protected function getFooter(): \Illuminate\Support\HtmlString
+    {
+        return new \Illuminate\Support\HtmlString("
+            <style>
+                #progresEventChartWidget {
+                    max-height: 480px;
+                    overflow-y: auto;
+                    overflow-x: hidden;
+                    padding-top: 50px;
+                    padding-right: 4px;
+                }
+                /* Shift the custom tooltip down slightly to prevent it from clipping at the top boundary */
+                #progresEventChartWidget .apexcharts-tooltip {
+                    margin-top: 60px !important;
+                    transition: top 0.05s ease-out, left 0.05s ease-out !important;
+                }
+                /* Custom premium scrollbar styling */
+                #progresEventChartWidget::-webkit-scrollbar {
+                    width: 6px;
+                }
+                #progresEventChartWidget::-webkit-scrollbar-track {
+                    background: transparent;
+                }
+                #progresEventChartWidget::-webkit-scrollbar-thumb {
+                    background: rgba(156, 163, 175, 0.4);
+                    border-radius: 3px;
+                }
+                #progresEventChartWidget::-webkit-scrollbar-thumb:hover {
+                    background: rgba(156, 163, 175, 0.6);
+                }
+            </style>
+        ");
     }
 }
