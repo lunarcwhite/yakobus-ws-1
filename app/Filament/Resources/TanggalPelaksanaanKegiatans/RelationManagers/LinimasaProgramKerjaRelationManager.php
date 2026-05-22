@@ -296,7 +296,15 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         Select::make('id_employee')
                             ->label('PIC Linimasa Default')
                             ->options(\App\Models\Employee::pluck('nama', 'id')->toArray())
-                            ->default(auth()->user()->employee->id)
+                            ->default(function () {
+                                $user = auth()->user();
+
+                                if ($user?->hasRole(['PIC', 'PIC_EVENT'])) {
+                                    return $user->employee?->id;
+                                }
+
+                                return null;
+                            })
                             ->belowContent('PIC yang dipilih akan menjadi PIC default pilihan sistem')
                             ->searchable()
                             ->preload()

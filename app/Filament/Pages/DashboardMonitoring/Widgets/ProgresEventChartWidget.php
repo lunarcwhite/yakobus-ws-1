@@ -57,7 +57,7 @@ class ProgresEventChartWidget extends ApexChartWidget
         // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
         $eventQuery = TanggalPelaksanaanKegiatan::query()
             ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
-            ->orderBy('id', 'desc');
+            ->orderBy('tanggal_mulai_kegiatan', 'asc');
 
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
 
@@ -117,7 +117,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                     } else {
                         $linimasa = $freq->linimasaProgramKerja
                             ->where('input_phase', 'Preparation');
-                        
+
                         if ($linimasa->isNotEmpty()) {
                             $totalTasks = $linimasa->count();
                             $completedTasks = $linimasa->where('status', 1)->count();
@@ -130,7 +130,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                 $frequencies = $event->tanggalFrekuensiPelaksanaanProject;
                 if ($frequencies->isNotEmpty()) {
                     $totalFrequencies = $frequencies->count();
-                    
+
                     $totalPerencanaan = 0;
                     $totalPersiapan = 0;
 
@@ -148,7 +148,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                         } else {
                             $linimasa = $freq->linimasaProgramKerja
                                 ->where('input_phase', 'Preparation');
-                            
+
                             if ($linimasa->isNotEmpty()) {
                                 $totalTasks = $linimasa->count();
                                 $completedTasks = $linimasa->where('status', 1)->count();
@@ -378,31 +378,11 @@ class ProgresEventChartWidget extends ApexChartWidget
     {
         return new \Illuminate\Support\HtmlString("
             <style>
-                #progresEventChartWidget {
-                    max-height: 480px;
-                    overflow-y: auto;
-                    overflow-x: hidden;
-                    padding-top: 50px;
-                    padding-right: 4px;
-                }
-                /* Shift the custom tooltip down slightly to prevent it from clipping at the top boundary */
+                /* Prevent ApexCharts default styling wrapper from wrapping our custom tooltip with a white border/shadow */
                 #progresEventChartWidget .apexcharts-tooltip {
-                    margin-top: 60px !important;
-                    transition: top 0.05s ease-out, left 0.05s ease-out !important;
-                }
-                /* Custom premium scrollbar styling */
-                #progresEventChartWidget::-webkit-scrollbar {
-                    width: 6px;
-                }
-                #progresEventChartWidget::-webkit-scrollbar-track {
-                    background: transparent;
-                }
-                #progresEventChartWidget::-webkit-scrollbar-thumb {
-                    background: rgba(156, 163, 175, 0.4);
-                    border-radius: 3px;
-                }
-                #progresEventChartWidget::-webkit-scrollbar-thumb:hover {
-                    background: rgba(156, 163, 175, 0.6);
+                    background: transparent !important;
+                    border: none !important;
+                    box-shadow: none !important;
                 }
             </style>
         ");
