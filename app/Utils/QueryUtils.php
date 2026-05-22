@@ -341,7 +341,7 @@ class QueryUtils
     public static function getGrandTotalOwnerUnit(array $filters = []): float
     {
         $cacheKey = 'grand_total_owner_' . md5(json_encode($filters));
-        
+
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addMinutes(10), function () use ($filters) {
             return self::calculateTotal(self::getBudgetStatsOwnerUnit($filters));
         });

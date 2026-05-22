@@ -18,6 +18,8 @@ class EmployeeForm
             ->components([
                 Section::make()->schema([
 
+                    TextInput::make('employee_id')
+                        ->numeric(),
                     TextInput::make('nama')
                         ->required(),
                     TextInput::make('mobile_phone')

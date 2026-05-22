@@ -57,9 +57,8 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
         return [
             Group::make([
                 Stat::make('Total Project', $totalQuery->count())
-                    ->chart(QueryUtils::getTrendData($totalQuery))
                     ->color('primary')
-                    ->description('7 hari terakhir')
+                    ->description('Total project yang terdaftar')
                     ->url('/admin/program-kerjas'),
 
                 Stat::make('Butuh Approval', $countApproval)

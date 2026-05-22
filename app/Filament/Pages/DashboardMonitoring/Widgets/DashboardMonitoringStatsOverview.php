@@ -19,28 +19,22 @@ class DashboardMonitoringStatsOverview extends BaseWidget
     protected function getStats(): array
     {
         // 1. Total Project / Program Kerja dengan Access Control
-        $projectQuery = ProgramKerja::query();
-        QueryUtils::applyAccessControl($projectQuery);
+        $projectQuery = QueryUtils::getProgramKerjaStats();
         $totalProjects = $projectQuery->count();
-        $projectTrend = QueryUtils::getTrendData($projectQuery, 7);
 
         // 2. Total Event / Tanggal Pelaksanaan dengan Access Control (menggunakan relasi programKerja)
         $eventQuery = TanggalPelaksanaanKegiatan::query();
-        QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        $totalEvents = $eventQuery->count();
-        $eventTrend = QueryUtils::getTrendData($eventQuery, 7);
+        $totalEvents = QueryUtils::applyAccessControl($eventQuery, 'programKerja')->count();
 
         return [
             Group::make([
                 Stat::make('Total Project / Program Kerja', $totalProjects)
-                    ->chart($projectTrend)
                     ->color('primary')
-                    ->description('Program Kerja yang terdaftar & ter-filter hak akses')
+                    ->description('Project yang terdaftar & ter-filter hak akses')
                     ->descriptionIcon('heroicon-m-briefcase')
                     ->url('/admin/program-kerjas'),
 
                 Stat::make('Total Event / Tanggal Pelaksanaan', $totalEvents)
-                    ->chart($eventTrend)
                     ->color('success')
                     ->description('Tanggal Pelaksanaan yang terdaftar & ter-filter hak akses')
                     ->descriptionIcon('heroicon-m-calendar-days')
