@@ -18,6 +18,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -446,62 +447,171 @@ class EventPlanningHelper
             ->badgeColor('warning')
             ->icon('heroicon-m-exclamation-triangle')
             ->schema([
-                Section::make('Informasi Jadwal Bentrok')
-                    ->description('Daftar event lain yang memiliki jadwal beririsan dengan event ini pada sasaran peserta yang sama.')
-                    ->schema([
-                        RepeatableEntry::make('konflikJadwalData')
-                            ->hiddenLabel()
-                            ->state(function ($record) {
-                                $event = $record instanceof TanggalFrekuensiPelaksanaanProject
-                                    ? $record->tanggalPelaksanaanKegiatan
-                                    : $record;
+                Tabs::make('bentrok_categories_tabs')
+                    ->tabs(function ($record) {
+                        $event = $record instanceof TanggalFrekuensiPelaksanaanProject
+                            ? $record->tanggalPelaksanaanKegiatan
+                            : $record;
 
-                                if (!$event) return [];
-                                return app(EventFrekuensiConflictChecker::class)->checkDetailed($event);
-                            })
-                            ->schema([
-                                Grid::make(3)->schema([
-                                    TextEntry::make('project_name')
-                                        ->label('Program Kerja')
-                                        ->weight('bold')
-                                        ->columnSpan(1),
-                                    TextEntry::make('event_name')
-                                        ->label('Event')
-                                        ->weight('bold')
-                                        ->color('warning')
-                                        ->columnSpan(1),
-                                    TextEntry::make('unit')
-                                        ->label('Unit / Bagian')
-                                        ->columnSpan(1),
+                        $conflicts = $event ? app(EventFrekuensiConflictChecker::class)->checkDetailed($event) : [];
+                        $grouped = collect($conflicts)->groupBy('kategori');
+
+                        return [
+                            Tab::make('Event')
+                                ->badge($grouped->get('event')?->count() ?: null)
+                                ->schema([
+                                    Section::make('Bentrok dengan Event Lain')
+                                        ->description('Daftar event lain yang memiliki jadwal beririsan.')
+                                        ->schema([
+                                            RepeatableEntry::make('bentrok_event_items')
+                                                ->hiddenLabel()
+                                                ->state(fn() => $grouped->get('event')?->values()->all() ?? [])
+                                                ->schema(self::getBentrokSchema('event'))
+                                                ->placeholder('Tidak ada bentrok kategori Event.')
+                                        ])
                                 ]),
-                                Grid::make(4)->schema([
-                                    TextEntry::make('tanggal')
-                                        ->label('Tanggal Pelaksanaan')
-                                        ->icon('heroicon-o-calendar')
-                                        ->columnSpan(2),
-                                    TextEntry::make('jam_mulai')
-                                        ->label('Jam Mulai')
-                                        ->icon('heroicon-o-clock')
-                                        ->columnSpan(1),
-                                    TextEntry::make('jam_selesai')
-                                        ->label('Jam Selesai')
-                                        ->icon('heroicon-o-clock')
-                                        ->columnSpan(1),
+                            Tab::make('Aktivitas')
+                                ->badge($grouped->get('activity')?->count() ?: null)
+                                ->schema([
+                                    Section::make('Bentrok dengan Aktivitas')
+                                        ->description('Daftar aktivitas unit yang memiliki jadwal beririsan.')
+                                        ->schema([
+                                            RepeatableEntry::make('bentrok_activity_items')
+                                                ->hiddenLabel()
+                                                ->state(fn() => $grouped->get('activity')?->values()->all() ?? [])
+                                                ->schema(self::getBentrokSchema('activity'))
+                                                ->placeholder('Tidak ada bentrok kategori Aktivitas.')
+                                        ])
                                 ]),
-                                Grid::make(2)->schema([
-                                    TextEntry::make('pic')
-                                        ->label('PIC Event Lain')
-                                        ->icon('heroicon-o-user'),
-                                    TextEntry::make('clash_count')
-                                        ->label('Jumlah Bentrok')
-                                        ->formatStateUsing(fn($state) => "{$state}x bentrok pada frekuensi ini")
-                                        ->color('danger'),
+                            Tab::make('Hari Libur')
+                                ->badge($grouped->get('holiday')?->count() ?: null)
+                                ->schema([
+                                    Section::make('Bentrok dengan Hari Libur')
+                                        ->description('Jadwal beririsan dengan hari libur nasional atau kalender sekolah.')
+                                        ->schema([
+                                            RepeatableEntry::make('bentrok_holiday_items')
+                                                ->hiddenLabel()
+                                                ->state(fn() => $grouped->get('holiday')?->values()->all() ?? [])
+                                                ->schema(self::getBentrokSchema('holiday'))
+                                                ->placeholder('Tidak ada bentrok kategori Hari Libur.')
+                                        ])
                                 ]),
-                            ])
-                            ->placeholder('Tidak ada konflik jadwal ditemukan. Jadwal aman.')
-                            ->columnSpanFull()
-                    ])
+                            Tab::make('Hari Pondasi')
+                                ->badge($grouped->get('foundation')?->count() ?: null)
+                                ->schema([
+                                    Section::make('Bentrok dengan Hari Pondasi')
+                                        ->description('Jadwal beririsan dengan agenda penting Yayasan/Pondasi.')
+                                        ->schema([
+                                            RepeatableEntry::make('bentrok_foundation_items')
+                                                ->hiddenLabel()
+                                                ->state(fn() => $grouped->get('foundation')?->values()->all() ?? [])
+                                                ->schema(self::getBentrokSchema('foundation'))
+                                                ->placeholder('Tidak ada bentrok kategori Hari Pondasi.')
+                                        ])
+                                ]),
+                            Tab::make('Jam Sekolah')
+                                ->badge($grouped->get('school_hours')?->count() ?: null)
+                                ->schema([
+                                    Section::make('Bentrok dengan Jam Sekolah')
+                                        ->description('Jadwal beririsan dengan jam belajar mengajar aktif siswa.')
+                                        ->schema([
+                                            RepeatableEntry::make('bentrok_school_hours_items')
+                                                ->hiddenLabel()
+                                                ->state(fn() => $grouped->get('school_hours')?->values()->all() ?? [])
+                                                ->schema(self::getBentrokSchema('school_hours'))
+                                                ->placeholder('Tidak ada bentrok kategori Jam Sekolah.')
+                                        ])
+                                ]),
+                        ];
+                    })
+                    ->columnSpanFull()
             ]);
+    }
+
+    private static function getBentrokSchema(string $kategori): array
+    {
+        if (in_array($kategori, ['holiday', 'foundation'])) {
+            return [
+                Grid::make(2)->schema([
+                    TextEntry::make('event_name')
+                        ->label($kategori === 'holiday' ? 'Nama Hari Libur' : 'Nama Agenda Pondasi')
+                        ->weight('bold')
+                        ->color('danger')
+                        ->columnSpan(1),
+                    TextEntry::make('tanggal')
+                        ->label('Tanggal Pelaksanaan')
+                        ->icon('heroicon-o-calendar')
+                        ->html()
+                        ->columnSpan(1),
+                ])
+            ];
+        }
+
+        if ($kategori === 'school_hours') {
+            return [
+                Grid::make(2)->schema([
+                    TextEntry::make('event_name')
+                        ->label('Keterangan')
+                        ->weight('bold')
+                        ->color('warning')
+                        ->columnSpan(1),
+                    TextEntry::make('tanggal')
+                        ->label('Waktu Bentrok KBM Aktif')
+                        ->icon('heroicon-o-clock')
+                        ->html()
+                        ->columnSpan(1),
+                ])
+            ];
+        }
+
+        // Default or for event & activity
+        return [
+            Grid::make(3)->schema([
+                TextEntry::make('project_name')
+                    ->label($kategori === 'activity' ? 'Kategori' : 'Program Kerja')
+                    ->weight('bold')
+                    ->columnSpan(1),
+                TextEntry::make('event_name')
+                    ->label($kategori === 'activity' ? 'Nama Aktivitas' : 'Nama Event')
+                    ->weight('bold')
+                    ->color('warning')
+                    ->columnSpan(1),
+                TextEntry::make('unit')
+                    ->label('Unit / Bagian')
+                    ->columnSpan(1),
+            ]),
+            Grid::make(4)->schema([
+                TextEntry::make('tanggal')
+                    ->label('Tanggal Pelaksanaan')
+                    ->icon('heroicon-o-calendar')
+                    ->html()
+                    ->columnSpan(2),
+                TextEntry::make('jam_mulai')
+                    ->label('Jam Mulai')
+                    ->icon('heroicon-o-clock')
+                    ->visible(fn() => $kategori === 'event')
+                    ->columnSpan(1),
+                TextEntry::make('jam_selesai')
+                    ->label('Jam Selesai')
+                    ->icon('heroicon-o-clock')
+                    ->visible(fn() => $kategori === 'event')
+                    ->columnSpan(1),
+            ]),
+            Grid::make(3)->schema([
+                TextEntry::make('pic')
+                    ->label('PIC')
+                    ->icon('heroicon-o-user')
+                    ->visible(fn() => $kategori === 'event'),
+                TextEntry::make('clash_count')
+                    ->label('Jumlah Bentrok')
+                    ->formatStateUsing(fn($state) => "{$state}x bentrok pada frekuensi ini")
+                    ->color('danger'),
+                TextEntry::make('peserta')
+                    ->label('Peserta Bentrok')
+                    ->icon('heroicon-o-users')
+                    ->color('danger'),
+            ]),
+        ];
     }
 
     public static function copyPesertaToDateFrekuensi(TanggalPelaksanaanKegiatan $event): void

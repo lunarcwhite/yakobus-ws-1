@@ -46,5 +46,23 @@ class AppServiceProvider extends ServiceProvider
 
             return $this;
         });
+
+        // Clear schedule conflict cache when relevant models are modified
+        $conflictModels = [
+            \App\Models\TanggalPelaksanaanKegiatan::class,
+            \App\Models\TanggalFrekuensiPelaksanaanProject::class,
+            \App\Models\PenjadwalanAktivitas::class,
+            \App\Models\PenjadwalanHariLibur::class,
+            \App\Models\PenjadwalanHariPondasi::class,
+            \App\Models\SasaranPesertaProgramKerja::class,
+            \App\Models\SasaranPesertaEventFrekuensi::class,
+            \App\Models\SasaranPesertaEvent::class,
+        ];
+        foreach ($conflictModels as $modelClass) {
+            if (class_exists($modelClass)) {
+                $modelClass::saved(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+            }
+        }
     }
 }
