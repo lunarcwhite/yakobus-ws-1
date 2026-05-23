@@ -21,6 +21,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
+use App\Models\PanitiaEventFrekuensi;
 
 class DashboardMonitoring extends Page implements HasTable
 {
@@ -152,6 +153,7 @@ class DashboardMonitoring extends Page implements HasTable
 
         return $table
             ->query($freqQuery)
+            ->description('Detail project dan event')
             ->columns([
                 TextColumn::make('index')
                     ->label('No')
@@ -217,7 +219,7 @@ class DashboardMonitoring extends Page implements HasTable
                         $parentRecord = $record->tanggalPelaksanaanKegiatan;
                         if (!$parentRecord) return '-';
                         $frekuensi = $parentRecord->frekuensi;
-                        $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d F Y') : '?';
+                        $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
 
                         if (StatusFrekuensi::isSingleTanggalValue($frekuensi)) {
                             $relasiDates = $parentRecord->tanggalFrekuensiPelaksanaanProject;
