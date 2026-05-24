@@ -32,24 +32,17 @@ class ProjectRevisionSchema
 
         return [
             TextEntry::make('nama_program_kerja')
-                ->label('Nama project')
-                ->formatStateUsing(function () use ($record) {
-                    $format = $record->nama_program_kerja . TooltipProgramKerjaHelper::make($record);
-                    return $format;
-                })
-                ->html(),
+                ->label('Nama project'),
 
             TextEntry::make('anggaran_project')
                 ->label('Budget project')
                 ->getStateUsing(
                     function () use ($record) {
-                        $format = FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja->sum('total_budget_line'))
-                            . CountJumlahItemAnggaranProjectTooltipHelper::make($record->id);
-                        return $format;
+                        return $record->anggaranProgramKerja->sum('total_budget_line');
                     }
                 )
-                ->default(0)
-                ->html(),
+                ->money('IDR', locale: 'id')
+                ->default(0),
 
             Section::make('Balasan Catatan Revisi')
                 ->description('Catatan revisi Anda yang sudah dibalas oleh Unit')

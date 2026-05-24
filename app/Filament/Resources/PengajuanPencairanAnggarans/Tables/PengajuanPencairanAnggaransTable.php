@@ -21,15 +21,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Illuminate\Database\Eloquent\Collection;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use App\Models\GroupCek;
-use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\Storage;
+use App\Services\WhatsAppUrlGenerator;
 
 class PengajuanPencairanAnggaransTable
 {
@@ -39,6 +38,7 @@ class PengajuanPencairanAnggaransTable
             ->modifyQueryUsing(function ($query) {
                 return $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalPelaksanaanKegiatan.employee',
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
                     'ifJenisPengajuanPencairanAnggaranIsTransfer'
@@ -442,6 +442,17 @@ class PengajuanPencairanAnggaransTable
                             ->danger()
                             ->send();
                     }),
+                Action::make('whatsapp')
+                    ->label('Kirim WA')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('success')
+                    ->url(fn($record) => WhatsAppUrlGenerator::generate($record))
+                    ->openUrlInNewTab()
+                    ->visible(
+                        fn($record) =>
+                        $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
+                            !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
+                    ),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

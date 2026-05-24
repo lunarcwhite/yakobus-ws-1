@@ -158,6 +158,8 @@ class ApprovalProgramKerjaPLHSTable
                         ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                         ->update($payload);
 
+                    \App\Utils\CacheStd::clearProgramKerjaCache((int) $record->id);
+
                     Notification::make()
                         ->title('Semua project unit/division ini telah di approve.')
                         ->success()
