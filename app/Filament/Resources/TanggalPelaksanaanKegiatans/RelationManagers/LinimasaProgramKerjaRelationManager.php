@@ -54,7 +54,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         $proposal = $this->ownerRecord->approvalProposal;
 
         // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
-        if (! $proposal) {
+        if (!$proposal) {
             return false;
         }
 
@@ -63,7 +63,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
         // 4. Jika Direject -> kembalikan false (bisa diedit). 
         //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
-        return ! $isRejected;
+        return !$isRejected;
     }
 
     public function form(Schema $schema): Schema
@@ -268,7 +268,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->visible(function () {
                         return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
                     })
-                    ->hidden($this->ownerRecord->approvalProposal()->exists() && ! $this->ownerRecord->approvalProposal?->status_approved?->isRejected())
+                    ->hidden($this->ownerRecord->approvalProposal()->exists() && !$this->ownerRecord->approvalProposal?->status_approved?->isRejected())
                     ->label('Pulihkan Linimasa Default')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')
@@ -346,7 +346,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             ->action(function ($record) {
                                 $path = storage_path('app/public/' . $record->url_file);
 
-                                if (! file_exists($path)) {
+                                if (!file_exists($path)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -440,7 +440,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         foreach ($additionalTasks as $task) {
 
             // Cek menggunakan PHP In-Array (Mencegah query database berulang)
-            if (! in_array($task['kegiatan'], $existingTaskNames)) {
+            if (!in_array($task['kegiatan'], $existingTaskNames)) {
 
                 // Tentukan tanggal berdasarkan fase
                 $isPlanning = $task['input_phase'] === 'Planning' && $quartalDate;

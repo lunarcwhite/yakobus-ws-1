@@ -5,10 +5,12 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Schemas;
 use App\Filament\Components\CatatanPengajuanSection;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
+use Storage;
 
 class PengajuanPencairanAnggaranInfolist
 {
@@ -33,7 +35,8 @@ class PengajuanPencairanAnggaranInfolist
                             ->label('Tanggal pelaksanaan')
                             ->getStateUsing(function ($record) {
                                 $tf = $record->tanggalFrekuensiPelaksanaanProject;
-                                if (!$tf) return '-';
+                                if (!$tf)
+                                    return '-';
                                 return $tf->nama_sub_kegiatan . " (" . Carbon::parse($tf->tanggal_mulai)->format('d M Y') . ")";
                             })
                             ->placeholder('-'),
@@ -54,7 +57,8 @@ class PengajuanPencairanAnggaranInfolist
                             ->label('Item Anggaran')
                             ->formatStateUsing(function ($record) {
                                 $apk = $record->anggaranProgramKerja;
-                                if (!$apk) return 'N/A';
+                                if (!$apk)
+                                    return 'N/A';
                                 return ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "");
                             })
                             ->placeholder('-'),
@@ -90,6 +94,27 @@ class PengajuanPencairanAnggaranInfolist
                             ->columns(3)
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
+                ViewEntry::make('invoice_preview')
+                    ->label('Invoice Pembayaran')
+                    ->view('filament.components.invoice-preview-infolist')
+                    ->viewData(function ($record) {
+                        $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
+                        if (!$invoice) {
+                            return ['url' => null, 'isImage' => false, 'downloadUrl' => null];
+                        }
+                        $url = Storage::url($invoice);
+                        $downloadPath = storage_path('app/public/' . $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran);
+
+                        $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
+                        $isImage = \in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
+                        return [
+                            'url' => $url,
+                            'isImage' => $isImage,
+                        ];
+                    })
+                    ->visible(fn($record) => \in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])
+                        && $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran)
+                    ->columnSpanFull(),
             ]);
     }
 }

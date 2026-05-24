@@ -22,6 +22,9 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 use App\Models\PanitiaEventFrekuensi;
+use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Builder;
+
 
 class DashboardMonitoring extends Page implements HasTable
 {
@@ -282,6 +285,35 @@ class DashboardMonitoring extends Page implements HasTable
                         'Not Started' => 'gray',
                         'On time' => 'success',
                         default => 'gray',
+                    }),
+            ])
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit/Divisi')
+                    ->options(function () {
+                        $currentUserId = auth()->id();
+                        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+
+                        if (!$currentEmployee) {
+                            return [];
+                        }
+
+                        // Get organizations where user is involved in linimasa
+                        return \App\Models\Organization::query()
+                            ->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($q) use ($currentEmployee) {
+                                $q->where('id_employee', $currentEmployee->id);
+                            })
+                            ->pluck('nama_organization', 'id')
+                            ->toArray();
+                    })
+                    ->placeholder('Semua Unit/Divisi')
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (!empty($data['value'])) {
+                            return $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
+                                $q->where('id_organization', $data['value']);
+                            });
+                        }
+                        return $query;
                     }),
             ])
             ->recordActions([
