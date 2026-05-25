@@ -68,7 +68,22 @@ class ProgramKerjaObserver
      */
     public function updated(ProgramKerja $programKerja): void
     {
-        //
+        if ($programKerja->isDirty('status_approval') || $programKerja->isDirty('id_organization')) {
+            $oldOrgId = $programKerja->getOriginal('id_organization');
+            $newOrgId = $programKerja->id_organization;
+
+            $year = null;
+            if ($programKerja->tanggal_mulai_rentang_program) {
+                $year = Carbon::parse($programKerja->tanggal_mulai_rentang_program)->year;
+            }
+
+            if ($oldOrgId) {
+                \App\Utils\CacheStd::clearProgramKerjaCache((int) $oldOrgId, $year);
+            }
+            if ($newOrgId && $newOrgId != $oldOrgId) {
+                \App\Utils\CacheStd::clearProgramKerjaCache((int) $newOrgId, $year);
+            }
+        }
     }
 
     /**
@@ -76,7 +91,15 @@ class ProgramKerjaObserver
      */
     public function deleted(ProgramKerja $programKerja): void
     {
-        //
+        $orgId = $programKerja->id_organization;
+        $year = null;
+        if ($programKerja->tanggal_mulai_rentang_program) {
+            $year = Carbon::parse($programKerja->tanggal_mulai_rentang_program)->year;
+        }
+
+        if ($orgId) {
+            \App\Utils\CacheStd::clearProgramKerjaCache((int) $orgId, $year);
+        }
     }
 
     /**

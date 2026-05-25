@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Ekstrakurikuler extends Model
+{
+    protected $table = 'ekstrakurikulers';
+
+    protected $fillable = [
+        'id_program_kerja',
+        'ekskur_api_id',
+        'nama_ekskul',
+        'kategori',
+        'is_wajib',
+        'is_pilihan_1',
+        'is_pilihan_2',
+        'tempat_pelaksanaan',
+        'kuota',
+        'minimal_kuota',
+        'deskripsi',
+        'is_active',
+        'fee_pertemuan',
+    ];
+
+    protected $casts = [
+        'is_wajib' => 'boolean',
+        'is_pilihan_1' => 'boolean',
+        'is_pilihan_2' => 'boolean',
+        'is_active' => 'boolean',
+        'fee_pertemuan' => 'float',
+    ];
+
+    /**
+     * Get the programKerja that owns the Ekstrakurikuler
+     */
+    public function programKerja(): BelongsTo
+    {
+        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
+    }
+}

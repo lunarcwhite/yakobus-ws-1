@@ -10,6 +10,7 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditRundown
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditSdmEventFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\EditTanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ListTanggalFrekuensiPelaksanaanProjects;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas\TanggalFrekuensiPelaksanaanProjectForm;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Tables\TanggalFrekuensiPelaksanaanProjectsTable;
@@ -19,6 +20,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 {
@@ -28,8 +31,22 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     protected static bool $shouldRegisterNavigation = false;
 
+    protected static ?string $recordTitleAttribute = '';
 
-    protected static ?string $recordTitleAttribute = 'tanggal_mulai';
+    public static function getRecordTitle(?Model $record): string|null
+    {
+        // Pastikan record tidak null sebelum memproses
+        if (! $record) {
+            return null;
+        }
+
+        // Parse tanggal dan ubah formatnya. Jika kosong, kembalikan string kosong.
+        $tanggal = $record->tanggal_mulai
+            ? Carbon::parse($record->tanggal_mulai)->translatedFormat('d M Y')
+            : '-';
+
+        return $record->tanggalPelaksanaanKegiatan?->nama_kegiatan . ' Tanggal: ' . $tanggal;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -43,9 +60,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -60,6 +75,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             'editSdmNonPanitia' => EditSdmEventFrekuensi::route('/{record}/edit/sdm'),
             'editDaftarKebutuhan' => EditRincianKebutuhanEventFrekuensi::route('/{record}/edit/kebutuhan'),
             'editRundown' => EditRundownEventFrekuensi::route('/{record}/edit/rundown'),
+            'view-persiapan' => ViewPersiapan::route('/{record}/persiapan'),
         ];
     }
 }

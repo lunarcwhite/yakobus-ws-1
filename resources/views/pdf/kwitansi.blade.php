@@ -1,49 +1,58 @@
 <!DOCTYPE html>
 <html>
+
 <head>
+    <meta charset="UTF-8">
     <title>Kwitansi</title>
     <style>
         * {
             box-sizing: border-box;
-            /* outline: 1px solid blue; */
+        }
+
+        @page {
+            size: a5 landscape;
+            margin: 20px 25px;
         }
 
         body {
-
-            font-size: 14px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
             color: #000;
+            margin: 0;
+            padding: 0;
+            background-color: #fff;
         }
 
         .container {
-            font-family: monospace;
             width: 100%;
-            padding: 20px;
+            height: 100%;
         }
 
         .header-table {
             width: 100%;
-            margin-bottom: 5px;
+            border-collapse: collapse;
+            margin-bottom: 8px;
         }
 
         .title {
             font-weight: bold;
             font-size: 18px;
             text-transform: uppercase;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
         }
 
         .address {
-            /* font-weight: bold; */
-            font-size: 14px;
-        }
-
-        .logo-text {
-            margin-left: 20em;
-            height: auto;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #000;
         }
 
         .divider {
-            border-bottom: 3px solid #000;
-            margin-bottom: 25px;
+            border-top: 2px solid #000;
+            border-bottom: 1px solid #000;
+            height: 4px;
+            margin-bottom: 20px;
             width: 100%;
         }
 
@@ -54,146 +63,137 @@
         }
 
         .content-table td {
-            vertical-align: top;
+            vertical-align: bottom;
             padding-bottom: 10px;
+            padding-top: 6px;
+            line-height: 1.4;
         }
 
         .label-col {
-            width: 140px;
+            width: 160px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 12px;
             white-space: nowrap;
         }
 
         .separator-col {
             width: 20px;
             text-align: center;
+            font-weight: bold;
         }
 
         .value-col {
-            font-family: monospace;
-            /* Typewriter look */
-            font-size: 15px;
+            font-size: 13px;
+            font-style: italic; /* Classic italic typewriter feel for inputs */
+            border-bottom: 1px dotted #000;
+            padding-left: 5px;
+            word-break: break-all;
         }
 
         .amount-text-box {
-            /* font-style: italic; */
             font-weight: bold;
         }
 
         /* Footer */
         .footer-table {
             width: 100%;
-            margin-top: 50px;
+            margin-top: 30px;
+            border-collapse: collapse;
         }
 
         .amount-box {
             border: 2px solid #000;
-            padding: 10px 20px;
+            background-color: #f2f2f2;
+            padding: 8px 15px;
             font-weight: bold;
-            font-size: 14px;
+            font-size: 15px;
             display: inline-block;
-            box-shadow: 3px 3px 0 #000;
-            /* Simulated shadow */
         }
 
         .signature-area {
             text-align: center;
             width: 250px;
+            float: right;
+        }
+
+        .signature-date {
+            margin: 0 0 50px 0;
+            font-size: 12px;
+            font-style: normal;
         }
 
         .signature-line {
-            /* border-bottom: 1px solid #000;
-            padding-bottom: 5px;
-            font-weight: bold; */
+            font-weight: bold;
+            font-size: 13px;
+            text-transform: uppercase; /* Capitalized signature name */
         }
-
     </style>
 </head>
+
 <body>
-
-    {{--
-    <script type="text/php">
-        if ( isset($pdf) ) {
-            $script = "this.print({bUI: true, bSilent: false, bShrinkToFit: true});";
-            $pdf->get_cpdf()->addJS($script);
-        }
-    </script> --}}
-
     <div class="container">
-
-
         <table class="header-table">
             <tr>
-                <td style="align-items: center;">
+                <td style="vertical-align: top; text-align: left;">
                     <div class="title">YAYASAN ST. YAKOBUS</div>
                     <div class="address">
                         Jl. Pegangsaan Dua Km. 3,5<br>
-                        Kelapa Gading-Jakarta Utara<br>
+                        Kelapa Gading - Jakarta Utara<br>
                         14250
                     </div>
                 </td>
-                <td style="align-items: center;">
-
-                    <div class="logo-text">
-                        <img width="120px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="">
-                    </div>
+                <td style="vertical-align: top; text-align: right; padding-right: 5px;">
+                    <img width="95px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="Logo">
                 </td>
             </tr>
         </table>
 
         <div class="divider"></div>
 
-
         <table class="content-table">
             <tr>
                 <td class="label-col">No. Kwitansi</td>
                 <td class="separator-col">:</td>
-                <td class="value-col">{{ $record->no_kwitansi ?? '-' }}</td>
+                <td class="value-col">{{ trim($noKwitansi) }}</td>
             </tr>
             <tr>
                 <td class="label-col">Sudah terima dari</td>
                 <td class="separator-col">:</td>
-                <td class="value-col" style="text-transform: uppercase;">
-                    {{ $record->pengajuanAnggaranDiambil->nama_yang_mengambil ?? '-' }}
-                </td>
+                <td class="value-col">Yayasan Santo Yakobus</td>
             </tr>
             <tr>
                 <td class="label-col">Banyaknya Uang</td>
                 <td class="separator-col">:</td>
                 <td class="value-col">
                     <div class="amount-text-box">
-                        {{ $amountText == ' RUPIAH' ? '-' : $amountText}}
+                        {{ trim($amountText) == 'RUPIAH' || trim($amountText) == ' RUPIAH' ? '-' : trim($amountText) }}
                     </div>
                 </td>
             </tr>
             <tr>
                 <td class="label-col">Untuk pembayaran</td>
                 <td class="separator-col">:</td>
-                <td class="value-col">
-                    {{ $description }}
-                </td>
+                <td class="value-col">{{ trim($description) }}</td>
             </tr>
         </table>
-
 
         <table class="footer-table">
             <tr>
                 <td style="vertical-align: bottom;">
                     <div class="amount-box">
-                        Rp{{ number_format($record->pengajuanAnggaranDiambil->anggaran ?? 0, 0, ',', '.') }},00
+                        Rp{{ number_format($amountNumber, 0, ',', '.') }},00
                     </div>
                 </td>
                 <td style="text-align: right; vertical-align: bottom;">
-                    <div style="float: right;">
-                        <div class="signature-area">
-                            <p style="margin-bottom: 70px;">Jakarta, {{ $tanggalDiambil != '-' ? \Carbon\Carbon::parse($tanggalDiambil)->format('d F Y') : '-' }}
-                            </p>
-                            <div class="signature-line">( {{ $record->pengajuanAnggaranDiambil->nama_yang_mengambil ?? '' }} )</div>
-                        </div>
+                    <div class="signature-area">
+                        <p class="signature-date">Jakarta, {{ $tanggalDiambil != '-' ? \Carbon\Carbon::parse($tanggalDiambil)->translatedFormat('d F Y') : '-' }}</p>
+                        <div class="signature-line">( {{ strtoupper(trim($namaYangMengambil)) }} )</div>
                     </div>
                 </td>
             </tr>
         </table>
-
     </div>
 </body>
+
 </html>

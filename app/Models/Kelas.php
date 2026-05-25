@@ -30,4 +30,9 @@ class Kelas extends Model
     {
         return $this->hasMany(PenjadwalanKelas::class, 'id_kelas', 'id');
     }
+
+    public function siswa()
+    {
+        return $this->hasMany(Siswa::class, 'id_kelas');
+    }
 }

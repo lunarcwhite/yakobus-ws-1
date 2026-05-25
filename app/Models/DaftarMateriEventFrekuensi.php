@@ -24,9 +24,4 @@ class DaftarMateriEventFrekuensi extends Model
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi', 'id');
     }
-
-    // public function rundownEvent()
-    // {
-    //     return $this->hasMany(RundownEvent::class, 'id_daftar_materi');
-    // }
 }

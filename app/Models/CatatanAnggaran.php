@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class CatatanAnggaran extends Model
 {
     protected $fillable = [
-        'id_anggaran_program_kerja',
+        'id_anggaran',
         'catatan',
         'created_by',
         'status'

@@ -20,22 +20,34 @@ class UpdateAnggaranProgramKerja extends Model
         'q3_volume',
         'id_satuan_volume',
         'harga_satuan',
-        'id_tanggal_pelaksanaan_kegiatan',
+        'id_tgl_event',
         'id_sumber_dana',
+        'total_budget_line'
     ];
 
-    protected $appends = [
-        'total_budget_line',
-    ];
+    protected static function booted()
+    {
+        static::creating(function ($model) {
+            $model->calculateTotalBudget();
+        });
 
-    public function getTotalBudgetLineAttribute()
+        static::updating(function ($model) {
+            $model->calculateTotalBudget();
+        });
+
+        static::saving(function ($model) {
+            $model->calculateTotalBudget();
+        });
+    }
+
+    public function calculateTotalBudget()
     {
         $q1 = $this->q1_kuantitas ?? 1;
         $q2 = $this->q2_frekuensi ?? 1;
         $q3 = $this->q3_volume ?? 1;
         $harga = $this->harga_satuan ?? 0;
 
-        return $q1 * $q2 * $q3 * $harga;
+        $this->total_budget_line = $q1 * $q2 * $q3 * $harga;
     }
 
     public function satuanKuantitas()
@@ -70,7 +82,7 @@ class UpdateAnggaranProgramKerja extends Model
 
     public function tanggalPelaksanaanKegiatan()
     {
-        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event', 'id');
     }
 
     public function sumberDana()

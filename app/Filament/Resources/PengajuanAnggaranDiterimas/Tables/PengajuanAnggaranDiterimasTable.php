@@ -23,24 +23,9 @@ class PengajuanAnggaranDiterimasTable
     {
         return $table
             ->query(
-                QueryUtils::applyAccessControl(
-                    PengajuanAnggaranDiterima::query(),
-                    relationName: 'pengajuanPencairanAnggaran.programKerja'
-                )
+                PengajuanAnggaranDiterima::query()
             )
             ->columns([
-                TextColumn::make('pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
-                    ->searchable()
-                    ->label('Unit')
-                    ->sortable(),
-                TextColumn::make('pengajuanPencairanAnggaran.programKerja.kode_program_kerja')
-                    ->searchable()
-                    ->label('Kode Program')
-                    ->sortable(),
-                TextColumn::make('pengajuanPencairanAnggaran.programKerja.nama_program_kerja')
-                    ->searchable()
-                    ->label('Nama Program')
-                    ->sortable(),
                 TextColumn::make('pengajuanPencairanAnggaran.keterangan_kebutuhan_anggaran')
                     ->searchable()
                     ->label('Keterangan Kebutuhan Anggaran')
@@ -49,14 +34,6 @@ class PengajuanAnggaranDiterimasTable
                     ->searchable()
                     ->label('Tanggal Dibutuhkan')
                     ->sortable(),
-                TextColumn::make('pengajuanPencairanAnggaran.kategoriItemAnggaranPengajuanPencairanAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
-                    ->searchable()
-                    ->label('Kategori Anggaran'),
-                TextColumn::make('pengajuanPencairanAnggaran.jumlah_pengajuan_pencairan_anggaran')
-                    ->searchable()
-                    ->label('Jumlah Anggaran Diperlukan')
-                    ->sortable()
-                    ->money('IDR'),
                 TextColumn::make('pengajuanPencairanAnggaran.jenis_pencairan_anggaran')
                     ->searchable()
                     ->label('Jenis Pembayaran'),
@@ -83,7 +60,7 @@ class PengajuanAnggaranDiterimasTable
                 //         ->action(function ($record, array $data) {
 
                 //             PengajuanAnggaranDiambil::firstOrCreate(
-                //                 ['id_pengajuan_anggaran_diterima' => $record->id],
+                //                 ['id_pengajuan_pencairan_anggaran' => $record->id_pengajuan_pencairan_anggaran],
                 //             );
 
                 //             $record->update($data);
@@ -110,10 +87,7 @@ class PengajuanAnggaranDiterimasTable
                             return 0;
                         }
 
-                        return PengajuanAnggaranDiterima::query()
-                            ->where('no_cek', $record->no_cek)
-                            ->join('pengajuan_pencairan_anggarans', 'pengajuan_anggaran_diterima.id_pengajuan_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
-                            ->sum('pengajuan_pencairan_anggarans.jumlah_pengajuan_pencairan_anggaran');
+                        return 0; // Column removed
                     }),
 
                 TextColumn::make('Bank')
@@ -123,26 +97,7 @@ class PengajuanAnggaranDiterimasTable
                 TextColumn::make('total_anggaran_proker') // Nama virtual
                     ->label('Anggaran')
                     ->money('IDR')
-                    ->state(function (Model $record) {
-
-                        $pencairan = $record->pengajuanPencairanAnggaran;
-
-                        if (! $pencairan || ! $pencairan->programKerja) {
-                            return 0;
-                        }
-
-                        $programKerja = $pencairan->programKerja;
-
-                        $hasUpdate = $programKerja->updateAnggaranProgramKerja()->exists();
-
-                        if ($hasUpdate) {
-
-                            return $programKerja->updateAnggaranProgramKerja()->sum('total');
-                        } else {
-
-                            return $programKerja->anggaranProgramKerja()->sum('total');
-                        }
-                    }),
+                    ->state(0),
 
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -163,7 +118,7 @@ class PengajuanAnggaranDiterimasTable
                     ->after(function (PengajuanAnggaranDiterima $record) {
 
                         PengajuanAnggaranDiambil::firstOrCreate(
-                            ['id_pengajuan_anggaran_diterima' => $record->id],
+                            ['id_pengajuan_pencairan_anggaran' => $record->id_pengajuan_pencairan_anggaran],
                         );
 
                     }),
@@ -178,18 +133,18 @@ class PengajuanAnggaranDiterimasTable
                     ->modalCancelActionLabel('Tutup')
                     ->modalContent(function ($record) {
                         $record->load([
-                            'pengajuanAnggaranDiambil',
+                            'pengajuanPencairanAnggaran.pengajuanAnggaranDiambil',
                             'pengajuanPencairanAnggaran.programKerja',
                         ]);
 
-                        $amount = $record->pengajuanAnggaranDiambil?->anggaran ?? 0;
+                        $amount = $record->pengajuanPencairanAnggaran?->total_pencairan ?? 0;
                         $amountText = strtoupper(FormatTerbilang::make($amount)).' RUPIAH';
 
                         $descPart1 = $record->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-';
                         $descPart2 = $record->pengajuanPencairanAnggaran?->programKerja?->nama_program_kerja ?? '-';
                         $fullDescription = "$descPart1 $descPart2";
 
-                        $tanggalDiambilPIC = $record->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
+                        $tanggalDiambilPIC = $record->pengajuanPencairanAnggaran?->pengajuanAnggaranDiambil?->tanggal_diambil ?? '-';
 
                         return view('pdf.kwitansi-preview', [
                             'record' => $record,

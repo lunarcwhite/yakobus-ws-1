@@ -5,10 +5,13 @@ namespace App\Filament\Widgets\Penjadwalan;
 use App\Models\Kelas;
 use App\Models\Organization; // Pastikan model ini di-import
 use App\Utils\Penjadwalan\JpCalculator;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\ChartWidget;
 
 class JpModalVsDemandWidget extends ChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'JpModalVsDemandWidget';
 
     protected ?string $heading = 'Perbandingan JP Modal vs Demand';

@@ -19,7 +19,8 @@ class LinimasaProgramKerja extends Model
         'url_file',
         'status',
         'id_tanggal_pelaksanaan_kegiatan',
-        'input_phase'
+        'input_phase',
+        'slug'
     ];
 
     protected static function booted(): void
@@ -31,7 +32,7 @@ class LinimasaProgramKerja extends Model
             if ($record->isDirty('url_file')) {
                 // Ambil nama file yang lama
                 $oldFile = $record->getOriginal('url_file');
-                
+
                 // Jika file lama ada, hapus dari storage 'public'
                 if ($oldFile && Storage::disk('public')->exists($oldFile)) {
                     Storage::disk('public')->delete($oldFile);

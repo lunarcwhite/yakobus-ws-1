@@ -3,34 +3,37 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use Filament\Actions\Action;
-use Filament\Actions\AssociateAction;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Hidden;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\Summarizers\Sum;
-use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Filament\Notifications\Notification;
-use App\Enums\StatusApproval;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\Repeater\TableColumn;
-use App\Enums\StatusApprovalProposal;
-
+use App\Utils\FormatAngkaJadiMataUang;
+use App\Models\KategoriItemAnggaran;
+use App\Models\ItemAnggaran;
+use Filament\Tables\Columns\Summarizers\Summarizer;
+use Illuminate\Database\Query\Builder;
+use Filament\Forms\Components\Placeholder;
+use Filament\Schemas\Components\Section;
+use Illuminate\Support\HtmlString;
+use Filament\Schemas\Components\Tabs\Tab;
+use App\Models\CatatanAnggaran;
+use App\Filament\Helpers\EventPlanningHelper;
 
 class AnggaranProgramKerjaRelationManager extends RelationManager
 {
@@ -44,48 +47,233 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
     protected static ?string $label = 'Event Budget';
 
-    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    protected $listeners = [
+        'proposalCreated' => 'isReadOnly',
+    ];
+
+    public function isReadOnly(): bool
     {
-        return auth()->user()->hasRole(['SUPER_ADMIN', 'KEUANGAN']);
+        if (!auth()->user()->hasRole('PIC')) {
+            return true;
+        }
+
+        // 1. Tarik relasi proposal ke dalam variabel agar lebih mudah dicek
+        $proposal = $this->ownerRecord->approvalProposal;
+
+        // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
+        if (!$proposal) {
+            return false;
+        }
+
+        // 3. Jika proposal ADA, cek apakah statusnya termasuk dalam daftar REJECT
+        $isRejected = $proposal->status_approved?->isRejected() ?? false;
+
+        // 4. Jika Direject -> kembalikan false (bisa diedit). 
+        //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
+        return !$isRejected;
+    }
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Event Budget')
+            ->badge(
+                function () use ($ownerRecord) {
+                    if (auth()->user()->hasRole('PIC')) {
+                        return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
+                            return $anggaran?->catatanAnggaran()->count() ?? 0;
+                        });
+                    } else {
+                        return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
+                            return $anggaran->catatanAnggaran->sum(function ($catatan) {
+                                // Gunakan kurung () pada balasanCatatanAnggaran agar langsung query COUNT ke DB, 
+                                // bukan me-load semua data ke memory
+                                return $catatan?->balasanCatatanAnggaran()->count() ?? 0;
+                            });
+                        });
+                    }
+                }
+            )
+            ->badgeColor('info')
+            ->badgeTooltip(function () {
+                if (auth()->user()->hasRole('PIC')) {
+                    return "Ada catatan";
+                } else {
+                    return "Ada balasan";
+                }
+            })
+            ->icon('heroicon-m-document-text');
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                TextInput::make('id_program_kerja')
-                    ->required()
-                    ->numeric(),
-                TextInput::make('id_item_anggaran')
-                    ->required()
-                    ->numeric(),
+                Hidden::make('id_program_kerja')
+                    ->default(function () {
+                        return $this->ownerRecord->id_program_kerja;
+                    }),
+                Select::make('kategori_item_anggaran_id')
+                    ->label('Kategori budget item')
+                    ->options(function () {
+                        if ($this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                            // 1. Ambil ID dari semua item anggaran yang sudah pernah dibuat/diinput di kegiatan ini
+                            $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
+                                ->pluck('id_item_anggaran')
+                                ->filter() // Menghindari nilai null
+                                ->toArray();
+
+                            // 2. Ambil ID Kategori dari item-item tersebut
+                            $usedCategoryIds = ItemAnggaran::whereIn('id', $usedItemAnggaranIds)
+                                ->pluck('kategori_item_anggaran_id')
+                                ->unique()
+                                ->toArray();
+
+                            // 3. Tampilkan hanya Kategori yang ID-nya ada di daftar usedCategoryIds
+                            return KategoriItemAnggaran::whereIn('id', $usedCategoryIds)
+                                ->pluck('nama_kategori_item_anggaran', 'id');
+                        }
+                        return KategoriItemAnggaran::pluck('nama_kategori_item_anggaran', 'id');
+                    })
+                    ->live()
+                    ->hidden(function ($operation) {
+                        return $operation == "edit";
+                    })
+                    ->required(),
+                Select::make('id_item_anggaran')
+                    ->label('Budget item')
+                    ->options(function ($get, $operation) {
+
+                        $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
+                            ->pluck('id_item_anggaran')
+                            ->filter() // Menghindari nilai null
+                            ->toArray();
+                        $usedCategoryIds = ItemAnggaran::whereIn('id', $usedItemAnggaranIds)
+                            ->pluck('kategori_item_anggaran_id')
+                            ->unique()
+                            ->toArray();
+                        if ($operation == "edit") {
+                            return ItemAnggaran::whereIn('kategori_item_anggaran_id', $usedCategoryIds)
+                                ->pluck('nama_item_anggaran', 'id');
+                        }
+
+                        // 1. Ambil ID Kategori yang sedang dipilih saat ini
+                        $categoryId = $get('kategori_item_anggaran_id');
+
+                        // Jika kategori belum dipilih, kembalikan pilihan kosong
+                        if (!$categoryId) {
+                            return [];
+                        }
+
+                        // 3. Tampilkan item yang kategorinya sesuai DAN ID-nya ada di daftar yang sudah dipakai
+                        return ItemAnggaran::where('kategori_item_anggaran_id', $categoryId)
+                            ->pluck('nama_item_anggaran', 'id');
+                    }),
                 Textarea::make('keterangan')
                     ->columnSpanFull(),
                 TextInput::make('q1_kuantitas')
+                    ->live(onBlur: true)
                     ->numeric(),
+                Select::make('id_satuan_kuantitas')
+                    ->relationship('satuanKuantitas', 'satuan_kuantitas'),
                 TextInput::make('q2_frekuensi')
+                    ->live(onBlur: true)
                     ->numeric(),
+                Select::make('id_satuan_frekuensi')
+                    ->relationship('satuanFrekuensi', 'satuan_frekuensi'),
                 TextInput::make('q3_volume')
+                    ->live(onBlur: true)
                     ->numeric(),
+                Select::make('id_satuan_volume')
+                    ->relationship('satuanVolume', 'satuan_volume'),
                 TextInput::make('harga_satuan')
-                    ->numeric(),
-                TextInput::make('id_satuan_kuantitas')
-                    ->numeric(),
-                TextInput::make('id_satuan_frekuensi')
-                    ->numeric(),
-                TextInput::make('id_satuan_volume')
-                    ->numeric(),
-                TextInput::make('id_sumber_dana')
-                    ->numeric(),
-                TextInput::make('input_phase')
-                    ->required()
-                    ->default('Desain'),
+                    ->live(onBlur: true)
+                    ->moneyInput(),
+                Select::make('id_sumber_dana')
+                    ->relationship('sumberDana', 'sumber_dana'),
+                Placeholder::make('grand_total')
+                    ->label('Total budget line')
+                    ->content(function ($get) {
+                        $q1 = (int) ($get('q1_kuantitas') ?: 1);
+                        $q2 = (int) ($get('q2_frekuensi') ?: 1);
+                        $q3 = (int) ($get('q3_volume') ?: 1);
+
+                        // Ambil string raw dari input
+                        $hargaRaw = (string) $get('harga_satuan');
+
+                        // Gunakan regex untuk MENGHAPUS SEMUA karakter selain angka 0-9
+                        // Contoh: "3,500,000" atau "3.500.000" akan menjadi "35000000"
+                        $hargaBersih = preg_replace('/[^0-9]/', '', $hargaRaw);
+
+                        // Konversi ke integer setelah benar-benar bersih
+                        $harga = (int) ($hargaBersih ?: 0);
+
+                        $total = $q1 * $q2 * $q3 * $harga;
+
+                        return 'Rp ' . number_format($total, 0, ',', '.');
+                    })
+                    ->columnSpanFull(),
             ]);
     }
 
     public function table(Table $table): Table
     {
         return $table
+            ->description(function () {
+                $rule = EventPlanningHelper::checkBudgetRule($this->ownerRecord);
+                if (!$rule['status']) {
+                    return new HtmlString("<span class='text-danger-600 font-bold flex items-center gap-1'><x-heroicon-m-exclamation-triangle class='w-5 h-5'/> {$rule['message']}</span>");
+                }
+                return new HtmlString("<span class='text-success-600 flex items-center gap-1'><x-heroicon-m-check-circle class='w-5 h-5'/> {$rule['message']}</span>");
+            })
+            ->emptyStateActions([
+                Action::make('sync')
+                    ->label('Sinkronisasi data budget')
+                    ->icon('heroicon-m-arrow-path')
+                    ->button()
+                    ->action(function (): void {
+                        // 1. Ambil data mentah (menggunakan get() lebih baik daripada toArray di awal)
+                        $anggarans = $this->ownerRecord->anggaranProgramKerja;
+
+                        if (count($anggarans) > 0) {
+                            // 2. Gunakan Database Transaction untuk keamanan data
+                            DB::transaction(function () use ($anggarans) {
+                                foreach ($anggarans as $anggaran) {
+                                    // Siapkan data yang akan diinsert
+                                    $dataToInsert = $anggaran->toArray();
+                                    $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
+
+                                    // Pastikan menghapus 'id' asli agar tidak conflict saat create di tabel baru
+                                    unset($dataToInsert['total_budget_line']);
+                                    unset($dataToInsert['id']);
+
+                                    // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
+                                    $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
+                                }
+                                $this->ownerRecord->linimasaProgramKerja()
+                                    ->where('kegiatan', 'Sinkronisasi budget event')
+                                    ->update([
+                                        'status' => 1,
+                                        'aktual_selesai' => now()
+                                    ]);
+                            });
+
+                            Notification::make()
+                                ->title('Budget berhasil disinkronisasi')
+                                ->success()
+                                ->send();
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Event ini tidak memiliki budget')
+                            ->warning()
+                            ->send();
+                        return;
+                    })
+                    ->after(function () {
+                        $this->dispatch('linimasaUpdated');
+                    }),
+            ])
             ->recordTitleAttribute('itemAnggaran.nama_item_anggaran')
             ->modifyQueryUsing(function ($query) {
                 $query->with([
@@ -94,8 +282,18 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     'sumberDana',
                     'satuanKuantitas',
                     'satuanFrekuensi',
-                    'satuanVolume'
+                    'satuanVolume',
+                    'satuanKuantitas',
+                    'satuanFrekuensi',
+                    'satuanVolume',
+                    'sumberDana',
+                    'itemAnggaran',
+                    'tanggalPelaksanaanKegiatan',
+                    'updateAnggaranProgramKerja'
                 ]);
+                if (!$this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                    $query->whereRaw('1 = 0');
+                }
             })
             ->groups([
                 Group::make('itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
@@ -109,108 +307,197 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->searchable()
                     ->sortable()
                     ->description(fn(Model $record): string => $record->keterangan ?? ''),
+
                 TextColumn::make('q1_kuantitas')
                     ->label('Kuantitas (Q1)')
-                    ->formatStateUsing(fn(Model $record) => "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}"),
+                    ->formatStateUsing(fn(Model $record) => "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}")
+                    ->description(function ($record) {
+                        $original = $record->updateAnggaranProgramKerja;
+                        if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
+                            return "Desain: {$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
+                        }
+                        return null;
+                    })
+                    ->color(fn($record) => ($record->updateAnggaranProgramKerja !== null && $record->q1_kuantitas != $record->updateAnggaranProgramKerja->q1_kuantitas) ? 'warning' : null),
 
                 TextColumn::make('q2_frekuensi')
                     ->label('Frekuensi (Q2)')
-                    ->formatStateUsing(fn(Model $record) => "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}"),
+                    ->formatStateUsing(fn(Model $record) => "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}")
+                    ->description(function ($record) {
+                        $original = $record->updateAnggaranProgramKerja;
+                        if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
+                            return "Desain: {$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
+                        }
+                        return null;
+                    })
+                    ->color(fn($record) => ($record->updateAnggaranProgramKerja !== null && $record->q2_frekuensi != $record->updateAnggaranProgramKerja->q2_frekuensi) ? 'warning' : null),
 
                 TextColumn::make('q3_volume')
                     ->label('Volume (Q3)')
-                    ->formatStateUsing(fn(Model $record) => "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}"),
+                    ->formatStateUsing(fn(Model $record) => "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}")
+                    ->description(function ($record) {
+                        $original = $record->updateAnggaranProgramKerja;
+                        if ($original !== null && $record->q3_volume != $original->q3_volume) {
+                            return "Desain: {$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
+                        }
+                        return null;
+                    })
+                    ->color(fn($record) => ($record->updateAnggaranProgramKerja !== null && $record->q3_volume != $record->updateAnggaranProgramKerja->q3_volume) ? 'warning' : null),
+
                 TextColumn::make('harga_satuan')
+                    ->label('Harga Satuan')
                     ->money('IDR', locale: 'id')
                     ->alignRight()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(function ($record) {
+                        $originalBudget = $record->updateAnggaranProgramKerja?->harga_satuan;
+                        if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
+                            return "Desain: " . FormatAngkaJadiMataUang::rupiah($originalBudget);
+                        }
+                        return null;
+                    })
+                    ->color(fn($record) => ($record->updateAnggaranProgramKerja?->harga_satuan != $record->harga_satuan) ? 'warning' : null),
+
                 TextColumn::make('sumberDana.sumber_dana')
+                    ->label('Sumber Dana')
                     ->badge()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(function ($record) {
+                        $original = $record->updateAnggaranProgramKerja;
+                        // Membandingkan ID sumber dana agar lebih akurat daripada membandingkan string
+                        if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
+                            return "Desain: " . $original->sumberDana?->sumber_dana;
+                        }
+                        return null;
+                    })
+                    ->color(function ($record) {
+                        // Jika berbeda, berikan warna warning, jika sama biarkan default badge warnanya
+                        if ($record->updateAnggaranProgramKerja !== null && $record->id_sumber_dana != $record->updateAnggaranProgramKerja->id_sumber_dana) {
+                            return 'warning';
+                        }
+                        return 'primary'; // Atau sesuaikan dengan warna default badge Anda
+                    }),
+
                 TextColumn::make('total_budget_line')
                     ->label('Total Budget')
                     ->money('IDR', locale: 'id')
+                    ->badge(function ($record) {
+                        $originalBudget = $record->updateAnggaranProgramKerja?->total_budget_line;
+                        if ($originalBudget > 0) {
+                            $persentase = (($record->total_budget_line - $originalBudget) / $originalBudget) * 100;
+                            // Munculkan style badge hanya jika ada perubahan
+                            return $persentase != 0;
+                        }
+                        return false;
+                    })
                     ->sortable()
                     ->alignRight()
+                    ->description(function ($record) {
+                        $originalBudget = $record->updateAnggaranProgramKerja?->total_budget_line;
+                        $currentBudget = $record->total_budget_line;
+
+                        if ($record->updateAnggaranProgramKerja) {
+                            if ($originalBudget !== null && $currentBudget != $originalBudget) {
+
+                                // Hitung persentase perubahan
+                                $persentase = 0;
+                                if ($originalBudget > 0) {
+                                    $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;
+                                }
+
+                                // Format string (contoh: +25% atau -10%)
+                                $simbol = $persentase > 0 ? "+" : "";
+                                $teksPersentase = $simbol . round($persentase, 1) . "%";
+
+                                $formatAsli = FormatAngkaJadiMataUang::rupiah($originalBudget);
+                                $deskripsi = "Desain: {$formatAsli} ({$teksPersentase})";
+
+                                return $deskripsi;
+                            }
+                            return null;
+                        } else {
+                            return "Budget line baru";
+                        }
+                    })
+                    ->color(function ($record) {
+                        $originalBudget = $record->updateAnggaranProgramKerja?->total_budget_line;
+                        $currentBudget = $record->total_budget_line;
+
+                        if ($originalBudget > 0) {
+                            $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;
+
+                            if ($persentase > 20) {
+                                // Beri warna merah (danger) jika kenaikan di atas 20%
+                                return 'danger';
+                            } elseif ($currentBudget != $originalBudget) {
+                                // Beri warna kuning (warning) jika ada perubahan tapi masih di bawah 20%
+                                return 'warning';
+                            }
+                        }
+
+                        return 'primary'; // Warna default jika sama persis
+                    })
                     ->summarize(
                         Summarizer::make()
-                            ->label('Total Keseluruhan')
-                            ->money('IDR', locale: 'id')
+                            ->label('Total budget')
+                            ->html()
                             ->using(function (Builder $query) {
-                                return $query->sum(
-                                    DB::raw('COALESCE(q1_kuantitas,1) * COALESCE(q2_frekuensi,1) * COALESCE(q3_volume,1) * COALESCE(harga_satuan,0)')
-                                );
+                                // 1. Hitung total dari data yang sedang difilter/tampil di grup tabel saat ini
+                                $totalSekarang = (float) $query->sum('total_budget_line');
+
+                                // [PERBAIKAN ADA DI SINI]
+                                // Ambil ID dari record-record yang tergabung dalam grup/filter saat ini
+                                $recordIdsInGroup = $query->pluck('id')->toArray();
+
+                                // 2. Hitung total dari relasi updateAnggaranProgramKerja HANYA untuk record yang ada di dalam grup ini
+                                $totalDesain = (float) $this->ownerRecord->updateAnggaranProgramKerja()
+                                    ->whereIn('id_anggaran_program_kerja', $recordIdsInGroup)
+                                    ->sum('total_budget_line');
+
+                                // 3. Format secara manual karena kita mereturn string HTML
+                                $formatSekarang = 'Rp ' . number_format($totalSekarang, 0, ',', '.');
+                                $formatDesain = 'Rp ' . number_format($totalDesain, 0, ',', '.');
+
+                                // 4. Hitung persentase untuk warning
+                                $htmlPersentase = '';
+                                if ($totalDesain > 0 && $totalSekarang != $totalDesain) {
+                                    $persentase = (($totalSekarang - $totalDesain) / $totalDesain) * 100;
+
+                                    // Format teks persentase (misal: +25.5% atau -10%)
+                                    $simbol = $persentase > 0 ? "+" : "";
+                                    $teksPersen = $simbol . round($persentase, 1) . "%";
+
+                                    // Tentukan warna berdasarkan persentase
+                                    $warnaText = '#f59e0b';
+                                    if ($persentase > 20) {
+                                        $warnaText = '#ef4444';
+                                    } elseif ($persentase < 0) {
+                                        $warnaText = '#10b981';
+                                    }
+
+                                    // Bungkus persentase dengan tag span berwarna
+                                    $htmlPersentase = " <span style='color: {$warnaText}; font-weight: 600;'>({$teksPersen})</span>";
+                                }
+
+                                return "{$formatSekarang}<br><span style='font-size: 0.875rem; color: #000000; font-weight: normal;'>Desain: {$formatDesain}{$htmlPersentase}</span>";
                             })
-                    ),
+                    )
             ])
             ->filters([
                 //
             ])
             ->headerActions([
-                CreateAction::make(),
-                Action::make('Approve')
-                    ->visible(function () {
-                        return auth()->user()->hasRole(['KEUANGAN'])
-                            && $this->getOwnerRecord()->approvalProposal()->exists();
-                    })
-                    ->button()
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve event budget')
-                    ->action(function () {
-                        $this->getOwnerRecord()->approvalProposal()->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE,
-                            'stamp_waktu_approved' => now(),
-                            'status_under_review' => StatusApprovalProposal::DIAPPROVE
-                        ]);
-
-                        Notification::make()
-                            ->title('Event budget berhasil diapprove')
-                            ->success()
-                            ->send();
-                        return $this->redirect('admin/approved-event');
-                    })
-                    ->closeModalByClickingAway(false)
-                    ->successRedirectUrl(url('admin/approval-event')),
-                Action::make('Reject')
-                    ->visible(function () {
-                        return auth()->user()->hasRole(['KEUANGAN'])
-                            && $this->getOwnerRecord()->approvalProposal()->exists();
-                    })
-                    ->button()
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reject event budget')
-                    ->action(function () {
-                        $this->getOwnerRecord()->approvalProposal()->update([
-                            'status_approved' => StatusApprovalProposal::DIREJECT,
-                            'stamp_waktu_under_review' => null,
-                            'status_under_review' => StatusApprovalProposal::DIREJECT
-                        ]);
-
-                        Notification::make()
-                            ->title('Event budget berhasil direject')
-                            ->success()
-                            ->send();
-                    })
-                    ->closeModalByClickingAway(false)
-                    ->successRedirectUrl(url('admin/approval-proposals')),
+                CreateAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
             ])
             ->recordActions([
                 Action::make('add_notes')
-                    ->visible(function () {
-                        return auth()->user()->hasRole(['KEUANGAN'])
-                            && $this->getOwnerRecord()->approvalProposal()->exists();;
+                    ->hidden(function () {
+                        return auth()->user()->hasRole(['PIC']);
                     })
                     ->hiddenLabel()
-                    ->fillForm(fn(Model $record): array => [
-                        'catatanAnggaran' => $record->catatanAnggaran->map(fn($item) => [
-                            'catatan' => $item->catatan,
-                            'balasanCatatanAnggaran' => $item->balasanCatatanAnggaran->map(fn($balasan) => [
-                                'catatan' => $balasan->catatan,
-                            ])
-                        ])->toArray(),
-                    ])
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
@@ -219,8 +506,132 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         });
                     })
                     ->requiresConfirmation()
+                    ->fillForm(fn(Model $record): array => [
+                        'catatanAnggaran' => $record->catatanAnggaran->map(fn($item) => [
+                            'id' => $item->id,
+                            'catatan' => $item->catatan,
+                            'balasanCatatanAnggaran' => $item->balasanCatatanAnggaran->map(fn($balasan) => [
+                                'id' => $balasan->id,
+                                'created_by' => $balasan->user->name,
+                                'catatan' => $balasan->catatan,
+                                'created_at' => $balasan->created_at
+                            ])->toArray(),
+                        ])->toArray(),
+                    ])
                     ->modalWidth('3xl')
                     ->schema([
+                        Section::make('Rincian budget item')
+                            ->description('Data budget saat ini beserta perbandingannya dengan desain awal.')
+                            ->icon('heroicon-m-document-magnifying-glass')
+                            ->collapsible()
+                            ->compact()
+                            ->columns(3) // Dibagi menjadi 3 kolom agar rapi
+                            ->schema([
+                                Placeholder::make('item_anggaran')
+                                    ->label('Budget item')
+                                    ->columnSpanFull() // Mengambil lebar penuh
+                                    ->content(function (Model $record) {
+                                        $nama = $record->itemAnggaran?->nama_item_anggaran ?? '-';
+                                        $keterangan = $record->keterangan ? "<br><span class='text-sm text-gray-500'>{$record->keterangan}</span>" : '';
+                                        return new HtmlString("<strong>{$nama}</strong>{$keterangan}");
+                                    }),
+
+                                Placeholder::make('q1_kuantitas')
+                                    ->label('Kuantitas (Q1)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
+                                            $desain = "{$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('q2_frekuensi')
+                                    ->label('Frekuensi (Q2)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
+                                            $desain = "{$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('q3_volume')
+                                    ->label('Volume (Q3)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q3_volume != $original->q3_volume) {
+                                            $desain = "{$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('harga_satuan')
+                                    ->label('Harga Satuan')
+                                    ->content(function (Model $record) {
+                                        $current = FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
+                                        $originalBudget = $record->updateAnggaranProgramKerja?->harga_satuan;
+
+                                        if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
+                                            $desain = FormatAngkaJadiMataUang::rupiah($originalBudget);
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('sumber_dana')
+                                    ->label('Sumber Dana')
+                                    ->content(function (Model $record) {
+                                        $current = $record->sumberDana?->sumber_dana ?? '-';
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
+                                            $desain = $original->sumberDana?->sumber_dana ?? '-';
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('total_budget_line')
+                                    ->label('Total Budget')
+                                    ->content(function (Model $record) {
+                                        $currentBudget = $record->total_budget_line;
+                                        $currentFormat = FormatAngkaJadiMataUang::rupiah($currentBudget);
+
+                                        $original = $record->updateAnggaranProgramKerja;
+                                        if ($original) {
+                                            $originalBudget = $original->total_budget_line;
+                                            if ($originalBudget !== null && $currentBudget != $originalBudget) {
+                                                $persentase = $originalBudget > 0 ? (($currentBudget - $originalBudget) / $originalBudget) * 100 : 0;
+                                                $simbol = $persentase > 0 ? "+" : "";
+                                                $teksPersentase = $simbol . round($persentase, 1) . "%";
+
+                                                $warnaText = 'text-warning-600';
+                                                if ($persentase > 20) {
+                                                    $warnaText = 'text-danger-600';
+                                                } elseif ($persentase < 0) {
+                                                    $warnaText = 'text-success-600';
+                                                }
+
+                                                $desainFormat = FormatAngkaJadiMataUang::rupiah($originalBudget);
+                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Desain: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
+                                            }
+                                        } else {
+                                            return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-success-600 font-medium'>Budget line baru</span>");
+                                        }
+
+                                        return new HtmlString("<strong>{$currentFormat}</strong>");
+                                    }),
+                            ]),
                         Repeater::make('catatanAnggaran')
                             ->reorderable(false)
                             ->hiddenLabel()
@@ -230,13 +641,14 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->live(true)
                             ->itemLabel(function (array $state): string {
                                 $catatan = 'Catatan budget';
-                                if (! empty($state['catatan'])) {
+                                if (!empty($state['catatan'])) {
                                     $catatan = $state['catatan'];
                                 }
 
                                 return $catatan;
                             })
                             ->schema([
+                                Hidden::make('id'),
                                 Textarea::make('catatan')
                                     ->label('Catatan budget')
                                     ->rows(3)
@@ -251,35 +663,286 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     ])
                                     ->schema([
                                         TextEntry::make('catatan'),
-                                        TextEntry::make('employee.nama'),
+                                        TextEntry::make('created_by'),
                                         TextEntry::make('created_at')
                                     ])
                             ]),
                     ])
                     ->modalHeading('Catatan budget')
                     ->action(function (array $data, Model $record): void {
-                        if (! empty($data['catatanAnggaran'])) {
-                            $record->catatanAnggaran()->delete();
+                        if (empty($data['catatanAnggaran'])) {
+                            return;
+                        }
 
-                            $record->catatanAnggaran()->createMany($data['catatanAnggaran']);
-                        } else {
-                            $record->catatanAnggaran()->delete();
+                        $userId = auth()->id();
+                        $catatanBaru = [];
+
+                        foreach ($data['catatanAnggaran'] as $item) {
+                            if (empty($item['id'])) {
+                                $catatanBaru[] = [
+                                    'catatan' => $item['catatan'],
+                                    'created_by' => $userId,
+                                ];
+                            } else {
+                                $record->catatanAnggaran()->where('id', $item['id'])->update(['catatan' => $item['catatan']]);
+                            }
+                        }
+
+                        if (!empty($catatanBaru)) {
+                            $record->catatanAnggaran()->createMany($catatanBaru);
                         }
 
                         Notification::make()
-                            ->title('Catatan berhasil diperbarui')
+                            ->title('Catatan berhasil ditambahkan')
                             ->success()
                             ->send();
                     })
                     ->closeModalByClickingAway(false),
+                Action::make('answer_notes')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['PIC'])
+                            && $record->catatanAnggaran()->exists();
+                    })
+                    ->hiddenLabel()
+                    ->icon('heroicon-m-pencil-square')
+                    ->iconButton()
+                    ->badge(function (Model $record) {
+                        return $record->catatanAnggaran()->where('status', 1)->count();
+                    })
+                    ->requiresConfirmation()
+                    ->modalWidth('3xl')
+                    ->fillForm(fn(Model $record): array => [
+                        'catatanAnggaran' => $record->catatanAnggaran->map(fn($item) => [
+                            'id' => $item->id,
+                            'catatan_dari' => $item->user->name ?? '-',
+                            'catatan_text' => $item->catatan,
+                            'created_at' => $item->created_at,
+                            'balasanCatatanAnggaran' => $item->balasanCatatanAnggaran->map(fn($balasan) => [
+                                'id' => $balasan->id,
+                                'created_by' => $balasan->user->name ?? '--',
+                                'catatan' => $balasan->catatan,
+                                'created_at' => $balasan->created_at,
 
-                EditAction::make(),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
+                            ])->toArray(),
+                        ])->toArray(),
+                    ])
+                    ->schema([
+                        Section::make('Rincian budget item')
+                            ->description('Data budget saat ini beserta perbandingannya dengan desain awal.')
+                            ->icon('heroicon-m-document-magnifying-glass')
+                            ->collapsible()
+                            ->compact()
+                            ->columns(3) // Dibagi menjadi 3 kolom agar rapi
+                            ->schema([
+                                Placeholder::make('item_anggaran')
+                                    ->label('Budget item')
+                                    ->columnSpanFull() // Mengambil lebar penuh
+                                    ->content(function (Model $record) {
+                                        $nama = $record->itemAnggaran?->nama_item_anggaran ?? '-';
+                                        $keterangan = $record->keterangan ? "<br><span class='text-sm text-gray-500'>{$record->keterangan}</span>" : '';
+                                        return new HtmlString("<strong>{$nama}</strong>{$keterangan}");
+                                    }),
+
+                                Placeholder::make('q1_kuantitas')
+                                    ->label('Kuantitas (Q1)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
+                                            $desain = "{$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('q2_frekuensi')
+                                    ->label('Frekuensi (Q2)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
+                                            $desain = "{$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('q3_volume')
+                                    ->label('Volume (Q3)')
+                                    ->content(function (Model $record) {
+                                        $current = "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}";
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->q3_volume != $original->q3_volume) {
+                                            $desain = "{$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('harga_satuan')
+                                    ->label('Harga Satuan')
+                                    ->content(function (Model $record) {
+                                        $current = FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
+                                        $originalBudget = $record->updateAnggaranProgramKerja?->harga_satuan;
+
+                                        if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
+                                            $desain = FormatAngkaJadiMataUang::rupiah($originalBudget);
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('sumber_dana')
+                                    ->label('Sumber Dana')
+                                    ->content(function (Model $record) {
+                                        $current = $record->sumberDana?->sumber_dana ?? '-';
+                                        $original = $record->updateAnggaranProgramKerja;
+
+                                        if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
+                                            $desain = $original->sumberDana?->sumber_dana ?? '-';
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                        }
+                                        return $current;
+                                    }),
+
+                                Placeholder::make('total_budget_line')
+                                    ->label('Total Budget')
+                                    ->content(function (Model $record) {
+                                        $currentBudget = $record->total_budget_line;
+                                        $currentFormat = FormatAngkaJadiMataUang::rupiah($currentBudget);
+
+                                        $original = $record->updateAnggaranProgramKerja;
+                                        if ($original) {
+                                            $originalBudget = $original->total_budget_line;
+                                            if ($originalBudget !== null && $currentBudget != $originalBudget) {
+                                                $persentase = $originalBudget > 0 ? (($currentBudget - $originalBudget) / $originalBudget) * 100 : 0;
+                                                $simbol = $persentase > 0 ? "+" : "";
+                                                $teksPersentase = $simbol . round($persentase, 1) . "%";
+
+                                                $warnaText = 'text-warning-600';
+                                                if ($persentase > 20) {
+                                                    $warnaText = 'text-danger-600';
+                                                } elseif ($persentase < 0) {
+                                                    $warnaText = 'text-success-600';
+                                                }
+
+                                                $desainFormat = FormatAngkaJadiMataUang::rupiah($originalBudget);
+                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Desain: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
+                                            }
+                                        } else {
+                                            return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-success-600 font-medium'>Budget line baru</span>");
+                                        }
+
+                                        return new HtmlString("<strong>{$currentFormat}</strong>");
+                                    }),
+                            ]),
+                        Repeater::make('catatanAnggaran')
+                            ->schema([
+                                Hidden::make('id'),
+                                TextInput::make('catatan_dari')
+                                    ->disabled()
+                                    ->columnSpan(1),
+                                TextInput::make('created_at')
+                                    ->disabled()
+                                    ->columnSpan(1),
+                                Textarea::make('catatan_text')
+                                    ->disabled()
+                                    ->columnSpanFull(),
+                                Repeater::make('balasanCatatanAnggaran')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->collapsible()
+                                    ->addActionLabel('Tambah balasan')
+                                    ->live(true)
+                                    ->itemLabel(function (array $state): string {
+                                        $catatan = 'Catatan budget';
+                                        if (!empty($state['catatan'])) {
+                                            $catatan = $state['catatan'];
+                                        }
+
+                                        return $catatan;
+                                    })
+                                    ->schema([
+                                        Hidden::make('id_catatan_anggaran')
+                                            ->default(function ($get) {
+                                                return $get('../../id');
+                                            }),
+                                        Hidden::make('created_by')
+                                            ->default(function () {
+                                                return auth()->user()->id;
+                                            }),
+                                        Textarea::make('catatan')
+                                            ->label('Balasan')
+                                            ->rows(3)
+                                            ->required(),
+                                    ])
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(2)
+                            ->addable(false)
+                            ->deletable(false)
+                            ->reorderable(false),
+                    ])
+                    ->action(function (array $data, Model $record): void {
+                        $userId = auth()->id();
+
+                        // Looping setiap catatan yang ada di modal
+                        foreach ($data['catatanAnggaran'] ?? [] as $catatanData) {
+                            $catatanId = $catatanData['id'];
+                            $balasanBaru = [];
+
+                            // Looping balasannya
+                            foreach ($catatanData['balasanCatatanAnggaran'] ?? [] as $balasanData) {
+                                // Filter: Hanya simpan balasan yang ID-nya kosong (berarti data baru)
+                                if (empty($balasanData['id'])) {
+                                    $balasanBaru[] = [
+                                        'catatan' => $balasanData['catatan'],
+                                        'created_by' => $userId,
+                                    ];
+                                }
+                            }
+
+                            // Jika ada balasan baru pada catatan tersebut, simpan ke database
+                            if (!empty($balasanBaru)) {
+                                $catatan = CatatanAnggaran::find($catatanId);
+                                if ($catatan) {
+                                    $catatan->balasanCatatanAnggaran()->createMany($balasanBaru);
+                                }
+                            }
+                        }
+
+                        Notification::make()
+                            ->title('Balasan berhasil disimpan')
+                            ->success()
+                            ->send();
+                    })
+                    ->modalHeading('Catatan budget')
+
+                    ->closeModalByClickingAway(false),
+
+                EditAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
+                DeleteAction::make()
+                    ->after(
+                        fn() => $this->updateLinimasa()
+                    ),
             ]);
+    }
+
+    protected function updateLinimasa(): void
+    {
+        $this->getOwnerRecord()->linimasaProgramKerja()
+            ->where('kegiatan', 'Sinkronisasi budget event')
+            ->update([
+                'aktual_selesai' => now(),
+                'status' => 1,
+            ]);
+
+        $this->dispatch('linimasaUpdated');
     }
 }

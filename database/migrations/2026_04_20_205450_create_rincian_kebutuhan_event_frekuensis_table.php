@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('rincian_kebutuhan_event', function (Blueprint $table) {
+        Schema::create('rincian_kebutuhan_event_frekuensis', function (Blueprint $table) {
             $table->id();
             $table->string('item_kebutuhan')->nullable();
             $table->date('tanggal_mulai_dibutuhkan')->nullable();
@@ -19,12 +19,12 @@ return new class extends Migration
             $table->integer('jumlah')->nullable();
             $table->unsignedBigInteger('id_kebutuhan_event')->nullable();
             $table->unsignedBigInteger('id_satuan_kuantitas')->nullable();
-            $table->unsignedBigInteger('id_klasifikasi_kebutuhan')->nullable();
+            $table->unsignedBigInteger('id_klasifikasi')->nullable();
             $table->timestamps();
 
             $table->foreign('id_kebutuhan_event')->references('id')->on('kebutuhan_event_frekuensis')->cascadeOnDelete()->cascadeOnUpdate();
             $table->foreign('id_satuan_kuantitas')->references('id')->on('satuan_kuantitas')->cascadeOnDelete()->cascadeOnUpdate();
-            $table->foreign('id_klasifikasi_kebutuhan')->references('id')->on('klasifikasi_kebutuhans')->cascadeOnDelete()->cascadeOnUpdate();
+            $table->foreign('id_klasifikasi')->references('id')->on('klasifikasi_kebutuhans')->cascadeOnDelete()->cascadeOnUpdate();
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Utils\Penjadwalan;
 
 use App\Enums\StatusFrekuensi;
+use App\Enums\StatusApproval;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
 use App\Models\PenjadwalanEfektif;
@@ -14,6 +15,31 @@ use Carbon\CarbonPeriod;
 
 class JpCalculator
 {
+    protected $statusApproval = null;
+
+    public function setStatusApproval($statusApproval)
+    {
+        $this->statusApproval = $statusApproval;
+        return $this;
+    }
+
+    private function applyStatusApprovalFilter($query)
+    {
+        $status = $this->statusApproval ?? request('status_approval');
+
+        if ($status !== null && $status !== '') {
+            if (is_array($status)) {
+                $query->whereIn('status_approval', $status);
+            } elseif (is_string($status) && strpos($status, ',') !== false) {
+                $statusList = array_map('intval', explode(',', $status));
+                $query->whereIn('status_approval', $statusList);
+            } else {
+                $query->where('status_approval', (int) $status);
+            }
+        }
+
+        return $query;
+    }
     public function calcHariEfektifSekolah(int $idKelas): int
     {
         $hariEfektif = PenjadwalanEfektif::query()
@@ -250,15 +276,16 @@ class JpCalculator
         $rangeStart = Carbon::parse($minDate)->startOfDay();
         $rangeEnd   = Carbon::parse($maxDate)->endOfDay();
 
-        $programKerja = ProgramKerja::query()
+        $query = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
             ->with(['tanggalPelaksanaanKegiatan' => function ($q) use ($idJenjang) {
                 $q->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang))
                     ->with('biWeeklyDates');
-            }])
-            ->get();
+            }]);
+
+        $programKerja = $this->applyStatusApprovalFilter($query)->get();
 
         $events = $programKerja->flatMap->tanggalPelaksanaanKegiatan;
 
@@ -295,20 +322,22 @@ class JpCalculator
         $rangeEnd   = Carbon::parse($maxDate)->endOfDay();
 
         // 1. Ambil event P1 (inti)
-        $eventsP1 = ProgramKerja::query()
+        $queryP1 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP1 = $this->applyStatusApprovalFilter($queryP1)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
         // 2. Ambil event P2–P4
-        $eventsP234 = ProgramKerja::query()
+        $queryP234 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP234 = $this->applyStatusApprovalFilter($queryP234)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
@@ -377,7 +406,7 @@ class JpCalculator
             $idKelas
         );
 
-        $eventsP1 = ProgramKerja::query()
+        $queryP1 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
@@ -385,7 +414,9 @@ class JpCalculator
                     ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+
+        $eventsP1 = $this->applyStatusApprovalFilter($queryP1)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
@@ -404,7 +435,7 @@ class JpCalculator
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
         // P1 minggu ini
-        $eventsP1 = ProgramKerja::query()
+        $queryP1 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
@@ -412,12 +443,13 @@ class JpCalculator
                     ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP1 = $this->applyStatusApprovalFilter($queryP1)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
         // P2–P4 minggu ini
-        $eventsP234 = ProgramKerja::query()
+        $queryP234 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
@@ -425,7 +457,8 @@ class JpCalculator
                     ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
                     ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
             })
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP234 = $this->applyStatusApprovalFilter($queryP234)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
@@ -566,19 +599,21 @@ class JpCalculator
         $weekStart = Carbon::parse($weekStart)->startOfDay();
         $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
-        $eventsP1 = ProgramKerja::query()
+        $queryP1 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP1 = $this->applyStatusApprovalFilter($queryP1)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 
-        $eventsP234 = ProgramKerja::query()
+        $queryP234 = ProgramKerja::query()
             ->doesntHave('excludeFromCalculateJp')
             ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
             ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')])
+            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
+        $eventsP234 = $this->applyStatusApprovalFilter($queryP234)
             ->get()
             ->flatMap->tanggalPelaksanaanKegiatan;
 

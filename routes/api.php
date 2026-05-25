@@ -41,9 +41,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/activities/{id}/edit', [PenjadwalanApiController::class, 'updateActivity']);
     Route::get('/units/{unit_name}/activities', [PenjadwalanApiController::class, 'getActivitiesByUnit']);
 
-     Route::post('/activities/{id}/toggle-active', [PenjadwalanApiController::class, 'toggleActiveOccurrence']);
+    Route::post('/activities/{id}/toggle-active', [PenjadwalanApiController::class, 'toggleActiveOccurrence']);
     Route::post('/activities/parent/{id}/toggle-active', [PenjadwalanApiController::class, 'toggleActiveParent']);
-    
+
     // Project
     Route::get('/project-activities', [PenjadwalanProjectApiController::class, 'getProject']);
 
@@ -51,7 +51,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/project-activities/{id}', [PenjadwalanProjectApiController::class, 'getOneProject']);
     Route::post('/project-activities/{id}/edit', [PenjadwalanProjectApiController::class, 'editProject']);
     Route::get('/units/{unit_name}/projects', [PenjadwalanProjectApiController::class, 'getProjectByUnit']);
-    
+
     Route::post('/project-activities/{id}/toggle-active', [PenjadwalanProjectApiController::class, 'toggleActiveOccurrence']);
     Route::post('/project-activities/parent/{id}/toggle-active', [PenjadwalanProjectApiController::class, 'toggleActiveParent']);
 

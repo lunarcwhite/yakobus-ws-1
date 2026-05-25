@@ -15,12 +15,14 @@ use App\Filament\Widgets\Penjadwalan\ModalWaktuOverview;
 use App\Filament\Widgets\Penjadwalan\TopDemandProjectWidget;
 use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
 
 class DashboardPenjadwalan extends Page
 {
+    use HasPageShield;
 
     protected static ?string $navigationLabel = 'Dashboard penjadwalan';
 

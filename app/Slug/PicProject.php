@@ -15,6 +15,6 @@ class PicProject
     public static function getId()
     {
         $pic = static::get();
-        return Peran::where('peran', $pic)->first()->value('id');
+        return Peran::where('peran', $pic)->value('id');
     }
 }

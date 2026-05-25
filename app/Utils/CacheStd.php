@@ -134,4 +134,52 @@ class CacheStd
 
         return static::forget($key, $tags);
     }
+
+    public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
+    {
+        $years = array_unique(array_filter([
+            $tahun,
+            (int) now()->format('Y'),
+            (int) now()->format('Y') - 1,
+            (int) now()->format('Y') + 1,
+        ]));
+
+        // Clear Plafon Guard cache
+        Cache::forget("plafon_guard_{$organizationId}_all_5");
+        Cache::forget("plafon_guard_{$organizationId}_all_5.0");
+        foreach ($years as $y) {
+            Cache::forget("plafon_guard_{$organizationId}_{$y}_5");
+            Cache::forget("plafon_guard_{$organizationId}_{$y}_5.0");
+        }
+
+        // Clear Org Issues cache
+        Cache::forget("org_issues_{$organizationId}_all_4_6");
+        foreach ($years as $y) {
+            Cache::forget("org_issues_{$organizationId}_{$y}_4_6");
+        }
+
+        // Clear Grand Total Owner cache
+        $filters1 = ['organization_id' => $organizationId];
+        Cache::forget('grand_total_owner_' . md5(json_encode($filters1)));
+
+        $filters2 = ['organization_id' => null];
+        Cache::forget('grand_total_owner_' . md5(json_encode($filters2)));
+
+        $canCalculateValues = [4, 6, 1, 3]; // StatusApproval::canCalculateAnggaran()
+        $filters3 = [
+            'organization_id' => $organizationId,
+            'tahun' => null,
+            'status_approval' => $canCalculateValues,
+        ];
+        Cache::forget('grand_total_owner_' . md5(json_encode($filters3)));
+
+        foreach ($years as $y) {
+            $filters3Y = [
+                'organization_id' => $organizationId,
+                'tahun' => $y,
+                'status_approval' => $canCalculateValues,
+            ];
+            Cache::forget('grand_total_owner_' . md5(json_encode($filters3Y)));
+        }
+    }
 }

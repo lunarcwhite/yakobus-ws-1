@@ -13,13 +13,13 @@ return new class extends Migration
     {
         Schema::create('catatan_anggarans', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_anggaran_program_kerja');
+            $table->unsignedBigInteger('id_anggaran');
             $table->text('catatan')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->integer('status')->default(1);
             $table->timestamps();
 
-            $table->foreign('id_anggaran_program_kerja')->references('id')->on('anggaran_program_kerja')->cascadeOnDelete()->cascadeOnUpdate();
+            $table->foreign('id_anggaran')->references('id')->on('anggaran_program_kerja')->cascadeOnDelete()->cascadeOnUpdate();
             $table->foreign('created_by')->references('id')->on('users')->cascadeOnDelete()->cascadeOnUpdate();
         });
     }

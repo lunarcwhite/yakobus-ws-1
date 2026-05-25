@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets;
 
 // use App\Filament\Resources\LinimasaProgramKerjas\Pages\ViewLinimasaProgramKerja;
+
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Support\RawJs;
 // use Filament\Widgets\Concerns\InteractsWithPageTable;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class FaseProgramKerjaGantt extends ApexChartWidget
 {
+    use HasPageShield;
     // use InteractsWithPageTable;
     public ?Model $record = null;
 

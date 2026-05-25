@@ -156,33 +156,11 @@ class EditDaftarMateriEvent extends EditRecord
     {
         $record = $this->getRecord();
 
-        // Pastikan employee tersedia untuk menghindari error 500
-        $employeeId = auth()->user()?->employee?->id;
-
-        if (!$employeeId) {
-            // Logika tambahan jika employee tidak ditemukan, misal: return;
-            return;
-        }
-
-        $minTanggal = $record->daftarMateri()->min('created_at');
-        $maxTanggal = $record->daftarMateri()->max('updated_at');
-
         // Gunakan updateOrCreate untuk efisiensi
-        $record->linimasaProgramKerja()->updateOrCreate(
-            // Kriteria pencarian data (unik)
-            ['kegiatan' => "Membuat daftar materi event"],
-
-            // Data yang diinsert (jika baru) atau diupdate (jika ada)
+        $record->linimasaProgramKerja()->where('kegiatan', "Membuat daftar materi event")->update(
             [
-                'id_aktivitas_kunci' => null,
-                'id_employee' => $employeeId,
-                'rencana_mulai' => $minTanggal,
-                'rencana_selesai' => $maxTanggal,
-                'output' => "Daftar materi event",
-                'aktual_selesai' => $maxTanggal,
-                'url_file' => null,
-                'status' => true,
-                'input_phase' => 'Planning'
+                'aktual_selesai' => now(),
+                'status' => 1
             ]
         );
     }

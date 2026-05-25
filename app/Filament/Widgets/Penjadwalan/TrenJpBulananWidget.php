@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
 use App\Models\TanggalPelaksanaanKegiatan;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
@@ -12,6 +13,8 @@ use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class TrenJpBulananWidget extends ApexChartWidget
 {
+    use HasPageShield;
+
     use HasFiltersSchema;
 
     protected static ?string $chartId = 'TrenJpBulananWidget';

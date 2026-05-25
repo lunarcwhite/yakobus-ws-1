@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Schemas\Components\Group;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 
 class ProgramKerjaStatsOverview extends StatsOverviewWidget
 {
+    use HasPageShield;
+
     protected ?string $pollingInterval = '30s';
 
     protected function getStats(): array
@@ -54,9 +57,8 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
         return [
             Group::make([
                 Stat::make('Total Project', $totalQuery->count())
-                    ->chart(QueryUtils::getTrendData($totalQuery))
                     ->color('primary')
-                    ->description('7 hari terakhir')
+                    ->description('Total project yang terdaftar')
                     ->url('/admin/program-kerjas'),
 
                 Stat::make('Butuh Approval', $countApproval)

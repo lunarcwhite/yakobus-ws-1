@@ -11,11 +11,14 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditSdmNonPanitiaEv
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditTujuanEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ListTanggalPelaksanaanKegiatans;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewJoinedTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\RincianHonorRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -24,22 +27,27 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class TanggalPelaksanaanKegiatanResource extends Resource
 {
     protected static ?string $model = TanggalPelaksanaanKegiatan::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
-
     protected static ?string $recordTitleAttribute = 'nama_kegiatan';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
-    protected static ?int $navigationSort = 1;
+    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
-    protected static ?string $pluralModelLabel = 'Event';
+    protected static ?int $navigationSort = 99;
 
-    protected static ?string $pluralLabel = 'Event';
+    protected static ?string $navigationLabel = 'Perencanaan Event';
 
-    protected static bool $shouldRegisterNavigation = false;
+    protected static ?string $pluralModelLabel = 'Perencanaan Event';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()->hasRole(['PIC']);
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -74,6 +82,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'editPeserta' => EditPesertaEvent::route('/{record}/edit/editPeserta'),
             'editDaftarKebutuhan' => EditDaftarKebutuhan::route('/{record}/edit/kebutuhan'),
             'editRundown' => EditRundownEvent::route('/{record}/edit/rundown'),
+            'view-pencairan' => ViewPencairan::route('/{record}/pencairan'),
+            'view-honor' => ViewHonor::route('/{record}/honor')
         ];
     }
 }

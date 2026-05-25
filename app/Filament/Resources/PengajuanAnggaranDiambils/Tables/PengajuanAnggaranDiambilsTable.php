@@ -20,19 +20,19 @@ class PengajuanAnggaranDiambilsTable
             ->query(
                 QueryUtils::applyAccessControl(
                     PengajuanAnggaranDiambil::query(),
-                    relationName: 'pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja'
+                    'pengajuanPencairanAnggaran.programKerja'
                 )
             )
             ->columns([
-                TextColumn::make('pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
+                TextColumn::make('pengajuanPencairanAnggaran.programKerja.organization.nama_organization')
                     ->searchable()
                     ->label('Unit')
                     ->sortable(),
-                TextColumn::make('pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja.kode_program_kerja')
+                TextColumn::make('pengajuanPencairanAnggaran.programKerja.kode_program_kerja')
                     ->searchable()
                     ->label('Kode Program')
                     ->sortable(),
-                TextColumn::make('pengajuanAnggaranDiterima.pengajuanPencairanAnggaran.programKerja.nama_program_kerja')
+                TextColumn::make('pengajuanPencairanAnggaran.programKerja.nama_program_kerja')
                     ->searchable()
                     ->label('Nama Program')
                     ->sortable(),
@@ -40,9 +40,9 @@ class PengajuanAnggaranDiambilsTable
                     ->label('Tanggal Diambil')
                     ->dateTime('d M Y')
                     ->placeholder('Atur Tanggal Diambil')
-                    ->icon(fn ($state) => $state ? 'heroicon-m-calendar' : 'heroicon-m-plus-circle') // Calendar if exists, Plus if null
-                    ->iconColor(fn ($state) => $state ? 'primary' : 'gray')
-                    ->color(fn ($state) => $state ? 'primary' : 'gray')->sortable(),
+                    ->icon(fn($state) => $state ? 'heroicon-m-calendar' : 'heroicon-m-plus-circle') // Calendar if exists, Plus if null
+                    ->iconColor(fn($state) => $state ? 'primary' : 'gray')
+                    ->color(fn($state) => $state ? 'primary' : 'gray')->sortable(),
                 // ->action(
                 //     Action::make('updateDate')
                 //         ->label('Atur Tanggal Diambil')
@@ -62,7 +62,12 @@ class PengajuanAnggaranDiambilsTable
                     ->sortable()
                     ->label('Nama Yang Mengambil')
                     ->searchable(),
-                TextColumn::make('anggaran')
+                TextColumn::make('no_kwitansi')
+                    ->label('Nomor Kwitansi')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('pengajuanPencairanAnggaran.total_pencairan')
+                    ->label('Anggaran')
                     ->money('IDR')
                     ->numeric()
                     ->sortable(),

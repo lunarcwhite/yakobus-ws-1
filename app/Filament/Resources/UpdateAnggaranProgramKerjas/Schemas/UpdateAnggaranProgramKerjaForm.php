@@ -56,7 +56,7 @@ class UpdateAnggaranProgramKerjaForm
                 ])->columnSpanFull(),
 
                 Section::make()->schema([
-                    Select::make('id_tanggal_pelaksanaan_kegiatan')
+                    Select::make('id_tgl_event')
                         ->label('Nama event project')
                         ->options(function (Get $get) {
                             $idProgram = $get('id_program_kerja');
@@ -402,7 +402,7 @@ class UpdateAnggaranProgramKerjaForm
                         ->color('info')
                         ->state(function (Get $get) {
 
-                            $eventId = $get('id_tanggal_pelaksanaan_kegiatan');
+                            $eventId = $get('id_tgl_event');
 
                             // Ambil nama event
                             $namaEvent = '';

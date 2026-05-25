@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Filament\Resources\Siswas\Tables;
+
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Tables\Table;
+
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+
+class SiswasTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('nama_lengkap')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('nis')
+                    ->label('NIS')
+                    ->searchable(),
+                TextColumn::make('jenis_kelamin')
+                    ->label('JK'),
+                TextColumn::make('nama_rombongan_belajar')
+                    ->label('Kelas'),
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->sortable(),
+                TextColumn::make('kelas.nama_kelas')
+                    ->label('Tingkat')
+                    ->sortable(),
+                TextColumn::make('employee.nama')
+                    ->label('Wali Kelas'),
+                TextColumn::make('tahunPelajaran.tahun_pelajaran')
+                    ->label('Tahun Pelajaran'),
+            ])
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit')
+                    ->relationship('organization', 'nama_organization'),
+                SelectFilter::make('id_kelas')
+                    ->label('Tingkat')
+                    ->relationship('kelas', 'nama_kelas'),
+                SelectFilter::make('id_tahun_pelajaran')
+                    ->label('Tahun Pelajaran')
+                    ->relationship('tahunPelajaran', 'tahun_pelajaran'),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+}

@@ -13,8 +13,11 @@ class Employee extends Model
         'employee_id',
         'user_id',
         'nama',
+        'mobile_phone',
         'job_position',
         'job_level',
+        'email',
+        'unit'
     ];
 
     public function aktor(): HasMany

@@ -15,8 +15,8 @@ trait HasLoadDataAction
         string $programField = 'id_program_kerja',
         array $relations = [],
         array|string|null $relasi = null,
-        bool $doesntHaveIdProgramKerja = false
-
+        bool $doesntHaveIdProgramKerja = false,
+        array $nullifyFields = []
     ): Action {
         return Action::make('loadData')
             ->label('Tarik Data')
@@ -49,7 +49,7 @@ trait HasLoadDataAction
                     })
                     ->required()
             ])
-            ->action(function (array $data, $livewire) use ($sourceModel, $relations) {
+            ->action(function (array $data, $livewire) use ($sourceModel, $relations, $nullifyFields) {
 
                 $record = $livewire->getRecord();
 
@@ -66,7 +66,7 @@ trait HasLoadDataAction
                     return;
                 }
 
-                DB::transaction(function () use ($record, $event, $relations) {
+                DB::transaction(function () use ($record, $event, $relations, $nullifyFields) {
 
                     foreach ($relations as $relation => $fields) {
                         if ($event->{$relation}->isEmpty()) {
@@ -77,10 +77,19 @@ trait HasLoadDataAction
 
                         // mapping data
                         $dataInsert = $event->{$relation}
-                            ->map(function ($item) use ($fields) {
-                                return collect($item->toArray())
+                            ->map(function ($item) use ($fields, $nullifyFields) {
+                                $mappedItem = collect($item->toArray())
                                     ->only($fields)
                                     ->toArray();
+
+                                // MENGUBAH NILAI MENJADI NULL JIKA ADA DI $nullifyFields
+                                foreach ($nullifyFields as $nullField) {
+                                    if (array_key_exists($nullField, $mappedItem)) {
+                                        $mappedItem[$nullField] = null;
+                                    }
+                                }
+
+                                return $mappedItem;
                             })
                             ->values()
                             ->toArray();

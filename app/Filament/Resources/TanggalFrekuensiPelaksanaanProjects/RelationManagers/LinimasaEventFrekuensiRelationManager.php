@@ -1,0 +1,541 @@
+<?php
+
+namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
+
+use App\Models\AktivitasKunci;
+use App\Models\LinimasaEventFrekuensi;
+use App\Models\LinimasaProgramKerja;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Hidden;
+use Filament\Notifications\Notification;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use App\Models\QuartalDate;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Illuminate\Support\Carbon;
+
+class LinimasaEventFrekuensiRelationManager extends RelationManager
+{
+    protected static string $relationship = 'linimasaProgramKerja';
+
+    protected static ?string $pluralModelLabel = 'Linimasa event';
+
+    protected static ?string $pluralLabel = 'Linimasa event';
+
+    protected static ?string $title = 'Linimasa event';
+
+    protected static ?string $label = 'Linimasa event';
+
+    public function isReadOnly(): bool
+    {
+        if (auth()->user()->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+        return true;
+
+        return $this->getOwnerRecord()->submitted_at !== null;
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Group::make()
+                    ->schema([
+                        Select::make('input_phase')
+                            ->label('Phase')
+                            ->required()
+                            ->options([
+                                'Preparation' => 'Preparation',
+                                'Implementation and Monitoring' => 'Implementation and Monitoring',
+                                'Reporting and Evaluation' => 'Reporting and Evaluation',
+                            ]),
+                        Select::make('id_employee')
+                            ->label('PIC')
+                            ->relationship('employee', 'nama')
+                            ->preload()
+                            ->searchable(),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
+                DatePicker::make('rencana_mulai')
+                    ->displayFormat('d M Y')
+                    ->native(false),
+                DatePicker::make('rencana_selesai')
+                    ->displayFormat('d M Y')
+                    ->native(false),
+                Textarea::make('kegiatan')
+                    ->rows(4),
+                Textarea::make('output')
+                    ->rows(4),
+                Hidden::make('status'),
+                Hidden::make('aktual_selesai'),
+                FileUpload::make('url_file')
+                    ->label('File')
+                    ->directory('linimasa/persiapan')
+                    ->belowContent('Maximum file size 12 MB dengan format PDF')
+                    ->disk('public')
+                    ->maxSize(12 * 1024)
+                    ->acceptedFileTypes(['application/pdf'])
+                    ->validationMessages([
+                        'max' => 'Ukuran file terlalu besar. Silakan unggah file yang lebih kecil dari 12MB.',
+                        'mimetypes' => 'Hanya file PDF yang diperbolehkan.',
+
+                    ])
+                    ->live() // Memicu update setiap kali ada perubahan pada file
+                    ->afterStateUpdated(function ($set, $state) {
+                        // $state akan berisi data file jika ada, atau null jika file dihapus/kosong
+                        if ($state) {
+                            // Jika ada file yang diunggah
+                            $set('aktual_selesai', now());
+                            $set('status', 1);
+                        } else {
+                            // Jika file kosong / dihapus
+                            $set('aktual_selesai', null);
+                            $set('status', 0);
+                        }
+                    })
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('kegiatan')
+            ->modifyQueryUsing(
+                fn(Builder $query) => $query->with([
+                    'aktivitasKunci.faseProgramKerja.faseAktifitas',
+                    'employee',
+                ])->orderByRaw("
+            FIELD(input_phase, 
+                'Design', 
+                'Planning', 
+                'Preparation', 
+                'Implementation and Monitoring', 
+                'Reporting and Evaluation'
+            )
+        ")
+            )
+            ->striped()
+            ->columns([
+                TextColumn::make('input_phase')
+                    ->wrap()
+                    ->label('Fase'),
+
+                TextColumn::make('kegiatan')
+                    ->action(function ($record, $livewire) {
+                        if ($record->slug) {
+                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
+                            return $livewire->redirect($url, navigate: true);
+                        }
+                    })
+                    ->color(fn($record) => $record->slug ? 'info' : null)
+                    // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
+                    ->icon(fn($record) => $record->slug ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->iconPosition('after')
+                    // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
+                    ->extraAttributes(fn($record) => $record->slug ? [
+                        'style' => '
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 300ms ease-in-out;
+    ',
+                        'onmouseover' => "this.style.textDecoration='underline'; this.style.opacity='0.75';",
+                        'onmouseout' => "this.style.textDecoration='none'; this.style.opacity='1';",
+                        'title' => 'Klik untuk menuju halaman terkait',
+                    ] : [])
+                    ->wrap(),
+
+                TextColumn::make('output')
+                    ->multiLineFormat()
+                    ->wrap(),
+
+                TextColumn::make('rencana_mulai')
+                    ->date('d M Y'),
+                TextColumn::make('rencana_selesai')
+                    ->date('d M Y')
+                    ->color(function ($record) {
+                        // Jika sudah selesai, beri warna hijau (opsional) atau kembalikan null
+                        if ($record->status) {
+                            return 'success';
+                        }
+
+                        if (!$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $now = \Carbon\Carbon::now();
+
+                        // Menghitung sisa hari (negatif jika sudah lewat)
+                        $daysLeft = $now->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return 'danger'; // Terlewat (Overdue) -> Merah
+                        } elseif ($daysLeft <= 7) {
+                            return 'warning'; // Mendekati deadline (H-7) -> Kuning/Warning
+                        }
+
+                        return null; // Masih lama -> Warna standar
+                    })
+                    ->icon(function ($record) {
+                        if ($record->status || !$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $daysLeft = \Carbon\Carbon::now()->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return 'heroicon-m-x-circle'; // Ikon silang merah
+                        } elseif ($daysLeft <= 7) {
+                            return 'heroicon-m-exclamation-triangle'; // Ikon peringatan kuning
+                        }
+
+                        return null;
+                    })
+                    ->tooltip(function ($record) {
+                        if ($record->status || !$record->rencana_selesai) {
+                            return null;
+                        }
+
+                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
+                        $daysLeft = (int) \Carbon\Carbon::now()->diffInDays($deadline, false);
+
+                        if ($daysLeft < 0) {
+                            return "Terlambat " . abs($daysLeft) . " hari!";
+                        } elseif ($daysLeft === 0) {
+                            return "Batas waktu adalah hari ini!";
+                        } elseif ($daysLeft <= 7) {
+                            return "Tersisa {$daysLeft} hari lagi";
+                        }
+
+                        return null;
+                    }),
+
+                TextColumn::make('employee.nama')
+                    ->label('PIC'),
+
+                TextColumn::make('aktual_selesai')
+                    ->date('d M Y'),
+
+                IconColumn::make('status')->boolean(),
+            ])
+            ->filters([
+                //
+            ])
+            ->recordUrl(null)
+            ->headerActions([
+                Action::make('restore_additional_tasks')
+                    ->label('Generate Linimasa Default Fase Persiapan')
+                    ->icon('heroicon-m-arrow-path-rounded-square')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
+                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                    ->visible(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->action(function () {
+                        $this->restoreDefaultLinimasa();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                Action::make('sync')
+                    ->label('Tarik data linimasa event fase persiapan')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Tarik data linimasa project fase persiapan?')
+                    ->hidden(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->action(function () {
+                        $this->syncLinimasa();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                CreateAction::make()
+                    ->after(function (LinimasaEventFrekuensi $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
+                        $this->dispatch('linimasaUpdated');
+                    })
+            ])
+            ->recordActions([
+                Action::make('preview_pdf')
+                    ->visible(fn($record) => $record->url_file)
+                    ->label('Lihat file')
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->modalHeading('Preview PDF')
+                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                        'url' => Storage::url($record->url_file),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(fn($action) => $action->label('Close'))
+                    ->modalFooterActions([
+                        Action::make('download_pdf')
+                            ->label('Download PDF')
+                            ->icon('heroicon-o-arrow-down-tray')
+                            ->color('primary')
+                            ->action(function ($record) {
+                                $path = storage_path('app/public/' . $record->url_file);
+
+                                if (! file_exists($path)) {
+                                    Notification::make()
+                                        ->title('File tidak ditemukan')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                return response()
+                                    ->download($path);
+                            }),
+                    ]),
+                EditAction::make()
+                    ->after(function (LinimasaEventFrekuensi $record) {
+                        if ($record->id_employee) {
+                            app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
+                        }
+                        $this->dispatch('linimasaUpdated');
+                    }),
+                DeleteAction::make()
+                    ->after(fn() => $this->dispatch('linimasaUpdated'))
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->after(fn() => $this->dispatch('linimasaUpdated'))
+                ]),
+            ]);
+    }
+
+    protected function syncLinimasa()
+    {
+        // Inisiasi Variabel Dasar
+        $record = $this->ownerRecord;
+        $tanggalId = $record->id;
+        $employeeId = auth()->user()?->employee?->id;
+
+        // Pastikan employee tersedia untuk menghindari error 500
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+
+        // Sync Data Tambahan
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
+        $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
+        $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
+
+        // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
+        $additionalTasks = [
+            [
+                'kegiatan' => 'Membuat rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=materi"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown"
+            ],
+        ];
+
+
+        foreach ($additionalTasks as $task) {
+
+            LinimasaEventFrekuensi::updateOrCreate(
+                [
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tgl_frekuensi' => $tanggalId,
+                ],
+                [
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    'status' => 0,
+                    'input_phase' => $task['input_phase'],
+                    'slug' => $task['slug']
+                ]
+            );
+        }
+
+        // Sync data dari Aktivitas Kunci (Bawaan Asli)
+        $linimasaList = LinimasaProgramKerja::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->where('input_phase', 'Preparation')
+            ->get()
+            ->toArray();
+
+        foreach ($linimasaList as $linimasa) {
+            $linimasa['rencana_mulai'] = $minTanggal;
+            $linimasa['rencana_selesai'] = $maxTanggal;
+            $linimasa['id_employee'] = $employeeId;
+            $this->ownerRecord->linimasaProgramKerja()->create($linimasa);
+        }
+
+
+        Notification::make()
+            ->title('Penarikan data berhasil')
+            ->success()
+            ->send();
+    }
+
+    protected function restoreDefaultLinimasa()
+    {
+        $record = $this->ownerRecord;
+        $tanggalId = $record->id;
+        $employeeId = auth()->user()?->employee?->id;
+
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+
+        $additionalTasks = [
+            [
+                'kegiatan' => 'Membuat rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=materi"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown"
+            ],
+        ];
+
+        // Ambil semua kegiatan yang SUDAH ADA untuk event ini DALAM 1 QUERY
+        $existingTaskNames = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->whereIn('kegiatan', array_column($additionalTasks, 'kegiatan'))
+            ->pluck('kegiatan')
+            ->toArray();
+
+        // Sync Data Tambahan
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
+        // Parsing tanggal hanya SATU KALI di luar loop
+        $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
+        $maxTanggal = Carbon::parse($tanggalSelesai)->subWeeks();
+
+        $restoredCount = 0;
+
+        // 4. Proses Pengecekan & Pemulihan
+        foreach ($additionalTasks as $task) {
+
+            // Cek menggunakan PHP In-Array (Mencegah query database berulang)
+            if (! in_array($task['kegiatan'], $existingTaskNames)) {
+
+                LinimasaEventFrekuensi::create([
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tgl_frekuensi' => $tanggalId,
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    'status' => 0,
+                    'input_phase' => $task['input_phase'],
+                    'slug' => $task['slug']
+                ]);
+
+                $restoredCount++;
+            }
+        }
+
+        // 5. Beri Notifikasi yang Jelas
+        if ($restoredCount > 0) {
+            Notification::make()
+                ->title("Berhasil memulihkan {$restoredCount} linimasa default.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Semua linimasa default masih ada. Tidak ada data yang diubah.')
+                ->info()
+                ->send();
+        }
+    }
+}

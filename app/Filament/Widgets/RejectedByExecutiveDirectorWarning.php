@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\StatusApproval;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Models\ProgramKerja;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -17,6 +18,8 @@ class RejectedByExecutiveDirectorWarning extends Widget implements HasActions, H
 {
     use InteractsWithActions;
     use InteractsWithForms;
+
+    use HasPageShield;
 
     protected int|string|array $columnSpan = 'full';
 

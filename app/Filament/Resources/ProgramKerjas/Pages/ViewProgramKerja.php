@@ -16,6 +16,8 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Request;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 
 class ViewProgramKerja extends ViewRecord
 {
@@ -83,14 +85,18 @@ class ViewProgramKerja extends ViewRecord
                     )
                 ),
             Action::make('lihat_perencanaan')
-                ->label('Lihat perencanaan project')
+                ->label('Kembali ke perencanaan')
                 ->color('info')
                 ->visible(
-                    fn(ProgramKerja $record) => $user->hasRole('PIC')
-                        && $record->status_approval == StatusApproval::DIAPPROVE_PLH
+                    fn(ProgramKerja $record) => $record->status_approval == StatusApproval::DIAPPROVE_PLH
                 )
                 ->url(function () {
-                    return $this->getResource()::getUrl('perencanaan', ['record' => $this->getRecord()]);
+                    $idEvent = Request::get('id_event');
+
+                    if ($idEvent) {
+                        return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $idEvent]);
+                    }
+                    return url()->previous();
                 }),
         ];
     }

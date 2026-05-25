@@ -38,6 +38,8 @@ class TanggalPelaksanaanKegiatanForm
                         TextInput::make('nama_kegiatan')
                             ->label('Nama event')
                             ->live(true),
+                        TextInput::make('nama_sub_kegiatan')
+                            ->label('Nama sub event'),
                         TextInput::make('id_program_kerja')
                             ->hiddenLabel()
                             ->hidden(),
@@ -61,6 +63,7 @@ class TanggalPelaksanaanKegiatanForm
                                     ->addActionLabel('Tambah output kunci')
                                     ->hiddenLabel()
                                     ->collapsible()
+                                    ->collapsed()
                                     ->relationship('kegiatanOutputKunci')
                                     ->itemLabel(function (array $state): ?string {
                                         if (empty($state['id_output_outcome'])) {
@@ -83,9 +86,7 @@ class TanggalPelaksanaanKegiatanForm
                             ])
                             ->columnSpanFull(),
                         Group::make()
-                            ->hidden(function (TanggalPelaksanaanKegiatan $record) {
-                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
-                            })
+                            ->hidden(fn(Get $get): bool => StatusFrekuensi::isMultiTanggalValue($get('frekuensi')))
                             ->schema([
                                 DatePicker::make('tanggal_mulai_kegiatan')
                                     ->label('Event start date')
@@ -150,8 +151,7 @@ class TanggalPelaksanaanKegiatanForm
                             ->disabled()
                             ->dehydrated(true)
                             ->required()
-                            ->default(0)
-                            ->live(),
+                            ->default(0),
                         Group::make()
                             ->relationship('biWeeklyDates')
                             ->schema([
@@ -177,136 +177,137 @@ class TanggalPelaksanaanKegiatanForm
                         Checkbox::make(name: 'pelaksanaan_termasuk_hari_weekend')
                             ->label('Pelaksanaan event ini dilakukan di hari weekend?')
                             ->hintIcon('heroicon-m-information-circle', tooltip: 'Ceklis untuk menandai'),
-                        Repeater::make('tanggalFrekuensiPelaksanaanProject')
-                            ->addActionLabel('Tambah tanggal')
-                            ->label('Tanggal pelaksaan event')
-                            ->relationship('tanggalFrekuensiPelaksanaanProject')
-                            ->collapsible()
-                            ->collapsed()
-                            ->itemNumbers()
-
-                            ->addAction(function (Action $action) {
-                                return $action->action(function (Get $get, Set $set) {
-                                    $items = $get('tanggalFrekuensiPelaksanaanProject') ?? [];
-                                    $frekuensi = (int) $get('frekuensi');
-
-                                    if ($frekuensi === 0) {
-                                        return;
-                                    }
-
-                                    $firstItem = reset($items);
-
-                                    if (!$firstItem || empty($firstItem['tanggal_mulai'])) {
-                                        return;
-                                    }
-
-                                    $expander = new RecurrenceExpander();
-
-                                    $startDate = Carbon::parse($firstItem['tanggal_mulai']);
-                                    $endDate   = $startDate->copy()->addYears(2);
-
-                                    $payload = [
-                                        'tanggal_mulai_kegiatan' => $startDate->format('Y-m-d'),
-                                        'tanggal_selesai_kegiatan' => $endDate->format('Y-m-d'),
-                                        'jam_mulai' => $firstItem['jam_mulai'] ?? '00:00:00',
-                                        'jam_selesai' => $firstItem['jam_selesai'] ?? '23:59:59',
-                                        'frekuensi' => $frekuensi,
-                                        'pelaksanaan_termasuk_hari_weekend' => true,
-                                    ];
-
-                                    // biweekly support
-                                    $biweeklyDays = $get('../../biweekly_days');
-                                    if ($frekuensi === 4 && $biweeklyDays) {
-                                        $payload['biweekly_days'] = $biweeklyDays;
-                                    }
-
-                                    $slots = $expander->expandEventSlotsFromPayload($payload);
-
-                                    $index = count($items); // ambil urutan berikutnya
-
-                                    if (!isset($slots[$index])) {
-                                        return;
-                                    }
-
-                                    $nextSlot = $slots[$index];
-
-                                    $items[] = [
-                                        'tanggal_mulai' => $nextSlot->startAt->format('Y-m-d'),
-                                        'tanggal_selesai' => $nextSlot->endAt->format('Y-m-d'),
-                                        'jam_mulai' => $nextSlot->startAt->format('H:i'),
-                                        'jam_selesai' => $nextSlot->endAt->format('H:i'),
-                                    ];
-
-                                    $set('tanggalFrekuensiPelaksanaanProject', array_values($items));
-                                });
-                            })
-                            // ->itemLabel('Pelaksanaan event ke - ')
-                            ->visible(function (TanggalPelaksanaanKegiatan $record) {
-                                return $record->whereIn('status_frekuensi', [3, 5, 6]);
-                            })
-                            ->table([
-                                TableColumn::make('Event start date'),
-                                TableColumn::make('Event end date'),
-                                TableColumn::make('Jam mulai'),
-                                TableColumn::make('Jam selesai'),
-                            ])
-
+                        Group::make()
+                            ->visible(fn(Get $get): bool => StatusFrekuensi::isMultiTanggalValue($get('frekuensi')))
                             ->schema([
-                                DatePicker::make('tanggal_mulai')
-                                    ->label('Event start date')
-                                    ->afterStateUpdated(function (Get $get, Set $set) {
-                                        if (empty($get('tanggal_mulai'))) {
-                                            $set('tanggal_mulai', $get('tanggal_mulai'));
-                                        }
-                                    })
-                                    ->displayFormat('d M Y')
-                                    ->native(false)
-                                    ->live(),
+                                Repeater::make('tanggalFrekuensiPelaksanaanProject')
+                                    ->addActionLabel('Tambah tanggal')
+                                    ->label('Tanggal pelaksaan event')
+                                    ->relationship('tanggalFrekuensiPelaksanaanProject')
+                                    ->collapsible()
+                                    ->collapsed()
+                                    ->itemNumbers()
+                                    ->addAction(function (Action $action) {
+                                        return $action->action(function (Get $get, Set $set) {
+                                            $items = $get('tanggalFrekuensiPelaksanaanProject') ?? [];
+                                            $frekuensi = (int) $get('frekuensi');
 
-                                DatePicker::make('tanggal_selesai')
-                                    ->label('Event end date')
-                                    ->afterOrEqual('tanggal_mulai')
-                                    ->displayFormat('d M Y')
-                                    ->native(false)
-                                    ->live(),
-
-                                TimePicker::make('jam_mulai')
-                                    ->label('Jam mulai')
-
-                                    ->seconds(false)
-                                    ->live(),
-
-                                TimePicker::make('jam_selesai')
-                                    ->label('Jam selesai')
-
-                                    ->seconds(false)
-
-                                    ->rules([
-                                        fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
-                                            $tanggalMulai = $get('tanggal_mulai');
-                                            $tanggalSelesai = $get('tanggal_selesai');
-                                            $jamMulai = $get('jam_mulai');
-
-                                            // Pastikan semua data ada sebelum validasi
-                                            if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
+                                            if ($frekuensi === 0) {
                                                 return;
                                             }
 
-                                            // Logika Utama:
-                                            // Jika Tanggalnya SAMA, maka Jam Selesai harus > Jam Mulai
-                                            if ($tanggalMulai === $tanggalSelesai) {
-                                                // Kita bisa bandingkan string waktu langsung (format H:i)
-                                                if ($value <= $jamMulai) {
-                                                    $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
-                                                }
+                                            $firstItem = reset($items);
+
+                                            if (!$firstItem || empty($firstItem['tanggal_mulai'])) {
+                                                return;
                                             }
 
-                                            // Jika tanggal selesai > tanggal mulai, jam berapapun valid
-                                            // (Contoh: Mulai 1 Jan 23:00, Selesai 2 Jan 01:00 -> Valid)
-                                        },
-                                    ]),
+                                            $expander = new RecurrenceExpander();
 
-                            ]),
+                                            $startDate = Carbon::parse($firstItem['tanggal_mulai']);
+                                            $endDate   = $startDate->copy()->addYears(2);
+
+                                            $payload = [
+                                                'tanggal_mulai_kegiatan' => $startDate->format('Y-m-d'),
+                                                'tanggal_selesai_kegiatan' => $endDate->format('Y-m-d'),
+                                                'jam_mulai' => $firstItem['jam_mulai'] ?? '00:00:00',
+                                                'jam_selesai' => $firstItem['jam_selesai'] ?? '23:59:59',
+                                                'frekuensi' => $frekuensi,
+                                                'pelaksanaan_termasuk_hari_weekend' => true,
+                                            ];
+
+                                            // biweekly support
+                                            $biweeklyDays = $get('../../biweekly_days');
+                                            if ($frekuensi === 4 && $biweeklyDays) {
+                                                $payload['biweekly_days'] = $biweeklyDays;
+                                            }
+
+                                            $slots = $expander->expandEventSlotsFromPayload($payload);
+
+                                            $index = count($items); // ambil urutan berikutnya
+
+                                            if (!isset($slots[$index])) {
+                                                return;
+                                            }
+
+                                            $nextSlot = $slots[$index];
+
+                                            $items[] = [
+                                                'tanggal_mulai' => $nextSlot->startAt->format('Y-m-d'),
+                                                'tanggal_selesai' => $nextSlot->endAt->format('Y-m-d'),
+                                                'jam_mulai' => $nextSlot->startAt->format('H:i'),
+                                                'jam_selesai' => $nextSlot->endAt->format('H:i'),
+                                            ];
+
+                                            $set('tanggalFrekuensiPelaksanaanProject', array_values($items));
+                                        });
+                                    })
+                                    // ->itemLabel('Pelaksanaan event ke - ')
+                                    ->table([
+                                        TableColumn::make('Event start date'),
+                                        TableColumn::make('Event end date'),
+                                        TableColumn::make('Jam mulai'),
+                                        TableColumn::make('Jam selesai'),
+                                    ])
+
+                                    ->schema([
+                                        DatePicker::make('tanggal_mulai')
+                                            ->label('Event start date')
+                                            ->afterStateUpdated(function (Get $get, Set $set) {
+                                                if (empty($get('tanggal_mulai'))) {
+                                                    $set('tanggal_mulai', $get('tanggal_mulai'));
+                                                }
+                                            })
+                                            ->displayFormat('d M Y')
+                                            ->native(false)
+                                            ->live(),
+
+                                        DatePicker::make('tanggal_selesai')
+                                            ->label('Event end date')
+                                            ->afterOrEqual('tanggal_mulai')
+                                            ->displayFormat('d M Y')
+                                            ->native(false)
+                                            ->live(),
+
+                                        TimePicker::make('jam_mulai')
+                                            ->label('Jam mulai')
+
+                                            ->seconds(false)
+                                            ->live(),
+
+                                        TimePicker::make('jam_selesai')
+                                            ->label('Jam selesai')
+
+                                            ->seconds(false)
+
+                                            ->rules([
+                                                fn(Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
+                                                    $tanggalMulai = $get('tanggal_mulai');
+                                                    $tanggalSelesai = $get('tanggal_selesai');
+                                                    $jamMulai = $get('jam_mulai');
+
+                                                    // Pastikan semua data ada sebelum validasi
+                                                    if (! $tanggalMulai || ! $tanggalSelesai || ! $jamMulai) {
+                                                        return;
+                                                    }
+
+                                                    // Logika Utama:
+                                                    // Jika Tanggalnya SAMA, maka Jam Selesai harus > Jam Mulai
+                                                    if ($tanggalMulai === $tanggalSelesai) {
+                                                        // Kita bisa bandingkan string waktu langsung (format H:i)
+                                                        if ($value <= $jamMulai) {
+                                                            $fail('Jam selesai harus lebih dari jam mulai jika tanggalnya sama.');
+                                                        }
+                                                    }
+
+                                                    // Jika tanggal selesai > tanggal mulai, jam berapapun valid
+                                                    // (Contoh: Mulai 1 Jan 23:00, Selesai 2 Jan 01:00 -> Valid)
+                                                },
+                                            ]),
+
+                                    ]),
+                            ])
+                            ->columnSpanFull(),
                         Section::make()
                             ->collapsible()
                             ->collapsed()

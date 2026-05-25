@@ -15,11 +15,12 @@ class ApprovalProposal extends Model
         'stamp_waktu_under_review',
         'status_approved',
         'stamp_waktu_approved',
-        'id_tanggal_pelaksanaan_kegiatan'
+        'id_tanggal_pelaksanaan_kegiatan',
+        'stamp_diajukan_ke_kepala_unit',
+        'stamp_diapprove_kepala_unit'
     ];
 
     protected $casts = [
-        'status_under_review' => StatusApprovalProposal::class,
         'status_approved' => StatusApprovalProposal::class
     ];
 

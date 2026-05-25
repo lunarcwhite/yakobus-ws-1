@@ -9,6 +9,7 @@ class KebutuhanEvent extends Model
     protected $fillable = [
         'id_tanggal_pelaksanaan_kegiatan',
         'penyedia_kebutuhan',
+        'tanggal_mulai_dibutuhkan'
     ];
 
     public function tanggalPelaksanaanKegiatan()

@@ -4,10 +4,13 @@ namespace App\Filament\Widgets\Konflik;
 
 use App\Models\Organization;
 use App\Utils\ScheduleConflict\ConflictMatrixEngine;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\Widget;
 
 class ConflictMatrixWidget extends Widget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'ConflictMatrixWidget';
 
     protected string $view = 'livewire.conflict-matrix-widget';

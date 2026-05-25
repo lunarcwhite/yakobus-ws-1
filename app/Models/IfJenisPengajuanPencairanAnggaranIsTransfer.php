@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class IfJenisPengajuanPencairanAnggaranIsTransfer extends Model
 {
@@ -13,7 +14,42 @@ class IfJenisPengajuanPencairanAnggaranIsTransfer extends Model
         'nama_bank',
         'atas_nama',
         'no_rekening',
+        'invoice_pembayaran',
     ];
+
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        // Hapus file lama saat file diganti
+        static::updating(function ($record) {
+            if ($record->isDirty('invoice_pembayaran')) {
+
+                $oldFile = $record->getOriginal('invoice_pembayaran');
+                $newFile = $record->invoice_pembayaran;
+
+                // Hapus hanya jika file lama ada
+                // dan berbeda dengan file baru
+                if (
+                    $oldFile &&
+                    $oldFile !== $newFile &&
+                    Storage::disk('public')->exists($oldFile)
+                ) {
+                    Storage::disk('public')->delete($oldFile);
+                }
+            }
+        });
+
+        // Hapus file saat record dihapus
+        static::deleted(function ($record) {
+            if (
+                $record->invoice_pembayaran &&
+                Storage::disk('public')->exists($record->invoice_pembayaran)
+            ) {
+                Storage::disk('public')->delete($record->invoice_pembayaran);
+            }
+        });
+    }
 
     public function pengajuanPencairanAnggaran()
     {

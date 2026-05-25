@@ -12,6 +12,9 @@ use App\Models\ProgramKerja;
 use App\Models\TujuanStrategis;
 use Illuminate\Support\Collection;
 use Carbon\Carbon;
+use App\Slug\PicProject;
+use App\Models\TanggalPelaksanaanKegiatan;
+
 
 class QueryUtils
 {
@@ -146,16 +149,52 @@ class QueryUtils
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
 
         $user = Auth::user();
-        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN'])) return $query;
+        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) return $query;
 
         $userOrgId = $user->id_organization;
 
         // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user) {
+        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user, $query) {
+            $hasSpecialRole = false;
+
+            // 1. PIC Project Access
             if ($user->hasRole('PIC')) {
+                $hasSpecialRole = true;
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
-                $group->whereHas($path, fn($q) => $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id)));
-            } else {
+                $group->where(function ($q) use ($path, $user) {
+                    $q->whereHas($path, function ($sq) use ($user) {
+                        $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                            ->where('id_peran', PicProject::getId());
+                    });
+                });
+            }
+
+            // 2. PIC Event Access
+            if ($user->hasRole('PIC_EVENT')) {
+                $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
+                    if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
+                        $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                    } else {
+                        $path = 'tanggalPelaksanaanKegiatan';
+                        if ($relationToProgram && !method_exists($query->getModel(), 'tanggalPelaksanaanKegiatan')) {
+                            $path = $relationToProgram . '.tanggalPelaksanaanKegiatan';
+                        }
+                        $q->whereHas($path, function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                        });
+                    }
+                };
+
+                if ($hasSpecialRole) {
+                    $group->orWhere($eventCondition);
+                } else {
+                    $group->where($eventCondition);
+                    $hasSpecialRole = true;
+                }
+            }
+
+            // 3. Default Organization Access (if no special roles)
+            if (!$hasSpecialRole) {
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
                 } else {
@@ -165,7 +204,6 @@ class QueryUtils
                 $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
                 $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
                     $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-                    // $q->where('kategori', 'cat-4')
                 });
             }
         });
@@ -303,7 +341,7 @@ class QueryUtils
     public static function getGrandTotalOwnerUnit(array $filters = []): float
     {
         $cacheKey = 'grand_total_owner_' . md5(json_encode($filters));
-        
+
         return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addMinutes(10), function () use ($filters) {
             return self::calculateTotal(self::getBudgetStatsOwnerUnit($filters));
         });

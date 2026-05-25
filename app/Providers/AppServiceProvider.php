@@ -8,7 +8,10 @@ use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Support\RawJs;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -37,5 +40,48 @@ class AppServiceProvider extends ServiceProvider
 
             return $this;
         });
+        TextColumn::macro('multiLineFormat', function () {
+            /** @var TextColumn $this */
+            $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
+                ->html()
+                ->wrap();
+
+            return $this;
+        });
+
+        TextInput::macro('moneyInput', function () {
+            /** @var TextInput $this */
+            $this->prefix('Rp ')
+                ->mask(RawJs::make('$money($input)'))
+                ->stripCharacters(',')
+                ->dehydrateStateUsing(function ($state) {
+                    if (blank($state)) {
+                        return null;
+                    }
+                    return (int) str_replace(',', '', $state);
+                })
+                ->step(10000)
+                ->numeric(false);
+
+            return $this;
+        });
+
+        // Clear schedule conflict cache when relevant models are modified
+        $conflictModels = [
+            \App\Models\TanggalPelaksanaanKegiatan::class,
+            \App\Models\TanggalFrekuensiPelaksanaanProject::class,
+            \App\Models\PenjadwalanAktivitas::class,
+            \App\Models\PenjadwalanHariLibur::class,
+            \App\Models\PenjadwalanHariPondasi::class,
+            \App\Models\SasaranPesertaProgramKerja::class,
+            \App\Models\SasaranPesertaEventFrekuensi::class,
+            \App\Models\SasaranPesertaEvent::class,
+        ];
+        foreach ($conflictModels as $modelClass) {
+            if (class_exists($modelClass)) {
+                $modelClass::saved(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+            }
+        }
     }
 }

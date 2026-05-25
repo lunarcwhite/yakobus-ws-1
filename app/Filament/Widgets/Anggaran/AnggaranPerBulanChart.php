@@ -5,12 +5,15 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Models\Organization;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
 class AnggaranPerBulanChart extends ApexChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'anggaranPerBulanChart';
     protected static ?string $heading = 'Budget Perbulan Overview';
     protected static ?int $sort = 3;

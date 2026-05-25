@@ -6,6 +6,7 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Enums\StatusApproval;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
@@ -13,6 +14,8 @@ use Filament\Support\RawJs;
 
 class AnggaranPerUnitChart extends ApexChartWidget
 {
+    use HasPageShield;
+
     protected static ?string $chartId = 'anggaranPerUnitChart';
 
     protected static ?string $heading = 'Budget overview';
@@ -25,10 +28,10 @@ class AnggaranPerUnitChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
-    // public static function canView(): bool
-    // {
-    //     return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
-    // }
+    public static function canView(): bool
+    {
+        return Auth::user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT']);
+    }
 
     protected function getFilters(): ?array
     {
