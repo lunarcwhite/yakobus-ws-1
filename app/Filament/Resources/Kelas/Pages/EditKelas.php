@@ -5,7 +5,7 @@ namespace App\Filament\Resources\Kelas\Pages;
 use App\Filament\Resources\Kelas\KelasResource;
 use App\Filament\Resources\Kelas\Schemas\KelasForm;
 use App\Models\Jenjang;
-use App\Utils\JamPelajaranDaysAndWeekCalc;
+use App\Utils\Penjadwalan\JamPelajaranDaysAndWeekCalc;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;

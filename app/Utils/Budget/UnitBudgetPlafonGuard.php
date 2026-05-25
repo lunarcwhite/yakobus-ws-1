@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Budget;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;

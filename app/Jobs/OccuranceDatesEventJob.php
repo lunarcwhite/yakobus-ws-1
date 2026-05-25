@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Utils\FrekuensiTanggal\GenerateOccuranceDatesEvent;
+use App\Utils\Event\GenerateOccuranceDatesEvent;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;

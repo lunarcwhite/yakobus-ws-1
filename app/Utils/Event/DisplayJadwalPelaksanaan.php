@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Event;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;

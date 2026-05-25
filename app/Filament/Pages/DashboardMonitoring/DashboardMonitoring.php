@@ -52,64 +52,7 @@ class DashboardMonitoring extends Page implements HasTable
 
     public function getFaseBerjalan(TanggalFrekuensiPelaksanaanProject $record): string
     {
-        // 1. Fase 1: Desain (Maksimal 10%)
-        $desainScore = 0;
-        $programKerja = $record->tanggalPelaksanaanKegiatan?->programKerja;
-        if ($programKerja) {
-            if ($programKerja->status_approval === StatusApproval::DIAPPROVE_PLH) {
-                $desainScore = 10;
-            } elseif ($programKerja->status_approval === StatusApproval::DIAJUKAN_KE_PLH) {
-                $desainScore = 8;
-            } elseif ($programKerja->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
-                $desainScore = 6;
-            } elseif ($programKerja->status_approval === StatusApproval::DIAJUKAN) {
-                $desainScore = 4;
-            }
-        }
-
-        // 2. Fase 2: Perencanaan (Maksimal 20%)
-        $perencanaanScore = 0;
-        if ($record->status_perencanaan === StatusPerencanaan::APPROVED) {
-            $perencanaanScore = 20;
-        } elseif ($record->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-            $perencanaanScore = 10;
-        }
-
-        // 3. Fase 3: Persiapan (Maksimal 20%)
-        $persiapanScore = 0;
-        if ($record->status_persiapan !== null) {
-            $persiapanScore = 20;
-        } else {
-            $linimasa = $record->linimasaProgramKerja
-                ->where('input_phase', 'Preparation');
-
-            if ($linimasa->isNotEmpty()) {
-                $totalTasks = $linimasa->count();
-                $completedTasks = $linimasa->where('status', 1)->count();
-                $persiapanScore = ($completedTasks / $totalTasks) * 20;
-            }
-        }
-
-        // Tentukan fase saat ini
-        if ($desainScore < 10) {
-            return 'Desain';
-        } elseif ($perencanaanScore < 20) {
-            return 'Perencanaan';
-        } elseif ($persiapanScore < 20) {
-            return 'Persiapan';
-        } else {
-            $endDate = $record->tanggal_selesai;
-            if ($endDate) {
-                $endCarbon = Carbon::parse($endDate)->endOfDay();
-                if (Carbon::now()->isAfter($endCarbon)) {
-                    return 'Evaluasi';
-                } else {
-                    return 'Pelaksanaan';
-                }
-            } else {
-                return 'Pelaksanaan';
-            }
-        }
+        return \App\Utils\Event\EventProgressCalculator::getFaseBerjalan($record);
     }
 
     public function table(Table $table): Table

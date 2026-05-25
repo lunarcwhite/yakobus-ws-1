@@ -6,7 +6,7 @@ use App\Models\JamIstirahatEfektifKelas;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
-use App\Utils\GenerateStudyScheduleUtils;
+use App\Utils\Penjadwalan\GenerateStudyScheduleUtils;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

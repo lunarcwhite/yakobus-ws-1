@@ -2,7 +2,7 @@
 
 namespace App\Filament\Helpers;
 
-use App\Utils\CustomizedRateChecker;
+use App\Utils\Budget\CustomizedRateChecker;
 use Illuminate\Support\HtmlString;
 
 class CustomizedRateBadgeHelper

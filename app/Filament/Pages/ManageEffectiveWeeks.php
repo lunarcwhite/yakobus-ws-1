@@ -10,7 +10,7 @@ use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
 use App\Models\PenjadwalanKategori;
 use App\Models\PenjadwalanKelas;
-use App\Utils\GenerateStudyScheduleUtils;
+use App\Utils\Penjadwalan\GenerateStudyScheduleUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;

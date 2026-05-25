@@ -17,7 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
-use App\Utils\DisplayJadwalPelaksanaan;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Tables\Grouping\Group;
 use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
 

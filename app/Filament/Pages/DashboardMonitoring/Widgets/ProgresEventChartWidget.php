@@ -111,56 +111,8 @@ class ProgresEventChartWidget extends ApexChartWidget
                 continue;
             }
 
-            // --- PERHITUNGAN PROGRES TIAP FASE ---
-
-            // Fase 1: Desain (Maksimal 10%)
-            $desainScore = 0;
-            $programKerja = $event->programKerja;
-            if ($programKerja) {
-                if ($programKerja->status_approval === StatusApproval::DIAPPROVE_PLH) {
-                    $desainScore = 10;
-                } elseif ($programKerja->status_approval === StatusApproval::DIAJUKAN_KE_PLH) {
-                    $desainScore = 8;
-                } elseif ($programKerja->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
-                    $desainScore = 6;
-                } elseif ($programKerja->status_approval === StatusApproval::DIAJUKAN) {
-                    $desainScore = 4;
-                }
-            }
-
-            // Fase 2 & Fase 3: Perencanaan (20%) & Persiapan (20%)
-            $perencanaanScore = 0;
-            $persiapanScore = 0;
-
-            // Skor Perencanaan per frekuensi
-            if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                $perencanaanScore = 20;
-            } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                $perencanaanScore = 10;
-            }
-
-            // Skor Persiapan per frekuensi
-            if ($freq->status_persiapan !== null) {
-                $persiapanScore = 20;
-            } else {
-                $linimasa = $freq->linimasaProgramKerja
-                    ->where('input_phase', 'Preparation');
-
-                if ($linimasa->isNotEmpty()) {
-                    $totalTasks = $linimasa->count();
-                    $completedTasks = $linimasa->where('status', 1)->count();
-                    $persiapanScore = ($completedTasks / $totalTasks) * 20;
-                }
-            }
-
-            // Fase masa depan (Akan menyusul)
-            $pelaksanaanScore = 0;
-            $evaluasiScore = 0;
-            $submitLaporanScore = 0;
-
-            // Total Progress
-            $totalProgress = $desainScore + $perencanaanScore + $persiapanScore + $pelaksanaanScore + $evaluasiScore + $submitLaporanScore;
-            $totalProgress = round($totalProgress, 1);
+            $scores = \App\Utils\Event\EventProgressCalculator::calculateFrequencyScores($freq);
+            $totalProgress = $scores['total'];
 
             // Filter berdasarkan status progres di PHP
             if ($currentFilter === 'incomplete' && $totalProgress >= 100) {
@@ -183,12 +135,12 @@ class ProgresEventChartWidget extends ApexChartWidget
             $progressData[] = [
                 'x' => $name,
                 'y' => $totalProgress,
-                'desain' => round($desainScore, 1),
-                'perencanaan' => round($perencanaanScore, 1),
-                'persiapan' => round($persiapanScore, 1),
-                'pelaksanaan' => round($pelaksanaanScore, 1),
-                'evaluasi' => round($evaluasiScore, 1),
-                'laporan' => round($submitLaporanScore, 1),
+                'desain' => $scores['desain'],
+                'perencanaan' => $scores['perencanaan'],
+                'persiapan' => $scores['persiapan'],
+                'pelaksanaan' => $scores['pelaksanaan'],
+                'evaluasi' => $scores['evaluasi'],
+                'laporan' => $scores['laporan'],
             ];
         }
 

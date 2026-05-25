@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Kelas\Schemas;
 
 use App\Models\Jenjang;
-use App\Utils\GenerateStudyScheduleUtils;
+use App\Utils\Penjadwalan\GenerateStudyScheduleUtils;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;

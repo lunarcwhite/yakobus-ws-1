@@ -12,7 +12,7 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\OrganizationApprovalIssueChecker;
+use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
 use App\Utils\OrganizationIssueListMapper;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;

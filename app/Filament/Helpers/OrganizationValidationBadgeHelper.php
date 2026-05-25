@@ -4,7 +4,7 @@ namespace App\Filament\Helpers;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;
-use App\Utils\OrganizationApprovalIssueChecker;
+use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
 use Illuminate\Support\HtmlString;
 
 class OrganizationValidationBadgeHelper

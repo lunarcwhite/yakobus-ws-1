@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Budget;
 
 use App\Models\ItemAnggaran;
+use App\Utils\FormatAngkaJadiMataUang;
 
 class CustomizedRateChecker
 {

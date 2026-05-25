@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\ScheduleConflict;
 
 use App\Enums\StatusApproval;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanStrategis;
-use App\Utils\ScheduleConflict\ScheduleConflictChecker;
+use App\Utils\Budget\UnitBudgetPlafonGuard;
 
 class OrganizationApprovalIssueChecker
 {

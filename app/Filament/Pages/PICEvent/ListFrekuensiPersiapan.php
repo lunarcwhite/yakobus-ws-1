@@ -4,7 +4,7 @@ namespace App\Filament\Pages\PICEvent;
 
 use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
-use App\Utils\DisplayJadwalPelaksanaan;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;

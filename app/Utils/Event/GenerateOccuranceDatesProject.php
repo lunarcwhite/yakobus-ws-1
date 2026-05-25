@@ -1,14 +1,14 @@
 <?php
-
-namespace App\Utils\FrekuensiTanggal;
-
+ 
+namespace App\Utils\Event;
+ 
 use App\Enums\Hari;
 use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-
+ 
 class GenerateOccuranceDatesProject
 {
     public function execute(TanggalPelaksanaanKegiatan $kegiatan): void
@@ -16,25 +16,25 @@ class GenerateOccuranceDatesProject
         if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
             return;
         }
-
+ 
         $start = Carbon::parse($kegiatan->tanggal_mulai_kegiatan);
         $end = Carbon::parse($kegiatan->tanggal_selesai_kegiatan);
         $includeWeekend = $kegiatan->pelaksanaan_termasuk_hari_weekend ?? false;
-
+ 
         $isWeekend = Hari::fromCarbon($start)->isWeekend();
-
+ 
         if ($isWeekend && !$includeWeekend) {
             $includeWeekend = true;
             $kegiatan->update([
                 'pelaksanaan_termasuk_hari_weekend' => $includeWeekend
             ]);
         }
-
+ 
         $dates = $this->generateDates($kegiatan, $start, $end, $includeWeekend);
-
+ 
         $this->insertTanggalFrekuensi($kegiatan, $dates);
     }
-
+ 
     private function generateDates($kegiatan, Carbon $start, Carbon $end, bool $includeWeekend): array
     {
         return match ($kegiatan->frekuensi) {
@@ -49,51 +49,51 @@ class GenerateOccuranceDatesProject
             default => [],
         };
     }
-
+ 
     private function generateByInterval(Carbon $start, Carbon $end, string $incrementMethod, bool $includeWeekend, int $count = 1): array
     {
         $dates = [];
         $current = $start->copy();
-
+ 
         while ($current->lte($end)) {
             if (! $current->isWeekend() || $includeWeekend) {
                 $dates[] = $current->copy();
             }
-
+ 
             $current->{$incrementMethod}($count);
         }
-
+ 
         return $dates;
     }
-
+ 
     private function generateBiWeekly($kegiatan, Carbon $start, Carbon $end, bool $includeWeekend): array
     {
         $dates = [];
         $config = $kegiatan->biWeeklyDates;
-
+ 
         if (! $config) {
             return $dates;
         }
-
+ 
         $targetDays = [];
-
+ 
         // Check if hari1 is not null/empty before adding
         if (!empty($config->hari1)) {
             $targetDays[] = Hari::carbonDowFromIndo($config->hari1);
         }
-
+ 
         // Check if hari2 is not null/empty before adding
         if (!empty($config->hari2)) {
             $targetDays[] = Hari::carbonDowFromIndo($config->hari2);
         }
-
+ 
         // If neither day was set in the database, prevent an infinite loop of doing nothing
         if (empty($targetDays)) {
             return $dates;
         }
-
+ 
         $current = $start->copy();
-
+ 
         while ($current->lte($end)) {
             if (
                 (! $current->isWeekend() || $includeWeekend) &&
@@ -101,13 +101,13 @@ class GenerateOccuranceDatesProject
             ) {
                 $dates[] = $current->copy();
             }
-
+ 
             $current->addDay();
         }
-
+ 
         return $dates;
     }
-
+ 
     private function generateMonthlyInterval(
         Carbon $start,
         Carbon $end,
@@ -115,28 +115,17 @@ class GenerateOccuranceDatesProject
         int $intervalMonth = 1
     ): array {
         $dates = [];
-
+ 
         $occurrence = (int) ceil($start->day / 7);
         $dayOfWeek = $start->dayOfWeek;
-
+ 
         // Gunakan copy agar tidak merusak objek asli
         $current = $start->copy()->startOfMonth();
-
+ 
         while ($current->lte($end)) {
             // Cari hari ke-N di bulan tersebut
             $date = $this->getNthWeekdayOfMonth($current, $occurrence, $dayOfWeek);
-
-            // Log::debug([
-            //     'STEP' => 'MONTHLY_LOOP',
-            //     'current' => $current->toDateString(),
-            //     'generated_date' => $date?->toDateString(),
-            //     'start' => $start->toDateString(),
-            //     'end' => $end->toDateString(),
-            //     'gte_start' => $date?->greaterThanOrEqualTo($start),
-            //     'lte_end' => $date?->lessThanOrEqualTo($end),
-            //     'is_weekend' => $date?->isWeekend(),
-            // ]);
-
+ 
             // Pastikan tanggal yang ditemukan tidak kurang dari tanggal mulai asli
             // dan tidak lebih dari tanggal selesai
             if ($date->greaterThanOrEqualTo($start) && $date->lessThanOrEqualTo($end)) {
@@ -144,38 +133,32 @@ class GenerateOccuranceDatesProject
                     $dates[] = $date->copy();
                 }
             }
-
+ 
             $current->addMonths($intervalMonth);
         }
-
+ 
         return $dates;
     }
-
+ 
     private function getNthWeekdayOfMonth(Carbon $date, int $occurrence, int $dayOfWeek): Carbon
     {
         $candidate = $date->copy()->nthOfMonth($occurrence, $dayOfWeek);
-
+ 
         if (! $candidate) {
-            // Log::debug([
-            //     'FALLBACK_TRIGGERED' => true,
-            //     'month' => $date->format('Y-m'),
-            //     'occurrence' => $occurrence,
-            //     'dayOfWeek' => $dayOfWeek,
-            // ]);
             $candidate = $date->copy()->lastOfMonth($dayOfWeek);
         }
-
+ 
         return $candidate;
     }
-
+ 
     private function insertTanggalFrekuensi($kegiatan, array $dates): void
     {
         if (empty($dates)) {
             return;
         }
-
+ 
         $now = now();
-
+ 
         $insertData = collect($dates)->map(fn($date) => [
             'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
             'tanggal_mulai' => $date->format('Y-m-d'),
@@ -185,11 +168,7 @@ class GenerateOccuranceDatesProject
             'created_at' => $now,
             'updated_at' => $now,
         ])->toArray();
-
-        // Log::debug([
-        //     'FINAL_DATES' => collect($dates)->map(fn($d) => $d->toDateString())->toArray()
-        // ]);
-
+ 
         TanggalFrekuensiPelaksanaanProject::insert($insertData);
     }
 }

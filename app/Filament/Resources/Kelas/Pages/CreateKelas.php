@@ -9,7 +9,7 @@ use App\Models\JamPelajaran;
 use App\Models\Jenjang;
 use App\Models\Kelas;
 use App\Traits\HandlesDraftAction;
-use App\Utils\JamPelajaranDaysAndWeekCalc;
+use App\Utils\Penjadwalan\JamPelajaranDaysAndWeekCalc;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;

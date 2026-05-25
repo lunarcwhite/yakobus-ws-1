@@ -2,7 +2,7 @@
 
 namespace App\Filament\Helpers;
 
-use App\Utils\UnitBudgetPlafonGuard;
+use App\Utils\Budget\UnitBudgetPlafonGuard;
 use Illuminate\Support\HtmlString;
 
 class PlafonBadgeHelper
