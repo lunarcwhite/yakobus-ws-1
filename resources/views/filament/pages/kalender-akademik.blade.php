@@ -167,34 +167,49 @@
         <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <div class="px-4 md:px-8 py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
             <div>
-              <div class="text-[11px] text-gray-500 dark:text-gray-400 mb-0.5">Dokumen / Panduan Guru</div>
-              <h1 class="text-xl font-bold text-gray-900 dark:text-gray-100">📅 Kalender Pendidikan SMA</h1>
+              <div class="text-[11px] text-gray-500 dark:text-gray-400 mb-0.5">Dokumen / Kalender Pendidikan</div>
+              <h1 class="text-xl font-bold text-gray-900 dark:text-gray-100">📅 Kalender Pendidikan</h1>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button class="btn btn-info" onclick="uploadXlsx()" title="Upload spreadsheet untuk feed data">
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 Upload Spreadsheet
               </button>
+              <!-- Hidden file input for Excel upload -->
+              <input type="file" id="upload-excel" accept=".xlsx, .xls, .csv" style="display:none" onchange="handleExcelUpload(event)">
+
               <button class="btn btn-success" onclick="downloadXlsx()" title="Download spreadsheet template untuk feed data">
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 Download Spreadsheet
               </button>
+              <button class="btn btn-secondary" onclick="revertToSaved()" title="Kembalikan semua perubahan ke data yang terakhir disimpan di database">↺ Batal Ubah</button>
               <button class="btn btn-danger" onclick="resetConfig()">↺ Reset</button>
-              <button class="btn btn-secondary" onclick="saveDraft()">💾 Simpan</button>
-              <button class="btn btn-primary" onclick="openPreview()">
+              <button class="btn btn-secondary" onclick="saveKalender()" wire:loading.attr="disabled">💾 Simpan</button>
+              <button class="btn btn-primary" onclick="openPreview()" wire:loading.attr="disabled">
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 Preview &amp; Print
               </button>
             </div>
           </div>
-          <div class="px-8 pb-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-            <span class="badge">T.A. <span id="header-ay">2024/2025</span></span>
+          <div class="px-8 pb-3 flex items-center gap-3 text-xs text-gray-500">
+            <span class="badge">T.A. <span id="header-ay">{{ $tahunPelajaranOptions[$selectedTahunPelajaran] ?? 'Belum Dipilih' }}</span></span>
             <span>•</span>
-            <span id="last-saved">Belum disimpan</span>
-            <span>•</span>
-            <span class="text-amber-600">⚠ Mockup tampilan, tidak terhubung database. Data persist di browser localStorage.</span>
+            <span id="last-saved">Tersimpan</span>
           </div>
         </header>
+
+        <!-- Livewire Data Injection via DOM dataset to survive morphdom -->
+        <div id="livewire-data" class="hidden" 
+             data-kategori="{{ json_encode($kategoriOptions) }}"
+             data-program="{{ json_encode($programKerjaOptions) }}"
+             data-school="{{ json_encode($schoolInfo) }}"
+             data-conflicts="{{ json_encode($showConflicts) }}"
+             data-enabled="{{ json_encode($kategoriEnabled) }}"
+             data-selected-program="{{ json_encode($selectedProgramKerja) }}"
+             data-tahun-options="{{ json_encode($tahunPelajaranOptions) }}"
+             data-selected-tahun="{{ json_encode($selectedTahunPelajaran) }}"
+             data-tahun-label="{{ json_encode($tahunPelajaranOptions[$selectedTahunPelajaran] ?? '') }}">
+        </div>
 
         <!-- Content -->
         <div class="px-4 md:px-8 py-6 grid gap-6" style="grid-template-columns: 240px 1fr;">
@@ -203,9 +218,9 @@
           <aside class="card !p-3 h-fit" style="position: sticky; top: 20px;">
             <div class="text-[10px] font-bold text-gray-400 px-2 mb-2 tracking-wider">BAGIAN DOKUMEN</div>
             <div id="section-nav"></div>
-    
+
             <div class="text-[10px] font-bold text-gray-400 px-2 mt-5 mb-2 tracking-wider">FEED DATA</div>
-            <div class="px-2 text-[12px] text-gray-600 dark:text-gray-400 leading-relaxed">
+            <div class="px-2 text-[12px] text-gray-600 leading-relaxed">
               <p class="mb-2">📊 <b>Spreadsheet</b> = sumber data utama.</p>
               <ol class="list-decimal pl-4 space-y-1">
                 <li>Klik <b>Download Spreadsheet</b> untuk dapat template berisi data sekarang.</li>
@@ -223,8 +238,63 @@
 
     <input type="file" id="xlsx-input" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
 
-    <!-- JS Files -->
-    <script src="{{ asset('Kalender/data/panduan-data.js') }}"></script>
-    <script src="{{ asset('Kalender/data/render-preview.js') }}"></script>
-    <script src="{{ asset('Kalender/js/app.js') }}"></script>
+    <script src="{{ asset('Kalender/data/panduan-data.js') }}?v={{ time() }}"></script>
+    <script src="{{ asset('Kalender/data/render-preview.js') }}?v={{ time() }}"></script>
+    <script src="{{ asset('Kalender/js/app.js') }}?v={{ time() }}"></script>
+
+    <script>
+        document.addEventListener('livewire:initialized', () => {
+          
+            // Removed kalender-saved listener since we use direct return now
+            // Re-initialize app.js state when Livewire DOM updates
+            Livewire.hook('commit', ({ component, commit, respond, succeed, fail }) => {
+                succeed(({ snapshot, effect }) => {
+                    setTimeout(() => {
+                        if (typeof initApp === 'function') initApp();
+                    }, 50);
+                });
+            });
+        });
+
+        async function saveKalender() {
+            if (typeof CONFIG === 'undefined') return;
+            try {
+                const res = await @this.saveKalender({
+                    schoolInfo: CONFIG.schoolInfo,
+                    showConflicts: CONFIG.showConflicts,
+                    kategoriEnabled: CONFIG.kategoriEnabled,
+                    selectedProgramKerja: CONFIG.selectedProgramKerja || []
+                });
+                
+                if (res) {
+                    if (typeof showToast === 'function') {
+                        showToast(res.message, res.success ? 'success' : 'error');
+                    }
+                    if (res.success && typeof markAsSaved === 'function') {
+                        markAsSaved();
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                if (typeof showToast === 'function') {
+                    showToast('Gagal terhubung ke server.', 'error');
+                }
+            }
+        }
+        
+        function changeTahunPelajaran(val) {
+            @this.set('selectedTahunPelajaran', val);
+        }
+
+        async function revertToSaved() {
+            if (!confirm('Kembalikan ke data terakhir yang disimpan di database? Semua perubahan yang belum di-simpan akan hilang.')) return;
+            await @this.loadKalender();
+            if (typeof markAsSaved === 'function') markAsSaved();
+            if (typeof showToast === 'function') showToast('Dikembalikan ke data tersimpan', 'info');
+        }
+
+        document.addEventListener('livewire:navigated', () => {
+            if (typeof initApp === 'function') initApp();
+        });
+    </script>
 </x-filament-panels::page>

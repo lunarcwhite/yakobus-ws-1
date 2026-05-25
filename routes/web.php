@@ -256,6 +256,9 @@ Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::cl
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
+        
+    Route::get('/kalender-akademik/{record}/preview', [\App\Http\Controllers\KalenderAkademikController::class, 'preview'])
+        ->name('kalender-akademik.preview');
 });
 
 Route::get('/download-bukti', function (Request $request) {
