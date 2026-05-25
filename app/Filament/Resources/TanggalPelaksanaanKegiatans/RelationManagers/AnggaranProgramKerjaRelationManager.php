@@ -26,7 +26,6 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use App\Utils\FormatAngkaJadiMataUang;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ItemAnggaran;
-use Filament\Support\RawJs;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Illuminate\Database\Query\Builder;
 use Filament\Forms\Components\Placeholder;
@@ -62,7 +61,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
         $proposal = $this->ownerRecord->approvalProposal;
 
         // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
-        if (! $proposal) {
+        if (!$proposal) {
             return false;
         }
 
@@ -71,7 +70,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
         // 4. Jika Direject -> kembalikan false (bisa diedit). 
         //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
-        return ! $isRejected;
+        return !$isRejected;
     }
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
@@ -161,7 +160,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         $categoryId = $get('kategori_item_anggaran_id');
 
                         // Jika kategori belum dipilih, kembalikan pilihan kosong
-                        if (! $categoryId) {
+                        if (!$categoryId) {
                             return [];
                         }
 
@@ -187,18 +186,8 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Select::make('id_satuan_volume')
                     ->relationship('satuanVolume', 'satuan_volume'),
                 TextInput::make('harga_satuan')
-                    ->prefix('Rp ')
                     ->live(onBlur: true)
-                    ->mask(RawJs::make('$money($input)'))
-                    ->stripCharacters(',')
-                    // ->numeric()
-                    ->dehydrateStateUsing(function ($state) {
-                        if (blank($state)) {
-                            return null;
-                        }
-                        return (int) str_replace(',', '', $state);
-                    })
-                    ->step(10000),
+                    ->moneyInput(),
                 Select::make('id_sumber_dana')
                     ->relationship('sumberDana', 'sumber_dana'),
                 Placeholder::make('grand_total')
@@ -302,7 +291,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     'tanggalPelaksanaanKegiatan',
                     'updateAnggaranProgramKerja'
                 ]);
-                if (! $this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                if (!$this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
                     $query->whereRaw('1 = 0');
                 }
             })
@@ -652,7 +641,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->live(true)
                             ->itemLabel(function (array $state): string {
                                 $catatan = 'Catatan budget';
-                                if (! empty($state['catatan'])) {
+                                if (!empty($state['catatan'])) {
                                     $catatan = $state['catatan'];
                                 }
 
@@ -870,7 +859,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     ->live(true)
                                     ->itemLabel(function (array $state): string {
                                         $catatan = 'Catatan budget';
-                                        if (! empty($state['catatan'])) {
+                                        if (!empty($state['catatan'])) {
                                             $catatan = $state['catatan'];
                                         }
 

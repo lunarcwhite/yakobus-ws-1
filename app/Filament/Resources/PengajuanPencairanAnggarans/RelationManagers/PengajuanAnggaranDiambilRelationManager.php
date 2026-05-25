@@ -17,7 +17,6 @@ use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Filament\Tables\Table;
 
 class PengajuanAnggaranDiambilRelationManager extends RelationManager
@@ -58,8 +57,8 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                                 // 1. Ambil semua panitia/aktor
                                 $options = AktorPanitiaProgramKerja::query()
                                     ->whereHas('panitiaProgramKerja', function ($q) use ($record) {
-                                        $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan);
-                                    })
+                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan);
+                                })
                                     ->with('employee')
                                     ->get()
                                     ->pluck('employee.nama', 'employee.nama')
@@ -81,38 +80,29 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                             ->searchable(),
                         TextInput::make('jumlah_anggaran_yang_diambil')
                             ->label('Jumlah Yang Diambil')
-                            ->prefix('IDR')
                             ->default(function () {
                                 $parent = $this->getOwnerRecord();
                                 $alreadyTaken = $parent->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
                                 return $parent->total_pencairan - $alreadyTaken;
                             })
                             ->live(onBlur: true)
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
-                            ->dehydrateStateUsing(function ($state) {
-                                if (blank($state)) {
-                                    return null;
-                                }
-                                return (int) str_replace(',', '', $state);
-                            })
+                            ->moneyInput()
                             ->rules([
-                                fn ($record) => function (string $attribute, $value, $fail) use ($record) {
+                                fn($record) => function (string $attribute, $value, $fail) use ($record) {
                                     $value = (int) str_replace(',', '', $value);
                                     $parent = $this->getOwnerRecord();
                                     $max = $parent->total_pencairan;
-                                    
+
                                     $alreadyTaken = $parent->pengajuanAnggaranDiambil()
                                         ->when($record, fn($q) => $q->where('id', '!=', $record->id))
                                         ->sum('jumlah_anggaran_yang_diambil');
-                                        
+
                                     if (($alreadyTaken + $value) > $max) {
                                         $remaining = $max - $alreadyTaken;
                                         $fail("Jumlah yang diambil melebihi sisa anggaran yang tersedia (Sisa: IDR " . number_format($remaining, 0, ',', '.') . ")");
                                     }
                                 },
                             ])
-                            ->step(10000)
                             ->required(),
                         TextInput::make('no_kwitansi')
                             ->label('Nomor Kwitansi'),
@@ -148,7 +138,7 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                 CreateAction::make()
                     ->visible(function () {
                         $record = $this->getOwnerRecord();
-                        
+
                         // 1. Harus sudah diapprove finance
                         if ($record->status_approval !== StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
                             return false;

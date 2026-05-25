@@ -28,7 +28,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Illuminate\Support\Carbon;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Grouping\Group;
@@ -174,10 +173,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->rows(3)
                             ->label('Keterangan'),
                         TextInput::make('jumlah_pengajuan')
-                            ->prefix('Rp ')
                             ->live(onBlur: true)
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->moneyInput()
                             ->minValue(1)
                             ->required()
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get, $record) {
@@ -218,12 +215,6 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                             ->send();
                                     }
                                 }
-                            })
-                            ->dehydrateStateUsing(function ($state) {
-                                if (blank($state)) {
-                                    return null;
-                                }
-                                return (int) str_replace(',', '', $state);
                             })
                             ->step(10000),
                     ])

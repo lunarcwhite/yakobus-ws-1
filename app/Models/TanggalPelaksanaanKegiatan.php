@@ -251,4 +251,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
+
+    public function rincianHonor()
+    {
+        return $this->hasMany(RincianHonor::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
 }
