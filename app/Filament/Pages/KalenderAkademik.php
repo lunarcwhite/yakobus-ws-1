@@ -49,7 +49,7 @@ class KalenderAkademik extends Page
         $this->tahunPelajaranOptions = TahunPelajaran::pluck('tahun_pelajaran', 'id')->toArray();
         $this->kategoriOptions = KategoriProgramKerja::select('id', 'kategori_program_kerja')->get()->toArray();
         $this->programKerjaOptions = ProgramKerja::where('id_organization', $user->id_organization)
-            ->with('tanggalPelaksanaanKegiatan') // include to pass event dates to JS
+            ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject') // include to pass event dates and frequency to JS
             ->get()
             ->toArray();
 
@@ -117,8 +117,7 @@ class KalenderAkademik extends Page
         $user = auth()->user();
         
         if (!$this->selectedTahunPelajaran) {
-            $this->dispatch('kalender-saved', success: false, message: 'Pilih Tahun Pelajaran terlebih dahulu.');
-            return;
+            return ['success' => false, 'message' => 'Pilih Tahun Pelajaran terlebih dahulu.'];
         }
 
         // JS will pass the data
@@ -150,7 +149,6 @@ class KalenderAkademik extends Page
 
         $kalender->programKerja()->sync($this->selectedProgramKerja);
 
-        // Dispatches browser event so JS can show a toast
-        
+        return ['success' => true, 'message' => 'Kalender berhasil disimpan!'];
     }
 }

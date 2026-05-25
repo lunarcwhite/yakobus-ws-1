@@ -2,6 +2,61 @@
 let CONFIG = JSON.parse(JSON.stringify(PANDUAN_DATA));
 let activeSection = 'kaldik';
 
+const FREQ_MAP = {
+    0: 'Sekali',
+    1: 'Harian',
+    2: 'Mingguan',
+    3: 'Bulanan',
+    4: '2x Seminggu',
+    5: '2 Bulan Sekali',
+    6: 'Kuartal',
+    7: '2 Minggu Sekali'
+};
+const MULTI_FREQ = [3, 5, 6];
+
+function formatShortDate(str) {
+    if (!str) return '';
+    const parts = str.split(' ')[0].split('-');
+    if (parts.length === 3) {
+        const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        return `${parseInt(parts[2])} ${bulan[parseInt(parts[1])-1]} ${parts[0]}`;
+    }
+    return str;
+}
+
+function formatEventDate(d) {
+    if (!d.tanggal_mulai_kegiatan) return '';
+    
+    const dStart = formatShortDate(d.tanggal_mulai_kegiatan);
+    const dEnd = formatShortDate(d.tanggal_selesai_kegiatan);
+    
+    let s = dStart;
+    if (dEnd && dEnd !== dStart) s += ' s/d ' + dEnd;
+
+    const namaKegiatan = d.nama_kegiatan ? `<strong class="text-gray-800 block mb-0.5">${d.nama_kegiatan}</strong>` : '';
+
+    const freq = parseInt(d.frekuensi);
+    if (isNaN(freq) || freq === 0) {
+        return `${namaKegiatan}<span class="text-xs text-gray-500">${s}</span>`;
+    }
+
+    const freqLabel = FREQ_MAP[freq] || 'Rutinitas';
+
+    if (MULTI_FREQ.includes(freq) && d.tanggal_frekuensi_pelaksanaan_project && d.tanggal_frekuensi_pelaksanaan_project.length > 0) {
+        let parts = d.tanggal_frekuensi_pelaksanaan_project.map(tf => {
+            let ts = formatShortDate(tf.tanggal_mulai);
+            let te = formatShortDate(tf.tanggal_selesai);
+            if (te && te !== ts) ts += ' s/d ' + te;
+            
+            let subDesc = tf.nama_sub_kegiatan ? ` <span class="text-gray-400">(${tf.nama_sub_kegiatan})</span>` : '';
+            return ts + subDesc;
+        });
+        return `${namaKegiatan}<div class="mb-1"><span class="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] uppercase">${freqLabel}</span></div> <ul class="list-disc pl-4 mt-1 space-y-0.5 text-xs text-gray-500"><li>` + parts.join('</li><li>') + '</li></ul>';
+    }
+
+    return `${namaKegiatan}<div class="mb-1"><span class="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] uppercase">${freqLabel}</span></div> <span class="text-xs text-gray-500">${s}</span>`;
+}
+
 function initApp() {
     const el = document.getElementById('livewire-data');
     if (el) {
@@ -64,31 +119,52 @@ function rebuildEvents() {
   CONFIG.events = [];
   const selected = new Set((CONFIG.selectedProgramKerja || []).map(String));
   
+  const bulanOrder = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  function pushEvent(tanggal_mulai, tanggal_selesai, deskripsi, kategori) {
+      if (!tanggal_mulai) return;
+      const dObj = new Date(tanggal_mulai);
+      if (isNaN(dObj.getTime())) return;
+      
+      const blnStr = bulanOrder[dObj.getMonth()] + ' ' + dObj.getFullYear();
+      let tStr = dObj.getDate().toString();
+      
+      if (tanggal_selesai && tanggal_selesai !== tanggal_mulai) {
+          const dObj2 = new Date(tanggal_selesai);
+          if (!isNaN(dObj2.getTime())) {
+              tStr = dObj.getDate() + '-' + dObj2.getDate();
+          }
+      }
+      
+      CONFIG.events.push({
+          bulan: blnStr,
+          tanggal: tStr,
+          deskripsi: deskripsi,
+          kategori: kategori,
+          _dateObj: dObj
+      });
+  }
+
   for (const pk of CONFIG.programKerjaOptions) {
     if (selected.has(String(pk.id))) {
       const dates = pk.tanggal_pelaksanaan_kegiatan || [];
-      for (const tgl of dates) {
-        if (!tgl.tanggal_mulai_kegiatan) continue;
-        
-        // simple formatter to mock the frontend look
-        const dateObj = new Date(tgl.tanggal_mulai_kegiatan);
-        const bulanOrder = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        const bulanStr = bulanOrder[dateObj.getMonth()] + ' ' + dateObj.getFullYear();
-        const d1 = dateObj.getDate();
-        
-        let tglStr = d1.toString();
-        if (tgl.tanggal_selesai_kegiatan && tgl.tanggal_mulai_kegiatan !== tgl.tanggal_selesai_kegiatan) {
-            const dateObj2 = new Date(tgl.tanggal_selesai_kegiatan);
-            tglStr = d1 + '-' + dateObj2.getDate();
-        }
+      const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : '';
 
-        CONFIG.events.push({
-          bulan: bulanStr,
-          tanggal: tglStr,
-          deskripsi: tgl.nama_kegiatan || pk.nama_program_kerja,
-          kategori: pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : '',
-          _dateObj: dateObj
-        });
+      for (const tgl of dates) {
+        const freq = parseInt(tgl.frekuensi);
+        const isMulti = !isNaN(freq) && MULTI_FREQ.includes(freq);
+        let baseDesc = tgl.nama_kegiatan || pk.nama_program_kerja;
+
+        if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
+            for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
+                let desc = (tf.nama_sub_kegiatan || baseDesc);
+                pushEvent(tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
+            }
+        } else {
+            let desc = baseDesc;
+            if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
+            pushEvent(tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
+        }
       }
     }
   }
@@ -332,23 +408,16 @@ function renderProgramKerjaSelector() {
         
         let tglLabel = '-';
         if (pk.tanggal_pelaksanaan_kegiatan && pk.tanggal_pelaksanaan_kegiatan.length > 0) {
-            const dates = pk.tanggal_pelaksanaan_kegiatan.map(d => {
-                if (!d.tanggal_mulai_kegiatan) return '';
-                let s = d.tanggal_mulai_kegiatan;
-                if (d.tanggal_selesai_kegiatan && d.tanggal_selesai_kegiatan !== d.tanggal_mulai_kegiatan) {
-                    s += ' s/d ' + d.tanggal_selesai_kegiatan;
-                }
-                return s;
-            }).filter(Boolean);
-            tglLabel = dates.join('<br>');
+            const dates = pk.tanggal_pelaksanaan_kegiatan.map(d => formatEventDate(d)).filter(Boolean);
+            tglLabel = dates.join('<div class="my-2 border-t border-gray-100"></div>');
         }
 
         return `
         <tr>
-          <td class="font-medium text-sm text-gray-900">${escAttr(pk.nama_program_kerja)}</td>
-          <td class="text-xs text-gray-500">${tglLabel}</td>
-          <td class="text-xs text-gray-500">${katLabel}</td>
-          <td class="text-center">
+          <td class="font-medium text-sm text-gray-900 align-top">${escAttr(pk.nama_program_kerja)}</td>
+          <td class="text-xs text-gray-700 align-top">${tglLabel}</td>
+          <td class="text-xs text-gray-500 align-top">${katLabel}</td>
+          <td class="text-center align-top pt-2">
              <button onclick="removeProgramKerja('${pk.id}')" class="text-red-500 hover:text-red-700 text-base">✕</button>
           </td>
         </tr>
@@ -506,6 +575,165 @@ const sectionRenderers = {
 function renderSection() {
   const fn = sectionRenderers[activeSection];
   document.getElementById('section-content').innerHTML = fn ? fn() : '<div class="card">Section belum dibuat</div>';
+}
+
+// =================== EXCEL EXPORT/IMPORT ===================
+
+function formatEventDatePlain(d) {
+    if (!d.tanggal_mulai_kegiatan) return '';
+    
+    const dStart = formatShortDate(d.tanggal_mulai_kegiatan);
+    const dEnd = formatShortDate(d.tanggal_selesai_kegiatan);
+    
+    let s = dStart;
+    if (dEnd && dEnd !== dStart) s += ' s/d ' + dEnd;
+
+    const namaKegiatan = d.nama_kegiatan ? `${d.nama_kegiatan}\n` : '';
+
+    const freq = parseInt(d.frekuensi);
+    if (isNaN(freq) || freq === 0) {
+        return `${namaKegiatan}${s}`;
+    }
+
+    const freqLabel = FREQ_MAP[freq] || 'Rutinitas';
+
+    if (MULTI_FREQ.includes(freq) && d.tanggal_frekuensi_pelaksanaan_project && d.tanggal_frekuensi_pelaksanaan_project.length > 0) {
+        let parts = d.tanggal_frekuensi_pelaksanaan_project.map(tf => {
+            let ts = formatShortDate(tf.tanggal_mulai);
+            let te = formatShortDate(tf.tanggal_selesai);
+            if (te && te !== ts) ts += ' s/d ' + te;
+            
+            let subDesc = tf.nama_sub_kegiatan ? ` (${tf.nama_sub_kegiatan})` : '';
+            return '• ' + ts + subDesc;
+        });
+        return `${namaKegiatan}[${freqLabel}]\n` + parts.join('\n');
+    }
+
+    return `${namaKegiatan}[${freqLabel}]\n${s}`;
+}
+
+function downloadXlsx() {
+    if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum dimuat', 'error');
+        return;
+    }
+
+    const selectedList = CONFIG.selectedProgramKerja
+        .map(id => CONFIG.programKerjaOptions.find(p => String(p.id) === String(id)))
+        .filter(Boolean);
+
+    if (selectedList.length === 0) {
+        showToast('Tidak ada Program Kerja yang dipilih untuk diunduh', 'error');
+        return;
+    }
+
+    const data = selectedList.map(pk => {
+        const kat = KATEGORI_MASTER.find(k => k.id === String(pk.id_kategori_program_kerja));
+        const katLabel = kat ? kat.label : '—';
+        
+        let tglText = '-';
+        if (pk.tanggal_pelaksanaan_kegiatan && pk.tanggal_pelaksanaan_kegiatan.length > 0) {
+            const datesText = pk.tanggal_pelaksanaan_kegiatan.map(d => formatEventDatePlain(d)).filter(Boolean);
+            tglText = datesText.join('\n\n');
+        }
+
+        return {
+            'Program Kerja': pk.nama_program_kerja,
+            'Tanggal Pelaksanaan': tglText,
+            'Kategori': katLabel
+        };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Kalender_Akademik");
+
+    // Adjust column widths
+    const wscols = [
+        {wch: 40}, // Program Kerja
+        {wch: 60}, // Tanggal
+        {wch: 25}  // Kategori
+    ];
+    ws['!cols'] = wscols;
+
+    const selectEl = document.getElementById('academic_year');
+    let tahunAjaran = 'Belum_Dipilih';
+    if (selectEl && selectEl.options && selectEl.options[selectEl.selectedIndex] && selectEl.value !== '') {
+        tahunAjaran = selectEl.options[selectEl.selectedIndex].text.replace(/[^a-zA-Z0-9]/g, '-');
+    }
+    
+    const now = new Date().toISOString().split('T')[0];
+    const filename = `kalender-pendidikan-${tahunAjaran}-${now}.xlsx`;
+
+    XLSX.writeFile(wb, filename);
+    showToast('Spreadsheet berhasil diunduh');
+}
+
+function uploadXlsx() {
+    const fileInput = document.getElementById('upload-excel');
+    if (fileInput) {
+        fileInput.click();
+    }
+}
+
+function handleExcelUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum dimuat', 'error');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            
+            const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+            
+            let matchedCount = 0;
+            const currentSelected = new Set((CONFIG.selectedProgramKerja || []).map(String));
+
+            json.forEach(row => {
+                // Find "Program Kerja" column (case-insensitive key match)
+                const keys = Object.keys(row);
+                const pkKey = keys.find(k => k.toLowerCase().includes('program kerja'));
+                if (pkKey && row[pkKey]) {
+                    const rowName = String(row[pkKey]).trim().toLowerCase();
+                    
+                    // Match against options
+                    const match = CONFIG.programKerjaOptions.find(opt => 
+                        String(opt.nama_program_kerja).trim().toLowerCase() === rowName
+                    );
+
+                    if (match && !currentSelected.has(String(match.id))) {
+                        currentSelected.add(String(match.id));
+                        matchedCount++;
+                    }
+                }
+            });
+
+            if (matchedCount > 0) {
+                CONFIG.selectedProgramKerja = Array.from(currentSelected);
+                markAsUnsaved();
+                refresh();
+                showToast(`Berhasil menambahkan ${matchedCount} program kerja dari spreadsheet`);
+            } else {
+                showToast('Tidak ada Program Kerja baru yang cocok dengan database', 'info');
+            }
+        } catch (error) {
+            console.error(error);
+            showToast('Gagal memproses file Excel', 'error');
+        } finally {
+            // Reset input so the same file can be uploaded again
+            event.target.value = '';
+        }
+    };
+    reader.readAsArrayBuffer(file);
 }
 
 // =================== INIT ===================

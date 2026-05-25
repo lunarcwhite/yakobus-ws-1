@@ -175,6 +175,9 @@
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                 Upload Spreadsheet
               </button>
+              <!-- Hidden file input for Excel upload -->
+              <input type="file" id="upload-excel" accept=".xlsx, .xls, .csv" style="display:none" onchange="handleExcelUpload(event)">
+
               <button class="btn btn-success" onclick="downloadXlsx()" title="Download spreadsheet template untuk feed data">
                 <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 Download Spreadsheet
@@ -242,19 +245,7 @@
     <script>
         document.addEventListener('livewire:initialized', () => {
           
-            Livewire.on('kalender-saved', (event) => {
-                const data = (Array.isArray(event) && event.length > 0) ? event[0] : event;
-                const success = data?.success ?? event?.success ?? true;
-                const message = data?.message ?? event?.message ?? (success ? 'Kalender berhasil disimpan!' : 'Gagal menyimpan kalender.');
-                
-                if (typeof showToast === 'function') {
-                    showToast(message, success ? 'success' : 'error');
-                }
-                if (success && typeof markAsSaved === 'function') {
-                    markAsSaved();
-                }
-            });
-
+            // Removed kalender-saved listener since we use direct return now
             // Re-initialize app.js state when Livewire DOM updates
             Livewire.hook('commit', ({ component, commit, respond, succeed, fail }) => {
                 succeed(({ snapshot, effect }) => {
@@ -265,14 +256,30 @@
             });
         });
 
-        function saveKalender() {
+        async function saveKalender() {
             if (typeof CONFIG === 'undefined') return;
-            @this.saveKalender({
-                schoolInfo: CONFIG.schoolInfo,
-                showConflicts: CONFIG.showConflicts,
-                kategoriEnabled: CONFIG.kategoriEnabled,
-                selectedProgramKerja: CONFIG.selectedProgramKerja || []
-            });
+            try {
+                const res = await @this.saveKalender({
+                    schoolInfo: CONFIG.schoolInfo,
+                    showConflicts: CONFIG.showConflicts,
+                    kategoriEnabled: CONFIG.kategoriEnabled,
+                    selectedProgramKerja: CONFIG.selectedProgramKerja || []
+                });
+                
+                if (res) {
+                    if (typeof showToast === 'function') {
+                        showToast(res.message, res.success ? 'success' : 'error');
+                    }
+                    if (res.success && typeof markAsSaved === 'function') {
+                        markAsSaved();
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                if (typeof showToast === 'function') {
+                    showToast('Gagal terhubung ke server.', 'error');
+                }
+            }
         }
         
         function changeTahunPelajaran(val) {
