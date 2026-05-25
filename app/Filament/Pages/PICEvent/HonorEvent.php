@@ -59,6 +59,7 @@ class HonorEvent extends Page implements HasActions, HasTable
                     });
                 }
             ], 'total_budget_line')
+            ->withSum('rincianHonor as total_honor_terpakai', 'jumlah_honor')
             ->whereHas('approvalProposal', function ($q) {
                 $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
             });
@@ -90,9 +91,19 @@ class HonorEvent extends Page implements HasActions, HasTable
                 TextColumn::make('employee.nama')
                     ->label('PIC'),
                 TextColumn::make('total_honor')
-
                     ->money('IDR', locale: 'id')
                     ->label('Budget Honor'),
+
+                TextColumn::make('total_honor_terpakai')
+                    ->money('IDR', locale: 'id')
+                    ->label('Honor Dilaporkan')
+                    ->color('warning'),
+
+                TextColumn::make('sisa_budget_honor')
+                    ->label('Sisa Budget')
+                    ->money('IDR', locale: 'id')
+                    ->color('success')
+                    ->state(fn($record) => ($record->total_honor ?? 0) - ($record->total_honor_terpakai ?? 0)),
             ])
             ->filters([
                 SelectFilter::make('bulan_pelaksanaan')

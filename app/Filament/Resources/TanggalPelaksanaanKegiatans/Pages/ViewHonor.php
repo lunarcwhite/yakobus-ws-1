@@ -2,9 +2,10 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\RincianHonorRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Models\KategoriItemAnggaran;
+use App\Utils\Budget\HonorariumHelper;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -39,7 +40,7 @@ class ViewHonor extends ViewRecord
                 ->color('info')
                 ->url(function () {
                     if (auth()->user()->hasRole('PIC_EVENT')) {
-                        return url('/admin/pengajuan-anggaran');
+                        return url('/admin/honor-event');
                     }
                     return url()->previous();
                 }),
@@ -50,23 +51,56 @@ class ViewHonor extends ViewRecord
     {
         return $schema
             ->components([
-                Fieldset::make('Budget')
+                Fieldset::make('Budget Honor')
                     ->schema([
                         TextEntry::make('budget_honor')
+                            ->label('Budget Honor')
                             ->color('primary')
+                            ->state(fn($record) => HonorariumHelper::totalBudget($record))
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('draft_honor')
+                            ->label('Draft / Rejected')
+                            ->color('gray')
                             ->state(function ($record) {
-                                $kategoriHonor = KategoriItemAnggaran::where(
-                                    'nama_kategori_item_anggaran',
-                                    'Honorarium Kegiatan'
-                                )->value('id');
-                                return $record->anggaranProgramKerja()->whereHas('itemAnggaran', function ($sub) use ($kategoriHonor) {
-                                    $sub->where('kategori_item_anggaran_id', $kategoriHonor);
-                                })->sum('total_budget_line');
+                                return $record->rincianHonor()
+                                    ->whereIn('status_approval', StatusApprovalPencairanAnggaran::values(StatusApprovalPencairanAnggaran::canEdit()))
+                                    ->sum('jumlah_honor');
                             })
-                            ->money('IDR', locale: 'id')
-                            ->default('tes'),
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('submitted_honor')
+                            ->label('Submitted')
+                            ->color('info')
+                            ->state(function ($record) {
+                                return $record->rincianHonor()
+                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                                    ->sum('jumlah_honor');
+                            })
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('approved_honor')
+                            ->label('Approved')
+                            ->color('success')
+                            ->state(function ($record) {
+                                return $record->rincianHonor()
+                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->sum('jumlah_honor');
+                            })
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('sisa_budget_honor')
+                            ->label('Sisa Budget')
+                            ->color('warning')
+                            ->state(function ($record) {
+                                $total = HonorariumHelper::totalBudget($record);
+                                $terpakai = $record->rincianHonor()->sum('jumlah_honor');
+                                return $total - $terpakai;
+                            })
+                            ->money('IDR', locale: 'id'),
                     ])
-                    ->columnSpanFull(),
+                    ->columnSpanFull()
+                    ->columns(5),
             ]);
     }
 }
