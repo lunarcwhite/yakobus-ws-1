@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
@@ -53,7 +54,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         $proposal = $this->ownerRecord->approvalProposal;
 
         // 2. Jika proposal belum dibuat sama sekali, form BISA DIEDIT
-        if (! $proposal) {
+        if (!$proposal) {
             return false;
         }
 
@@ -62,7 +63,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
         // 4. Jika Direject -> kembalikan false (bisa diedit). 
         //    Jika status lain (Pending/Approved) -> kembalikan true (Read Only).
-        return ! $isRejected;
+        return !$isRejected;
     }
 
     public function form(Schema $schema): Schema
@@ -267,7 +268,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->visible(function () {
                         return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
                     })
-                    ->hidden($this->ownerRecord->approvalProposal()->exists() && ! $this->ownerRecord->approvalProposal?->status_approved?->isRejected())
+                    ->hidden($this->ownerRecord->approvalProposal()->exists() && !$this->ownerRecord->approvalProposal?->status_approved?->isRejected())
                     ->label('Pulihkan Linimasa Default')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')
@@ -309,9 +310,12 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             ->searchable()
                             ->preload()
                             ->required(),
+                        Toggle::make('make_pic_event')
+                            ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
+                            ->default(false),
                     ])
                     ->action(function (array $data) {
-                        $this->syncLinimasa($data['id_employee']);
+                        $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
                     }),
                 CreateAction::make()
                     ->label('Tambah linimasa')
@@ -342,7 +346,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             ->action(function ($record) {
                                 $path = storage_path('app/public/' . $record->url_file);
 
-                                if (! file_exists($path)) {
+                                if (!file_exists($path)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -379,9 +383,9 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ]);
     }
 
-    protected function syncLinimasa(int $employeeId)
+    protected function syncLinimasa(int $employeeId, bool $makePicEvent = false)
     {
-        app(\App\Services\SyncLinimasa::class)->execute($this->ownerRecord, $employeeId);
+        app(\App\Services\SyncLinimasa::class)->execute($this->ownerRecord, $employeeId, $makePicEvent);
     }
 
     protected function restoreDefaultLinimasa()
@@ -436,7 +440,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
         foreach ($additionalTasks as $task) {
 
             // Cek menggunakan PHP In-Array (Mencegah query database berulang)
-            if (! in_array($task['kegiatan'], $existingTaskNames)) {
+            if (!in_array($task['kegiatan'], $existingTaskNames)) {
 
                 // Tentukan tanggal berdasarkan fase
                 $isPlanning = $task['input_phase'] === 'Planning' && $quartalDate;

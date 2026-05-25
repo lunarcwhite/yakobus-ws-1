@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\DashboardMonitoring\Widgets;
 
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
@@ -11,6 +12,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
+use Carbon\Carbon;
 
 class ProgresEventChartWidget extends ApexChartWidget
 {
@@ -55,24 +57,60 @@ class ProgresEventChartWidget extends ApexChartWidget
         $currentFilter = $this->filter ?: 'recent_10';
 
         // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
-        $eventQuery = TanggalPelaksanaanKegiatan::query()
-            ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
-            ->orderBy('tanggal_mulai_kegiatan', 'asc');
-
+        $eventQuery = TanggalPelaksanaanKegiatan::query();
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+        $eventIds = $eventQuery->pluck('id');
+
+        // 2. Dapatkan frekuensi pelaksanaan untuk event-event tersebut
+        $frequenciesQuery = TanggalFrekuensiPelaksanaanProject::query()
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+            ->with(['tanggalPelaksanaanKegiatan.programKerja', 'tanggalPelaksanaanKegiatan.employee', 'employee', 'linimasaProgramKerja'])
+            ->where(function ($q) {
+                $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
+                    $sq->whereIn('frekuensi', [
+                        StatusFrekuensi::Bulanan,
+                        StatusFrekuensi::Bulan2,
+                        StatusFrekuensi::Kuartal,
+                    ]);
+                })
+                ->orWhere(function ($sq) {
+                    $sq->where(function ($ssq) {
+                        $ssq->whereHas('tanggalPelaksanaanKegiatan', function ($sssq) {
+                            $sssq->whereNotIn('frekuensi', [
+                                StatusFrekuensi::Bulanan,
+                                StatusFrekuensi::Bulan2,
+                                StatusFrekuensi::Kuartal,
+                            ])->orWhereNull('frekuensi');
+                        });
+                    })
+                    ->whereRaw('id = (
+                        SELECT t2.id 
+                        FROM tanggal_frekuensi_pelaksanaan_projects t2 
+                        WHERE t2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
+                        ORDER BY t2.tanggal_mulai ASC, t2.id ASC
+                        LIMIT 1
+                    )');
+                });
+            })
+            ->orderBy('tanggal_mulai', 'asc');
 
         if ($currentFilter === 'recent_10') {
-            $eventQuery->limit(10);
+            $frequenciesQuery->limit(10);
         } elseif ($currentFilter === 'recent_20') {
-            $eventQuery->limit(20);
+            $frequenciesQuery->limit(20);
         }
 
-        $events = $eventQuery->get();
+        $frequencies = $frequenciesQuery->get();
 
         $eventNames = [];
         $progressData = [];
 
-        foreach ($events as $event) {
+        foreach ($frequencies as $freq) {
+            $event = $freq->tanggalPelaksanaanKegiatan;
+            if (!$event) {
+                continue;
+            }
+
             // --- PERHITUNGAN PROGRES TIAP FASE ---
 
             // Fase 1: Desain (Maksimal 10%)
@@ -94,71 +132,24 @@ class ProgresEventChartWidget extends ApexChartWidget
             $perencanaanScore = 0;
             $persiapanScore = 0;
 
-            $frekuensi = $event->frekuensi;
-            $isRepresentativeOnly = StatusFrekuensi::isSingleTanggalValue($frekuensi);
+            // Skor Perencanaan per frekuensi
+            if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
+                $perencanaanScore = 20;
+            } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
+                $perencanaanScore = 10;
+            }
 
-            if ($isRepresentativeOnly) {
-                // AMBIL baris pertama (jadwal paling awal) sebagai perwakilan
-                $freq = $event->tanggalFrekuensiPelaksanaanProject()
-                    ->orderBy('tanggal_mulai', 'asc')
-                    ->first();
-
-                if ($freq) {
-                    // Skor Perencanaan
-                    if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                        $perencanaanScore = 20;
-                    } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                        $perencanaanScore = 10;
-                    }
-
-                    // Skor Persiapan
-                    if ($freq->status_persiapan !== null) {
-                        $persiapanScore = 20;
-                    } else {
-                        $linimasa = $freq->linimasaProgramKerja
-                            ->where('input_phase', 'Preparation');
-
-                        if ($linimasa->isNotEmpty()) {
-                            $totalTasks = $linimasa->count();
-                            $completedTasks = $linimasa->where('status', 1)->count();
-                            $persiapanScore = ($completedTasks / $totalTasks) * 20;
-                        }
-                    }
-                }
+            // Skor Persiapan per frekuensi
+            if ($freq->status_persiapan !== null) {
+                $persiapanScore = 20;
             } else {
-                // Untuk frekuensi periodik lainnya (Bulanan, Bulan2, Kuartal), kita rata-rata dari semua frekuensi
-                $frequencies = $event->tanggalFrekuensiPelaksanaanProject;
-                if ($frequencies->isNotEmpty()) {
-                    $totalFrequencies = $frequencies->count();
+                $linimasa = $freq->linimasaProgramKerja
+                    ->where('input_phase', 'Preparation');
 
-                    $totalPerencanaan = 0;
-                    $totalPersiapan = 0;
-
-                    foreach ($frequencies as $freq) {
-                        // Skor Perencanaan per frekuensi
-                        if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                            $totalPerencanaan += 20;
-                        } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                            $totalPerencanaan += 10;
-                        }
-
-                        // Skor Persiapan per frekuensi
-                        if ($freq->status_persiapan !== null) {
-                            $totalPersiapan += 20;
-                        } else {
-                            $linimasa = $freq->linimasaProgramKerja
-                                ->where('input_phase', 'Preparation');
-
-                            if ($linimasa->isNotEmpty()) {
-                                $totalTasks = $linimasa->count();
-                                $completedTasks = $linimasa->where('status', 1)->count();
-                                $totalPersiapan += ($completedTasks / $totalTasks) * 20;
-                            }
-                        }
-                    }
-
-                    $perencanaanScore = $totalPerencanaan / $totalFrequencies;
-                    $persiapanScore = $totalPersiapan / $totalFrequencies;
+                if ($linimasa->isNotEmpty()) {
+                    $totalTasks = $linimasa->count();
+                    $completedTasks = $linimasa->where('status', 1)->count();
+                    $persiapanScore = ($completedTasks / $totalTasks) * 20;
                 }
             }
 
@@ -179,7 +170,14 @@ class ProgresEventChartWidget extends ApexChartWidget
                 continue;
             }
 
-            $name = $event->nama_kegiatan ?? 'Belum diisi';
+            // Tentukan label yang jelas (untuk multi-tanggal, lampirkan tanggal pelaksanaan agar unik dan informatif)
+            $frekuensi = $event->frekuensi;
+            if (StatusFrekuensi::isMultiTanggalValue($frekuensi)) {
+                $name = ($event->nama_kegiatan ?? 'Belum diisi') . ($freq->nama_sub_kegiatan ? ' (' . $freq->nama_sub_kegiatan . ')' : '') . ' - ' . ($freq->tanggal_mulai ? Carbon::parse($freq->tanggal_mulai)->translatedFormat('d M Y') : '?');
+            } else {
+                $name = $event->nama_kegiatan ?? 'Belum diisi';
+            }
+
             $eventNames[] = $name;
 
             $progressData[] = [

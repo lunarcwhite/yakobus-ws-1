@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\DashboardMonitoring;
 
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
@@ -20,6 +21,10 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
+use App\Models\PanitiaEventFrekuensi;
+use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Builder;
+
 
 class DashboardMonitoring extends Page implements HasTable
 {
@@ -45,11 +50,11 @@ class DashboardMonitoring extends Page implements HasTable
         ];
     }
 
-    public function getFaseBerjalan(TanggalPelaksanaanKegiatan $record): string
+    public function getFaseBerjalan(TanggalFrekuensiPelaksanaanProject $record): string
     {
         // 1. Fase 1: Desain (Maksimal 10%)
         $desainScore = 0;
-        $programKerja = $record->programKerja;
+        $programKerja = $record->tanggalPelaksanaanKegiatan?->programKerja;
         if ($programKerja) {
             if ($programKerja->status_approval === StatusApproval::DIAPPROVE_PLH) {
                 $desainScore = 10;
@@ -62,68 +67,26 @@ class DashboardMonitoring extends Page implements HasTable
             }
         }
 
-        // 2. Fase 2 & Fase 3: Perencanaan (20%) & Persiapan (20%)
+        // 2. Fase 2: Perencanaan (Maksimal 20%)
         $perencanaanScore = 0;
+        if ($record->status_perencanaan === StatusPerencanaan::APPROVED) {
+            $perencanaanScore = 20;
+        } elseif ($record->status_perencanaan === StatusPerencanaan::SUBMITTED) {
+            $perencanaanScore = 10;
+        }
+
+        // 3. Fase 3: Persiapan (Maksimal 20%)
         $persiapanScore = 0;
-
-        $frekuensi = $record->frekuensi;
-        $isRepresentativeOnly = StatusFrekuensi::isSingleTanggalValue($frekuensi);
-
-        if ($isRepresentativeOnly) {
-            $freq = $record->tanggalFrekuensiPelaksanaanProject()
-                ->orderBy('tanggal_mulai', 'asc')
-                ->first();
-
-            if ($freq) {
-                if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                    $perencanaanScore = 20;
-                } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                    $perencanaanScore = 10;
-                }
-
-                if ($freq->status_persiapan !== null) {
-                    $persiapanScore = 20;
-                } else {
-                    $linimasa = $freq->linimasaProgramKerja
-                        ->where('input_phase', 'Preparation');
-
-                    if ($linimasa->isNotEmpty()) {
-                        $totalTasks = $linimasa->count();
-                        $completedTasks = $linimasa->where('status', 1)->count();
-                        $persiapanScore = ($completedTasks / $totalTasks) * 20;
-                    }
-                }
-            }
+        if ($record->status_persiapan !== null) {
+            $persiapanScore = 20;
         } else {
-            $frequencies = $record->tanggalFrekuensiPelaksanaanProject;
-            if ($frequencies->isNotEmpty()) {
-                $totalFrequencies = $frequencies->count();
-                $totalPerencanaan = 0;
-                $totalPersiapan = 0;
+            $linimasa = $record->linimasaProgramKerja
+                ->where('input_phase', 'Preparation');
 
-                foreach ($frequencies as $freq) {
-                    if ($freq->status_perencanaan === StatusPerencanaan::APPROVED) {
-                        $totalPerencanaan += 20;
-                    } elseif ($freq->status_perencanaan === StatusPerencanaan::SUBMITTED) {
-                        $totalPerencanaan += 10;
-                    }
-
-                    if ($freq->status_persiapan !== null) {
-                        $totalPersiapan += 20;
-                    } else {
-                        $linimasa = $freq->linimasaProgramKerja
-                            ->where('input_phase', 'Preparation');
-
-                        if ($linimasa->isNotEmpty()) {
-                            $totalTasks = $linimasa->count();
-                            $completedTasks = $linimasa->where('status', 1)->count();
-                            $totalPersiapan += ($completedTasks / $totalTasks) * 20;
-                        }
-                    }
-                }
-
-                $perencanaanScore = $totalPerencanaan / $totalFrequencies;
-                $persiapanScore = $totalPersiapan / $totalFrequencies;
+            if ($linimasa->isNotEmpty()) {
+                $totalTasks = $linimasa->count();
+                $completedTasks = $linimasa->where('status', 1)->count();
+                $persiapanScore = ($completedTasks / $totalTasks) * 20;
             }
         }
 
@@ -135,17 +98,10 @@ class DashboardMonitoring extends Page implements HasTable
         } elseif ($persiapanScore < 20) {
             return 'Persiapan';
         } else {
-            $maxEndDate = null;
-            if ($isRepresentativeOnly) {
-                $maxEndDate = $record->tanggal_selesai_kegiatan;
-            } else {
-                $maxEndDate = $record->tanggalFrekuensiPelaksanaanProject()
-                    ->max('tanggal_selesai');
-            }
-
-            if ($maxEndDate) {
-                $maxEndCarbon = Carbon::parse($maxEndDate)->endOfDay();
-                if (Carbon::now()->isAfter($maxEndCarbon)) {
+            $endDate = $record->tanggal_selesai;
+            if ($endDate) {
+                $endCarbon = Carbon::parse($endDate)->endOfDay();
+                if (Carbon::now()->isAfter($endCarbon)) {
                     return 'Evaluasi';
                 } else {
                     return 'Pelaksanaan';
@@ -158,32 +114,82 @@ class DashboardMonitoring extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $eventQuery = TanggalPelaksanaanKegiatan::query()
-            ->with(['programKerja', 'employee', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
-            ->orderBy('tanggal_mulai_kegiatan', 'asc');
-
+        $eventQuery = TanggalPelaksanaanKegiatan::query();
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+        $eventIds = $eventQuery->pluck('id');
+
+        $freqQuery = TanggalFrekuensiPelaksanaanProject::query()
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+            ->with([
+                'tanggalPelaksanaanKegiatan.programKerja',
+                'tanggalPelaksanaanKegiatan.employee',
+                'linimasaProgramKerja'
+            ])
+            ->where(function ($q) {
+                $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
+                    $sq->whereIn('frekuensi', [
+                        StatusFrekuensi::Bulanan,
+                        StatusFrekuensi::Bulan2,
+                        StatusFrekuensi::Kuartal,
+                    ]);
+                })
+                    ->orWhere(function ($sq) {
+                        $sq->where(function ($ssq) {
+                            $ssq->whereHas('tanggalPelaksanaanKegiatan', function ($sssq) {
+                                $sssq->whereNotIn('frekuensi', [
+                                    StatusFrekuensi::Bulanan,
+                                    StatusFrekuensi::Bulan2,
+                                    StatusFrekuensi::Kuartal,
+                                ])->orWhereNull('frekuensi');
+                            });
+                        })
+                            ->whereRaw('id = (
+                        SELECT t2.id 
+                        FROM tanggal_frekuensi_pelaksanaan_projects t2 
+                        WHERE t2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
+                        ORDER BY t2.tanggal_mulai ASC, t2.id ASC
+                        LIMIT 1
+                    )');
+                    });
+            })
+            ->orderBy('tanggal_mulai', 'asc');
 
         return $table
-            ->query($eventQuery)
+            ->query($freqQuery)
+            ->description('Detail project dan event')
             ->columns([
                 TextColumn::make('index')
                     ->label('No')
                     ->rowIndex(),
-                TextColumn::make('programKerja.nama_program_kerja')
+                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                     ->label('Project')
                     ->wrap()
                     ->weight('semibold'),
-                TextColumn::make('nama_kegiatan')
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
+                    ->description(fn($record) => $record->nama_sub_kegiatan ?? null)
                     ->wrap()
                     ->weight('medium'),
-                TextColumn::make('employee.nama')
-                    ->label('PIC Event')
+                TextColumn::make('pic')
+                    ->label(fn() => auth()->user()->hasRole('PIC') ? 'PIC Event' : 'PIC Project')
+                    ->getStateUsing(function ($record) {
+                        if (!auth()->user()->hasRole('PIC')) {
+                            $programKerja = $record->tanggalPelaksanaanKegiatan?->programKerja ?? null;
+                            if ($programKerja) {
+                                return \App\Utils\ProgramKerjaPicPicker::getRaw($programKerja);
+                            }
+                        }
+
+                        return $record->tanggalPelaksanaanKegiatan?->employee?->nama;
+                    })
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
+                    ->expandableLimitedList()
                     ->placeholder('-'),
                 TextColumn::make('fase_berjalan')
                     ->label('Fase Berjalan')
-                    ->getStateUsing(fn(TanggalPelaksanaanKegiatan $record) => $this->getFaseBerjalan($record))
+                    ->getStateUsing(fn(TanggalFrekuensiPelaksanaanProject $record) => $this->getFaseBerjalan($record))
                     ->badge()
                     ->color(fn(string $state): string => match ($state) {
                         'Desain' => 'gray',
@@ -194,35 +200,49 @@ class DashboardMonitoring extends Page implements HasTable
                         default => 'gray',
                     }),
                 TextColumn::make('kegiatan_belum_berjalan')
-                    ->label('Kegiatan Belum Berjalan')
+                    ->label('Kegiatan Belum Selesai')
                     ->wrap()
                     ->listWithLineBreaks()
                     ->bulleted()
                     ->limitList(3)
                     ->expandableLimitedList()
-                    ->getStateUsing(function (TanggalPelaksanaanKegiatan $record) {
-                        $unfinished = [];
-                        foreach ($record->tanggalFrekuensiPelaksanaanProject as $freq) {
-                            $tasks = $freq->linimasaProgramKerja()
-                                ->where(function ($query) {
-                                    $query->where('status', '!=', 1)
-                                        ->orWhereNull('status');
-                                })
-                                ->pluck('kegiatan')
-                                ->toArray();
-                            $unfinished = array_merge($unfinished, $tasks);
-                        }
-                        return $unfinished = array_unique($unfinished);
+                    ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record) {
+                        return $record->linimasaProgramKerja()
+                            ->where(function ($query) {
+                                $query->where('status', '!=', 1)
+                                    ->orWhereNull('status');
+                            })
+                            ->pluck('kegiatan')
+                            ->unique()
+                            ->toArray();
                     }),
-                TextColumn::make('tanggal_mulai_kegiatan')
-                    ->label('Tanggal Mulai Pelaksanaan')
-                    ->getStateUsing(fn(TanggalPelaksanaanKegiatan $record) => $record->tanggal_mulai_kegiatan
-                        ? Carbon::parse($record->tanggal_mulai_kegiatan)->translatedFormat('d F Y')
-                        : '-'),
+                TextColumn::make('tanggal_mulai')
+                    ->label('Tanggal Pelaksanaan')
+                    ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record) {
+                        $parentRecord = $record->tanggalPelaksanaanKegiatan;
+                        if (!$parentRecord) return '-';
+                        $frekuensi = $parentRecord->frekuensi;
+                        $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
+
+                        if (StatusFrekuensi::isSingleTanggalValue($frekuensi)) {
+                            $relasiDates = $parentRecord->tanggalFrekuensiPelaksanaanProject;
+                            $minDate = $relasiDates->min('tanggal_mulai');
+                            $maxDate = $relasiDates->max('tanggal_selesai');
+
+                            $textHari = '';
+                            if ($frekuensi === StatusFrekuensi::BiWeekly && $parentRecord->biWeeklyDates) {
+                                $textHari = " ({$parentRecord->biWeeklyDates->hari1}, {$parentRecord->biWeeklyDates->hari2})";
+                            }
+
+                            return $formatDate($minDate) . ' - ' . $formatDate($maxDate) . $textHari;
+                        }
+
+                        return $formatDate($record->tanggal_mulai) . ' - ' . $formatDate($record->tanggal_selesai);
+                    }),
                 TextColumn::make('status_event')
                     ->label('Status Event')
                     ->badge()
-                    ->getStateUsing(function (TanggalPelaksanaanKegiatan $record) {
+                    ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record) {
                         $today = Carbon::today();
                         $planningTasks = $record->linimasaProgramKerja()
                             ->where('input_phase', 'Planning')
@@ -267,25 +287,50 @@ class DashboardMonitoring extends Page implements HasTable
                         default => 'gray',
                     }),
             ])
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit/Divisi')
+                    ->options(function () {
+                        $currentUserId = auth()->id();
+                        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+
+                        if (!$currentEmployee) {
+                            return [];
+                        }
+
+                        // Get organizations where user is involved in linimasa
+                        return \App\Models\Organization::query()
+                            ->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($q) use ($currentEmployee) {
+                                $q->where('id_employee', $currentEmployee->id);
+                            })
+                            ->pluck('nama_organization', 'id')
+                            ->toArray();
+                    })
+                    ->placeholder('Semua Unit/Divisi')
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (!empty($data['value'])) {
+                            return $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
+                                $q->where('id_organization', $data['value']);
+                            });
+                        }
+                        return $query;
+                    }),
+            ])
             ->recordActions([
                 Action::make('lihat')
                     ->label(
-                        fn(TanggalPelaksanaanKegiatan $record): string =>
+                        fn(TanggalFrekuensiPelaksanaanProject $record): string =>
                         in_array($this->getFaseBerjalan($record), ['Desain', 'Perencanaan']) ? 'Lihat Perencanaan' : 'Lihat Persiapan'
                     )
                     ->icon('heroicon-m-eye')
                     ->color('primary')
-                    ->url(function (TanggalPelaksanaanKegiatan $record): ?string {
+                    ->url(function (TanggalFrekuensiPelaksanaanProject $record): ?string {
                         $fase = $this->getFaseBerjalan($record);
                         if (in_array($fase, ['Desain', 'Perencanaan'])) {
-                            return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id]);
+                            return TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $record->id]);
                         } else {
-                            $freq = $record->tanggalFrekuensiPelaksanaanProject()->orderBy('tanggal_mulai', 'asc')->first();
-                            if ($freq) {
-                                return TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $freq->id]);
-                            }
+                            return TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $record->id]);
                         }
-                        return null;
                     })
             ]);
     }

@@ -13,6 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Filament\Notifications\Notification;
@@ -20,15 +21,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Illuminate\Database\Eloquent\Collection;
-use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use App\Models\GroupCek;
-use Filament\Forms\Components\FileUpload;
 use Filament\Schemas\Components\Utilities\Get;
-use App\Models\PengajuanPencairanAnggaran;
+use Illuminate\Support\Facades\Storage;
 use App\Services\WhatsAppUrlGenerator;
 
 class PengajuanPencairanAnggaransTable
@@ -81,7 +80,8 @@ class PengajuanPencairanAnggaransTable
                     ->label('Informasi Transfer')
                     ->description(function ($record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
-                        if (!$transfer) return null;
+                        if (!$transfer)
+                            return null;
                         return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
                     })
                     ->default('Cash'),
@@ -265,6 +265,48 @@ class PengajuanPencairanAnggaransTable
                     }),
             ])
             ->recordActions([
+                Action::make('lihat_invoice')
+                    ->label('Lihat Invoice')
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->color('info')
+                    ->visible(function ($record) {
+                        return $record->jenis_pencairan_anggaran === 'Transfer Langsung'
+                            && $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
+                    })
+                    ->modalHeading('Invoice Pembayaran')
+                    ->modalContent(function ($record): View {
+                        $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->invoice_pembayaran;
+                        $url = Storage::url($invoice);
+                        $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
+                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
+                        return view('filament.components.invoice-preview', [
+                            'url' => $url,
+                            'isImage' => $isImage,
+                        ]);
+                    })
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(fn($action) => $action->label('Close'))
+                    ->modalFooterActions([
+                        Action::make('download_invoice')
+                            ->label('Download')
+                            ->icon('heroicon-o-arrow-down-tray')
+                            ->color('primary')
+                            ->action(function ($record) {
+                                $path = storage_path('app/public/' . $record->ifJenisPengajuanPencairanAnggaranIsTransfer->invoice_pembayaran);
+
+                                if (!file_exists($path)) {
+                                    Notification::make()
+                                        ->title('File tidak ditemukan')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                return response()
+                                    ->download($path);
+                            }),
+                    ]),
                 ViewAction::make()
                     ->label('Lihat catatan'),
                 Action::make('approve')
@@ -406,9 +448,10 @@ class PengajuanPencairanAnggaransTable
                     ->color('success')
                     ->url(fn($record) => WhatsAppUrlGenerator::generate($record))
                     ->openUrlInNewTab()
-                    ->visible(fn($record) => 
+                    ->visible(
+                        fn($record) =>
                         $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
-                        !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
+                            !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
                     ),
             ])
             ->toolbarActions([

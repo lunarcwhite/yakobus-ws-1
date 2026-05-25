@@ -11,11 +11,16 @@ use Illuminate\Support\Carbon;
 
 class SyncLinimasa
 {
-    public function execute(TanggalPelaksanaanKegiatan $record, int $employeeId): bool
+    public function execute(TanggalPelaksanaanKegiatan $record, int $employeeId, bool $makePicEvent = false): bool
     {
         // Inisiasi Variabel Dasar
         $tanggalId = $record->id;
         $programKerjaId = $record->id_program_kerja;
+
+        if ($makePicEvent) {
+            $record->update(['id_employee' => $employeeId]);
+            app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picEvent: true);
+        }
 
         app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
@@ -196,6 +201,15 @@ class SyncLinimasa
                     ]
                 );
             }
+        }
+
+        if ($makePicEvent) {
+            $record->linimasaProgramKerja()
+                ->where('kegiatan', "Menentukan PIC Event")
+                ->update([
+                    'aktual_selesai' => now(),
+                    'status' => 1
+                ]);
         }
 
         Notification::make()

@@ -11,15 +11,16 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\FileUpload;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RincianItemPencairanAnggaran;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -27,11 +28,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Illuminate\Support\Carbon;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Grouping\Group;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class PengajuanPencairanAnggaranRelationManager extends RelationManager
 {
@@ -88,13 +90,13 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->itemLabel(function (array $state): ?string {
                         $anggaranId = $state['id_anggaran'] ?? null;
 
-                        if (! $anggaranId) {
+                        if (!$anggaranId) {
                             return 'Item Rincian Baru';
                         }
 
                         $apk = AnggaranProgramKerja::with('itemAnggaran')->find($anggaranId);
 
-                        if (! $apk) {
+                        if (!$apk) {
                             return null;
                         }
 
@@ -138,14 +140,16 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     ]);
                             })
                             ->afterStateUpdated(function ($state, Set $set, Get $get, $record) {
-                                if (!$state) return;
+                                if (!$state)
+                                    return;
 
                                 $budget = AnggaranProgramKerja::find($state);
-                                if (!$budget) return;
+                                if (!$budget)
+                                    return;
 
                                 $currentParentId = $record?->id ?? null;
                                 $currentDetailId = $get('id'); // Ambil ID baris rincian saat ini
-
+                    
                                 // Hitung total yang sudah diajukan di pengajuan-pengajuan LAIN
                                 $queryDiajukan = RincianItemPencairanAnggaran::where('id_anggaran', $state);
 
@@ -161,7 +165,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
 
                                 // Set nilai default ke sisa budget maksimal yang tersedia
-                                $set('jumlah_pengajuan', max(0, (int)$sisaBudget));
+                                $set('jumlah_pengajuan', max(0, (int) $sisaBudget));
                             })
                             ->preload()
                             ->required(),
@@ -169,25 +173,25 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->rows(3)
                             ->label('Keterangan'),
                         TextInput::make('jumlah_pengajuan')
-                            ->prefix('Rp ')
                             ->live(onBlur: true)
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
+                            ->moneyInput()
                             ->minValue(1)
                             ->required()
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get, $record) {
-                                if (blank($state)) return;
+                                if (blank($state))
+                                    return;
 
                                 $inputValue = (int) preg_replace('/[^0-9]/', '', $state);
                                 $idAnggaran = $get('id_anggaran');
 
                                 if ($idAnggaran) {
                                     $budget = AnggaranProgramKerja::find($idAnggaran);
-                                    if (!$budget) return;
+                                    if (!$budget)
+                                        return;
 
                                     $currentParentId = $record?->id ?? null;
                                     $currentDetailId = $get('id'); // Pastikan ambil ID rincian juga di sini
-
+                    
                                     $queryDiajukan = RincianItemPencairanAnggaran::where('id_anggaran', $idAnggaran);
 
                                     if ($currentParentId) {
@@ -202,7 +206,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     $sisaBudget = $budget->total_budget_line - $diajukanDiLain;
 
                                     if ($inputValue > $sisaBudget) {
-                                        $set('jumlah_pengajuan', max(0, (int)$sisaBudget));
+                                        $set('jumlah_pengajuan', max(0, (int) $sisaBudget));
 
                                         Notification::make()
                                             ->warning()
@@ -212,16 +216,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     }
                                 }
                             })
-                            ->dehydrateStateUsing(function ($state) {
-                                if (blank($state)) {
-                                    return null;
-                                }
-                                return (int) str_replace(',', '', $state);
-                            })
                             ->step(10000),
                     ])
                     ->columns(3)
-                    ->addActionLabel('Tambah Item Rincian')
+                    ->addActionLabel('Tambah Item')
                     ->columnSpanFull(),
 
                 Section::make('Jenis Pembayaran')
@@ -269,6 +267,14 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     ->label('No Rekening')
                                     ->numeric()
                                     ->required(),
+                                FileUpload::make('invoice_pembayaran')
+                                    ->label('Invoice Pembayaran')
+                                    ->directory('invoices')
+                                    ->disk('public')
+                                    ->required()
+                                    ->columnSpanFull()
+                                    ->downloadable()
+                                    ->acceptedFileTypes(['image/*', 'application/pdf']),
                             ])
                             ->columns(3)
                             ->columnSpanFull(),
@@ -282,12 +288,13 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ->components([
                 Fieldset::make('Informasi tanggal')
                     ->schema([
-                        TextEntry::make('tanggalFrekuensiPelaksanaanProject.nama_sub_kegiatan')
-                            ->label('Tanggal pelaksanaan')
-                            ->formatStateUsing(function ($record) {
+                        TextEntry::make('nama_kegiatan')
+                            ->label('Nama event')
+                            ->getStateUsing(function ($record) {
                                 $tf = $record->tanggalFrekuensiPelaksanaanProject;
-                                if (!$tf) return '-';
-                                return $tf->nama_sub_kegiatan . " (" . Carbon::parse($tf->tanggal_mulai)->format('d M Y') . ")";
+                                if (!$tf)
+                                    return '-';
+                                return $tf->nama_sub_kegiatan ?? $tf->TanggalPelaksanaanKegiatan->nama_kegiatan . " (" . Carbon::parse($tf->tanggal_mulai)->format('d M Y') . ")";
                             })
                             ->placeholder('-'),
                         TextEntry::make('tanggal_dibutuhkan')
@@ -307,7 +314,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->label('Item Anggaran')
                             ->formatStateUsing(function ($record) {
                                 $apk = $record->anggaranProgramKerja;
-                                if (!$apk) return 'N/A';
+                                if (!$apk)
+                                    return 'N/A';
                                 return ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "");
                             })
                             ->placeholder('-'),
@@ -341,6 +349,27 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ])
                             ->visible(fn($record) => in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC']))
                             ->columns(3)
+                            ->columnSpanFull(),
+                        ViewEntry::make('invoice_preview')
+                            ->label('Invoice Pembayaran')
+                            ->view('filament.components.invoice-preview-infolist')
+                            ->viewData(function ($record) {
+                                $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
+                                if (!$invoice) {
+                                    return ['url' => null, 'isImage' => false, 'downloadUrl' => null];
+                                }
+                                $url = Storage::url($invoice);
+                                $downloadPath = storage_path('app/public/' . $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran);
+
+                                $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
+                                $isImage = \in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
+                                return [
+                                    'url' => $url,
+                                    'isImage' => $isImage,
+                                ];
+                            })
+                            ->visible(fn($record) => \in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])
+                                && $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran)
                             ->columnSpanFull(),
                     ])->columnSpanFull(),
 
@@ -376,7 +405,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->hidden(function () {
-                        if ($this->isReadOnly()) return true;
+                        if ($this->isReadOnly())
+                            return true;
 
                         $ownerRecord = $this->getOwnerRecord();
                         $totalBudget = (float) $ownerRecord->anggaranProgramKerja()->sum('total_budget_line');
@@ -415,7 +445,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->label('Informasi Transfer')
                     ->description(function ($record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
-                        if (!$transfer) return null;
+                        if (!$transfer)
+                            return null;
                         return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
                     })
                     ->placeholder('-'),
@@ -431,6 +462,48 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([
                 ViewAction::make(),
+                Action::make('lihat_invoice')
+                    ->label('Lihat Invoice')
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->color('info')
+                    ->visible(function ($record) {
+                        return $record->jenis_pencairan_anggaran === 'Transfer Langsung'
+                            && $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
+                    })
+                    ->modalHeading('Invoice Pembayaran')
+                    ->modalContent(function ($record): View {
+                        $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->invoice_pembayaran;
+                        $url = Storage::url($invoice);
+                        $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
+                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
+                        return view('filament.components.invoice-preview', [
+                            'url' => $url,
+                            'isImage' => $isImage,
+                        ]);
+                    })
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(fn($action) => $action->label('Close'))
+                    ->modalFooterActions([
+                        Action::make('download_invoice')
+                            ->label('Download')
+                            ->icon('heroicon-o-arrow-down-tray')
+                            ->color('primary')
+                            ->action(function ($record) {
+                                $path = storage_path('app/public/' . $record->ifJenisPengajuanPencairanAnggaranIsTransfer->invoice_pembayaran);
+
+                                if (!file_exists($path)) {
+                                    Notification::make()
+                                        ->title('File tidak ditemukan')
+                                        ->danger()
+                                        ->send();
+
+                                    return;
+                                }
+
+                                return response()
+                                    ->download($path);
+                            }),
+                    ]),
                 EditAction::make()
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),

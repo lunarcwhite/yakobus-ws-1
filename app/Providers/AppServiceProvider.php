@@ -8,7 +8,9 @@ use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\ServiceProvider;
 
@@ -47,6 +49,23 @@ class AppServiceProvider extends ServiceProvider
             return $this;
         });
 
+        TextInput::macro('moneyInput', function () {
+            /** @var TextInput $this */
+            $this->prefix('Rp ')
+                ->mask(RawJs::make('$money($input)'))
+                ->stripCharacters(',')
+                ->dehydrateStateUsing(function ($state) {
+                    if (blank($state)) {
+                        return null;
+                    }
+                    return (int) str_replace(',', '', $state);
+                })
+                ->step(10000)
+                ->numeric(false);
+
+            return $this;
+        });
+
         // Clear schedule conflict cache when relevant models are modified
         $conflictModels = [
             \App\Models\TanggalPelaksanaanKegiatan::class,
@@ -60,8 +79,8 @@ class AppServiceProvider extends ServiceProvider
         ];
         foreach ($conflictModels as $modelClass) {
             if (class_exists($modelClass)) {
-                $modelClass::saved(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
-                $modelClass::deleted(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::saved(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
             }
         }
     }

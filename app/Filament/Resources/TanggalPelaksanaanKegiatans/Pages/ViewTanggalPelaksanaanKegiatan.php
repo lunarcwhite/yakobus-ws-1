@@ -9,6 +9,7 @@ use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -514,9 +515,12 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ->searchable()
                                                     ->preload()
                                                     ->required(),
+                                                Toggle::make('make_pic_event')
+                                                    ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
+                                                    ->default(false),
                                             ])
                                             ->action(function (array $data, $record) {
-                                                $this->syncLinimasa($data['id_employee']);
+                                                $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
                                                 $record->refresh();
                                             }),
                                     ]),
@@ -1223,8 +1227,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             ]);
     }
 
-    protected function syncLinimasa(int $employeeId)
+    protected function syncLinimasa(int $employeeId, bool $makePicEvent = false)
     {
-        app(\App\Services\SyncLinimasa::class)->execute($this->getRecord(), $employeeId);
+        app(\App\Services\SyncLinimasa::class)->execute($this->getRecord(), $employeeId, $makePicEvent);
     }
 }

@@ -143,7 +143,7 @@ class AdminPanelProvider extends PanelProvider
                     ->group('Penjadwalan')
                     ->sort(1),
                 NavigationItem::make('Cetak Rekap Project')
-                    ->visible(fn() => auth()->check() && ! auth()->user()->hasRole(['PIC']))
+                    ->visible(fn() => auth()->check() && !auth()->user()->hasRole(['PIC']))
                     ->url(fn() => route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
@@ -172,6 +172,8 @@ class AdminPanelProvider extends PanelProvider
                 'Approval Proposal',
                 'Approval Proposal Perencanaan',
                 'Persiapan Project',
+                'Pelaksanaan Project',
+                'Pelaporan Project',
                 'Approval Pengajuan',
                 'Satuan Item Anggaran',
                 'Penjadwalan',
