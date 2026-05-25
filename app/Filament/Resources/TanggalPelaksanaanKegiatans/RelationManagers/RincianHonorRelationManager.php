@@ -29,6 +29,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use App\Filament\Components\CatatanPengajuanSection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -95,6 +96,7 @@ class RincianHonorRelationManager extends RelationManager
                             ->label('Tanggal Mulai')
                             ->displayFormat('d M Y')
                             ->native(false)
+                            ->live(true)
                             ->afterStateUpdated(function (Get $get, Set $set, $state) {
                                 if (empty($get('tanggal_selesai'))) {
                                     $set('tanggal_selesai', $state);
@@ -178,6 +180,23 @@ class RincianHonorRelationManager extends RelationManager
                         TextEntry::make('status_approval')
                             ->label('Status')
                             ->badge(),
+                        TextEntry::make('submitted_at')
+                            ->label('Disubmit pada')
+                            ->dateTime('d M Y, H:i')
+                            ->placeholder('-')
+                            ->visible(fn($record) => filled($record->submitted_at)),
+                        TextEntry::make('approved_at')
+                            ->label('Diapprove pada')
+                            ->dateTime('d M Y, H:i')
+                            ->placeholder('-')
+                            ->color('success')
+                            ->visible(fn($record) => filled($record->approved_at)),
+                        TextEntry::make('rejected_at')
+                            ->label('Direject pada')
+                            ->dateTime('d M Y, H:i')
+                            ->placeholder('-')
+                            ->color('danger')
+                            ->visible(fn($record) => filled($record->rejected_at)),
                     ])
                     ->columns(4)
                     ->columnSpanFull(),
@@ -196,6 +215,8 @@ class RincianHonorRelationManager extends RelationManager
                     ])
                     ->columns(3)
                     ->columnSpanFull(),
+
+                CatatanPengajuanSection::make('catatanRincianHonor'),
 
                 Fieldset::make('Keterangan & Bukti')
                     ->schema([
@@ -319,6 +340,9 @@ class RincianHonorRelationManager extends RelationManager
                     ->action(function ($record, $livewire) {
                         $record->update([
                             'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                            'submitted_at' => now(),
+                            'approved_at' => null,
+                            'rejected_at' => null,
                         ]);
                         $livewire->dispatch('refreshHonor');
                         Notification::make()
@@ -331,10 +355,14 @@ class RincianHonorRelationManager extends RelationManager
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
+                    ->modalHeading('Approve Laporan Honor')
+                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
                     ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->action(function ($record, $livewire) {
                         $record->update([
                             'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                            'approved_at' => now(),
+                            'rejected_at' => null,
                         ]);
                         $livewire->dispatch('refreshHonor');
                         Notification::make()
@@ -347,17 +375,27 @@ class RincianHonorRelationManager extends RelationManager
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
+                    ->modalHeading('Reject Laporan Honor')
                     ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->form([
-                        Textarea::make('catatan_reject')
+                    ->schema([
+                        Textarea::make('catatan')
                             ->label('Alasan Reject')
+                            ->placeholder('Tuliskan alasan penolakan...')
+                            ->rows(3)
                             ->required(),
                     ])
                     ->action(function ($record, array $data, $livewire) {
                         $record->update([
                             'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
-                            'keterangan' => $data['catatan_reject'],
+                            'rejected_at' => now(),
+                            'approved_at' => null,
                         ]);
+                        
+                        $record->catatanRincianHonor()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
+
                         $livewire->dispatch('refreshHonor');
                         Notification::make()
                             ->title('Laporan Honor Telah Direject')

@@ -45,7 +45,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
     public ?string $activeRelationManager = null;
 
-    public function mount(int | string $record): void
+    public function mount(int|string $record): void
     {
         // 1. Jalankan mount bawaan untuk mengisi $this->record
         parent::mount($record);
@@ -67,16 +67,16 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     public function aktifRelation(): void
     {
         // 1. Cek apakah relasi linimasaProgramKerja KOSONG
-        if (! $this->record->linimasaProgramKerja()->exists()) {
+        if (!$this->record->linimasaProgramKerja()->exists()) {
             $this->activeRelationManager = 'linimasa';
 
             // 2. Cek apakah ada linimasa dengan kegiatan & status tertentu pada record INI
         } elseif (
             $this->record->linimasaProgramKerja()
-            ->where('kegiatan', 'Sinkronisasi budget event')
-            ->where('status', 0)
-            ->whereNull('aktual_selesai')
-            ->exists()
+                ->where('kegiatan', 'Sinkronisasi budget event')
+                ->where('status', 0)
+                ->whereNull('aktual_selesai')
+                ->exists()
         ) {
             $this->activeRelationManager = 'budget'; // Arahkan ke tab pertama
 
@@ -517,7 +517,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ->required(),
                                                 Toggle::make('make_pic_event')
                                                     ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
-                                                    ->default(false),
+                                                    ->default(true),
                                             ])
                                             ->action(function (array $data, $record) {
                                                 $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
@@ -693,7 +693,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                         Tab::make('Desain_Asli')
                                             ->label('Desain')
                                             ->visible(function ($record) {
-                                                return ! empty($record->tanggalPelaksanaanKegiatanDesain);
+                                                return !empty($record->tanggalPelaksanaanKegiatanDesain);
                                             })
                                             ->schema([
                                                 Section::make('Event')
@@ -792,7 +792,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusTujuan['data'])
                                     ->description($statusTujuan['is_found'] || $countTujuanKarakter > 0 ? 'Tujuan event sudah dibuat.' : 'Mulai dengan menambahkan data tujuan event.')
                                     ->icon($statusTujuan['icon'])
-                                    ->visible(fn() => ! $statusTujuan['is_found'])
+                                    ->visible(fn() => !$statusTujuan['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionTujuan', $statusTujuan, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editTujuan', [
                                             'record' => $idTanggalPelaksanaanKegiatan,
@@ -866,7 +866,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusPanitia['data'])
                                     ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
                                     ->icon($statusPanitia['icon'])
-                                    ->visible(fn() => ! $statusPanitia['is_found'])
+                                    ->visible(fn() => !$statusPanitia['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionPanitia', $statusPanitia, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editPanitia', [
                                             'record' => $idTanggalPelaksanaanKegiatan,
@@ -936,7 +936,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusMateri['data'])
                                     ->description($statusMateri['is_found'] ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk event ini.')
                                     ->icon($statusMateri['icon'])
-                                    ->visible(fn() => ! $statusMateri['is_found'])
+                                    ->visible(fn() => !$statusMateri['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionMateri', $statusMateri, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarMateri', [
                                             'record' => $idTanggalPelaksanaanKegiatan,
@@ -998,7 +998,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusSdm['data'])
                                     ->description($statusSdm['is_found'] ? 'Data sdm non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data sdm non panitia.')
                                     ->icon($statusSdm['icon'])
-                                    ->visible(fn() => ! $statusSdm['is_found'])
+                                    ->visible(fn() => !$statusSdm['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionSdm', $statusSdm, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editSdmNonPanitia', [
                                             'record' => $idTanggalPelaksanaanKegiatan,
@@ -1070,7 +1070,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusKebutuhan['data'])
                                     ->description($statusKebutuhan['is_found'] ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
                                     ->icon($statusKebutuhan['icon'])
-                                    ->visible(fn() => ! $statusKebutuhan['is_found'])
+                                    ->visible(fn() => !$statusKebutuhan['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionKebutuhan', $statusKebutuhan, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editDaftarKebutuhan', [
                                             'record' => $idTanggalPelaksanaanKegiatan,
@@ -1148,7 +1148,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                     ->heading($statusRundown['data'])
                                     ->description($statusRundown['is_found'] ? 'Data rundown sudah dikonfigurasi.' : 'Mulai dengan menambahkan rundown.')
                                     ->icon($statusRundown['icon'])
-                                    ->visible(fn() => ! $statusRundown['is_found'])
+                                    ->visible(fn() => !$statusRundown['is_found'])
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction('actionRundown', $statusRundown, route('filament.admin.resources.tanggal-pelaksanaan-kegiatans.editRundown', [
                                             'record' => $idTanggalPelaksanaanKegiatan,

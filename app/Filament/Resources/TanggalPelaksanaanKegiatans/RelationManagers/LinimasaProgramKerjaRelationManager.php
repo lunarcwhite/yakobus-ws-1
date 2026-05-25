@@ -312,7 +312,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             ->required(),
                         Toggle::make('make_pic_event')
                             ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
-                            ->default(false),
+                            ->default(true),
                     ])
                     ->action(function (array $data) {
                         $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
