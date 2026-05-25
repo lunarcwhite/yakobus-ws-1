@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class RincianHonor extends Model
 {
@@ -29,6 +30,25 @@ class RincianHonor extends Model
         'jumlah_honor' => 'float',
         'status_approval' => StatusApprovalPencairanAnggaran::class,
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function ($record) {
+            if ($record->wasChanged('bukti')) {
+                $oldFile = $record->getOriginal('bukti');
+
+                if ($oldFile && Storage::disk('public')->exists($oldFile)) {
+                    Storage::disk('public')->delete($oldFile);
+                }
+            }
+        });
+
+        static::deleted(function ($record) {
+            if ($record->bukti && Storage::disk('public')->exists($record->bukti)) {
+                Storage::disk('public')->delete($record->bukti);
+            }
+        });
+    }
 
     public function tanggalPelaksanaanKegiatan()
     {

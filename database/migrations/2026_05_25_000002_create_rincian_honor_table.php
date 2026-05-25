@@ -9,20 +9,22 @@ return new class extends Migration {
     {
         Schema::create('rincian_honor', function (Blueprint $table) {
             $table->id();
-            $table->string('bulan');
+            $table->string('bulan')->nullable();
             $table->string('kegiatan');
             $table->foreignId('id_tanggal_pelaksanaan_kegiatan')
+                ->nullable()
                 ->constrained('tanggal_pelaksanaan_kegiatan')
-                ->cascadeOnDelete();
+                ->cascadeOnDelete()->nullable();
             $table->foreignId('id_employee')
+                ->nullable()
                 ->constrained('employee')
                 ->cascadeOnDelete();
-            $table->string('nama_employee');
-            $table->date('tanggal_mulai');
-            $table->date('tanggal_selesai');
-            $table->float('jumlah_honor');
-            $table->string('keterangan')->nullable();
-            $table->string('bukti')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->date('tanggal_mulai')->nullable();
+            $table->date('tanggal_selesai')->nullable();
+            $table->float('jumlah_honor')->nullable();
+            $table->string('keterangan')->nullable()->nullable();
+            $table->string('bukti')->nullable()->nullable();
             $table->unsignedTinyInteger('status_approval')->default(0);
             $table->timestamps();
         });

@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Models\Employee;
+use App\Models\KategoriItemAnggaran;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -27,6 +29,30 @@ class RincianHonorRelationManager extends RelationManager
 
     protected static ?string $title = 'Rincian Honor';
 
+    protected ?int $kategoriHonorId = null;
+
+    protected function kategoriHonor(): ?int
+    {
+        if ($this->kategoriHonorId !== null) {
+            return $this->kategoriHonorId;
+        }
+
+        return $this->kategoriHonorId = KategoriItemAnggaran::where(
+            'nama_kategori_item_anggaran',
+            'Honorarium Kegiatan'
+        )->value('id');
+    }
+
+    protected function budgetHonor(): int|float
+    {
+        $kategoriHonor = $this->kategoriHonor();
+
+        return $this->ownerRecord
+            ->anggaranProgramKerja()
+            ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
+            ->sum('total_budget_line');
+    }
+
     public function isReadOnly(): bool
     {
         if (auth()->user()->hasRole('PIC') || $this->ownerRecord->id_employee == auth()->user()->employee->id) {
@@ -43,33 +69,37 @@ class RincianHonorRelationManager extends RelationManager
                     ->schema([
                         TextInput::make('bulan')
                             ->label('Bulan')
-                            ->required(),
+                            ->required()
+                            ->disabled()
+                            ->dehydrated(true)
+                            ->default(now()->translatedFormat('F')),
 
-                        TextInput::make('kegiatan')
+                        Textarea::make('kegiatan')
                             ->label('Kegiatan')
                             ->required(),
+                        Fieldset::make('Nama Aktor')
+                            ->schema([
+                                Select::make('id_employee')
+                                    ->label('Pilih dari list')
+                                    ->options(
+                                        Employee::query()
+                                            ->orderBy('nama')
+                                            ->pluck('nama', 'id')
+                                    )
+                                    ->searchable()
+                                    ->preload()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, $set) {
+                                        if ($state) {
+                                            $employee = Employee::find($state);
+                                            $set('nama_employee', $employee?->nama);
+                                        }
+                                    }),
 
-                        Select::make('id_employee')
-                            ->label('Employee')
-                            ->options(
-                                Employee::query()
-                                    ->orderBy('nama')
-                                    ->pluck('nama', 'id')
-                            )
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->afterStateUpdated(function ($state, $set) {
-                                if ($state) {
-                                    $employee = Employee::find($state);
-                                    $set('nama_employee', $employee?->nama);
-                                }
-                            })
-                            ->required(),
-
-                        TextInput::make('nama_employee')
-                            ->label('Nama Employee')
-                            ->required(),
+                                TextInput::make('nama_employee')
+                                    ->label('Nama')
+                                    ->belowContent('Input nama aktor secara manual jika tidak ada dalam list'),
+                            ])->columnSpanFull(),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
