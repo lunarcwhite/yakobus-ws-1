@@ -16,7 +16,7 @@ class PanduanGuru extends Page
     
     protected static ?string $navigationLabel = 'Panduan Guru';
     
-    protected static ?string $title = 'Panduan Guru SMA';
+    protected static ?string $title = 'Panduan Guru';
     
     protected ?string $heading = '';
 

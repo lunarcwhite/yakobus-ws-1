@@ -7,22 +7,27 @@ use App\Models\KategoriProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Override;
 use UnitEnum;
 
 class KalenderAkademik extends Page
 {
-     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
+    use HasPageShield;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
     
-        protected static string|UnitEnum|null $navigationGroup = 'Dokumen';
+    protected static string|UnitEnum|null $navigationGroup = 'Dokumen';
+    
     protected static ?string $navigationLabel = 'Kalender Pendidikan';
     
-    protected static ?string $title = 'Kalender Pendidikan SMA';
-    
+    protected static ?string $title = 'Kalender Pendidikan';
+
     protected ?string $heading = '';
 
     protected Width|string|null $maxContentWidth = 'full';
