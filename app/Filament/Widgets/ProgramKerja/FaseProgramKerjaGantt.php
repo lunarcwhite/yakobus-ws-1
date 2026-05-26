@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Widgets;
+namespace App\Filament\Widgets\ProgramKerja;
 
 // use App\Filament\Resources\LinimasaProgramKerjas\Pages\ViewLinimasaProgramKerja;
 

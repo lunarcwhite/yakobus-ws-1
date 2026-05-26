@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\DashboardAnggaran\Widgets;
+namespace App\Filament\Widgets\Anggaran;
 
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
@@ -16,43 +16,68 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Desain, Perencanaan, dan Persiapan per Unit/Divisi';
 
+    public ?string $filter = 'exclude_all';
     protected string|int|array $columnSpan = 'full';
+
+    public function mount(): void
+    {
+        $this->filter = 'exclude_all';
+        parent::mount();
+    }
 
     protected function getFilters(): ?array
     {
-        return null; // Grouping by all active organizations directly
+        return [
+            'exclude_all' => 'Kecualikan BOS & Investasi',
+            'exclude_bos' => 'Kecualikan BOS',
+            'exclude_investasi' => 'Kecualikan Investasi',
+            'show_all' => 'Tampilkan Semua Budget',
+        ];
     }
 
     protected function getOptions(): array
     {
+        $currentFilter = $this->filter ?: 'exclude_all';
+
+        $excludeBos = in_array($currentFilter, ['exclude_all', 'exclude_bos']);
+        $excludeInvestasi = in_array($currentFilter, ['exclude_all', 'exclude_investasi']);
+        $orgId = session('dashboard_filter_organization');
+
         $query = TanggalPelaksanaanKegiatan::query()
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->join('organization', 'program_kerja.id_organization', '=', 'organization.id')
+            ->whereNull('program_kerja.deleted_at')
             ->select([
                 'tanggal_pelaksanaan_kegiatan.id',
                 'program_kerja.id_organization',
                 'organization.nama_organization',
             ]);
 
+        if ($orgId) {
+            $query->where('program_kerja.id_organization', $orgId);
+        }
+
         \App\Utils\QueryUtils::applyAccessControl($query, 'programKerja');
-        BudgetPhaseCalculator::applyFilters($query, true, true);
+        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
 
         $events = $query
             ->addSelect([
-                'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery(true),
-                'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery(true),
+                'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
+                'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
             ])
             ->withSum([
-                'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) {
+                'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) use ($excludeBos) {
                     $query->where(
                         'status_approval',
                         StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
-                    )
-                    ->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                        $q->whereDoesntHave('sumberDana', function ($sq) {
-                            $sq->where('slug', 'bos');
+                    );
+                    if ($excludeBos) {
+                        $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
+                            $q->whereDoesntHave('sumberDana', function ($sq) {
+                                $sq->where('slug', 'bos');
+                            });
                         });
-                    });
+                    }
                 }
             ], 'total_pencairan')
             ->get();

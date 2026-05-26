@@ -4,11 +4,8 @@ namespace App\Filament\Pages\DashboardMonitoring;
 
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
-use App\Enums\StatusApproval;
-use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
 use App\Utils\QueryUtils;
-use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Carbon\Carbon;
 use Filament\Tables\Contracts\HasTable;
@@ -20,8 +17,6 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
-use App\Models\PanitiaEventFrekuensi;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -44,9 +39,9 @@ class DashboardMonitoring extends Page implements HasTable
     protected function getHeaderWidgets(): array
     {
         return [
-            \App\Filament\Pages\DashboardMonitoring\Widgets\DashboardMonitoringStatsOverview::class,
-            \App\Filament\Pages\DashboardMonitoring\Widgets\ProgresEventChartWidget::class,
-            \App\Filament\Pages\DashboardMonitoring\Widgets\SebaranFaseEventChartWidget::class,
+            \App\Filament\Widgets\Monitoring\DashboardMonitoringStatsOverview::class,
+            \App\Filament\Widgets\Monitoring\ProgresEventChartWidget::class,
+            \App\Filament\Widgets\Monitoring\SebaranFaseEventChartWidget::class,
         ];
     }
 

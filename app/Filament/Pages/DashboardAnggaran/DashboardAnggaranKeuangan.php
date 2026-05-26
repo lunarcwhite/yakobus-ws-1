@@ -3,6 +3,9 @@
 namespace App\Filament\Pages\DashboardAnggaran;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Filament\Widgets\Anggaran\BudgetPhaseChartWidget;
+use App\Filament\Widgets\Anggaran\AnggaranPerBulanChart;
+use App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use BackedEnum;
@@ -31,40 +34,54 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $query = TanggalPelaksanaanKegiatan::query()
-            ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
-            ->select([
-                'tanggal_pelaksanaan_kegiatan.*',
-                'program_kerja.nama_program_kerja as project_name',
-            ]);
-
-        \App\Utils\QueryUtils::applyAccessControl($query, 'programKerja');
-        BudgetPhaseCalculator::applyFilters($query, true, true);
-
         return $table
-            ->query(
-                $query
+            ->query(function () {
+                $filters = $this->tableFilters ?? [];
+
+                $excludeBos = ($filters['sumber_danas']['value'] ?? 'non-bos') === 'non-bos';
+                $excludeInvestasi = ($filters['investasi']['value'] ?? 'non-investasi') === 'non-investasi';
+                $orgId = $filters['id_organization']['value'] ?? null;
+
+                // Sync with session for widget consumption
+                session(['dashboard_exclude_bos' => $excludeBos]);
+                session(['dashboard_exclude_investasi' => $excludeInvestasi]);
+                session(['dashboard_filter_organization' => $orgId]);
+
+                $query = TanggalPelaksanaanKegiatan::query()
+                    ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
+                    ->whereNull('program_kerja.deleted_at')
+                    ->select([
+                        'tanggal_pelaksanaan_kegiatan.*',
+                        'program_kerja.nama_program_kerja as project_name',
+                    ]);
+
+                \App\Utils\QueryUtils::applyAccessControl($query, 'programKerja');
+                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
+
+                return $query
                     ->with([
                         'programKerja.organization'
                     ])
                     ->addSelect([
-                        'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery(true),
-                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery(true),
+                        'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
                     ])
                     ->withSum([
-                        'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) {
+                        'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) use ($excludeBos) {
                             $query->where(
                                 'status_approval',
                                 StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
-                            )
-                            ->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                                $q->whereDoesntHave('sumberDana', function ($sq) {
-                                    $sq->where('slug', 'bos');
+                            );
+                            if ($excludeBos) {
+                                $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
+                                    $q->whereDoesntHave('sumberDana', function ($sq) {
+                                        $sq->where('slug', 'bos');
+                                    });
                                 });
-                            });
+                            }
                         }
-                    ], 'total_pencairan')
-            )
+                    ], 'total_pencairan');
+            })
             ->groups([
                 Group::make('project_name')
                     ->label('Project')
@@ -102,6 +119,24 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
                 SelectFilter::make('id_organization')
                     ->label('Unit')
                     ->relationship('programKerja.organization', 'nama_organization'),
+                SelectFilter::make('sumber_danas')
+                    ->label('Sumber Dana')
+                    ->options([
+                        'all' => 'Semua Sumber Dana',
+                        'non-bos' => 'Kecualikan BOS',
+                    ])
+                    ->default('non-bos')
+                    ->selectablePlaceholder(false)
+                    ->query(fn($query) => $query),
+                SelectFilter::make('investasi')
+                    ->label('Investasi')
+                    ->options([
+                        'all' => 'Semua Project',
+                        'non-investasi' => 'Kecualikan Investasi',
+                    ])
+                    ->default('non-investasi')
+                    ->selectablePlaceholder(false)
+                    ->query(fn($query) => $query),
             ])
             ->striped();
     }
@@ -109,7 +144,9 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
     protected function getHeaderWidgets(): array
     {
         return [
-            \App\Filament\Pages\DashboardAnggaran\Widgets\BudgetPhaseChartWidget::class,
+            BudgetPhaseChartWidget::class,
+            AnggaranPerBulanChart::class,
+            AnggaranPerKategoriChart::class,
         ];
     }
 }

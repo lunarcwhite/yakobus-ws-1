@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\DashboardMonitoring\Widgets;
+namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;

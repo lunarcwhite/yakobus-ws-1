@@ -25,13 +25,26 @@ class QueryUtils
      */
     public static function getBudgetStats(array $filters = []): Builder
     {
-        $query = AnggaranProgramKerja::query();
+        $excludeBos = session('dashboard_exclude_bos', true);
+        $excludeInvestasi = session('dashboard_exclude_investasi', true);
+
+        $query = AnggaranProgramKerja::query()
+            ->whereNotNull('id_tanggal_pelaksanaan_kegiatan');
+
+        if ($excludeBos) {
+            $query->whereDoesntHave('sumberDana', function ($query) {
+                $query->where('slug', 'bos');
+            });
+        }
 
         self::applyAccessControl($query, 'programKerja');
 
-        $query->whereHas('programKerja', function ($q) use ($filters) {
-            // Mengecualikan program kerja yang memiliki relasi investasi
-            $q->doesntHave('programKerjaInvestasi');
+        $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi) {
+            $q->whereNull('deleted_at');
+
+            if ($excludeInvestasi) {
+                $q->doesntHave('programKerjaInvestasi');
+            }
             // ---------------------------
             if (!empty($filters['organization_id'])) {
                 $q->where('id_organization', $filters['organization_id']);
@@ -320,10 +333,12 @@ class QueryUtils
     public static function getBudgetStatsOwnerUnit(array $filters = []): Builder
     {
         return AnggaranProgramKerja::query()
+            ->whereNotNull('id_tanggal_pelaksanaan_kegiatan')
             ->whereDoesntHave('sumberDana', function ($query) {
                 $query->where('slug', 'bos');
             })
             ->whereHas('programKerja', function ($q) use ($filters) {
+                $q->whereNull('deleted_at');
                 // Mengecualikan program kerja yang memiliki relasi investasi
                 $q->doesntHave('programKerjaInvestasi');
                 // ---------------------------

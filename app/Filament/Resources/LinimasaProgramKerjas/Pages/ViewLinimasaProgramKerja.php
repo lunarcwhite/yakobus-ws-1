@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\LinimasaProgramKerjas\Pages;
 
 use App\Filament\Resources\LinimasaProgramKerjas\LinimasaProgramKerjaResource;
-use App\Livewire\FaseProgramKerjaGantt;
+use App\Filament\Widgets\ProgramKerja\FaseProgramKerjaGantt;
 use App\Models\FaseProgramKerja;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
