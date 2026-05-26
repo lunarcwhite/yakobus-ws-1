@@ -81,6 +81,7 @@ class KalenderAkademik extends Page
             foreach ($this->kategoriOptions as $opt) {
                 $this->kategoriEnabled[$opt['id']] = true;
             }
+            $this->kategoriEnabled['none'] = true;
             $this->selectedProgramKerja = [];
             return;
         }
@@ -103,6 +104,7 @@ class KalenderAkademik extends Page
             foreach ($this->kategoriOptions as $opt) {
                 $this->kategoriEnabled[$opt['id']] = in_array((string)$opt['id'], array_map('strval', $kategoriAktif));
             }
+            $this->kategoriEnabled['none'] = in_array('none', array_map('strval', $kategoriAktif));
 
             $this->selectedProgramKerja = $kalender->programKerja->pluck('id')->toArray();
         } else {
@@ -113,6 +115,7 @@ class KalenderAkademik extends Page
             foreach ($this->kategoriOptions as $opt) {
                 $this->kategoriEnabled[$opt['id']] = true;
             }
+            $this->kategoriEnabled['none'] = true;
             $this->selectedProgramKerja = [];
         }
     }

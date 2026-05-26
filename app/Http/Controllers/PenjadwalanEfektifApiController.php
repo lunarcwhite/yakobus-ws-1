@@ -15,6 +15,15 @@ class PenjadwalanEfektifApiController extends Controller
 {
     public function getPenjadwalanEfektif(Request $request)
     {
+        $user = $request->user();
+        if ($user && $user->hasRole('PIC') && !$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data penjadwalan berhasil diambil.',
+                'data' => [],
+            ], 200);
+        }
+
         // Eager load relationships to prevent N+1 query problems
         $query = PenjadwalanEfektif::with(['organization', 'kategoriPenjadwalan', 'kelas']);
 
@@ -58,6 +67,15 @@ class PenjadwalanEfektifApiController extends Controller
 
     public function getPenjadwalanEfektifKelas(Request $request)
     {
+        $user = $request->user();
+        if ($user && $user->hasRole('PIC') && !$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data jadwal harian berhasil diambil.',
+                'data' => [],
+            ], 200);
+        }
+
         $query = PenjadwalanEfektifKelas::with([
             'penjadwalanEfektif.kelas',
             'penjadwalanKelas',
