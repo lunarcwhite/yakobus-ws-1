@@ -93,15 +93,15 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProjectDiajukanNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\ProjectDiajukanNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\BalasanRevisiPLHNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Plh\BalasanRevisiPLHNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\BalasanRevisiKepalaUnitNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\BalasanRevisiKepalaUnitNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,

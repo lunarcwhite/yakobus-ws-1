@@ -1,10 +1,10 @@
 <?php
 
-use App\Http\Controllers\CetakKebutuhanController;
-use App\Http\Controllers\CetakRundownController;
-use App\Http\Controllers\CetakProgramKerjaController;
-use App\Http\Controllers\CetakProgramKerjaInvestasi;
-use App\Http\Controllers\SubmitPerencanaanProjectController;
+use App\Http\Controllers\Cetak\CetakKebutuhanController;
+use App\Http\Controllers\Cetak\CetakRundownController;
+use App\Http\Controllers\Cetak\CetakProgramKerjaController;
+use App\Http\Controllers\Cetak\CetakProgramKerjaInvestasi;
+use App\Http\Controllers\Web\SubmitPerencanaanProjectController;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
 use App\Utils\Formater\FormatTerbilang;
@@ -257,7 +257,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
         
-    Route::get('/kalender-akademik/{record}/preview', [\App\Http\Controllers\KalenderAkademikController::class, 'preview'])
+    Route::get('/kalender-akademik/{record}/preview', [\App\Http\Controllers\Web\KalenderAkademikController::class, 'preview'])
         ->name('kalender-akademik.preview');
 });
 

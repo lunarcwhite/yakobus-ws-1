@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Cetak;
+
+use App\Http\Controllers\Controller;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;

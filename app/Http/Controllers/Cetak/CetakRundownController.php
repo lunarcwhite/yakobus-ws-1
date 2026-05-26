@@ -1,27 +1,29 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Cetak;
+
+use App\Http\Controllers\Controller;
 
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
-class CetakKebutuhanController extends Controller
+class CetakRundownController extends Controller
 {
     public function cetak($id)
     {
         $record = TanggalFrekuensiPelaksanaanProject::with([
-            'kebutuhanEventPersiapan.rincianKebutuhanEventPersiapan'
+            'rundownPersiapan.rundownEventPersiapan.daftarMateriPersiapan'
         ])->findOrFail($id);
 
-        $pdf = Pdf::loadView('pdf.kebutuhan', [
+        $pdf = Pdf::loadView('pdf.rundown', [
             'record' => $record,
-            'title' => 'Daftar Kebutuhan Event',
+            'title' => 'Rundown Event',
         ]);
 
         $pdf->setPaper('a4', 'portrait');
 
-        $filename = 'Kebutuhan-Event-' . str_replace(' ', '-', $record->nama_event ?? $id) . '.pdf';
+        $filename = 'Rundown-Event-' . str_replace(' ', '-', $record->nama_event ?? $id) . '.pdf';
 
         return $pdf->stream($filename);
     }

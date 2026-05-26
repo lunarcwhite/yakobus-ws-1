@@ -4,6 +4,7 @@ namespace App\Filament\Pages\DashboardAnggaran;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Budget\BudgetPhaseCalculator;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
@@ -11,6 +12,8 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 class DashboardAnggaranKeuangan extends Page implements HasTable
@@ -20,7 +23,6 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ChartPie;
 
-
     protected static ?string $navigationLabel = 'Dashboard Budget';
 
     protected static ?string $title = 'Dashboard Budget';
@@ -29,20 +31,54 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
 
     public function table(Table $table): Table
     {
+        $query = TanggalPelaksanaanKegiatan::query()
+            ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
+            ->select([
+                'tanggal_pelaksanaan_kegiatan.*',
+                'program_kerja.nama_program_kerja as project_name',
+            ]);
+
+        \App\Utils\QueryUtils::applyAccessControl($query, 'programKerja');
+        BudgetPhaseCalculator::applyFilters($query, true, true);
+
         return $table
             ->query(
-                TanggalPelaksanaanKegiatan::query()
-                    ->addSelect([
-                        'budget_desain' => \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudgetSubquery(),
-                        'budget_perencanaan' => \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudgetSubquery(),
+                $query
+                    ->with([
+                        'programKerja.organization'
                     ])
-                    ->withSum(['pengajuanPencairanAnggaran as budget_persiapan' => function ($query) {
-                        $query->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
-                    }], 'total_pencairan')
+                    ->addSelect([
+                        'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery(true),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery(true),
+                    ])
+                    ->withSum([
+                        'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) {
+                            $query->where(
+                                'status_approval',
+                                StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
+                            )
+                            ->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
+                                $q->whereDoesntHave('sumberDana', function ($sq) {
+                                    $sq->where('slug', 'bos');
+                                });
+                            });
+                        }
+                    ], 'total_pencairan')
             )
+            ->groups([
+                Group::make('project_name')
+                    ->label('Project')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('project_name')
             ->columns([
+                TextColumn::make('programKerja.organization.nama_organization')
+                    ->label('Unit/Divisi')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
                 TextColumn::make('nama_kegiatan')
-                    ->label('Nama Program / Event')
+                    ->label('Nama Event')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
@@ -62,7 +98,18 @@ class DashboardAnggaranKeuangan extends Page implements HasTable
                     ->alignEnd()
                     ->sortable(),
             ])
-            ->defaultSort('created_at', 'desc')
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit')
+                    ->relationship('programKerja.organization', 'nama_organization'),
+            ])
             ->striped();
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            \App\Filament\Pages\DashboardAnggaran\Widgets\BudgetPhaseChartWidget::class,
+        ];
     }
 }

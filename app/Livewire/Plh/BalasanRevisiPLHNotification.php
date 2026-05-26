@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Livewire\Plh;
 
 use App\Models\BalasanRevisiProgramKerja;
 use App\Models\ProgramKerja;
@@ -79,7 +79,7 @@ class BalasanRevisiPLHNotification extends Component
 
     public function render()
     {
-        return view('livewire.balasan-revisi-plh-notification');
+        return view('livewire.plh.balasan-revisi-plh-notification');
     }
 
     public function picProject($project)

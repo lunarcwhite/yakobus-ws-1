@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Livewire\KepalaUnit;
 
 use App\Models\BalasanRevisiProgramKerja;
 use App\Models\ProgramKerja;
@@ -79,7 +79,7 @@ class BalasanRevisiKepalaUnitNotification extends Component
 
     public function render()
     {
-        return view('livewire.balasan-revisi-kepala-unit-notification');
+        return view('livewire.kepala-unit.balasan-revisi-kepala-unit-notification');
     }
 
     public function picProject($project)

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Livewire\KepalaUnit;
 
 use App\Enums\StatusApproval;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
@@ -65,7 +65,7 @@ class ProjectDiajukanNotification extends Component
 
     public function render()
     {
-        return view('livewire.project-diajukan-notification');
+        return view('livewire.kepala-unit.project-diajukan-notification');
     }
 
     public function picProject($idProgramKerja)

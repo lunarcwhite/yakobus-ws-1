@@ -1,13 +1,13 @@
 <?php
 
-use App\Http\Controllers\JpApiController;
-use App\Http\Controllers\PenjadwalanApiController;
-use App\Http\Controllers\PenjadwalanAuthApiController;
-use App\Http\Controllers\PenjadwalanEfektifApiController;
-use App\Http\Controllers\PenjadwalanGlobalApiController;
-use App\Http\Controllers\PenjadwalanKelasApiController;
-use App\Http\Controllers\PenjadwalanProjectApiController;
-use App\Http\Controllers\ProjectApiController;
+use App\Http\Controllers\Api\JpApiController;
+use App\Http\Controllers\Api\PenjadwalanApiController;
+use App\Http\Controllers\Api\PenjadwalanAuthApiController;
+use App\Http\Controllers\Api\PenjadwalanEfektifApiController;
+use App\Http\Controllers\Api\PenjadwalanGlobalApiController;
+use App\Http\Controllers\Api\PenjadwalanKelasApiController;
+use App\Http\Controllers\Api\PenjadwalanProjectApiController;
+use App\Http\Controllers\Api\ProjectApiController;
 use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;

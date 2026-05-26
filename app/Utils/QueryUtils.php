@@ -158,19 +158,21 @@ class QueryUtils
             $hasSpecialRole = false;
 
             // 1. PIC Project Access
-            if ($user->hasRole('PIC')) {
+            if ($user->hasRole('PIC') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
                 $hasSpecialRole = true;
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
-                $group->where(function ($q) use ($path, $user) {
-                    $q->whereHas($path, function ($sq) use ($user) {
-                        $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
-                            ->where('id_peran', PicProject::getId());
+                $group->where(function ($group) use ($path, $user) {
+                    $group->where(function ($q) use ($path, $user) {
+                        $q->whereHas($path, function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                                ->where('id_peran', PicProject::getId());
+                        });
                     });
                 });
             }
 
             // 2. PIC Event Access
-            if ($user->hasRole('PIC_EVENT')) {
+            if ($user->hasRole('PIC_EVENT') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
                 $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
                     if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
                         $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));

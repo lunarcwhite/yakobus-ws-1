@@ -15,57 +15,112 @@ class BudgetPhaseCalculator
      * jika tidak ada menggunakan AnggaranProgramKerja.
      *
      * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
      * @return float
      */
-    public static function getDesignBudget($event): float
+    public static function getDesignBudget($event, bool $excludeBos = true): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $backupQuery = \App\Models\UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId);
+        if ($excludeBos) {
+            $backupQuery->whereNotIn('id_sumber_dana', function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            });
+        }
 
         if ($backupQuery->exists()) {
             return (float) $backupQuery->sum('total_budget_line');
         }
 
-        return (float) AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId)->sum('total_budget_line');
+        $activeQuery = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        if ($excludeBos) {
+            $activeQuery->whereNotIn('id_sumber_dana', function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            });
+        }
+
+        return (float) $activeQuery->sum('total_budget_line');
     }
 
     /**
      * Menghitung total anggaran fase Perencanaan untuk sebuah TanggalPelaksanaanKegiatan.
-     * Murni mengambil dari AnggaranProgramKerja berjalan.
+     * Murni mengambil dari AnggaranProgramKerja berjalan JIKA data sudah dibackup ke UpdateAnggaranProgramKerja.
+     * Jika belum dibackup, maka belum masuk fase Perencanaan (mengembalikan 0).
      *
      * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
      * @return float
      */
-    public static function getPlanningBudget($event): float
+    public static function getPlanningBudget($event, bool $excludeBos = true): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        return (float) AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId)
-            ->sum('total_budget_line');
+        $hasBackup = \App\Models\UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId)->exists();
+        if (!$hasBackup) {
+            return 0.0;
+        }
+
+        $activeQuery = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        if ($excludeBos) {
+            $activeQuery->whereNotIn('id_sumber_dana', function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            });
+        }
+
+        return (float) $activeQuery->sum('total_budget_line');
     }
 
     /**
      * Subquery untuk digunakan dalam addSelect() pada query TanggalPelaksanaanKegiatan (contoh: di Filament Table)
      * untuk mendapatkan aggregate budget_desain secara efisien.
      */
-    public static function getDesignBudgetSubquery()
+    public static function getDesignBudgetSubquery(bool $excludeBos = true)
     {
-        return DB::raw("COALESCE(
-            (SELECT SUM(total_budget_line) FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id),
-            (SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id),
-            0
-        )");
+        $bosCondition = $excludeBos ? "AND id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos')" : "";
+        return DB::query()->selectRaw("CASE 
+            WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
+            THEN COALESCE((SELECT SUM(total_budget_line) FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
+            ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
+        END");
     }
 
     /**
      * Subquery untuk digunakan dalam addSelect() pada query TanggalPelaksanaanKegiatan (contoh: di Filament Table)
      * untuk mendapatkan aggregate budget_perencanaan secara efisien.
      */
-    public static function getPlanningBudgetSubquery()
+    public static function getPlanningBudgetSubquery(bool $excludeBos = true)
     {
-        return AnggaranProgramKerja::query()
-            ->whereColumn('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
-            ->selectRaw('SUM(anggaran_program_kerja.total_budget_line)');
+        $bosCondition = $excludeBos ? "AND id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos')" : "";
+        return DB::query()->selectRaw("CASE 
+            WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
+            THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
+            ELSE 0
+        END");
+    }
+
+    /**
+     * Menerapkan filter global untuk mengecualikan Investasi dan BOS pada query TanggalPelaksanaanKegiatan.
+     */
+    public static function applyFilters($query, bool $excludeBos = true, bool $excludeInvestasi = true)
+    {
+        if ($excludeInvestasi) {
+            $query->whereHas('programKerja', function ($q) {
+                $q->doesntHave('programKerjaInvestasi');
+            });
+        }
+
+        if ($excludeBos) {
+            $query->where(function ($q) {
+                $q->whereHas('anggaranProgramKerja', function ($sq) {
+                    $sq->whereNotIn('id_sumber_dana', function ($ssq) {
+                        $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+                })
+                ->orWhereDoesntHave('anggaranProgramKerja');
+            });
+        }
+
+        return $query;
     }
 }
