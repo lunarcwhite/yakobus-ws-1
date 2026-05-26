@@ -127,12 +127,19 @@ function rebuildEvents() {
       if (isNaN(dObj.getTime())) return;
       
       const blnStr = bulanOrder[dObj.getMonth()] + ' ' + dObj.getFullYear();
-      let tStr = dObj.getDate().toString();
+      const sBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      let tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]}`;
       
+      let dObj2 = dObj;
       if (tanggal_selesai && tanggal_selesai !== tanggal_mulai) {
-          const dObj2 = new Date(tanggal_selesai);
-          if (!isNaN(dObj2.getTime())) {
-              tStr = dObj.getDate() + '-' + dObj2.getDate();
+          const parsedEnd = new Date(tanggal_selesai);
+          if (!isNaN(parsedEnd.getTime())) {
+              dObj2 = parsedEnd;
+              if (dObj.getFullYear() !== dObj2.getFullYear()) {
+                  tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]} ${dObj.getFullYear()} - ${dObj2.getDate()} ${sBulan[dObj2.getMonth()]} ${dObj2.getFullYear()}`;
+              } else {
+                  tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]} - ${dObj2.getDate()} ${sBulan[dObj2.getMonth()]}`;
+              }
           }
       }
       
@@ -141,7 +148,9 @@ function rebuildEvents() {
           tanggal: tStr,
           deskripsi: deskripsi,
           kategori: kategori,
-          _dateObj: dObj
+          _dateObj: dObj,
+          _startDate: dObj,
+          _endDate: dObj2
       });
   }
 
@@ -172,6 +181,7 @@ function rebuildEvents() {
 
 function refresh() {
   rebuildEvents();
+  computeConflicts();
   renderNav();
   renderSection();
 }
@@ -207,8 +217,58 @@ function resetConfig() {
   refresh();
 }
 
+function computeConflicts() {
+    const activeEvents = CONFIG.events.filter(e => CONFIG.kategoriEnabled?.[e.kategori] !== false);
+    activeEvents.sort((a, b) => a._startDate.getTime() - b._startDate.getTime());
+    
+    const clusters = [];
+    let currentCluster = [];
+    let currentEnd = null;
+    
+    for (const ev of activeEvents) {
+        if (currentCluster.length === 0) {
+            currentCluster.push(ev);
+            currentEnd = ev._endDate.getTime();
+        } else {
+            if (ev._startDate.getTime() <= currentEnd) {
+                currentCluster.push(ev);
+                currentEnd = Math.max(currentEnd, ev._endDate.getTime());
+            } else {
+                if (currentCluster.length > 1) {
+                    clusters.push(currentCluster);
+                }
+                currentCluster = [ev];
+                currentEnd = ev._endDate.getTime();
+            }
+        }
+    }
+    if (currentCluster.length > 1) {
+        clusters.push(currentCluster);
+    }
+    
+    CONFIG.conflicts = clusters.map(cluster => {
+        const minStart = new Date(Math.min(...cluster.map(e => e._startDate.getTime())));
+        const maxEnd = new Date(Math.max(...cluster.map(e => e._endDate.getTime())));
+        
+        const formatDt = (d) => {
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+        };
+        let periodStr = formatDt(minStart);
+        if (minStart.getTime() !== maxEnd.getTime()) {
+            periodStr += ' s/d ' + formatDt(maxEnd);
+        }
+        
+        return {
+            periode: periodStr,
+            events: Array.from(new Set(cluster.map(e => e.deskripsi)))
+        };
+    });
+}
+
 function openPreview() {
   rebuildEvents();
+  computeConflicts();
   const html = buildPreviewHtml(CONFIG);
   const win = window.open('', '_blank');
   if (!win) {
@@ -219,6 +279,46 @@ function openPreview() {
   win.document.write(html);
   win.document.close();
 }
+
+function renderConflictsTable() {
+    if (!CONFIG.showConflicts) return '';
+    
+    if (!CONFIG.conflicts || CONFIG.conflicts.length === 0) {
+        return `<div class="mt-4 p-4 text-center text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg">Tidak ada jadwal yang berimpit.</div>`;
+    }
+
+    const rows = CONFIG.conflicts.map(cf => {
+        const eventsHtml = cf.events.map(e => `<li class="text-xs text-gray-700 mb-1">${escAttr(e)}</li>`).join('');
+        return `
+            <tr>
+                <td class="font-medium text-sm text-gray-900 align-top">
+                    ${escAttr(cf.periode)}
+                </td>
+                <td class="align-top">
+                    <ul class="list-disc pl-4 m-0">${eventsHtml}</ul>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    return `
+        <div class="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+            <table class="editor-table w-full">
+                <thead>
+                    <tr>
+                        <th style="width:30%">Periode Berimpit</th>
+                        <th>Daftar Kegiatan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rows}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+
 
 // =================== XLSX EXPORT / IMPORT ===================
 function downloadXlsx() {
@@ -561,9 +661,10 @@ function renderKaldik() {
           onchange="CONFIG.showConflicts = this.checked; markAsUnsaved(); renderSection()">
         <div class="flex-1">
           <div class="font-semibold text-sm text-gray-900">Tampilkan tabel bentrok jadwal di dokumen hasil print</div>
-          <div class="text-xs text-gray-600 mt-0.5">Analisa bentrok jadwal akan dihitung secara otomatis saat print.</div>
+          <div class="text-xs text-gray-600 mt-0.5">Analisa bentrok jadwal di bawah ini akan dihitung dan ditampilkan secara otomatis.</div>
         </div>
       </label>
+      ${renderConflictsTable()}
     </div>
   `;
 }
