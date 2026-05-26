@@ -151,7 +151,7 @@ function buildPreviewHtml(d) {
     .kal-head { background: linear-gradient(135deg, #92400e, #f59e0b); color: white; padding: 8px 12px; font-weight: 700; font-size: 13px; }
     .kal-table { width: 100%; border-collapse: collapse; font-size: 11px; }
     .kal-table td { padding: 4px 8px; border-bottom: 1px solid #fde68a; vertical-align: top; }
-    .kal-tgl { font-weight: 700; color: #92400e; white-space: nowrap; width: 80px; }
+    .kal-tgl { font-weight: 700; color: #92400e; width: 95px; line-height: 1.3; }
     @media print {
       .toolbar { display: none; }
       body { background: white; }
