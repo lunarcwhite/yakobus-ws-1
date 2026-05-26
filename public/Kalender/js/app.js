@@ -92,6 +92,11 @@ function initApp() {
                     icon: '📅'
                 });
             });
+            KATEGORI_MASTER.push({
+                id: 'none',
+                label: 'Tanpa Kategori',
+                icon: '📁'
+            });
             
             refresh();
         } catch (e) {
@@ -157,7 +162,7 @@ function rebuildEvents() {
   for (const pk of CONFIG.programKerjaOptions) {
     if (selected.has(String(pk.id))) {
       const dates = pk.tanggal_pelaksanaan_kegiatan || [];
-      const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : '';
+      const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : 'none';
 
       for (const tgl of dates) {
         const freq = parseInt(tgl.frekuensi);
@@ -421,7 +426,21 @@ function setSection(id) {
 
 // =================== PROGRAM KERJA SELECTOR ===================
 function addAllProgramKerja() {
-    CONFIG.selectedProgramKerja = CONFIG.programKerjaOptions.map(p => String(p.id));
+    const search = document.getElementById('pk-search')?.value || '';
+    const visiblePkIds = CONFIG.programKerjaOptions
+        .filter(pk => {
+            const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+            if (CONFIG.kategoriEnabled && CONFIG.kategoriEnabled[katId] === false) {
+                return false;
+            }
+            return pk.nama_program_kerja.toLowerCase().includes(search.toLowerCase());
+        })
+        .map(pk => String(pk.id));
+
+    const set = new Set(CONFIG.selectedProgramKerja.map(String));
+    visiblePkIds.forEach(id => set.add(id));
+    
+    CONFIG.selectedProgramKerja = Array.from(set);
     markAsUnsaved();
     refresh();
 }
@@ -435,12 +454,32 @@ function removeProgramKerja(id) {
 }
 
 function filterProgramKerja(search) {
+  if (search === undefined) {
+      search = document.getElementById('pk-search')?.value || '';
+  }
+  
+  const hasAnyEnabled = KATEGORI_MASTER.some(k => CONFIG.kategoriEnabled?.[k.id] !== false);
+  if (!hasAnyEnabled) {
+      const list = document.getElementById('pk-list');
+      if (list) {
+          list.innerHTML = `<div class="p-4 text-center text-xs text-gray-500">Tidak ada kategori yang dipilih</div>`;
+      }
+      return;
+  }
+
   const selectedSet = new Set(CONFIG.selectedProgramKerja.map(String));
   const optionsHtml = CONFIG.programKerjaOptions
     .filter(pk => !selectedSet.has(String(pk.id)))
-    .filter(pk => pk.nama_program_kerja.toLowerCase().includes(search.toLowerCase()))
+    .filter(pk => {
+        const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+        if (CONFIG.kategoriEnabled && CONFIG.kategoriEnabled[katId] === false) {
+            return false;
+        }
+        return pk.nama_program_kerja.toLowerCase().includes(search.toLowerCase());
+    })
     .map(pk => {
-        const kat = KATEGORI_MASTER.find(k => k.id === String(pk.id_kategori_program_kerja));
+        const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+        const kat = KATEGORI_MASTER.find(k => k.id === katId);
         const katLabel = kat ? `[${kat.label}]` : '';
         return `
           <div class="flex items-center justify-between p-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors">
@@ -478,24 +517,38 @@ function renderProgramKerjaSelector() {
       return `<div class="text-gray-500 text-sm p-4 text-center border rounded-lg">Belum ada Program Kerja untuk organisasi ini. Silakan buat Program Kerja terlebih dahulu.</div>`;
   }
 
-  // Available options as interactive list
-  const availableHtml = CONFIG.programKerjaOptions
-    .filter(pk => !selectedSet.has(String(pk.id)))
-    .map(pk => {
-        const kat = KATEGORI_MASTER.find(k => k.id === String(pk.id_kategori_program_kerja));
-        const katLabel = kat ? `[${kat.label}]` : '';
-        return `
-          <div class="flex items-center justify-between p-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors">
-            <div>
-              <div class="text-sm font-medium text-gray-900">${escAttr(pk.nama_program_kerja)}</div>
-              <div class="text-xs text-gray-500">${katLabel}</div>
-            </div>
-            <button onclick="addSpecificProgramKerja('${pk.id}')" class="btn btn-secondary !py-1.5 !px-3 text-xs shrink-0">Tambah</button>
-          </div>
-        `;
-    }).join('');
-    
-  const initialListHtml = availableHtml || `<div class="p-4 text-center text-xs text-gray-500">Semua program kerja sudah ditambahkan</div>`;
+  const hasAnyEnabled = KATEGORI_MASTER.some(k => CONFIG.kategoriEnabled?.[k.id] !== false);
+  let initialListHtml = '';
+
+  if (!hasAnyEnabled) {
+      initialListHtml = `<div class="p-4 text-center text-xs text-gray-500">Tidak ada kategori yang dipilih</div>`;
+  } else {
+      const availableHtml = CONFIG.programKerjaOptions
+        .filter(pk => !selectedSet.has(String(pk.id)))
+        .filter(pk => {
+            const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+            if (CONFIG.kategoriEnabled && CONFIG.kategoriEnabled[katId] === false) {
+                return false;
+            }
+            return true;
+        })
+        .map(pk => {
+            const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+            const kat = KATEGORI_MASTER.find(k => k.id === katId);
+            const katLabel = kat ? `[${kat.label}]` : '';
+            return `
+              <div class="flex items-center justify-between p-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors">
+                <div>
+                  <div class="text-sm font-medium text-gray-900">${escAttr(pk.nama_program_kerja)}</div>
+                  <div class="text-xs text-gray-500">${katLabel}</div>
+                </div>
+                <button onclick="addSpecificProgramKerja('${pk.id}')" class="btn btn-secondary !py-1.5 !px-3 text-xs shrink-0">Tambah</button>
+              </div>
+            `;
+        }).join('');
+        
+      initialListHtml = availableHtml || `<div class="p-4 text-center text-xs text-gray-500">Tidak ada program kerja yang tersedia / cocok</div>`;
+  }
 
   // Selected table rows
   const selectedList = CONFIG.programKerjaOptions.filter(pk => selectedSet.has(String(pk.id)));
@@ -503,7 +556,8 @@ function renderProgramKerjaSelector() {
   const rowsHtml = selectedList.length === 0 
     ? `<tr><td colspan="4" class="text-center text-gray-500 py-4">Belum ada Program Kerja yang dipilih.</td></tr>`
     : selectedList.map((pk) => {
-        const kat = KATEGORI_MASTER.find(k => k.id === String(pk.id_kategori_program_kerja));
+        const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+        const kat = KATEGORI_MASTER.find(k => k.id === katId);
         const katLabel = kat ? `${kat.icon} ${kat.label}` : '—';
         
         let tglLabel = '-';
@@ -568,9 +622,17 @@ function renderKaldik() {
   const enabledCount = KATEGORI_MASTER.filter((k) => CONFIG.kategoriEnabled?.[k.id]).length;
   const grouped = aggregateByKategori(CONFIG.events);
 
-    const kategoriList = KATEGORI_MASTER.map((k) => {
+  // Calculate project count per category for badges
+  const categoryProjectCounts = {};
+  CONFIG.programKerjaOptions.forEach(pk => {
+      const katId = pk.id_kategori_program_kerja ? String(pk.id_kategori_program_kerja) : 'none';
+      categoryProjectCounts[katId] = (categoryProjectCounts[katId] || 0) + 1;
+  });
+
+  const kategoriList = KATEGORI_MASTER.map((k) => {
     const bucket = grouped.get(k.id) || [];
     const enabled = !!CONFIG.kategoriEnabled?.[k.id];
+    const totalProjects = categoryProjectCounts[k.id] || 0;
     return `
       <label class="flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-amber-50/50 cursor-pointer border-b border-gray-100 last:border-0 transition">
         <input type="checkbox" class="w-4 h-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
@@ -578,7 +640,10 @@ function renderKaldik() {
           onchange="CONFIG.kategoriEnabled['${k.id}'] = this.checked; markAsUnsaved(); renderSection()">
         <span class="text-xl w-7 text-center">${k.icon}</span>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm text-gray-900 truncate">${escAttr(k.label)}</div>
+          <div class="font-medium text-sm text-gray-900 truncate">
+             ${escAttr(k.label)}
+             <span class="badge ml-2">${totalProjects} Project</span>
+          </div>
           <div class="text-xs text-gray-500 mt-0.5">${escAttr(rangeLabel(bucket) || '—')}</div>
         </div>
         <span class="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded shrink-0">${bucket.length} event</span>

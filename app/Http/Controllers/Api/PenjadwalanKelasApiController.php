@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 
 use App\Models\PenjadwalanKelas;
+use App\Models\ProgramKerja;
+use App\Slug\PicProject;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,12 +22,34 @@ class PenjadwalanKelasApiController extends Controller
             'jamPelajaran',
         ]);
 
+        $user = auth()->user();
+
         // 2. Optional Filter: By Unit Name (e.g., "SMA", "SMP")
         if ($request->has('unit_name') && $request->unit_name) {
             $unitName = $request->unit_name;
             $query->whereHas('kelas.organization', function ($q) use ($unitName) {
                 $q->where('nama_organization', $unitName);
             });
+        } elseif ($user && !$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgIds = [];
+            if ($user->id_organization) {
+                $orgIds[] = $user->id_organization;
+            }
+            if ($user->hasRole('PIC')) {
+                $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($user) {
+                    $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                       ->where('id_peran', PicProject::getId());
+                })->pluck('id_organization')->toArray();
+                $orgIds = array_merge($orgIds, $picOrgIds);
+            }
+
+            if (!empty($orgIds)) {
+                $query->whereHas('kelas', function($q) use ($orgIds) {
+                    $q->whereIn('id_organization', array_unique($orgIds));
+                });
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         // 3. Optional Filter: By specific Kelas ID
