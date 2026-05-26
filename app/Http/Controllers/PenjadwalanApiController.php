@@ -9,7 +9,9 @@ use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
+use App\Models\ProgramKerja;
 use App\Models\TanggalFrekuensiPenjadwalanEvent;
+use App\Slug\PicProject;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -61,7 +63,26 @@ class PenjadwalanApiController extends Controller
 
             // Filter Role Organization
             if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                $q->where('created_by', $user->id_organization);
+                $q->where(function ($queryGroup) use ($user) {
+                    $orgIds = [];
+                    if ($user->id_organization) {
+                        $orgIds[] = $user->id_organization;
+                    }
+                    
+                    if ($user->hasRole('PIC')) {
+                        $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                               ->where('id_peran', PicProject::getId());
+                        })->pluck('id_organization')->toArray();
+                        $orgIds = array_merge($orgIds, $picOrgIds);
+                    }
+                    
+                    if (!empty($orgIds)) {
+                        $queryGroup->whereIn('created_by', array_unique($orgIds));
+                    } else {
+                        $queryGroup->whereRaw('1 = 0');
+                    }
+                });
             }
 
             // Filter Jenjang/Kelas

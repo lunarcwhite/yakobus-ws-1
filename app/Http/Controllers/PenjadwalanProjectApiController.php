@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -235,12 +236,7 @@ class PenjadwalanProjectApiController extends Controller
                 });
             }
 
-            $user = Auth::user();
-            if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                $q->whereHas('programKerja', function ($sq) use ($user) {
-                    $sq->where('id_organization', $user->id_organization);
-                });
-            }
+            QueryUtils::applyAccessControl($q, 'programKerja');
 
             if ($request->has('id_unit') && $request->id_unit) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
