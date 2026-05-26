@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Formater;
 
 use App\Models\ProgramKerja;
 use App\Slug\PicProject;

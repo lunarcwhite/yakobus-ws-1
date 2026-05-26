@@ -5,7 +5,7 @@ namespace App\Filament\Resources\AnggaranProgramKerjas\Pages;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;

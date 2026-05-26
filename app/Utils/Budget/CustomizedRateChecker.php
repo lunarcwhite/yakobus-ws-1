@@ -3,7 +3,7 @@
 namespace App\Utils\Budget;
 
 use App\Models\ItemAnggaran;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 
 class CustomizedRateChecker
 {

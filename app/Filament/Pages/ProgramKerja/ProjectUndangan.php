@@ -5,7 +5,7 @@ namespace App\Filament\Pages\ProgramKerja;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
-use App\Utils\ProgramKerjaPicPicker;
+use App\Utils\Formater\ProgramKerjaPicPicker;
 use App\Utils\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;

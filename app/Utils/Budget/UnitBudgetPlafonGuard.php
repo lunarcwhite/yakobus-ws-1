@@ -4,7 +4,7 @@ namespace App\Utils\Budget;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Illuminate\Support\Facades\Cache;
 

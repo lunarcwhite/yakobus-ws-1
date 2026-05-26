@@ -123,7 +123,7 @@
                     <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">Project Bentrok:</span>
                     <ul style="list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;">
                         @foreach($conflicts['programs'] as $p)
-                            <li style="margin-bottom: 4px;"><span>{{ $p->nama_program_kerja }}</span> <span style="font-size: 0.85em; color: #9CA3AF; margin-left: 6px;">{{ \App\Utils\FormatRangeTanggal::format($p->real_start_date, $p->real_end_date) }}</span></li>
+                            <li style="margin-bottom: 4px;"><span>{{ $p->nama_program_kerja }}</span> <span style="font-size: 0.85em; color: #9CA3AF; margin-left: 6px;">{{ \App\Utils\Formater\FormatRangeTanggal::format($p->real_start_date, $p->real_end_date) }}</span></li>
                         @endforeach
                     </ul>
                 </div>

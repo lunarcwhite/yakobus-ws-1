@@ -39,7 +39,7 @@
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
                             <h4 style="font-weight: 600; font-size: 16px; color: #991b1b;">
-                                Jumlah: {{ \App\Utils\FormatAngkaJadiMataUang::rupiah($pencairan->total_pencairan) }}
+                                Jumlah: {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($pencairan->total_pencairan) }}
                             </h4>
                             <p style="font-size: 14px; color: #374151; margin-top: 4px;">
                                 Event: <strong>{{ $pencairan->tanggalPelaksanaanKegiatan->nama_kegiatan ?? 'N/A' }}</strong>

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Utils;
+namespace App\Utils\Formater;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;

@@ -119,7 +119,7 @@ class DashboardMonitoring extends Page implements HasTable
                         if (!auth()->user()->hasRole('PIC')) {
                             $programKerja = $record->tanggalPelaksanaanKegiatan?->programKerja ?? null;
                             if ($programKerja) {
-                                return \App\Utils\ProgramKerjaPicPicker::getRaw($programKerja);
+                                return \App\Utils\Formater\ProgramKerjaPicPicker::getRaw($programKerja);
                             }
                         }
 

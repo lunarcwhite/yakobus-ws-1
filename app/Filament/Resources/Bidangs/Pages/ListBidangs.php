@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Bidangs\Pages;
 
 use App\Filament\Resources\Bidangs\BidangResource;
-use App\Utils\FormatBidangCodeUtils;
+use App\Utils\Formater\FormatBidangCodeUtils;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;

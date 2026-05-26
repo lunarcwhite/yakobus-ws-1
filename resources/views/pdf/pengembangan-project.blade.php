@@ -47,7 +47,7 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $record->nama_program_kerja }}</td>
                 <td>{{ $record->organization->nama_organization }}</td>
-                <td>{{ \App\Utils\ProgramKerjaPicPicker::get($record) }}</td>
+                <td>{{ \App\Utils\Formater\ProgramKerjaPicPicker::get($record) }}</td>
             </tr>
             @endforeach
         </tbody>

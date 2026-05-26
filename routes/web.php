@@ -7,7 +7,7 @@ use App\Http\Controllers\CetakProgramKerjaInvestasi;
 use App\Http\Controllers\SubmitPerencanaanProjectController;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
-use App\Utils\FormatTerbilang;
+use App\Utils\Formater\FormatTerbilang;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Route;

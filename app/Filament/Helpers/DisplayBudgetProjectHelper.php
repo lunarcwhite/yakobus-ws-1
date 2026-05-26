@@ -3,7 +3,7 @@
 namespace App\Filament\Helpers;
 
 use App\Models\ProgramKerja;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Illuminate\Support\HtmlString;
 
 class DisplayBudgetProjectHelper

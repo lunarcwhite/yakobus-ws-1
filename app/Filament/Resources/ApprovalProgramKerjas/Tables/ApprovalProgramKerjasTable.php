@@ -13,7 +13,7 @@ use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Carbon\Carbon;
 use Filament\Actions\Action;

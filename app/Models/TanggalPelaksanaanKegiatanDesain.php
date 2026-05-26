@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Enums\StatusFrekuensi;
-use App\Utils\FormatRangeTanggal;
+use App\Utils\Formater\FormatRangeTanggal;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 

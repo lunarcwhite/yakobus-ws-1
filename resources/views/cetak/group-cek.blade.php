@@ -252,7 +252,7 @@
             </tr>
             <tr>
                 <td colspan="5" class="text-center font-bold" style="background-color: #f8fafc; padding: 10px;">TERBILANG RUPIAH</td>
-                <td colspan="2" class="font-bold" style="background-color: #f8fafc; padding: 10px; text-transform: uppercase; color: #0f172a;">{{ strtoupper(\App\Utils\FormatTerbilang::make($total)) }} RUPIAH</td>
+                <td colspan="2" class="font-bold" style="background-color: #f8fafc; padding: 10px; text-transform: uppercase; color: #0f172a;">{{ strtoupper(\App\Utils\Formater\FormatTerbilang::make($total)) }} RUPIAH</td>
             </tr>
         </tfoot>
     </table>

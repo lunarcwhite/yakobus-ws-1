@@ -42,7 +42,7 @@
                                 Nama event: {{ $proposal->tanggalPelaksanaanKegiatan->nama_kegiatan ?? 'Nama Event Tidak Ada' }}
                             </h4>
                             <h3 style="font-weight: 600; font-size: 16px; color: #000000;">
-                                Event budget: {{ \App\Utils\FormatAngkaJadiMataUang::rupiah($proposal->tanggalPelaksanaanKegiatan?->anggaranProgramKerja()->sum('total_budget_line'))  ?? 'Rp 0' }}
+                                Event budget: {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($proposal->tanggalPelaksanaanKegiatan?->anggaranProgramKerja()->sum('total_budget_line'))  ?? 'Rp 0' }}
                             </h3>
                             <h2 style="font-weight: 600; font-size: 16px; color: #000000;">
                                 Nama project: {{ $proposal->programKerja->nama_program_kerja ?? 'Nama Project Tidak Ada' }}

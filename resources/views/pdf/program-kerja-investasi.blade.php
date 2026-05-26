@@ -299,7 +299,7 @@
 
                 <td class="text-center" @if($hasBudget) style="border-bottom: none;" @endif>{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-center" @if($hasBudget) style="border-bottom: none;" @endif>{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
-                <td class="text-left" style="font-size: 8.5pt; @if($hasBudget) border-bottom: none; @endif">{{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}</td>
+                <td class="text-left" style="font-size: 8.5pt; @if($hasBudget) border-bottom: none; @endif">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
             </tr>
 
             @if($hasBudget)

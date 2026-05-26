@@ -5,7 +5,7 @@ namespace App\Filament\Resources\Bidangs\Pages;
 use App\Filament\Resources\Bidangs\BidangResource;
 use App\Models\Bidang;
 use App\Models\Organization;
-use App\Utils\FormatBidangCodeUtils;
+use App\Utils\Formater\FormatBidangCodeUtils;
 use App\Utils\RenumberBidangCodeUtils;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;

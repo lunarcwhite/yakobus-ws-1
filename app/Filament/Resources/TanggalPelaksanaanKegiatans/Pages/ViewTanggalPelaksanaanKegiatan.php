@@ -34,7 +34,7 @@ use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Enums\FasePerencanaan;
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaProgramKerja;

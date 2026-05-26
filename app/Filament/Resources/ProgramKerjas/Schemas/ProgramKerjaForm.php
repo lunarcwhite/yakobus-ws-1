@@ -11,7 +11,7 @@ use App\Models\Kelas;
 use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\Peran;
-use App\Utils\KategoriOutcomeMaper;
+use App\Utils\Formater\KategoriOutcomeMaper;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Closure;
 use Filament\Actions\Action;

@@ -8,7 +8,7 @@ use App\Filament\Helpers\DisplayBudgetProjectHelper;
 use App\Filament\Helpers\PlafonBadgeHelper;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;

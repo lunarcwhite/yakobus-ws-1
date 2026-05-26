@@ -4,7 +4,7 @@ namespace App\Filament\Widgets\Anggaran;
 
 
 use App\Enums\StatusApproval;
-use App\Utils\FormatAngkaJadiMataUang;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\QueryUtils;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;

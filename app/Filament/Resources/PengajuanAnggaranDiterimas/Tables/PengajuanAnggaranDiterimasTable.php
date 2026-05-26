@@ -4,7 +4,7 @@ namespace App\Filament\Resources\PengajuanAnggaranDiterimas\Tables;
 
 use App\Models\PengajuanAnggaranDiambil;
 use App\Models\PengajuanAnggaranDiterima;
-use App\Utils\FormatTerbilang;
+use App\Utils\Formater\FormatTerbilang;
 use App\Utils\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;

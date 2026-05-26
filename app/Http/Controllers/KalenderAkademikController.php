@@ -22,19 +22,19 @@ class KalenderAkademikController extends Controller
 
         foreach ($kalender->programKerja as $pk) {
             $kategoriId = (string) $pk->id_kategori_program_kerja;
-            
+
             if (!empty($kategoriAktif) && !in_array($kategoriId, $kategoriAktif)) {
                 continue;
             }
-            
+
             foreach ($pk->tanggalPelaksanaanKegiatan as $tgl) {
                 if ($tgl->tanggal_mulai_kegiatan) {
                     $bulanTahun = \Carbon\Carbon::parse($tgl->tanggal_mulai_kegiatan)->translatedFormat('F Y');
-                    $tanggalFormat = \App\Utils\FormatRangeTanggal::format($tgl->tanggal_mulai_kegiatan, $tgl->tanggal_selesai_kegiatan, false);
-                    
+                    $tanggalFormat = \App\Utils\Formater\FormatRangeTanggal::format($tgl->tanggal_mulai_kegiatan, $tgl->tanggal_selesai_kegiatan, false);
+
                     // Remove year from tanggalFormat for concise display like "11-12"
                     $tanggalSingkat = preg_replace('/\s+\d{4}$/', '', $tanggalFormat);
-                    
+
                     $events[] = [
                         'bulanTahun' => $bulanTahun,
                         'bulanTahunParsed' => \Carbon\Carbon::parse($tgl->tanggal_mulai_kegiatan)->startOfMonth(),
@@ -46,8 +46,8 @@ class KalenderAkademikController extends Controller
                 }
             }
         }
-        
-        usort($events, function($a, $b) {
+
+        usort($events, function ($a, $b) {
             return $a['bulanTahunParsed'] <=> $b['bulanTahunParsed'];
         });
 
@@ -65,6 +65,7 @@ class KalenderAkademikController extends Controller
                 $conflicts = $checker->check();
             }
         }
-        
+
         return view('kalender-akademik-preview', compact('kalender', 'groupedEvents', 'kategoriList', 'totalEvents', 'conflicts'));
     }
+}

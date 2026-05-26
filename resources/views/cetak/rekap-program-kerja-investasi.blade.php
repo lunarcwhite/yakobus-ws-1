@@ -388,7 +388,7 @@
                             <td class="text-center">
                                 {{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}
                             </td>
-                            <td>{{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}</td>
+                            <td>{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
                         </tr>
 
                         @if($anggaran->isNotEmpty())
