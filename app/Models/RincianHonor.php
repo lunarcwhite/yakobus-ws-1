@@ -22,6 +22,9 @@ class RincianHonor extends Model
         'keterangan',
         'bukti',
         'status_approval',
+        'submitted_at',
+        'approved_at',
+        'rejected_at',
     ];
 
     protected $casts = [
@@ -29,6 +32,9 @@ class RincianHonor extends Model
         'tanggal_selesai' => 'date',
         'jumlah_honor' => 'float',
         'status_approval' => StatusApprovalPencairanAnggaran::class,
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -58,5 +64,10 @@ class RincianHonor extends Model
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    public function catatanRincianHonor()
+    {
+        return $this->hasMany(CatatanRincianHonor::class, 'id_rincian_honor', 'id');
     }
 }

@@ -175,6 +175,7 @@ class AdminPanelProvider extends PanelProvider
                 'Pelaksanaan Project',
                 'Pelaporan Project',
                 'Approval Pengajuan',
+                'Approval Laporan',
                 'Satuan Item Anggaran',
                 'Penjadwalan',
                 'Lainnya',
