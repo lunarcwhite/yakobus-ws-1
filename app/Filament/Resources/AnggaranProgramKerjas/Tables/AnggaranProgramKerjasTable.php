@@ -3,13 +3,14 @@
 namespace App\Filament\Resources\AnggaranProgramKerjas\Tables;
 
 use App\Enums\StatusApproval;
-use App\Filament\Components\StatusKepemilikanText;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\PlafonBadgeHelper;
+use App\Filament\Components\Fields\StatusKepemilikanText;
+use App\Utils\Budget\DisplayBudgetProjectHelper;
+use App\Utils\Budget\PlafonBadgeHelper;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -30,7 +31,7 @@ class AnggaranProgramKerjasTable
             )
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: QueryUtils::getGrandTotalOwnerUnit([
+                    amount: BudgetStat::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
                             : $user->id_organization,

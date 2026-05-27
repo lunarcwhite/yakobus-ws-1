@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Utils\Database;
+
+use Illuminate\Support\Facades\Auth;
+use App\Slug\PicProject;
+use App\Models\TanggalPelaksanaanKegiatan;
+
+class QueryUtils
+{
+    /**
+     * ACCESS CONTROL LOGIC (ACL)
+     * Ubah Builder menjadi mixed atau gunakan interface yang lebih luas
+     */
+    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $forCalculateBudget = false)
+    {
+        // Pastikan kita bekerja dengan query builder dari relasi jika yang diberikan adalah relasi
+        // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
+
+        $user = Auth::user();
+        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) return $query;
+
+        $userOrgId = $user->id_organization;
+
+        // Tambahkan pengecekan ini untuk keamanan
+        $query->where(function ($group) use ($forCalculateBudget, $userOrgId, $relationToProgram, $user, $query) {
+            $hasSpecialRole = false;
+
+            // 1. PIC Project Access
+            if ($user->hasRole('PIC') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+                $hasSpecialRole = true;
+                $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
+                $group->where(function ($group) use ($path, $user) {
+                    $group->where(function ($q) use ($path, $user) {
+                        $q->whereHas($path, function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
+                                ->where('id_peran', PicProject::getId());
+                        });
+                    });
+                });
+            }
+
+            // 2. PIC Event Access
+            if ($user->hasRole('PIC_EVENT') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+                $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
+                    if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
+                        $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                    } else {
+                        $path = 'tanggalPelaksanaanKegiatan';
+                        if ($relationToProgram && !method_exists($query->getModel(), 'tanggalPelaksanaanKegiatan')) {
+                            $path = $relationToProgram . '.tanggalPelaksanaanKegiatan';
+                        }
+                        $q->whereHas($path, function ($sq) use ($user) {
+                            $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
+                        });
+                    }
+                };
+
+                if ($hasSpecialRole) {
+                    $group->orWhere($eventCondition);
+                } else {
+                    $group->where($eventCondition);
+                    $hasSpecialRole = true;
+                }
+            }
+
+            // 3. Default Organization Access (if no special roles)
+            if (!$hasSpecialRole) {
+                if ($relationToProgram) {
+                    $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
+                } else {
+                    $group->where('id_organization', $userOrgId);
+                }
+                if (!$forCalculateBudget) {
+                    $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
+                    $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
+                        $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    });
+                }
+            }
+        });
+
+        return $query;
+    }
+}

@@ -3,18 +3,18 @@
 namespace App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\IssuePickerFormHelper;
-use App\Filament\Helpers\ListOfCatatanExecutiveDirectorForIssuePickerFormHelper;
-use App\Filament\Helpers\OrganizationApprovalHeaderHelper;
-use App\Filament\Helpers\OrganizationValidationBadgeHelper;
-use App\Filament\Helpers\OrganizationValidationModalHelper;
+use App\Utils\ScheduleConflict\IssuePickerFormHelper;
+use App\Utils\ScheduleConflict\ListOfCatatanExecutiveDirectorForIssuePickerFormHelper;
+use App\Utils\ScheduleConflict\OrganizationApprovalHeaderHelper;
+use App\Utils\ScheduleConflict\OrganizationValidationBadgeHelper;
+use App\Utils\ScheduleConflict\OrganizationValidationModalHelper;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
 use App\Utils\Formater\OrganizationIssueListMapper;
-use App\Utils\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -68,7 +68,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->money('IDR', locale: 'id')
                 ->state(function ($record) {
                     if (!isset(self::$memoizedGrandTotal[$record->id])) {
-                        self::$memoizedGrandTotal[$record->id] = QueryUtils::getGrandTotalOwnerUnit([
+                        self::$memoizedGrandTotal[$record->id] = BudgetStat::getGrandTotalOwnerUnit([
                             'organization_id' => $record->id
                         ]);
                     }
@@ -158,7 +158,7 @@ class ApprovalProgramKerjaPLHSTable
                         ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                         ->update($payload);
 
-                    \App\Utils\CacheStd::clearProgramKerjaCache((int) $record->id);
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $record->id);
 
                     Notification::make()
                         ->title('Semua project unit/division ini telah di approve.')

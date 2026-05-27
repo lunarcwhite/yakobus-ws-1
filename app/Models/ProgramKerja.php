@@ -14,7 +14,7 @@ use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Formater\ProgramKerjaPicPicker;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
 

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\RincianHonors\Schemas;
 
-use App\Filament\Components\CatatanPengajuanSection;
+use App\Filament\Components\Section\CatatanPengajuanSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Fieldset;

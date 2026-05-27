@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
-use App\Filament\Helpers\EventPlanningHelper;
+use App\Utils\Event\EventPlanningHelper;
 
 
 class ApprovalProposalsTable

@@ -61,7 +61,7 @@ class KalenderAkademikController extends Controller
         if ($kalender->show_conflicts && $kalender->programKerja->count() > 0) {
             $allEvents = $kalender->programKerja->flatMap->tanggalPelaksanaanKegiatan;
             if ($allEvents->count() > 0) {
-                $checker = (new \App\Utils\ScheduleConflictChecker())
+                $checker = (new \App\Utils\ScheduleConflict\ScheduleConflictChecker())
                     ->setOrganizationId($kalender->id_organization)
                     ->setActivities($allEvents);
                 $conflicts = $checker->check();

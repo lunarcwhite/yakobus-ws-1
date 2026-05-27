@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
-use App\Filament\Components\ProgramKerjaTabs;
-use App\Filament\Components\ProjectRevisionSchema;
+use App\Filament\Components\Tabs\ProgramKerjaTabs;
+use App\Filament\Components\Schema\ProjectRevisionSchema;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\BuatCatatanRevisi;

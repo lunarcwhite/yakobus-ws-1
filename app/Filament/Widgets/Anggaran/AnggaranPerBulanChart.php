@@ -4,7 +4,7 @@ namespace App\Filament\Widgets\Anggaran;
 
 use App\Models\Organization;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
@@ -49,7 +49,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
     protected function getHeading(): string
     {
         // Menggunakan GrandTotal dari QueryUtils untuk heading dinamis
-        $total = QueryUtils::getBudgetPerMonth([
+        $total = BudgetStat::getBudgetPerMonth([
             'organization_id' => $this->filter
         ])->sum('total');
 
@@ -72,7 +72,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
     protected function getOptions(): array
     {
         // Memanggil fungsi distribusi yang sudah kita buat di QueryUtils
-        $distribusiBulan = QueryUtils::getBudgetPerMonth([
+        $distribusiBulan = BudgetStat::getBudgetPerMonth([
             'organization_id' => $this->filter
         ]);
 

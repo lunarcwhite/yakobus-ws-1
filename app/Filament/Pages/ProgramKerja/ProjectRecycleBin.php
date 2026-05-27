@@ -5,7 +5,7 @@ namespace App\Filament\Pages\ProgramKerja;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Utils\Formater\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -27,7 +27,7 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
     use HasPageShield;
     use InteractsWithTable;
 
-    protected string $view = 'filament.pages.project-recycle-bin';
+    protected string $view = 'filament.pages.program-kerja.project-recycle-bin';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Trash;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';

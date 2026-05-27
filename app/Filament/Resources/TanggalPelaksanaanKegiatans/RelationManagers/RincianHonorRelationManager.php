@@ -29,7 +29,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use App\Filament\Components\CatatanPengajuanSection;
+use App\Filament\Components\Section\CatatanPengajuanSection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 

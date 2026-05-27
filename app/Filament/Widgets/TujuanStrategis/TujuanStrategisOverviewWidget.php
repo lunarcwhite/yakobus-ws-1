@@ -6,7 +6,8 @@ use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use App\Models\TujuanStrategis;
 use App\Models\ProgramKerja;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\ProgramKerja\TujuanStrategis as TujuanStrategisUtil;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Filament\Schemas\Components\Group;
@@ -26,7 +27,7 @@ class TujuanStrategisOverviewWidget extends BaseWidget
         $totalTujuan = TujuanStrategis::count();
 
         // 2. Objectives yang ada project-nya (Gunakan Utility untuk ACL)
-        $tujuanWithPrograms = QueryUtils::getCountTujuanWithPrograms();
+        $tujuanWithPrograms = TujuanStrategisUtil::getCountTujuanWithPrograms();
 
         return [
             Group::make([

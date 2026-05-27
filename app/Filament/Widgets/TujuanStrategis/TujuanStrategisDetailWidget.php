@@ -5,7 +5,8 @@ namespace App\Filament\Widgets\TujuanStrategis;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
 use App\Models\TujuanStrategis;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\ProgramKerja\TujuanStrategis as TujuanStrategisUtil;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
@@ -33,7 +34,7 @@ class TujuanStrategisDetailWidget extends BaseWidget
         $isPrivileged = $user->hasRole(['PLH', 'SUPER_ADMIN']);
 
         return $table
-            ->query(fn() => QueryUtils::getTujuanStrategisStats()) // Panggil Utility
+            ->query(fn() => TujuanStrategisUtil::getTujuanStrategisStats()) // Panggil Utility
             ->searchable(false)
             ->columns([
                 TextColumn::make('tujuan_strategis')

@@ -7,7 +7,7 @@ use App\Models\Organization;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncToCalendar;
 use App\Traits\HandlesDraftAction;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;

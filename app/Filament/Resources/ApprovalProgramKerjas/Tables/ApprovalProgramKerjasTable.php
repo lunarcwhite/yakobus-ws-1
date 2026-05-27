@@ -6,15 +6,16 @@ use App\Enums\StatusApproval;
 use App\Filament\Actions\ApproveProgramKerjaAction;
 use App\Filament\Actions\CekRenstraAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
-use App\Filament\Components\ValidasiJadwalText;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\DisplayProjectHelper;
-use App\Filament\Helpers\PlafonBadgeHelper;
+use App\Filament\Components\Fields\ValidasiJadwalText;
+use App\Utils\Budget\DisplayBudgetProjectHelper;
+use App\Utils\ProgramKerja\DisplayProjectHelper;
+use App\Utils\Budget\PlafonBadgeHelper;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -49,7 +50,7 @@ class ApprovalProgramKerjasTable
         return $table
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: QueryUtils::getGrandTotal([
+                    amount: BudgetStat::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
                             : $user->id_organization,

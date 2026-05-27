@@ -3,7 +3,7 @@
 namespace App\Filament\Widgets\ProgramKerja;
 
 use App\Models\Organization;
-use App\Utils\QueryUtils;
+use App\Utils\ProgramKerja\ProgramKerjaStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
@@ -24,12 +24,12 @@ class ProkerPerUnitChart extends ApexChartWidget
 
     public static function canView(): bool
     {
-        return Auth::user()->hasAnyRole(['PLH', 'SUPER_ADMIN']);
+        return Auth::user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN']);
     }
 
     protected function getOptions(): array
     {
-        $data = QueryUtils::getProkerPerUnit();
+        $data = ProgramKerjaStat::getProkerPerUnit();
 
         $labels = $data->pluck('name')->toArray();
         $counts = $data->pluck('count')->toArray();

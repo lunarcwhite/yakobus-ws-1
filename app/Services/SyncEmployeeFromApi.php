@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Employee;
-use App\Utils\Ws4Client;
+use App\Utils\Api\Ws4Client;
 use Illuminate\Support\Facades\Log;
 
 class SyncEmployeeFromApi

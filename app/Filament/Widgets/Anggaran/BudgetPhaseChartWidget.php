@@ -57,7 +57,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             $query->where('program_kerja.id_organization', $orgId);
         }
 
-        \App\Utils\QueryUtils::applyAccessControl($query, 'programKerja');
+        \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja', true);
         BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
 
         $events = $query

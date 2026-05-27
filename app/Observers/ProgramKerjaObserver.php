@@ -78,10 +78,10 @@ class ProgramKerjaObserver
             }
 
             if ($oldOrgId) {
-                \App\Utils\CacheStd::clearProgramKerjaCache((int) $oldOrgId, $year);
+                \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $oldOrgId, $year);
             }
             if ($newOrgId && $newOrgId != $oldOrgId) {
-                \App\Utils\CacheStd::clearProgramKerjaCache((int) $newOrgId, $year);
+                \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $newOrgId, $year);
             }
         }
     }
@@ -98,7 +98,7 @@ class ProgramKerjaObserver
         }
 
         if ($orgId) {
-            \App\Utils\CacheStd::clearProgramKerjaCache((int) $orgId, $year);
+            \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $orgId, $year);
         }
     }
 

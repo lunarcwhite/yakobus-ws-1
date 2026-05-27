@@ -5,7 +5,7 @@ namespace App\Utils\Budget;
 use App\Enums\StatusApproval;
 use App\Models\Organization;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use Illuminate\Support\Facades\Cache;
 
 class UnitBudgetPlafonGuard
@@ -40,7 +40,7 @@ class UnitBudgetPlafonGuard
                 ];
             }
 
-            $total = QueryUtils::getGrandTotalOwnerUnit([
+            $total = BudgetStat::getGrandTotalOwnerUnit([
                 'organization_id' => $organizationId,
                 'tahun' => $tahun,
                 'status_approval' => array_map(fn($s) => $s->value, StatusApproval::canCalculateAnggaran()),

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Widgets\ProgramKerja;
 
-use App\Utils\QueryUtils;
+use App\Utils\ProgramKerja\ProgramKerjaStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Schemas\Components\Group;
 use Filament\Widgets\StatsOverviewWidget;
@@ -21,7 +21,7 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
         $user = Auth::user();
 
         // 1. Query Total
-        $totalQuery = QueryUtils::getProgramKerjaStats();
+        $totalQuery = ProgramKerjaStat::getProgramKerjaStats();
 
         // 2. Query Approval (Gunakan logika status yang Anda miliki)
         $approvalParams = [
@@ -44,7 +44,7 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
             $approvalParams['icon']   = 'heroicon-m-clipboard-document-check';
         }
 
-        $approvalQuery = QueryUtils::getProgramKerjaStats(['status_approval' => $approvalParams['status']]);
+        $approvalQuery = ProgramKerjaStat::getProgramKerjaStats(['status_approval' => $approvalParams['status']]);
 
         // 3. Execution
         $countApproval = $approvalQuery->count();
@@ -62,7 +62,7 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
                     ->url('/admin/program-kerjas'),
 
                 Stat::make('Butuh Approval', $countApproval)
-                    ->chart(QueryUtils::getTrendData($approvalQuery))
+                    ->chart(ProgramKerjaStat::getTrendData($approvalQuery))
                     ->color($approvalParams['color'])
                     ->description($approvalParams['label'])
                     ->descriptionIcon($approvalParams['icon'])

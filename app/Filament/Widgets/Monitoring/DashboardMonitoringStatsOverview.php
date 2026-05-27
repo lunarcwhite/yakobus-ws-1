@@ -4,7 +4,8 @@ namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\ProgramKerja\ProgramKerjaStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Schemas\Components\Group;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -19,7 +20,7 @@ class DashboardMonitoringStatsOverview extends BaseWidget
     protected function getStats(): array
     {
         // 1. Total Project / Program Kerja dengan Access Control
-        $projectQuery = QueryUtils::getProgramKerjaStats();
+        $projectQuery = ProgramKerjaStat::getProgramKerjaStats();
         $totalProjects = $projectQuery->count();
 
         // 2. Total Event / Tanggal Pelaksanaan dengan Access Control (menggunakan relasi programKerja)

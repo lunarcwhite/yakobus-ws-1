@@ -6,7 +6,7 @@ use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\BiWeeklyDatesEvent;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\PenjadwalanAktivitasApproval;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;

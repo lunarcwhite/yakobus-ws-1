@@ -11,7 +11,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Tables\Grouping\Group;
 use App\Enums\StatusApprovalProposal;
 use Illuminate\Database\Eloquent\Collection;

@@ -4,7 +4,7 @@ namespace App\Filament\Resources\UpdateAnggaranProgramKerjas\Tables;
 
 use App\Models\ProgramKerja;
 use App\Models\UpdateAnggaranProgramKerja;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;

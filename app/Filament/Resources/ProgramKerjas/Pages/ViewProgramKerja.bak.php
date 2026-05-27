@@ -9,7 +9,7 @@ use App\Models\ApprovalProposal;
 use App\Models\CatatanProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Hidden;

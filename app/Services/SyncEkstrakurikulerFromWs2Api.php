@@ -6,7 +6,7 @@ use App\Models\Employee;
 use App\Models\Honor;
 use App\Models\PertemuanHonor;
 use App\Models\ProgramKerja;
-use App\Utils\Ws2Client;
+use App\Utils\Api\Ws2Client;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

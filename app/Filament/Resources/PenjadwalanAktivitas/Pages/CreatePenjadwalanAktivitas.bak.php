@@ -5,7 +5,7 @@ namespace App\Filament\Resources\PenjadwalanAktivitas\Pages;
 use App\Filament\Resources\PenjadwalanAktivitas\PenjadwalanAktivitasResource;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\PenjadwalanAktivitasUnit;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;

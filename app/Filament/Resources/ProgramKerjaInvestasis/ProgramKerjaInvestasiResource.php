@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjaInvestasis;
 
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
+use App\Utils\Budget\DisplayBudgetProjectHelper;
 use App\Filament\Resources\ProgramKerjaInvestasis\Pages\ManageProgramKerjaInvestasis;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;

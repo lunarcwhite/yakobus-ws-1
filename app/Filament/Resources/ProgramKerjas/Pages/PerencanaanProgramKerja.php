@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
-use App\Filament\Components\ProgramKerjaTabs;
+use App\Filament\Components\Tabs\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\DaftarKebutuhan;
 use App\Models\DaftarMateri;

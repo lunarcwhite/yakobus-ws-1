@@ -84,56 +84,56 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ActivityApprovalNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Penjadwalan\ActivityApprovalNotification::class)')
 
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProjectRejectedNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectRejectedNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\ProjectDiajukanNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectDiajukanNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Plh\BalasanRevisiPLHNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\BalasanRevisiPLHNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\BalasanRevisiKepalaUnitNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\BalasanRevisiKepalaUnitNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\RevisiProgramKerjaNotification::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\RevisiProgramKerjaNotification::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\NotificationEventProposal::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationEventProposal::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationBudgetProposal::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationBudgetProposal::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Finance\NotificationPencairanAnggaran::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationPencairanAnggaran::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Pic\NotificationRejectedProposal::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationRejectedProposal::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\PicEvent\NotificationRejectedPencairan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationRejectedPencairan::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\NotificationSubmittedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationSubmittedPerencanaan::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\PicEvent\NotificationRejectedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationRejectedPerencanaan::class)')
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')

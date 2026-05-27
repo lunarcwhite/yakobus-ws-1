@@ -8,8 +8,8 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
-use App\Filament\Components\CatatanPengajuanSection;
-use App\Filament\Components\ProgramKerjaTabs;
+use App\Filament\Components\Section\CatatanPengajuanSection;
+use App\Filament\Components\Tabs\ProgramKerjaTabs;
 
 class ProgramKerjaInfolist
 {

@@ -9,7 +9,7 @@ use App\Models\Organization;
 use App\Models\PenjadwalanAktivitas;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;

@@ -12,7 +12,7 @@ use App\Models\PenjadwalanHariLibur;
 use App\Models\PenjadwalanHariPondasi;
 use App\Models\PenjadwalanKategori;
 use App\Utils\ScheduleConflict\ConflictMatrixEngine;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 

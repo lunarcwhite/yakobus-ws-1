@@ -6,7 +6,7 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Utils\Formater\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -24,7 +24,7 @@ use UnitEnum;
 
 class ProjectUndangan extends Page implements HasActions, HasTable
 {
-    protected string $view = 'filament.pages.project-undangan';
+    protected string $view = 'filament.pages.program-kerja.project-undangan';
 
     use HasPageShield;
     use InteractsWithTable;

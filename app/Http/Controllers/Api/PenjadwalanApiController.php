@@ -55,7 +55,6 @@ class PenjadwalanApiController extends Controller
             // Filter unit
             if ($request->has('id_unit') && $request->id_unit) {
                 $q->where('created_by', $request->id_unit);
-
             }
 
             // Filter Kategori
@@ -70,15 +69,15 @@ class PenjadwalanApiController extends Controller
                     if ($user->id_organization) {
                         $orgIds[] = $user->id_organization;
                     }
-                    
+
                     if ($user->hasRole('PIC')) {
                         $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($user) {
                             $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))
-                               ->where('id_peran', PicProject::getId());
+                                ->where('id_peran', PicProject::getId());
                         })->pluck('id_organization')->toArray();
                         $orgIds = array_merge($orgIds, $picOrgIds);
                     }
-                    
+
                     if (!empty($orgIds)) {
                         $queryGroup->whereIn('created_by', array_unique($orgIds));
                     } else {
@@ -126,8 +125,8 @@ class PenjadwalanApiController extends Controller
             $approvalsQuery = PenjadwalanAktivitasApproval::where('activity_id', $activity->id)->with('unit')->get();
 
             $approvals = $approvalsQuery->keyBy(
-                fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown'
-            )->map(fn ($a) => $a->status);
+                fn($a) => optional($a->unit)->nama_organization ?? 'Unknown'
+            )->map(fn($a) => $a->status);
 
             $units = $approvalsQuery->pluck('unit.nama_organization')
                 ->filter()
@@ -136,7 +135,7 @@ class PenjadwalanApiController extends Controller
             return [
                 // --- OCCURRENCE DATA ---
                 'id' => $event->id, // ID of the specific date occurrence
-                'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+                'unique_id' => $activity->id . '_' . $date->format('Ymd'),
                 'is_active' => $activity->is_active ? (bool) $event->is_active : false,
                 'is_parent_active' => (bool) $activity->is_active,
                 'tanggalMulai' => $event->tanggal_mulai,
@@ -369,10 +368,10 @@ class PenjadwalanApiController extends Controller
                 ->with('unit')
                 ->get()
                 ->keyBy(
-                    fn ($a) => optional($a->unit)->nama_organization ??
+                    fn($a) => optional($a->unit)->nama_organization ??
                         'Unknown',
                 )
-                ->map(fn ($a) => $a->status);
+                ->map(fn($a) => $a->status);
 
             $units = PenjadwalanAktivitasApproval::where(
                 'activity_id',
@@ -391,7 +390,7 @@ class PenjadwalanApiController extends Controller
             ) {
                 return [
                     'id' => $activity->id,
-                    'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+                    'unique_id' => $activity->id . '_' . $date->format('Ymd'),
                     'is_active' => (bool) $activity->is_active,
                     'is_parent_active' => (bool) $activity->is_active,
                     'nama' => $activity->nama,
@@ -454,8 +453,8 @@ class PenjadwalanApiController extends Controller
             ->get();
 
         $approvals = $approvalsList->keyBy(
-            fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown'
-        )->map(fn ($a) => $a->status);
+            fn($a) => optional($a->unit)->nama_organization ?? 'Unknown'
+        )->map(fn($a) => $a->status);
 
         $units = $approvalsList->pluck('unit.nama_organization')
             ->filter()
@@ -465,7 +464,7 @@ class PenjadwalanApiController extends Controller
         $mapped = [
             // --- OCCURRENCE DATA ---
             'id' => $event->id,
-            'unique_id' => $activity->id.'_'.$date->format('Ymd'),
+            'unique_id' => $activity->id . '_' . $date->format('Ymd'),
             'is_active' => $activity->is_active ? (bool) $event->is_active : false,
             'is_parent_active' => (bool) $activity->is_active,
             'tanggalMulai' => $event->tanggal_mulai,
@@ -532,7 +531,7 @@ class PenjadwalanApiController extends Controller
         if ($inputStart->lt($parentStart) || $inputEnd->gt($parentEnd)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Validation Error: Tanggal frekuensi aktivitas tidak boleh berada di luar rentang tanggal aktivitas ('.$parent->tanggal_mulai.' s/d '.$parent->tanggal_selesai.').',
+                'message' => 'Validation Error: Tanggal frekuensi aktivitas tidak boleh berada di luar rentang tanggal aktivitas (' . $parent->tanggal_mulai . ' s/d ' . $parent->tanggal_selesai . ').',
             ], 422);
         }
 
@@ -649,9 +648,9 @@ class PenjadwalanApiController extends Controller
         return response()->json(
             [
                 'success' => true,
-                'message' => 'Activity '.
-                    $statusToSet.
-                    ' successfully by '.
+                'message' => 'Activity ' .
+                    $statusToSet .
+                    ' successfully by ' .
                     $user->organization->nama_organization,
                 'data' => [
                     'activity_id' => $id,

@@ -6,7 +6,7 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
