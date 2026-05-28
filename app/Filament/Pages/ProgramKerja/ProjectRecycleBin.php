@@ -45,8 +45,7 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
             ->defaultSort('deleted_at', 'desc')
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
-                    ->searchable(),
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->searchable()
@@ -61,8 +60,11 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
 
                 TextColumn::make('pic')
                     ->getStateUsing(function (ProgramKerja $record) {
-                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
+                        return ProgramKerjaPicPicker::getRaw($record) ?? 'Belum menentukan PIC';
                     })
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
                     ->label('PIC'),
                 TextColumn::make('deleted_at')
                     ->label('Dihapus tanggal'),
