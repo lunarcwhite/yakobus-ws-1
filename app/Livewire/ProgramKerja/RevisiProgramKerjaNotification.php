@@ -42,13 +42,13 @@ class RevisiProgramKerjaNotification extends Component
 
         $query = RevisiProgramKerja::query()
             ->with(['programKerja.organization', 'user'])
+            ->whereDoesntHave('balasanRevisiProgramKerja', function ($q) use ($user) {
+                $q->where('created_by', $user->id);
+            })
             ->whereIn('status_revisi', [
                 StatusRevisi::Aktif,
                 StatusRevisi::CatatanExecutiveDirector,
-            ])
-            ->whereDoesntHave('balasanRevisiProgramKerja', function ($q) use ($user) {
-                $q->where('created_by', $user->id);
-            });
+            ]);
 
         // Apply project access control so the user only sees revisions they have access to!
         QueryUtils::applyAccessControl($query, 'programKerja');
