@@ -1,10 +1,8 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\Event;
 
-use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\DisplayJadwalPelaksanaan;
 use App\Utils\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -25,7 +23,7 @@ class MonitoringEvent extends Page implements HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
-    protected string $view = 'filament.pages.monitoring-event';
+    protected string $view = 'filament.pages.event.monitoring-event';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Flag;
 

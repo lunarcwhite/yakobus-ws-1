@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Pages\Event;
 
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 class MonitoringTanggalPelaksanaan extends Page implements HasTable
 {
     use InteractsWithTable;
-    protected string $view = 'filament.pages.monitoring-tanggal-pelaksanaan';
+    protected string $view = 'filament.pages.event.monitoring-tanggal-pelaksanaan';
 
     protected static ?string $title = 'List Tanggal Frekuensi Persiapan';
 
