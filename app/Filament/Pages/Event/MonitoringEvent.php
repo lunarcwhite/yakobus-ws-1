@@ -3,7 +3,8 @@
 namespace App\Filament\Pages\Event;
 
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
+use App\Utils\Event\GenerateOccuranceDatesProject;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -14,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -39,7 +41,6 @@ class MonitoringEvent extends Page implements HasTable
     {
         $query = TanggalPelaksanaanKegiatan::with([
             'programKerja',
-            'tanggalFrekuensiPelaksanaanProject'
         ]);
         $applyAcl = QueryUtils::applyAccessControl($query, 'programKerja');
         return $table
@@ -109,8 +110,21 @@ class MonitoringEvent extends Page implements HasTable
 
                         return $query;
                     }),
+                TernaryFilter::make('is_active')
+                    ->label('Status')
             ])
             ->recordActions([
+                Action::make('sinkronisasi_tanggal')
+                    ->label('Sinkronisasi tanggal pelaksanaan')
+                    ->color('success')
+                    ->button()
+                    ->icon('heroicon-o-arrow-path')
+                    ->visible(fn($record) => $record->tanggal_mulai_kegiatan && !$record->tanggalFrekuensiPelaksanaanProject()->exists())
+                    ->action(function ($record) {
+                        App(GenerateOccuranceDatesProject::class)->execute($record);
+                    })
+                    ->successNotificationTitle('Berhasil membuat tanggal frekuensi event')
+                    ->failureNotificationTitle('Gagal membuat tanggal frekuensi event'),
                 Action::make('ubah_status')
                     ->label('Ubah Status')
                     ->color('info')
