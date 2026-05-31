@@ -4,7 +4,10 @@ namespace App\Utils\ScheduleConflict;
 
 use App\Enums\StatusRevisi;
 use App\Models\Organization;
+use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
+use App\Utils\Budget\CountJumlahItemAnggaranProjectTooltipHelper;
+use App\Utils\ProgramKerja\TooltipProgramKerjaHelper;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -69,11 +72,19 @@ class ListOfExistingNotesFromExecutiveDirectorHelper
     public static function getForOrganization(Organization $record): Collection
     {
         return RevisiProgramKerja::query()
+            ->with('programKerja')
             ->whereHas('programKerja', function ($query) use ($record) {
                 $query->where('id_organization', $record->id);
             })
             ->where('status_revisi', StatusRevisi::CatatanExecutiveDirector)
-            ->with('programKerja')
+            ->get();
+    }
+
+    public static function getForProgramKerja(ProgramKerja $record): Collection
+    {
+        return RevisiProgramKerja::query()
+            ->where('id_program_kerja', $record->id)
+            ->where('status_revisi', StatusRevisi::CatatanExecutiveDirector)
             ->get();
     }
 }

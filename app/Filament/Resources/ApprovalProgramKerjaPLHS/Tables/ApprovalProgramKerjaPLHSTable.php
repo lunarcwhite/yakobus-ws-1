@@ -16,7 +16,10 @@ use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
 use App\Utils\Formater\OrganizationIssueListMapper;
 use App\Utils\Budget\BudgetStat;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,8 +112,123 @@ class ApprovalProgramKerjaPLHSTable
     {
         return Action::make('viewValidationDetails')
             ->modalHeading(fn(Organization $record) => OrganizationValidationModalHelper::heading($record))
-            ->modalContent(fn(Organization $record) => OrganizationValidationModalHelper::content($record))
             ->modalWidth('4xl')
+            ->schema(function (Organization $record) {
+                $initialResult = OrganizationApprovalIssueChecker::executePaginatedCached(
+                    organizationId: (int) $record->id,
+                    status: [StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_PLH],
+                    page: 1,
+                    perPage: 20,
+                    maxItems: 20
+                );
+
+                $renstra = $initialResult['renstra'] ?? [];
+                $activePagesMeta = $initialResult['active_pages_meta'] ?? [];
+
+                // Halaman 1 = Renstra (jika ada renstra)
+                $hasRenstra = !empty($renstra);
+                $renstraPageCount = $hasRenstra ? 1 : 0;
+                $totalConflictPages = count($activePagesMeta);
+
+                $totalPages = $renstraPageCount + $totalConflictPages;
+
+                return [
+                    TextEntry::make('conflict_alert')
+                        ->hiddenLabel()
+                        ->state(function (Get $get) use ($record, $renstra, $hasRenstra, $activePagesMeta) {
+                            $currentPage = (int) ($get('conflict_page') ?? 1);
+
+                            // Jika page saat ini berada di Halaman 1 dan ada Renstra
+                            if ($hasRenstra && $currentPage === 1) {
+                                $renstraHtml = "
+                                    <div style='border-radius:12px;padding:16px;border-left:4px solid #f97316;background:linear-gradient(to right,#ffedd5,#ffffff);box-shadow:0 1px 3px rgba(0,0,0,0.08);margin-bottom:12px;'>
+                                        <div style='display:flex;align-items:center;gap:10px;'>
+                                            <div style='width:32px;height:32px;border-radius:10px;background:#f97316;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;'>!</div>
+                                            <div style='font-size:14px;font-weight:900;color:#7c2d12;letter-spacing:0.04em;text-transform:uppercase;'>Strategic objectives yang belum memiliki project</div>
+                                        </div>
+                                    </div>
+                                    <div style='display:flex;flex-direction:column;gap:8px;'>
+                                ";
+                                foreach ($renstra as $idx => $item) {
+                                    $val = e($item);
+                                    $no = $idx + 1;
+                                    $renstraHtml .= "
+                                        <div style='background:#fff;border-radius:10px;padding:12px;border:1px solid #fdba74;box-shadow:0 1px 2px rgba(0,0,0,0.05);display:flex;gap:10px;align-items:flex-start;'>
+                                            <div style='width:24px;height:24px;border-radius:999px;background:#ffedd5;color:#c2410c;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex:0 0 auto;'>
+                                                {$no}
+                                            </div>
+                                            <div style='font-size:14px;color:#111827;font-weight:600;line-height:1.4;'>{$val}</div>
+                                        </div>
+                                    ";
+                                }
+                                $renstraHtml .= "</div>";
+                                return new HtmlString($renstraHtml);
+                            }
+
+                            // Jika Konflik Jadwal
+                            $conflictPage = $hasRenstra ? ($currentPage - 1) : $currentPage;
+                            $conflictResult = OrganizationApprovalIssueChecker::executePaginatedCached(
+                                organizationId: (int) $record->id,
+                                status: [StatusApproval::DIAJUKAN_KE_PLH, StatusApproval::DIAPPROVE_PLH],
+                                page: $conflictPage,
+                                perPage: 20,
+                                maxItems: 20
+                            );
+
+                            $htmlContent = $conflictResult['html'] ?? '';
+
+                            return new HtmlString('
+                            <div style="display: block;">
+                                <style>
+                                    @keyframes conflict-pulse {
+                                        0%, 100% { opacity: 1; }
+                                        50% { opacity: .4; }
+                                    }
+                                </style>
+                                <div wire:loading.remove style="display: block;">
+                                    ' . $htmlContent . '
+                                </div>
+                                <div wire:loading style="display: none; animation: conflict-pulse 1.5s infinite; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; background: #f9fafb;">
+                                    <div style="height: 20px; background: #e5e7eb; border-radius: 4px; width: 60%; margin-bottom: 10px;"></div>
+                                    <div style="height: 14px; background: #e5e7eb; border-radius: 4px; width: 40%; margin-bottom: 20px;"></div>
+                                    <div style="height: 40px; background: #e5e7eb; border-radius: 6px; width: 100%;"></div>
+                                </div>
+                            </div>
+                            ');
+                        }),
+
+                    Select::make('conflict_page')
+                        ->label('Pilih Isu Aturan Bisnis')
+                        ->options(function () use ($totalPages, $hasRenstra, $activePagesMeta) {
+                            $options = [];
+                            for ($i = 1; $i <= $totalPages; $i++) {
+                                if ($hasRenstra && $i === 1) {
+                                    $options[$i] = "Halaman {$i} dari {$totalPages} (Strategic Objective Belum Terpenuhi)";
+                                } else {
+                                    $metaIndex = $hasRenstra ? ($i - 2) : ($i - 1);
+                                    $meta = $activePagesMeta[$metaIndex] ?? null;
+                                    if ($meta) {
+                                        $title = $meta['title'] ?? 'Konflik Jadwal';
+                                        $pNum = $meta['page'] ?? 1;
+                                        $totP = $meta['total_pages_in_cat'] ?? 1;
+                                        if ($totP > 1) {
+                                            $options[$i] = "Halaman {$i} dari {$totalPages} ({$title} - Bagian {$pNum} dari {$totP})";
+                                        } else {
+                                            $options[$i] = "Halaman {$i} dari {$totalPages} ({$title})";
+                                        }
+                                    } else {
+                                        $options[$i] = "Halaman {$i} dari {$totalPages} (Konflik Jadwal)";
+                                    }
+                                }
+                            }
+                            return $options;
+                        })
+                        ->default(1)
+                        ->selectablePlaceholder(false)
+                        ->live()
+                        ->visible($totalPages > 1),
+                ];
+            })
             ->modalCancelAction(false)
             ->modalSubmitActionLabel('Tutup')
             ->modalSubmitAction(fn($action) => $action->color('gray')->close())
@@ -138,6 +256,7 @@ class ApprovalProgramKerjaPLHSTable
                 // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
                 ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
                 ->requiresConfirmation()
+                ->modalWidth('2xl')
                 ->modalHeading('Approve semua project unit/division ini?')
                 ->schema(
                     fn() => [

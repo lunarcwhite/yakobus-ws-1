@@ -88,7 +88,7 @@ class PenjadwalanProjectApiController extends Controller
         $units = collect();
         if ($pjActivity) {
             $approvalsList = collect($pjActivity->approvals);
-            $approvals = $approvalsList->keyBy(fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown')->map(fn ($a) => $a->status);
+            $approvals = $approvalsList->keyBy(fn($a) => optional($a->unit)->nama_organization ?? 'Unknown')->map(fn($a) => $a->status);
             $units = $approvalsList->pluck('unit.nama_organization')->filter()->values();
         }
 
@@ -178,7 +178,7 @@ class PenjadwalanProjectApiController extends Controller
         if ($inputStart->lt($parentStart) || $inputEnd->gt($parentEnd)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Validation Error: Tanggal frekuensi tidak boleh berada di luar rentang tanggal pelaksanaan project ('.$kegiatan->tanggal_mulai_kegiatan.' s/d '.$kegiatan->tanggal_selesai_kegiatan.').',
+                'message' => 'Validation Error: Tanggal frekuensi tidak boleh berada di luar rentang tanggal pelaksanaan project (' . $kegiatan->tanggal_mulai_kegiatan . ' s/d ' . $kegiatan->tanggal_selesai_kegiatan . ').',
             ], 422);
         }
 
@@ -238,7 +238,7 @@ class PenjadwalanProjectApiController extends Controller
                 });
             }
 
-            QueryUtils::applyAccessControl($q, 'programKerja');
+            QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
 
             if ($request->has('id_unit') && $request->id_unit) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
@@ -295,7 +295,7 @@ class PenjadwalanProjectApiController extends Controller
 
             if ($pjActivity) {
                 $approvalsList = collect($pjActivity->approvals);
-                $approvals = $approvalsList->keyBy(fn ($a) => optional($a->unit)->nama_organization ?? 'Unknown')->map(fn ($a) => $a->status);
+                $approvals = $approvalsList->keyBy(fn($a) => optional($a->unit)->nama_organization ?? 'Unknown')->map(fn($a) => $a->status);
                 $units = $approvalsList->pluck('unit.nama_organization')->filter()->values();
             }
 
@@ -305,7 +305,7 @@ class PenjadwalanProjectApiController extends Controller
             return [
                 // OCCURRENCE LEVEL
                 'id' => $event->id,
-                'unique_id' => $event->id.'_'.$date->format('Ymd'),
+                'unique_id' => $event->id . '_' . $date->format('Ymd'),
                 'is_active' => $kegiatan->is_active ? (bool) $event->is_active : false,
                 'is_parent_active' => (bool) $kegiatan->is_active,
                 'tanggalMulai' => $event->tanggal_mulai,

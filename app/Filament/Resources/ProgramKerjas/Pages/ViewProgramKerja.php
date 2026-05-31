@@ -113,11 +113,9 @@ class ViewProgramKerja extends ViewRecord
         $record->total_budget = $result['total_budget'];
 
 
-        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
-        $state = $record->toScheduleConflictState();
-
+        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker - CACHED)
         $raw = app(DraftProgramKerjaScheduleConflict::class)
-            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+            ->getCachedNormalizedConflicts($record);
 
         $record->overlapDate = $raw;
 

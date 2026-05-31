@@ -12,7 +12,7 @@ class QueryUtils
      * ACCESS CONTROL LOGIC (ACL)
      * Ubah Builder menjadi mixed atau gunakan interface yang lebih luas
      */
-    public static function applyAccessControl($query, ?string $relationToProgram = null)
+    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $withColaboration = false)
     {
         // Pastikan kita bekerja dengan query builder dari relasi jika yang diberikan adalah relasi
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
@@ -23,7 +23,7 @@ class QueryUtils
         $userOrgId = $user->id_organization;
 
         // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($userOrgId, $relationToProgram, $user, $query) {
+        $query->where(function ($group) use ($withColaboration, $userOrgId, $relationToProgram, $user, $query) {
             $hasSpecialRole = false;
 
             // 1. PIC Project Access
@@ -71,24 +71,13 @@ class QueryUtils
                 } else {
                     $group->where('id_organization', $userOrgId);
                 }
+                if ($withColaboration) {
+                    $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
+                    $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
+                        $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    });
+                }
             }
-        });
-
-        return $query;
-    }
-
-    public static function projectKolaborasi($query, ?string $relationToProgram = null)
-    {
-        $user = Auth::user();
-        $userOrgId = $user->id_organization;
-
-        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) return $query;
-        // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($userOrgId, $relationToProgram) {
-            $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
-            $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
-                $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-            });
         });
 
         return $query;

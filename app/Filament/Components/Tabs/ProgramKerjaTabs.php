@@ -66,7 +66,7 @@ class ProgramKerjaTabs
             self::tanggalPelaksanaanTab($edit),
             self::projectPhaseTab(),
             self::raciTab(),
-            self::projectBudgetTab($edit),
+            self::projectBudgetTab(),
             self::overlapDateTab(),
         ];
     }
@@ -83,7 +83,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Informasi project')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -183,7 +183,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Outcome')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -248,7 +248,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Tanggal pelaksanaan event')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -385,7 +385,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Phase project')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -455,7 +455,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Raci')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -500,7 +500,7 @@ class ProgramKerjaTabs
                     ->where('bagian_yang_perlu_direvisi', 'Budget project')
                     ->count();
 
-                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::showForEditable())) {
+                if ($jumlah > 0 && in_array($record->status_approval, StatusApproval::allStatus())) {
                     return $jumlah;
                 }
 
@@ -757,7 +757,7 @@ class ProgramKerjaTabs
             'tanggal' => self::tanggalPelaksanaanTab($edit),
             'phase' => self::projectPhaseTab(),
             'raci' => self::raciTab(),
-            'budget' => self::projectBudgetTab($edit),
+            'budget' => self::projectBudgetTab(),
             'overlap' => self::overlapDateTab(),
             default => throw new InvalidArgumentException("Tab {$tab} tidak dikenal"),
         };

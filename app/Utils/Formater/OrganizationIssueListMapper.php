@@ -65,6 +65,7 @@ class OrganizationIssueListMapper
                     'label' => $text,
                     'color' => $color,
                     'text'  => $text,
+                    'type'  => $type,
                 ];
             }
         }
@@ -79,6 +80,7 @@ class OrganizationIssueListMapper
                 'label' => $label,
                 'color' => '#6b7280',
                 'text'  => $label,
+                'type'  => 'renstra',
             ];
         }
 
@@ -124,6 +126,7 @@ class OrganizationIssueListMapper
                 'label' => $label,
                 'color' => $color,
                 'text'  => $text,
+                'type'  => 'budget',
             ];
         }
 

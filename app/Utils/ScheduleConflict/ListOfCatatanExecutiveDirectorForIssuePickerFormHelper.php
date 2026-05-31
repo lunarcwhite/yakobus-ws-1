@@ -15,10 +15,10 @@ use Illuminate\Support\Facades\Auth;
 class ListOfCatatanExecutiveDirectorForIssuePickerFormHelper
 {
     // ONLY WORKS IF ORGANIZATIONS IS THE RECORD TABLE
-    public static function make(): Group
+    public static function make(bool $forProgramKerja = false): Group
     {
         return Group::make()
-            ->schema(function (?Model $record) {
+            ->schema(function (?Model $record) use ($forProgramKerja) {
                 if (! Auth::check() || ! Auth::user()->hasRole('PLH')) {
                     return [];
                 }
@@ -27,11 +27,14 @@ class ListOfCatatanExecutiveDirectorForIssuePickerFormHelper
                     return [];
                 }
 
+                if ($forProgramKerja) {
+                    $existingNotes =
+                        ListOfExistingNotesFromExecutiveDirectorHelper::getForProgramKerja($record);
+                }
                 // CHECK IF MODEL GIVEN IS ORGANIZATION OR PROGRAM KERJA
-                if ($record instanceof Organization) {
+                elseif ($record instanceof Organization) {
                     $existingNotes =
                         ListOfExistingNotesFromExecutiveDirectorHelper::getForOrganization($record);
-
                 } elseif ($record instanceof ProgramKerja) {
                     $organization = Organization::find($record->id_organization);
 
@@ -41,12 +44,11 @@ class ListOfCatatanExecutiveDirectorForIssuePickerFormHelper
 
                     $existingNotes =
                         ListOfExistingNotesFromExecutiveDirectorHelper::getForOrganization($organization);
-
                 } else {
                     Notification::make()
                         ->title('Terjadi Kesalahan')
                         ->body('Model bukan ProgramKerja atau Organization')
-                        ->error()
+                        ->warning()
                         ->send();
 
                     return [];

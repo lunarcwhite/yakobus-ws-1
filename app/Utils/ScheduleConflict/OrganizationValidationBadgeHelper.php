@@ -4,6 +4,7 @@ namespace App\Utils\ScheduleConflict;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;
+use App\Utils\Budget\PlafonBadgeHelper;
 use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
 use Illuminate\Support\HtmlString;
 

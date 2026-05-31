@@ -4,6 +4,7 @@ namespace App\Utils\ScheduleConflict;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -28,7 +29,8 @@ class IssuePickerFormHelper
         string $repeaterName = 'revisi',
         string $repeaterLabel = 'Keterangan revisi',
         int $maxHeight = 300,
-        bool $canAddManually = true
+        bool $canAddManually = true,
+        bool $forProgramKerja = false
     ): array {
         $components = [];
 
@@ -45,23 +47,63 @@ class IssuePickerFormHelper
             return $components;
         }
 
+        // 1) Group and slice issues to max 20 per category for absolute safety
+        $groupedIssues = [];
+        foreach ($issuesList as $issue) {
+            $type = $issue['type'] ?? 'other';
+            $groupedIssues[$type][] = $issue;
+        }
+
+        $slicedIssues = [];
+        $hasMoreAnywhere = false;
+        $categoryRemainingCounts = [];
+
+        foreach ($groupedIssues as $type => $list) {
+            $typeCount = count($list);
+            if ($typeCount > 20) {
+                $groupedIssues[$type] = array_slice($list, 0, 20);
+                $hasMoreAnywhere = true;
+                $categoryRemainingCounts[$type] = $typeCount - 20;
+            }
+            foreach ($groupedIssues[$type] as $item) {
+                $slicedIssues[] = $item;
+            }
+        }
+
+        // Add filter select at the top
+        $components[] = Select::make('filter_issue_category')
+            ->label('Filter Kategori Masalah')
+            ->options([
+                'all' => 'Pilih kategori',
+                'holiday' => 'Hari Libur / Cuti Bersama',
+                'foundation' => 'Tanggal Penting Foundation Board',
+                'school_hours' => 'Bentrok Jam Sekolah',
+                'event' => 'Konflik Jadwal Event',
+                'activity' => 'Konflik Aktivitas',
+                'renstra' => 'Strategic Objectives Belum Terpenuhi',
+                'budget' => 'Masalah Budget / Plafon',
+                'other' => 'Lainnya',
+            ])
+            ->default('all')
+            ->selectablePlaceholder(false)
+            ->live();
+
         $components[] = TextEntry::make('header_issues')
             ->hiddenLabel()
             ->state(new HtmlString(
-                "<div style='font-weight:700;color:#374151;font-size:13px;margin-bottom:6px;'>
+                "<div style='font-weight:700;color:#374151;font-size:13px;margin-top:12px;margin-bottom:6px;'>
                         Terdeteksi masalah:
-                        <span style='font-weight:400;color:#9ca3af;font-size:11px;'></span>
                     </div>"
-                // (Scroll untuk melihat selengkapnya)
             ));
 
         // Rows isu
         $rows = [];
 
-        foreach ($issuesList as $index => $issue) {
+        foreach ($slicedIssues as $index => $issue) {
             $label = e($issue['label'] ?? '-');
             $color = $issue['color'] ?? '#374151';
             $text = $issue['text'] ?? ($issue['label'] ?? '');
+            $type = $issue['type'] ?? 'other';
 
             $rows[] = Group::make([
                 TextEntry::make("issue_text_{$index}")
@@ -96,16 +138,44 @@ class IssuePickerFormHelper
                                 ->send();
                         }),
                 ])->extraAttributes(['style' => 'margin-left: 8px; flex-shrink: 0;']),
-            ])->extraAttributes([
-                'style' => 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e5e7eb;padding:6px 8px;min-height:34px;',
-            ]);
+            ])
+                ->visible(
+                    fn(Get $get) =>
+                    $get('filter_issue_category') === 'all' ||
+                        $get('filter_issue_category') === $type
+                )
+                ->extraAttributes([
+                    'style' => 'display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed #e5e7eb;padding:6px 8px;min-height:34px;',
+                ]);
+        }
+
+        if ($hasMoreAnywhere) {
+            foreach ($categoryRemainingCounts as $type => $remaining) {
+                $rows[] = Group::make([
+                    TextEntry::make("more_issues_notice_{$type}")
+                        ->hiddenLabel()
+                        ->state(new HtmlString(
+                            "<div style='font-size: 12px; font-weight: 700; color: #b45309; text-align: center; width: 100%; padding: 4px;'>
+                                ⚠️ Dan {$remaining} isu kategori ini lainnya tidak ditampilkan untuk menjaga performa.
+                            </div>"
+                        ))
+                ])
+                    ->visible(
+                        fn(Get $get) =>
+                        $get('filter_issue_category') === 'all' ||
+                            $get('filter_issue_category') === $type
+                    )
+                    ->extraAttributes([
+                        'style' => 'display:flex;justify-content:center;align-items:center;background:#fffbeb;border:1px solid #fef3c7;border-radius:8px;padding:6px;margin-top:8px;',
+                    ]);
+            }
         }
 
         $components[] = Group::make($rows)->extraAttributes([
             'style' => "max-height: {$maxHeight}px; overflow-y: auto; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px; margin-bottom: 12px;",
         ]);
         if (Auth::user()->hasRole('PLH')) {
-            $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make();
+            $components[] = ListOfCatatanExecutiveDirectorForIssuePickerFormHelper::make($forProgramKerja);
         }
 
         $components[] = Repeater::make($repeaterName)

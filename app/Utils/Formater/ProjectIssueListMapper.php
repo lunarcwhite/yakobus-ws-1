@@ -57,6 +57,7 @@ class ProjectIssueListMapper
                 'label' => $label,
                 'color' => $color,
                 'text'  => $text,
+                'type'  => $type,
             ];
         }
 

@@ -81,16 +81,15 @@ class LayoutWithRevisionSection
                                         ->fillForm(function () use ($record): array {
                                             return [
                                                 'balasanRevisi' => $record->balasanRevisiProgramKerja->map(fn($balasan) => [
-                                                    'id' => $balasan->id,
+                                                    'balasan_id' => $balasan->id,
                                                     'created_by' => $balasan->user->name ?? '--',
+                                                    'id_user' => $balasan->created_by,
                                                     'catatan' => $balasan->catatan,
                                                     'created_at' => $balasan->created_at->format('d M Y H:i'),
                                                 ])->toArray(),
                                             ];
                                         })
                                         ->schema([
-
-                                            // Repeater for replies
                                             \Filament\Forms\Components\Repeater::make('balasanRevisi')
                                                 ->label('Riwayat Balasan')
                                                 ->reorderable(false)
@@ -108,30 +107,76 @@ class LayoutWithRevisionSection
                                                     return $catatan;
                                                 })
                                                 ->schema([
+                                                    \Filament\Forms\Components\Hidden::make('balasan_id'),
                                                     \Filament\Forms\Components\Hidden::make('created_by')
-                                                        ->default(function () {
-                                                            return auth()->user()->id;
-                                                        }),
+                                                        ->default(fn() => auth()->user()->id),
+                                                    \Filament\Forms\Components\Hidden::make('id_user')
+                                                        ->default(fn() => auth()->user()->id),
                                                     \Filament\Forms\Components\Textarea::make('catatan')
                                                         ->label('Isi Balasan')
                                                         ->rows(2)
-                                                        ->required(),
+                                                        ->required()
+                                                        ->disabled(function (\Filament\Schemas\Components\Utilities\Get $get) {
+                                                            $balasanId = $get('balasan_id');
+                                                            $idUser = $get('id_user');
+                                                            if (!empty($balasanId)) {
+                                                                return (int)$idUser !== (int)auth()->id();
+                                                            }
+                                                            return false;
+                                                        }),
                                                 ])
+                                                ->deleteAction(
+                                                     fn ($action) => $action->visible(
+                                                         function (array $arguments, \Filament\Forms\Components\Repeater $component) {
+                                                             $itemKey = $arguments['item'] ?? null;
+                                                             if ($itemKey === null) {
+                                                                 return true;
+                                                             }
+                                                             $itemState = $component->getRawState()[$itemKey] ?? [];
+                                                             $balasanId = $itemState['balasan_id'] ?? null;
+                                                             $idUser = $itemState['id_user'] ?? null;
+                                                             if (empty($balasanId)) {
+                                                                 return true;
+                                                             }
+                                                             return (int)$idUser === (int)auth()->id();
+                                                         }
+                                                     )
+                                                 )
                                                 ->columnSpanFull(),
                                         ])
                                         ->action(function (array $data) use ($record): void {
+                                            \Illuminate\Support\Facades\Log::info('RevisiActionData', [
+                                                'record_id' => $record?->id,
+                                                'record_class' => $record ? get_class($record) : null,
+                                                'data' => $data,
+                                            ]);
+
                                             $userId = auth()->id();
+                                            $submittedIds = [];
                                             $balasanBaru = [];
 
                                             foreach ($data['balasanRevisi'] ?? [] as $balasanData) {
-                                                if (empty($balasanData['id'])) {
+                                                if (empty($balasanData['balasan_id'])) {
                                                     $balasanBaru[] = [
                                                         'catatan' => $balasanData['catatan'],
                                                         'created_by' => $userId,
-                                                        'status' => 1, // Unread/Active
+                                                        'status' => 1,
                                                     ];
+                                                } else {
+                                                    $submittedIds[] = $balasanData['balasan_id'];
+                                                    $existing = \App\Models\BalasanRevisiProgramKerja::find($balasanData['balasan_id']);
+                                                    if ($existing && $existing->created_by == $userId) {
+                                                        $existing->update([
+                                                            'catatan' => $balasanData['catatan'],
+                                                        ]);
+                                                    }
                                                 }
                                             }
+
+                                            $record->balasanRevisiProgramKerja()
+                                                ->where('created_by', $userId)
+                                                ->whereNotIn('id', $submittedIds)
+                                                ->delete();
 
                                             if (!empty($balasanBaru)) {
                                                 $record->balasanRevisiProgramKerja()->createMany($balasanBaru);

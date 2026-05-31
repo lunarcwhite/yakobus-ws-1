@@ -24,6 +24,19 @@ class ProgramKerja extends Model
 
     use SoftDeletes;
 
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
+        });
+    }
+
     protected $table = 'program_kerja';
 
     protected $casts = [

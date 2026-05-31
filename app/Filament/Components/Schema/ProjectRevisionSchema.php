@@ -2,11 +2,8 @@
 
 namespace App\Filament\Components\Schema;
 
-use App\Utils\Budget\CountJumlahItemAnggaranProjectTooltipHelper;
 use App\Utils\ScheduleConflict\IssuePickerFormHelper;
-use App\Utils\ProgramKerja\TooltipProgramKerjaHelper;
 use App\Models\ProgramKerja;
-use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Formater\ProjectIssueListMapper;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Forms\Components\Repeater;
@@ -45,12 +42,13 @@ class ProjectRevisionSchema
                 ->default(0),
 
             Section::make('Balasan Catatan Revisi')
-                ->description('Catatan revisi Anda yang sudah dibalas oleh Unit')
+                ->description('Catatan revisi Anda yang sudah dibalas oleh Unit / PIC')
                 ->schema([
                     RepeatableEntry::make('repliedRevisions')
                         ->label('Catatan Revisi & Balasan')
                         ->state(
                             fn() => $record->revisiProgramKerja()
+                                ->where('id_user', auth()->user()->id)
                                 ->whereHas('balasanRevisiProgramKerja')
                                 ->get()
                         )
@@ -165,7 +163,8 @@ class ProjectRevisionSchema
                 issuesList: $issuesList,
                 repeaterName: 'revisi_issue_picker',
                 repeaterLabel: 'Catatan revisi otomatis',
-                canAddManually: $canAddManually
+                canAddManually: $canAddManually,
+                forProgramKerja: true
             ),
 
             Repeater::make('revisi')

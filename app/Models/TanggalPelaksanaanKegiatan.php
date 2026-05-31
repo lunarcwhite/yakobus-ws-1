@@ -16,6 +16,23 @@ class TanggalPelaksanaanKegiatan extends Model
 {
     use LogsActivity;
 
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+            }
+        });
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

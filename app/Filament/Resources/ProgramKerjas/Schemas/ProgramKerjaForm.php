@@ -28,6 +28,7 @@ use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -387,7 +388,8 @@ class ProgramKerjaForm
                                         ->required()
                                         ->default(0)
                                         ->live(),
-                                    Group::make()
+                                    Fieldset::make('hari_bi_weekly')
+                                        ->label('Tentukan hari untuk frekuensi 2 kali seminggu')
                                         ->relationship('biWeeklyDates')
                                         ->schema([
                                             Select::make('hari1')
