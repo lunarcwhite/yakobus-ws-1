@@ -14,23 +14,51 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Placeholder;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Utilities\Get;
 
 class EditTanggalPelaksanaanKegiatan extends EditRecord
 {
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
 
     public bool $ignoreConflicts = false;
+    public array $currentConflicts = [];
 
     public function openConflictConfirmationAction(): Action
     {
         return Action::make('openConflictConfirmation')
             ->requiresConfirmation()
             ->modalHeading('Konflik Jadwal Terdeteksi')
-            ->modalWidth('2xl')
-            ->modalDescription(fn(array $arguments) => new HtmlString($arguments['message'] ?? ''))
+            ->modalWidth('3xl')
             ->modalSubmitActionLabel('Tetap Simpan (Abaikan Konflik)')
             ->modalCancelActionLabel('Ubah Data')
             ->color('warning')
+            ->schema([
+                Select::make('filter_kategori')
+                    ->label('Filter Kategori Konflik')
+                    ->options([
+                        'all' => 'Semua Kategori',
+                        'event' => 'Event',
+                        'activity' => 'Aktivitas',
+                        'school_hours' => 'Jam Sekolah',
+                        'holiday' => 'Hari Libur',
+                        'foundation' => 'Hari Yayasan',
+                    ])
+                    ->default('all')
+                    ->live(),
+                TextEntry::make('conflict_detail')
+                    ->hiddenLabel()
+                    ->state(function (Get $get, $livewire) {
+                        return new HtmlString(
+                            \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                $livewire->currentConflicts ?? [],
+                                $get('filter_kategori') ?? 'all'
+                            )
+                        );
+                    }),
+            ])
             ->action(function () {
                 $this->ignoreConflicts = true;
                 $this->save();
@@ -70,9 +98,19 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         if (!$this->ignoreConflicts) {
             $record = $this->getRecord();
             $formState = $this->form->getRawState();
-            $message = EventPlanningHelper::checkScheduleConflictFromFormState($formState, $record);
-            if ($message) {
-                $this->mountAction('openConflictConfirmation', ['message' => $message]);
+            $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflictsFromFormState($formState, $record);
+
+            $hasConflict = false;
+            foreach ($conflicts as $cat => $items) {
+                if (!empty($items)) {
+                    $hasConflict = true;
+                    break;
+                }
+            }
+
+            if ($hasConflict) {
+                $this->currentConflicts = $conflicts;
+                $this->mountAction('openConflictConfirmation');
                 throw new Halt;
             }
         }
@@ -135,7 +173,8 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             $frekuensis = $record->tanggalFrekuensiPelaksanaanProject;
 
             foreach ($frekuensis as $frekuensi) {
-                // 2. FIX: Tambahkan () pada sasaranPeserta agar menjadi query builder
+                // Delete existing ones to prevent duplicates on edit!
+                $frekuensi->sasaranPeserta()->delete();
                 $frekuensi->sasaranPeserta()->createMany($peserta);
             }
 
@@ -175,6 +214,7 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             // 4. FIX: Tambahkan pemanggilan relasi sasaranPeserta() dan pengamanan jika first() null
             $firstFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->first();
             if ($firstFrekuensi) {
+                $firstFrekuensi->sasaranPeserta()->delete();
                 $firstFrekuensi->sasaranPeserta()->createMany($peserta);
             }
 
@@ -185,11 +225,34 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         if ($record->id_employee) {
             app(CreateUserForEmployee::class)->execute($record->id_employee, true);
 
+            // $record->linimasaProgramKerja()
+            //     ->where('kegiatan', "Melengkapi data event (lokasi, output kunci, dll)")
+            //     ->update([
+            //         'aktual_selesai' => now(),
+            //         'status' => 1
+            //     ]);
+
+            $record->tanggalFrekuensiPelaksanaanProject()->whereNull('id_employee')
+                ->update([
+                    'id_employee' => $record->id_employee
+                ]);
+        }
+
+        if ($record->kegiatanOutputKunci()->exists()) {
             $record->linimasaProgramKerja()
-                ->where('kegiatan', "Menentukan PIC Event")
+                ->where('kegiatan', "Melengkapi data event (lokasi, output kunci, dll)")
                 ->update([
                     'aktual_selesai' => now(),
                     'status' => 1
+                ]);
+        }
+
+
+
+        if ($record->lokasi_kegiatan) {
+            $record->tanggalFrekuensiPelaksanaanProject()->whereNull('lokasi_kegiatan')
+                ->update([
+                    'lokasi_kegiatan' => $record->lokasi_kegiatan
                 ]);
         }
     }

@@ -68,30 +68,30 @@
                             </span>
 
                             @php
-                                $budgetRule = \App\Filament\Helpers\EventPlanningHelper::checkBudgetRule($proposal->tanggalPelaksanaanKegiatan);
-                                $conflictBadge = \App\Filament\Helpers\EventPlanningHelper::getScheduleConflictBadge($proposal->tanggalPelaksanaanKegiatan);
+                            $budgetRule = \App\Utils\Event\EventPlanningHelper::checkBudgetRule($proposal->tanggalPelaksanaanKegiatan);
+                            $conflictBadge = \App\Utils\Event\EventPlanningHelper::getScheduleConflictBadge($proposal->tanggalPelaksanaanKegiatan);
                             @endphp
 
                             {{-- Budget Rule Badge --}}
                             @if(!$budgetRule['status'])
-                                <span style="background-color: #fee2e2; color: #991b1b; border: 1px solid #f87171; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
-                                    ⚠️ {{ $budgetRule['message'] }}
-                                </span>
+                            <span style="background-color: #fee2e2; color: #991b1b; border: 1px solid #f87171; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
+                                ⚠️ {{ $budgetRule['message'] }}
+                            </span>
                             @else
-                                <span style="background-color: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
-                                    ✅ {{ $budgetRule['message'] ?: 'Budget Aman' }}
-                                </span>
+                            <span style="background-color: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
+                                ✅ {{ $budgetRule['message'] ?: 'Budget Aman' }}
+                            </span>
                             @endif
 
                             {{-- Schedule Conflict Badge --}}
                             @if(!$conflictBadge['status'])
-                                <span style="background-color: #fef08a; color: #854d0e; border: 1px solid #fde047; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
-                                    ⚠️ {{ $conflictBadge['message'] }}
-                                </span>
+                            <span style="background-color: #fef08a; color: #854d0e; border: 1px solid #fde047; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
+                                ⚠️ {{ $conflictBadge['message'] }}
+                            </span>
                             @else
-                                <span style="background-color: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
-                                    ✅ {{ $conflictBadge['message'] }}
-                                </span>
+                            <span style="background-color: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px; text-align: right;">
+                                ✅ {{ $conflictBadge['message'] }}
+                            </span>
                             @endif
                         </div>
                     </div>

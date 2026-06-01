@@ -360,7 +360,7 @@ class ProgramKerjasTable
                                 $newTgl->biWeeklyDates()->save($newBiweekly);
                             }
 
-                            \App\Jobs\OccuranceDatesProjectJob::dispatch($newTgl);
+                            OccuranceDatesProjectJob::dispatch($newTgl);
                         }
 
                         // Replicate anggaranProgramKerja

@@ -72,7 +72,7 @@ class EditSdmEventFrekuensi extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Daftar SDM Non Panitia';
     }
 
     public function form(Schema $schema): Schema
@@ -132,14 +132,12 @@ class EditSdmEventFrekuensi extends EditRecord
                                                     ->modalSubmitActionLabel('Pilih')
                                                     ->modalWidth('lg')
                                                     ->schema([
-                                                        Select::make('id_employee')
-                                                            ->label('Pilih aktor')
-                                                            ->options(
-                                                                Employee::pluck('nama', 'id')
-                                                                    ->toArray()
-                                                            )
-                                                            ->preload()
-                                                            ->searchable(),
+                                                        \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                                                            employeeFieldName: 'id_employee',
+                                                            employeeLabel: 'Pilih aktor',
+                                                            employeeRequired: false,
+                                                            defaultToCurrentUser: false
+                                                        ),
                                                     ])
                                                     ->action(function (array $data, Set $set) {
                                                         $employee = Employee::find($data['id_employee']);

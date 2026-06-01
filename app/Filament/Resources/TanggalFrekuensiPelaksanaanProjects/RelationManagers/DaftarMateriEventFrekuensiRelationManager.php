@@ -38,10 +38,10 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
         $hasPlanningData = $ownerRecord->daftarMateri()->exists();
 
         return Tab::make('Daftar Materi')
-            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badge($hasPlanningData ? '✓' : 'i')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($isValidated 
-                ? 'Data sudah divalidasi' 
+            ->badgeTooltip($isValidated
+                ? 'Data sudah divalidasi'
                 : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
             ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-book-open');
     }

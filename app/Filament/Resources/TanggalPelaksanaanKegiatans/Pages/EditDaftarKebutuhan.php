@@ -19,6 +19,8 @@ use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\HasLoadNestedDataAction;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 
 
 class EditDaftarKebutuhan extends EditRecord
@@ -68,13 +70,38 @@ class EditDaftarKebutuhan extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Daftar Kebutuhan';
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
+                Section::make('Project & Event Info')
+                    ->collapsible()
+                    ->columnSpanFull()
+                    ->schema([
+                        TextEntry::make('nama_kegiatan')
+                            ->label('Event')
+                            ->belowContent(fn($record) => $record->nama_sub_kegiatan ?? null),
+                        TextEntry::make('tanggal_pelaksanaan')
+                            ->label('Tanggal Pelaksanaan')
+                            ->state(function ($record) {
+                                if (!$record) {
+                                    return '-';
+                                }
+                                $firstFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->first();
+                                if (!$firstFrekuensi) {
+                                    return '-';
+                                }
+                                $start = \Carbon\Carbon::parse($firstFrekuensi->tanggal_mulai)->translatedFormat('d M Y');
+                                $end = \Carbon\Carbon::parse($firstFrekuensi->tanggal_selesai)->translatedFormat('d M Y');
+
+                                return $start === $end ? $start : "{$start} s/d {$end}";
+                            })
+                            ->icon('heroicon-o-calendar'),
+                    ])
+                    ->columns(2),
                 Repeater::make('kebutuhanEvent')
                     ->relationship('kebutuhanEvent')
                     ->hiddenLabel()
@@ -129,11 +156,19 @@ class EditDaftarKebutuhan extends EditRecord
                             ->itemNumbers()
                             ->addActionLabel('Tambah Item')
                             ->table([
-                                TableColumn::make('Jumlah'),
                                 TableColumn::make('Kebutuhan'),
+                                TableColumn::make('Jumlah')
+                                    ->width('150px'),
                                 TableColumn::make('Durasi dibutuhkan (Hari)')
+                                    ->wrapHeader()
+                                    ->width('150px'),
                             ])
                             ->schema([
+                                Textarea::make('item_kebutuhan')
+                                    ->rows(4)
+                                    ->label('Kebutuhan')
+                                    ->placeholder('Contoh: ATK / Konsumsi')
+                                    ->required(),
                                 TextInput::make('jumlah')
                                     ->numeric()
                                     ->default(1)
@@ -141,11 +176,6 @@ class EditDaftarKebutuhan extends EditRecord
                                     ->label('Jumlah')
                                     ->required(),
 
-                                Textarea::make('item_kebutuhan')
-                                    ->rows(4)
-                                    ->label('Kebutuhan')
-                                    ->placeholder('Contoh: ATK / Konsumsi')
-                                    ->required(),
                                 TextInput::make('durasi')
                                     ->numeric()
                                     ->default(1)

@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Tables\Grouping\Group;
-use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
 
 class TabelPersiapanEvent extends Page implements HasActions, HasTable
 {

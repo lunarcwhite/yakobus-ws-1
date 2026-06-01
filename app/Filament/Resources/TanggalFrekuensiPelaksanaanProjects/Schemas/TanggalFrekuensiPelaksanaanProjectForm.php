@@ -28,11 +28,12 @@ class TanggalFrekuensiPelaksanaanProjectForm
                             ->columnSpanFull(),
                         TextInput::make('lokasi_kegiatan')
                             ->placeholder('Optional'),
-                        Select::make('id_employee')
-                            ->label('PIC Event')
-                            ->relationship('employee', 'nama')
-                            ->searchable()
-                            ->preload()
+                        \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                            employeeFieldName: 'id_employee',
+                            employeeLabel: 'PIC Event',
+                            employeeRequired: false,
+                            defaultToCurrentUser: true
+                        )
                     ])
                     ->columns(2)
                     ->columnSpanFull(),

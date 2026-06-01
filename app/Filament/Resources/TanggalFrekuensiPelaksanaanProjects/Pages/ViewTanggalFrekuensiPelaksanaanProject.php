@@ -161,6 +161,23 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->success()
                         ->send();
                 })
+                ->disabled(function (Model $record) {
+                    $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
+                    if (!$proposal) {
+                        return true;
+                    }
+                    return !$proposal->status_approved?->isReadyForPersiapan();
+                })
+                ->tooltip(function (Model $record) {
+                    $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
+                    if (!$proposal) {
+                        return 'Proposal event belum dibuat / diajukan.';
+                    }
+                    if (!$proposal->status_approved?->isReadyForPersiapan()) {
+                        return 'Proposal event belum disetujui (Status: ' . ($proposal->status_approved?->getLabel() ?? 'Belum Diajukan') . ').';
+                    }
+                    return 'Submit Perencanaan';
+                })
                 ->hidden(fn() => !auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
                 ->visible(fn(Model $record) => $record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED),
 
@@ -246,6 +263,33 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
         return $schema
             ->components([
                 Tabs::make('Tabs')
+                    ->activeTab(function ($record) {
+                        $targetTab = request()->query('tab');
+                        if (!$targetTab) {
+                            return 1;
+                        }
+
+                        $tabs = [
+                            'Event' => true,
+                            'Daftar Panitia' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists(),
+                            'Daftar Materi' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists(),
+                            'Daftar SDM Non Panitia' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists(),
+                            'Daftar Kebutuhan' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists(),
+                            'Rundown event' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists(),
+                            'Jadwal Bentrok' => true,
+                        ];
+
+                        $visibleTabs = [];
+                        foreach ($tabs as $name => $isVisible) {
+                            if ($isVisible) {
+                                $visibleTabs[] = $name;
+                            }
+                        }
+
+                        $index = array_search($targetTab, $visibleTabs);
+
+                        return $index !== false ? $index + 1 : 1;
+                    })
                     ->tabs([
                         // ─────────────────────────────────────────────────
                         // TAB: EVENT
@@ -368,6 +412,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_PANITIA))
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
+                            ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists())
                             ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
@@ -432,6 +477,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_MATERI))
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
+                            ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists())
                             ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
@@ -481,6 +527,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_SDM))
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
+                            ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists())
                             ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
@@ -545,6 +592,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_KEBUTUHAN))
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
+                            ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists())
                             ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
@@ -620,6 +668,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_RUNDOWN))
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
+                            ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists())
                             ->icon($statusRundown['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([

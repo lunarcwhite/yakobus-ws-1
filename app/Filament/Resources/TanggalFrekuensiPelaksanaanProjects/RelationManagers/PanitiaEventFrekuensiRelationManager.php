@@ -44,10 +44,10 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
         $hasPlanningData = $ownerRecord->panitiaEvent()->exists();
 
         return Tab::make('Susunan Panitia')
-            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badge($hasPlanningData ? '✓' : 'i')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($isValidated 
-                ? 'Data sudah divalidasi' 
+            ->badgeTooltip($isValidated
+                ? 'Data sudah divalidasi'
                 : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
             ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-identification');
     }

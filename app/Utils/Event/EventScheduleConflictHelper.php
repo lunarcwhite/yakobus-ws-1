@@ -23,6 +23,11 @@ class EventScheduleConflictHelper
         return app(EventFrekuensiConflictChecker::class)->check($event);
     }
 
+    public static function getRawConflicts(TanggalPelaksanaanKegiatan $event): array
+    {
+        return app(EventFrekuensiConflictChecker::class)->getRawConflicts($event);
+    }
+
     /**
      * Cek konflik jadwal dari form state (saat edit, sebelum simpan).
      */
@@ -54,18 +59,23 @@ class EventScheduleConflictHelper
         ];
     }
 
+    public static function getRawConflictsFromFormState(array $formState, TanggalPelaksanaanKegiatan $record): array
+    {
+        return app(EventFrekuensiConflictChecker::class)->getRawConflictsFromFormState($formState, $record);
+    }
+
+    public static function buildHtmlMessageFiltered(array $conflicts, string $category): string
+    {
+        return app(EventFrekuensiConflictChecker::class)->buildHtmlMessageFiltered($conflicts, $category);
+    }
+
     public static function jadwalBentrokTab(): Tab
     {
         return Tab::make('Jadwal Bentrok')
             ->badge(function ($record) {
-                // Determine if $record is TanggalPelaksanaanKegiatan or TanggalFrekuensiPelaksanaanProject
-                $event = $record instanceof TanggalFrekuensiPelaksanaanProject
-                    ? $record->tanggalPelaksanaanKegiatan
-                    : $record;
+                if (!$record) return null;
 
-                if (!$event) return null;
-
-                $conflicts = app(EventFrekuensiConflictChecker::class)->checkDetailed($event);
+                $conflicts = app(EventFrekuensiConflictChecker::class)->checkDetailed($record);
                 return count($conflicts) > 0 ? count($conflicts) : null;
             })
             ->badgeColor('warning')
@@ -73,11 +83,7 @@ class EventScheduleConflictHelper
             ->schema([
                 Tabs::make('bentrok_categories_tabs')
                     ->tabs(function ($record) {
-                        $event = $record instanceof TanggalFrekuensiPelaksanaanProject
-                            ? $record->tanggalPelaksanaanKegiatan
-                            : $record;
-
-                        $conflicts = $event ? app(EventFrekuensiConflictChecker::class)->checkDetailed($event) : [];
+                        $conflicts = $record ? app(EventFrekuensiConflictChecker::class)->checkDetailed($record) : [];
                         $grouped = collect($conflicts)->groupBy('kategori');
 
                         return [
@@ -192,7 +198,7 @@ class EventScheduleConflictHelper
         return [
             Grid::make(3)->schema([
                 TextEntry::make('project_name')
-                    ->label($kategori === 'activity' ? 'Kategori' : 'Program Kerja')
+                    ->label($kategori === 'activity' ? 'Kategori' : 'Project')
                     ->weight('bold')
                     ->columnSpan(1),
                 TextEntry::make('event_name')

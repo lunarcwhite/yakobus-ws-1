@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages;
 
-use App\Filament\Pages\PICEvent\ListFrekuensiPersiapan;
+use App\Filament\Pages\Event\ListFrekuensiPersiapan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\BiWeeklyDates;
 use Filament\Actions\Action;

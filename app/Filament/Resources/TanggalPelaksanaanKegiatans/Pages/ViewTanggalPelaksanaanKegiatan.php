@@ -35,6 +35,7 @@ use App\Enums\StatusFrekuensi;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Formater\EmployeeSelectWithUnitFilter;
 use App\Enums\FasePerencanaan;
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaProgramKerja;
@@ -73,10 +74,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             // 2. Cek apakah ada linimasa dengan kegiatan & status tertentu pada record INI
         } elseif (
             $this->record->linimasaProgramKerja()
-                ->where('kegiatan', 'Sinkronisasi budget event')
-                ->where('status', 0)
-                ->whereNull('aktual_selesai')
-                ->exists()
+            ->where('kegiatan', 'Sinkronisasi budget event')
+            ->where('status', 0)
+            ->whereNull('aktual_selesai')
+            ->exists()
         ) {
             $this->activeRelationManager = 'budget'; // Arahkan ke tab pertama
 
@@ -117,13 +118,54 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
                 ->requiresConfirmation()
+                ->modalWidth('3xl')
                 ->modalDescription(function ($record) {
                     $conflict = EventPlanningHelper::checkScheduleConflict($record);
                     $base = 'Approve dan ajukan event ke Finance & Operation.';
                     if ($conflict) {
-                        return new HtmlString("{$conflict}<br><br><strong>{$base}</strong><br>Apakah Anda tetap ingin melanjutkan?");
+                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
                     }
                     return $base;
+                })
+                ->schema(function ($record) {
+                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                    $hasConflict = false;
+                    foreach ($conflicts as $cat => $items) {
+                        if (!empty($items)) {
+                            $hasConflict = true;
+                            break;
+                        }
+                    }
+
+                    if (!$hasConflict) {
+                        return [];
+                    }
+
+                    return [
+                        Select::make('filter_kategori')
+                            ->label('Filter Kategori Konflik')
+                            ->options([
+                                'all' => 'Semua Kategori',
+                                'event' => 'Event',
+                                'activity' => 'Aktivitas',
+                                'school_hours' => 'Jam Sekolah',
+                                'holiday' => 'Hari Libur',
+                                'foundation' => 'Hari Yayasan',
+                            ])
+                            ->default('all')
+                            ->live(),
+                        TextEntry::make('conflict_detail')
+                            ->hiddenLabel()
+                            ->state(function (Get $get) use ($conflicts) {
+                                return new HtmlString(
+                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                        $conflicts,
+                                        $get('filter_kategori') ?? 'all'
+                                    )
+                                );
+                            }),
+                    ];
                 })
                 ->action(function ($record) {
                     $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
@@ -154,7 +196,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return auth()->user()->hasRole('KEPALA_UNIT') &&
                         $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
                 })
-                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
                 ->requiresConfirmation()
                 ->modalDescription('Reject event')
@@ -182,13 +224,54 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->requiresConfirmation()
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                ->modalWidth('3xl')
                 ->modalDescription(function ($record) {
                     $conflict = EventPlanningHelper::checkScheduleConflict($record);
-                    $base = 'Apakah Anda yakin ingin mengambil alih approval dan mengajukan event ini ke Finance & Operation?';
+                    $base = 'Approve dan ajukan event ke Finance & Operation.';
                     if ($conflict) {
-                        return new HtmlString("{$conflict}<br><br><strong>{$base}</strong>");
+                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
                     }
                     return $base;
+                })
+                ->schema(function ($record) {
+                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                    $hasConflict = false;
+                    foreach ($conflicts as $cat => $items) {
+                        if (!empty($items)) {
+                            $hasConflict = true;
+                            break;
+                        }
+                    }
+
+                    if (!$hasConflict) {
+                        return [];
+                    }
+
+                    return [
+                        Select::make('filter_kategori')
+                            ->label('Filter Kategori Konflik')
+                            ->options([
+                                'all' => 'Semua Kategori',
+                                'event' => 'Event',
+                                'activity' => 'Aktivitas',
+                                'school_hours' => 'Jam Sekolah',
+                                'holiday' => 'Hari Libur',
+                                'foundation' => 'Hari Yayasan',
+                            ])
+                            ->default('all')
+                            ->live(),
+                        TextEntry::make('conflict_detail')
+                            ->hiddenLabel()
+                            ->state(function (Get $get) use ($conflicts) {
+                                return new HtmlString(
+                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                        $conflicts,
+                                        $get('filter_kategori') ?? 'all'
+                                    )
+                                );
+                            }),
+                    ];
                 })
                 ->visible(function ($record) {
                     // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
@@ -282,7 +365,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return auth()->user()->hasRole(['KEUANGAN'])
                         && $record->approvalProposal?->status_approved?->isPendingFinance();
                 })
-                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
                 ->requiresConfirmation()
                 ->modalDescription('Reject event')
@@ -346,6 +429,55 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     $reason = $record->getSubmitBlockReason();
                     return $reason ?? 'Klik untuk submit proposal';
                 })
+                ->modalWidth('3xl')
+                ->modalDescription(function ($record) {
+                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
+                    $base = 'Approve dan ajukan event ke Finance & Operation.';
+                    if ($conflict) {
+                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
+                    }
+                    return $base;
+                })
+                ->schema(function ($record) {
+                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                    $hasConflict = false;
+                    foreach ($conflicts as $cat => $items) {
+                        if (!empty($items)) {
+                            $hasConflict = true;
+                            break;
+                        }
+                    }
+
+                    if (!$hasConflict) {
+                        return [];
+                    }
+
+                    return [
+                        Select::make('filter_kategori')
+                            ->label('Filter Kategori Konflik')
+                            ->options([
+                                'all' => 'Semua Kategori',
+                                'event' => 'Event',
+                                'activity' => 'Aktivitas',
+                                'school_hours' => 'Jam Sekolah',
+                                'holiday' => 'Hari Libur',
+                                'foundation' => 'Hari Yayasan',
+                            ])
+                            ->default('all')
+                            ->live(),
+                        TextEntry::make('conflict_detail')
+                            ->hiddenLabel()
+                            ->state(function (Get $get) use ($conflicts) {
+                                return new HtmlString(
+                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                        $conflicts,
+                                        $get('filter_kategori') ?? 'all'
+                                    )
+                                );
+                            }),
+                    ];
+                })
                 ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
                 ->action(function ($record) {
                     if ($record->approvalProposal()->exists()) {
@@ -387,6 +519,55 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return $reason ?? 'Klik untuk submit kembali proposal';
                 })
                 ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
+                ->modalWidth('3xl')
+                ->modalDescription(function ($record) {
+                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
+                    $base = 'Approve dan ajukan event ke Finance & Operation.';
+                    if ($conflict) {
+                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
+                    }
+                    return $base;
+                })
+                ->schema(function ($record) {
+                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                    $hasConflict = false;
+                    foreach ($conflicts as $cat => $items) {
+                        if (!empty($items)) {
+                            $hasConflict = true;
+                            break;
+                        }
+                    }
+
+                    if (!$hasConflict) {
+                        return [];
+                    }
+
+                    return [
+                        Select::make('filter_kategori')
+                            ->label('Filter Kategori Konflik')
+                            ->options([
+                                'all' => 'Semua Kategori',
+                                'event' => 'Event',
+                                'activity' => 'Aktivitas',
+                                'school_hours' => 'Jam Sekolah',
+                                'holiday' => 'Hari Libur',
+                                'foundation' => 'Hari Yayasan',
+                            ])
+                            ->default('all')
+                            ->live(),
+                        TextEntry::make('conflict_detail')
+                            ->hiddenLabel()
+                            ->state(function (Get $get) use ($conflicts) {
+                                return new HtmlString(
+                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                        $conflicts,
+                                        $get('filter_kategori') ?? 'all'
+                                    )
+                                );
+                            }),
+                    ];
+                })
                 ->action(function ($record) {
 
                     $record->approvalProposal()->update(
@@ -477,6 +658,34 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
             ->components([
                 Tabs::make('Tabs')
                     ->contained(false)
+                    ->activeTab(function ($record) {
+                        $targetTab = request()->query('tab');
+                        if (!$targetTab) {
+                            return 1;
+                        }
+
+                        $tabs = [
+                            'Event' => true,
+                            'Tujuan Event' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat tujuan event')->exists(),
+                            'Daftar Panitia' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists(),
+                            'Daftar Materi' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists(),
+                            'Daftar SDM Non Panitia' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists(),
+                            'Daftar Kebutuhan' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists(),
+                            'Rundown event' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists(),
+                            'Jadwal Bentrok' => true,
+                        ];
+
+                        $visibleTabs = [];
+                        foreach ($tabs as $name => $isVisible) {
+                            if ($isVisible) {
+                                $visibleTabs[] = $name;
+                            }
+                        }
+
+                        $index = array_search($targetTab, $visibleTabs);
+
+                        return $index !== false ? $index + 1 : 1;
+                    })
                     ->tabs([
                         Tab::make('Event')
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::EVENT))
@@ -499,22 +708,11 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                             ->color('info')
                                             ->modalHeading('Tarik Data Linimasa Event Project?')
                                             ->schema([
-                                                Select::make('id_employee')
-                                                    ->label('PIC Linimasa Default')
-                                                    ->options(\App\Models\Employee::pluck('nama', 'id')->toArray())
-                                                    ->default(function () {
-                                                        $user = auth()->user();
-
-                                                        if ($user?->hasRole(['PIC', 'PIC_EVENT'])) {
-                                                            return $user->employee?->id;
-                                                        }
-
-                                                        return null;
-                                                    })
-                                                    ->belowContent('PIC yang dipilih akan menjadi PIC default pilihan sistem')
-                                                    ->searchable()
-                                                    ->preload()
-                                                    ->required(),
+                                                EmployeeSelectWithUnitFilter::make(
+                                                    employeeFieldName: 'id_employee',
+                                                    employeeLabel: 'PIC Linimasa Default',
+                                                    employeeRequired: true
+                                                ),
                                                 Toggle::make('make_pic_event')
                                                     ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
                                                     ->default(true),
@@ -785,7 +983,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat tujuan event')->count() > 0;
                             })
-                            ->icon($statusTujuan['is_found'] || $countTujuanKarakter > 0 ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusTujuan['is_found'] || $countTujuanKarakter > 0 ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('tujuan_state')
@@ -859,7 +1057,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->count() > 0;
                             })
-                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('panitia_state')
@@ -929,7 +1127,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->count() > 0;
                             })
-                            ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('materi_state')
@@ -986,7 +1184,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->count() > 0;
                             })
-                            ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->badge(fn($record) => EventPlanningHelper::getUnreadNotesCount($record, FasePerencanaan::DAFTAR_SDM))
                             ->badgeColor('info')
@@ -1063,7 +1261,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->count() > 0;
                             })
-                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('kebutuhan_state')
@@ -1141,7 +1339,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             ->visible(function ($record) {
                                 return $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->count() > 0;
                             })
-                            ->icon($statusRundown['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon($statusRundown['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('rundown_state')
