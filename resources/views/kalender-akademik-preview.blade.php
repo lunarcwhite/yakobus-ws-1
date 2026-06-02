@@ -41,15 +41,38 @@
     .bul li { margin-bottom: 2px; font-size: 11px; }
     .kal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .kal-month { background: #fffbeb; border-radius: 8px; overflow: hidden; border: 1px solid #fde68a; break-inside: avoid; }
-    .kal-head { background: linear-gradient(135deg, #92400e, #f59e0b); color: white; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+    .kal-head { background: linear-gradient(135deg, #92400e, #f59e0b); color: white; padding: 8px 12px; font-weight: 700; font-size: 13px; width: 100%; }
+    .kal-month-content { display: flex; flex-direction: row; background: #fffbeb; width: 100%; }
+    .kal-mini-calendar { flex: 1; width: 100%; padding: 18px; border-right: 1px solid #fde68a; background: white; display: flex; flex-direction: column; }
+    .kal-events-list { flex: 1; width: 100%; padding: 10px 14px; background: #fffbeb; }
     .kal-table { width: 100%; border-collapse: collapse; font-size: 11px; }
     .kal-table td { padding: 4px 8px; border-bottom: 1px solid #fde68a; vertical-align: top; }
-    .kal-tgl { font-weight: 700; color: #92400e; white-space: nowrap; width: 80px; }
+    .kal-tgl { font-weight: 700; color: #92400e; width: 80px; line-height: 1.3; vertical-align: middle; }
+    
+    .mini-cal-container { width: 100%; margin: 0 auto; background: white; border: 1.5px solid #92400e; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .mini-cal-title { font-size: 11px; font-weight: 800; color: #92400e; text-align: center; padding: 6px 0; background: #fffbeb; border-bottom: 1.5px solid #92400e; letter-spacing: 0.5px; margin: 0; }
+    .mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; background: white; }
+    .mini-cal-cell { font-size: 9.5px; width: 100%; height: 26px; color: #374151; display: flex; align-items: center; justify-content: center; border-right: 1px solid #92400e; border-bottom: 1px solid #8f3813ff; font-weight: 600; }
+    .mini-cal-cell:nth-child(7n) { border-right: none; }
+    .mini-cal-cell.header { font-weight: 700; color: white; background: #92400e; font-size: 8.5px; height: 24px; border-radius: 0; border-right: 1px solid rgba(255, 255, 255, 0.2); border-bottom: 1.5px solid #92400e; }
+    .mini-cal-cell.header:nth-child(7) { border-right: none; }
+    .mini-cal-cell.muted { color: #d1d5db; background: #fafafa; }
+    .mini-cal-cell.sunday { color: #dc2626; font-weight: 600; background: #fff5f5; }
+    .mini-cal-cell.saturday { color: #2563eb; background: #f0f7ff; }
+    .mini-cal-cell.active-holiday { background-color: #fee2e2 !important; color: #991b1b !important; font-weight: bold; cursor: help;}
+    .mini-cal-cell.active-foundation { background-color: #e0f2fe !important; color: #0369a1 !important; font-weight: bold; cursor: help;}
     @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       .toolbar { display: none; }
       body { background: white; }
       .page { box-shadow: none; margin: 0; padding: 30px 40px; page-break-after: always; }
       .wrap { padding: 0; max-width: none; }
+      .cover { min-height: 100vh; }
+      .kal-grid { display: block; column-count: 2; column-gap: 16px; }
+      .kal-month { display: inline-block; width: 100%; margin-bottom: 16px; page-break-inside: avoid; break-inside: avoid; }
     }
 </style>
 </head>
@@ -152,18 +175,136 @@
       
       <div class="kal-grid">
         @foreach($groupedDetailEvents as $bulan => $eventsInMonth)
+          @php
+            $parts = explode(' ', trim($bulan));
+            $monthName = $parts[0] ?? '';
+            $year = (int)($parts[1] ?? 0);
+            $indoMonthMap = [
+                'Januari' => 1, 'Februari' => 2, 'Maret' => 3, 'April' => 4,
+                'Mei' => 5, 'Juni' => 6, 'Juli' => 7, 'Agustus' => 8,
+                'September' => 9, 'Oktober' => 10, 'November' => 11, 'Desember' => 12
+            ];
+            $month = $indoMonthMap[$monthName] ?? 1;
+
+            $firstDay = \Carbon\Carbon::create($year, $month, 1);
+            $startDayOfWeek = $firstDay->dayOfWeek; // 0 = Sun, 1 = Mon ...
+            
+            $totalDays = $firstDay->daysInMonth;
+            $prevMonthTotalDays = clone $firstDay;
+            $prevMonthTotalDays = $prevMonthTotalDays->subMonth()->daysInMonth;
+
+            // Separate normal events from holidays/foundations
+            $normalEvents = collect($eventsInMonth)->filter(function($ev) {
+                return !isset($ev['kategori']) || !in_array($ev['kategori'], ['libur', 'pondasi']);
+            })->toArray();
+            $liburEvents = collect($eventsInMonth)->filter(function($ev) {
+                return isset($ev['kategori']) && $ev['kategori'] === 'libur';
+            })->toArray();
+            $pondasiEvents = collect($eventsInMonth)->filter(function($ev) {
+                return isset($ev['kategori']) && $ev['kategori'] === 'pondasi';
+            })->toArray();
+
+            $monthEventDates = collect($eventsInMonth)->map(function($ev) {
+                return isset($ev['tanggalParsed']) && $ev['tanggalParsed'] ? \Carbon\Carbon::parse($ev['tanggalParsed'])->startOfDay()->format('Y-m-d') : null;
+            })->filter()->toArray();
+
+            if (count($normalEvents) === 0) {
+                continue;
+            }
+          @endphp
           <div class="kal-month">
             <div class="kal-head">{{ $bulan }}</div>
-            <table class="kal-table">
-                <tbody>
-                    @foreach($eventsInMonth as $ev)
-                    <tr>
-                      <td class="kal-tgl">{{ $ev['tanggal'] }}</td>
-                      <td>• {{ $ev['deskripsi'] }}</td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <div class="kal-month-content">
+                <div class="kal-mini-calendar">
+                    <div class="mini-cal-container">
+                        <div class="mini-cal-title">{{ strtoupper($bulan) }}</div>
+                        <div class="mini-cal-grid">
+                            <div class="mini-cal-cell header">Min</div>
+                            <div class="mini-cal-cell header">Sen</div>
+                            <div class="mini-cal-cell header">Sel</div>
+                            <div class="mini-cal-cell header">Rab</div>
+                            <div class="mini-cal-cell header">Kam</div>
+                            <div class="mini-cal-cell header">Jum</div>
+                            <div class="mini-cal-cell header">Sab</div>
+                            @for($i = $startDayOfWeek - 1; $i >= 0; $i--)
+                                <div class="mini-cal-cell muted">{{ $prevMonthTotalDays - $i }}</div>
+                            @endfor
+                            @for($d = 1; $d <= $totalDays; $d++)
+                                @php
+                                    $cellDate = \Carbon\Carbon::create($year, $month, $d)->startOfDay();
+                                    $cellDateStr = $cellDate->format('Y-m-d');
+                                    
+                                    $isActiveEvent = in_array($cellDateStr, $monthEventDates);
+
+                                    $class = "mini-cal-cell";
+                                    $title = "";
+
+                                    if ($isActiveEvent) {
+                                        $class .= " active";
+                                        $ev = collect($eventsInMonth)->first(function($ev) use ($cellDateStr) {
+                                            return isset($ev['tanggalParsed']) && $ev['tanggalParsed'] && \Carbon\Carbon::parse($ev['tanggalParsed'])->startOfDay()->format('Y-m-d') === $cellDateStr;
+                                        });
+                                        if ($ev) {
+                                            $title = $ev['deskripsi'] ?? '';
+                                            if (isset($ev['kategori']) && $ev['kategori'] === 'libur') $class .= " libur active-holiday";
+                                            if (isset($ev['kategori']) && $ev['kategori'] === 'pondasi') $class .= " pondasi active-foundation";
+                                        }
+                                    } else {
+                                        if ($cellDate->dayOfWeek === 0) $class .= " sunday";
+                                        elseif ($cellDate->dayOfWeek === 6) $class .= " saturday";
+                                    }
+                                @endphp
+                                <div class="{{ $class }}" @if($title) title="{{ htmlspecialchars($title) }}" @endif>{{ $d }}</div>
+                            @endfor
+                            @php
+                                $totalCellsAdded = $startDayOfWeek + $totalDays;
+                                $remainingCells = $totalCellsAdded % 7 === 0 ? 0 : 7 - ($totalCellsAdded % 7);
+                            @endphp
+                            @for($d = 1; $d <= $remainingCells; $d++)
+                                <div class="mini-cal-cell muted">{{ $d }}</div>
+                            @endfor
+                        </div>
+                        @if(count($liburEvents) > 0 || count($pondasiEvents) > 0)
+                        <div class="mini-cal-legends" style="padding: 8px 12px; background: white; border-top: 1px solid #fde68a;">
+                            @foreach($liburEvents as $h)
+                                <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
+                                    <div style="width: 10px; height: 10px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
+                                    <div style="flex: 1; color: #374151; line-height: 1.2;">
+                                        <span style="font-weight: 700; color: #991b1b; display: inline-block; width: 65px;">
+                                            {{ $h['tanggal'] }}
+                                        </span>
+                                        <span>{{ htmlspecialchars($h['deskripsi'] ?? '') }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                            @foreach($pondasiEvents as $f)
+                                <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
+                                    <div style="width: 10px; height: 10px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
+                                    <div style="flex: 1; color: #374151; line-height: 1.2;">
+                                        <span style="font-weight: 700; color: #0369a1; display: inline-block; width: 65px;">
+                                            {{ $f['tanggal'] }}
+                                        </span>
+                                        <span>{{ htmlspecialchars($f['deskripsi'] ?? '') }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                        @endif
+                    </div>
+                </div>
+                <div class="kal-events-list">
+                    <table class="kal-table">
+                        <tbody>
+                            @foreach($normalEvents as $ev)
+                            <tr>
+                              <td class="kal-tgl">{{ $ev['tanggal'] }}</td>
+                              <td>• {{ $ev['deskripsi'] }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
           </div>
         @endforeach
       </div>

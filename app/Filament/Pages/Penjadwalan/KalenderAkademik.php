@@ -37,6 +37,8 @@ class KalenderAkademik extends Page
     public $tahunPelajaranOptions = [];
     public $kategoriOptions = [];
     public $programKerjaOptions = [];
+    public $liburOptions = [];
+    public $pondasiOptions = [];
 
     public $selectedTahunPelajaran = null;
     public $kategoriEnabled = [];
@@ -58,6 +60,9 @@ class KalenderAkademik extends Page
             ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject') // include to pass event dates and frequency to JS
             ->get()
             ->toArray();
+
+        $this->liburOptions = \App\Models\PenjadwalanHariLibur::all()->toArray();
+        $this->pondasiOptions = \App\Models\PenjadwalanHariPondasi::all()->toArray();
 
         // Default select latest tahun pelajaran if available
         $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();

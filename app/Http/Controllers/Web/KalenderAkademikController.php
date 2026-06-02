@@ -93,6 +93,45 @@ class KalenderAkademikController extends Controller
             }
         }
 
+        // Fetch Holidays and Foundation Days
+        $holidays = \App\Models\PenjadwalanHariLibur::all();
+        foreach ($holidays as $h) {
+            $bulanTahun = \Carbon\Carbon::parse($h->start_date)->translatedFormat('F Y');
+            $tanggalFormat = \App\Utils\Formater\FormatRangeTanggal::format($h->start_date, $h->end_date, false);
+            $tanggalSingkat = preg_replace('/\s+\d{4}$/', '', $tanggalFormat);
+            
+            $eventData = [
+                'bulanTahun' => $bulanTahun,
+                'bulanTahunParsed' => \Carbon\Carbon::parse($h->start_date)->startOfMonth(),
+                'tanggal' => $tanggalSingkat,
+                'tanggalParsed' => \Carbon\Carbon::parse($h->start_date),
+                'deskripsi' => $h->name,
+                'kategori' => 'libur',
+                'kategori_id' => 'libur',
+            ];
+            $events[] = $eventData;
+            $detailEventsRaw[] = $eventData;
+        }
+
+        $foundationDays = \App\Models\PenjadwalanHariPondasi::all();
+        foreach ($foundationDays as $f) {
+            $bulanTahun = \Carbon\Carbon::parse($f->start_date)->translatedFormat('F Y');
+            $tanggalFormat = \App\Utils\Formater\FormatRangeTanggal::format($f->start_date, $f->end_date, false);
+            $tanggalSingkat = preg_replace('/\s+\d{4}$/', '', $tanggalFormat);
+            
+            $eventData = [
+                'bulanTahun' => $bulanTahun,
+                'bulanTahunParsed' => \Carbon\Carbon::parse($f->start_date)->startOfMonth(),
+                'tanggal' => $tanggalSingkat,
+                'tanggalParsed' => \Carbon\Carbon::parse($f->start_date),
+                'deskripsi' => $f->name,
+                'kategori' => 'pondasi',
+                'kategori_id' => 'pondasi',
+            ];
+            $events[] = $eventData;
+            $detailEventsRaw[] = $eventData;
+        }
+
         usort($events, function ($a, $b) {
             $monthCmp = $a['bulanTahunParsed'] <=> $b['bulanTahunParsed'];
             if ($monthCmp !== 0) return $monthCmp;

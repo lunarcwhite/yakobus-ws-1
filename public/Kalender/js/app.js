@@ -72,6 +72,8 @@ function initApp() {
                 selectedTahunPelajaran: JSON.parse(el.dataset.selectedTahun || 'null'),
                 tahunPelajaranLabel: JSON.parse(el.dataset.tahunLabel || '""'),
                 eventConfig: JSON.parse(el.dataset.eventConfig || '{}'),
+                liburOptions: JSON.parse(el.dataset.libur || '[]'),
+                pondasiOptions: JSON.parse(el.dataset.pondasi || '[]'),
             };
 
             CONFIG.schoolInfo = L_DATA.schoolInfo || { name: '', yayasan: '' };
@@ -85,6 +87,8 @@ function initApp() {
             CONFIG.programKerjaOptions = L_DATA.programKerjaOptions || [];
             CONFIG.eventConfig = L_DATA.eventConfig || {};
             CONFIG.showConflicts = L_DATA.showConflicts ?? true;
+            CONFIG.liburOptions = L_DATA.liburOptions || [];
+            CONFIG.pondasiOptions = L_DATA.pondasiOptions || [];
             
             KATEGORI_MASTER.length = 0; 
             (L_DATA.kategoriOptions || []).forEach(k => {
@@ -223,6 +227,16 @@ function rebuildEvents() {
         }
       }
     }
+  }
+
+  for (const lb of CONFIG.liburOptions || []) {
+      pushEvent(CONFIG.events, lb.start_date, lb.end_date, lb.name, 'libur');
+      pushEvent(CONFIG.detailEvents, lb.start_date, lb.end_date, lb.name, 'libur');
+  }
+
+  for (const pd of CONFIG.pondasiOptions || []) {
+      pushEvent(CONFIG.events, pd.start_date, pd.end_date, pd.name, 'pondasi');
+      pushEvent(CONFIG.detailEvents, pd.start_date, pd.end_date, pd.name, 'pondasi');
   }
 }
 
