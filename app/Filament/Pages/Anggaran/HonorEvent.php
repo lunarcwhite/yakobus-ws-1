@@ -97,13 +97,33 @@ class HonorEvent extends Page implements HasActions, HasTable
                 TextColumn::make('total_honor_terpakai')
                     ->money('IDR', locale: 'id')
                     ->label('Honor Dilaporkan')
-                    ->color('warning'),
+                    ->color('warning')
+                    ->state(function ($record) use ($kategoriHonor) {
+                        $terpakaiHonor = $record->total_honor_terpakai ?? 0;
+                        $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
+                            'id_anggaran',
+                            $record->anggaranProgramKerja()
+                                ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
+                                ->pluck('id')
+                        )->sum('jumlah_pengajuan');
+                        return $terpakaiHonor + $terpakaiPencairan;
+                    }),
 
                 TextColumn::make('sisa_budget_honor')
                     ->label('Sisa Budget')
                     ->money('IDR', locale: 'id')
                     ->color('success')
-                    ->state(fn($record) => ($record->total_honor ?? 0) - ($record->total_honor_terpakai ?? 0)),
+                    ->state(function ($record) use ($kategoriHonor) {
+                        $totalHonor = $record->total_honor ?? 0;
+                        $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
+                        $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
+                            'id_anggaran',
+                            $record->anggaranProgramKerja()
+                                ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
+                                ->pluck('id')
+                        )->sum('jumlah_pengajuan');
+                        return max(0, $totalHonor - $terpakaiHonor - $terpakaiPencairan);
+                    }),
             ])
             ->filters([
                 SelectFilter::make('bulan_pelaksanaan')

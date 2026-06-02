@@ -5,7 +5,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Utils\Budget\HonorariumHelper;
+use App\Utils\Budget\SisaBudgetHelper;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -16,6 +16,7 @@ class ViewHonor extends ViewRecord
 {
     protected $listeners = [
         'refreshHonor' => 'refreshData',
+        'refreshPencairan' => 'refreshData',
     ];
 
     public function refreshData()
@@ -56,7 +57,7 @@ class ViewHonor extends ViewRecord
                         TextEntry::make('budget_honor')
                             ->label('Budget Honor')
                             ->color('primary')
-                            ->state(fn($record) => HonorariumHelper::totalBudget($record))
+                            ->state(fn($record) => SisaBudgetHelper::totalBudget($record))
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('draft_honor')
@@ -93,14 +94,60 @@ class ViewHonor extends ViewRecord
                             ->label('Sisa Budget')
                             ->color('warning')
                             ->state(function ($record) {
-                                $total = HonorariumHelper::totalBudget($record);
-                                $terpakai = $record->rincianHonor()->sum('jumlah_honor');
-                                return $total - $terpakai;
+                                $total = SisaBudgetHelper::totalBudget($record);
+                                $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
+                                $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
+                                    'id_anggaran',
+                                    $record->anggaranProgramKerja()
+                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
+                                        ->pluck('id')
+                                )->sum('jumlah_pengajuan');
+                                return $total - $terpakaiHonor - $terpakaiPencairan;
                             })
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
                     ->columns(5),
+
+                Fieldset::make('Pencairan Honor via Menu Pengajuan Pencairan')
+                    ->schema([
+                        TextEntry::make('honor_pencairan_total')
+                            ->label('Terdata')
+                            ->color('info')
+                            ->state(function ($record) {
+                                return \App\Models\RincianItemPencairanAnggaran::whereIn(
+                                    'id_anggaran',
+                                    $record->anggaranProgramKerja()
+                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
+                                        ->pluck('id')
+                                )->sum('jumlah_pengajuan');
+                            })
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_pencairan_approved')
+                            ->label('Approved')
+                            ->color('success')
+                            ->state(function ($record) {
+                                return \App\Models\RincianItemPencairanAnggaran::whereIn(
+                                    'id_anggaran',
+                                    $record->anggaranProgramKerja()
+                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
+                                        ->pluck('id')
+                                )->whereRelation('pengajuanPencairanAnggaran', 'status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->sum('jumlah_pengajuan');
+                            })
+                            ->money('IDR', locale: 'id')
+                            ->suffixAction(
+                                Action::make('go_to_pencairan')
+                                    ->label('Buka Menu Pencairan')
+                                    ->tooltip('Buka Menu Pencairan')
+                                    ->icon('heroicon-m-arrow-right')
+                                    ->color('primary')
+                                    ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $record]))
+                            )
+                    ])
+                    ->columnSpanFull()
+                    ->columns(2),
             ]);
     }
 }

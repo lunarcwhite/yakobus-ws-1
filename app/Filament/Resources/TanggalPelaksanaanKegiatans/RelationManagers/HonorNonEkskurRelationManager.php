@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Models\Employee;
 use App\Models\HonorNonEkskur;
-use App\Utils\Budget\HonorariumHelper;
+use App\Utils\Budget\SisaBudgetHelper;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -60,9 +60,40 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->dehydrated(true)
                             ->default(now()->translatedFormat('F')),
 
+                        Select::make('id_anggaran_program_kerja')
+                            ->label('Pilih Anggaran')
+                            ->options(function () {
+                                return $this->ownerRecord
+                                    ->anggaranProgramKerja()
+                                    ->whereRelation(
+                                        'itemAnggaran',
+                                        'kategori_item_anggaran_id',
+                                        SisaBudgetHelper::kategoriHonorId()
+                                    )
+                                    ->with('itemAnggaran')
+                                    ->get()
+                                    ->mapWithKeys(function ($item) {
+                                        $label = $item->itemAnggaran->nama_item_anggaran . ' (' . ($item->keterangan ?? '-') . ') - Rp ' . number_format($item->total_budget_line, 0, ',', '.');
+                                        return [$item->id => $label];
+                                    });
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->required()
+                            ->afterStateUpdated(function ($state, Set $set) {
+                                if ($state) {
+                                    $item = \App\Models\AnggaranProgramKerja::with('itemAnggaran')->find($state);
+                                    if ($item) {
+                                        $set('kegiatan', $item->itemAnggaran->nama_item_anggaran . ' (' . ($item->keterangan ?? '') . ')');
+                                    }
+                                }
+                            }),
+
                         Textarea::make('kegiatan')
                             ->label('Kegiatan')
-                            ->required(),
+                            ->required()
+                            ->columnSpanFull(),
                         Fieldset::make('Nama Aktor')
                             ->schema([
                                 Select::make('id_employee')
@@ -116,19 +147,19 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->live(onBlur: true)
                             ->required()
                             ->rules([
-                                function ($record) {
-                                    return function (string $attribute, $value, \Closure $fail) use ($record) {
+                                function ($record, Get $get) {
+                                    return function (string $attribute, $value, \Closure $fail) use ($record, $get) {
                                         $input = (float) preg_replace('/[^0-9.]/', '', (string) $value);
-                                        $sisa = $this->getSisaBudgetHonor($record?->id);
+                                        $sisa = SisaBudgetHelper::getSisaBudgetHonor($record?->id, $get('id_anggaran_program_kerja'));
                                         if ($input > $sisa) {
                                             $fail('Jumlah honor melebihi sisa budget. Maksimum: Rp ' . number_format($sisa, 0, ',', '.'));
                                         }
                                     };
                                 },
                             ])
-                            ->afterStateUpdated(function ($state, Set $set, $record) {
+                            ->afterStateUpdated(function ($state, Set $set, $record, Get $get) {
                                 $input = (float) preg_replace('/[^0-9.]/', '', (string) $state);
-                                $sisa = $this->getSisaBudgetHonor($record?->id);
+                                $sisa = SisaBudgetHelper::getSisaBudgetHonor($record?->id, $get('id_anggaran_program_kerja'));
                                 if ($input > $sisa) {
                                     $set('jumlah_honor', (int) $sisa);
                                     Notification::make()
@@ -138,8 +169,8 @@ class HonorNonEkskurRelationManager extends RelationManager
                                         ->send();
                                 }
                             })
-                            ->belowContent(function ($record) {
-                                $sisa = $this->getSisaBudgetHonor($record?->id);
+                            ->belowContent(function ($record, Get $get) {
+                                $sisa = SisaBudgetHelper::getSisaBudgetHonor($record?->id, $get('id_anggaran_program_kerja'));
                                 return 'Sisa budget honor: Rp ' . number_format($sisa, 0, ',', '.');
                             }),
                     ])
@@ -151,6 +182,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                         Textarea::make('keterangan')
                             ->label('Keterangan')
                             ->rows(3)
+                            ->placeholder('Bisa di isi dengan jam pelaksanaan')
                             ->columnSpanFull(),
 
                         FileUpload::make('bukti')
@@ -293,14 +325,14 @@ class HonorNonEkskurRelationManager extends RelationManager
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit()),
+                    ->visible(fn($record) => $record->isCanEdit()),
                 DeleteAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit()),
+                    ->visible(fn($record) => $record->isCanEdit()),
                 ReplicateAction::make()
                     ->label('Duplikat')
                     ->hidden(fn() => $this->isReadOnly())
                     ->before(function (HonorNonEkskur $record, ReplicateAction $action) {
-                        if ($this->getSisaBudgetHonor() <= 0) {
+                        if (SisaBudgetHelper::getSisaBudgetHonor(null, $record->id_anggaran_program_kerja) <= 0) {
                             Notification::make()
                                 ->danger()
                                 ->title('Duplikat Gagal')
@@ -310,9 +342,9 @@ class HonorNonEkskurRelationManager extends RelationManager
                         }
                     })
                     ->beforeReplicaSaved(function (HonorNonEkskur $replica) {
-                        $sisa = $this->getSisaBudgetHonor();
+                        $sisa = SisaBudgetHelper::getSisaBudgetHonor(null, $replica->id_anggaran_program_kerja);
                         $replica->bulan = now()->translatedFormat('F');
-                        $replica->status_approval = StatusApprovalPencairanAnggaran::PENDING;
+                        $replica->status_approval = StatusApprovalProposal::DIAJUKAN;
                         $replica->jumlah_honor = min((float) $replica->jumlah_honor, $sisa);
                     })
                     ->after(function (HonorNonEkskur $original, HonorNonEkskur $replica, $livewire) {
@@ -329,8 +361,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                     ->modalHeading('Submit Laporan Honor')
                     ->modalDescription('Setelah disubmit, data ini tidak dapat diubah lagi. Apakah Anda yakin?')
                     ->hidden(fn() => $this->isReadOnly())
-                    ->visible(fn($record) => $record->status_approval->isCanEdit())
-                    // ->disabled(fn($record) => $this->isPastDeadline($record->bulan))
+                    ->visible(fn($record) => $record->isCanEdit())
                     ->tooltip(function ($record) {
                         if ($this->isPastDeadline($record->bulan)) {
                             return 'Laporan honor hanya bisa disubmit sampai tanggal 10 bulan laporan';
@@ -339,7 +370,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                     })
                     ->action(function ($record, $livewire) {
                         $record->update([
-                            'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                            'status_approval' => StatusApprovalProposal::DIAJUKAN,
                             'submitted_at' => now(),
                             'approved_at' => null,
                             'rejected_at' => null,
@@ -348,58 +379,6 @@ class HonorNonEkskurRelationManager extends RelationManager
                         Notification::make()
                             ->title('Laporan Honor Berhasil Disubmit')
                             ->success()
-                            ->send();
-                    }),
-                Action::make('approve')
-                    ->label('Approve')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve Laporan Honor')
-                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->action(function ($record, $livewire) {
-                        $record->update([
-                            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
-                            'approved_at' => now(),
-                            'rejected_at' => null,
-                        ]);
-                        $livewire->dispatch('refreshHonor');
-                        Notification::make()
-                            ->title('Laporan Honor Berhasil Diapprove')
-                            ->success()
-                            ->send();
-                    }),
-                Action::make('reject')
-                    ->label('Reject')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reject Laporan Honor')
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->schema([
-                        Textarea::make('catatan')
-                            ->label('Alasan Reject')
-                            ->placeholder('Tuliskan alasan penolakan...')
-                            ->rows(3)
-                            ->required(),
-                    ])
-                    ->action(function ($record, array $data, $livewire) {
-                        $record->update([
-                            'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
-                            'rejected_at' => now(),
-                            'approved_at' => null,
-                        ]);
-                        
-                        $record->catatanRincianHonor()->create([
-                            'catatan' => $data['catatan'],
-                            'created_by' => auth()->id(),
-                        ]);
-
-                        $livewire->dispatch('refreshHonor');
-                        Notification::make()
-                            ->title('Laporan Honor Telah Direject')
-                            ->danger()
                             ->send();
                     }),
             ]);
@@ -443,24 +422,5 @@ class HonorNonEkskurRelationManager extends RelationManager
         $deadline = Carbon::create($tahun, $nomorBulan, 10)->endOfDay();
 
         return now()->gt($deadline);
-    }
-
-    /**
-     * Hitung sisa budget honor untuk ownerRecord.
-     * Jika sedang edit ($currentRincianId ada), kecualikan record itu sendiri dari total terpakai.
-     */
-    private function getSisaBudgetHonor(?int $currentRincianId = null): float
-    {
-        $totalBudget = HonorariumHelper::totalBudget($this->ownerRecord);
-
-        $query = HonorNonEkskur::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id);
-
-        if ($currentRincianId) {
-            $query->where('id', '!=', $currentRincianId);
-        }
-
-        $terpakai = $query->sum('jumlah_honor');
-
-        return max(0, $totalBudget - $terpakai);
     }
 }

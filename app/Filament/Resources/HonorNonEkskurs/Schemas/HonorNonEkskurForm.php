@@ -4,7 +4,7 @@ namespace App\Filament\Resources\HonorNonEkskurs\Schemas;
 
 use App\Models\Employee;
 use App\Models\HonorNonEkskur;
-use App\Utils\Budget\HonorariumHelper;
+use App\Utils\Budget\SisaBudgetHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -148,7 +148,7 @@ class HonorNonEkskurForm
             return 999999999;
         }
 
-        $totalBudget = HonorariumHelper::totalBudget($tanggalPelaksanaan);
+        $totalBudget = SisaBudgetHelper::totalBudget($tanggalPelaksanaan);
 
         $query = HonorNonEkskur::where('id_tanggal_pelaksanaan_kegiatan', $tanggalPelaksanaan->id);
 

@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\HonorNonEkskurs;
 
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\HonorNonEkskurs\Pages\ListHonorNonEkskurs;
 use App\Filament\Resources\HonorNonEkskurs\Pages\ViewHonorNonEkskur;
 use App\Filament\Resources\HonorNonEkskurs\Schemas\HonorNonEkskurForm;
@@ -30,7 +30,7 @@ class HonorNonEkskurResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)->count() ?: null;
+        return static::getModel()::where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count() ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string

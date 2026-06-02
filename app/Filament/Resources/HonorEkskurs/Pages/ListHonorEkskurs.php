@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Filament\Resources\Honors\Pages;
+namespace App\Filament\Resources\HonorEkskurs\Pages;
 
-use App\Filament\Resources\Honors\HonorResource;
+use App\Filament\Resources\HonorEkskurs\HonorEkskurResource;
 use App\Services\SyncEkstrakurikulerFromWs2Api;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
-class ListHonors extends ListRecords
+class ListHonorEkskurs extends ListRecords
 {
-    protected static string $resource = HonorResource::class;
+    protected static string $resource = HonorEkskurResource::class;
 
     protected function getHeaderActions(): array
     {

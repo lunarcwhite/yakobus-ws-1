@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,6 +14,7 @@ class HonorNonEkskur extends Model
         'bulan',
         'kegiatan',
         'id_tanggal_pelaksanaan_kegiatan',
+        'id_anggaran_program_kerja',
         'id_employee',
         'nama_employee',
         'tanggal_mulai',
@@ -31,7 +32,7 @@ class HonorNonEkskur extends Model
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
         'jumlah_honor' => 'float',
-        'status_approval' => StatusApprovalPencairanAnggaran::class,
+        'status_approval' => StatusApprovalProposal::class,
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -66,8 +67,26 @@ class HonorNonEkskur extends Model
         return $this->belongsTo(Employee::class, 'id_employee');
     }
 
+    public function anggaranProgramKerja()
+    {
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja');
+    }
+
     public function catatanRincianHonor()
     {
         return $this->hasMany(CatatanRincianHonor::class, 'id_rincian_honor', 'id');
+    }
+
+    public function isCanEdit(): bool
+    {
+        if ($this->status_approval === StatusApprovalProposal::DIAJUKAN && $this->submitted_at !== null) {
+            return false;
+        }
+
+        return in_array($this->status_approval, [
+            StatusApprovalProposal::DIAJUKAN,
+            StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+            StatusApprovalProposal::DIREJECT_FINANCE,
+        ]);
     }
 }

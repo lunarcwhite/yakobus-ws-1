@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\HonorNonEkskurs\Pages;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\HonorNonEkskurs\HonorNonEkskurResource;
 use App\Models\HonorNonEkskur;
 use Filament\Resources\Pages\ListRecords;
@@ -19,24 +20,24 @@ class ListHonorNonEkskurs extends ListRecords
             'Diajukan' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)),
             'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
+                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)),
+                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)),
         ];
     }
 }

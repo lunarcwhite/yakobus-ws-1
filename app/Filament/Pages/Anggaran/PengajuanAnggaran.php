@@ -83,7 +83,9 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ->label('Budget'),
                 TextColumn::make('total_budget_diajukan')
                     ->getStateUsing(function ($record) {
-                        return $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                        $pencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                        $honor = $record->rincianHonor()->sum('jumlah_honor');
+                        return $pencairan + $honor;
                     })
                     ->alignRight()
                     ->default(0)
@@ -91,7 +93,10 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ->label('Budget diajukan'),
                 TextColumn::make('sisa_budget')
                     ->getStateUsing(function ($record) {
-                        return $record->anggaranProgramKerja()->sum('total_budget_line') - $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                        $total = $record->anggaranProgramKerja()->sum('total_budget_line');
+                        $pencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                        $honor = $record->rincianHonor()->sum('jumlah_honor');
+                        return $total - $pencairan - $honor;
                     })
                     ->alignRight()
                     ->default(0)

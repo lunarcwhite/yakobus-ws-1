@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Honors\Schemas;
+namespace App\Filament\Resources\HonorEkskurs\Schemas;
 
-use App\Models\Honor;
+use App\Models\HonorEkskur;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
@@ -13,7 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 
-class HonorInfolist
+class HonorEkskurInfolist
 {
     public static function configure(Schema $schema): Schema
     {
@@ -43,14 +43,14 @@ class HonorInfolist
                             TextEntry::make('nama_program_api')
                                 ->label('Program Kerja')
                                 ->icon('heroicon-m-briefcase')
-                                ->formatStateUsing(fn ($state, Honor $record) => $record->programKerja?->nama_program_kerja
+                                ->formatStateUsing(fn ($state, HonorEkskur $record) => $record->programKerja?->nama_program_kerja
                                     ?? $record->nama_program_api
                                 ),
 
                             TextEntry::make('guru_pendukung_api')
                                 ->label('Pelatih / Guru Pendukung')
                                 ->icon('heroicon-m-user')
-                                ->formatStateUsing(fn ($state, Honor $record) => $record->employee?->nama
+                                ->formatStateUsing(fn ($state, HonorEkskur $record) => $record->employee?->nama
                                     ?? $record->guru_pendukung_api
                                 ),
                         ]),
@@ -101,12 +101,12 @@ class HonorInfolist
                         Group::make([
                             TextEntry::make('total_pertemuan_calc')
                                 ->label('Total Pertemuan')
-                                ->state(fn (Honor $record) => $record->pertemuanHonor->count().' kali'),
+                                ->state(fn (HonorEkskur $record) => $record->pertemuanHonor->count().' kali'),
 
                             TextEntry::make('total_transport_calc')
                                 ->label('Total Transport')
                                 ->money('IDR')
-                                ->state(function (Honor $record) {
+                                ->state(function (HonorEkskur $record) {
                                     $count = $record->pertemuanHonor->count();
 
                                     return $record->transport ? ($count * 60000) : 0;
@@ -116,7 +116,7 @@ class HonorInfolist
                                 ->label('Total Fee (Tanpa Transport)')
                                 ->money('IDR')
                                 ->color('gray')
-                                ->state(fn (Honor $record) => $record->pertemuanHonor->count() * $record->fee),
+                                ->state(fn (HonorEkskur $record) => $record->pertemuanHonor->count() * $record->fee),
 
                             TextEntry::make('grand_total_calc')
                                 ->label('TOTAL DITERIMA')
@@ -124,7 +124,7 @@ class HonorInfolist
                                 ->weight(FontWeight::Black)
                                 ->color('success')
                                 ->size('lg') // Make the final total larger
-                                ->state(function (Honor $record) {
+                                ->state(function (HonorEkskur $record) {
                                     $count = $record->pertemuanHonor->count();
                                     $transport = $record->transport ? ($count * 60000) : 0;
                                     $fee = $count * $record->fee;

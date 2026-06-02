@@ -1,20 +1,19 @@
 <?php
 
-namespace App\Filament\Resources\Honors\Tables;
+namespace App\Filament\Resources\HonorEkskurs\Tables;
 
-use App\Models\Honor;
+use App\Models\HonorEkskur;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
-class HonorsTable
+class HonorEkskursTable
 {
     public static function configure(Table $table): Table
     {
         return $table
-
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')
@@ -22,7 +21,7 @@ class HonorsTable
                     ->sortable(),
                 TextColumn::make('nama_program_api') // base field, not relationship
                     ->label('Program Kerja')
-                    ->formatStateUsing(function ($state, Honor $record) {
+                    ->formatStateUsing(function ($state, HonorEkskur $record) {
                         return $record->programKerja?->nama_program_kerja
                             ?? $record->nama_program_api;
                     })
@@ -37,7 +36,7 @@ class HonorsTable
 
                 TextColumn::make('guru_pendukung_api')
                     ->label('Pelatih / Guru Pendukung')
-                    ->formatStateUsing(function ($state, Honor $record) {
+                    ->formatStateUsing(function ($state, HonorEkskur $record) {
                         return $record->employee?->nama
                             ?? $record->guru_pendukung_api;
                     })
@@ -73,8 +72,7 @@ class HonorsTable
                 TextColumn::make('total_diterima')
                     ->label('Total Terima')
                     ->money('IDR')
-                    ->state(function (Honor $record): float {
-
+                    ->state(function (HonorEkskur $record): float {
                         $count = $record->pertemuanHonor()->count();
                         $transport = $record->transport ? (60000 * $count) : 0;
 
@@ -88,10 +86,9 @@ class HonorsTable
             ])
             ->recordActions([
                 ViewAction::make(),
-
             ])
             ->toolbarActions([
-
+                //
             ]);
     }
 }

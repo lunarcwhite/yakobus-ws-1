@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\Honors\Schemas;
+namespace App\Filament\Resources\HonorEkskurs\Schemas;
 
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -17,7 +17,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 
-class HonorForm
+class HonorEkskurForm
 {
     public static function configure(Schema $schema): Schema
     {
@@ -108,18 +108,18 @@ class HonorForm
                                 ->hiddenLabel()
                                 ->content(function ($component) {
 
-                                    $repeater = $component->getContainer()->getParentComponent();
+                                     $repeater = $component->getContainer()->getParentComponent();
 
-                                    $keys = array_keys($repeater->getState() ?? []);
+                                     $keys = array_keys($repeater->getState() ?? []);
 
-                                    $currentKey = $component->getContainer()->getKey();
+                                     $currentKey = $component->getContainer()->getKey();
 
-                                    // cut form.pertemuanHonor. from $currentKey
-                                    $currentKey = str_replace('form.pertemuanHonor.', '', $currentKey);
+                                     // cut form.pertemuanHonor. from $currentKey
+                                     $currentKey = str_replace('form.pertemuanHonor.', '', $currentKey);
 
-                                    $index = array_search($currentKey, $keys);
+                                     $index = array_search($currentKey, $keys);
 
-                                    return $index !== false ? $index + 1 : 1;
+                                     return $index !== false ? $index + 1 : 1;
                                 })
 
                                 ->extraAttributes(['class' => 'text-center flex justify-center']),
@@ -163,17 +163,17 @@ class HonorForm
                                 ->dehydrated(false)
                                 // ADD THIS: Calculate on load
                                 ->formatStateUsing(function ($record) {
-                                    if (! $record) {
-                                        return 0;
-                                    }
+                                     if (! $record) {
+                                         return 0;
+                                     }
 
-                                    $count = $record->pertemuanHonor()->count();
-                                    $transportRate = 60000;
+                                     $count = $record->pertemuanHonor()->count();
+                                     $transportRate = 60000;
 
-                                    // Check the saved boolean in DB
-                                    $total = $record->transport ? ($count * $transportRate) : 0;
+                                     // Check the saved boolean in DB
+                                     $total = $record->transport ? ($count * $transportRate) : 0;
 
-                                    return number_format($total, 0, ',', '.');
+                                     return number_format($total, 0, ',', '.');
                                 }),
 
                             TextInput::make('grand_total_display')
@@ -184,18 +184,18 @@ class HonorForm
                                 ->dehydrated(false)
 
                                 ->formatStateUsing(function ($record) {
-                                    if (! $record) {
-                                        return 0;
-                                    }
+                                     if (! $record) {
+                                         return 0;
+                                     }
 
-                                    $count = $record->pertemuanHonor()->count();
-                                    $transportRate = 60000;
-                                    $transportTotal = $record->transport ? ($count * $transportRate) : 0;
+                                     $count = $record->pertemuanHonor()->count();
+                                     $transportRate = 60000;
+                                     $transportTotal = $record->transport ? ($count * $transportRate) : 0;
 
-                                    // Assuming 'fee' is saved in the DB
-                                    $feeTotal = $count * $record->fee;
+                                     // Assuming 'fee' is saved in the DB
+                                     $feeTotal = $count * $record->fee;
 
-                                    return number_format($feeTotal + $transportTotal, 0, ',', '.');
+                                     return number_format($feeTotal + $transportTotal, 0, ',', '.');
                                 }),
                         ])->columns(3),
 
