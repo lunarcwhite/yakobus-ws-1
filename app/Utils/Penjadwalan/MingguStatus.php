@@ -33,9 +33,12 @@ class MingguStatus
                 ? 'orange'
                 : 'hijau';
 
+            $weekdayStart = $weekStart->copy()->startOfWeek(); // Senin
+            $weekdayEnd = $weekdayStart->copy()->addDays(4);   // Jumat
+
             $result[] = [
-                'tanggal_mulai' => $weekStart->format('Y-m-d'),
-                'tanggal_selesai' => $weekEnd->format('Y-m-d'),
+                'tanggal_mulai' => $weekdayStart->format('Y-m-d'),
+                'tanggal_selesai' => $weekdayEnd->format('Y-m-d'),
                 'keterangan_minggu' => "Minggu {$weekNumber}",
                 'warna' => $warna,
             ];
