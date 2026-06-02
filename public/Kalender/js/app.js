@@ -71,6 +71,7 @@ function initApp() {
                 tahunPelajaranOptionsMap: JSON.parse(el.dataset.tahunOptions || '{}'),
                 selectedTahunPelajaran: JSON.parse(el.dataset.selectedTahun || 'null'),
                 tahunPelajaranLabel: JSON.parse(el.dataset.tahunLabel || '""'),
+                eventConfig: JSON.parse(el.dataset.eventConfig || '{}'),
             };
 
             CONFIG.schoolInfo = L_DATA.schoolInfo || { name: '', yayasan: '' };
@@ -82,6 +83,7 @@ function initApp() {
             CONFIG.kategoriEnabled = L_DATA.kategoriEnabled || {};
             CONFIG.selectedProgramKerja = L_DATA.selectedProgramKerja || [];
             CONFIG.programKerjaOptions = L_DATA.programKerjaOptions || [];
+            CONFIG.eventConfig = L_DATA.eventConfig || {};
             CONFIG.showConflicts = L_DATA.showConflicts ?? true;
             
             KATEGORI_MASTER.length = 0; 
@@ -164,19 +166,25 @@ function rebuildEvents() {
     if (selected.has(String(pk.id))) {
       const dates = pk.tanggal_pelaksanaan_kegiatan || [];
       const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : 'none';
+      const customName = CONFIG.eventConfig?.[pk.id]?.custom_name;
+      const hiddenEvents = CONFIG.eventConfig?.[pk.id]?.hidden_events || [];
+      const customChildNames = CONFIG.eventConfig?.[pk.id]?.custom_child_names || {};
 
       for (const tgl of dates) {
+        if (hiddenEvents.includes(String(tgl.id))) continue;
+
         const freq = parseInt(tgl.frekuensi);
         const isMulti = !isNaN(freq) && MULTI_FREQ.includes(freq);
-        let baseDesc = tgl.nama_kegiatan || pk.nama_program_kerja;
+        let baseDesc = customName || pk.nama_program_kerja;
+        let eventDesc = customChildNames[tgl.id] !== undefined ? customChildNames[tgl.id] : (tgl.nama_kegiatan || baseDesc);
 
         if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
             for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
-                let desc = (tf.nama_sub_kegiatan || baseDesc);
+                let desc = (tf.nama_sub_kegiatan || eventDesc);
                 pushEvent(CONFIG.events, tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
             }
         } else {
-            let desc = baseDesc;
+            let desc = eventDesc;
             if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
             pushEvent(CONFIG.events, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
         }
@@ -204,13 +212,13 @@ function rebuildEvents() {
                     return curEnd > maxEnd ? cur : max;
                 }, firstTf);
                 
-                let desc = (firstTf.nama_sub_kegiatan || baseDesc);
+                let desc = (firstTf.nama_sub_kegiatan || eventDesc);
                 const endDateToUse = maxEndTf.tanggal_selesai || maxEndTf.tanggal_mulai;
                 
                 pushEvent(CONFIG.detailEvents, firstTf.tanggal_mulai, endDateToUse, desc, katId);
             }
         } else {
-            let desc = baseDesc;
+            let desc = eventDesc;
             pushEvent(CONFIG.detailEvents, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
         }
       }
@@ -594,18 +602,65 @@ function renderProgramKerjaSelector() {
         const kat = KATEGORI_MASTER.find(k => k.id === katId);
         const katLabel = kat ? `${kat.icon} ${kat.label}` : '—';
         
+        let eventConfig = CONFIG.eventConfig?.[pk.id] || {};
+        let displayName = (eventConfig.custom_name != null && eventConfig.custom_name !== '') ? eventConfig.custom_name : pk.nama_program_kerja;
+        let hiddenEvents = eventConfig.hidden_events || [];
+        let customChildNames = eventConfig.custom_child_names || {};
+
+        const nameHtml = `
+            <div class="font-medium text-sm text-gray-900 cursor-pointer hover:bg-amber-100 rounded px-1 -ml-1 transition-colors" 
+                 title="Double-click untuk ubah nama program kerja"
+                 ondblclick="editInline(this, '${pk.id}', 'project')" 
+                 data-value="${escAttr(displayName)}">
+                 ${escAttr(displayName)}
+                 ${(eventConfig.custom_name != null && eventConfig.custom_name !== '') ? `<div class="text-[10px] text-gray-400 font-normal mt-0.5">Asli: ${escAttr(pk.nama_program_kerja)}</div>` : ''}
+            </div>
+        `;
+
         let tglLabel = '-';
         if (pk.tanggal_pelaksanaan_kegiatan && pk.tanggal_pelaksanaan_kegiatan.length > 0) {
-            const dates = pk.tanggal_pelaksanaan_kegiatan.map(d => formatEventDate(d)).filter(Boolean);
-            tglLabel = dates.join('<div class="my-2 border-t border-gray-100"></div>');
+            const dates = pk.tanggal_pelaksanaan_kegiatan.map(d => {
+                const isHidden = hiddenEvents.includes(String(d.id));
+                const hasChildCustomName = customChildNames[d.id] != null && customChildNames[d.id] !== '';
+                const childDisplayName = hasChildCustomName ? customChildNames[d.id] : (d.nama_kegiatan || '');
+                // We pass the customized name to formatEventDate so it renders correctly
+                const formatted = formatEventDate({...d, nama_kegiatan: childDisplayName});
+                
+                const formattedHtml = `
+                    <div class="cursor-pointer hover:bg-amber-100 rounded px-1 -ml-1 transition-colors"
+                         title="Double-click untuk ubah nama kegiatan"
+                         ondblclick="editInline(this, '${pk.id}', 'child', '${d.id}')"
+                         data-value="${escAttr(childDisplayName)}">
+                         ${formatted}
+                         ${hasChildCustomName && d.nama_kegiatan ? `<div class="text-[10px] text-gray-400 font-normal mt-0.5">Asli: ${escAttr(d.nama_kegiatan)}</div>` : ''}
+                    </div>
+                `;
+
+                if (isHidden) {
+                    return `<div class="flex items-start justify-between py-1 opacity-50 bg-gray-50 px-2 rounded">
+                                <div class="line-through">${formattedHtml}</div>
+                                <button onclick="toggleEventChild('${pk.id}', '${d.id}')" title="Tampilkan event ini" class="text-green-600 ml-2 border border-green-200 p-1 rounded hover:bg-green-100 shrink-0 bg-white mt-1 transition-colors">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
+                            </div>`;
+                } else {
+                    return `<div class="flex items-start justify-between py-1 px-2">
+                                <div>${formattedHtml}</div>
+                                <button onclick="toggleEventChild('${pk.id}', '${d.id}')" title="Sembunyikan event ini" class="text-red-500 ml-2 border border-transparent p-1 rounded hover:bg-red-50 hover:border-red-200 shrink-0 bg-transparent transition-all mt-1">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                                </button>
+                            </div>`;
+                }
+            }).filter(Boolean);
+            tglLabel = dates.join('<div class="my-1 border-t border-gray-100"></div>');
         }
 
         return `
         <tr>
-          <td class="font-medium text-sm text-gray-900 align-top">${escAttr(pk.nama_program_kerja)}</td>
-          <td class="text-xs text-gray-700 align-top">${tglLabel}</td>
-          <td class="text-xs text-gray-500 align-top">${katLabel}</td>
-          <td class="text-center align-top pt-2">
+          <td class="align-top" style="vertical-align: top;">${nameHtml}</td>
+          <td class="text-xs text-gray-700 align-top" style="vertical-align: top;">${tglLabel}</td>
+          <td class="text-xs text-gray-500 align-top pt-2" style="vertical-align: top;">${katLabel}</td>
+          <td class="text-center align-top pt-2" style="vertical-align: top;">
              <button onclick="removeProgramKerja('${pk.id}')" class="text-red-500 hover:text-red-700 text-base">✕</button>
           </td>
         </tr>
@@ -647,6 +702,92 @@ function toggleAllKategori(state) {
   KATEGORI_MASTER.forEach((k) => { CONFIG.kategoriEnabled[k.id] = state; });
   markAsUnsaved();
   renderSection();
+}
+
+function editInline(el, pkId, type, tglId = null) {
+    if (el.querySelector('input')) return; // already editing
+    
+    // Stop event propagation to avoid triggering multiple times
+    window.event && window.event.stopPropagation();
+    
+    const currentVal = el.getAttribute('data-value');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'field-input !py-1 !px-2 !text-sm w-full font-medium';
+    input.value = currentVal;
+    input.placeholder = "Ketik nama custom...";
+    
+    input.onblur = function() {
+        saveInlineEdit(pkId, type, tglId, this.value);
+    };
+    input.onkeydown = function(e) {
+        if (e.key === 'Enter') this.blur();
+        if (e.key === 'Escape') {
+            this.value = currentVal;
+            this.blur();
+        }
+    };
+    
+    // Clear content and append input
+    el.innerHTML = '';
+    el.appendChild(input);
+    input.focus();
+    // Select all text
+    input.select();
+}
+
+function saveInlineEdit(pkId, type, tglId, val) {
+    if (type === 'project') {
+        updateEventCustomName(pkId, val);
+    } else if (type === 'child') {
+        updateChildCustomName(pkId, tglId, val);
+    }
+}
+
+function updateEventCustomName(pkId, val) {
+    if (!CONFIG.eventConfig) CONFIG.eventConfig = {};
+    if (!CONFIG.eventConfig[pkId]) CONFIG.eventConfig[pkId] = {};
+    
+    // If empty string, consider it resetting to original name
+    if (val.trim() === '') {
+        delete CONFIG.eventConfig[pkId].custom_name;
+    } else {
+        CONFIG.eventConfig[pkId].custom_name = val;
+    }
+    
+    markAsUnsaved();
+    refresh();
+}
+
+function toggleEventChild(pkId, tglId) {
+    if (!CONFIG.eventConfig) CONFIG.eventConfig = {};
+    if (!CONFIG.eventConfig[pkId]) CONFIG.eventConfig[pkId] = {};
+    if (!CONFIG.eventConfig[pkId].hidden_events) CONFIG.eventConfig[pkId].hidden_events = [];
+    
+    const arr = CONFIG.eventConfig[pkId].hidden_events;
+    const idx = arr.indexOf(String(tglId));
+    if (idx > -1) {
+        arr.splice(idx, 1);
+    } else {
+        arr.push(String(tglId));
+    }
+    markAsUnsaved();
+    refresh();
+}
+
+function updateChildCustomName(pkId, tglId, val) {
+    if (!CONFIG.eventConfig) CONFIG.eventConfig = {};
+    if (!CONFIG.eventConfig[pkId]) CONFIG.eventConfig[pkId] = {};
+    if (!CONFIG.eventConfig[pkId].custom_child_names) CONFIG.eventConfig[pkId].custom_child_names = {};
+    
+    if (val.trim() === '') {
+        delete CONFIG.eventConfig[pkId].custom_child_names[tglId];
+    } else {
+        CONFIG.eventConfig[pkId].custom_child_names[tglId] = val;
+    }
+    
+    markAsUnsaved();
+    refresh();
 }
 
 // =================== KALDIK SECTION ===================
