@@ -12,6 +12,7 @@ class HonorEkskur extends Model
         'bulan',
         'id_program_kerja',
         'id_employee',
+        'unit',
         'ekstrakurikuler',
         'fee',
         'transport', // kalau ada id employee maka false, kalau tidak ada maka true
@@ -20,6 +21,18 @@ class HonorEkskur extends Model
         'nama_program_api',
         'guru_pendukung_api',
         'id_organization',
+        'status_approval',
+        'submitted_at',
+        'approved_at',
+        'rejected_at',
+    ];
+
+    protected $casts = [
+        'status_approval' => \App\Enums\StatusApprovalProposal::class,
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'transport' => 'boolean',
     ];
 
     public function programKerja()

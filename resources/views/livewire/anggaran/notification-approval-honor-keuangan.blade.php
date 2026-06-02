@@ -40,19 +40,19 @@
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
                             <h4 style="font-weight: 600; font-size: 16px; color: #1e3a8a;">
-                                Jumlah: {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($honor->jumlah_honor) }}
+                                Jumlah: {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($honor['jumlah']) }}
                             </h4>
                             <p style="font-size: 14px; color: #374151; margin-top: 4px;">
-                                Kegiatan: <strong>{{ $honor->kegiatan }}</strong>
+                                Kegiatan: <strong>{{ $honor['kegiatan'] }}</strong> <span style="font-size: 11px; background:#dbeafe; color:#1d4ed8; padding: 2px 8px; border-radius: 99px; margin-left: 6px;">{{ $honor['type'] === 'ekskur' ? 'Ekskur' : 'Non-Ekskur' }}</span>
                             </p>
                             <p style="font-size: 13px; color: #6b7280;">
-                                Event: {{ $honor->tanggalPelaksanaanKegiatan->nama_kegiatan ?? 'N/A' }}
+                                Event/Proker: {{ $honor['sub_kegiatan'] }}
                             </p>
                             <p style="font-size: 13px; color: #6b7280;">
-                                Penerima: {{ $honor->nama_employee }}
+                                Penerima: {{ $honor['penerima'] }}
                             </p>
                             <p style="font-size: 13px; color: #6b7280;">
-                                Unit: {{ $honor->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization ?? '-' }}
+                                Unit: {{ $honor['unit'] }}
                             </p>
                         </div>
 
@@ -61,14 +61,14 @@
                                 Approved KU
                             </span>
                             <p style="font-size: 11px; color: #9ca3af; margin-top: 8px;">
-                                {{ \Carbon\Carbon::parse($honor->approved_at)->diffForHumans() }}
+                                {{ \Carbon\Carbon::parse($honor['approved_at'])->diffForHumans() }}
                             </p>
                         </div>
                     </div>
 
                     {{-- Action --}}
                     <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1px solid #bfdbfe; padding-top: 12px;">
-                        <button wire:click="lihat"
+                        <button wire:click="lihat('{{ $honor['type'] }}', {{ $honor['id'] }})"
                             wire:loading.attr="disabled"
                             style="display: flex; align-items: center; gap: 6px; padding: 6px 20px; background-color: #3b82f6; color: white; border: 1px solid #3b82f6; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;"
                             onmouseover="this.style.backgroundColor='#2563eb'"

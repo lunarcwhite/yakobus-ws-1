@@ -66,4 +66,5 @@ class HonorEkskurPolicy
     {
         return $authUser->can('Reorder:HonorEkskur');
     }
+
 }

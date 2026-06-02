@@ -74,8 +74,15 @@ class EkstrakurikulerForm
                     ->schema([
                         Select::make('id_program_kerja')
                             ->label('Program Kerja')
-                            ->relationship('programKerja', 'nama_program_kerja')
-                            ->searchable()
+                            ->relationship(
+                                name: 'programKerja',
+                                titleAttribute: 'nama_program_kerja',
+                                modifyQueryUsing: fn($query) => $query->with('organization'),
+                            )
+                            ->getOptionLabelFromRecordUsing(
+                                fn($record) => "{$record->nama_program_kerja} ({$record->organization?->nama_organization})"
+                            )
+                            ->searchable(['nama_program_kerja'])
                             ->preload()
                             ->nullable(),
                     ])

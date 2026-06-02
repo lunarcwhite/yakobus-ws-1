@@ -3,6 +3,12 @@
 namespace App\Filament\Pages\Ekskur;
 
 use App\Models\Ekstrakurikuler;
+use App\Models\Employee;
+use App\Models\HonorEkskur;
+use App\Models\PertemuanHonor;
+use App\Enums\StatusApprovalProposal;
+use App\Enums\Bulan;
+use Illuminate\Support\Facades\DB;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms\Components\Select;
@@ -41,6 +47,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public ?array $summary = null;
     public bool $isLoading = false;
     public bool $hasFetched = false;
+    public ?StatusApprovalProposal $submissionStatus = null;
 
     // Cache ekskur lokal (ekskur_api_id => Ekstrakurikuler)
     public array $ekskurCache = [];
@@ -71,20 +78,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
                         Select::make('bulan')
                             ->label('Bulan')
-                            ->options([
-                                1 => 'Januari',
-                                2 => 'Februari',
-                                3 => 'Maret',
-                                4 => 'April',
-                                5 => 'Mei',
-                                6 => 'Juni',
-                                7 => 'Juli',
-                                8 => 'Agustus',
-                                9 => 'September',
-                                10 => 'Oktober',
-                                11 => 'November',
-                                12 => 'Desember',
-                            ])
+                            ->options(Bulan::getOptions())
                             ->default($this->bulan)
                             ->required(),
 
@@ -133,9 +127,28 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             }
 
             $json = $response->json();
+            $rawRows = $json['data'] ?? [];
 
-            $this->laporanData = $json['data'] ?? [];
-            $this->summary = $json['summary'] ?? null;
+            // Filter data by Kepala Unit's Organization
+            $user = auth()->user();
+            if ($user && $user->hasRole('KEPALA_UNIT') && !$user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN'])) {
+                $userOrgName = $user->organization ? $user->organization->nama_organization : null;
+                if ($userOrgName) {
+                    $rawRows = collect($rawRows)->filter(function ($row) use ($userOrgName) {
+                        return strtolower($row['unit'] ?? '') === strtolower($userOrgName);
+                    })->values()->all();
+                }
+            }
+
+            $this->laporanData = $rawRows;
+
+            // Recalculate summary dynamically so it matches the filtered view exactly
+            $this->summary = [
+                'total_pelatih' => collect($rawRows)->pluck('guru_aktor_pendukung')->unique()->count(),
+                'total_baris' => count($rawRows),
+                'total_pertemuan' => (int) collect($rawRows)->sum('total_pertemuan'),
+            ];
+
             $this->hasFetched = true;
 
             // Pre-load ekskur lokal berdasarkan ekskur_id dari API
@@ -150,6 +163,13 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                 ->get()
                 ->keyBy('ekskur_api_id')
                 ->toArray();
+
+            // Check if submission already exists in database
+            $this->submissionStatus = null;
+            $exists = HonorEkskur::where('bulan', $this->bulan)
+                ->whereYear('submitted_at', $this->tahun)
+                ->first();
+            $this->submissionStatus = $exists ? $exists->status_approval : null;
         } catch (\Exception $e) {
             Notification::make()
                 ->title('Error')
@@ -160,6 +180,123 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             $this->laporanData = [];
             $this->summary = null;
             $this->hasFetched = true;
+        }
+    }
+
+    public function ajukanKeKeuangan(): void
+    {
+        if (!auth()->user()?->hasRole('KEPALA_UNIT')) {
+            Notification::make()
+                ->title('Akses ditolak')
+                ->body('Hanya Kepala Unit yang dapat mengajukan laporan honor ke keuangan.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (empty($this->laporanData)) {
+            Notification::make()
+                ->title('Gagal mengajukan')
+                ->body('Tidak ada data laporan untuk diajukan.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // Validate all ekskur have fee_pertemuan
+        foreach ($this->laporanData as $row) {
+            $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+            if (!$ekskur || is_null($ekskur['fee_pertemuan'])) {
+                Notification::make()
+                    ->title('Gagal mengajukan')
+                    ->body("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.")
+                    ->danger()
+                    ->send();
+                return;
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            foreach ($this->laporanData as $row) {
+                $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+                $idProgramKerja = $ekskur ? $ekskur['id_program_kerja'] : null;
+
+                // Match employee
+                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
+                $idEmployee = $employee ? $employee->id : null;
+                $transport = $idEmployee ? false : true;
+
+                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
+
+                $idOrganization = null;
+                if ($ekskur) {
+                    $localEkskurModel = Ekstrakurikuler::find($ekskur['id']);
+                    $idOrganization = $localEkskurModel && $localEkskurModel->programKerja ? $localEkskurModel->programKerja->id_organization : null;
+                }
+
+                if (!$idOrganization && !empty($row['unit'])) {
+                    $org = \App\Models\Organization::where('nama_organization', $row['unit'])->first();
+                    $idOrganization = $org ? $org->id : null;
+                }
+
+                // Update or create HonorEkskur
+                $honor = HonorEkskur::updateOrCreate(
+                    [
+                        'bulan' => $this->bulan,
+                        'ekstrakurikuler' => $row['ekstrakurikuler'],
+                        'nama_program_api' => $row['ekstrakurikuler'],
+                        'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                    ],
+                    [
+                        'id_program_kerja' => $idProgramKerja,
+                        'id_employee' => $idEmployee,
+                        'unit' => $row['unit'] ?? null,
+                        'fee' => $fee,
+                        'transport' => $transport,
+                        'id_organization' => $idOrganization,
+                        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                        'submitted_at' => now(),
+                        'approved_at' => now(),
+                        'rejected_at' => null,
+                    ]
+                );
+
+                // Re-save meetings
+                $honor->pertemuanHonor()->delete();
+
+                foreach (range(1, 7) as $p) {
+                    $tanggalJam = $row["tanggal_jam_p{$p}"] ?? null;
+                    if ($tanggalJam) {
+                        $detailPertemuan = collect($row['detail_pertemuan'] ?? [])->firstWhere('pertemuan_ke', $p);
+                        $tanggal = $detailPertemuan['tanggal'] ?? null;
+
+                        if ($tanggal) {
+                            PertemuanHonor::create([
+                                'id_honor' => $honor->id,
+                                'tanggal_pertemuan' => $tanggal,
+                            ]);
+                        }
+                    }
+                }
+            }
+
+            DB::commit();
+
+            $this->submissionStatus = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+
+            Notification::make()
+                ->title('Berhasil diajukan')
+                ->body('Laporan honor ekskur berhasil diajukan ke keuangan.')
+                ->success()
+                ->send();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Notification::make()
+                ->title('Terjadi kesalahan')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
         }
     }
 
@@ -220,28 +357,5 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         }
 
         return $options;
-    }
-
-    /**
-     * Nama bulan dari angka
-     */
-    public function getNamaBulan(int $bulan): string
-    {
-        $bulanMap = [
-            1 => 'Januari',
-            2 => 'Februari',
-            3 => 'Maret',
-            4 => 'April',
-            5 => 'Mei',
-            6 => 'Juni',
-            7 => 'Juli',
-            8 => 'Agustus',
-            9 => 'September',
-            10 => 'Oktober',
-            11 => 'November',
-            12 => 'Desember',
-        ];
-
-        return $bulanMap[$bulan] ?? '-';
     }
 }

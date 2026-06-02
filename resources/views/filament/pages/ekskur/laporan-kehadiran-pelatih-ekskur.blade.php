@@ -124,12 +124,32 @@
     {{-- Tabel Laporan --}}
     @if ($this->hasFetched)
         <div class="lkp-table-wrap">
-            <div class="lkp-table-header">
+            <div class="lkp-table-header" style="gap: 16px; flex-wrap: wrap;">
                 <div>
                     <p class="lkp-table-title">Laporan Kehadiran Pelatih</p>
-                    <p class="lkp-table-subtitle">{{ $this->getNamaBulan($this->bulan) }} {{ $this->tahun }}</p>
+                    <p class="lkp-table-subtitle">{{ \App\Enums\Bulan::fromInt($this->bulan) }} {{ $this->tahun }}</p>
                 </div>
-                <span class="lkp-count-badge">{{ count($this->laporanData) }} data</span>
+                <div style="display:flex; align-items:center; gap:12px; margin-left: auto;">
+                    @if ($this->submissionStatus)
+                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:4px 12px; border-radius:999px; background: {{ $this->submissionStatus->getColor() == 'success' ? '#dcfce7' : ($this->submissionStatus->getColor() == 'danger' ? '#fee2e2' : '#dbeafe') }}; color: {{ $this->submissionStatus->getColor() == 'success' ? '#15803d' : ($this->submissionStatus->getColor() == 'danger' ? '#991b1b' : '#1d4ed8') }}">
+                            Status: {{ $this->submissionStatus->getLabel() }}
+                        </span>
+                    @else
+                        <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:4px 12px; border-radius:999px; background:#f3f4f6; color:#374151;">
+                            Status: Draft (Belum Diajukan)
+                        </span>
+                    @endif
+
+                    @if (auth()->user()?->hasRole('KEPALA_UNIT') && (!$this->submissionStatus || $this->submissionStatus === \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT))
+                        <x-filament::button 
+                            x-on:click="if (confirm('Apakah Anda yakin ingin mengajukan seluruh laporan honor ekskur bulan ini ke keuangan?')) { $wire.ajukanKeKeuangan() }"
+                            icon="heroicon-o-paper-airplane" color="success" size="sm" wire:loading.attr="disabled" wire:target="ajukanKeKeuangan">
+                            Ajukan ke Keuangan
+                        </x-filament::button>
+                    @endif
+                    
+                    <span class="lkp-count-badge">{{ count($this->laporanData) }} data</span>
+                </div>
             </div>
 
             @if (count($this->laporanData) === 0)
