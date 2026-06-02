@@ -34,6 +34,7 @@ class KalenderAkademik extends Model
 
     public function programKerja()
     {
-        return $this->belongsToMany(ProgramKerja::class, 'kalender_akademik_program_kerja', 'id_kalender_akademik', 'id_program_kerja');
+        return $this->belongsToMany(ProgramKerja::class, 'kalender_akademik_program_kerja', 'id_kalender_akademik', 'id_program_kerja')
+                    ->withPivot('custom_name', 'hidden_events', 'custom_child_names');
     }
 }

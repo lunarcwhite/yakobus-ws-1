@@ -37,10 +37,13 @@ class KalenderAkademik extends Page
     public $tahunPelajaranOptions = [];
     public $kategoriOptions = [];
     public $programKerjaOptions = [];
+    public $liburOptions = [];
+    public $pondasiOptions = [];
 
     public $selectedTahunPelajaran = null;
     public $kategoriEnabled = [];
     public $selectedProgramKerja = [];
+    public $eventConfig = [];
     public $showConflicts = true;
     public $schoolInfo = [
         'name' => '',
@@ -57,6 +60,9 @@ class KalenderAkademik extends Page
             ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject') // include to pass event dates and frequency to JS
             ->get()
             ->toArray();
+
+        $this->liburOptions = \App\Models\PenjadwalanHariLibur::all()->toArray();
+        $this->pondasiOptions = \App\Models\PenjadwalanHariPondasi::all()->toArray();
 
         // Default select latest tahun pelajaran if available
         $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
@@ -83,6 +89,7 @@ class KalenderAkademik extends Page
             }
             $this->kategoriEnabled['none'] = true;
             $this->selectedProgramKerja = [];
+            $this->eventConfig = [];
             return;
         }
 
@@ -107,6 +114,13 @@ class KalenderAkademik extends Page
             $this->kategoriEnabled['none'] = in_array('none', array_map('strval', $kategoriAktif));
 
             $this->selectedProgramKerja = $kalender->programKerja->pluck('id')->toArray();
+            $this->eventConfig = $kalender->programKerja->mapWithKeys(function ($pk) {
+                return [$pk->id => [
+                    'custom_name' => $pk->pivot->custom_name,
+                    'hidden_events' => is_string($pk->pivot->hidden_events) ? json_decode($pk->pivot->hidden_events, true) : ($pk->pivot->hidden_events ?? []),
+                    'custom_child_names' => is_string($pk->pivot->custom_child_names) ? json_decode($pk->pivot->custom_child_names, true) : ($pk->pivot->custom_child_names ?? []),
+                ]];
+            })->toArray();
         } else {
             // Default empty state
             $this->schoolInfo = ['name' => '', 'yayasan' => ''];
@@ -117,6 +131,7 @@ class KalenderAkademik extends Page
             }
             $this->kategoriEnabled['none'] = true;
             $this->selectedProgramKerja = [];
+            $this->eventConfig = [];
         }
     }
 
@@ -133,6 +148,7 @@ class KalenderAkademik extends Page
         $this->showConflicts = $data['showConflicts'] ?? true;
         $this->kategoriEnabled = $data['kategoriEnabled'] ?? [];
         $this->selectedProgramKerja = $data['selectedProgramKerja'] ?? [];
+        $this->eventConfig = $data['eventConfig'] ?? [];
 
         // Convert assoc array of enabled back to simple array of IDs
         $kategoriAktif = [];
@@ -155,7 +171,17 @@ class KalenderAkademik extends Page
             ]
         );
 
-        $kalender->programKerja()->sync($this->selectedProgramKerja);
+        $syncData = [];
+        foreach ($this->selectedProgramKerja as $id) {
+            $config = $this->eventConfig[$id] ?? [];
+            $syncData[$id] = [
+                'custom_name' => $config['custom_name'] ?? null,
+                'hidden_events' => !empty($config['hidden_events']) ? json_encode($config['hidden_events']) : null,
+                'custom_child_names' => !empty($config['custom_child_names']) ? json_encode($config['custom_child_names']) : null,
+            ];
+        }
+
+        $kalender->programKerja()->sync($syncData);
 
         return ['success' => true, 'message' => 'Kalender berhasil disimpan!'];
     }

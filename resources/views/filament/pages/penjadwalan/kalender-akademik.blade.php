@@ -208,7 +208,10 @@
              data-selected-program="{{ json_encode($selectedProgramKerja) }}"
              data-tahun-options="{{ json_encode($tahunPelajaranOptions) }}"
              data-selected-tahun="{{ json_encode($selectedTahunPelajaran) }}"
-             data-tahun-label="{{ json_encode($tahunPelajaranOptions[$selectedTahunPelajaran] ?? '') }}">
+             data-tahun-label="{{ json_encode($tahunPelajaranOptions[$selectedTahunPelajaran] ?? '') }}"
+             data-event-config="{{ json_encode($eventConfig) }}"
+             data-libur="{{ json_encode($liburOptions) }}"
+             data-pondasi="{{ json_encode($pondasiOptions) }}">
         </div>
 
         <!-- Content -->
@@ -263,7 +266,8 @@
                     schoolInfo: CONFIG.schoolInfo,
                     showConflicts: CONFIG.showConflicts,
                     kategoriEnabled: CONFIG.kategoriEnabled,
-                    selectedProgramKerja: CONFIG.selectedProgramKerja || []
+                    selectedProgramKerja: CONFIG.selectedProgramKerja || [],
+                    eventConfig: CONFIG.eventConfig || {}
                 });
                 
                 if (res) {
