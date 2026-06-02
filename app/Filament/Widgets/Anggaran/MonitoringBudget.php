@@ -13,6 +13,8 @@ use Filament\Widgets\TableWidget;
 
 class MonitoringBudget extends TableWidget
 {
+    protected string|int|array $columnSpan = 'full';
+
     public function table(Table $table): Table
     {
         return $table

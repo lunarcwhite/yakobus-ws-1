@@ -243,7 +243,7 @@ class ScheduleConflictChecker
 
         // Kandidat proker-event
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
-            ->doesntHave('programKerja.excludeFromCalculateJp')
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {
@@ -374,7 +374,7 @@ class ScheduleConflictChecker
 
         return TanggalPelaksanaanKegiatan::query()
             ->whereKeyNot($event->id)
-            ->doesntHave('programKerja.excludeFromCalculateJp')
+            ->doesntHave('excludeFromCalculateJp')
 
             ->whereHas('sasaranPeserta', function ($q) use ($participantJenjangIds) {
                 $q->whereIn('id_jenjang', $participantJenjangIds);
@@ -689,7 +689,7 @@ class ScheduleConflictChecker
 
         $candidateEvents = TanggalPelaksanaanKegiatan::query()
             ->when($excludeEventId, fn($q) => $q->whereKeyNot($excludeEventId))
-            ->doesntHave('programKerja.excludeFromCalculateJp')
+            ->doesntHave('excludeFromCalculateJp')
             ->whereHas('sasaranPeserta', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '<=', $priority))
             ->when(!empty($statusScopes), function ($q) use ($statusScopes) {

@@ -10,12 +10,9 @@ use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Concerns\InteractsWithTable;
-
 class DashboardAnggaran extends Page
 {
     // use HasPageShield;
-    use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ChartPie;
 

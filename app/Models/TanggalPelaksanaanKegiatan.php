@@ -273,4 +273,9 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         return $this->hasMany(RincianHonor::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
+
+    public function excludeFromCalculateJp()
+    {
+        return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
 }

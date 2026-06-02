@@ -11,6 +11,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -74,6 +75,10 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
                 RestoreAction::make()
                     ->successNotificationTitle('Project restored'),
                 ForceDeleteAction::make(),
+            ])
+            ->toolbarActions([
+                ForceDeleteBulkAction::make()
+                    ->chunkSelectedRecords(250),
             ]);
     }
 }

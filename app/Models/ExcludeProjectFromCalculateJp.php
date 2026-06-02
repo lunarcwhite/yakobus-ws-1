@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 class ExcludeProjectFromCalculateJp extends Model
 {
     protected $fillable = [
-        'id_program_kerja'
+        'id_tanggal_pelaksanaan_kegiatan',
+        'custom_jp'
     ];
 
-    public function programKerja()
+    public function tanggalPelaksanaanKegiatan()
     {
-        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
+        return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

@@ -15,6 +15,8 @@ class DistribusiPrioritasWidget extends ApexChartWidget
 
     protected static ?string $heading = 'Distribusi Prioritas Project';
 
+    protected string|int|array $columnSpan = 'full';
+
     protected static bool $isLazy = true;
 
     // 1. Tambahkan properti filter
