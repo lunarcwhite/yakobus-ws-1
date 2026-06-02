@@ -122,11 +122,12 @@ function showToast(text, type = 'success') {
 // Rebuild events array from selectedProgramKerja
 function rebuildEvents() {
   CONFIG.events = [];
+  CONFIG.detailEvents = [];
   const selected = new Set((CONFIG.selectedProgramKerja || []).map(String));
   
   const bulanOrder = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-  function pushEvent(tanggal_mulai, tanggal_selesai, deskripsi, kategori) {
+  function pushEvent(targetArray, tanggal_mulai, tanggal_selesai, deskripsi, kategori) {
       if (!tanggal_mulai) return;
       const dObj = new Date(tanggal_mulai);
       if (isNaN(dObj.getTime())) return;
@@ -148,7 +149,7 @@ function rebuildEvents() {
           }
       }
       
-      CONFIG.events.push({
+      targetArray.push({
           bulan: blnStr,
           tanggal: tStr,
           deskripsi: deskripsi,
@@ -172,12 +173,45 @@ function rebuildEvents() {
         if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
             for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
                 let desc = (tf.nama_sub_kegiatan || baseDesc);
-                pushEvent(tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
+                pushEvent(CONFIG.events, tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
             }
         } else {
             let desc = baseDesc;
             if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
-            pushEvent(tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
+            pushEvent(CONFIG.events, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
+        }
+
+        const hasFreqDates = !isNaN(freq) && freq > 0 && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0;
+        if (hasFreqDates) {
+            const byMonth = {};
+            for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
+                const dObj = new Date(tf.tanggal_mulai);
+                if (isNaN(dObj.getTime())) continue;
+                const blnStr = dObj.getFullYear() + '-' + dObj.getMonth();
+                if (!byMonth[blnStr]) byMonth[blnStr] = [];
+                byMonth[blnStr].push(tf);
+            }
+            
+            for (const key in byMonth) {
+                const tfs = byMonth[key];
+                tfs.sort((a,b) => new Date(a.tanggal_mulai).getTime() - new Date(b.tanggal_mulai).getTime());
+                
+                const firstTf = tfs[0];
+                let lastTf = tfs[tfs.length - 1];
+                let maxEndTf = tfs.reduce((max, cur) => {
+                    const maxEnd = new Date(max.tanggal_selesai || max.tanggal_mulai).getTime();
+                    const curEnd = new Date(cur.tanggal_selesai || cur.tanggal_mulai).getTime();
+                    return curEnd > maxEnd ? cur : max;
+                }, firstTf);
+                
+                let desc = (firstTf.nama_sub_kegiatan || baseDesc);
+                const endDateToUse = maxEndTf.tanggal_selesai || maxEndTf.tanggal_mulai;
+                
+                pushEvent(CONFIG.detailEvents, firstTf.tanggal_mulai, endDateToUse, desc, katId);
+            }
+        } else {
+            let desc = baseDesc;
+            pushEvent(CONFIG.detailEvents, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
         }
       }
     }

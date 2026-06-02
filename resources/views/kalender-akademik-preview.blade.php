@@ -151,7 +151,7 @@
       <p class="muted" style="font-size:11px;margin:0 0 12px 0;">Hanya menampilkan event dari kategori yang aktif.</p>
       
       <div class="kal-grid">
-        @foreach($groupedEvents as $bulan => $eventsInMonth)
+        @foreach($groupedDetailEvents as $bulan => $eventsInMonth)
           <div class="kal-month">
             <div class="kal-head">{{ $bulan }}</div>
             <table class="kal-table">

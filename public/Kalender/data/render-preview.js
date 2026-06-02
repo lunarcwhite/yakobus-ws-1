@@ -30,14 +30,17 @@ function buildPreviewHtml(d) {
   }).join('');
 
   // Detail per bulan (chronological)
+  const detailEvents = (d.detailEvents || []).filter((e) => d.kategoriEnabled?.[e.kategori] !== false);
   const byBulan = new Map();
-  for (const ev of events) {
+  for (const ev of detailEvents) {
     if (!byBulan.has(ev.bulan)) byBulan.set(ev.bulan, []);
     byBulan.get(ev.bulan).push(ev);
   }
   const bulanList = [...byBulan.keys()].sort((a, b) => bulanSortKey(a) - bulanSortKey(b));
   const detailMonths = bulanList.map((bln) => {
-    const rows = byBulan.get(bln).map((ev) => {
+    const monthEvents = byBulan.get(bln);
+    monthEvents.sort((a, b) => a._startDate.getTime() - b._startDate.getTime());
+    const rows = monthEvents.map((ev) => {
       const kat = KATEGORI_MASTER.find((k) => k.id === ev.kategori);
       const icon = kat ? kat.icon : '•';
       return `
