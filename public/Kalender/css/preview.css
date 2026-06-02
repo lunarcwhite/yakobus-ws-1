@@ -4,7 +4,7 @@
     box-sizing: border-box;
 }
 body {
-    font-family: 'Inter', 'Calibri', sans-serif;
+    font-family: "Inter", "Calibri", sans-serif;
     color: #1f2937;
     line-height: 1.6;
     margin: 0;
@@ -275,7 +275,7 @@ table.data tr:nth-child(even) td {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .mini-cal-title {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     color: #92400e;
     text-align: center;
@@ -292,7 +292,7 @@ table.data tr:nth-child(even) td {
     background: white;
 }
 .mini-cal-cell {
-    font-size: 9.5px;
+    font-size: 12px;
     width: 100%;
     height: 26px;
     color: #374151;
@@ -310,7 +310,7 @@ table.data tr:nth-child(even) td {
     font-weight: 700;
     color: white;
     background: #92400e;
-    font-size: 8.5px;
+    font-size: 12px;
     height: 24px;
     border-radius: 0;
     border-right: 1px solid rgba(255, 255, 255, 0.2);
@@ -345,6 +345,77 @@ table.data tr:nth-child(even) td {
     font-weight: bold;
     cursor: help;
     border-bottom-color: #7dd3fc !important;
+}
+
+.mini-cal-legends {
+    margin-top: 8px;
+}
+
+.mini-cal-legend-item {
+    font-size: 12px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+.mini-cal-legend-icon {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+.mini-cal-legend-icon.holiday {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+}
+.mini-cal-legend-icon.foundation {
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+}
+.mini-cal-legend-text {
+    flex: 1;
+    color: #374151;
+    line-height: 1.2;
+}
+.mini-cal-legend-text .date {
+    font-weight: 700;
+    display: inline-block;
+    width: 65px;
+}
+.mini-cal-legend-text .date.holiday {
+    color: #991b1b;
+}
+.mini-cal-legend-text .date.foundation {
+    color: #0369a1;
+}
+
+.mini-cal-tips {
+    font-size: 12px;
+    margin-top: 12px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    font-weight: 500;
+    color: #4b5563;
+}
+.mini-cal-tip-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.mini-cal-tip-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+.mini-cal-tip-color.holiday {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+}
+.mini-cal-tip-color.foundation {
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
 }
 
 @media print {
