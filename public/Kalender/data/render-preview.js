@@ -89,7 +89,12 @@ function getEventForDate(cellDate, events) {
     });
 }
 
-function generateMiniCalendarHtml(monthNameWithYear, monthEvents, holidays = [], foundationDays = []) {
+function generateMiniCalendarHtml(
+    monthNameWithYear,
+    monthEvents,
+    holidays = [],
+    foundationDays = [],
+) {
     const { month, year } = parseMonthYear(monthNameWithYear);
     const firstDay = new Date(year, month, 1);
     const startDayOfWeek = firstDay.getDay(); // 0 = Sun, 1 = Mon, etc.
@@ -117,12 +122,22 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents, holidays = [],
     // Helper for extra events
     const getExtraEvent = (cellDate, extras) => {
         const targetTime = cellDate.getTime();
-        return extras.find(ev => {
+        return extras.find((ev) => {
             const startD = new Date(ev.start_date || ev.startDate);
-            const endD = new Date(ev.end_date || ev.endDate || ev.start_date || ev.startDate);
+            const endD = new Date(
+                ev.end_date || ev.endDate || ev.start_date || ev.startDate,
+            );
             if (isNaN(startD.getTime())) return false;
-            const start = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate()).getTime();
-            const end = new Date(endD.getFullYear(), endD.getMonth(), endD.getDate()).getTime();
+            const start = new Date(
+                startD.getFullYear(),
+                startD.getMonth(),
+                startD.getDate(),
+            ).getTime();
+            const end = new Date(
+                endD.getFullYear(),
+                endD.getMonth(),
+                endD.getDate(),
+            ).getTime();
             return targetTime >= start && targetTime <= end;
         });
     };
@@ -136,27 +151,35 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents, holidays = [],
             const startD = new Date(ev._startDate);
             const endD = new Date(ev._endDate);
             if (isNaN(startD.getTime()) || isNaN(endD.getTime())) return false;
-            
-            const start = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate()).getTime();
-            const end = new Date(endD.getFullYear(), endD.getMonth(), endD.getDate()).getTime();
+
+            const start = new Date(
+                startD.getFullYear(),
+                startD.getMonth(),
+                startD.getDate(),
+            ).getTime();
+            const end = new Date(
+                endD.getFullYear(),
+                endD.getMonth(),
+                endD.getDate(),
+            ).getTime();
             const target = new Date(year, month, d).getTime();
-            
+
             return target >= start && target <= end;
         });
 
         if (eventsOnDay.length > 0) {
             let cellClass = "mini-cal-cell";
-            let tooltip = eventsOnDay.map(e => e.deskripsi).join(" | ");
-            
+            let tooltip = eventsOnDay.map((e) => e.deskripsi).join(" | ");
+
             // Prioritize colors
-            if (eventsOnDay.some(e => e.kategori === 'libur')) {
+            if (eventsOnDay.some((e) => e.kategori === "libur")) {
                 cellClass += " active-holiday";
-            } else if (eventsOnDay.some(e => e.kategori === 'pondasi')) {
+            } else if (eventsOnDay.some((e) => e.kategori === "pondasi")) {
                 cellClass += " active-foundation";
             } else {
                 cellClass += " active";
             }
-            
+
             html += `<div class="${cellClass}" title="${escapeHtml(tooltip)}">${d}</div>`;
         } else {
             const isSunday = cellDate.getDay() === 0;
@@ -227,11 +250,17 @@ function buildPreviewHtml(d) {
             monthEvents.sort(
                 (a, b) => a._startDate.getTime() - b._startDate.getTime(),
             );
-            
+
             // Separate normal events from holidays/foundations
-            const normalEvents = monthEvents.filter(ev => ev.kategori !== 'libur' && ev.kategori !== 'pondasi');
-            const liburEvents = monthEvents.filter(ev => ev.kategori === 'libur');
-            const pondasiEvents = monthEvents.filter(ev => ev.kategori === 'pondasi');
+            const normalEvents = monthEvents.filter(
+                (ev) => ev.kategori !== "libur" && ev.kategori !== "pondasi",
+            );
+            const liburEvents = monthEvents.filter(
+                (ev) => ev.kategori === "libur",
+            );
+            const pondasiEvents = monthEvents.filter(
+                (ev) => ev.kategori === "pondasi",
+            );
 
             // If there are no normal events in this month, don't show the month block at all
             if (normalEvents.length === 0) {
@@ -263,7 +292,7 @@ function buildPreviewHtml(d) {
             // Add legend below calendar
             if (liburEvents.length > 0 || pondasiEvents.length > 0) {
                 miniCalHtml += `<div class="mini-cal-legends" style="padding: 8px 12px; background: white; border-top: 1px solid #fde68a;">`;
-                liburEvents.forEach(h => {
+                liburEvents.forEach((h) => {
                     miniCalHtml += `
                         <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
                             <div style="width: 10px; height: 10px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
@@ -273,7 +302,7 @@ function buildPreviewHtml(d) {
                             </div>
                         </div>`;
                 });
-                pondasiEvents.forEach(f => {
+                pondasiEvents.forEach((f) => {
                     miniCalHtml += `
                         <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
                             <div style="width: 10px; height: 10px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
@@ -374,77 +403,12 @@ function buildPreviewHtml(d) {
       <div class="kal-grid">${detailMonths}</div>
     </section>`;
 
-    const STYLE = `
-    * { box-sizing: border-box; }
-    body { font-family: 'Inter', 'Calibri', sans-serif; color: #1f2937; line-height: 1.6; margin: 0; background: #f3f4f6; }
-    .wrap { max-width: 880px; margin: 0 auto; padding: 24px 0; }
-    .toolbar { position: sticky; top: 0; background: white; border-bottom: 2px solid #e5e7eb; padding: 12px 24px; display: flex; gap: 12px; align-items: center; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    .toolbar h1 { font-size: 15px; margin: 0; flex: 1; color: #111827; }
-    .toolbar button { background: #f59e0b; color: white; border: 0; padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; }
-    .toolbar button:hover { background: #d97706; }
-    .toolbar button.sec-btn { background: #6b7280; }
-    .page { background: white; padding: 56px 56px; margin: 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.08); page-break-after: always; }
-    .cover { min-height: 1100px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #92400e, #f59e0b); color: white; padding: 0; }
-    .cover-frame { text-align: center; padding: 40px; border: 4px double rgba(255,255,255,0.4); border-radius: 16px; width: 80%; }
-    .cover-stamp { display: inline-block; padding: 4px 16px; border: 2px solid rgba(255,255,255,0.5); border-radius: 999px; font-weight: 700; letter-spacing: 4px; margin-bottom: 32px; font-size: 14px; }
-    .cover-title { font-size: 60px; font-weight: 800; letter-spacing: 6px; margin: 0 0 12px 0; }
-    .cover-sub { font-size: 28px; font-weight: 600; margin-bottom: 8px; }
-    .cover-year { font-size: 22px; opacity: 0.9; margin-bottom: 48px; letter-spacing: 2px; }
-    .cover-foot { font-size: 13px; opacity: 0.9; }
-    .cover-foot p { margin: 4px 0; }
-    .sec { font-size: 22px; color: #92400e; border-bottom: 3px solid #f59e0b; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
-    .sec-no { background: #92400e; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
-    .sub { font-size: 17px; color: #1f2937; margin: 24px 0 12px 0; font-weight: 700; }
-    table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; }
-    table.data.compact { font-size: 11.5px; }
-    table.data th { background: #92400e; color: white; padding: 8px 10px; text-align: left; font-weight: 600; }
-    table.data td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-    table.data tr:nth-child(even) td { background: #fffbeb; }
-    .c { text-align: center; }
-    .muted { color: #9ca3af; font-size: 11px; }
-    .badge { background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; font-family: monospace; font-size: 11px; font-weight: 600; }
-    .kal-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 8px 0 14px 0; }
-    .kal-stat-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; text-align: center; }
-    .kal-stat-num { font-size: 26px; font-weight: 800; color: #92400e; line-height: 1.1; }
-    .kal-stat-lbl { font-size: 10px; color: #78350f; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-top: 4px; }
-    .bul { margin: 0; padding-left: 18px; }
-    .bul li { margin-bottom: 2px; font-size: 11px; }
-    .kal-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
-    .kal-month { background: #fffbeb; border-radius: 8px; overflow: hidden; border: 1px solid #fde68a; break-inside: avoid; display: flex; flex-direction: column; }
-    .kal-head { background: linear-gradient(135deg, #92400e, #f59e0b); color: white; padding: 8px 12px; font-weight: 700; font-size: 13px; width: 100%; }
-    .kal-month-content { display: flex; flex-direction: row; background: #fffbeb; width: 100%; }
-    .kal-mini-calendar { flex: 1; width: 100%; padding: 18px; border-right: 1px solid #fde68a; background: white; display: flex; align-items: flex-start; justify-content: center; }
-    .kal-events-list { flex: 1; width: 100%; padding: 10px 14px; background: #fffbeb; }
-    .kal-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-    .kal-table td { padding: 6px 8px; border-bottom: 1px solid #fde68a; vertical-align: middle; }
-    .kal-tgl { font-weight: 700; color: #92400e; width: 110px; line-height: 1.3; vertical-align: middle; }
-    
-    .mini-cal-container { width: 100%; margin: 0 auto; background: white; border: 1.5px solid #92400e; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .mini-cal-title { font-size: 11px; font-weight: 800; color: #92400e; text-align: center; padding: 6px 0; background: #fffbeb; border-bottom: 1.5px solid #92400e; letter-spacing: 0.5px; margin: 0; }
-    .mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; background: white; }
-    .mini-cal-cell { font-size: 9.5px; width: 100%; height: 26px; color: #374151; display: flex; align-items: center; justify-content: center; border-right: 1px solid #92400e; border-bottom: 1px solid #8f3813ff; font-weight: 600; }
-    .mini-cal-cell:nth-child(7n) { border-right: none; }
-    .mini-cal-cell.header { font-weight: 700; color: white; background: #92400e; font-size: 8.5px; height: 24px; border-radius: 0; border-right: 1px solid rgba(255, 255, 255, 0.2); border-bottom: 1.5px solid #92400e; }
-    .mini-cal-cell.header:nth-child(7) { border-right: none; }
-    .mini-cal-cell.muted { color: #d1d5db; background: #fafafa; }
-    .mini-cal-cell.sunday { color: #dc2626; font-weight: 600; background: #fff5f5; }
-    .mini-cal-cell.saturday { color: #2563eb; background: #f0f7ff; }
-    .mini-cal-cell.active-holiday { background-color: #fee2e2 !important; color: #991b1b !important; font-weight: bold; cursor: help; border-bottom-color: #fca5a5 !important; }
-    .mini-cal-cell.active-foundation { background-color: #e0f2fe !important; color: #0369a1 !important; font-weight: bold; cursor: help; border-bottom-color: #7dd3fc !important; }
-    @media print {
-      * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-      .toolbar { display: none; }
-      body { background: white; }
-      .page { box-shadow: none; margin: 0; padding: 30px 40px; page-break-after: always; }
-      .wrap { padding: 0; max-width: none; }
-      .cover { min-height: 100vh; }
-      .kal-grid { display: block; }
-      .kal-month { margin-bottom: 20px; page-break-inside: avoid; break-inside: avoid; }
+    let cssUrl = "/Kalender/css/preview.css";
+    const scriptEl = document.querySelector('script[src*="render-preview.js"]');
+    if (scriptEl) {
+        const scriptSrc = scriptEl.getAttribute('src');
+        cssUrl = scriptSrc.replace(/(^|\/)data\/render-preview\.js(\?.*)?$/, '$1css/preview.css$2');
     }
-  `;
 
     return `<!DOCTYPE html>
 <html lang="id">
@@ -452,7 +416,7 @@ function buildPreviewHtml(d) {
 <meta charset="UTF-8">
 <title>Kalender Pendidikan ${escapeHtml(d.schoolInfo.name)} T.A. ${escapeHtml(d.schoolInfo.academic_year)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>${STYLE}</style>
+<link href="${cssUrl}" rel="stylesheet">
 </head>
 <body>
   <div class="toolbar">
