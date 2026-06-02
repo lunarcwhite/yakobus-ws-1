@@ -22,7 +22,7 @@ class CatatanRincianHonor extends Model
 
     public function rincianHonor()
     {
-        return $this->belongsTo(RincianHonor::class, 'id_rincian_honor', 'id');
+        return $this->belongsTo(HonorNonEkskur::class, 'id_rincian_honor', 'id');
     }
 
     public function user()

@@ -30,7 +30,7 @@ class HonorEvent extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Ticket;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pelaporan Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
 
     protected static ?string $navigationLabel = 'Laporan Honor Lainnya';
 

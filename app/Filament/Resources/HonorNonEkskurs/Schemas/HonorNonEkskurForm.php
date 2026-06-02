@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\RincianHonors\Schemas;
+namespace App\Filament\Resources\HonorNonEkskurs\Schemas;
 
 use App\Models\Employee;
-use App\Models\RincianHonor;
+use App\Models\HonorNonEkskur;
 use App\Utils\Budget\HonorariumHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -17,7 +17,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
-class RincianHonorForm
+class HonorNonEkskurForm
 {
     public static function configure(Schema $schema): Schema
     {
@@ -137,7 +137,7 @@ class RincianHonorForm
             ]);
     }
 
-    private static function getSisaBudgetHonor(?RincianHonor $record = null): float
+    private static function getSisaBudgetHonor(?HonorNonEkskur $record = null): float
     {
         if (!$record || !$record->id_tanggal_pelaksanaan_kegiatan) {
             return 999999999;
@@ -150,7 +150,7 @@ class RincianHonorForm
 
         $totalBudget = HonorariumHelper::totalBudget($tanggalPelaksanaan);
 
-        $query = RincianHonor::where('id_tanggal_pelaksanaan_kegiatan', $tanggalPelaksanaan->id);
+        $query = HonorNonEkskur::where('id_tanggal_pelaksanaan_kegiatan', $tanggalPelaksanaan->id);
 
         if ($record->id) {
             $query->where('id', '!=', $record->id);

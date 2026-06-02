@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Ekskur;
 
 use App\Models\Ekstrakurikuler;
 use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -17,11 +18,12 @@ use UnitEnum;
 
 class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 {
+    use HasPageShield;
     use InteractsWithForms;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pelaporan Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
 
     protected static ?string $navigationLabel = 'Laporan Honor Ekstrakurikuler';
 
@@ -148,7 +150,6 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                 ->get()
                 ->keyBy('ekskur_api_id')
                 ->toArray();
-
         } catch (\Exception $e) {
             Notification::make()
                 ->title('Error')

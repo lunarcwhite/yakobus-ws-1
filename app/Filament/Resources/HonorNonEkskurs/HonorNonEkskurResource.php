@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Filament\Resources\RincianHonors;
+namespace App\Filament\Resources\HonorNonEkskurs;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
-use App\Filament\Resources\RincianHonors\Pages\ListRincianHonors;
-use App\Filament\Resources\RincianHonors\Pages\ViewRincianHonor;
-use App\Filament\Resources\RincianHonors\Schemas\RincianHonorForm;
-use App\Filament\Resources\RincianHonors\Schemas\RincianHonorInfolist;
-use App\Filament\Resources\RincianHonors\Tables\RincianHonorsTable;
-use App\Models\RincianHonor;
+use App\Filament\Resources\HonorNonEkskurs\Pages\ListHonorNonEkskurs;
+use App\Filament\Resources\HonorNonEkskurs\Pages\ViewHonorNonEkskur;
+use App\Filament\Resources\HonorNonEkskurs\Schemas\HonorNonEkskurForm;
+use App\Filament\Resources\HonorNonEkskurs\Schemas\HonorNonEkskurInfolist;
+use App\Filament\Resources\HonorNonEkskurs\Tables\HonorNonEkskursTable;
+use App\Models\HonorNonEkskur;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -16,9 +16,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
-class RincianHonorResource extends Resource
+class HonorNonEkskurResource extends Resource
 {
-    protected static ?string $model = RincianHonor::class;
+    protected static ?string $model = HonorNonEkskur::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
@@ -50,17 +50,17 @@ class RincianHonorResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return RincianHonorForm::configure($schema);
+        return HonorNonEkskurForm::configure($schema);
     }
 
     public static function infolist(Schema $schema): Schema
     {
-        return RincianHonorInfolist::configure($schema);
+        return HonorNonEkskurInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table
     {
-        return RincianHonorsTable::configure($table);
+        return HonorNonEkskursTable::configure($table);
     }
 
     public static function getRelations(): array
@@ -71,8 +71,8 @@ class RincianHonorResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ListRincianHonors::route('/'),
-            'view' => ViewRincianHonor::route('/{record}'),
+            'index' => ListHonorNonEkskurs::route('/'),
+            'view' => ViewHonorNonEkskur::route('/{record}'),
         ];
     }
 }

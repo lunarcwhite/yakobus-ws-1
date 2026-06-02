@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Filament\Resources\RincianHonors\Pages;
+namespace App\Filament\Resources\HonorNonEkskurs\Pages;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
-use App\Filament\Resources\RincianHonors\RincianHonorResource;
+use App\Filament\Resources\HonorNonEkskurs\HonorNonEkskurResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 
-class ViewRincianHonor extends ViewRecord
+class ViewHonorNonEkskur extends ViewRecord
 {
-    protected static string $resource = RincianHonorResource::class;
+    protected static string $resource = HonorNonEkskurResource::class;
 
     protected function getHeaderActions(): array
     {
@@ -21,7 +21,7 @@ class ViewRincianHonor extends ViewRecord
                 ->color('info')
                 ->url(function () {
                     if (auth()->user()->hasRole('KEUANGAN')) {
-                        return url('/admin/rincian-honors');
+                        return url('/admin/honor-non-ekskurs');
                     }
                     return url()->previous();
                 }),

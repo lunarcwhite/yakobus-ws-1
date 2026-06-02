@@ -6,7 +6,7 @@ use App\Enums\StatusApprovalPencairanAnggaran;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-class RincianHonor extends Model
+class HonorNonEkskur extends Model
 {
     protected $table = 'rincian_honor';
 

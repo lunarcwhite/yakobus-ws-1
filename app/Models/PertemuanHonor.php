@@ -15,6 +15,6 @@ class PertemuanHonor extends Model
 
     public function honor()
     {
-        return $this->belongsTo(Honor::class, 'id_honor');
+        return $this->belongsTo(HonorEkskur::class, 'id_honor');
     }
 }

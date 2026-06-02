@@ -25,11 +25,6 @@ class Employee extends Model
         return $this->hasMany(Aktor::class, 'id_employee', 'id');
     }
 
-    public function pengajuanHonor()
-    {
-        return $this->hasMany(PengajuanHonor::class, 'id_employee', 'id');
-    }
-
     /**
      * Get the panitiaProgramKerja that owns the Employee
      */

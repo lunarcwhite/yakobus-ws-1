@@ -271,7 +271,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
     public function rincianHonor()
     {
-        return $this->hasMany(RincianHonor::class, 'id_tanggal_pelaksanaan_kegiatan');
+        return $this->hasMany(HonorNonEkskur::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 
     public function excludeFromCalculateJp()

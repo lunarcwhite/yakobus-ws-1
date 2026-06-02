@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Employee;
-use App\Models\Honor;
+use App\Models\HonorEkskur;
 use App\Models\PertemuanHonor;
 use App\Models\ProgramKerja;
 use App\Utils\Api\Ws2Client;
@@ -39,7 +39,7 @@ class SyncEkstrakurikulerFromWs2Api
 
                 $transport = $idEmployee ? false : true;
 
-                $honor = Honor::updateOrCreate(
+                $honor = HonorEkskur::updateOrCreate(
                     [
 
                         'bulan' => $item['bulan'],

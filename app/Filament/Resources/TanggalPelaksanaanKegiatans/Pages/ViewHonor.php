@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
-use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\RincianHonorRelationManager;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Utils\Budget\HonorariumHelper;
 use Filament\Actions\Action;
@@ -28,7 +28,7 @@ class ViewHonor extends ViewRecord
     protected function getAllRelationManagers(): array
     {
         return [
-            'honor' => RincianHonorRelationManager::class,
+            'honor' => HonorNonEkskurRelationManager::class,
         ];
     }
 

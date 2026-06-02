@@ -4,7 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\Employee;
-use App\Models\RincianHonor;
+use App\Models\HonorNonEkskur;
 use App\Utils\Budget\HonorariumHelper;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -33,7 +33,7 @@ use App\Filament\Components\Section\CatatanPengajuanSection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
-class RincianHonorRelationManager extends RelationManager
+class HonorNonEkskurRelationManager extends RelationManager
 {
     protected static string $relationship = 'rincianHonor';
 
@@ -299,7 +299,7 @@ class RincianHonorRelationManager extends RelationManager
                 ReplicateAction::make()
                     ->label('Duplikat')
                     ->hidden(fn() => $this->isReadOnly())
-                    ->before(function (RincianHonor $record, ReplicateAction $action) {
+                    ->before(function (HonorNonEkskur $record, ReplicateAction $action) {
                         if ($this->getSisaBudgetHonor() <= 0) {
                             Notification::make()
                                 ->danger()
@@ -309,13 +309,13 @@ class RincianHonorRelationManager extends RelationManager
                             $action->cancel();
                         }
                     })
-                    ->beforeReplicaSaved(function (RincianHonor $replica) {
+                    ->beforeReplicaSaved(function (HonorNonEkskur $replica) {
                         $sisa = $this->getSisaBudgetHonor();
                         $replica->bulan = now()->translatedFormat('F');
                         $replica->status_approval = StatusApprovalPencairanAnggaran::PENDING;
                         $replica->jumlah_honor = min((float) $replica->jumlah_honor, $sisa);
                     })
-                    ->after(function (RincianHonor $original, RincianHonor $replica, $livewire) {
+                    ->after(function (HonorNonEkskur $original, HonorNonEkskur $replica, $livewire) {
                         $livewire->dispatch('refreshHonor');
                         $body = (float) $replica->jumlah_honor < (float) $original->jumlah_honor
                             ? 'Jumlah honor disesuaikan ke Rp ' . number_format($replica->jumlah_honor, 0, ',', '.') . ' karena sisa budget tidak mencukupi.'
@@ -453,7 +453,7 @@ class RincianHonorRelationManager extends RelationManager
     {
         $totalBudget = HonorariumHelper::totalBudget($this->ownerRecord);
 
-        $query = RincianHonor::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id);
+        $query = HonorNonEkskur::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id);
 
         if ($currentRincianId) {
             $query->where('id', '!=', $currentRincianId);

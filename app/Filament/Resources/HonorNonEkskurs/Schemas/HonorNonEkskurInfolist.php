@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\RincianHonors\Schemas;
+namespace App\Filament\Resources\HonorNonEkskurs\Schemas;
 
 use App\Filament\Components\Section\CatatanPengajuanSection;
 use Filament\Infolists\Components\TextEntry;
@@ -9,7 +9,7 @@ use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Storage;
 
-class RincianHonorInfolist
+class HonorNonEkskurInfolist
 {
     public static function configure(Schema $schema): Schema
     {

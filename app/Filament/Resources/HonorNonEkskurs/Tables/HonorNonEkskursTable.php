@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\RincianHonors\Tables;
+namespace App\Filament\Resources\HonorNonEkskurs\Tables;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
 use Filament\Actions\Action;
@@ -11,10 +11,10 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use App\Models\RincianHonor;
+use App\Models\HonorNonEkskur;
 use Illuminate\Database\Eloquent\Builder;
 
-class RincianHonorsTable
+class HonorNonEkskursTable
 {
     public static function configure(Table $table): Table
     {
@@ -68,7 +68,7 @@ class RincianHonorsTable
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(function () {
-                        return RincianHonor::query()
+                        return HonorNonEkskur::query()
                             ->whereNotNull('bulan')
                             ->orderBy('bulan')
                             ->distinct()
@@ -79,7 +79,7 @@ class RincianHonorsTable
                 SelectFilter::make('nama_employee')
                     ->label('Nama Pegawai')
                     ->options(function () {
-                        return RincianHonor::query()
+                        return HonorNonEkskur::query()
                             ->whereNotNull('nama_employee')
                             ->orderBy('nama_employee')
                             ->distinct()
