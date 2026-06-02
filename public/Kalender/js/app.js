@@ -886,9 +886,18 @@ function renderKaldik() {
     <!-- Event editor table -> Diganti dengan Program Kerja Selector -->
     <div class="card">
       <div class="card-title">📝 Pilih Daftar Event Kalender</div>
-      <p class="text-xs text-gray-500 -mt-2 mb-4">
+      <p class="text-xs text-gray-500 -mt-2 mb-3">
         Pilih program kerja yang akan ditampilkan di dalam kalender akademik.
       </p>
+      
+      <div class="bg-blue-50 text-blue-800 text-xs p-3 rounded-lg border border-blue-200 mb-4">
+        <strong class="block mb-1">💡 Panduan Kustomisasi:</strong>
+        <ul class="list-disc pl-4 space-y-1">
+          <li><strong>Ubah Nama:</strong> Klik ganda (double-click) pada teks nama Program Kerja atau teks nama Tanggal Kegiatan untuk mengubah namanya (hanya berlaku pada kalender ini). Tekan <em>Enter</em> untuk menyimpan.</li>
+          <li><strong>Sembunyikan:</strong> Klik ikon mata dicoret (<svg class="inline w-3.5 h-3.5 align-text-bottom" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>) untuk menyembunyikan jadwal anak (child) tertentu agar tidak dicetak. Klik ulang untuk menampilkannya kembali.</li>
+        </ul>
+      </div>
+
       ${renderProgramKerjaSelector()}
     </div>
 
