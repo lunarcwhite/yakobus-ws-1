@@ -147,7 +147,6 @@
             <div class="kal-month-content">
                 <div class="kal-mini-calendar">
                     <div class="mini-cal-container">
-                        <div class="mini-cal-title">{{ strtoupper($bulan) }}</div>
                         <div class="mini-cal-grid">
                             <div class="mini-cal-cell header">Min</div>
                             <div class="mini-cal-cell header">Sen</div>
@@ -197,7 +196,7 @@
                         @if(count($liburEvents) > 0 || count($pondasiEvents) > 0)
                         <div class="mini-cal-legends" style="padding: 8px 12px; background: white; border-top: 1px solid #fde68a;">
                             @foreach($liburEvents as $h)
-                                <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
+                                <div style="font-size: 12px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
                                     <div style="width: 10px; height: 10px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
                                     <div style="flex: 1; color: #374151; line-height: 1.2;">
                                         <span style="font-weight: 700; color: #991b1b; display: inline-block; width: 65px;">
@@ -208,7 +207,7 @@
                                 </div>
                             @endforeach
                             @foreach($pondasiEvents as $f)
-                                <div style="font-size: 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
+                                <div style="font-size: 12px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 6px;">
                                     <div style="width: 10px; height: 10px; background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: 2px; flex-shrink: 0; margin-top: 1px;"></div>
                                     <div style="flex: 1; color: #374151; line-height: 1.2;">
                                         <span style="font-weight: 700; color: #0369a1; display: inline-block; width: 65px;">

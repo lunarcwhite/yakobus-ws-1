@@ -105,7 +105,6 @@ function generateMiniCalendarHtml(
     const headers = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
     let html = `
     <div class="mini-cal-container">
-      <div class="mini-cal-title">${escapeHtml(monthNameWithYear.toUpperCase())}</div>
       <div class="mini-cal-grid">
   `;
 
