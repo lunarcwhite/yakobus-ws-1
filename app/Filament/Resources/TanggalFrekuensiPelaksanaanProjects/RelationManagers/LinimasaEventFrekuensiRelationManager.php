@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use App\Models\QuartalDate;
+use App\Utils\Formater\EmployeeSelectWithUnitFilter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\Carbon;
@@ -62,15 +63,16 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             ->label('Phase')
                             ->required()
                             ->options([
+                                'Planning' => 'Planning',
                                 'Preparation' => 'Preparation',
                                 'Implementation and Monitoring' => 'Implementation and Monitoring',
                                 'Reporting and Evaluation' => 'Reporting and Evaluation',
                             ]),
-                        Select::make('id_employee')
-                            ->label('PIC')
-                            ->relationship('employee', 'nama')
-                            ->preload()
-                            ->searchable(),
+                        EmployeeSelectWithUnitFilter::make(
+                            employeeFieldName: 'id_employee',
+                            employeeLabel: 'PIC',
+                            defaultToCurrentUser: true
+                        ),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),

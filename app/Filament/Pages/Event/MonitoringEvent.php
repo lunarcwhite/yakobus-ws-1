@@ -57,6 +57,10 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('Event')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('employee.nama')
+                    ->label('PIC')
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('tanggal_mulai_kegiatan')
                     ->date('d F Y')
                     ->alignCenter()

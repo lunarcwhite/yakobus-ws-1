@@ -85,7 +85,6 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         EmployeeSelectWithUnitFilter::make(
                             employeeFieldName: 'id_employee',
                             employeeLabel: 'PIC',
-                            employeeRequired: true,
                             defaultToCurrentUser: true
                         ),
                     ])
