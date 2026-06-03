@@ -2,16 +2,47 @@
 
 namespace App\Filament\Resources\HonorEkskurs\Pages;
 
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\HonorEkskurs\HonorEkskurResource;
+use App\Models\HonorEkskur;
 use App\Services\SyncEkstrakurikulerFromWs2Api;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListHonorEkskurs extends ListRecords
 {
     protected static string $resource = HonorEkskurResource::class;
+
+    public function getTabs(): array
+    {
+        return [
+            'Diajukan' => Tab::make()
+                ->icon('heroicon-m-document-text')
+                ->badge(HonorEkskur::query()
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                    ->count())
+                ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)),
+            'Approved' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-check')
+                ->badge(HonorEkskur::query()
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
+                    ->count())
+                ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)),
+            'Rejected' => Tab::make()
+                ->icon('heroicon-m-document-minus')
+                ->badge(HonorEkskur::query()
+                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)
+                    ->count())
+                ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)),
+        ];
+    }
 
     // protected function getHeaderActions(): array
     // {

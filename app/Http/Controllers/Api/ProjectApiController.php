@@ -32,7 +32,7 @@ class ProjectApiController extends Controller
     {
 
         try {
-            $data = Organization::all(['id', 'nama_organization']);
+            $data = Organization::yangPerluDitampilkan()->get(['id', 'nama_organization']);
 
             return response()->json([
                 'success' => true,

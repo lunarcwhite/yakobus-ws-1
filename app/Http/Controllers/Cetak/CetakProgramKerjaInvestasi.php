@@ -19,9 +19,9 @@ class CetakProgramKerjaInvestasi extends Controller
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-            $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+            $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
         }
         $statusApproval = StatusApproval::getOptions();
 
@@ -78,7 +78,7 @@ class CetakProgramKerjaInvestasi extends Controller
                 ->setOption('margin-bottom', 10)
                 ->setOption('margin-left', 10);
 
-            return $pdf->stream('Rekap_Program_Kerja_'.date('Y-m-d').'.pdf');
+            return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
         }
 
         // Tampilkan halaman view dengan filter dan preview

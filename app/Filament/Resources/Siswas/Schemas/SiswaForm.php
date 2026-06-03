@@ -41,7 +41,7 @@ class SiswaForm
                     ->schema([
                         Select::make('id_organization')
                             ->label('Unit')
-                            ->options(Organization::pluck('nama_organization', 'id'))
+                            ->options(Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id'))
                             ->searchable()
                             ->required(),
                         Select::make('id_kelas')

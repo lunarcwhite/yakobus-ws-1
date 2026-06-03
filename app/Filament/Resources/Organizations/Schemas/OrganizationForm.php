@@ -6,6 +6,7 @@ use App\Enums\KategoriOrganization;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -22,7 +23,7 @@ class OrganizationForm
                         TextInput::make('nama_organization')
                             ->label('Nama singkatan')
                             ->required(),
-                        Select::make('status_approval')
+                        Select::make('kategori')
                             ->options(function () {
                                 return KategoriOrganization::getOptions();
                             }),
@@ -34,7 +35,10 @@ class OrganizationForm
                             ->numeric(),
                         TextInput::make('anggaran_per_siswa')
                             ->label('Budget per siswa')
-                            ->numeric()
+                            ->numeric(),
+                        Toggle::make('is_active')
+                            ->label('Active')
+                            ->default(true),
                     ])->columnSpanFull(),
 
                 Section::make('Kepala Unit')
@@ -45,7 +49,8 @@ class OrganizationForm
                             ->options(Employee::pluck('nama', 'id'))
                             ->searchable()
                             ->required(),
-                    ]),
+                    ])
+                    ->columnSpanFull(),
             ]);
     }
 }

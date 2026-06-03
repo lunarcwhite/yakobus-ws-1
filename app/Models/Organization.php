@@ -17,10 +17,12 @@ class Organization extends Model
         'anggaran_per_siswa',
         'nama_organization_full',
         'kategori',
+        'is_active',
     ];
 
     protected $casts = [
         'kategori' => KategoriOrganization::class,
+        'is_active' => 'boolean',
     ];
 
     public function scopePendidikan($query)
@@ -35,12 +37,12 @@ class Organization extends Model
 
     public static function yangPerluDitampilkan()
     {
-        return self::whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'DC']);
+        return self::where('is_active', true);
     }
 
     public function scopeYangDitampilkan($query)
     {
-        return $query->whereIn('nama_organization', ['TK', 'SD', 'SMP', 'SMA', 'LII', 'CCD', 'MMP', 'HR', 'DC']);
+        return $query->where('is_active', true);
     }
 
     public function bidang()

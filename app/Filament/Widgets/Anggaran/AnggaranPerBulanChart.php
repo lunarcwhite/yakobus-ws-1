@@ -33,8 +33,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
         if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
             return [
                 '' => 'Semua unit/division',
-            ] + Organization::query()
-                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
+            ] + Organization::yangDitampilkan()
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();

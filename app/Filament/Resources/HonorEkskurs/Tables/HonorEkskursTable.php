@@ -177,7 +177,6 @@ class HonorEkskursTable
                         ->requiresConfirmation()
                         ->modalHeading('Approve Pengajuan Honor Ekskur Terpilih')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui seluruh pengajuan honor ekskur terpilih?')
-                        ->visible(fn() => auth()->user()?->hasRole('KEUANGAN'))
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(function ($record) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
@@ -194,7 +193,8 @@ class HonorEkskursTable
                                 ->success()
                                 ->send();
                         }),
-                ]),
+                ])
+                    ->visible(fn($livewire) => auth()->user()?->hasRole('KEUANGAN') && ($livewire->activeTab ?? null) === 'Diajukan'),
             ]);
     }
 }

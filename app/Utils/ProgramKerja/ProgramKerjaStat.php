@@ -14,7 +14,7 @@ class ProgramKerjaStat
     {
         $user = auth()->user();
 
-        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
+        return Organization::yangDitampilkan()
             ->withCount(['programKerja' => function ($q) use ($filters, $user) {
                 // Terapkan filter status jika ada
                 if (isset($filters['status_approval'])) {

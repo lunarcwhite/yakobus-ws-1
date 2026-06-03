@@ -106,7 +106,7 @@ class PenjadwalanGlobalApiController extends Controller
         /**
          * 2️⃣ Ambil unit (organization)
          */
-        $units = Organization::query()->get();
+        $units = Organization::yangDitampilkan()->get();
 
         /**
          * 3️⃣ Inject filter ke engine (IMPORTANT)
@@ -367,7 +367,7 @@ class PenjadwalanGlobalApiController extends Controller
 
     public function getUnits()
     {
-        $units = Organization::all();
+        $units = Organization::yangPerluDitampilkan()->get();
 
         $mapped = $units->map(function ($unit) {
             return [

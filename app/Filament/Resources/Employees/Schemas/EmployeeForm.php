@@ -32,7 +32,7 @@ class EmployeeForm
                         Select::make('unit')
                             ->label('Unit')
                             ->preload()
-                            ->options(fn() => Organization::pluck('nama_organization', 'nama_organization')->toArray()),
+                            ->options(fn() => Organization::yangPerluDitampilkan()->pluck('nama_organization', 'nama_organization')->toArray()),
                         Select::make('job_position')
                             ->label('Jabatan')
                             ->searchable()

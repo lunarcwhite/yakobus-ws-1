@@ -111,7 +111,7 @@ class QueryUtilV1
 
     public static function getBudgetPerUnit(array $filters = []): Collection
     {
-        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
+        return Organization::yangDitampilkan()
             ->get()
             ->map(fn($org) => [
                 'name'  => $org->nama_organization,
@@ -206,7 +206,7 @@ class QueryUtilV1
      */
     public static function getProkerPerUnit(array $filters = []): Collection
     {
-        return Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])
+        return Organization::yangDitampilkan()
             ->get()
             ->map(function ($org) use ($filters) {
                 // Kita panggil getProgramKerjaStats yang sudah kita buat sebelumnya

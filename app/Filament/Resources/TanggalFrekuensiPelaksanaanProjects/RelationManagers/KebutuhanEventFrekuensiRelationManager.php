@@ -101,7 +101,7 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
                                     ->schema([
                                         Select::make('id_unit')
                                             ->label('Unit')
-                                            ->options(Organization::pluck('nama_organization', 'id')->toArray())
+                                            ->options(Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray())
                                             ->searchable()
                                             ->preload(),
                                     ])

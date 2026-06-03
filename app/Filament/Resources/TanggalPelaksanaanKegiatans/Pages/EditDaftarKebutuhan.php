@@ -130,7 +130,7 @@ class EditDaftarKebutuhan extends EditRecord
                                                 Select::make('id_unit')
                                                     ->label('Unit')
                                                     ->options(
-                                                        Organization::pluck('nama_organization', 'id')->toArray()
+                                                        Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray()
                                                     )
                                                     ->searchable()
                                                     ->preload(),

@@ -26,9 +26,9 @@ class CetakProgramKerjaController extends Controller
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-            $organizations = Organization::whereNotIn('nama_organization', ['Executive Director', 'FO'])->get();
+            $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
         }
         $statusApproval = StatusApproval::getOptions();
 
@@ -133,7 +133,7 @@ class CetakProgramKerjaController extends Controller
     public function exportSemuaProgramKerja(Request $request)
     {
         // 1. Ambil data dropdown (Ini dieksekusi terus untuk render view)
-        $organizations = Organization::pluck('nama_organization', 'id');
+        $organizations = Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
 
         // 2. Cek apakah ini action untuk cetak PDF
         if ($request->has('cetak') && $request->cetak == 'pdf') {
