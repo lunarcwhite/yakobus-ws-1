@@ -68,8 +68,8 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                     END as bulan
                 "),
                 'org.nama_organization as unit',
-                'rh.jumlah_honor as in_amount',
-                DB::raw('0 as out_amount'),
+                DB::raw('CASE WHEN rh.transport = 0 THEN rh.jumlah_honor ELSE 0 END as in_amount'),
+                DB::raw('CASE WHEN rh.transport = 1 THEN rh.jumlah_honor + COALESCE((SELECT jumlah FROM fee_transports LIMIT 1), 60000) ELSE 0 END as out_amount'),
             ]);
 
         $ekskurQuery = DB::table('honor as h')

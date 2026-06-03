@@ -23,11 +23,19 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use Filament\Schemas\Components\Tabs\Tab;
 
 class PengambilanDana extends Page implements HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+
+    public ?string $activeTab = 'Belum Diambil / Diambil Sebagian';
+
+    public function updatedActiveTab()
+    {
+        $this->resetTable();
+    }
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
@@ -43,14 +51,48 @@ class PengambilanDana extends Page implements HasTable
 
     protected static ?string $pluralModelName = 'Pengambilan Dana';
 
+    public function getTabs(): array
+    {
+        $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+
+        return [
+            'Belum Diambil / Diambil Sebagian' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge(
+                    PengajuanPencairanAnggaran::query()
+                        ->where('jenis_pencairan_anggaran', 'Cash')
+                        ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                        ->whereRaw("total_pencairan > {$subquerySql}")
+                        ->count()
+                ),
+            'Diambil Semua' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-check')
+                ->badge(
+                    PengajuanPencairanAnggaran::query()
+                        ->where('jenis_pencairan_anggaran', 'Cash')
+                        ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                        ->whereRaw("total_pencairan <= {$subquerySql}")
+                        ->count()
+                ),
+        ];
+    }
+
     public function table(Table $table): Table
     {
+        $query = PengajuanPencairanAnggaran::query()
+            ->where('jenis_pencairan_anggaran', 'Cash')
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+
+        $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+
+        match ($this->activeTab) {
+            'Belum Diambil / Diambil Sebagian' => $query->whereRaw("total_pencairan > {$subquerySql}"),
+            'Diambil Semua' => $query->whereRaw("total_pencairan <= {$subquerySql}"),
+            default => null,
+        };
+
         return $table
-            ->query(
-                PengajuanPencairanAnggaran::query()
-                    ->where('jenis_pencairan_anggaran', 'Cash')
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            )
+            ->query($query)
             ->modifyQueryUsing(function (Builder $query) {
                 $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',

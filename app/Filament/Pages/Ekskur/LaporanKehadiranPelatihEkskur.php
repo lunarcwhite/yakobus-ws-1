@@ -259,6 +259,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                         'submitted_at' => now(),
                         'approved_at' => now(),
                         'rejected_at' => null,
+                        'link_absensi' => $row['link_absensi'] ?? null,
                     ]
                 );
 

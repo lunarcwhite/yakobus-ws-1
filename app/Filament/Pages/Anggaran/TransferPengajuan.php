@@ -21,7 +21,7 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Storage;
+use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
 class TransferPengajuan extends Page implements HasActions, HasTable
@@ -164,6 +164,21 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->query(function (Builder $query, array $data) {
                         if (!empty($data['value'])) {
                             $query->whereMonth('tanggal_dibutuhkan', $data['value']);
+                        }
+                    }),
+                SelectFilter::make('bank_sumber')
+                    ->label('Bank Sumber')
+                    ->options([
+                        'BCA' => 'BCA',
+                        'CIMB' => 'CIMB',
+                        'Mandiri' => 'Mandiri',
+                        'Permata' => 'Permata',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->whereHas('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer', function (Builder $q) use ($data) {
+                                $q->where('bank_sumber', $data['value']);
+                            });
                         }
                     }),
             ])

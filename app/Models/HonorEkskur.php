@@ -17,6 +17,7 @@ class HonorEkskur extends Model
         'fee',
         'transport', // kalau ada id employee maka false, kalau tidak ada maka true
         'catatan',
+        'link_absensi',
         // from ws2
         'nama_program_api',
         'guru_pendukung_api',
