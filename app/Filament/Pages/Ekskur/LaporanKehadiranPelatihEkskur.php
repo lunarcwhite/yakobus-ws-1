@@ -5,7 +5,6 @@ namespace App\Filament\Pages\Ekskur;
 use App\Models\Ekstrakurikuler;
 use App\Models\Employee;
 use App\Models\HonorEkskur;
-use App\Models\PertemuanHonor;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\Bulan;
 use Illuminate\Support\Facades\DB;
@@ -167,9 +166,11 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             // Check if submission already exists in database
             $this->submissionStatus = null;
             $exists = HonorEkskur::where('bulan', $this->bulan)
-                ->whereYear('submitted_at', $this->tahun)
+                ->whereHas('pengajuanHonor', function ($q) {
+                    $q->whereYear('submitted_at', $this->tahun);
+                })
                 ->first();
-            $this->submissionStatus = $exists ? $exists->status_approval : null;
+            $this->submissionStatus = $exists ? $exists->pengajuanHonor?->status_approval : null;
         } catch (\Exception $e) {
             Notification::make()
                 ->title('Error')
@@ -240,45 +241,45 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                     $idOrganization = $org ? $org->id : null;
                 }
 
-                // Update or create HonorEkskur
-                $honor = HonorEkskur::updateOrCreate(
-                    [
+                // Delete existing ones individually so model events trigger morph deletion
+                $existing = HonorEkskur::where([
+                    'bulan' => $this->bulan,
+                    'ekstrakurikuler' => $row['ekstrakurikuler'],
+                    'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                ])->get();
+
+                foreach ($existing as $ex) {
+                    $ex->delete();
+                }
+
+                $dates = collect($row['detail_pertemuan'] ?? [])
+                    ->pluck('tanggal')
+                    ->filter()
+                    ->values()
+                    ->toArray();
+
+                foreach ($dates as $tanggal) {
+                    $honor = HonorEkskur::create([
                         'bulan' => $this->bulan,
                         'ekstrakurikuler' => $row['ekstrakurikuler'],
                         'nama_program_api' => $row['ekstrakurikuler'],
                         'guru_pendukung_api' => $row['guru_aktor_pendukung'],
-                    ],
-                    [
+                        'tanggal_pertemuan' => $tanggal,
                         'id_program_kerja' => $idProgramKerja,
                         'id_employee' => $idEmployee,
                         'unit' => $row['unit'] ?? null,
                         'fee' => $fee,
-                        'transport' => $transport,
                         'id_organization' => $idOrganization,
+                        'link_absensi' => $row['link_absensi'] ?? null,
+                    ]);
+
+                    $honor->pengajuanHonor()->update([
+                        'transport' => $transport,
                         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                         'submitted_at' => now(),
                         'approved_at' => now(),
                         'rejected_at' => null,
-                        'link_absensi' => $row['link_absensi'] ?? null,
-                    ]
-                );
-
-                // Re-save meetings
-                $honor->pertemuanHonor()->delete();
-
-                foreach (range(1, 7) as $p) {
-                    $tanggalJam = $row["tanggal_jam_p{$p}"] ?? null;
-                    if ($tanggalJam) {
-                        $detailPertemuan = collect($row['detail_pertemuan'] ?? [])->firstWhere('pertemuan_ke', $p);
-                        $tanggal = $detailPertemuan['tanggal'] ?? null;
-
-                        if ($tanggal) {
-                            PertemuanHonor::create([
-                                'id_honor' => $honor->id,
-                                'tanggal_pertemuan' => $tanggal,
-                            ]);
-                        }
-                    }
+                    ]);
                 }
             }
 

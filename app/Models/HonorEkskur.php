@@ -15,26 +15,41 @@ class HonorEkskur extends Model
         'unit',
         'ekstrakurikuler',
         'fee',
-        'transport', // kalau ada id employee maka false, kalau tidak ada maka true
-        'catatan',
         'link_absensi',
         // from ws2
         'nama_program_api',
         'guru_pendukung_api',
         'id_organization',
-        'status_approval',
-        'submitted_at',
-        'approved_at',
-        'rejected_at',
+        'tanggal_pertemuan',
     ];
 
     protected $casts = [
-        'status_approval' => \App\Enums\StatusApprovalProposal::class,
-        'submitted_at' => 'datetime',
-        'approved_at' => 'datetime',
-        'rejected_at' => 'datetime',
-        'transport' => 'boolean',
+        'fee' => 'float',
+        'tanggal_pertemuan' => 'date',
     ];
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            $tanggal = $model->tanggal_pertemuan ? \Carbon\Carbon::parse($model->tanggal_pertemuan)->format('d M Y') : null;
+
+            $model->pengajuanHonor()->updateOrCreate([], [
+                'bulan' => $model->bulan,
+                'id_employee' => $model->id_employee,
+                'nama_employee' => $model->employee?->nama ?? $model->guru_pendukung_api,
+                'id_organization' => $model->id_organization,
+                'unit' => $model->unit ?? $model->organization?->nama_organization,
+                'kegiatan' => $model->ekstrakurikuler,
+                'fee' => $model->fee,
+                'source' => 'Ekskur',
+                'tanggal' => $tanggal,
+            ]);
+        });
+
+        static::deleted(function ($model) {
+            $model->pengajuanHonor()?->delete();
+        });
+    }
 
     public function programKerja()
     {
@@ -46,13 +61,43 @@ class HonorEkskur extends Model
         return $this->belongsTo(Employee::class, 'id_employee');
     }
 
-    public function pertemuanHonor()
-    {
-        return $this->hasMany(PertemuanHonor::class, 'id_honor');
-    }
-
     public function organization()
     {
         return $this->belongsTo(Organization::class, 'id_organization');
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->morphOne(PengajuanHonor::class, 'honorable');
+    }
+
+    public function getStatusApprovalAttribute()
+    {
+        return $this->pengajuanHonor?->status_approval;
+    }
+
+    public function getSubmittedAtAttribute()
+    {
+        return $this->pengajuanHonor?->submitted_at;
+    }
+
+    public function getApprovedAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_at;
+    }
+
+    public function getRejectedAtAttribute()
+    {
+        return $this->pengajuanHonor?->rejected_at;
+    }
+
+    public function getTransportAttribute()
+    {
+        return (bool) ($this->pengajuanHonor?->transport ?? false);
+    }
+
+    public function getCatatanAttribute()
+    {
+        return $this->pengajuanHonor?->catatan;
     }
 }

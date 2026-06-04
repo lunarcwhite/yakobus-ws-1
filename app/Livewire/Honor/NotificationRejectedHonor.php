@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire\Anggaran;
+namespace App\Livewire\Honor;
 
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -30,7 +30,7 @@ class NotificationRejectedHonor extends Component
 
     public function render()
     {
-        return view('livewire.anggaran.notification-rejected-honor');
+        return view('livewire.honor.notification-rejected-honor');
     }
 
     public function getHonorRejectedProperty()
@@ -41,19 +41,22 @@ class NotificationRejectedHonor extends Component
             return collect();
         }
 
-        return HonorNonEkskur::with([
+        $query = HonorNonEkskur::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
-            'employee'
+            'employee',
+            'pengajuanHonor',
         ])
             ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
                 $q->where('id_employee', auth()->user()->employee->id);
             })
-            ->whereIn('status_approval', [
-                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                StatusApprovalProposal::DIREJECT_FINANCE
-            ])
-            ->latest('rejected_at')
-            ->get();
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->whereIn('status_approval', [
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                    StatusApprovalProposal::DIREJECT_FINANCE
+                ]);
+            });
+
+        return $query->get()->sortByDesc(fn($item) => $item->pengajuanHonor?->rejected_at);
     }
 
     public function lihat(int $eventId)

@@ -65,7 +65,9 @@ class ViewHonor extends ViewRecord
                             ->color('gray')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
-                                    ->whereIn('status_approval', StatusApprovalPencairanAnggaran::values(StatusApprovalPencairanAnggaran::canEdit()))
+                                    ->whereHas('pengajuanHonor', function ($q) {
+                                        $q->whereIn('status_approval', StatusApprovalPencairanAnggaran::values(StatusApprovalPencairanAnggaran::canEdit()));
+                                    })
                                     ->sum('jumlah_honor');
                             })
                             ->money('IDR', locale: 'id'),
@@ -75,7 +77,9 @@ class ViewHonor extends ViewRecord
                             ->color('info')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                                    ->whereHas('pengajuanHonor', function ($q) {
+                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE);
+                                    })
                                     ->sum('jumlah_honor');
                             })
                             ->money('IDR', locale: 'id'),
@@ -85,7 +89,9 @@ class ViewHonor extends ViewRecord
                             ->color('success')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->whereHas('pengajuanHonor', function ($q) {
+                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+                                    })
                                     ->sum('jumlah_honor');
                             })
                             ->money('IDR', locale: 'id'),

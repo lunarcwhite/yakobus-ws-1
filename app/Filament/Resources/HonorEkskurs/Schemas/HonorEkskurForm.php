@@ -28,18 +28,18 @@ class HonorEkskurForm
                         Select::make('bulan')
                             ->label('Bulan')
                             ->options([
-                                'Januari' => 'Januari',
-                                'Februari' => 'Februari',
-                                'Maret' => 'Maret',
-                                'April' => 'April',
-                                'Mei' => 'Mei',
-                                'Juni' => 'Juni',
-                                'Juli' => 'Juli',
-                                'Agustus' => 'Agustus',
-                                'September' => 'September',
-                                'Oktober' => 'Oktober',
-                                'November' => 'November',
-                                'Desember' => 'Desember',
+                                1 => 'Januari',
+                                2 => 'Februari',
+                                3 => 'Maret',
+                                4 => 'April',
+                                5 => 'Mei',
+                                6 => 'Juni',
+                                7 => 'Juli',
+                                8 => 'Agustus',
+                                9 => 'September',
+                                10 => 'Oktober',
+                                11 => 'November',
+                                12 => 'Desember',
                             ])
                             ->native(false)
                             ->required(),
@@ -48,11 +48,10 @@ class HonorEkskurForm
                             ->relationship(
                                 name: 'programKerja',
                                 titleAttribute: 'nama_program_kerja',
-                                modifyQueryUsing: fn (Builder $query) => $query->whereHas('prokerIsEkskur')
+                                modifyQueryUsing: fn(Builder $query) => $query->whereHas('prokerIsEkskur')
                             )
                             ->searchable()
-                            ->preload()
-                            ->required(),
+                            ->preload(),
                         Select::make('id_employee')
                             ->relationship('employee', 'nama')
                             ->searchable()
@@ -79,81 +78,39 @@ class HonorEkskurForm
                         ->default(0)
                         ->live(debounce: 400)
                         // LOGIC: Readonly jika ekskul == pramuka
-                        ->readOnly(fn (Get $get) => str_contains(strtolower($get('ekstrakurikuler') ?? ''), 'pramuka'))
-                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set)),
+                        ->readOnly(fn(Get $get) => str_contains(strtolower($get('ekstrakurikuler') ?? ''), 'pramuka'))
+                        ->afterStateUpdated(fn(Get $get, Set $set) => self::calculateTotals($get, $set)),
 
                 ])
                     ->columns(2)
                     ->columnSpanFull(),
 
-                Section::make('Pertemuan')->schema([
-
-                    Repeater::make('pertemuanHonor')
-                        ->label('Daftar Pertemuan')
-                        ->hiddenLabel()
-                        ->relationship()
-                        ->table([
-
-                            TableColumn::make('No')
-                                ->width('60px')
-                                ->alignment('center'),
-
-                            TableColumn::make('Tanggal Pertemuan')
-                                ->markAsRequired(),
-                        ])
-                        ->compact()
-                        ->schema([
-
-                            Placeholder::make('index')
-                                ->hiddenLabel()
-                                ->content(function ($component) {
-
-                                     $repeater = $component->getContainer()->getParentComponent();
-
-                                     $keys = array_keys($repeater->getState() ?? []);
-
-                                     $currentKey = $component->getContainer()->getKey();
-
-                                     // cut form.pertemuanHonor. from $currentKey
-                                     $currentKey = str_replace('form.pertemuanHonor.', '', $currentKey);
-
-                                     $index = array_search($currentKey, $keys);
-
-                                     return $index !== false ? $index + 1 : 1;
-                                })
-
-                                ->extraAttributes(['class' => 'text-center flex justify-center']),
-
-                            DatePicker::make('tanggal_pertemuan')
-                                ->hiddenLabel()
-                                ->placeholder('Pilih Tanggal')
-                                ->required(),
-                        ])
-                        ->live()
-                        ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set))
-                        ->columnSpanFull()
-                        ->defaultItems(1),
-                ])->columnSpanFull(),
+                Section::make('Pertemuan')
+                    ->schema([
+                        DatePicker::make('tanggal_pertemuan')
+                            ->label('Tanggal Pertemuan')
+                            ->placeholder('Pilih Tanggal')
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(fn(Get $get, Set $set) => self::calculateTotals($get, $set)),
+                    ])->columnSpanFull(),
 
                 Section::make('Kalkulasi Total')
                     ->schema([
                         Toggle::make('transport')
                             ->label('Ada Uang Transport?')
                             ->live()
-                            ->afterStateUpdated(fn (Get $get, Set $set) => self::calculateTotals($get, $set)),
+                            ->afterStateUpdated(fn(Get $get, Set $set) => self::calculateTotals($get, $set)),
 
                         Group::make()->schema([
                             TextInput::make('total_pertemuan_display')
                                 ->label('Total Pertemuan')
                                 ->disabled()
                                 ->dehydrated(false)
-                                // ADD THIS: Calculate on load
                                 ->formatStateUsing(function ($record) {
-                                    if (! $record) {
-                                        return 0;
-                                    } // Handle 'Create' view
-
-                                    return $record->pertemuanHonor()->count();
+                                    return $record && $record->tanggal_pertemuan ? 1 : 0;
                                 }),
 
                             TextInput::make('total_transport_display')
@@ -161,19 +118,14 @@ class HonorEkskurForm
                                 ->prefix('Rp')
                                 ->disabled()
                                 ->dehydrated(false)
-                                // ADD THIS: Calculate on load
                                 ->formatStateUsing(function ($record) {
-                                     if (! $record) {
-                                         return 0;
-                                     }
-
-                                     $count = $record->pertemuanHonor()->count();
-                                     $transportRate = 60000;
-
-                                     // Check the saved boolean in DB
-                                     $total = $record->transport ? ($count * $transportRate) : 0;
-
-                                     return number_format($total, 0, ',', '.');
+                                    if (! $record) {
+                                        return 0;
+                                    }
+                                    $count = $record->tanggal_pertemuan ? 1 : 0;
+                                    $transportRate = 60000;
+                                    $total = $record->transport ? ($count * $transportRate) : 0;
+                                    return number_format($total, 0, ',', '.');
                                 }),
 
                             TextInput::make('grand_total_display')
@@ -182,20 +134,15 @@ class HonorEkskurForm
                                 ->extraInputAttributes(['style' => 'font-weight: bold; color: green;'])
                                 ->disabled()
                                 ->dehydrated(false)
-
                                 ->formatStateUsing(function ($record) {
-                                     if (! $record) {
-                                         return 0;
-                                     }
-
-                                     $count = $record->pertemuanHonor()->count();
-                                     $transportRate = 60000;
-                                     $transportTotal = $record->transport ? ($count * $transportRate) : 0;
-
-                                     // Assuming 'fee' is saved in the DB
-                                     $feeTotal = $count * $record->fee;
-
-                                     return number_format($feeTotal + $transportTotal, 0, ',', '.');
+                                    if (! $record) {
+                                        return 0;
+                                    }
+                                    $count = $record->tanggal_pertemuan ? 1 : 0;
+                                    $transportRate = 60000;
+                                    $transportTotal = $record->transport ? ($count * $transportRate) : 0;
+                                    $feeTotal = $count * $record->fee;
+                                    return number_format($feeTotal + $transportTotal, 0, ',', '.');
                                 }),
                         ])->columns(3),
 
@@ -213,8 +160,7 @@ class HonorEkskurForm
 
         $transportActive = (bool) $get('transport');
 
-        $pertemuanItems = $get('pertemuanHonor');
-        $jumlahPertemuan = is_array($pertemuanItems) ? count($pertemuanItems) : 0;
+        $jumlahPertemuan = $get('tanggal_pertemuan') ? 1 : 0;
 
         $transportRate = 60000;
         $totalTransport = $transportActive ? ($jumlahPertemuan * $transportRate) : 0;

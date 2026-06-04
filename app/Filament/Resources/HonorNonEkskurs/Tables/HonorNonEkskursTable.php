@@ -12,9 +12,15 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use App\Models\HonorNonEkskur;
+use App\Models\Organization;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Illuminate\Database\Eloquent\Builder;
+
+use App\Utils\Formater\BulanFormatter;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 
 class HonorNonEkskursTable
 {
@@ -31,12 +37,6 @@ class HonorNonEkskursTable
                     StatusApprovalProposal::DIREJECT_FINANCE,
                 ]);
             })
-            ->groups([
-                Group::make('bulan')
-                    ->label('Bulan')
-                    ->collapsible(),
-            ])
-            ->defaultGroup('bulan')
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
                     ->label('Unit/Division')
@@ -69,17 +69,24 @@ class HonorNonEkskursTable
             ->filters([
                 SelectFilter::make('organization')
                     ->label('Unit/Division')
-                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
+                    ->options(function () {
+                        return Organization::query()
+                            ->yangDitampilkan()
+                            ->distinct()
+                            ->pluck('nama_organization', 'nama_organization')
+                            ->toArray();
+                    })
                     ->preload(),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(function () {
-                        return HonorNonEkskur::query()
+                        $dbBulan = HonorNonEkskur::query()
                             ->whereNotNull('bulan')
-                            ->orderBy('bulan')
                             ->distinct()
-                            ->pluck('bulan', 'bulan')
+                            ->pluck('bulan')
                             ->toArray();
+
+                        return BulanFormatter::getFilterOptions($dbBulan);
                     })
                     ->searchable(),
                 SelectFilter::make('nama_employee')
@@ -96,82 +103,15 @@ class HonorNonEkskursTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                Action::make('approve')
-                    ->label('Approve')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve Laporan Honor')
-                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
-                    ->action(function ($record, $livewire) {
-                        $record->update([
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                            'approved_at' => now(),
-                            'rejected_at' => null,
-                        ]);
-                        Notification::make()
-                            ->title('Laporan Honor Berhasil Diapprove')
-                            ->success()
-                            ->send();
-                    }),
-                Action::make('reject')
-                    ->label('Reject')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reject Laporan Honor')
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
-                    ->schema([
-                        Textarea::make('catatan')
-                            ->label('Alasan Reject')
-                            ->placeholder('Tuliskan alasan penolakan...')
-                            ->rows(3)
-                            ->required(),
-                    ])
-                    ->action(function ($record, array $data) {
-                        $record->update([
-                            'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
-                            'rejected_at' => now(),
-                            'approved_at' => null,
-                        ]);
-
-                        $record->catatanRincianHonor()->create([
-                            'catatan' => $data['catatan'],
-                            'created_by' => auth()->id(),
-                        ]);
-
-                        Notification::make()
-                            ->title('Laporan Honor Telah Direject')
-                            ->danger()
-                            ->send();
-                    }),
+                EditAction::make(),
+                DeleteAction::make(),
             ])
-            ->striped()
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('approve_selected')
-                        ->label('Approve Terpilih')
-                        ->icon('heroicon-o-check-circle')
-                        ->color('success')
-                        ->requiresConfirmation()
-                        ->modalHeading('Approve Laporan Honor Terpilih')
-                        ->modalDescription('Apakah Anda yakin ingin menyetujui laporan honor terpilih ini?')
-                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $records->each(fn($record) => $record->update([
-                                'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                                'approved_at' => now(),
-                                'rejected_at' => null,
-                            ]));
-
-                            Notification::make()
-                                ->title('Laporan Honor Terpilih Berhasil Diapprove')
-                                ->success()
-                                ->send();
-                        }),
+                    DeleteBulkAction::make()
                 ])
-                    ->visible(fn($livewire) => ($livewire->activeTab ?? null) === 'Diajukan'),
             ])
+            ->striped()
             ->defaultSort('tanggal_mulai', 'asc');
     }
 }

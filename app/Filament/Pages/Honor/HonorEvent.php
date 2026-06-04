@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\Anggaran;
+namespace App\Filament\Pages\Honor;
 
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -26,21 +26,21 @@ class HonorEvent extends Page implements HasActions, HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
-    protected string $view = 'filament.pages.anggaran.honor-event';
+    protected string $view = 'filament.pages.honor.honor-event';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Ticket;
 
     protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
 
-    protected static ?string $navigationLabel = 'Laporan Honor Lainnya';
+    protected static ?string $navigationLabel = 'Laporan Honor';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $pluralModelLabel = 'Laporan Honor Lainnya';
+    protected static ?string $pluralModelLabel = 'Laporan Honor';
 
-    protected static ?string $pluralLabel = 'Laporan Honor Lainnya';
+    protected static ?string $pluralLabel = 'Laporan Honor';
 
-    protected static ?string $title = 'Laporan Honor Lainnya';
+    protected static ?string $title = 'Laporan Honor';
 
     public static function table(Table $table): Table
     {

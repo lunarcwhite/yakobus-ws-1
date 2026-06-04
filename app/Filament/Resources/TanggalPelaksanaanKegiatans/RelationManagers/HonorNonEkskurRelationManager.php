@@ -7,6 +7,8 @@ use App\Models\Employee;
 use App\Models\HonorNonEkskur;
 use App\Utils\Budget\SisaBudgetHelper;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -33,6 +35,8 @@ use App\Filament\Components\Section\CatatanPengajuanSection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
+use App\Utils\Formater\BulanFormatter;
+
 class HonorNonEkskurRelationManager extends RelationManager
 {
     protected static string $relationship = 'rincianHonor';
@@ -41,7 +45,7 @@ class HonorNonEkskurRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->hasRole('PIC') || $this->ownerRecord->id_employee == auth()->user()->employee->id) {
+        if (auth()->user()->hasRole('PIC') || $this->ownerRecord?->id_employee == auth()->user()?->employee?->id) {
             return false;
         }
         return true;
@@ -53,12 +57,13 @@ class HonorNonEkskurRelationManager extends RelationManager
             ->components([
                 Section::make('Informasi Honor')
                     ->schema([
-                        TextInput::make('bulan')
+                        Select::make('bulan')
                             ->label('Bulan')
+                            ->options(\App\Enums\Bulan::getOptions())
                             ->required()
                             ->disabled()
                             ->dehydrated(true)
-                            ->default(now()->translatedFormat('F')),
+                            ->default(now()->month),
 
                         Select::make('id_anggaran_program_kerja')
                             ->label('Pilih Anggaran')
@@ -115,7 +120,7 @@ class HonorNonEkskurRelationManager extends RelationManager
 
                                 TextInput::make('nama_employee')
                                     ->label('Nama')
-                                    ->belowContent('Input nama aktor secara manual jika tidak ada dalam list'),
+                                    ->belowContent('Input nama aktor secara manual jika tidak ada dalam list. Gunakan huruf kapital'),
                             ])->columnSpanFull(),
                     ])
                     ->columns(2)
@@ -204,31 +209,32 @@ class HonorNonEkskurRelationManager extends RelationManager
                 Fieldset::make('Informasi Honor')
                     ->schema([
                         TextEntry::make('bulan')
-                            ->label('Bulan'),
+                            ->label('Bulan')
+                            ->formatStateUsing(fn($state) => BulanFormatter::format($state)),
                         TextEntry::make('kegiatan')
                             ->label('Kegiatan'),
                         TextEntry::make('nama_employee')
                             ->label('Nama'),
-                        TextEntry::make('status_approval')
+                        TextEntry::make('pengajuanHonor.status_approval')
                             ->label('Status')
                             ->badge(),
-                        TextEntry::make('submitted_at')
+                        TextEntry::make('pengajuanHonor.submitted_at')
                             ->label('Disubmit pada')
                             ->dateTime('d M Y, H:i')
                             ->placeholder('-')
-                            ->visible(fn($record) => filled($record->submitted_at)),
-                        TextEntry::make('approved_at')
+                            ->visible(fn($record) => filled($record->pengajuanHonor?->submitted_at)),
+                        TextEntry::make('pengajuanHonor.approved_at')
                             ->label('Diapprove pada')
                             ->dateTime('d M Y, H:i')
                             ->placeholder('-')
                             ->color('success')
-                            ->visible(fn($record) => filled($record->approved_at)),
-                        TextEntry::make('rejected_at')
+                            ->visible(fn($record) => filled($record->pengajuanHonor?->approved_at)),
+                        TextEntry::make('pengajuanHonor.rejected_at')
                             ->label('Direject pada')
                             ->dateTime('d M Y, H:i')
                             ->placeholder('-')
                             ->color('danger')
-                            ->visible(fn($record) => filled($record->rejected_at)),
+                            ->visible(fn($record) => filled($record->pengajuanHonor?->rejected_at)),
                     ])
                     ->columns(4)
                     ->columnSpanFull(),
@@ -282,20 +288,22 @@ class HonorNonEkskurRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => $query->with('employee'))
+            ->modifyQueryUsing(fn($query) => $query->with(['employee', 'pengajuanHonor']))
             ->groups([
                 Group::make('bulan')
                     ->label('Bulan')
+                    ->getTitleFromRecordUsing(fn($record) => BulanFormatter::format($record->bulan))
                     ->collapsible(),
             ])
             ->defaultGroup('bulan')
             ->columns([
-                TextColumn::make('status_approval')
+                TextColumn::make('pengajuanHonor.status_approval')
                     ->label('Status')
                     ->badge()
                     ->sortable(),
                 TextColumn::make('bulan')
                     ->label('Bulan')
+                    ->formatStateUsing(fn($state) => BulanFormatter::format($state))
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('kegiatan')
@@ -343,8 +351,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                     })
                     ->beforeReplicaSaved(function (HonorNonEkskur $replica) {
                         $sisa = SisaBudgetHelper::getSisaBudgetHonor(null, $replica->id_anggaran_program_kerja);
-                        $replica->bulan = now()->translatedFormat('F');
-                        $replica->status_approval = StatusApprovalProposal::DIAJUKAN;
+                        $replica->bulan = now()->month;
                         $replica->jumlah_honor = min((float) $replica->jumlah_honor, $sisa);
                     })
                     ->after(function (HonorNonEkskur $original, HonorNonEkskur $replica, $livewire) {
@@ -369,7 +376,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
-                        $record->update([
+                        $record->pengajuanHonor()->update([
                             'status_approval' => StatusApprovalProposal::DIAJUKAN,
                             'submitted_at' => now(),
                             'approved_at' => null,
@@ -381,6 +388,46 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('submit_selected')
+                        ->label('Ajukan Terpilih')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Ajukan Laporan Honor Terpilih')
+                        ->modalDescription('Apakah Anda yakin ingin mengajukan laporan honor terpilih ini? Setelah diajukan, data tidak dapat diubah.')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, $livewire) {
+                            $submittedCount = 0;
+                            foreach ($records as $record) {
+                                if ($record->isCanEdit()) {
+                                    $record->pengajuanHonor()->update([
+                                        'status_approval' => StatusApprovalProposal::DIAJUKAN,
+                                        'submitted_at' => now(),
+                                        'approved_at' => null,
+                                        'rejected_at' => null,
+                                    ]);
+                                    $submittedCount++;
+                                }
+                            }
+
+                            $livewire->dispatch('refreshHonor');
+
+                            if ($submittedCount > 0) {
+                                Notification::make()
+                                    ->title("$submittedCount Laporan Honor Berhasil Diajukan")
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('Tidak ada Laporan Honor yang dapat diajukan')
+                                    ->warning()
+                                    ->send();
+                            }
+                        }),
+                ]),
             ]);
     }
 
@@ -388,25 +435,29 @@ class HonorNonEkskurRelationManager extends RelationManager
      * Cek apakah sudah melewati tanggal 10 dari bulan laporan.
      * $bulan berupa nama bulan dalam bahasa Indonesia, misal "Januari", "Februari", dst.
      */
-    private function isPastDeadline(string $bulan): bool
+    private function isPastDeadline(int $bulan): bool
     {
-        // Map nama bulan Indonesia ke nomor bulan
-        $mapBulan = [
-            'januari' => 1,
-            'februari' => 2,
-            'maret' => 3,
-            'april' => 4,
-            'mei' => 5,
-            'juni' => 6,
-            'juli' => 7,
-            'agustus' => 8,
-            'september' => 9,
-            'oktober' => 10,
-            'november' => 11,
-            'desember' => 12,
-        ];
+        if (is_numeric($bulan)) {
+            $nomorBulan = (int)$bulan;
+        } else {
+            // Map nama bulan Indonesia ke nomor bulan
+            $mapBulan = [
+                'januari' => 1,
+                'februari' => 2,
+                'maret' => 3,
+                'april' => 4,
+                'mei' => 5,
+                'juni' => 6,
+                'juli' => 7,
+                'agustus' => 8,
+                'september' => 9,
+                'oktober' => 10,
+                'november' => 11,
+                'desember' => 12,
+            ];
 
-        $nomorBulan = $mapBulan[strtolower(trim($bulan))] ?? null;
+            $nomorBulan = $mapBulan[strtolower(trim($bulan))] ?? null;
+        }
 
         if (!$nomorBulan) {
             return true; // format tidak dikenali, anggap sudah lewat deadline

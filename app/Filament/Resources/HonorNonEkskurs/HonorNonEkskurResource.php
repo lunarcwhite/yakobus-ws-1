@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\HonorNonEkskurs;
 
 use App\Enums\StatusApprovalProposal;
+use App\Filament\Resources\HonorNonEkskurs\Pages\EditHonorNonEkskur;
 use App\Filament\Resources\HonorNonEkskurs\Pages\ListHonorNonEkskurs;
 use App\Filament\Resources\HonorNonEkskurs\Pages\ViewHonorNonEkskur;
 use App\Filament\Resources\HonorNonEkskurs\Schemas\HonorNonEkskurForm;
@@ -22,30 +23,15 @@ class HonorNonEkskurResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
+    protected static string|UnitEnum|null $navigationGroup = 'Honor';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $navigationLabel = 'Approval Honor Non Ekskur';
-
-    public static function getNavigationBadge(): ?string
-    {
-        return static::getModel()::where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count() ?: null;
-    }
-
-    public static function getNavigationBadgeColor(): ?string
-    {
-        return 'info';
-    }
+    protected static ?string $navigationLabel = 'Honor Non Ekskur';
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole('KEUANGAN') ?? false;
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Total laporan honor yang perlu approval';
+        return auth()->user()?->hasRole('SUPER_ADMIN') ?? false;
     }
 
     public static function form(Schema $schema): Schema
@@ -73,6 +59,7 @@ class HonorNonEkskurResource extends Resource
         return [
             'index' => ListHonorNonEkskurs::route('/'),
             'view' => ViewHonorNonEkskur::route('/{record}'),
+            'edit' => EditHonorNonEkskur::route('/{record}/edit'),
         ];
     }
 }

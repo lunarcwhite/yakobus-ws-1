@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\HonorEkskurs\Schemas;
 
+use App\Enums\Bulan;
 use App\Models\HonorEkskur;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -25,6 +26,7 @@ class HonorEkskurInfolist
                     ->schema([
                         Grid::make(3)->schema([
                             TextEntry::make('bulan')
+                                ->formatStateUsing(fn($state) => Bulan::from($state)->getLabel())
                                 ->label('Bulan')
                                 ->badge() // Adding badge to make the month pop out
                                 ->color('primary'),
@@ -39,19 +41,24 @@ class HonorEkskurInfolist
                                 ->color('success'),
                         ]),
 
-                        Grid::make(2)->schema([
+                        Grid::make(3)->schema([
+                            TextEntry::make('unit')
+                                ->label('Unit/Divisi')
+                                ->icon('heroicon-m-building-office'),
                             TextEntry::make('nama_program_api')
                                 ->label('Program Kerja')
                                 ->icon('heroicon-m-briefcase')
-                                ->formatStateUsing(fn ($state, HonorEkskur $record) => $record->programKerja?->nama_program_kerja
-                                    ?? $record->nama_program_api
+                                ->formatStateUsing(
+                                    fn($state, HonorEkskur $record) => $record->programKerja?->nama_program_kerja
+                                        ?? $record->nama_program_api
                                 ),
 
                             TextEntry::make('guru_pendukung_api')
                                 ->label('Pelatih / Guru Pendukung')
                                 ->icon('heroicon-m-user')
-                                ->formatStateUsing(fn ($state, HonorEkskur $record) => $record->employee?->nama
-                                    ?? $record->guru_pendukung_api
+                                ->formatStateUsing(
+                                    fn($state, HonorEkskur $record) => $record->employee?->nama
+                                        ?? $record->guru_pendukung_api
                                 ),
                         ]),
                     ])->columnSpanFull(),
@@ -61,34 +68,11 @@ class HonorEkskurInfolist
                     ->icon('heroicon-o-calendar')
                     ->collapsible()
                     ->schema([
-                        RepeatableEntry::make('pertemuanHonor')
-                            ->label('')
+                        TextEntry::make('tanggal_pertemuan')
+                            ->label('Tanggal Pertemuan')
                             ->hiddenLabel()
-                            ->table([
-                                TableColumn::make('No')
-                                    ->width('60px')
-                                    ->alignment('center'),
-                                TableColumn::make('Tanggal Pertemuan'),
-                            ])
-                            ->schema([
-                                TextEntry::make('index')
-                                    ->state(function ($component) {
-                                        $item = $component->getRecord();
-                                        $collection = $component->getContainer()->getParentComponent()->getState();
-
-                                        if ($collection instanceof \Illuminate\Support\Collection) {
-                                            $index = $collection->search(fn ($record) => $record->id === $item->id);
-
-                                            return $index !== false ? $index + 1 : '-';
-                                        }
-
-                                        return '-';
-                                    }),
-
-                                // Component for "Tanggal Pertemuan"
-                                TextEntry::make('tanggal_pertemuan')
-                                    ->date('d F Y'),
-                            ])
+                            ->date('d F Y')
+                            ->placeholder('Belum ada pertemuan')
                             ->columnSpanFull(),
                     ])
                     ->columnSpanFull(),
@@ -101,22 +85,24 @@ class HonorEkskurInfolist
                         Group::make([
                             TextEntry::make('total_pertemuan_calc')
                                 ->label('Total Pertemuan')
-                                ->state(fn (HonorEkskur $record) => $record->pertemuanHonor->count().' kali'),
+                                ->state(function (HonorEkskur $record) {
+                                    return $record->tanggal_pertemuan ? '1 kali' : '0 kali';
+                                }),
 
                             TextEntry::make('total_transport_calc')
                                 ->label('Total Transport')
                                 ->money('IDR')
                                 ->state(function (HonorEkskur $record) {
-                                    $count = $record->pertemuanHonor->count();
-
-                                    return $record->transport ? ($count * 60000) : 0;
+                                    return $record->transport && $record->tanggal_pertemuan ? 60000 : 0;
                                 }),
 
                             TextEntry::make('total_honor_calc')
                                 ->label('Total Fee (Tanpa Transport)')
                                 ->money('IDR')
                                 ->color('gray')
-                                ->state(fn (HonorEkskur $record) => $record->pertemuanHonor->count() * $record->fee),
+                                ->state(function (HonorEkskur $record) {
+                                    return $record->tanggal_pertemuan ? $record->fee : 0;
+                                }),
 
                             TextEntry::make('grand_total_calc')
                                 ->label('TOTAL DITERIMA')
@@ -125,10 +111,8 @@ class HonorEkskurInfolist
                                 ->color('success')
                                 ->size('lg') // Make the final total larger
                                 ->state(function (HonorEkskur $record) {
-                                    $count = $record->pertemuanHonor->count();
-                                    $transport = $record->transport ? ($count * 60000) : 0;
-                                    $fee = $count * $record->fee;
-
+                                    $transport = $record->transport && $record->tanggal_pertemuan ? 60000 : 0;
+                                    $fee = $record->tanggal_pertemuan ? $record->fee : 0;
                                     return $transport + $fee;
                                 }),
                         ]),

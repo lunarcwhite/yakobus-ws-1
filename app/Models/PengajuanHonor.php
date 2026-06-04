@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use App\Enums\StatusApprovalProposal;
+
+class PengajuanHonor extends Model
+{
+    protected $table = 'pengajuan_honors';
+
+    protected $fillable = [
+        'honorable_id',
+        'honorable_type',
+        'bulan',
+        'id_employee',
+        'nama_employee',
+        'id_organization',
+        'unit',
+        'kegiatan',
+        'fee',
+        'transport',
+        'total_amount',
+        'status_approval',
+        'submitted_at',
+        'approved_at',
+        'rejected_at',
+        'catatan',
+        'source',
+        'tanggal',
+        'rekap_honor_per_orang_id',
+    ];
+
+    protected $casts = [
+        'status_approval' => StatusApprovalProposal::class,
+        'submitted_at' => 'datetime',
+        'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'transport' => 'boolean',
+        'fee' => 'float',
+        'total_amount' => 'float',
+    ];
+
+    protected static function booted()
+    {
+        static::saving(function ($model) {
+            $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+
+            if ($model->source === 'Non-Ekskur') {
+                $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
+            } elseif ($model->source === 'Ekskur') {
+                $model->fee = $model->honorable?->fee ?? 0;
+                $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
+            }
+        });
+
+        static::updated(function ($model) {
+            if ($model->wasChanged('rekap_honor_per_orang_id') || $model->wasChanged('total_amount')) {
+                if ($model->rekapHonorPerOrang) {
+                    $model->rekapHonorPerOrang->update([
+                        'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
+                    ]);
+                }
+                if ($model->getOriginal('rekap_honor_per_orang_id')) {
+                    $oldParent = \App\Models\RekapHonorPerOrang::find($model->getOriginal('rekap_honor_per_orang_id'));
+                    if ($oldParent) {
+                        $oldParent->update([
+                            'total_honor' => $oldParent->pengajuanHonor()->sum('total_amount')
+                        ]);
+                    }
+                }
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->rekapHonorPerOrang) {
+                $model->rekapHonorPerOrang->update([
+                    'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Get the owning honorable model (HonorEkskur or HonorNonEkskur).
+     */
+    public function honorable()
+    {
+        return $this->morphTo();
+    }
+
+    /**
+     * Get the employee associated with the honor.
+     */
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    /**
+     * Get the organization/unit associated with the honor.
+     */
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+
+    /**
+     * Get the rekap honor per orang that this pengajuan belongs to.
+     */
+    public function rekapHonorPerOrang()
+    {
+        return $this->belongsTo(RekapHonorPerOrang::class, 'rekap_honor_per_orang_id');
+    }
+}

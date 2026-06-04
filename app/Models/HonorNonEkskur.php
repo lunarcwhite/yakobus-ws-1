@@ -20,28 +20,40 @@ class HonorNonEkskur extends Model
         'tanggal_mulai',
         'tanggal_selesai',
         'jumlah_honor',
-        'transport',
         'keterangan',
         'bukti',
-        'status_approval',
-        'submitted_at',
-        'approved_at',
-        'rejected_at',
     ];
 
     protected $casts = [
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
         'jumlah_honor' => 'float',
-        'transport' => 'boolean',
-        'status_approval' => StatusApprovalProposal::class,
-        'submitted_at' => 'datetime',
-        'approved_at' => 'datetime',
-        'rejected_at' => 'datetime',
     ];
 
     protected static function booted(): void
     {
+        static::saved(function ($model) {
+            $orgId = $model->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+            $unitName = $model->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization;
+
+            $tanggal = $model->tanggal_mulai ? $model->tanggal_mulai->format('d M Y') : null;
+            if ($model->tanggal_selesai && $model->tanggal_selesai->ne($model->tanggal_mulai)) {
+                $tanggal .= ' - ' . $model->tanggal_selesai->format('d M Y');
+            }
+
+            $model->pengajuanHonor()->updateOrCreate([], [
+                'bulan' => $model->bulan,
+                'id_employee' => $model->id_employee,
+                'nama_employee' => $model->nama_employee,
+                'id_organization' => $orgId,
+                'unit' => $unitName,
+                'kegiatan' => $model->kegiatan,
+                'fee' => $model->jumlah_honor,
+                'source' => 'Non-Ekskur',
+                'tanggal' => $tanggal,
+            ]);
+        });
+
         static::updated(function ($record) {
             if ($record->wasChanged('bukti')) {
                 $oldFile = $record->getOriginal('bukti');
@@ -53,6 +65,8 @@ class HonorNonEkskur extends Model
         });
 
         static::deleted(function ($record) {
+            $record->pengajuanHonor()?->delete();
+
             if ($record->bukti && Storage::disk('public')->exists($record->bukti)) {
                 Storage::disk('public')->delete($record->bukti);
             }
@@ -81,14 +95,47 @@ class HonorNonEkskur extends Model
 
     public function isCanEdit(): bool
     {
-        if ($this->status_approval === StatusApprovalProposal::DIAJUKAN && $this->submitted_at !== null) {
+        $statusApproval = $this->pengajuanHonor?->status_approval ?? StatusApprovalProposal::DIAJUKAN;
+        $submittedAt = $this->pengajuanHonor?->submitted_at;
+
+        if ($statusApproval === StatusApprovalProposal::DIAJUKAN && $submittedAt !== null) {
             return false;
         }
 
-        return in_array($this->status_approval, [
+        return in_array($statusApproval, [
             StatusApprovalProposal::DIAJUKAN,
             StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
             StatusApprovalProposal::DIREJECT_FINANCE,
         ]);
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->morphOne(PengajuanHonor::class, 'honorable');
+    }
+
+    public function getStatusApprovalAttribute()
+    {
+        return $this->pengajuanHonor?->status_approval;
+    }
+
+    public function getSubmittedAtAttribute()
+    {
+        return $this->pengajuanHonor?->submitted_at;
+    }
+
+    public function getApprovedAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_at;
+    }
+
+    public function getRejectedAtAttribute()
+    {
+        return $this->pengajuanHonor?->rejected_at;
+    }
+
+    public function getTransportAttribute()
+    {
+        return (bool) ($this->pengajuanHonor?->transport ?? false);
     }
 }

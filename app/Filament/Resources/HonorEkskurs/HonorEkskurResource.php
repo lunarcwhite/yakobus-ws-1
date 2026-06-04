@@ -23,27 +23,17 @@ class HonorEkskurResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
+    protected static string|UnitEnum|null $navigationGroup = 'Honor';
 
-    protected static ?string $navigationLabel = 'Approval Honor Ekskur';
+    protected static ?string $navigationLabel = 'Honor Ekskur';
 
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'ekstrakurikuler';
 
-    public static function getNavigationBadge(): ?string
+    public static function shouldRegisterNavigation(): bool
     {
-        return static::getModel()::where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count() ?: null;
-    }
-
-    public static function getNavigationBadgeColor(): ?string
-    {
-        return 'info';
-    }
-
-    public static function getNavigationBadgeTooltip(): ?string
-    {
-        return 'Laporan honor ekskur menunggu persetujuan Anda';
+        return auth()->user()?->hasRole('SUPER_ADMIN') ? true : false;
     }
 
     public static function form(Schema $schema): Schema

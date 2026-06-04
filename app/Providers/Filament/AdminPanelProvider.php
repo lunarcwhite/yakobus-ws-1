@@ -129,15 +129,15 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationApprovalHonorKepalaUnit::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Honor\NotificationApprovalHonorKepalaUnit::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationApprovalHonorKeuangan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Honor\NotificationApprovalHonorKeuangan::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\Anggaran\NotificationRejectedHonor::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Honor\NotificationRejectedHonor::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
@@ -189,6 +189,7 @@ class AdminPanelProvider extends PanelProvider
                 'Pelaporan Project',
                 'Approval Pengajuan',
                 'Approval Laporan',
+                'Honor',
                 'Satuan Item Anggaran',
                 'Penjadwalan',
                 'Lainnya',

@@ -8,6 +8,10 @@ use App\Enums\StatusApprovalProposal;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -63,10 +67,10 @@ class HonorEkskursTable
                     ->label('Ekstrakurikuler')
                     ->sortable()
                     ->searchable(),
-                TextColumn::make('pertemuan_honor_count')
-                    ->counts('pertemuanHonor')
-                    ->label('Jml Pertemuan')
-                    ->alignCenter(),
+                TextColumn::make('tanggal_pertemuan')
+                    ->label('Tanggal Pertemuan')
+                    ->date('d M Y')
+                    ->sortable(),
 
                 TextColumn::make('fee')
                     ->label('Fee Bersih per Pertemuan')
@@ -80,11 +84,10 @@ class HonorEkskursTable
                     ->label('Total Terima')
                     ->money('IDR')
                     ->state(function (HonorEkskur $record): float {
-                        $count = $record->pertemuanHonor()->count();
                         $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
-                        $transport = $record->transport ? ($feeTransportVal * $count) : 0;
+                        $transport = $record->transport ? $feeTransportVal : 0;
 
-                        return ($record->fee * $count) + $transport;
+                        return $record->fee + $transport;
                     })
                     ->alignEnd()
                     ->weight('bold')
@@ -121,80 +124,14 @@ class HonorEkskursTable
                     ->searchable(),
             ])
             ->recordActions([
-                Action::make('approve')
-                    ->label('Approve')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Approve Laporan Honor Ekskur')
-                    ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ekskur ini?')
-                    ->visible(fn($record) => auth()->user()?->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
-                    ->action(function ($record) {
-                        $record->update([
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                            'approved_at' => now(),
-                            'rejected_at' => null,
-                        ]);
-                        Notification::make()
-                            ->title('Berhasil disetujui')
-                            ->body('Pengajuan honor ekskur berhasil disetujui.')
-                            ->success()
-                            ->send();
-                    }),
-                Action::make('reject')
-                    ->label('Reject')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Reject Laporan Honor Ekskur')
-                    ->visible(fn($record) => auth()->user()?->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
-                    ->form([
-                        Textarea::make('catatan')
-                            ->label('Alasan Penolakan')
-                            ->required()
-                            ->placeholder('Tuliskan alasan penolakan...'),
-                    ])
-                    ->action(function ($record, array $data) {
-                        $record->update([
-                            'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
-                            'rejected_at' => now(),
-                            'approved_at' => null,
-                            'catatan' => $data['catatan'],
-                        ]);
-                        Notification::make()
-                            ->title('Berhasil ditolak')
-                            ->body('Pengajuan honor ekskur telah ditolak.')
-                            ->danger()
-                            ->send();
-                    }),
+                ViewAction::make(),
+                EditAction::make(),
+                DeleteAction::make()
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    BulkAction::make('approve_selected')
-                        ->label('Approve Terpilih')
-                        ->icon('heroicon-o-check-circle')
-                        ->color('success')
-                        ->requiresConfirmation()
-                        ->modalHeading('Approve Pengajuan Honor Ekskur Terpilih')
-                        ->modalDescription('Apakah Anda yakin ingin menyetujui seluruh pengajuan honor ekskur terpilih?')
-                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $records->each(function ($record) {
-                                if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                                    $record->update([
-                                        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                                        'approved_at' => now(),
-                                        'rejected_at' => null,
-                                    ]);
-                                }
-                            });
-
-                            Notification::make()
-                                ->title('Laporan Honor Terpilih Berhasil Diapprove')
-                                ->success()
-                                ->send();
-                        }),
+                    DeleteBulkAction::make()
                 ])
-                    ->visible(fn($livewire) => auth()->user()?->hasRole('KEUANGAN') && ($livewire->activeTab ?? null) === 'Diajukan'),
             ]);
     }
 }

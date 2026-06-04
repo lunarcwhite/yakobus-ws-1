@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire\Anggaran;
+namespace App\Livewire\Honor;
 
 use App\Enums\StatusApprovalProposal;
 use App\Models\HonorNonEkskur;
@@ -28,7 +28,7 @@ class NotificationApprovalHonorKepalaUnit extends Component
 
     public function render()
     {
-        return view('livewire.anggaran.notification-approval-honor-kepala-unit');
+        return view('livewire.honor.notification-approval-honor-kepala-unit');
     }
 
     public function getHonorPendingProperty()
@@ -40,15 +40,17 @@ class NotificationApprovalHonorKepalaUnit extends Component
 
         $query = HonorNonEkskur::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
-            'employee'
+            'employee',
+            'pengajuanHonor',
         ])
-            ->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-            ->whereNotNull('submitted_at')
-            ->latest('submitted_at');
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                  ->whereNotNull('submitted_at');
+            });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
 
-        return $query->get();
+        return $query->get()->sortByDesc(fn($item) => $item->pengajuanHonor?->submitted_at);
     }
 
     public function lihat()

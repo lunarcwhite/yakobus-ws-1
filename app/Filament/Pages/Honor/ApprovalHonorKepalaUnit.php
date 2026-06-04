@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\Anggaran;
+namespace App\Filament\Pages\Honor;
 
 use App\Enums\StatusApprovalProposal;
 use App\Models\HonorNonEkskur;
@@ -25,12 +25,14 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use UnitEnum;
 
+use App\Utils\Formater\BulanFormatter;
+
 class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
 
-    protected string $view = 'filament.pages.anggaran.pengajuan-anggaran';
+    protected string $view = 'filament.pages.honor.approval-honor-kepala-unit';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
 
@@ -49,8 +51,10 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
     public static function getNavigationBadge(): ?string
     {
         $query = HonorNonEkskur::query()
-            ->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-            ->whereNotNull('submitted_at');
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                  ->whereNotNull('submitted_at');
+            });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
 
@@ -77,9 +81,12 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
         $query = HonorNonEkskur::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
             'employee',
+            'pengajuanHonor',
         ])
-            ->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-            ->whereNotNull('submitted_at');
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                  ->whereNotNull('submitted_at');
+            });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
 
@@ -89,6 +96,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
             ->groups([
                 Group::make('bulan')
                     ->label('Bulan')
+                    ->getTitleFromRecordUsing(fn($record) => BulanFormatter::format($record->bulan))
                     ->collapsible(),
             ])
             ->defaultGroup('bulan')
@@ -128,12 +136,13 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(function () {
-                        return HonorNonEkskur::query()
+                        $dbBulan = HonorNonEkskur::query()
                             ->whereNotNull('bulan')
-                            ->orderBy('bulan')
                             ->distinct()
-                            ->pluck('bulan', 'bulan')
+                            ->pluck('bulan')
                             ->toArray();
+
+                        return BulanFormatter::getFilterOptions($dbBulan);
                     })
                     ->searchable(),
             ])
@@ -146,7 +155,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->modalHeading('Approve Laporan Honor')
                     ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
                     ->action(function ($record) {
-                        $record->update([
+                        $record->pengajuanHonor?->update([
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'approved_at' => now(),
                             'rejected_at' => null,
@@ -170,7 +179,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                             ->required(),
                     ])
                     ->action(function ($record, array $data) {
-                        $record->update([
+                        $record->pengajuanHonor?->update([
                             'status_approval' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                             'rejected_at' => now(),
                             'approved_at' => null,
@@ -198,7 +207,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                         ->modalHeading('Approve Laporan Honor Terpilih')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui laporan honor terpilih ini?')
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $records->each(fn($record) => $record->update([
+                            $records->each(fn($record) => $record->pengajuanHonor?->update([
                                 'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                                 'approved_at' => now(),
                                 'rejected_at' => null,

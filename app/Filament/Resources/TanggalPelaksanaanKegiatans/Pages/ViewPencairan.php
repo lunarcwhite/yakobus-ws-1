@@ -110,7 +110,9 @@ class ViewPencairan extends ViewRecord
                             ->color('success')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->whereHas('pengajuanHonor', function ($q) {
+                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+                                    })
                                     ->sum('jumlah_honor');
                             })
                             ->money('IDR', locale: 'id')
