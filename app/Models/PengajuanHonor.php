@@ -70,6 +70,8 @@ class PengajuanHonor extends Model
                     }
                 }
             }
+
+            $model->clearBudgetCache();
         });
 
         static::deleted(function ($model) {
@@ -78,7 +80,28 @@ class PengajuanHonor extends Model
                     'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
                 ]);
             }
+
+            $model->clearBudgetCache();
         });
+    }
+
+    public function clearBudgetCache()
+    {
+        if ($this->honorable_type === 'App\Models\HonorNonEkskur') {
+            $honorable = $this->honorable;
+            if ($honorable) {
+                $anggaran = $honorable->anggaranProgramKerja;
+                if ($anggaran && $anggaran->id_program_kerja) {
+                    $progKerja = $anggaran->programKerja;
+                    if ($progKerja && $progKerja->id_organization) {
+                        \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                            $progKerja->id_organization,
+                            $progKerja->id_tahun_pelajaran
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /**

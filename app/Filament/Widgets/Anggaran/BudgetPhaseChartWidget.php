@@ -7,41 +7,27 @@ use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use Filament\Support\RawJs;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
 class BudgetPhaseChartWidget extends ApexChartWidget
 {
+    use InteractsWithPageFilters;
+
     protected static ?string $chartId = 'budgetPhaseChartWidget';
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
 
     protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Desain, Perencanaan, dan Persiapan per Unit/Divisi';
 
-    public ?string $filter = 'exclude_all';
     protected string|int|array $columnSpan = 'full';
-
-    public function mount(): void
-    {
-        $this->filter = 'exclude_all';
-        parent::mount();
-    }
-
-    protected function getFilters(): ?array
-    {
-        return [
-            'exclude_all' => 'Kecualikan BOS & Investasi',
-            'exclude_bos' => 'Kecualikan BOS',
-            'exclude_investasi' => 'Kecualikan Investasi',
-            'show_all' => 'Tampilkan Semua Budget',
-        ];
-    }
 
     protected function getOptions(): array
     {
-        $currentFilter = $this->filter ?: 'exclude_all';
-
-        $excludeBos = in_array($currentFilter, ['exclude_all', 'exclude_bos']);
-        $excludeInvestasi = in_array($currentFilter, ['exclude_all', 'exclude_investasi']);
-        $orgId = session('dashboard_filter_organization');
+        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
+        $excludeBos = $exclusions['exclude_bos'];
+        $excludeInvestasi = $exclusions['exclude_investasi'];
+        $orgId = $this->filters['organization_id'] ?? null;
 
         $query = TanggalPelaksanaanKegiatan::query()
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -60,10 +46,12 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
         BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
 
+        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+
         $events = $query
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
-                'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
+                'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
             ])
             ->withSum([

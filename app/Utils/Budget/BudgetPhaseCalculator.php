@@ -43,21 +43,12 @@ class BudgetPhaseCalculator
         return (float) $activeQuery->sum('total_budget_line');
     }
 
-    /**
-     * Menghitung total anggaran fase Perencanaan untuk sebuah TanggalPelaksanaanKegiatan.
-     * Murni mengambil dari AnggaranProgramKerja berjalan JIKA data sudah dibackup ke UpdateAnggaranProgramKerja.
-     * Jika belum dibackup, maka belum masuk fase Perencanaan (mengembalikan 0).
-     *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @return float
-     */
-    public static function getPlanningBudget($event, bool $excludeBos = true): float
+    public static function getPlanningBudget($event, bool $excludeBos = true, bool $strictPlanning = false): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $hasBackup = \App\Models\UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId)->exists();
-        if (!$hasBackup) {
+        if (!$hasBackup && $strictPlanning) {
             return 0.0;
         }
 
@@ -89,14 +80,18 @@ class BudgetPhaseCalculator
      * Subquery untuk digunakan dalam addSelect() pada query TanggalPelaksanaanKegiatan (contoh: di Filament Table)
      * untuk mendapatkan aggregate budget_perencanaan secara efisien.
      */
-    public static function getPlanningBudgetSubquery(bool $excludeBos = true)
+    public static function getPlanningBudgetSubquery(bool $excludeBos = true, bool $strictPlanning = false)
     {
         $bosCondition = $excludeBos ? "AND id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos')" : "";
-        return DB::query()->selectRaw("CASE 
-            WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
-            THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-            ELSE 0
-        END");
+        if ($strictPlanning) {
+            return DB::query()->selectRaw("CASE 
+                WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
+                THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
+                ELSE 0
+            END");
+        } else {
+            return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
+        }
     }
 
     /**
@@ -147,5 +142,17 @@ class BudgetPhaseCalculator
             })
             ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
             ->selectRaw('COALESCE(SUM(total_amount), 0)');
+    }
+
+    /**
+     * Menerjemahkan filter menjadi opsi boolean untuk BOS dan Investasi.
+     */
+    public static function determineExclusions(?string $filter): array
+    {
+        $filter = $filter ?: 'exclude_all';
+        return [
+            'exclude_bos' => in_array($filter, ['exclude_all', 'exclude_bos']),
+            'exclude_investasi' => in_array($filter, ['exclude_all', 'exclude_investasi']),
+        ];
     }
 }

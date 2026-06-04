@@ -11,19 +11,23 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+
 class MonitoringBudget extends TableWidget
 {
+    use InteractsWithPageFilters;
+
     protected string|int|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {
         return $table
             ->query(function () {
-                $filters = $this->tableFilters ?? [];
-
-                $excludeBos = ($filters['sumber_danas']['value'] ?? 'non-bos') === 'non-bos';
-                $excludeInvestasi = ($filters['investasi']['value'] ?? 'non-investasi') === 'non-investasi';
-                $orgId = $filters['id_organization']['value'] ?? null;
+                $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+                $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
+                $excludeBos = $exclusions['exclude_bos'];
+                $excludeInvestasi = $exclusions['exclude_investasi'];
+                $orgId = $this->filters['organization_id'] ?? null;
 
                 // Sync with session for widget consumption
                 session(['dashboard_exclude_bos' => $excludeBos]);
@@ -38,7 +42,12 @@ class MonitoringBudget extends TableWidget
                         'program_kerja.nama_program_kerja as project_name',
                     ]);
 
+                if ($orgId) {
+                    $query->where('program_kerja.id_organization', $orgId);
+                }
+
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
+                $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
                 BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
 
                 return $query
@@ -47,7 +56,7 @@ class MonitoringBudget extends TableWidget
                     ])
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
-                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
                     ])
                     ->withSum([
@@ -106,29 +115,7 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable(false),
             ])
-            ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('programKerja.organization', 'nama_organization'),
-                SelectFilter::make('sumber_danas')
-                    ->label('Sumber Dana')
-                    ->options([
-                        'all' => 'Semua Sumber Dana',
-                        'non-bos' => 'Kecualikan BOS',
-                    ])
-                    ->default('non-bos')
-                    ->selectablePlaceholder(false)
-                    ->query(fn($query) => $query),
-                SelectFilter::make('investasi')
-                    ->label('Investasi')
-                    ->options([
-                        'all' => 'Semua Project',
-                        'non-investasi' => 'Kecualikan Investasi',
-                    ])
-                    ->default('non-investasi')
-                    ->selectablePlaceholder(false)
-                    ->query(fn($query) => $query),
-            ])
+            ->filters([])
             ->striped();
     }
 }

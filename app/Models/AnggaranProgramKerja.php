@@ -210,4 +210,9 @@ class AnggaranProgramKerja extends Model
     {
         return $this->hasMany(HonorNonEkskur::class, 'id_anggaran_program_kerja');
     }
+
+    public function rincianItemPencairanAnggarans()
+    {
+        return $this->hasMany(RincianItemPencairanAnggaran::class, 'id_anggaran');
+    }
 }

@@ -74,4 +74,31 @@ class PengajuanPencairanAnggaran extends Model
     {
         return $this->hasMany(CatatanPengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            $model->clearBudgetCache();
+        });
+
+        static::deleted(function ($model) {
+            $model->clearBudgetCache();
+        });
+    }
+
+    public function clearBudgetCache()
+    {
+        $this->rincianItemPencairanAnggaran->each(function ($rincian) {
+            $anggaran = $rincian->anggaranProgramKerja;
+            if ($anggaran && $anggaran->id_program_kerja) {
+                $progKerja = $anggaran->programKerja;
+                if ($progKerja && $progKerja->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                        $progKerja->id_organization,
+                        $progKerja->id_tahun_pelajaran
+                    );
+                }
+            }
+        });
+    }
 }

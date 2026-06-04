@@ -37,7 +37,7 @@ class ProgramKerjaStatsOverview extends StatsOverviewWidget
             $approvalParams['label']  = 'Menunggu Approval (PLH)';
             $approvalParams['url']    = '/admin/approval-program-kerja-p-l-h-s';
             $approvalParams['icon']   = 'heroicon-m-bell-alert';
-        } elseif ($user->hasRole('SUPER_ADMIN')) {
+        } elseif ($user->hasRole(['SUPER_ADMIN', 'KEUANGAN'])) {
             $approvalParams['status'] = [3, 4];
             $approvalParams['label']  = 'Total Menunggu Approval';
             $approvalParams['color']  = 'warning';

@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Anggaran;
 
 
 use App\Models\Organization;
+use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -11,15 +12,17 @@ use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+
 class AnggaranPerKategoriChart extends ApexChartWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
 
     protected static ?string $chartId = 'anggaranPerKategoriChart';
     protected static ?string $heading = 'Budget Kategori Overview';
     protected static ?int $sort = 3;
 
-    public ?string $filter = '';
     protected string|int|array $columnSpan = 'full';
 
     // public static function canView(): bool
@@ -27,39 +30,35 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     //     return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
     // }
 
-    protected function getFilters(): ?array
+    protected function syncSessionFilters(): void
     {
-        $user = auth()->user();
-
-        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            return [
-                '' => 'Semua unit/division',
-            ] + Organization::yangDitampilkan()
-                ->orderBy('nama_organization')
-                ->pluck('nama_organization', 'id')
-                ->toArray();
-        }
-
-        $org = Organization::find($user->id_organization);
-        return [
-            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
-        ];
+        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
+        session([
+            'dashboard_exclude_bos' => $exclusions['exclude_bos'],
+            'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
+        ]);
     }
 
     protected function getHeading(): string
     {
-        // Menggunakan GrandTotal dari QueryUtils untuk heading dinamis
-        $total = BudgetStat::getBudgetPerCategory([
-            'organization_id' => $this->filter
-        ])->sum('total');
+        $this->syncSessionFilters();
+        $orgId = $this->filters['organization_id'] ?? null;
+        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+
+        $phases = BudgetStat::getBudgetPhasesPerCategory([
+            'organization_id' => $orgId,
+            'strict_planning' => $strictPlanning,
+        ]);
+
+        $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
 
         return "Budget Overview : " . FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string
     {
-        $user = auth()->user();
-        $orgId = filled($this->filter) ? $this->filter : $user->id_organization;
+        $orgId = $this->filters['organization_id'] ?? null;
 
         if (blank($orgId)) {
             return "Distribusi budget category seluruh unit/division";
@@ -71,14 +70,18 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $distribusiKategori = BudgetStat::getBudgetPerCategory([
-            'organization_id' => $this->filter
+        $this->syncSessionFilters();
+        $orgId = $this->filters['organization_id'] ?? null;
+
+        $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
+            'organization_id' => $orgId
         ]);
 
         return [
             'chart' => [
                 'type' => 'bar',
-                'height' => 400,
+                'height' => 450,
+                'stacked' => true,
                 'toolbar' => ['show' => false],
                 'fontFamily' => 'inherit',
                 'animations' => [
@@ -104,11 +107,23 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             ],
             'series' => [
                 [
-                    'name' => 'Total Budget',
-                    'data' => $distribusiKategori->pluck('total')->toArray(),
+                    'name' => 'Fase Desain',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Perencanaan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Persiapan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Pelaporan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
                 ],
             ],
-            'colors' => ['#0ea5e9'], // Warna biru modern (tailwind sky-500)
+            'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
             'xaxis' => [
                 'categories' => $distribusiKategori->pluck('name')->toArray(),
                 'labels' => [
@@ -150,8 +165,15 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             tooltip: {
                 custom: function({ series, seriesIndex, dataPointIndex, w }) {
                     var categoryName = w.globals.labels[dataPointIndex] || '';
-                    var val = w.globals.initialSeries[0].data[dataPointIndex] || 0;
-                    if (typeof val === 'object' && val !== null) { val = val.y || 0; }
+                    var ds = w.globals.initialSeries[0].data[dataPointIndex] || 0;
+                    var pr = w.globals.initialSeries[1].data[dataPointIndex] || 0;
+                    var ps = w.globals.initialSeries[2].data[dataPointIndex] || 0;
+                    var pl = w.globals.initialSeries[3].data[dataPointIndex] || 0;
+
+                    if (typeof ds === 'object' && ds !== null) { ds = ds.y || 0; }
+                    if (typeof pr === 'object' && pr !== null) { pr = pr.y || 0; }
+                    if (typeof ps === 'object' && ps !== null) { ps = ps.y || 0; }
+                    if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
                         return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
@@ -175,10 +197,31 @@ class AnggaranPerKategoriChart extends ApexChartWidget
                         <div style='padding: 16px; display: flex; flex-direction: column; gap: 10px;'>
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
-                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #0ea5e9;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Total Budget</span>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #6366f1;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
                                 </div>
-                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(val)}</span>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ds)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #f59e0b;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Perencanaan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pr)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #10b981;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ps)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #ec4899;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Pelaporan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pl)}</span>
                             </div>
                         </div>
                     </div>`;

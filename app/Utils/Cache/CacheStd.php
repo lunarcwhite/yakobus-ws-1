@@ -135,8 +135,30 @@ class CacheStd
         return static::forget($key, $tags);
     }
 
+    /**
+     * Get or set the cache version for a specific organization or globally.
+     */
+    public static function getCacheVersion(?int $organizationId = null): string
+    {
+        $key = $organizationId ? "cache_version_org_{$organizationId}" : "cache_version_global";
+        return (string) Cache::rememberForever($key, fn() => (string) Str::uuid());
+    }
+
+    /**
+     * Increment the cache version for a specific organization or globally.
+     */
+    public static function incrementCacheVersion(?int $organizationId = null): void
+    {
+        $key = $organizationId ? "cache_version_org_{$organizationId}" : "cache_version_global";
+        Cache::put($key, (string) Str::uuid());
+    }
+
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
+        // Increment the cache versions to instantly invalidate versioned caches
+        static::incrementCacheVersion($organizationId);
+        static::incrementCacheVersion(null);
+
         $years = array_unique(array_filter([
             $tahun,
             (int) now()->format('Y'),
