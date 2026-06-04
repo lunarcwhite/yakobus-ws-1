@@ -27,13 +27,16 @@ class HonorEkskursTable
     {
         return $table
             ->modifyQueryUsing(function ($query) {
+                $query->with(['employee', 'pengajuanHonor']);
                 // If user is Keuangan, only show DIAJUKAN (approved by Kepala Unit) and reviewed ones
                 if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
-                    return $query->whereIn('status_approval', [
-                        StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        StatusApprovalProposal::DIAPPROVE_FINANCE,
-                        StatusApprovalProposal::DIREJECT_FINANCE,
-                    ]);
+                    return $query->whereHas('pengajuanHonor', function ($q) {
+                        $q->whereIn('status_approval', [
+                            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            StatusApprovalProposal::DIREJECT_FINANCE,
+                        ]);
+                    });
                 }
                 return $query;
             })
@@ -93,7 +96,7 @@ class HonorEkskursTable
                     ->weight('bold')
                     ->color('success'),
 
-                TextColumn::make('status_approval')
+                TextColumn::make('pengajuanHonor.status_approval')
                     ->label('Status Approval')
                     ->badge()
                     ->sortable(),

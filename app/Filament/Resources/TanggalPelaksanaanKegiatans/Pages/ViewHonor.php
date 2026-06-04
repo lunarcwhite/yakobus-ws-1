@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Utils\Budget\SisaBudgetHelper;
@@ -64,33 +64,50 @@ class ViewHonor extends ViewRecord
                             ->label('Draft / Rejected')
                             ->color('gray')
                             ->state(function ($record) {
-                                return $record->rincianHonor()
+                                $rejected = $record->rincianHonor()
                                     ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->whereIn('status_approval', StatusApprovalPencairanAnggaran::values(StatusApprovalPencairanAnggaran::canEdit()));
+                                        $q->whereIn('status_approval', StatusApprovalProposal::rejected());
                                     })
                                     ->sum('jumlah_honor');
+
+                                $draft = $record->rincianHonor()
+                                    ->where(function ($query) {
+                                        $query->whereDoesntHave('pengajuanHonor')
+                                            ->orWhereHas('pengajuanHonor', function ($q) {
+                                                $q->whereNull('submitted_at')
+                                                    ->whereNotIn('status_approval', StatusApprovalProposal::rejected());
+                                            });
+                                    })
+                                    ->sum('jumlah_honor');
+
+                                return $rejected + $draft;
                             })
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('submitted_honor')
-                            ->label('Submitted')
+                            ->label('Submitted / Diapprove KU')
                             ->color('info')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
                                     ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE);
+                                        $q->whereNotNull('submitted_at')
+                                            ->whereNotIn('status_approval', [
+                                                StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                                StatusApprovalProposal::DIREJECT_FINANCE,
+                                            ]);
                                     })
                                     ->sum('jumlah_honor');
                             })
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('approved_honor')
-                            ->label('Approved')
+                            ->label('Approved Finance')
                             ->color('success')
                             ->state(function ($record) {
                                 return $record->rincianHonor()
                                     ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+                                        $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
                                     })
                                     ->sum('jumlah_honor');
                             })
@@ -139,7 +156,7 @@ class ViewHonor extends ViewRecord
                                     $record->anggaranProgramKerja()
                                         ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
                                         ->pluck('id')
-                                )->whereRelation('pengajuanPencairanAnggaran', 'status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                )->whereRelation('pengajuanPencairanAnggaran', 'status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
                                     ->sum('jumlah_pengajuan');
                             })
                             ->money('IDR', locale: 'id')

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
@@ -111,7 +112,7 @@ class ViewPencairan extends ViewRecord
                             ->state(function ($record) {
                                 return $record->rincianHonor()
                                     ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+                                        $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
                                     })
                                     ->sum('jumlah_honor');
                             })

@@ -31,11 +31,14 @@ class HonorNonEkskursTable
                 return $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
                     'employee',
-                ])->whereIn('status_approval', [
-                    StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                    StatusApprovalProposal::DIAPPROVE_FINANCE,
-                    StatusApprovalProposal::DIREJECT_FINANCE,
-                ]);
+                    'pengajuanHonor',
+                ])->whereHas('pengajuanHonor', function ($q) {
+                    $q->whereIn('status_approval', [
+                        StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                        StatusApprovalProposal::DIAPPROVE_FINANCE,
+                        StatusApprovalProposal::DIREJECT_FINANCE,
+                    ]);
+                });
             })
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')

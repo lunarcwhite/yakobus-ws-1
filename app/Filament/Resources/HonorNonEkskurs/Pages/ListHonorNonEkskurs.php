@@ -20,24 +20,33 @@ class ListHonorNonEkskurs extends ListRecords
             'Diajukan' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                    ->whereHas('pengajuanHonor', function (Builder $query) {
+                        $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+                    })
                     ->count())
-                ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)),
+                ->modifyQueryUsing(fn(Builder $query) => $query->whereHas('pengajuanHonor', function (Builder $query) {
+                    $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+                })),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
+                    ->whereHas('pengajuanHonor', function (Builder $query) {
+                        $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                    })
                     ->count())
-                ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)),
+                ->modifyQueryUsing(fn(Builder $query) => $query->whereHas('pengajuanHonor', function (Builder $query) {
+                    $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                })),
             'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(HonorNonEkskur::query()
-                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)
+                    ->whereHas('pengajuanHonor', function (Builder $query) {
+                        $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE);
+                    })
                     ->count())
-                ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE)),
+                ->modifyQueryUsing(fn(Builder $query) => $query->whereHas('pengajuanHonor', function (Builder $query) {
+                    $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE);
+                })),
         ];
     }
 }

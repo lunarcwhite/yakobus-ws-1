@@ -217,7 +217,19 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->label('Nama'),
                         TextEntry::make('pengajuanHonor.status_approval')
                             ->label('Status')
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(function ($state, $record) {
+                                if ($record->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAJUKAN && !$record->pengajuanHonor?->submitted_at) {
+                                    return 'Draft';
+                                }
+                                return $state?->getLabel() ?? 'Draft';
+                            })
+                            ->color(function ($state, $record) {
+                                if ($record->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAJUKAN && !$record->pengajuanHonor?->submitted_at) {
+                                    return 'gray';
+                                }
+                                return $state?->getColor() ?? 'gray';
+                            }),
                         TextEntry::make('pengajuanHonor.submitted_at')
                             ->label('Disubmit pada')
                             ->dateTime('d M Y, H:i')
@@ -300,6 +312,18 @@ class HonorNonEkskurRelationManager extends RelationManager
                 TextColumn::make('pengajuanHonor.status_approval')
                     ->label('Status')
                     ->badge()
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAJUKAN && !$record->pengajuanHonor?->submitted_at) {
+                            return 'Draft';
+                        }
+                        return $state?->getLabel() ?? 'Draft';
+                    })
+                    ->color(function ($state, $record) {
+                        if ($record->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAJUKAN && !$record->pengajuanHonor?->submitted_at) {
+                            return 'gray';
+                        }
+                        return $state?->getColor() ?? 'gray';
+                    })
                     ->sortable(),
                 TextColumn::make('bulan')
                     ->label('Bulan')
