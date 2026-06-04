@@ -12,9 +12,10 @@ class UnitBudgetPlafonGuard
 {
     public static function check(int $organizationId, ?int $tahun = null, float $stretchPercent = 5.0): array
     {
-        $cacheKey = 'plafon_guard_' . $organizationId . '_' . ($tahun ?? 'all') . '_' . $stretchPercent;
+        $version = \App\Utils\Cache\CacheStd::getCacheVersion($organizationId);
+        $cacheKey = 'plafon_guard_' . $organizationId . '_' . ($tahun ?? 'all') . '_' . $stretchPercent . '_' . $version;
 
-        return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($organizationId, $tahun, $stretchPercent) {
+        return \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($organizationId, $tahun, $stretchPercent) {
             $org = Organization::find($organizationId);
 
             // 1. Cek keberadaan data
@@ -66,6 +67,6 @@ class UnitBudgetPlafonGuard
                 'limit'   => FormatAngkaJadiMataUang::asArray($stretchLimit),
                 'kelebihan' => FormatAngkaJadiMataUang::asArray($kelebihan),
             ];
-        });
+        }, 10080);
     }
 }

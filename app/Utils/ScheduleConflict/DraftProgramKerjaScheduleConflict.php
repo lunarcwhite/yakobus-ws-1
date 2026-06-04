@@ -392,12 +392,14 @@ class DraftProgramKerjaScheduleConflict
 
         // flatten semua kategori jadi 1 list conflicts (buat tooltip/helper)
         $flat = [];
-        foreach ($grouped as $g) {
+        foreach ($grouped as $draftKey => $g) {
             $cats = $g['categories'] ?? [];
             foreach ($cats as $items) {
                 if (!is_array($items)) continue;
                 foreach ($items as $c) {
                     if (is_array($c)) {
+                        $c['draft_key'] = $draftKey;
+                        $c['event_title'] = str_contains($g['title'] ?? '', ' — ') ? explode(' — ', $g['title'], 2)[1] : ($g['title'] ?? '');
                         $flat[] = $c;
                     }
                 }

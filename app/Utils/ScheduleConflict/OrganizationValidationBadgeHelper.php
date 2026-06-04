@@ -31,11 +31,9 @@ class OrganizationValidationBadgeHelper
             );
         }
 
-        $total = (int) $result['total'];
-
         return new HtmlString(
             "<div style='display:inline-flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;font-weight:600;color:#b91c1c;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;cursor:pointer;'>
-                ⚠️ <span>{$total} Isu Ditemukan <br>(Klik untuk melihat detailnya)</span>
+                ⚠️ <span>Ada Isu Ditemukan <br>(Klik untuk melihat detail)</span>
              </div>"
         );
     }

@@ -58,6 +58,8 @@ class ProjectIssueListMapper
                 'color' => $color,
                 'text'  => $text,
                 'type'  => $type,
+                'draft_key' => $c['draft_key'] ?? null,
+                'event_title' => $c['event_title'] ?? null,
             ];
         }
 

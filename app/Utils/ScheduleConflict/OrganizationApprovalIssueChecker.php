@@ -23,9 +23,10 @@ class OrganizationApprovalIssueChecker
             ->values()
             ->all();
 
-        $cacheKey = 'org_issues_' . $organizationId . '_' . ($tahun ?? 'all') . '_' . implode('_', $statusValues);
+        $version = \App\Utils\Cache\CacheStd::getCacheVersion($organizationId);
+        $cacheKey = 'org_issues_' . $organizationId . '_' . ($tahun ?? 'all') . '_' . implode('_', $statusValues) . '_' . $version;
 
-        return \Illuminate\Support\Facades\Cache::remember($cacheKey, now()->addMinutes(10), function () use ($organizationId, $tahun, $statusValues, $statuses) {
+        return \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($organizationId, $tahun, $statusValues, $statuses) {
 
 
             /**
@@ -85,7 +86,11 @@ class OrganizationApprovalIssueChecker
                 );
 
                 foreach (($res['conflicts'] ?? []) as $c) {
-                    if (is_array($c)) $allConflicts[] = $c;
+                    if (is_array($c)) {
+                        $c['kegiatan_id'] = $event->id;
+                        $c['project_id'] = $event->programKerja?->id;
+                        $allConflicts[] = $c;
+                    }
                 }
             }
 
@@ -98,7 +103,10 @@ class OrganizationApprovalIssueChecker
                 );
 
                 foreach (($res['conflicts'] ?? []) as $c) {
-                    if (is_array($c)) $allConflicts[] = $c;
+                    if (is_array($c)) {
+                        $c['activity_id'] = $act->id;
+                        $allConflicts[] = $c;
+                    }
                 }
             }
 
@@ -134,7 +142,7 @@ class OrganizationApprovalIssueChecker
                 'total' => $total,
                 'issues' => $issues,
             ];
-        });
+        }, 10080);
     }
 
     public static function dedupConflicts(array $conflicts): array

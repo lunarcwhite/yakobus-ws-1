@@ -58,4 +58,9 @@ class Employee extends Model
     {
         return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_employee', 'id');
     }
+
+    public function branchKelas(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BranchKelas::class, 'id_employee');
+    }
 }

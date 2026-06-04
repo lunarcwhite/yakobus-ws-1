@@ -66,6 +66,9 @@ class OrganizationIssueListMapper
                     'color' => $color,
                     'text'  => $text,
                     'type'  => $type,
+                    'kegiatan_id' => $c['kegiatan_id'] ?? null,
+                    'project_id' => $c['project_id'] ?? null,
+                    'activity_id' => $c['activity_id'] ?? null,
                 ];
             }
         }

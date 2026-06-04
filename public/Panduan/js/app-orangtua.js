@@ -1,0 +1,1394 @@
+// =================== STATE ===================
+const STORAGE_KEY_BASE = 'panduan-orangtua-mockup-v1';
+let currentUnit = 'SMA';
+let CONFIG = {};
+let activeSection = 'cover';
+let savedAt = null;
+
+let selectedDraftId = null;
+let draftsList = [];
+
+let DB_CALENDAR = null;
+const KATEGORI_MASTER = [];
+
+const FREQ_MAP = {
+  0: 'Sekali',
+  1: 'Harian',
+  2: 'Mingguan',
+  3: 'Bulanan',
+  4: '2x Seminggu',
+  5: '2 Bulan Sekali',
+  6: 'Kuartal',
+  7: '2 Minggu Sekali'
+};
+const MULTI_FREQ = [3, 5, 6];
+
+function loadDbCalendar() {
+  const el = document.getElementById('calendar-db-data');
+  if (el && el.dataset.json) {
+    try {
+      DB_CALENDAR = JSON.parse(el.dataset.json);
+      KATEGORI_MASTER.length = 0;
+      (DB_CALENDAR.kategoriOptions || []).forEach(k => {
+        KATEGORI_MASTER.push({
+          id: k.id.toString(),
+          label: k.kategori_program_kerja,
+          icon: '📅'
+        });
+      });
+      KATEGORI_MASTER.push({ id: 'none', label: 'Tanpa Kategori', icon: '📁' });
+    } catch (e) {
+      console.warn("Failed to parse DB calendar data", e);
+    }
+  }
+}
+
+function getStorageKey() {
+  return `${STORAGE_KEY_BASE}-${currentUnit}`;
+}
+
+function getUnitDefaultData(unit) {
+  const data = JSON.parse(JSON.stringify(PANDUAN_DATA));
+  let fullName = '';
+  if (unit === 'TK') fullName = 'TK Santo Yakobus';
+  else if (unit === 'SD') fullName = 'SD Santo Yakobus';
+  else if (unit === 'SMP') fullName = 'SMP Santo Yakobus';
+  else fullName = 'SMA Santo Yakobus';
+
+  data.schoolInfo.name = fullName;
+  data.schoolInfo.brand = `GREAT ${unit === 'TK' ? 'Yakobian Kid' : 'Yakobian'}`;
+
+  data.pengantar = data.pengantar.replace(/SMA Santo Yakobus/g, fullName);
+  data.kurikulumFase = data.kurikulumFase.replace(/SMA Santo Yakobus/g, fullName);
+  data.sistemPenilaian = data.sistemPenilaian.replace(/SMA Santo Yakobus/g, fullName);
+
+  return data;
+}
+
+async function changeUnit(unit) {
+  currentUnit = unit;
+  const selectEl = document.getElementById('unit-select');
+  if (selectEl) selectEl.value = unit;
+
+  if (window.dbActions) {
+    try {
+      showToast(`⏳ Memuat data unit ${unit}...`, 'info');
+      const res = await window.dbActions.changeUnit(unit);
+      if (res) {
+        selectedDraftId = res.selectedDraftId;
+        draftsList = res.draftsList || [];
+        CONFIG = { ...getUnitDefaultData(unit), ...(res.config || {}) };
+        syncDbCalendarToConfig();
+        setSavedAt(res.savedAt);
+        updateDraftSelect();
+        refresh();
+        showToast(`⚡ Beralih ke unit ${unit}`);
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(`❌ Gagal memuat data dari database`, 'error');
+    }
+  } else {
+    loadUnitData();
+    refresh();
+    showToast(`⚡ Beralih ke unit ${unit}`);
+  }
+}
+
+async function changeDraft(draftId) {
+  if (!draftId) return;
+  if (window.dbActions) {
+    try {
+      showToast(`⏳ Memuat versi draf...`, 'info');
+      const res = await window.dbActions.loadDraft(draftId);
+      if (res && res.success) {
+        selectedDraftId = draftId;
+        draftsList = res.draftsList || [];
+        CONFIG = { ...getUnitDefaultData(currentUnit), ...(res.config || {}) };
+        syncDbCalendarToConfig();
+        setSavedAt(res.savedAt);
+        updateDraftSelect();
+        refresh();
+        showToast(`⚡ Versi draf berhasil dimuat`);
+      } else {
+        showToast(`❌ ${res.message || 'Gagal memuat versi draf'}`, 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(`❌ Gagal memuat versi draf`, 'error');
+    }
+  }
+}
+
+function updateDraftSelect() {
+  const selectEl = document.getElementById('draft-select');
+  if (!selectEl) return;
+
+  selectEl.innerHTML = draftsList.map(d => {
+    const activeMarker = d.is_active ? ' (Aktif)' : '';
+    const selected = String(d.id) === String(selectedDraftId) ? 'selected' : '';
+    return `<option value="${d.id}" ${selected}>${escAttr(d.nama_versi)}${activeMarker}</option>`;
+  }).join('');
+}
+
+function loadUnitData() {
+  if (!DB_CALENDAR) {
+    loadDbCalendar();
+  }
+
+  const initEl = document.getElementById('initial-db-data');
+  if (initEl && initEl.dataset.initialConfig) {
+    try {
+      selectedDraftId = initEl.dataset.selectedDraftId;
+      draftsList = JSON.parse(initEl.dataset.draftsList || '[]');
+      const config = JSON.parse(initEl.dataset.initialConfig || '{}');
+      const ts = initEl.dataset.savedAt || null;
+
+      CONFIG = { ...getUnitDefaultData(currentUnit), ...config };
+      setSavedAt(ts);
+
+      initEl.removeAttribute('data-initial-config');
+      initEl.removeAttribute('data-saved-at');
+      initEl.removeAttribute('data-selected-draft-id');
+      initEl.removeAttribute('data-drafts-list');
+    } catch (e) {
+      console.warn("Failed to load initial db config", e);
+      CONFIG = getUnitDefaultData(currentUnit);
+      setSavedAt(null);
+    }
+  } else {
+    try {
+      const raw = localStorage.getItem(getStorageKey());
+      if (raw) {
+        const { config, savedAt: ts } = JSON.parse(raw);
+        CONFIG = { ...getUnitDefaultData(currentUnit), ...config };
+        setSavedAt(ts);
+      } else {
+        CONFIG = getUnitDefaultData(currentUnit);
+        setSavedAt(null);
+      }
+    } catch (e) {
+      console.warn('Restore failed:', e);
+      CONFIG = getUnitDefaultData(currentUnit);
+      setSavedAt(null);
+    }
+  }
+
+  syncDbCalendarToConfig();
+  updateDraftSelect();
+}
+
+function syncDbCalendarToConfig() {
+  if (!DB_CALENDAR || !DB_CALENDAR.unitsData || !DB_CALENDAR.unitsData[currentUnit]) {
+    return;
+  }
+  const uData = DB_CALENDAR.unitsData[currentUnit];
+
+  if (DB_CALENDAR.tahunPelajaranLabel) {
+    CONFIG.schoolInfo.academic_year = DB_CALENDAR.tahunPelajaranLabel;
+  }
+
+  CONFIG.selectedProgramKerja = uData.selectedProgramKerja || [];
+  CONFIG.programKerjaOptions = uData.programKerjaOptions || [];
+  CONFIG.eventConfig = uData.eventConfig || {};
+  CONFIG.showConflicts = uData.showConflicts ?? true;
+  CONFIG.kategoriEnabled = uData.kategoriEnabled || {};
+  CONFIG.liburOptions = DB_CALENDAR.liburOptions || [];
+  CONFIG.pondasiOptions = DB_CALENDAR.pondasiOptions || [];
+  if (!CONFIG.employeeList || CONFIG.employeeList.length === 0) {
+    CONFIG.employeeList = uData.employeeList || [];
+  }
+  if (!CONFIG.waliKelas || CONFIG.waliKelas.length === 0) {
+    CONFIG.waliKelas = uData.dbWaliKelas || [];
+  }
+
+  const hasEkskulNewKeys = CONFIG.ekstrakurikuler?.[0] && ('nama_ekskul' in CONFIG.ekstrakurikuler[0]);
+  if (!CONFIG.ekstrakurikuler || CONFIG.ekstrakurikuler.length === 0 || !hasEkskulNewKeys) {
+    CONFIG.ekstrakurikuler = uData.dbEkskul || [];
+  }
+
+  const hasNewKeys = CONFIG.jamBelajar?.rows?.[0] && ('kelas' in CONFIG.jamBelajar.rows[0]);
+  if (!CONFIG.jamBelajar || !CONFIG.jamBelajar.rows || CONFIG.jamBelajar.rows.length === 0 || !hasNewKeys) {
+    CONFIG.jamBelajar = {
+      rows: uData.dbJamBelajar || [],
+      catatan: CONFIG.jamBelajar?.catatan || ''
+    };
+  }
+
+  CONFIG.classes = uData.classes || [];
+
+  if (!Array.isArray(CONFIG.strukturKurikulum)) {
+    const classes = uData.classes || [];
+    const defaultSubjects = [];
+    const oldFaseE = CONFIG.strukturKurikulum?.fase_e || [];
+    const oldFaseF = CONFIG.strukturKurikulum?.fase_f || [];
+
+    const allOldMapels = new Set();
+    oldFaseE.forEach(m => allOldMapels.add(m.mapel));
+    oldFaseF.forEach(m => allOldMapels.add(m.mapel));
+
+    allOldMapels.forEach(mapel => {
+      defaultSubjects.push({
+        mapel: mapel,
+        classes: classes.map(c => c.id)
+      });
+    });
+
+    if (defaultSubjects.length === 0) {
+      const subjects = [
+        'Pendidikan Agama dan Budi Pekerti',
+        'Pendidikan Pancasila',
+        'Bahasa Indonesia',
+        'Matematika',
+        'Sejarah',
+        'Bahasa Inggris',
+        'PJOK',
+        'Seni dan Prakarya',
+        'Mulok: Bahasa Mandarin',
+        'Bimbingan Konseling'
+      ];
+      subjects.forEach(s => {
+        defaultSubjects.push({
+          mapel: s,
+          classes: classes.map(c => c.id)
+        });
+      });
+    }
+    CONFIG.strukturKurikulum = defaultSubjects;
+  }
+
+  rebuildEvents();
+  computeConflicts();
+}
+
+// =================== HELPERS ===================
+function escAttr(s) {
+  return String(s ?? '').replace(/"/g, '&quot;').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function showToast(text, type = 'success') {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.background = type === 'error' ? '#dc2626' : (type === 'info' ? '#3b82f6' : '#16a34a');
+  el.textContent = text;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+function refresh() {
+  renderNav();
+  renderSection();
+  const ayEl = document.getElementById('header-ay');
+  if (ayEl) ayEl.textContent = CONFIG.schoolInfo.academic_year;
+}
+
+function setSavedAt(ts) {
+  savedAt = ts;
+  const el = document.getElementById('last-saved');
+  if (el) {
+    if (!ts) {
+      el.textContent = 'Belum disimpan';
+    } else {
+      el.textContent = 'Tersimpan: ' + new Date(ts).toLocaleString('id-ID');
+    }
+  }
+}
+
+// =================== ACTIONS ===================
+async function saveDraft() {
+  if (window.dbActions && selectedDraftId) {
+    try {
+      showToast(`⏳ Menyimpan ke database...`, 'info');
+      const res = await window.dbActions.saveDraft(selectedDraftId, CONFIG);
+      if (res && res.success) {
+        setSavedAt(res.savedAt);
+        showToast(`💾 ${res.message || 'Tersimpan ke database'}`);
+      } else {
+        showToast(`❌ ${res.message || 'Gagal menyimpan'}`, 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(`❌ Gagal menyimpan ke database`, 'error');
+    }
+  } else {
+    const ts = new Date().toISOString();
+    localStorage.setItem(getStorageKey(), JSON.stringify({ config: CONFIG, savedAt: ts }));
+    setSavedAt(ts);
+    showToast(`💾 Konfigurasi unit ${currentUnit} tersimpan (Lokal)`);
+  }
+}
+
+async function createNewVersion() {
+  const name = prompt("Masukkan nama versi baru:");
+  if (!name) return;
+
+  if (window.dbActions) {
+    try {
+      showToast(`⏳ Membuat versi baru...`, 'info');
+      const res = await window.dbActions.createNewVersion(currentUnit, name, CONFIG);
+      if (res && res.success) {
+        selectedDraftId = res.draftId;
+        draftsList = res.draftsList || [];
+        setSavedAt(res.savedAt);
+        updateDraftSelect();
+        refresh();
+        showToast(`✨ ${res.message}`);
+      } else {
+        showToast(`❌ ${res.message || 'Gagal membuat versi baru'}`, 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(`❌ Gagal membuat versi baru`, 'error');
+    }
+  }
+}
+
+async function deleteCurrentVersion() {
+  if (!selectedDraftId) return;
+  if (!confirm(`Apakah Anda yakin ingin menghapus versi draf ini? Data akan dihapus permanen.`)) return;
+
+  if (window.dbActions) {
+    try {
+      showToast(`⏳ Menghapus versi...`, 'info');
+      const res = await window.dbActions.deleteVersion(currentUnit, selectedDraftId);
+      if (res && res.success) {
+        selectedDraftId = res.selectedDraftId;
+        draftsList = res.draftsList || [];
+        CONFIG = { ...getUnitDefaultData(currentUnit), ...(res.config || {}) };
+        syncDbCalendarToConfig();
+        setSavedAt(res.savedAt);
+        updateDraftSelect();
+        refresh();
+        showToast(`🗑️ ${res.message}`);
+      } else {
+        showToast(`❌ ${res.message || 'Gagal menghapus'}`, 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast(`❌ Gagal menghapus versi`, 'error');
+    }
+  }
+}
+
+async function resetConfig() {
+  if (!confirm(`Reset semua konfigurasi unit ${currentUnit} ke default? Perubahan akan hilang.`)) return;
+  if (window.dbActions && selectedDraftId) {
+    CONFIG = getUnitDefaultData(currentUnit);
+    syncDbCalendarToConfig();
+    refresh();
+    await saveDraft();
+  } else {
+    localStorage.removeItem(getStorageKey());
+    loadUnitData();
+    refresh();
+    showToast(`↺ Direset ke default (${currentUnit})`);
+  }
+}
+
+function exportJson() {
+  const blob = new Blob([JSON.stringify(CONFIG, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `panduan-orangtua-${currentUnit}-${CONFIG.schoolInfo.academic_year.replace('/', '-')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('📥 JSON diunduh');
+}
+
+function importJson() {
+  document.getElementById('json-input').click();
+}
+
+document.getElementById('json-input').addEventListener('change', (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = (ev) => {
+    try {
+      CONFIG = { ...getUnitDefaultData(currentUnit), ...JSON.parse(ev.target.result) };
+      syncDbCalendarToConfig();
+      refresh();
+      showToast(`📤 Konfigurasi unit ${currentUnit} dimuat dari file`);
+    } catch {
+      showToast('❌ JSON tidak valid', 'error');
+    }
+  };
+  fr.readAsText(f);
+  e.target.value = '';
+});
+
+function openPreview() {
+  const html = buildPreviewHtml(CONFIG);
+  const win = window.open('', '_blank');
+  if (!win) {
+    showToast('⚠ Popup diblokir browser', 'error');
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
+
+// =================== CALENDAR REBUILDER ===================
+function formatShortDate(str) {
+  if (!str) return '';
+  const parts = str.split(' ')[0].split('-');
+  if (parts.length === 3) {
+    const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${parseInt(parts[2])} ${bulan[parseInt(parts[1]) - 1]} ${parts[0]}`;
+  }
+  return str;
+}
+
+function formatEventDate(d) {
+  if (!d.tanggal_mulai_kegiatan) return '';
+  const dStart = formatShortDate(d.tanggal_mulai_kegiatan);
+  const dEnd = formatShortDate(d.tanggal_selesai_kegiatan);
+  let s = dStart;
+  if (dEnd && dEnd !== dStart) s += ' s/d ' + dEnd;
+  const namaKegiatan = d.nama_kegiatan ? `<strong class="text-gray-800 block mb-0.5">${d.nama_kegiatan}</strong>` : '';
+  const freq = parseInt(d.frekuensi);
+  if (isNaN(freq) || freq === 0) {
+    return `${namaKegiatan}<span class="text-xs text-gray-500">${s}</span>`;
+  }
+  const freqLabel = FREQ_MAP[freq] || 'Rutinitas';
+  return `${namaKegiatan}<div class="mb-1"><span class="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] uppercase">${freqLabel}</span></div> <span class="text-xs text-gray-500">${s}</span>`;
+}
+
+function rebuildEvents() {
+  CONFIG.events = [];
+  CONFIG.detailEvents = [];
+  const selected = new Set((CONFIG.selectedProgramKerja || []).map(String));
+  const bulanOrder = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+  function pushEvent(targetArray, tanggal_mulai, tanggal_selesai, deskripsi, kategori) {
+    if (!tanggal_mulai) return;
+    const dObj = new Date(tanggal_mulai);
+    if (isNaN(dObj.getTime())) return;
+
+    const blnStr = bulanOrder[dObj.getMonth()] + ' ' + dObj.getFullYear();
+    const sBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    let tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]}`;
+
+    let dObj2 = dObj;
+    if (tanggal_selesai && tanggal_selesai !== tanggal_mulai) {
+      const parsedEnd = new Date(tanggal_selesai);
+      if (!isNaN(parsedEnd.getTime())) {
+        dObj2 = parsedEnd;
+        if (dObj.getFullYear() !== dObj2.getFullYear()) {
+          tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]} ${dObj.getFullYear()} - ${dObj2.getDate()} ${sBulan[dObj2.getMonth()]} ${dObj2.getFullYear()}`;
+        } else {
+          tStr = `${dObj.getDate()} ${sBulan[dObj.getMonth()]} - ${dObj2.getDate()} ${sBulan[dObj2.getMonth()]}`;
+        }
+      }
+    }
+
+    targetArray.push({
+      bulan: blnStr,
+      tanggal: tStr,
+      deskripsi: deskripsi,
+      kategori: kategori,
+      _dateObj: dObj,
+      _startDate: dObj,
+      _endDate: dObj2
+    });
+  }
+
+  for (const pk of CONFIG.programKerjaOptions || []) {
+    if (selected.has(String(pk.id))) {
+      const dates = pk.tanggal_pelaksanaan_kegiatan || [];
+      const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : 'none';
+      const customName = CONFIG.eventConfig?.[pk.id]?.custom_name;
+      const hiddenEvents = CONFIG.eventConfig?.[pk.id]?.hidden_events || [];
+      const customChildNames = CONFIG.eventConfig?.[pk.id]?.custom_child_names || {};
+
+      for (const tgl of dates) {
+        if (hiddenEvents.includes(String(tgl.id))) continue;
+
+        const freq = parseInt(tgl.frekuensi);
+        const isMulti = !isNaN(freq) && MULTI_FREQ.includes(freq);
+        let baseDesc = customName || pk.nama_program_kerja;
+        let eventDesc = customChildNames[tgl.id] !== undefined ? customChildNames[tgl.id] : (tgl.nama_kegiatan || baseDesc);
+
+        if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
+          for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
+            let desc = (tf.nama_sub_kegiatan || eventDesc);
+            pushEvent(CONFIG.events, tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
+          }
+        } else {
+          let desc = eventDesc;
+          if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
+          pushEvent(CONFIG.events, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
+        }
+
+        const hasFreqDates = !isNaN(freq) && freq > 0 && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0;
+        if (hasFreqDates) {
+          const byMonth = {};
+          for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
+            const dObj = new Date(tf.tanggal_mulai);
+            if (isNaN(dObj.getTime())) continue;
+            const blnStr = dObj.getFullYear() + '-' + dObj.getMonth();
+            if (!byMonth[blnStr]) byMonth[blnStr] = [];
+            byMonth[blnStr].push(tf);
+          }
+
+          for (const key in byMonth) {
+            const tfs = byMonth[key];
+            tfs.sort((a, b) => new Date(a.tanggal_mulai).getTime() - new Date(b.tanggal_mulai).getTime());
+
+            const firstTf = tfs[0];
+            let lastTf = tfs[tfs.length - 1];
+            let maxEndTf = tfs.reduce((max, cur) => {
+              const maxEnd = new Date(max.tanggal_selesai || max.tanggal_mulai).getTime();
+              const curEnd = new Date(cur.tanggal_selesai || cur.tanggal_mulai).getTime();
+              return curEnd > maxEnd ? cur : max;
+            }, firstTf);
+
+            let desc = (firstTf.nama_sub_kegiatan || eventDesc);
+            const endDateToUse = maxEndTf.tanggal_selesai || maxEndTf.tanggal_mulai;
+            pushEvent(CONFIG.detailEvents, firstTf.tanggal_mulai, endDateToUse, desc, katId);
+          }
+        } else {
+          let desc = eventDesc;
+          pushEvent(CONFIG.detailEvents, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
+        }
+      }
+    }
+  }
+
+  for (const lb of CONFIG.liburOptions || []) {
+    pushEvent(CONFIG.events, lb.start_date, lb.end_date, lb.name, 'libur');
+    pushEvent(CONFIG.detailEvents, lb.start_date, lb.end_date, lb.name, 'libur');
+  }
+
+  for (const pd of CONFIG.pondasiOptions || []) {
+    pushEvent(CONFIG.events, pd.start_date, pd.end_date, pd.name, 'pondasi');
+    pushEvent(CONFIG.detailEvents, pd.start_date, pd.end_date, pd.name, 'pondasi');
+  }
+}
+
+function computeConflicts() {
+  const activeEvents = (CONFIG.events || []).filter(e => CONFIG.kategoriEnabled?.[e.kategori] !== false);
+  activeEvents.sort((a, b) => a._startDate.getTime() - b._startDate.getTime());
+
+  const clusters = [];
+  let currentCluster = [];
+  let currentEnd = null;
+
+  for (const ev of activeEvents) {
+    if (currentCluster.length === 0) {
+      currentCluster.push(ev);
+      currentEnd = ev._endDate.getTime();
+    } else {
+      if (ev._startDate.getTime() <= currentEnd) {
+        currentCluster.push(ev);
+        currentEnd = Math.max(currentEnd, ev._endDate.getTime());
+      } else {
+        if (currentCluster.length > 1) {
+          clusters.push(currentCluster);
+        }
+        currentCluster = [ev];
+        currentEnd = ev._endDate.getTime();
+      }
+    }
+  }
+  if (currentCluster.length > 1) {
+    clusters.push(currentCluster);
+  }
+
+  CONFIG.conflicts = clusters.map(cluster => {
+    const minStart = new Date(Math.min(...cluster.map(e => e._startDate.getTime())));
+    const maxEnd = new Date(Math.max(...cluster.map(e => e._endDate.getTime())));
+    const formatDt = (d) => {
+      const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+    };
+    let periodStr = formatDt(minStart);
+    if (minStart.getTime() !== maxEnd.getTime()) {
+      periodStr += ' s/d ' + formatDt(maxEnd);
+    }
+    return {
+      periode: periodStr,
+      events: Array.from(new Set(cluster.map(e => e.deskripsi)))
+    };
+  });
+}
+
+// =================== NAV ===================
+function renderNav() {
+  const nav = document.getElementById('section-nav');
+  nav.innerHTML = SECTIONS.map((s) => `
+    <div class="nav-item ${s.id === activeSection ? 'active' : ''}" onclick="setSection('${s.id}')">
+      <span style="width:18px;text-align:center">${s.icon}</span>
+      <span style="flex:1">${s.label}</span>
+    </div>
+  `).join('');
+}
+
+function setSection(id) {
+  activeSection = id;
+  renderNav();
+  renderSection();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// =================== TABLE EDITOR ===================
+function tableEditor(rows, cols, onChange, opts = {}) {
+  const tableId = 'tbl_' + Math.random().toString(36).slice(2, 8);
+  window['_t_' + tableId] = { rows, cols, onChange };
+  const headerCells = cols.map((c) => `<th>${c.label}</th>`).join('') + '<th style="width:36px"></th>';
+  const rowsHtml = rows.map((row, idx) => {
+    const cells = cols.map((c) => {
+      const val = row[c.key] ?? '';
+      if (c.type === 'select') {
+        const optHtml = (c.options || []).map(opt => {
+          const optVal = typeof opt === 'object' ? opt.value : opt;
+          const optLbl = typeof opt === 'object' ? opt.label : opt;
+          const selected = String(optVal) === String(val) ? 'selected' : '';
+          return `<option value="${escAttr(optVal)}" ${selected}>${escAttr(optLbl)}</option>`;
+        }).join('');
+        return `<td><select class="field-input !py-1 !px-2 text-xs" onchange="updCell('${tableId}', ${idx}, '${c.key}', this.value, 'text')"><option value="">-- Pilih --</option>${optHtml}</select></td>`;
+      }
+      const inputType = c.type === 'number' ? 'number' : 'text';
+      const readonlyAttr = c.readonly || c.key === 'jml' ? 'readonly style="background:#f3f4f6;cursor:not-allowed;"' : '';
+      return `<td><input type="${inputType}" ${readonlyAttr} value="${escAttr(val)}" onchange="updCell('${tableId}', ${idx}, '${c.key}', this.value, '${c.type || 'text'}')" /></td>`;
+    }).join('');
+    return `<tr>${cells}<td class="text-center"><button onclick="rmRow('${tableId}', ${idx})" class="text-red-500 hover:text-red-700 text-base">✕</button></td></tr>`;
+  }).join('');
+  return `
+    <div class="overflow-x-auto rounded-lg border border-gray-200">
+      <table class="editor-table">
+        <thead><tr>${headerCells}</tr></thead>
+        <tbody id="tbody_${tableId}">${rowsHtml}</tbody>
+      </table>
+    </div>
+    <button onclick="addRow('${tableId}')" class="btn btn-secondary mt-3 text-xs">+ ${opts.addLabel || 'Tambah Baris'}</button>
+  `;
+}
+
+function updCell(tableId, idx, key, val, type) {
+  const ctx = window['_t_' + tableId];
+  ctx.rows[idx][key] = type === 'number' ? Number(val) : val;
+
+  if (key === 'l' || key === 'p') {
+    const lVal = Number(ctx.rows[idx].l) || 0;
+    const pVal = Number(ctx.rows[idx].p) || 0;
+    ctx.rows[idx].jml = lVal + pVal;
+
+    const tbody = document.getElementById(`tbody_${tableId}`);
+    if (tbody) {
+      const rowEl = tbody.children[idx];
+      if (rowEl) {
+        const jmlColIndex = ctx.cols.findIndex(c => c.key === 'jml');
+        if (jmlColIndex !== -1) {
+          const inputEl = rowEl.children[jmlColIndex].querySelector('input');
+          if (inputEl) {
+            inputEl.value = ctx.rows[idx].jml;
+          }
+        }
+      }
+    }
+  }
+
+  ctx.onChange(ctx.rows);
+}
+
+function rmRow(tableId, idx) {
+  const ctx = window['_t_' + tableId];
+  ctx.rows.splice(idx, 1);
+  ctx.onChange(ctx.rows);
+  renderSection();
+}
+
+function addRow(tableId) {
+  const ctx = window['_t_' + tableId];
+  const blank = Object.fromEntries(ctx.cols.map((c) => [c.key, c.type === 'number' ? 0 : '']));
+  ctx.rows.push(blank);
+  ctx.onChange(ctx.rows);
+  renderSection();
+}
+
+function updStrukturSubject(idx, val) {
+  CONFIG.strukturKurikulum[idx].mapel = val;
+}
+
+function updStrukturCheckbox(idx, classId, checked) {
+  if (!CONFIG.strukturKurikulum[idx].classes) {
+    CONFIG.strukturKurikulum[idx].classes = [];
+  }
+  if (checked) {
+    if (!CONFIG.strukturKurikulum[idx].classes.includes(classId)) {
+      CONFIG.strukturKurikulum[idx].classes.push(classId);
+    }
+  } else {
+    CONFIG.strukturKurikulum[idx].classes = CONFIG.strukturKurikulum[idx].classes.filter(id => id !== classId);
+  }
+}
+
+function rmStrukturRow(idx) {
+  CONFIG.strukturKurikulum.splice(idx, 1);
+  renderSection();
+}
+
+function addStrukturRow() {
+  if (!CONFIG.strukturKurikulum) {
+    CONFIG.strukturKurikulum = [];
+  }
+  CONFIG.strukturKurikulum.push({
+    mapel: '',
+    classes: []
+  });
+  renderSection();
+}
+
+function updJamBelajarCell(idx, key, val) {
+  CONFIG.jamBelajar.rows[idx][key] = val;
+}
+
+function rmJamBelajarRow(idx) {
+  CONFIG.jamBelajar.rows.splice(idx, 1);
+  renderSection();
+}
+
+function addJamBelajarRow() {
+  if (!CONFIG.jamBelajar) {
+    CONFIG.jamBelajar = { rows: [], catatan: '' };
+  }
+  if (!CONFIG.jamBelajar.rows) {
+    CONFIG.jamBelajar.rows = [];
+  }
+  CONFIG.jamBelajar.rows.push({
+    hari: 'Senin',
+    kelas: currentUnit + ' kelas X',
+    masuk: '07:00',
+    pulang: '15:00',
+    efektif_mulai: '07:10',
+    efektif_selesai: '14:45',
+    istirahat: '08:40 - 09:05'
+  });
+  renderSection();
+}
+
+// =================== SECTIONS ===================
+const sectionRenderers = {
+  cover: () => {
+    const c = CONFIG.schoolInfo;
+    const upd = (k) => `oninput="CONFIG.schoolInfo.${k} = this.value; document.getElementById('header-ay').textContent = CONFIG.schoolInfo.academic_year"`;
+    return `
+      <div class="card">
+        <div class="card-title">📕 Halaman Cover Dokumen</div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="field-label">Nama Sekolah</label>
+            <input class="field-input" value="${escAttr(c.name)}" ${upd('name')}>
+          </div>
+          <div>
+            <label class="field-label">Yayasan</label>
+            <input class="field-input" value="${escAttr(c.yayasan)}" ${upd('yayasan')}>
+          </div>
+          <div>
+            <label class="field-label">Tahun Ajaran</label>
+            <input class="field-input" value="${escAttr(c.academic_year)}" ${upd('academic_year')}>
+          </div>
+          <div>
+            <label class="field-label">Brand / Identitas Lulusan</label>
+            <input class="field-input" value="${escAttr(c.brand)}" ${upd('brand')}>
+          </div>
+          <div class="col-span-2">
+            <label class="field-label">Motto</label>
+            <input class="field-input" value="${escAttr(c.motto)}" ${upd('motto')}>
+          </div>
+          <div class="col-span-2">
+            <label class="field-label">Kepala Sekolah</label>
+            <input class="field-input" value="${escAttr(c.kepala_sekolah)}" ${upd('kepala_sekolah')}>
+          </div>
+        </div>
+      </div>
+
+      <div class="card bg-gray-50 border-gray-200">
+        <div class="text-sm font-semibold text-gray-900 mb-2">📋 Preview Cover</div>
+        <div class="rounded-lg p-8 text-white text-center" style="background: linear-gradient(135deg, #050F54, #C10800); border-top: 6px solid #FFD100;">
+          <div class="inline-block px-4 py-1 border-2 border-white/40 rounded-full text-xs font-bold tracking-widest mb-4" id="prev-brand">${escAttr(c.brand)}</div>
+          <div class="text-3xl font-extrabold tracking-widest mb-1 text-white">PANDUAN ORANG TUA</div>
+          <div class="text-lg font-semibold mb-1 text-white" id="prev-name">${escAttr(c.name)}</div>
+          <div class="text-sm opacity-90">TAHUN AJARAN <span id="prev-ay">${escAttr(c.academic_year)}</span></div>
+        </div>
+      </div>
+    `;
+  },
+
+  pengantar: () => `
+    <div class="card">
+      <div class="card-title">✍️ A. Pengantar Kepala Sekolah</div>
+      <label class="field-label">Isi Pengantar</label>
+      <div class="rich-text-editor" data-field="pengantar" style="height: 350px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  visi_misi: () => `
+    <div class="card">
+      <div class="card-title">🎯 BAB I: Visi Misi dan Spiritualitas Sekolah</div>
+
+      <label class="field-label">I.A. Visi Sekolah</label>
+      <div class="rich-text-editor" data-field="visiMisi.visi" style="height: 120px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+
+      <label class="field-label mt-4">I.B. Misi Sekolah</label>
+      <div class="rich-text-editor" data-field="visiMisi.misi" style="height: 200px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+
+      <label class="field-label mt-4">I.C. Spiritualitas Sekolah</label>
+      <div class="rich-text-editor" data-field="spiritualitas" style="height: 200px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  kaldik: () => {
+    const cats = KATEGORI_MASTER || [];
+    const enabledCount = cats.filter((c) => CONFIG.kategoriEnabled?.[c.id] !== false).length;
+    const totalEvents = (CONFIG.events || []).filter(e => CONFIG.kategoriEnabled?.[e.kategori] !== false).length;
+
+    const rows = cats.map((c) => {
+      const isEnabled = CONFIG.kategoriEnabled?.[c.id] !== false;
+      const count = (CONFIG.events || []).filter(e => e.kategori === c.id).length;
+      return `
+      <label class="flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-blue-50/50 cursor-pointer border-b border-gray-100 last:border-0 transition">
+        <input type="checkbox" class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          ${isEnabled ? 'checked' : ''}
+          onchange="CONFIG.kategoriEnabled['${c.id}'] = this.checked; rebuildEvents(); computeConflicts(); renderSection();">
+        <span class="text-xl w-7 text-center">${c.icon || '📌'}</span>
+        <div class="flex-1 min-w-0">
+          <div class="font-medium text-sm text-gray-900 truncate">${escAttr(c.label)}</div>
+        </div>
+        <span class="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded shrink-0">${count} event</span>
+      </label>
+    `;
+    }).join('');
+
+    const conflicts = (CONFIG.conflicts || []).map((cf) => `
+      <div class="bg-red-50 border-l-4 border-red-400 px-3 py-2 rounded-r mb-2 text-sm">
+        <div class="font-bold text-red-900 text-xs">${escAttr(cf.periode)}</div>
+        <ul class="text-red-800 text-xs mt-1 space-y-0.5 list-disc list-inside">
+          ${cf.events.map((e) => `<li>${escAttr(e)}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+
+    return `
+      <div class="card">
+        <div class="card-title">📅 II.A. Kalender Akademik (Ditarik Otomatis dari Kalender Pendidikan database)</div>
+        <p class="text-xs text-gray-500 -mt-2 mb-4">Pilih kategori event yang ingin ditampilkan di dokumen. Data ditarik langsung dari database unit ini.</p>
+
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
+            <div class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Kategori Aktif</div>
+            <div class="text-2xl font-bold text-blue-900 mt-1" id="stat-cats">${enabledCount} <span class="text-sm text-blue-700 font-normal">/ ${cats.length}</span></div>
+          </div>
+          <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
+            <div class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Total Event</div>
+            <div class="text-2xl font-bold text-blue-900 mt-1" id="stat-events">${totalEvents}</div>
+          </div>
+          <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
+            <div class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Periode</div>
+            <div class="text-sm font-bold text-blue-900 mt-2">Juli 2024 — Juni 2025</div>
+          </div>
+        </div>
+
+        <div class="border border-gray-200 rounded-lg overflow-hidden bg-white">
+          <div class="bg-gray-50 px-3 py-2 flex items-center gap-2 border-b border-gray-200">
+            <span class="text-xs font-bold text-gray-600 uppercase tracking-wider flex-1">Kategori Event</span>
+            <button onclick="KATEGORI_MASTER.forEach(k => CONFIG.kategoriEnabled[k.id]=true); rebuildEvents(); computeConflicts(); renderSection();" class="text-xs text-blue-700 hover:text-blue-900 font-semibold">Pilih Semua</button>
+            <span class="text-gray-300">·</span>
+            <button onclick="KATEGORI_MASTER.forEach(k => CONFIG.kategoriEnabled[k.id]=false); rebuildEvents(); computeConflicts(); renderSection();" class="text-xs text-gray-600 hover:text-gray-900 font-semibold">Kosongkan</button>
+          </div>
+          ${rows}
+        </div>
+
+        <div class="card !mb-0 !mt-5 !p-4 bg-gradient-to-br from-red-50 to-amber-50 !border-red-200">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" class="w-4 h-4 mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              ${CONFIG.showConflicts ? 'checked' : ''}
+              onchange="CONFIG.showConflicts = this.checked; renderSection()">
+            <div class="flex-1">
+              <div class="font-semibold text-sm text-gray-900 flex items-center gap-2">⚠️ Tampilkan Bagian "Potensi Bentrok Jadwal"</div>
+              <div class="text-xs text-gray-600 mt-0.5">Menampilkan ${(CONFIG.conflicts || []).length} periode dengan event yang berimpit.</div>
+            </div>
+          </label>
+          ${CONFIG.showConflicts ? `<div class="mt-3 pt-3 border-t border-red-200">${conflicts}</div>` : ''}
+        </div>
+      </div>
+    `;
+  },
+
+  tim_pengajar: () => {
+    return `
+      <div class="card">
+        <div class="card-title">📚 II.B. Formasi Tim Pengajar & Tugas Tambahan</div>
+        <p class="text-xs text-gray-500 mb-4">Daftar guru ditarik secara otomatis dari data Kepegawaian, tetapi Anda dapat mengedit, menambah, atau menghapus guru khusus untuk panduan ini.</p>
+        ${tableEditor(CONFIG.employeeList || [], [
+      { key: 'nama', label: 'Nama Guru' },
+      { key: 'job_position', label: 'Tugas Utama (Job Position)' },
+      { key: 'job_level', label: 'Tugas Struktural (Job Level)' },
+    ], (rows) => CONFIG.employeeList = rows, { addLabel: 'Tambah Guru' })}
+      </div>
+    `;
+  },
+
+  wali_kelas: () => `
+    <div class="card">
+      <div class="card-title">👥 II.C. Formasi Wali Kelas</div>
+      <p class="text-xs text-gray-500 mb-3">Formasi wali kelas dan kapasitas siswa.</p>
+      ${tableEditor(CONFIG.waliKelas || [], [
+    { key: 'kelas', label: 'Kelas' },
+    { key: 'l', label: 'L', type: 'number' },
+    { key: 'p', label: 'P', type: 'number' },
+    { key: 'jml', label: 'Jumlah', type: 'number', readonly: true },
+    {
+      key: 'wali',
+      label: 'Wali Kelas',
+      type: 'select',
+      options: DB_CALENDAR ? DB_CALENDAR.employeeNames : []
+    },
+  ], (rows) => CONFIG.waliKelas = rows, { addLabel: 'Tambah Wali Kelas' })}
+    </div>
+  `,
+
+  kurikulum_struktur: () => {
+    const classes = DB_CALENDAR?.unitsData?.[currentUnit]?.classes || [];
+
+    if (!Array.isArray(CONFIG.strukturKurikulum)) {
+      const defaultSubjects = [];
+      const oldFaseE = CONFIG.strukturKurikulum?.fase_e || [];
+      const oldFaseF = CONFIG.strukturKurikulum?.fase_f || [];
+
+      const allOldMapels = new Set();
+      oldFaseE.forEach(m => allOldMapels.add(m.mapel));
+      oldFaseF.forEach(m => allOldMapels.add(m.mapel));
+
+      allOldMapels.forEach(mapel => {
+        defaultSubjects.push({
+          mapel: mapel,
+          classes: classes.map(c => c.id)
+        });
+      });
+
+      if (defaultSubjects.length === 0) {
+        const subjects = [
+          'Pendidikan Agama dan Budi Pekerti',
+          'Pendidikan Pancasila',
+          'Bahasa Indonesia',
+          'Matematika',
+          'Sejarah',
+          'Bahasa Inggris',
+          'PJOK',
+          'Seni dan Prakarya',
+          'Mulok: Bahasa Mandarin',
+          'Bimbingan Konseling'
+        ];
+        subjects.forEach(s => {
+          defaultSubjects.push({
+            mapel: s,
+            classes: classes.map(c => c.id)
+          });
+        });
+      }
+
+      CONFIG.strukturKurikulum = defaultSubjects;
+    }
+
+    const rows = CONFIG.strukturKurikulum || [];
+
+    const headerCells = `
+      <th>Mata Pelajaran</th>
+      ${classes.map(c => `<th class="text-center" style="font-size:11px;">${escAttr(c.nama_kelas)}</th>`).join('')}
+      <th style="width:36px"></th>
+    `;
+
+    const rowsHtml = rows.map((row, idx) => {
+      const subjectInput = `<td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.mapel)}" onchange="updStrukturSubject(${idx}, this.value)" /></td>`;
+      const checkboxCells = classes.map(c => {
+        const checked = (row.classes || []).includes(c.id) ? 'checked' : '';
+        return `
+          <td style="text-align: center !important; vertical-align: middle !important;">
+            <div style="display: flex !important; justify-content: center !important; align-items: center !important; width: 100% !important; height: 100% !important;">
+              <input type="checkbox" style="width: 16px !important; height: 16px !important; padding: 0 !important; cursor: pointer; margin: 0 !important;" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
+                ${checked} 
+                onchange="updStrukturCheckbox(${idx}, ${c.id}, this.checked)" />
+            </div>
+          </td>
+        `;
+      }).join('');
+
+      return `
+        <tr>
+          ${subjectInput}
+          ${checkboxCells}
+          <td class="text-center">
+            <button onclick="rmStrukturRow(${idx})" class="text-red-500 hover:text-red-700 text-base">✕</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <div class="card">
+        <div class="card-title">📖 III. Struktur Kurikulum Pembelajaran</div>
+        
+        <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mt-2 mb-2">Alokasi Waktu — Semester Gasal</div>
+        ${tableEditor(CONFIG.alokasiWaktu.gasal, [
+      { key: 'bulan', label: 'Bulan' },
+      { key: 'minggu', label: 'Minggu', type: 'number' },
+      { key: 'te', label: 'TE', type: 'number' },
+      { key: 'efektif', label: 'Efektif', type: 'number' },
+      { key: 'kegiatan', label: 'Kegiatan Utama' },
+      { key: 'waktu', label: 'Keterangan Waktu' },
+    ], (rows) => CONFIG.alokasiWaktu.gasal = rows)}
+
+        <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mt-6 mb-2">Alokasi Waktu — Semester Genap</div>
+        ${tableEditor(CONFIG.alokasiWaktu.genap, [
+      { key: 'bulan', label: 'Bulan' },
+      { key: 'minggu', label: 'Minggu', type: 'number' },
+      { key: 'te', label: 'TE', type: 'number' },
+      { key: 'efektif', label: 'Efektif', type: 'number' },
+      { key: 'kegiatan', label: 'Kegiatan Utama' },
+      { key: 'waktu', label: 'Keterangan Waktu' },
+    ], (rows) => CONFIG.alokasiWaktu.genap = rows)}
+
+        <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mt-6 mb-2">Struktur Kurikulum</div>
+        <p class="text-xs text-gray-500 -mt-1 mb-3">Centang mata pelajaran yang diajarkan pada masing-masing kelas (dinamis dari database).</p>
+        
+        <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+          <table class="editor-table w-full text-left">
+            <thead>
+              <tr class="bg-gray-50 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                ${headerCells}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || `<tr><td colspan="${classes.length + 2}" class="text-center text-gray-500 py-4">Belum ada mata pelajaran.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        
+        <button onclick="addStrukturRow()" class="btn btn-secondary mt-3 text-xs">+ Tambah Mata Pelajaran</button>
+      </div>
+    `;
+  },
+
+  jam_belajar: () => {
+    const rows = CONFIG.jamBelajar.rows || [];
+    
+    const grouped = {};
+    rows.forEach((row, idx) => {
+      const cls = row.kelas || 'Umum';
+      if (!grouped[cls]) grouped[cls] = [];
+      grouped[cls].push({ row, idx });
+    });
+    
+    let html = `
+      <div class="card">
+        <div class="card-title">⏰ III. Jam Pembelajaran Sekolah</div>
+        <p class="text-xs text-gray-500 mb-4">Jadwal pelajaran harian dan jam istirahat untuk masing-masing kelas.</p>
+    `;
+    
+    for (const cls in grouped) {
+      const groupRows = grouped[cls];
+      
+      const rowsHtml = groupRows.map(({ row, idx }) => `
+        <tr>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.hari)}" onchange="updJamBelajarCell(${idx}, 'hari', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.kelas)}" onchange="updJamBelajarCell(${idx}, 'kelas', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.masuk)}" onchange="updJamBelajarCell(${idx}, 'masuk', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.pulang)}" onchange="updJamBelajarCell(${idx}, 'pulang', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.efektif_mulai)}" onchange="updJamBelajarCell(${idx}, 'efektif_mulai', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.efektif_selesai)}" onchange="updJamBelajarCell(${idx}, 'efektif_selesai', this.value)" /></td>
+          <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.istirahat)}" onchange="updJamBelajarCell(${idx}, 'istirahat', this.value)" /></td>
+          <td class="text-center">
+            <button onclick="rmJamBelajarRow(${idx})" class="text-red-500 hover:text-red-700 text-base">✕</button>
+          </td>
+        </tr>
+      `).join('');
+      
+      html += `
+        <div class="mb-6">
+          <div class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-t-lg border border-blue-200 border-b-0 w-fit">${escAttr(cls)}</div>
+          <div class="overflow-x-auto rounded-b-lg rounded-r-lg border border-gray-200 bg-white">
+            <table class="editor-table w-full text-left">
+              <thead>
+                <tr class="bg-gray-50 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                  <th>Hari</th>
+                  <th>Kelas</th>
+                  <th>Jam Masuk</th>
+                  <th>Jam Pulang</th>
+                  <th>Mulai Pembelajaran</th>
+                  <th>Selesai Pembelajaran</th>
+                  <th>Jam Istirahat</th>
+                  <th style="width:36px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    
+    html += `
+        <button onclick="addJamBelajarRow()" class="btn btn-secondary mt-1 text-xs">+ Tambah Jadwal Baru</button>
+        
+        <label class="field-label mt-6">Catatan Tambahan Jam Belajar</label>
+        <div class="rich-text-editor" data-field="jamBelajar.catatan" style="height: 120px; background: white; margin-top: 8px;"></div>
+      </div>
+    `;
+    
+    return html;
+  },
+
+  kurikulum_fase: () => `
+    <div class="card">
+      <div class="card-title">📈 III. Fase pembelajaran dan Syarat Kelanjutan Fase</div>
+      <label class="field-label">Deskripsi Syarat & Kriteria Kenaikan</label>
+      <div class="rich-text-editor" data-field="kurikulumFase" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  sistem_penilaian: () => `
+    <div class="card">
+      <div class="card-title">📝 III. Sistem Penilaian</div>
+      <label class="field-label">Deskripsi Mekanisme & Kriteria Penilaian</label>
+      <div class="rich-text-editor" data-field="sistemPenilaian" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  kurikulum_lain: () => `
+    <div class="card">
+      <div class="card-title">📎 III. Lain-lain (Kurikulum)</div>
+      <label class="field-label">Keterangan Tambahan Bidang Kurikulum</label>
+      <div class="rich-text-editor" data-field="kurikulumLain" style="height: 200px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  kesiswaan_sipp: () => {
+    const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
+    const prokerOptions = prokerList.map(pk => ({ value: pk.id, label: pk.nama_program_kerja }));
+    
+    if (!Array.isArray(CONFIG.kesiswaanSippTable)) {
+      CONFIG.kesiswaanSippTable = [];
+    }
+
+    return `
+      <div class="card">
+        <div class="card-title">🌱 IV.A. Program Pengembangan Karakter (SIPP)</div>
+
+        <label class="field-label">Deskripsi SIPP (Sopan, Integritas, Peka, Peduli)</label>
+        <div class="rich-text-editor" data-field="kesiswaanSipp" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+
+        <label class="field-label mt-4">Tabel Program Pengembangan Karakter</label>
+        <p class="text-xs text-gray-500 mb-3">Pilih Program Kerja unit ${currentUnit} dan tambahkan catatan pendukung.</p>
+        ${tableEditor(CONFIG.kesiswaanSippTable, [
+          {
+            key: 'id_program_kerja',
+            label: 'Program Kerja',
+            type: 'select',
+            options: prokerOptions
+          },
+          {
+            key: 'catatan',
+            label: 'Catatan'
+          }
+        ], (rows) => CONFIG.kesiswaanSippTable = rows, { addLabel: 'Tambah Program Karakter' })}
+      </div>
+    `;
+  },
+
+  ekstrakurikuler: () => `
+    <div class="card">
+      <div class="card-title">⚽ IV.B. Program Ekstrakurikuler</div>
+      <p class="text-xs text-gray-500 mb-3">Daftar ekstrakurikuler unit ${currentUnit} ditarik otomatis dari database.</p>
+      ${tableEditor(CONFIG.ekstrakurikuler || [], [
+        { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' },
+        {
+          key: 'is_wajib',
+          label: 'Sifat',
+          type: 'select',
+          options: [
+            { value: 'Wajib', label: 'Wajib' },
+            { value: 'Pilihan', label: 'Pilihan' }
+          ]
+        },
+        { key: 'kuota', label: 'Kuota', type: 'number' },
+        { key: 'tempat_pelaksanaan', label: 'Tempat Pelaksanaan' }
+      ], (rows) => CONFIG.ekstrakurikuler = rows, { addLabel: 'Tambah Ekstrakurikuler' })}
+    </div>
+  `,
+
+  kokurikuler: () => {
+    const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
+    const prokerOptions = prokerList.map(pk => ({ value: pk.id, label: pk.nama_program_kerja }));
+
+    if (!Array.isArray(CONFIG.kokurikulerTable)) {
+      CONFIG.kokurikulerTable = [];
+    }
+
+    return `
+      <div class="card">
+        <div class="card-title">🎒 IV.C. Program Kokurikuler</div>
+        <p class="text-xs text-gray-500 mb-3">Pilih Program Kerja unit ${currentUnit} untuk Kokurikuler dan tambahkan catatan pendukung.</p>
+        ${tableEditor(CONFIG.kokurikulerTable, [
+          {
+            key: 'id_program_kerja',
+            label: 'Program Kerja',
+            type: 'select',
+            options: prokerOptions
+          },
+          {
+            key: 'catatan',
+            label: 'Catatan'
+          }
+        ], (rows) => CONFIG.kokurikulerTable = rows, { addLabel: 'Tambah Program Kokurikuler' })}
+      </div>
+    `;
+  },
+
+  budaya_sekolah: () => `
+    <div class="card">
+      <div class="card-title">🏆 BAB V. Budaya Sekolah: GREAT YAKOBIAN</div>
+      <p class="text-xs text-gray-500 mb-4">Internalisasi budaya sekolah GREAT Yakobian beserta kebiasaan operasionalnya.</p>
+      
+      <div class="text-sm font-bold text-gray-800 mb-2">Budaya Kebiasaan Sekolah</div>
+      ${tableEditor(CONFIG.budayaSekolah, [
+    { key: 'nama', label: 'Nama Budaya' },
+    { key: 'full', label: 'Kepanjangan' },
+    { key: 'desc', label: 'Deskripsi Singkat' },
+  ], (rows) => CONFIG.budayaSekolah = rows, { addLabel: 'Tambah Budaya Sekolah' })}
+    </div>
+  `,
+
+  peraturan_umum: () => {
+    return `
+      <div class="card">
+        <div class="card-title">📋 VI. Peraturan dan Tata Tertib Sekolah</div>
+        <label class="field-label">Kewajiban Orang Tua & Siswa</label>
+        <div class="rich-text-editor" data-field="tataTertib.kewajiban" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+        
+        <label class="field-label mt-4">Hak Orang Tua & Siswa</label>
+        <div class="rich-text-editor" data-field="tataTertib.hak" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+
+        <label class="field-label mt-4">Larangan</label>
+        <div class="rich-text-editor" data-field="tataTertib.larangan" style="height: 150px; background: white; margin-top: 8px;"></div>
+      </div>
+    `;
+  },
+
+  pelanggaran_sanksi: () => `
+    <div class="card">
+      <div class="card-title">⚠️ VI. Pelanggaran dan Sanksi</div>
+      <label class="field-label">Ketentuan Pelanggaran, Poin Negatif, & Sanksi</label>
+      <div class="rich-text-editor" data-field="pelanggaranSanksi" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  poin_prestasi: () => `
+    <div class="card">
+      <div class="card-title">⭐ VI. Poin Prestasi</div>
+      <label class="field-label">Apresiasi Poin Prestasi Positif Siswa</label>
+      <div class="rich-text-editor" data-field="poinPrestasi" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  apresiasi_lomba: () => `
+    <div class="card">
+      <div class="card-title">🎓 VI. Peraturan Sistem Apresiasi Lomba dan Seminar</div>
+      <label class="field-label">Ketentuan Dispensasi, Bimbingan & Reward Lomba</label>
+      <div class="rich-text-editor" data-field="apresiasiLomba" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  penghargaan_siswa: () => `
+    <div class="card">
+      <div class="card-title">🏅 BAB VII. Penetapan Penghargaan Siswa Berprestasi</div>
+      <label class="field-label">Kriteria Pemilihan & Penghargaan Siswa Berprestasi</label>
+      <div class="rich-text-editor" data-field="penghargaanSiswa" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+
+  perpustakaan: () => `
+    <div class="card">
+      <div class="card-title">📚 BAB VIII. Perpustakaan</div>
+      <label class="field-label">Tata Tertib Layanan & Peminjaman Perpustakaan</label>
+      <div class="rich-text-editor" data-field="perpustakaan" style="height: 250px; background: white; margin-top: 8px;"></div>
+    </div>
+  `,
+};
+
+function toggleAllKaldik(enabled) {
+  KATEGORI_MASTER.forEach((c) => { CONFIG.kategoriEnabled[c.id] = !!enabled; });
+  rebuildEvents();
+  computeConflicts();
+  renderSection();
+}
+
+function updateKaldikSummary() {
+  const cats = KATEGORI_MASTER || [];
+  const enabledCount = cats.filter((c) => CONFIG.kategoriEnabled?.[c.id] !== false).length;
+  const totalEvents = (CONFIG.events || []).filter(e => CONFIG.kategoriEnabled?.[e.kategori] !== false).length;
+  const elCats = document.getElementById('stat-cats');
+  const elEvents = document.getElementById('stat-events');
+  if (elCats) elCats.innerHTML = `${enabledCount} <span class="text-sm text-blue-700 font-normal">/ ${cats.length}</span>`;
+  if (elEvents) elEvents.textContent = totalEvents;
+}
+
+function getPathValue(obj, path) {
+  return path.split('.').reduce((acc, part) => acc && acc[part], obj);
+}
+
+function setPathValue(obj, path, val) {
+  const parts = path.split('.');
+  const last = parts.pop();
+  const target = parts.reduce((acc, part) => {
+    if (!acc[part]) acc[part] = {};
+    return acc[part];
+  }, obj);
+  target[last] = val;
+}
+
+function renderSection() {
+  const fn = sectionRenderers[activeSection];
+  document.getElementById('section-content').innerHTML = fn ? fn() : '<div class="card">Section belum dibuat</div>';
+
+  const richEditors = document.querySelectorAll('.rich-text-editor');
+  richEditors.forEach(el => {
+    const fieldKey = el.dataset.field;
+    let initialValue = getPathValue(CONFIG, fieldKey) || '';
+    
+    if (Array.isArray(initialValue)) {
+      initialValue = '<ul>' + initialValue.map(item => `<li>${item}</li>`).join('') + '</ul>';
+    } else if (initialValue && !initialValue.includes('<p>') && !initialValue.includes('<br>') && !initialValue.includes('<li>')) {
+      initialValue = initialValue.split('\n').map(p => p.trim() ? `<p>${p}</p>` : '').join('');
+    }
+    
+    el.innerHTML = initialValue;
+    const quill = new Quill(el, {
+      theme: 'snow',
+      modules: {
+        toolbar: [
+          [{ 'header': [1, 2, 3, false] }],
+          ['bold', 'italic', 'underline', 'strike'],
+          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+          ['clean']
+        ]
+      }
+    });
+    quill.on('text-change', () => {
+      let html = quill.root.innerHTML;
+      if (html === '<p><br></p>') html = '';
+      setPathValue(CONFIG, fieldKey, html);
+    });
+  });
+}
+
+// =================== INIT ===================
+(function init() {
+  loadUnitData();
+  refresh();
+})();

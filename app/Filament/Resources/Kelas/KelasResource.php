@@ -31,7 +31,7 @@ class KelasResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->organization?->kategori === KategoriOrganization::Pendidikan;
+        return auth()->user()?->organization?->kategori === KategoriOrganization::Pendidikan || auth()->user()->hasRole('SUPER_ADMIN');
     }
 
     public static function form(Schema $schema): Schema
@@ -71,6 +71,6 @@ class KelasResource extends Resource
         $userOrgId = auth()->user()?->id_organization;
 
         return parent::getEloquentQuery()
-            ->when($userOrgId, fn (Builder $q) => $q->where('id_organization', $userOrgId));
+            ->when($userOrgId, fn(Builder $q) => $q->where('id_organization', $userOrgId));
     }
 }
