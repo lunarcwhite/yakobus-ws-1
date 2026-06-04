@@ -64,6 +64,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
+                'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
             ])
             ->withSum([
                 'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) use ($excludeBos) {
@@ -88,14 +89,16 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $desainData = [];
         $perencanaanData = [];
         $persiapanData = [];
+        $pelaporanData = [];
 
         foreach ($grouped as $orgName => $orgEvents) {
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
-            $persiapanVal = (float) $orgEvents->sum('budget_persiapan');
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor');
+            $pelaporanVal = (float) $orgEvents->sum('budget_honor');
 
             // Skip organizations with no budget to keep the chart clean
-            if ($desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0) {
+            if ($desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0 && $pelaporanVal == 0) {
                 continue;
             }
 
@@ -112,6 +115,10 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'x' => $orgName,
                 'y' => $persiapanVal,
             ];
+            $pelaporanData[] = [
+                'x' => $orgName,
+                'y' => $pelaporanVal,
+            ];
         }
 
         // If all are filtered out, keep a dummy structure to prevent JS errors
@@ -120,6 +127,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             $desainData[] = 0;
             $perencanaanData[] = 0;
             $persiapanData[] = 0;
+            $pelaporanData[] = 0;
         }
 
         return [
@@ -162,8 +170,12 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     'name' => 'Fase Persiapan',
                     'data' => $persiapanData,
                 ],
+                [
+                    'name' => 'Fase Pelaporan',
+                    'data' => $pelaporanData,
+                ],
             ],
-            'colors' => ['#6366f1', '#f59e0b', '#10b981'], // Indigo, Amber, Emerald
+            'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
             'xaxis' => [
                 'categories' => $categories,
                 'labels' => [
@@ -208,10 +220,12 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     var ds = w.globals.initialSeries[0].data[dataPointIndex] || 0;
                     var pr = w.globals.initialSeries[1].data[dataPointIndex] || 0;
                     var ps = w.globals.initialSeries[2].data[dataPointIndex] || 0;
+                    var pl = w.globals.initialSeries[3].data[dataPointIndex] || 0;
 
                     if (typeof ds === 'object' && ds !== null) { ds = ds.y || 0; }
                     if (typeof pr === 'object' && pr !== null) { pr = pr.y || 0; }
                     if (typeof ps === 'object' && ps !== null) { ps = ps.y || 0; }
+                    if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
                         return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
@@ -253,6 +267,13 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                                     <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ps)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #ec4899;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Pelaporan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pl)}</span>
                             </div>
                         </div>
                     </div>`;

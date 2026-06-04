@@ -123,4 +123,29 @@ class BudgetPhaseCalculator
 
         return $query;
     }
+
+    /**
+     * Subquery untuk mendapatkan aggregate budget honor yang diapprove finance secara efisien.
+     */
+    public static function getHonorBudgetSubquery(bool $excludeBos = true)
+    {
+        return \App\Models\PengajuanHonor::query()
+            ->where('honorable_type', \App\Models\HonorNonEkskur::class)
+            ->whereIn('honorable_id', function ($q) use ($excludeBos) {
+                $q->select('id')
+                    ->from('rincian_honor')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+                if ($excludeBos) {
+                    $q->whereIn('id_anggaran_program_kerja', function ($sq) {
+                        $sq->select('id')
+                            ->from('anggaran_program_kerja')
+                            ->whereNotIn('id_sumber_dana', function ($ssq) {
+                                $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                            });
+                    });
+                }
+            })
+            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+            ->selectRaw('COALESCE(SUM(total_amount), 0)');
+    }
 }

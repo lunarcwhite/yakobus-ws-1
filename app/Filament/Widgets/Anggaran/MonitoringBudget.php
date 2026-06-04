@@ -48,9 +48,10 @@ class MonitoringBudget extends TableWidget
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
                     ])
                     ->withSum([
-                        'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) use ($excludeBos) {
+                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos) {
                             $query->where(
                                 'status_approval',
                                 StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
@@ -94,9 +95,16 @@ class MonitoringBudget extends TableWidget
                     ->sortable(),
                 TextColumn::make('budget_persiapan')
                     ->label('Anggaran Fase Persiapan (Diambil)')
+                    ->state(fn ($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable(false),
+                TextColumn::make('budget_pelaporan')
+                    ->label('Anggaran Fase Pelaporan')
+                    ->state(fn ($record) => (float) ($record->budget_honor ?? 0))
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->sortable(false),
             ])
             ->filters([
                 SelectFilter::make('id_organization')

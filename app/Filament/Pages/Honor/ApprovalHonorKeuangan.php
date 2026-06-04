@@ -153,10 +153,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color(fn($state) => $state === 'Ekskur' ? 'warning' : 'primary')
                     ->sortable(),
                 TextColumn::make('tanggal')
-                    ->label('Tanggal Mulai')
+                    ->label('Tanggal')
                     ->alignCenter()
                     ->color('info')
-                    ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('fee')
                     ->label('Honor')

@@ -42,7 +42,7 @@ class FeeTransportResource extends Resource
                     ->maxLength(255),
                 TextInput::make('jumlah')
                     ->label('Jumlah (Rp)')
-                    ->numeric()
+                    ->moneyInput()
                     ->required(),
                 Textarea::make('keterangan')
                     ->label('Keterangan')
