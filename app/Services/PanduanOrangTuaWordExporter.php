@@ -103,7 +103,7 @@ class PanduanOrangTuaWordExporter
 
         // 2. PENGANTAR KEPALA SEKOLAH
         $section = $phpWord->addSection();
-        $section->addTitle('A. Pengantar Kepala Sekolah', 1);
+        $section->addTitle(self::getSectionTitle('pengantar', $config, 'A. Pengantar Kepala Sekolah'), 1);
         $pengantar = $config['pengantar'] ?? '';
         $paragraphs = explode("\n", $pengantar);
         foreach ($paragraphs as $para) {
@@ -116,7 +116,7 @@ class PanduanOrangTuaWordExporter
 
         // 3. BAB I. Visi Misi & Spiritualitas
         $section = $phpWord->addSection();
-        $section->addTitle('BAB I: Visi Misi dan Spiritualitas Sekolah', 1);
+        $section->addTitle(self::getSectionTitle('visi_misi', $config, 'BAB I: Visi Misi dan Spiritualitas Sekolah'), 1);
         
         $section->addTitle('I.A. Visi Sekolah', 2);
         $visi = $config['visiMisi']['visi'] ?? '';
@@ -138,9 +138,9 @@ class PanduanOrangTuaWordExporter
 
         // 4. BAB II. Kalender Akademik & Formasi Staff
         $section = $phpWord->addSection();
-        $section->addTitle('BAB II: Kalender Akademik dan Tim Pengajar', 1);
+        $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
 
-        $section->addTitle('II.A. Kalender Akademik (Tentatif)', 2);
+        $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
         $section->addText('Berikut adalah ringkasan kategori kegiatan tahun pelajaran ' . $academicYear . ':', null, 'Justified');
 
         // Render summary table for categories
@@ -216,7 +216,7 @@ class PanduanOrangTuaWordExporter
 
         // II.B. Formasi Tim Pengajar
         $section->addTextBreak(1);
-        $section->addTitle('II.B. Formasi Tim Pengajar', 2);
+        $section->addTitle(self::getSectionTitle('tim_pengajar', $config, 'II.B. Formasi Tim Pengajar'), 2);
         
         $emps = $config['employeeList'] ?? [];
         $empTable = $section->addTable($tableStyle);
@@ -242,7 +242,7 @@ class PanduanOrangTuaWordExporter
 
         // II.C. Formasi Wali Kelas
         $section->addTextBreak(1);
-        $section->addTitle('II.C. Formasi Wali Kelas', 2);
+        $section->addTitle(self::getSectionTitle('wali_kelas', $config, 'II.C. Formasi Wali Kelas'), 2);
 
         $wali = $config['waliKelas'] ?? [];
         $waliTable = $section->addTable($tableStyle);
@@ -272,11 +272,11 @@ class PanduanOrangTuaWordExporter
 
         // 5. BAB III. Program Kurikulum
         $section = $phpWord->addSection();
-        $section->addTitle('BAB III: Program Kurikulum', 1);
+        $section->addTitle(self::getSectionTitle('bab_iii_header', $config, 'BAB III: Program Kurikulum'), 1);
 
         $alokasi = $config['alokasiWaktu'] ?? [];
         if (!empty($alokasi)) {
-            $section->addTitle('III.A. Alokasi Waktu Pembelajaran — Semester Gasal', 2);
+            $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Gasal', 2);
             $gasalTable = $section->addTable($tableStyle);
             $gasalTable->addRow();
             $gasalTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
@@ -297,7 +297,7 @@ class PanduanOrangTuaWordExporter
             }
 
             $section->addTextBreak(1);
-            $section->addTitle('III.A. Alokasi Waktu Pembelajaran — Semester Genap', 2);
+            $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Genap', 2);
             $genapTable = $section->addTable($tableStyle);
             $genapTable->addRow();
             $genapTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
@@ -320,7 +320,7 @@ class PanduanOrangTuaWordExporter
 
         // Struktur Kurikulum
         $section->addTextBreak(1);
-        $section->addTitle('Struktur Kurikulum Pembelajaran', 2);
+        $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Struktur Kurikulum', 2);
         
         $classes = $config['classes'] ?? [];
         $kurikulumRows = $config['strukturKurikulum'] ?? [];
@@ -348,7 +348,7 @@ class PanduanOrangTuaWordExporter
 
         // III.B. Jam Pembelajaran Sekolah
         $section->addTextBreak(1);
-        $section->addTitle('III.B. Jam Pembelajaran Sekolah', 2);
+        $section->addTitle(self::getSectionTitle('jam_belajar', $config, 'III.B. Jam Pembelajaran Sekolah'), 2);
 
         $jamBelajarRows = $config['jamBelajar']['rows'] ?? [];
         $catatanJam = $config['jamBelajar']['catatan'] ?? '';
@@ -386,24 +386,24 @@ class PanduanOrangTuaWordExporter
 
         // III.C, D, E Prose sections
         $section->addTextBreak(1);
-        $section->addTitle('III.C. Fase Pembelajaran dan Syarat Kelanjutan Fase', 2);
+        $section->addTitle(self::getSectionTitle('kurikulum_fase', $config, 'III.C. Fase Pembelajaran dan Syarat Kelanjutan Fase'), 2);
         $section->addText($config['kurikulumFase'] ?? '', null, 'Justified');
 
         $section->addTextBreak(1);
-        $section->addTitle('III.D. Sistem Penilaian', 2);
+        $section->addTitle(self::getSectionTitle('sistem_penilaian', $config, 'III.D. Sistem Penilaian'), 2);
         $section->addText($config['sistemPenilaian'] ?? '', null, 'Justified');
 
         $section->addTextBreak(1);
-        $section->addTitle('III.E. Lain-lain', 2);
+        $section->addTitle(self::getSectionTitle('kurikulum_lain', $config, 'III.E. Lain-lain'), 2);
         $section->addText($config['kurikulumLain'] ?? '', null, 'Justified');
 
         // 6. BAB IV. Program Kesiswaan
         $section = $phpWord->addSection();
-        $section->addTitle('BAB IV: Program Kesiswaan', 1);
+        $section->addTitle(self::getSectionTitle('bab_iv_header', $config, 'BAB IV: Program Kesiswaan'), 1);
         
-        $section->addTitle('IV.A. Program Pengembangan Karakter (SIPP)', 2);
+        $section->addTitle(self::getSectionTitle('kesiswaan_sipp', $config, 'IV.A. PROGRAM PENGEMBANGAN KARAKTER'), 2);
         $section->addText($config['kesiswaanSipp'] ?? '', null, 'Justified');
-
+ 
         // Kesiswaan SIPP Table (if program kerja mapping is configured)
         $sippTable = $config['kesiswaanSippTable'] ?? [];
         if (!empty($sippTable)) {
@@ -413,7 +413,7 @@ class PanduanOrangTuaWordExporter
             $sTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
             $sTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
             $sTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
-
+ 
             $sNo = 1;
             foreach ($sippTable as $row) {
                 // Program Kerja name lookup
@@ -424,11 +424,11 @@ class PanduanOrangTuaWordExporter
                 $sTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
             }
         }
-
+ 
         // IV.B. Program Ekstrakurikuler
         $section->addTextBreak(1);
-        $section->addTitle('IV.B. Program Ekstrakurikuler', 2);
-
+        $section->addTitle(self::getSectionTitle('ekstrakurikuler', $config, 'IV.B. PROGRAM EKSTRAKURIKULER'), 2);
+ 
         $ekskul = $config['ekstrakurikuler'] ?? [];
         $ekskulTable = $section->addTable($tableStyle);
         $ekskulTable->addRow();
@@ -437,14 +437,14 @@ class PanduanOrangTuaWordExporter
         $ekskulTable->addCell(1500, $headerStyle)->addText('Sifat', $headerTextStyle, 'Center');
         $ekskulTable->addCell(1500, $headerStyle)->addText('Kuota', $headerTextStyle, 'Center');
         $ekskulTable->addCell(2500, $headerStyle)->addText('Tempat Pelaksanaan', $headerTextStyle);
-
+ 
         $ekNo = 1;
         foreach ($ekskul as $e) {
             $name = $e['nama_ekskul'] ?? $e['nama'] ?? '-';
             $wajib = $e['is_wajib'] ?? ($e['pembina'] ? 'Pilihan' : '-');
             $kuota = $e['kuota'] ?? '-';
             $tempat = $e['tempat_pelaksanaan'] ?? $e['jadwal'] ?? '-';
-
+ 
             $ekskulTable->addRow();
             $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
             $ekskulTable->addCell(3000)->addText($name, $boldCellTextStyle);
@@ -452,19 +452,19 @@ class PanduanOrangTuaWordExporter
             $ekskulTable->addCell(1500)->addText($kuota, $cellTextStyle, 'Center');
             $ekskulTable->addCell(2500)->addText($tempat, $cellTextStyle);
         }
-
+ 
         // IV.C. Program Kokurikuler
         $kokurikulerTable = $config['kokurikulerTable'] ?? [];
         if (!empty($kokurikulerTable)) {
             $section->addTextBreak(1);
-            $section->addTitle('IV.C. Program Kokurikuler', 2);
+            $section->addTitle(self::getSectionTitle('kokurikuler', $config, 'IV.C. PROGRAM KOKURIKULER'), 2);
             
             $kTable = $section->addTable($tableStyle);
             $kTable->addRow();
             $kTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
             $kTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
             $kTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
-
+ 
             $kNo = 1;
             foreach ($kokurikulerTable as $row) {
                 $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
@@ -474,17 +474,17 @@ class PanduanOrangTuaWordExporter
                 $kTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
             }
         }
-
+ 
         // 7. BAB V. Budaya Sekolah
         $section = $phpWord->addSection();
-        $section->addTitle('BAB V: Budaya Sekolah: GREAT YAKOBIAN', 1);
-
+        $section->addTitle(self::getSectionTitle('budaya_sekolah', $config, 'BAB V: Budaya Sekolah: GREAT YAKOBIAN'), 1);
+ 
         $great = $config['greatYakobian'] ?? [];
         foreach ($great as $g) {
             $section->addTitle(($g['key'] ?? '') . ': ' . ($g['title'] ?? ''), 2);
             $section->addText($g['desc'] ?? '', null, 'Justified');
         }
-
+ 
         $section->addTextBreak(1);
         $section->addTitle('Pembiasaan Budaya Sekolah', 2);
         $budaya = $config['budayaSekolah'] ?? [];
@@ -492,12 +492,12 @@ class PanduanOrangTuaWordExporter
             $section->addTitle(($b['nama'] ?? '') . ' - ' . ($b['full'] ?? ''), 3);
             $section->addText($b['desc'] ?? '', null, 'Justified');
         }
-
+ 
         // 8. BAB VI. Peraturan Sekolah
         $section = $phpWord->addSection();
-        $section->addTitle('BAB VI: Peraturan Sekolah', 1);
-
-        $section->addTitle('VI.A. Peraturan dan Tata Tertib Sekolah', 2);
+        $section->addTitle(self::getSectionTitle('bab_vi_header', $config, 'BAB VI: Peraturan Sekolah'), 1);
+ 
+        $section->addTitle(self::getSectionTitle('peraturan_umum', $config, 'VI.A. Peraturan dan Tata Tertib Sekolah'), 2);
         
         $section->addTitle('Kewajiban Orang Tua dan Siswa', 3);
         $kewajiban = $config['tataTertib']['kewajiban'] ?? [];
@@ -508,7 +508,7 @@ class PanduanOrangTuaWordExporter
         } else {
             $section->addText($kewajiban, null, 'Justified');
         }
-
+ 
         $section->addTitle('Hak Orang Tua dan Siswa', 3);
         $hak = $config['tataTertib']['hak'] ?? [];
         if (is_array($hak)) {
@@ -518,7 +518,7 @@ class PanduanOrangTuaWordExporter
         } else {
             $section->addText($hak, null, 'Justified');
         }
-
+ 
         $section->addTitle('Larangan', 3);
         $larangan = $config['tataTertib']['larangan'] ?? [];
         if (is_array($larangan)) {
@@ -528,11 +528,11 @@ class PanduanOrangTuaWordExporter
         } else {
             $section->addText($larangan, null, 'Justified');
         }
-
+ 
         $section->addTextBreak(1);
-        $section->addTitle('VI.B. Pelanggaran dan Sanksi', 2);
+        $section->addTitle(self::getSectionTitle('pelanggaran_sanksi', $config, 'VI.B. Pelanggaran dan Sanksi'), 2);
         $section->addText($config['pelanggaranSanksi'] ?? '', null, 'Justified');
-
+ 
         $sanksi = $config['tataTertib']['sanksi'] ?? [];
         if (!empty($sanksi)) {
             $section->addTitle('Sanksi Kategori', 3);
@@ -544,54 +544,62 @@ class PanduanOrangTuaWordExporter
                 $section->addText($sanksi, null, 'Justified');
             }
         }
-
+ 
         $section->addTextBreak(1);
-        $section->addTitle('VI.C. Poin Prestasi', 2);
+        $section->addTitle(self::getSectionTitle('poin_prestasi', $config, 'VI.C. Poin Prestasi'), 2);
         $section->addText($config['poinPrestasi'] ?? '', null, 'Justified');
-
+ 
         $section->addTextBreak(1);
-        $section->addTitle('VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar', 2);
+        $section->addTitle(self::getSectionTitle('apresiasi_lomba', $config, 'VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar'), 2);
         $section->addText($config['apresiasiLomba'] ?? '', null, 'Justified');
-
+ 
         // 9. BAB VII. Penghargaan Siswa (Parsing HTML)
         $section = $phpWord->addSection();
-        $section->addTitle('BAB VII: Penetapan Penghargaan Siswa Berprestasi', 1);
+        $section->addTitle(self::getSectionTitle('penghargaan_siswa', $config, 'BAB VII: Penetapan Penghargaan Siswa Berprestasi'), 1);
         $penghargaan = $config['penghargaanSiswa'] ?? '';
         if ($penghargaan) {
             self::addHtmlSafe($section, $penghargaan);
         }
-
+ 
         // 10. BAB VIII. Perpustakaan (Parsing HTML)
         $section = $phpWord->addSection();
-        $section->addTitle('BAB VIII: Perpustakaan', 1);
+        $section->addTitle(self::getSectionTitle('perpustakaan', $config, 'BAB VIII: Perpustakaan'), 1);
         $perpus = $config['perpustakaan'] ?? '';
         if ($perpus) {
             self::addHtmlSafe($section, $perpus);
         }
-
+ 
         return $phpWord;
     }
-
+ 
+    private static function getSectionTitle($id, $config, $default)
+    {
+        if (isset($config['customSectionTitles']) && isset($config['customSectionTitles'][$id])) {
+            return $config['customSectionTitles'][$id];
+        }
+        return $default;
+    }
+ 
     private static function addHtmlSafe($section, $html)
     {
         if (!$html) {
             return;
         }
-
+ 
         // Strip images to avoid local/remote file loading issues in PHPWord
         $html = preg_replace('/<img[^>]*>/i', '', $html);
         $html = str_replace(["\r", "\n"], '', $html);
-
+ 
         $dom = new \DOMDocument();
         libxml_use_internal_errors(true);
         $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
-
+ 
         if ($loaded && $dom->documentElement) {
             self::parseNode($section, $dom->documentElement);
         }
     }
-
+ 
     private static function parseNode($context, $node, $style = [])
     {
         foreach ($node->childNodes as $child) {
@@ -603,7 +611,7 @@ class PanduanOrangTuaWordExporter
             } elseif ($child->nodeType === XML_ELEMENT_NODE) {
                 $tagName = strtolower($child->nodeName);
                 $newStyle = $style;
-
+ 
                 switch ($tagName) {
                     case 'strong':
                     case 'b':
@@ -671,7 +679,7 @@ class PanduanOrangTuaWordExporter
             }
         }
     }
-
+ 
     private static function parseList($section, $listNode, $type)
     {
         foreach ($listNode->childNodes as $li) {
@@ -681,7 +689,7 @@ class PanduanOrangTuaWordExporter
             }
         }
     }
-
+ 
     private static function deepClean($data)
     {
         if (is_string($data)) {
@@ -694,7 +702,7 @@ class PanduanOrangTuaWordExporter
         }
         return $data;
     }
-
+ 
     private static function cleanText($text)
     {
         if (!is_string($text)) {
@@ -707,7 +715,7 @@ class PanduanOrangTuaWordExporter
         // Replace ampersands with 'dan' to ensure XML compliance
         return str_replace('&', 'dan', $text);
     }
-
+ 
     private static function getProgramKerjaName($id, $config)
     {
         if (!$id) return '-';
