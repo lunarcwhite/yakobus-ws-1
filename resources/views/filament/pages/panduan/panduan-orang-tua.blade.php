@@ -1,7 +1,6 @@
 <x-filament-panels::page>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
-  <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -393,6 +392,59 @@
     .dark .bg-white {
       background-color: #000000ff !important;
     }
+    /* CKEditor Custom Styling */
+    .ck-editor__editable_inline {
+      min-height: 150px;
+      color: #111827 !important;
+    }
+    .dark .ck-editor__editable_inline {
+      background-color: #1f2937 !important;
+      color: #f3f4f6 !important;
+    }
+    .dark .ck-toolbar {
+      background-color: #374151 !important;
+      border-color: #4b5563 !important;
+    }
+    .dark .ck-button {
+      color: #f3f4f6 !important;
+    }
+    .dark .ck-button:hover {
+      background-color: #4b5563 !important;
+    }
+    .dark .ck-button.ck-on {
+      background-color: #050F54 !important;
+      color: white !important;
+    }
+    .ck.ck-editor {
+      color: #111827 !important;
+    }
+    /* Restoring lists inside CKEditor (Tailwind override) */
+    .ck-content ol, .ck-content ul {
+      padding-left: 2.5rem !important;
+      margin-top: 1em !important;
+      margin-bottom: 1em !important;
+    }
+    .ck-content ul {
+      list-style-type: disc !important;
+    }
+    .ck-content ol {
+      list-style-type: decimal !important;
+    }
+    /* Fix image overflow */
+    .ck-content img, .prose img, .rich-text-editor img {
+      max-width: 100% !important;
+      height: auto !important;
+    }
+    /* Fix CKEditor table borders */
+    .ck-content table {
+      border-collapse: collapse !important;
+      width: 100% !important;
+      margin: 1em 0 !important;
+    }
+    .ck-content table td, .ck-content table th {
+      border: 1px solid #bfbfbf !important;
+      padding: 8px 12px !important;
+    }
   </style>
 
   <div id="toast-container"></div>
@@ -407,20 +459,20 @@
           <h1 class="text-xl font-bold text-gray-900 dark:text-gray-100">📘 Panduan Orang Tua</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button class="btn btn-secondary" onclick="importJson()">
+          <button type="button" class="btn btn-secondary" onclick="importJson()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
             Import
           </button>
-          <button class="btn btn-secondary" onclick="exportJson()">
+          <button type="button" class="btn btn-secondary" onclick="exportJson()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
             Export
           </button>
-          <button class="btn btn-danger" onclick="resetConfig()">↺ Reset</button>
-          <button class="btn btn-success" onclick="saveDraft()">💾 Simpan</button>
+          <button type="button" class="btn btn-danger" onclick="resetConfig()">↺ Reset</button>
+          <button type="button" class="btn btn-success" onclick="saveDraft()">💾 Simpan</button>
           <a class="btn btn-secondary" href="{{ asset('Panduan/panduan-orangtua-master.pdf') }}" download>
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path
@@ -428,7 +480,13 @@
             </svg>
             Download PDF
           </a>
-          <button class="btn btn-primary" onclick="openPreview()">
+          <button type="button" class="btn btn-secondary" onclick="downloadWord()">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Download Word
+          </button>
+          <button type="button" class="btn btn-primary" onclick="openPreview()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               <path
@@ -439,10 +497,10 @@
         </div>
       </div>
       <div class="px-8 pb-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-        <span class="badge">T.A. <span id="header-ay">2024/2025</span></span>
+        <span class="badge" wire:ignore>T.A. <span id="header-ay">2024/2025</span></span>
         <span>•</span>
         <label class="font-bold text-gray-700 dark:text-gray-300">Unit Sekolah:</label>
-        <select id="unit-select" onchange="changeUnit(this.value)" class="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded px-2 py-0.5 text-xs text-gray-900 dark:text-gray-100 font-bold focus:ring-1 focus:ring-blue-500 focus:outline-none">
+        <select id="unit-select" wire:ignore onchange="changeUnit(this.value)" class="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded px-2 py-0.5 text-xs text-gray-900 dark:text-gray-100 font-bold focus:ring-1 focus:ring-blue-500 focus:outline-none">
           <option value="SMA">SMA</option>
           <option value="SMP">SMP</option>
           <option value="SD">SD</option>
@@ -450,11 +508,11 @@
         </select>
         <span>•</span>
         <label class="font-bold text-gray-700 dark:text-gray-300">Versi Draf (DB):</label>
-        <select id="draft-select" onchange="changeDraft(this.value)" class="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded px-2 py-0.5 text-xs text-gray-900 dark:text-gray-100 font-bold focus:ring-1 focus:ring-blue-500 focus:outline-none">
+        <select id="draft-select" wire:ignore onchange="changeDraft(this.value)" class="bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded px-2 py-0.5 text-xs text-gray-900 dark:text-gray-100 font-bold focus:ring-1 focus:ring-blue-500 focus:outline-none">
           <!-- Populated dynamically via JS -->
         </select>
-        <button class="btn btn-secondary !py-0.5 !px-2 text-[10px]" onclick="createNewVersion()" title="Buat Versi Draf Baru">+ Baru</button>
-        <button class="btn btn-danger !py-0.5 !px-2 text-[10px]" onclick="deleteCurrentVersion()" title="Hapus Versi Draf Ini">Hapus</button>
+        <button type="button" class="btn btn-secondary !py-0.5 !px-2 text-[10px]" onclick="createNewVersion()" title="Buat Versi Draf Baru">+ Baru</button>
+        <button type="button" class="btn btn-danger !py-0.5 !px-2 text-[10px]" onclick="deleteCurrentVersion()" title="Hapus Versi Draf Ini">Hapus</button>
         <span>•</span>
         <span id="last-saved">Belum disimpan</span>
         <span>•</span>
@@ -468,11 +526,16 @@
       <!-- Section navigation -->
       <aside class="card !p-3 h-fit" style="position: sticky; top: 20px;">
         <div class="text-[10px] font-bold text-gray-400 px-2 mb-2 tracking-wider">BAGIAN DOKUMEN</div>
-        <div id="section-nav"></div>
+        <div id="section-nav" wire:ignore></div>
+        <div class="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-center">
+          <button type="button" onclick="addDynamicSectionPrompt()" class="btn btn-secondary !py-1.5 !px-3 text-xs w-full justify-center">
+            ➕ Tambah Menu/Sub-Menu
+          </button>
+        </div>
       </aside>
 
       <!-- Active section content -->
-      <section id="section-content"></section>
+      <section id="section-content" wire:ignore></section>
 
     </div>
   </div>
@@ -502,8 +565,31 @@
       },
       deleteVersion: async function(unitCode, draftId) {
         return await @this.deleteVersionAction(unitCode, draftId);
+      },
+      generateWordDocx: async function(draftId) {
+        return await @this.generateWordDocx(draftId);
       }
     };
+
+    async function downloadWord() {
+      if (!selectedDraftId) {
+        showToast('Draf tidak ditemukan atau belum disimpan.', 'error');
+        return;
+      }
+      showToast('⏳ Memproses dokumen Word...', 'info');
+      try {
+        const res = await window.dbActions.generateWordDocx(selectedDraftId);
+        if (res && res.success) {
+          showToast('📥 Mengunduh dokumen Word...');
+          window.location.href = res.url;
+        } else {
+          showToast('❌ Gagal: ' + (res.message || 'Gagal membuat file'), 'error');
+        }
+      } catch (e) {
+        showToast('❌ Gagal mengunduh dokumen Word', 'error');
+        console.error(e);
+      }
+    }
   </script>
 
   <!-- JS Files -->

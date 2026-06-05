@@ -10,6 +10,8 @@ use App\Models\Employee;
 use App\Models\PanduanOrangTua as ModelsPanduanOrangTua;
 use App\Models\BranchKelas as ModelsBranchKelas;
 use App\Models\PenjadwalanKelas as ModelsPenjadwalanKelas;
+use App\Services\PanduanOrangTuaWordExporter;
+use PhpOffice\PhpWord\IOFactory;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
@@ -382,5 +384,37 @@ class PanduanOrangTua extends Page
             ];
         }
         return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+    }
+
+    public function generateWordDocx($draftId)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if (!$draft) {
+            return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+        }
+
+        $orgMap = [1 => 'TK', 2 => 'SD', 3 => 'SMP', 4 => 'SMA'];
+        $unitCode = $orgMap[$draft->id_organization] ?? 'SMA';
+
+        $config = $draft->konten_json;
+
+        // Build the Word document
+        $phpWord = PanduanOrangTuaWordExporter::export($config, $unitCode);
+        $writer = IOFactory::createWriter($phpWord, 'Word2007');
+
+        $filename = "Panduan_Orang_Tua_{$unitCode}.docx";
+        $publicPath = public_path("Panduan/{$filename}");
+
+        $dir = dirname($publicPath);
+        if (!file_exists($dir)) {
+            mkdir($dir, 0777, true);
+        }
+        $writer->save($publicPath);
+
+        return [
+            'success' => true,
+            'filename' => $filename,
+            'url' => asset("Panduan/{$filename}") . '?t=' . time(),
+        ];
     }
 }

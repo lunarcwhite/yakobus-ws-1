@@ -618,12 +618,57 @@ function computeConflicts() {
 // =================== NAV ===================
 function renderNav() {
   const nav = document.getElementById('section-nav');
-  nav.innerHTML = SECTIONS.map((s) => `
-    <div class="nav-item ${s.id === activeSection ? 'active' : ''}" onclick="setSection('${s.id}')">
-      <span style="width:18px;text-align:center">${s.icon}</span>
-      <span style="flex:1">${s.label}</span>
-    </div>
-  `).join('');
+  if (!CONFIG.dynamicSections) {
+    CONFIG.dynamicSections = [];
+  }
+  
+  let html = '';
+  
+  SECTIONS.forEach((s) => {
+    if (s.isHeader) {
+      html += `
+        <div class="text-[11px] font-bold text-gray-500 dark:text-gray-400 mt-4 mb-1.5 px-2 tracking-wider uppercase flex items-center gap-1.5" style="padding-top: 4px;">
+          <span style="width:18px;text-align:center">${s.icon}</span>
+          <span style="flex:1">${s.label}</span>
+        </div>
+      `;
+    } else {
+      const isSub = !!s.parent;
+      html += `
+        <div class="nav-item ${s.id === activeSection ? 'active' : ''}" onclick="setSection('${s.id}')" ${isSub ? 'style="padding-left: 24px;"' : ''}>
+          <span style="width:18px;text-align:center">${s.icon}</span>
+          <span style="flex:1; ${isSub ? 'font-size:12.5px;' : ''}">${s.label}</span>
+        </div>
+      `;
+    }
+    
+    // Render dynamic sub-sections that have this core section as parent
+    const subMenus = CONFIG.dynamicSections.filter(ds => ds.parentId === s.id);
+    subMenus.forEach(sm => {
+      html += `
+        <div class="nav-item ${sm.id === activeSection ? 'active' : ''}" onclick="setSection('${sm.id}')" style="padding-left: 36px;">
+          <span style="width:18px;text-align:center">${sm.icon || '📄'}</span>
+          <span style="flex:1; font-size:12px;">${escAttr(sm.label || sm.title)}</span>
+        </div>
+      `;
+    });
+  });
+  
+  // Render dynamic sections with no parent
+  const rootDynamic = CONFIG.dynamicSections.filter(ds => !ds.parentId || ds.parentId === 'none');
+  if (rootDynamic.length > 0) {
+    html += `<div class="text-[10px] font-bold text-gray-400 px-2 mt-4 mb-2 tracking-wider">MENU TAMBAHAN</div>`;
+    rootDynamic.forEach(sm => {
+      html += `
+        <div class="nav-item ${sm.id === activeSection ? 'active' : ''}" onclick="setSection('${sm.id}')">
+          <span style="width:18px;text-align:center">${sm.icon || '📄'}</span>
+          <span style="flex:1">${escAttr(sm.label || sm.title)}</span>
+        </div>
+      `;
+    });
+  }
+  
+  nav.innerHTML = html;
 }
 
 function setSection(id) {
@@ -1353,38 +1398,162 @@ function setPathValue(obj, path, val) {
 }
 
 function renderSection() {
+  if (window.activeEditors) {
+    window.activeEditors.forEach(editor => {
+      if (editor && typeof editor.remove === 'function') {
+        editor.remove();
+      }
+    });
+  }
+  window.activeEditors = [];
+
   const fn = sectionRenderers[activeSection];
-  document.getElementById('section-content').innerHTML = fn ? fn() : '<div class="card">Section belum dibuat</div>';
+  let contentHtml = '';
+  
+  if (fn) {
+    contentHtml = fn();
+  } else {
+    // Check if it is a dynamic section
+    const ds = (CONFIG.dynamicSections || []).find(s => s.id === activeSection);
+    if (ds) {
+      contentHtml = `
+        <div class="card">
+          <div class="flex justify-between items-center card-title" style="padding-bottom:12px; border-bottom:1px solid #f3f4f6; margin-bottom:16px;">
+            <span class="flex items-center gap-2" style="font-weight:700;">📄 Edit Menu Dinamis: ${escAttr(ds.title)}</span>
+            <button type="button" onclick="deleteDynamicSection('${ds.id}')" class="btn btn-danger !py-1 !px-2 text-xs">🗑️ Hapus Menu</button>
+          </div>
+          
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="field-label">Judul Menu</label>
+              <input class="field-input" value="${escAttr(ds.title)}" oninput="updateDynamicSectionTitle('${ds.id}', this.value)">
+            </div>
+            <div>
+              <label class="field-label">Parent Menu (Sub-Menu Dari)</label>
+              <select class="field-input" onchange="updateDynamicSectionParent('${ds.id}', this.value)">
+                <option value="none">-- Tanpa Parent (Menu Utama) --</option>
+                ${SECTIONS.filter(s => !s.isHeader).map(s => `<option value="${s.id}" ${ds.parentId === s.id ? 'selected' : ''}>${escAttr(s.label)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          
+          <label class="field-label">Konten Halaman</label>
+          <div class="rich-text-editor" data-dynamic-id="${ds.id}" style="min-height: 250px; background: white; margin-top: 8px;"></div>
+        </div>
+      `;
+    } else {
+      contentHtml = '<div class="card">Section belum dibuat</div>';
+    }
+  }
+  
+  document.getElementById('section-content').innerHTML = contentHtml;
 
   const richEditors = document.querySelectorAll('.rich-text-editor');
   richEditors.forEach(el => {
+    let initialValue = '';
+    const dynamicId = el.dataset.dynamicId;
     const fieldKey = el.dataset.field;
-    let initialValue = getPathValue(CONFIG, fieldKey) || '';
+    const isDynamic = !!dynamicId;
     
-    if (Array.isArray(initialValue)) {
-      initialValue = '<ul>' + initialValue.map(item => `<li>${item}</li>`).join('') + '</ul>';
-    } else if (initialValue && !initialValue.includes('<p>') && !initialValue.includes('<br>') && !initialValue.includes('<li>')) {
-      initialValue = initialValue.split('\n').map(p => p.trim() ? `<p>${p}</p>` : '').join('');
+    if (isDynamic) {
+      const ds = (CONFIG.dynamicSections || []).find(s => s.id === dynamicId);
+      initialValue = ds ? (ds.content || '') : '';
+    } else {
+      initialValue = getPathValue(CONFIG, fieldKey) || '';
+      
+      if (Array.isArray(initialValue)) {
+        initialValue = '<ul>' + initialValue.map(item => `<li>${item}</li>`).join('') + '</ul>';
+      } else if (initialValue && !initialValue.includes('<p>') && !initialValue.includes('<br>') && !initialValue.includes('<li>')) {
+        initialValue = initialValue.split('\n').map(p => p.trim() ? `<p>${p}</p>` : '').join('');
+      }
     }
     
     el.innerHTML = initialValue;
-    const quill = new Quill(el, {
-      theme: 'snow',
-      modules: {
-        toolbar: [
-          [{ 'header': [1, 2, 3, false] }],
-          ['bold', 'italic', 'underline', 'strike'],
-          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-          ['clean']
-        ]
+    
+    tinymce.init({
+      target: el,
+      base_url: 'https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2',
+      suffix: '.min',
+      height: 500,
+      min_height: 400,
+      max_height: 800,
+      menubar: false,
+      skin: document.documentElement.classList.contains('dark') ? 'oxide-dark' : 'oxide',
+      content_css: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+      plugins: 'table lists image code link autoresize',
+      toolbar: 'undo redo | blocks | bold italic underline | numlist bullist | table image | code',
+      paste_data_images: true,
+      images_upload_handler: (blobInfo) => new Promise((resolve) => {
+        resolve('data:' + blobInfo.blob().type + ';base64,' + blobInfo.base64());
+      }),
+      content_style: 'body { font-family: Inter,Helvetica,Arial,sans-serif; font-size: 15px; line-height: 1.6; padding: 16px; } img { max-width: 100%; height: auto; } table { border-collapse: collapse; width: 100%; } table th, table td { border: 1px solid #bfbfbf; padding: 8px 12px; }',
+      setup: (editor) => {
+        window.activeEditors.push(editor);
+        editor.on('change keyup input', () => {
+          const html = editor.getContent();
+          if (isDynamic) {
+            const ds = (CONFIG.dynamicSections || []).find(s => s.id === dynamicId);
+            if (ds) ds.content = html;
+          } else {
+            setPathValue(CONFIG, fieldKey, html);
+          }
+        });
       }
     });
-    quill.on('text-change', () => {
-      let html = quill.root.innerHTML;
-      if (html === '<p><br></p>') html = '';
-      setPathValue(CONFIG, fieldKey, html);
-    });
   });
+}
+
+function addDynamicSectionPrompt() {
+  const title = prompt("Masukkan nama menu/sub-menu baru:");
+  if (!title) return;
+  
+  if (!CONFIG.dynamicSections) {
+    CONFIG.dynamicSections = [];
+  }
+  
+  const id = 'dynamic_' + Math.random().toString(36).slice(2, 9);
+  
+  let defaultParent = 'none';
+  if (SECTIONS.some(s => s.id === activeSection)) {
+    defaultParent = activeSection;
+  }
+  
+  CONFIG.dynamicSections.push({
+    id: id,
+    title: title,
+    label: title,
+    parentId: defaultParent === 'none' ? null : defaultParent,
+    content: '<p>Tulis konten di sini...</p>',
+    icon: '📄'
+  });
+  
+  activeSection = id;
+  refresh();
+}
+
+function updateDynamicSectionTitle(id, newTitle) {
+  const ds = (CONFIG.dynamicSections || []).find(s => s.id === id);
+  if (ds) {
+    ds.title = newTitle;
+    ds.label = newTitle;
+    renderNav();
+  }
+}
+
+function updateDynamicSectionParent(id, parentId) {
+  const ds = (CONFIG.dynamicSections || []).find(s => s.id === id);
+  if (ds) {
+    ds.parentId = parentId === 'none' ? null : parentId;
+    renderNav();
+  }
+}
+
+function deleteDynamicSection(id) {
+  if (!confirm("Apakah Anda yakin ingin menghapus menu ini beserta seluruh isinya?")) return;
+  
+  CONFIG.dynamicSections = (CONFIG.dynamicSections || []).filter(s => s.id !== id);
+  activeSection = 'cover';
+  refresh();
 }
 
 // =================== INIT ===================
