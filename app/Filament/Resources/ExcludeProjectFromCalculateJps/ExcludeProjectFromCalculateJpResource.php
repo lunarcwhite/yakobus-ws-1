@@ -28,36 +28,50 @@ class ExcludeProjectFromCalculateJpResource extends Resource
 
     protected static ?int $navigationSort = 98;
 
-    protected static ?string $pluralModelLabel = 'Project yang JP nya tidak perlu dihitung';
+    protected static ?string $pluralModelLabel = 'Project/Event yang JP nya tidak perlu dihitung';
 
-    protected static ?string $recordTitleAttribute = 'id_program_kerja';
+    protected static ?string $recordTitleAttribute = 'id_tanggal_pelaksanaan_kegiatan';
 
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                Select::make('id_program_kerja')
-                    ->label('Project')
+                Select::make('id_tanggal_pelaksanaan_kegiatan')
+                    ->label('Event / Tanggal Pelaksanaan')
                     ->searchable()
                     ->preload()
-                    ->relationship('programKerja', 'nama_program_kerja')
+                    ->relationship('tanggalPelaksanaanKegiatan', 'nama_kegiatan')
+                    ->getOptionLabelFromRecordUsing(fn($record) => "{$record->nama_event_dengan_tanggal} (Project: {$record->programKerja?->nama_program_kerja})")
                     ->required()
-                    ->columnSpanFull()
+                    ->columnSpanFull(),
+                TextInput::make('custom_jp')
+                    ->numeric()
+                    ->default(1)
+                    ->required()
+                    ->label('Custom JP')
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('id_program_kerja')
+            ->recordTitleAttribute('id_tanggal_pelaksanaan_kegiatan')
             ->columns([
-                TextColumn::make('programKerja.nama_program_kerja')
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                    ->label('Event')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                     ->label('Project')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('programKerja.organization.nama_organization')
+                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
                     ->label('Unit/division')
                     ->searchable()
+                    ->sortable(),
+                TextColumn::make('custom_jp')
+                    ->label('Custom JP')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

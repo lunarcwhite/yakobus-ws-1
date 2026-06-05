@@ -5,10 +5,10 @@ namespace App\Filament\Resources\ProgramKerjas\Tables;
 use App\Enums\StatusApproval;
 use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
-use App\Filament\Components\StatusKepemilikanText;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\DisplayProjectHelper;
-use App\Filament\Helpers\PlafonBadgeHelper;
+use App\Filament\Components\Fields\StatusKepemilikanText;
+use App\Utils\Budget\DisplayBudgetProjectHelper;
+use App\Utils\ProgramKerja\DisplayProjectHelper;
+use App\Utils\Budget\PlafonBadgeHelper;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\KategoriProgramKerja;
@@ -18,11 +18,12 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Slug\PicProject;
-use App\Utils\BudgetItemCounter;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\KategoriOutcomeMaper;
-use App\Utils\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
+use App\Utils\Budget\BudgetItemCounter;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Formater\KategoriOutcomeMaper;
+use App\Utils\Formater\ProgramKerjaPicPicker;
+use App\Utils\Database\QueryUtils;
+use App\Utils\Budget\BudgetStat;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -144,7 +145,7 @@ class ProgramKerjasTable
             ->striped()
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: QueryUtils::getGrandTotalOwnerUnit([
+                    amount: BudgetStat::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
                             : $user->id_organization,
@@ -359,7 +360,7 @@ class ProgramKerjasTable
                                 $newTgl->biWeeklyDates()->save($newBiweekly);
                             }
 
-                            \App\Jobs\OccuranceDatesProjectJob::dispatch($newTgl);
+                            OccuranceDatesProjectJob::dispatch($newTgl);
                         }
 
                         // Replicate anggaranProgramKerja

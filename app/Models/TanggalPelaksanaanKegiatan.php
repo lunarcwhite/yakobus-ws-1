@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
-use App\Utils\FormatRangeTanggal;
+use App\Utils\Formater\FormatRangeTanggal;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +15,23 @@ use Spatie\Activitylog\Traits\LogsActivity;
 class TanggalPelaksanaanKegiatan extends Model
 {
     use LogsActivity;
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+            }
+        });
+    }
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -254,6 +271,11 @@ class TanggalPelaksanaanKegiatan extends Model
 
     public function rincianHonor()
     {
-        return $this->hasMany(RincianHonor::class, 'id_tanggal_pelaksanaan_kegiatan');
+        return $this->hasMany(HonorNonEkskur::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
+
+    public function excludeFromCalculateJp()
+    {
+        return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
     }
 }

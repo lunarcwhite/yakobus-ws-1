@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\TextInputColumn;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -62,6 +63,22 @@ class AppServiceProvider extends ServiceProvider
                 })
                 ->step(10000)
                 ->numeric(false);
+
+            return $this;
+        });
+
+        TextInputColumn::macro('moneyInput', function () {
+            /** @var TextInputColumn $this */
+            $this->prefix('Rp ')
+                ->mask(RawJs::make('$money($input)'))
+                ->inputMode('decimal')
+                ->updateStateUsing(function ($record, $state) {
+                    $value = blank($state) ? null : (int) str_replace(',', '', $state);
+                    $record->update([
+                        $this->getName() => $value,
+                    ]);
+                    return $value;
+                });
 
             return $this;
         });

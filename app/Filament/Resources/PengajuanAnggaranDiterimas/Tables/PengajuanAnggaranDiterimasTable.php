@@ -4,8 +4,8 @@ namespace App\Filament\Resources\PengajuanAnggaranDiterimas\Tables;
 
 use App\Models\PengajuanAnggaranDiambil;
 use App\Models\PengajuanAnggaranDiterima;
-use App\Utils\FormatTerbilang;
-use App\Utils\QueryUtils;
+use App\Utils\Formater\FormatTerbilang;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;

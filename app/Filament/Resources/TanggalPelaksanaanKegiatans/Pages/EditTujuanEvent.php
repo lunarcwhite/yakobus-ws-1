@@ -7,6 +7,7 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TujuanKarakterSpiritual;
 use App\Traits\HasLoadDataAction;
 use Filament\Actions\Action;
+use Filament\Support\Exceptions\Halt;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Repeater;
@@ -64,7 +65,7 @@ class EditTujuanEvent extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Tujuan Event';
     }
 
     public function form(Schema $schema): Schema
@@ -120,7 +121,7 @@ class EditTujuanEvent extends EditRecord
                     ])->columnSpanFull(),
                 Section::make()
                     ->collapsible()
-                    ->heading('Karakter yang dituju (Hanya muncul utk program karakter & spiritualitas)')
+                    ->heading('Karakter yang dituju')
                     ->visible(function ($record) {
                         return $record->programKerja->kategoriOutcome->id_statis === 3;
                     })
@@ -136,6 +137,7 @@ class EditTujuanEvent extends EditRecord
                             ->schema([
                                 Select::make('id_tujuan_karakter_spiritual')
                                     ->preload()
+                                    ->required()
                                     ->options(
                                         TujuanKarakterSpiritual::pluck('tujuan', 'id')->toArray()
                                     )
@@ -143,6 +145,28 @@ class EditTujuanEvent extends EditRecord
                             ])
                     ])->columnSpanFull(),
             ]);
+    }
+
+    protected function beforeSave(): void
+    {
+        $record = $this->getRecord();
+
+        $isKarakterSpiritual = optional(optional($record->programKerja)->kategoriOutcome)->id_statis === 3;
+
+        if ($isKarakterSpiritual) {
+            $formState = $this->form->getRawState();
+            $items = $formState['karakterSpiritualEvent'] ?? [];
+
+            if (empty($items)) {
+                Notification::make()
+                    ->title('Karakter spiritual belum diisi')
+                    ->body('Harap pilih satu karakter yang dituju sebelum menyimpan.')
+                    ->danger()
+                    ->send();
+
+                throw new Halt;
+            }
+        }
     }
 
     protected function afterSave(): void

@@ -3,20 +3,23 @@
 namespace App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\IssuePickerFormHelper;
-use App\Filament\Helpers\ListOfCatatanExecutiveDirectorForIssuePickerFormHelper;
-use App\Filament\Helpers\OrganizationApprovalHeaderHelper;
-use App\Filament\Helpers\OrganizationValidationBadgeHelper;
-use App\Filament\Helpers\OrganizationValidationModalHelper;
+use App\Utils\ScheduleConflict\IssuePickerFormHelper;
+use App\Utils\ScheduleConflict\ListOfCatatanExecutiveDirectorForIssuePickerFormHelper;
+use App\Utils\ScheduleConflict\OrganizationApprovalHeaderHelper;
+use App\Utils\ScheduleConflict\OrganizationValidationBadgeHelper;
+use App\Utils\ScheduleConflict\OrganizationValidationModalHelper;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\RevisiProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
-use App\Utils\OrganizationApprovalIssueChecker;
-use App\Utils\OrganizationIssueListMapper;
-use App\Utils\QueryUtils;
+use App\Utils\ScheduleConflict\OrganizationApprovalIssueChecker;
+use App\Utils\Formater\OrganizationIssueListMapper;
+use App\Utils\Budget\BudgetStat;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,7 +71,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->money('IDR', locale: 'id')
                 ->state(function ($record) {
                     if (!isset(self::$memoizedGrandTotal[$record->id])) {
-                        self::$memoizedGrandTotal[$record->id] = QueryUtils::getGrandTotalOwnerUnit([
+                        self::$memoizedGrandTotal[$record->id] = BudgetStat::getGrandTotalOwnerUnit([
                             'organization_id' => $record->id
                         ]);
                     }
@@ -92,8 +95,6 @@ class ApprovalProgramKerjaPLHSTable
             TextColumn::make('validasi_isu')
                 ->label('Business Rules')
                 ->html()
-                ->wrap()
-                ->width('40%')
                 ->state(function (Organization $record) {
                     if (!isset(self::$memoizedIssuesHtml[$record->id])) {
                         self::$memoizedIssuesHtml[$record->id] = OrganizationValidationBadgeHelper::issuesBadgeHtml($record);
@@ -109,8 +110,8 @@ class ApprovalProgramKerjaPLHSTable
     {
         return Action::make('viewValidationDetails')
             ->modalHeading(fn(Organization $record) => OrganizationValidationModalHelper::heading($record))
-            ->modalContent(fn(Organization $record) => OrganizationValidationModalHelper::content($record))
             ->modalWidth('4xl')
+            ->schema(fn(Organization $record) => \App\Utils\ScheduleConflict\OrganizationIssueModalFormHelper::schema($record))
             ->modalCancelAction(false)
             ->modalSubmitActionLabel('Tutup')
             ->modalSubmitAction(fn($action) => $action->color('gray')->close())
@@ -138,6 +139,7 @@ class ApprovalProgramKerjaPLHSTable
                 // Logic Visible: Hanya muncul jika ada proker yang pending (status 4)
                 ->visible(fn(Organization $record) => $record->belum_diapprove_count > 0)
                 ->requiresConfirmation()
+                ->modalWidth('2xl')
                 ->modalHeading('Approve semua project unit/division ini?')
                 ->schema(
                     fn() => [
@@ -158,7 +160,7 @@ class ApprovalProgramKerjaPLHSTable
                         ->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)
                         ->update($payload);
 
-                    \App\Utils\CacheStd::clearProgramKerjaCache((int) $record->id);
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $record->id);
 
                     Notification::make()
                         ->title('Semua project unit/division ini telah di approve.')
@@ -185,11 +187,11 @@ class ApprovalProgramKerjaPLHSTable
                             organizationId: (int) $record->id,
                             status: [
                                 StatusApproval::DIAJUKAN_KE_PLH,
-                                StatusApproval::DIAPPROVE_PLH,
                             ],
                         );
                         $issuesList = OrganizationIssueListMapper::make($result);
-                        $schemaCache[$record->id] = IssuePickerFormHelper::schema(
+                        $schemaCache[$record->id] = IssuePickerFormHelper::schemaForOrganization(
+                            record: $record,
                             issuesList: $issuesList,
                             repeaterName: 'revisi',
                             repeaterLabel: 'Keterangan revisi',

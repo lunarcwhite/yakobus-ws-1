@@ -18,7 +18,7 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager;
-use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\RincianHonorRelationManager;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;

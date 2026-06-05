@@ -4,8 +4,8 @@ namespace App\Filament\Widgets\Anggaran;
 
 
 use App\Enums\StatusApproval;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
@@ -53,7 +53,7 @@ class AnggaranPerUnitChart extends ApexChartWidget
     protected function getOptions(): array
     {
         // TINGGAL PANGGIL: Masukkan filter status dari dropdown ke dalam utility
-        $distribusiUnit = QueryUtils::getBudgetPerUnit([
+        $distribusiUnit = BudgetStat::getBudgetPerUnit([
             'status_approval' => $this->filter
         ]);
 

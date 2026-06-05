@@ -41,7 +41,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
         $hasPlanningData = $linimasa?->status === 1;
 
         return Tab::make('Rincian Peserta')
-            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badge($hasPlanningData ? '✓' : 'i')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
             ->badgeTooltip($hasPlanningData ? 'Data peserta sudah diisi' : 'Belum ada data peserta')
             ->icon('heroicon-o-users');
@@ -276,7 +276,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             ->searchable()
                             ->preload()
                             ->live()
-                            ->required(fn (callable $get) => empty($get('employee_ids'))),
+                            ->required(fn(callable $get) => empty($get('employee_ids'))),
                         Select::make('employee_ids')
                             ->label('Pilih Guru/Karyawan Secara Langsung')
                             ->multiple()
@@ -294,7 +294,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             })
                             ->searchable()
                             ->preload()
-                            ->required(fn (callable $get) => empty($get('job_positions'))),
+                            ->required(fn(callable $get) => empty($get('job_positions'))),
                     ])
                     ->action(function (array $data) {
                         $employees = collect();

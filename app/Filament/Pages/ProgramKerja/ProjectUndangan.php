@@ -5,8 +5,8 @@ namespace App\Filament\Pages\ProgramKerja;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
-use App\Utils\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
+use App\Utils\Formater\ProgramKerjaPicPicker;
+use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -24,7 +24,7 @@ use UnitEnum;
 
 class ProjectUndangan extends Page implements HasActions, HasTable
 {
-    protected string $view = 'filament.pages.project-undangan';
+    protected string $view = 'filament.pages.program-kerja.project-undangan';
 
     use HasPageShield;
     use InteractsWithTable;
@@ -39,11 +39,10 @@ class ProjectUndangan extends Page implements HasActions, HasTable
 
     public function table(Table $table): Table
     {
-        $user = Auth::user();
-        $query = ProgramKerja::whereNot('id_organization', $user->id_organization);
+        $query = ProgramKerja::query();
         return $table
             ->query(
-                QueryUtils::applyAccessControl($query)
+                QueryUtils::applyAccessControl($query, withColaboration: true)->whereNot('id_organization', Auth::user()->id_organization ?? null)
             )
             ->filters([
                 SelectFilter::make('id_organization')

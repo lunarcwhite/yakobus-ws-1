@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Filament\Widgets\Monitoring;
+
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Enums\StatusApproval;
+use App\Enums\StatusPerencanaan;
+use App\Enums\StatusFrekuensi;
+use App\Utils\Database\QueryUtils;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Support\RawJs;
+use Illuminate\Support\Facades\Auth;
+use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
+
+class SebaranFaseEventChartWidget extends ApexChartWidget
+{
+    use HasPageShield;
+
+    public static function canView(): bool
+    {
+        return Auth::user()->hasRole('KEPALA_UNIT');
+    }
+
+    protected static ?string $chartId = 'sebaranFaseEventChartWidget';
+
+    protected static ?string $heading = 'Sebaran Fase Event';
+
+    protected static ?string $subheading = 'Distribusi jumlah event aktif berdasarkan fase pelaksanaan saat ini';
+
+    protected static ?int $sort = 3;
+
+    protected string|int|array $columnSpan = 'full';
+
+    protected function getOptions(): array
+    {
+        // 1. Dapatkan daftar event dengan Access Control
+        $eventQuery = TanggalPelaksanaanKegiatan::query()
+            ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
+
+        QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+        $events = $eventQuery->get();
+
+        $phasesCount = [
+            'Desain' => 0,
+            'Perencanaan' => 0,
+            'Persiapan' => 0,
+            'Pelaksanaan' => 0,
+            'Evaluasi' => 0,
+        ];
+
+        foreach ($events as $event) {
+            $scores = \App\Utils\Event\EventProgressCalculator::calculateEventScores($event);
+            $currentPhase = $scores['fase_berjalan'];
+            $phasesCount[$currentPhase]++;
+        }
+
+        // Palette custom: modern blue theme
+        $primaryColor = '#3b82f6';
+
+        return [
+            'chart' => [
+                'type' => 'bar',
+                'height' => 380,
+                'toolbar' => ['show' => false],
+                'fontFamily' => 'inherit',
+                'animations' => [
+                    'enabled' => true,
+                    'easing' => 'easeinout',
+                    'speed' => 800,
+                ],
+            ],
+            'plotOptions' => [
+                'bar' => [
+                    'horizontal' => false,
+                    'borderRadius' => 6,
+                    'borderRadiusApplication' => 'end',
+                    'columnWidth' => '45%',
+                    'dataLabels' => [
+                        'position' => 'top',
+                    ],
+                ],
+            ],
+            'colors' => [$primaryColor],
+            'series' => [
+                [
+                    'name' => 'Jumlah Event',
+                    'data' => array_values($phasesCount),
+                ],
+            ],
+            'xaxis' => [
+                'categories' => array_keys($phasesCount),
+                'labels' => [
+                    'style' => [
+                        'fontSize' => '12px',
+                        'fontWeight' => 600,
+                        'fontFamily' => 'inherit',
+                    ],
+                ],
+            ],
+            'yaxis' => [
+                'labels' => [
+                    'style' => [
+                        'fontSize' => '12px',
+                        'fontFamily' => 'inherit',
+                    ],
+                ],
+            ],
+            'grid' => [
+                'borderColor' => '#e5e7eb',
+                'strokeDashArray' => 4,
+                'xaxis' => ['lines' => ['show' => false]],
+                'yaxis' => ['lines' => ['show' => true]],
+            ],
+        ];
+    }
+
+    protected function extraJsOptions(): ?RawJs
+    {
+        return RawJs::make(<<<'JS'
+        {
+            dataLabels: {
+                enabled: true,
+                offsetY: -25,
+                style: {
+                    colors: ['#3b82f6'],
+                    fontSize: '13px',
+                    fontWeight: 700,
+                }
+            },
+            tooltip: {
+                y: {
+                    formatter: function (val) {
+                        return val + ' Event';
+                    }
+                }
+            }
+        }
+        JS);
+    }
+}

@@ -12,9 +12,9 @@ use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\ProgramKerjaPicPicker;
-use App\Utils\ScheduleConflictChecker;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Formater\ProgramKerjaPicPicker;
+use App\Utils\ScheduleConflict\ScheduleConflictChecker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -23,6 +23,19 @@ class ProgramKerja extends Model
     use LogsActivity;
 
     use SoftDeletes;
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
+            \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
+        });
+    }
 
     protected $table = 'program_kerja';
 
@@ -418,11 +431,6 @@ class ProgramKerja extends Model
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_program_kerja', 'id');
     }
 
-    public function pengajuanHonor()
-    {
-        return $this->hasMany(PengajuanHonor::class, 'id_program_kerja', 'id');
-    }
-
     public function approvalProposal()
     {
         return $this->hasOne(ApprovalProposal::class, 'id_program_kerja', 'id');
@@ -686,11 +694,6 @@ class ProgramKerja extends Model
     public function kategoriProgramKerja()
     {
         return $this->belongsTo(KategoriProgramKerja::class, 'id_kategori_program_kerja', 'id');
-    }
-
-    public function excludeFromCalculateJp()
-    {
-        return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_program_kerja', 'id');
     }
 
     public function programKerjaInvestasi()

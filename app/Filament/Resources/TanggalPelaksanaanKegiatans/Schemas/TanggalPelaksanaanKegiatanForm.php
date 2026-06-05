@@ -39,7 +39,8 @@ class TanggalPelaksanaanKegiatanForm
                             ->label('Nama event')
                             ->live(true),
                         TextInput::make('nama_sub_kegiatan')
-                            ->label('Nama sub event'),
+                            ->label('Nama sub event')
+                            ->placeholder('Opsional'),
                         TextInput::make('id_program_kerja')
                             ->hiddenLabel()
                             ->hidden(),
@@ -48,12 +49,11 @@ class TanggalPelaksanaanKegiatanForm
                             ->schema([
                                 TextInput::make('lokasi_kegiatan')
                                     ->placeholder('Optional'),
-                                Select::make('id_employee')
-                                    ->label('PIC Event')
-                                    ->relationship('employee', 'nama')
-                                    ->searchable()
-                                    ->preload()
-                                    ->required()
+                                \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                                    employeeFieldName: 'id_employee',
+                                    employeeLabel: 'PIC Event',
+                                    employeeRequired: true
+                                )
                             ]),
                         Section::make()
                             ->heading('Output kunci')

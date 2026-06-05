@@ -6,7 +6,7 @@ use App\Enums\StatusApproval;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;

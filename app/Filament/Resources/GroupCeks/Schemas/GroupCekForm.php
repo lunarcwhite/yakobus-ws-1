@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\GroupCeks\Schemas;
 
-use App\Utils\FormatTerbilang;
+use App\Utils\Formater\FormatTerbilang;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;

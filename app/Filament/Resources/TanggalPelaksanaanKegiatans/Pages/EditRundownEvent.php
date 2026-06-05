@@ -20,6 +20,8 @@ use App\Models\Employee;
 use Filament\Forms\Components\Repeater\TableColumn;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Traits\HasLoadNestedDataAction;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 
 class EditRundownEvent extends EditRecord
 {
@@ -71,13 +73,38 @@ class EditRundownEvent extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Rundown event';
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
+                Section::make('Project & Event Info')
+                    ->collapsible()
+                    ->columnSpanFull()
+                    ->schema([
+                        TextEntry::make('nama_kegiatan')
+                            ->label('Event')
+                            ->belowContent(fn($record) => $record->nama_sub_kegiatan ?? null),
+                        TextEntry::make('tanggal_pelaksanaan')
+                            ->label('Tanggal Pelaksanaan')
+                            ->state(function ($record) {
+                                if (!$record) {
+                                    return '-';
+                                }
+                                $firstFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->first();
+                                if (!$firstFrekuensi) {
+                                    return '-';
+                                }
+                                $start = \Carbon\Carbon::parse($firstFrekuensi->tanggal_mulai)->translatedFormat('d M Y');
+                                $end = \Carbon\Carbon::parse($firstFrekuensi->tanggal_selesai)->translatedFormat('d M Y');
+
+                                return $start === $end ? $start : "{$start} s/d {$end}";
+                            })
+                            ->icon('heroicon-o-calendar'),
+                    ])
+                    ->columns(2),
                 Hidden::make('id'),
 
                 Repeater::make('rundownTanggal')
@@ -156,11 +183,12 @@ class EditRundownEvent extends EditRecord
                                             ->modalSubmitActionLabel('Pilih')
                                             ->modalWidth('lg')
                                             ->schema([
-                                                Select::make('id_employee')
-                                                    ->hiddenLabel()
-                                                    ->options(Employee::pluck('nama', 'id')->toArray())
-                                                    ->searchable()
-                                                    ->preload(),
+                                                \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                                                    employeeFieldName: 'id_employee',
+                                                    employeeLabel: 'Pilih PIC',
+                                                    employeeRequired: false,
+                                                    defaultToCurrentUser: false
+                                                )
                                             ])
                                             ->action(function (array $data, Set $set) {
                                                 $employee = Employee::find($data['id_employee']);

@@ -4,7 +4,7 @@ namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
 use App\Models\BulanPelaporanLPJ;
 use App\Models\RealisasiAnggaran;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;

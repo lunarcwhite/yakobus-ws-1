@@ -19,6 +19,7 @@ class RincianItemPencairanAnggaran extends Model
     {
         static::saved(function ($model) {
             $model->updateParentTotal();
+            $model->clearBudgetCache();
 
             // If id_pencairan_anggaran was changed, update the old parent too
             if ($model->wasChanged('id_pencairan_anggaran')) {
@@ -34,6 +35,7 @@ class RincianItemPencairanAnggaran extends Model
 
         static::deleted(function ($model) {
             $model->updateParentTotal();
+            $model->clearBudgetCache();
         });
     }
 
@@ -63,5 +65,19 @@ class RincianItemPencairanAnggaran extends Model
     public function anggaranProgramKerja()
     {
         return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran', 'id');
+    }
+
+    public function clearBudgetCache()
+    {
+        $anggaran = $this->anggaranProgramKerja;
+        if ($anggaran && $anggaran->id_program_kerja) {
+            $progKerja = $anggaran->programKerja;
+            if ($progKerja && $progKerja->id_organization) {
+                \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                    $progKerja->id_organization,
+                    $progKerja->id_tahun_pelajaran
+                );
+            }
+        }
     }
 }

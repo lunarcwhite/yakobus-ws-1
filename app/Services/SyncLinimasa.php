@@ -24,6 +24,17 @@ class SyncLinimasa
 
         app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
+        // Insert data output kunci
+        $outputOutcomes = \App\Models\OutputOutcome::whereHas('outcome', function ($query) use ($programKerjaId) {
+            $query->where('id_program_kerja', $programKerjaId);
+        })->get();
+
+        foreach ($outputOutcomes as $outputOutcome) {
+            $record->kegiatanOutputKunci()->firstOrCreate([
+                'id_output_outcome' => $outputOutcome->id,
+            ]);
+        }
+
         // Sync Data Tambahan
         $tanggalMulaiEvent = $record->tanggal_mulai_kegiatan;
         $tanggalSelesaiEvent = $record->tanggal_selesai_kegiatan;
@@ -40,7 +51,7 @@ class SyncLinimasa
         // --- MODIFIKASI DIMULAI DI SINI ---
         // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
         $additionalTasks = [
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            ['kegiatan' => 'Melengkapi data event (lokasi, output kunci, dll)', 'output' => 'Data event lengkap', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
             ['kegiatan' => 'Sinkronisasi budget event', 'output' => 'Budget event tersinkronisasi', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}?relation=budget"],
             ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
             ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],
@@ -203,9 +214,18 @@ class SyncLinimasa
             }
         }
 
-        if ($makePicEvent) {
+        // if ($makePicEvent) {
+        //     $record->linimasaProgramKerja()
+        //         ->where('kegiatan', "Melengkapi data event (lokasi, output kunci, dll)")
+        //         ->update([
+        //             'aktual_selesai' => now(),
+        //             'status' => 1
+        //         ]);
+        // }
+
+        if ($record->updateAnggaranProgramKerja()->exists()) {
             $record->linimasaProgramKerja()
-                ->where('kegiatan', "Menentukan PIC Event")
+                ->where('kegiatan', "Sinkronisasi budget event")
                 ->update([
                     'aktual_selesai' => now(),
                     'status' => 1

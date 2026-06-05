@@ -14,11 +14,13 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Utils\BudgetItemCounter;
+use App\Utils\Budget\BudgetItemCounter;
 use Filament\Schemas\Components\Grid;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\HasLoadNestedDataAction;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 
 class EditRincianKebutuhanEventFrekuensi extends EditRecord
 {
@@ -68,13 +70,14 @@ class EditRincianKebutuhanEventFrekuensi extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Daftar Kebutuhan';
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
             ->components([
+
                 Repeater::make('kebutuhanEvent')
                     ->relationship('kebutuhanEvent')
                     ->hiddenLabel()
@@ -103,7 +106,7 @@ class EditRincianKebutuhanEventFrekuensi extends EditRecord
                                                 Select::make('id_unit')
                                                     ->label('Unit')
                                                     ->options(
-                                                        Organization::pluck('nama_organization', 'id')->toArray()
+                                                        Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray()
                                                     )
                                                     ->searchable()
                                                     ->preload(),
@@ -129,11 +132,19 @@ class EditRincianKebutuhanEventFrekuensi extends EditRecord
                             ->itemNumbers()
                             ->addActionLabel('Tambah Item')
                             ->table([
-                                TableColumn::make('Jumlah'),
                                 TableColumn::make('Kebutuhan'),
+                                TableColumn::make('Jumlah')
+                                    ->width('150px'),
                                 TableColumn::make('Durasi dibutuhkan (Hari)')
+                                    ->wrapHeader()
+                                    ->width('150px'),
                             ])
                             ->schema([
+                                Textarea::make('item_kebutuhan')
+                                    ->rows(4)
+                                    ->label('Kebutuhan')
+                                    ->placeholder('Contoh: ATK / Konsumsi')
+                                    ->required(),
                                 TextInput::make('jumlah')
                                     ->numeric()
                                     ->default(1)
@@ -141,11 +152,6 @@ class EditRincianKebutuhanEventFrekuensi extends EditRecord
                                     ->label('Jumlah')
                                     ->required(),
 
-                                Textarea::make('item_kebutuhan')
-                                    ->rows(4)
-                                    ->label('Kebutuhan')
-                                    ->placeholder('Contoh: ATK / Konsumsi')
-                                    ->required(),
                                 TextInput::make('durasi')
                                     ->numeric()
                                     ->default(1)

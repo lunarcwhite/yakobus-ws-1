@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Enums\StatusApprovalProposal;
 use App\Models\ApprovalProposal;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 
 class ListApprovalProposals extends ListRecords
 {

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\Action;
@@ -17,6 +18,7 @@ class ViewPencairan extends ViewRecord
 {
     protected $listeners = [
         'refreshPencairan' => 'refreshData',
+        'refreshHonor' => 'refreshData',
     ];
 
     public function refreshData()
@@ -84,12 +86,48 @@ class ViewPencairan extends ViewRecord
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('budget_left')
                             ->state(function ($record) {
-                                return $record->anggaranProgramKerja()->sum('total_budget_line') - $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                                $total = $record->anggaranProgramKerja()->sum('total_budget_line');
+                                $terpakaiPencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                                $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
+                                return $total - $terpakaiPencairan - $terpakaiHonor;
                             })
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
                     ->columns(5),
+
+                Fieldset::make('Pencairan Honor via Menu Laporan Honor')
+                    ->schema([
+                        TextEntry::make('honor_total')
+                            ->label('Terdata')
+                            ->color('info')
+                            ->state(function ($record) {
+                                return $record->rincianHonor()->sum('jumlah_honor');
+                            })
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_approved')
+                            ->label('Approved')
+                            ->color('success')
+                            ->state(function ($record) {
+                                return $record->rincianHonor()
+                                    ->whereHas('pengajuanHonor', function ($q) {
+                                        $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                                    })
+                                    ->sum('jumlah_honor');
+                            })
+                            ->money('IDR', locale: 'id')
+                            ->suffixAction(
+                                Action::make('go_to_honor')
+                                    ->label('Buka Menu Laporan Honor')
+                                    ->tooltip('Buka Menu Laporan Honor')
+                                    ->icon('heroicon-m-arrow-right')
+                                    ->color('primary')
+                                    ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-honor', ['record' => $record]))
+                            )
+                    ])
+                    ->columnSpanFull()
+                    ->columns(2),
                 Fieldset::make('Kontak Penerima Notifikasi WhatsApp')
                     ->schema([
                         TextEntry::make('user_mobile_phone')

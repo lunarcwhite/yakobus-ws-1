@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Filament\Pages\Ekskur;
+
+use App\Models\Ekstrakurikuler;
+use App\Models\Employee;
+use App\Models\HonorEkskur;
+use App\Enums\StatusApprovalProposal;
+use App\Enums\Bulan;
+use Illuminate\Support\Facades\DB;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Http;
+use UnitEnum;
+
+class LaporanKehadiranPelatihEkskur extends Page implements HasForms
+{
+    use HasPageShield;
+    use InteractsWithForms;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
+
+    protected static ?string $navigationLabel = 'Laporan Honor Ekstrakurikuler';
+
+    protected static ?string $title = 'Laporan Kehadiran Pelatih Ekstrakurikuler';
+
+    protected string $view = 'filament.pages.ekskur.laporan-kehadiran-pelatih-ekskur';
+
+    // Filter state
+    public ?string $academic_year_id = null;
+    public int $bulan;
+    public int $tahun;
+
+    // Data hasil fetch
+    public array $laporanData = [];
+    public ?array $summary = null;
+    public bool $isLoading = false;
+    public bool $hasFetched = false;
+    public ?StatusApprovalProposal $submissionStatus = null;
+
+    // Cache ekskur lokal (ekskur_api_id => Ekstrakurikuler)
+    public array $ekskurCache = [];
+
+    public function mount(): void
+    {
+        $this->bulan = (int) now()->month;
+        $this->tahun = (int) now()->year;
+
+        $this->form->fill([
+            'academic_year_id' => $this->academic_year_id,
+            'bulan' => $this->bulan,
+            'tahun' => $this->tahun,
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make()
+                    ->schema([
+                        Select::make('academic_year_id')
+                            ->label('Tahun Ajaran')
+                            ->options($this->getAcademicYearOptions())
+                            ->searchable()
+                            ->placeholder('Pilih Tahun Ajaran'),
+
+                        Select::make('bulan')
+                            ->label('Bulan')
+                            ->options(Bulan::getOptions())
+                            ->default($this->bulan)
+                            ->required(),
+
+                        Select::make('tahun')
+                            ->label('Tahun')
+                            ->options($this->getTahunOptions())
+                            ->default($this->tahun)
+                            ->required(),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    public function fetchLaporan(): void
+    {
+        $data = $this->form->getState();
+
+        $this->academic_year_id = $data['academic_year_id'] ?? null;
+        $this->bulan = (int) ($data['bulan'] ?? now()->month);
+        $this->tahun = (int) ($data['tahun'] ?? now()->year);
+
+        $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
+
+        try {
+            $response = Http::timeout(30)
+                ->withHeaders(['Accept' => 'application/json'])
+                ->get($apiUrl, array_filter([
+                    'academic_year_id' => $this->academic_year_id,
+                    'bulan' => $this->bulan,
+                    'tahun' => $this->tahun,
+                ]));
+
+            if (!$response->successful()) {
+                Notification::make()
+                    ->title('Gagal mengambil data')
+                    ->body('API mengembalikan status: ' . $response->status())
+                    ->danger()
+                    ->send();
+
+                $this->laporanData = [];
+                $this->summary = null;
+                $this->hasFetched = true;
+
+                return;
+            }
+
+            $json = $response->json();
+            $rawRows = $json['data'] ?? [];
+
+            // Filter data by Kepala Unit's Organization
+            $user = auth()->user();
+            if ($user && $user->hasRole('KEPALA_UNIT') && !$user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN'])) {
+                $userOrgName = $user->organization ? $user->organization->nama_organization : null;
+                if ($userOrgName) {
+                    $rawRows = collect($rawRows)->filter(function ($row) use ($userOrgName) {
+                        return strtolower($row['unit'] ?? '') === strtolower($userOrgName);
+                    })->values()->all();
+                }
+            }
+
+            $this->laporanData = $rawRows;
+
+            // Recalculate summary dynamically so it matches the filtered view exactly
+            $this->summary = [
+                'total_pelatih' => collect($rawRows)->pluck('guru_aktor_pendukung')->unique()->count(),
+                'total_baris' => count($rawRows),
+                'total_pertemuan' => (int) collect($rawRows)->sum('total_pertemuan'),
+            ];
+
+            $this->hasFetched = true;
+
+            // Pre-load ekskur lokal berdasarkan ekskur_id dari API
+            $ekskurApiIds = collect($this->laporanData)
+                ->pluck('ekskul_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->toArray();
+
+            $this->ekskurCache = Ekstrakurikuler::whereIn('ekskur_api_id', $ekskurApiIds)
+                ->get()
+                ->keyBy('ekskur_api_id')
+                ->toArray();
+
+            // Check if submission already exists in database
+            $this->submissionStatus = null;
+            $exists = HonorEkskur::where('bulan', $this->bulan)
+                ->whereHas('pengajuanHonor', function ($q) {
+                    $q->whereYear('submitted_at', $this->tahun);
+                })
+                ->first();
+            $this->submissionStatus = $exists ? $exists->pengajuanHonor?->status_approval : null;
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Error')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+
+            $this->laporanData = [];
+            $this->summary = null;
+            $this->hasFetched = true;
+        }
+    }
+
+    public function ajukanKeKeuangan(): void
+    {
+        if (!auth()->user()?->hasRole('KEPALA_UNIT')) {
+            Notification::make()
+                ->title('Akses ditolak')
+                ->body('Hanya Kepala Unit yang dapat mengajukan laporan honor ke keuangan.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if (empty($this->laporanData)) {
+            Notification::make()
+                ->title('Gagal mengajukan')
+                ->body('Tidak ada data laporan untuk diajukan.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        // Validate all ekskur have fee_pertemuan
+        foreach ($this->laporanData as $row) {
+            $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+            if (!$ekskur || is_null($ekskur['fee_pertemuan'])) {
+                Notification::make()
+                    ->title('Gagal mengajukan')
+                    ->body("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.")
+                    ->danger()
+                    ->send();
+                return;
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            foreach ($this->laporanData as $row) {
+                $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+                $idProgramKerja = $ekskur ? $ekskur['id_program_kerja'] : null;
+
+                // Match employee
+                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
+                $idEmployee = $employee ? $employee->id : null;
+                $transport = $idEmployee ? false : true;
+
+                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
+
+                $idOrganization = null;
+                if ($ekskur) {
+                    $localEkskurModel = Ekstrakurikuler::find($ekskur['id']);
+                    $idOrganization = $localEkskurModel && $localEkskurModel->programKerja ? $localEkskurModel->programKerja->id_organization : null;
+                }
+
+                if (!$idOrganization && !empty($row['unit'])) {
+                    $org = \App\Models\Organization::where('nama_organization', $row['unit'])->first();
+                    $idOrganization = $org ? $org->id : null;
+                }
+
+                // Delete existing ones individually so model events trigger morph deletion
+                $existing = HonorEkskur::where([
+                    'bulan' => $this->bulan,
+                    'ekstrakurikuler' => $row['ekstrakurikuler'],
+                    'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                ])->get();
+
+                foreach ($existing as $ex) {
+                    $ex->delete();
+                }
+
+                $dates = collect($row['detail_pertemuan'] ?? [])
+                    ->pluck('tanggal')
+                    ->filter()
+                    ->values()
+                    ->toArray();
+
+                foreach ($dates as $tanggal) {
+                    $honor = HonorEkskur::create([
+                        'bulan' => $this->bulan,
+                        'ekstrakurikuler' => $row['ekstrakurikuler'],
+                        'nama_program_api' => $row['ekstrakurikuler'],
+                        'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                        'tanggal_pertemuan' => $tanggal,
+                        'id_program_kerja' => $idProgramKerja,
+                        'id_employee' => $idEmployee,
+                        'unit' => $row['unit'] ?? null,
+                        'fee' => $fee,
+                        'id_organization' => $idOrganization,
+                        'link_absensi' => $row['link_absensi'] ?? null,
+                    ]);
+
+                    $honor->pengajuanHonor()->update([
+                        'transport' => $transport,
+                        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                        'submitted_at' => now(),
+                        'approved_at' => now(),
+                        'rejected_at' => null,
+                    ]);
+                }
+            }
+
+            DB::commit();
+
+            $this->submissionStatus = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+
+            Notification::make()
+                ->title('Berhasil diajukan')
+                ->body('Laporan honor ekskur berhasil diajukan ke keuangan.')
+                ->success()
+                ->send();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Notification::make()
+                ->title('Terjadi kesalahan')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
+    }
+
+    /**
+     * Ambil data ekskur lokal berdasarkan ekskur_api_id
+     */
+    public function getEkskurLokal(string $ekskurApiId): ?array
+    {
+        return $this->ekskurCache[$ekskurApiId] ?? null;
+    }
+
+    /**
+     * Hitung total fee untuk satu baris laporan
+     */
+    public function hitungTotalFee(array $row): ?float
+    {
+        $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+
+        if (!$ekskur || !isset($ekskur['fee_pertemuan'])) {
+            return null;
+        }
+
+        return (float) $ekskur['fee_pertemuan'] * (int) ($row['total_pertemuan'] ?? 0);
+    }
+
+    /**
+     * Ambil opsi tahun ajaran dari API ekskur
+     */
+    protected function getAcademicYearOptions(): array
+    {
+        try {
+            $apiUrl = rtrim(config('app.ws2_url'), '/') . '/academic-years';
+            $response = Http::timeout(10)
+                ->withHeaders(['Accept' => 'application/json'])
+                ->get($apiUrl);
+
+            if ($response->successful()) {
+                $data = $response->json('data') ?? [];
+
+                return collect($data)
+                    ->mapWithKeys(fn($item) => [$item['id'] => $item['tahun_pelajaran'] ?? $item['name'] ?? $item['id']])
+                    ->toArray();
+            }
+        } catch (\Exception) {
+            // fallback ke array kosong
+        }
+
+        return [];
+    }
+
+    protected function getTahunOptions(): array
+    {
+        $currentYear = (int) now()->year;
+        $options = [];
+
+        for ($y = $currentYear - 2; $y <= $currentYear + 1; $y++) {
+            $options[$y] = (string) $y;
+        }
+
+        return $options;
+    }
+}

@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
+use App\Utils\Formater\EmployeeSelectWithUnitFilter;
 use Illuminate\Support\Carbon;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
@@ -81,11 +82,11 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                                 'Implementation and Monitoring' => 'Implementation and Monitoring',
                                 'Reporting and Evaluation' => 'Reporting and Evaluation',
                             ]),
-                        Select::make('id_employee')
-                            ->label('PIC')
-                            ->relationship('employee', 'nama')
-                            ->preload()
-                            ->searchable(),
+                        EmployeeSelectWithUnitFilter::make(
+                            employeeFieldName: 'id_employee',
+                            employeeLabel: 'PIC',
+                            defaultToCurrentUser: true
+                        ),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
@@ -294,22 +295,11 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             ->exists();
                     })
                     ->schema([
-                        Select::make('id_employee')
-                            ->label('PIC Linimasa Default')
-                            ->options(\App\Models\Employee::pluck('nama', 'id')->toArray())
-                            ->default(function () {
-                                $user = auth()->user();
-
-                                if ($user?->hasRole(['PIC', 'PIC_EVENT'])) {
-                                    return $user->employee?->id;
-                                }
-
-                                return null;
-                            })
-                            ->belowContent('PIC yang dipilih akan menjadi PIC default pilihan sistem')
-                            ->searchable()
-                            ->preload()
-                            ->required(),
+                        EmployeeSelectWithUnitFilter::make(
+                            employeeFieldName: 'id_employee',
+                            employeeLabel: 'PIC Linimasa Default',
+                            employeeRequired: true
+                        ),
                         Toggle::make('make_pic_event')
                             ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
                             ->default(true),
@@ -413,7 +403,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
         // 3. Daftar Task Default
         $additionalTasks = [
-            ['kegiatan' => 'Menentukan PIC Event', 'output' => 'PIC Event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
+            ['kegiatan' => 'Melengkapi data event (lokasi, output kunci, dll)', 'output' => 'Data event lengkap', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit"],
             ['kegiatan' => 'Sinkronisasi budget event', 'output' => 'Budget event tersinkronisasi', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}?relation=budget"],
             ['kegiatan' => 'Membuat tujuan event', 'output' => 'Tujuan event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/tujuan"],
             ['kegiatan' => 'Membuat daftar materi event', 'output' => 'Daftar materi event', 'input_phase' => 'Planning', 'slug' => "{$tanggalId}/edit/materi"],

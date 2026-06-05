@@ -2,13 +2,13 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
-use App\Filament\Components\ProgramKerjaTabs;
-use App\Filament\Components\ProjectRevisionSchema;
+use App\Filament\Components\Tabs\ProgramKerjaTabs;
+use App\Filament\Components\Schema\ProjectRevisionSchema;
 use App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Services\BuatCatatanRevisi;
 use App\Traits\HandlesDraftAction;
-use App\Utils\BudgetItemCounter;
+use App\Utils\Budget\BudgetItemCounter;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
@@ -40,11 +40,9 @@ class CatatanExecutiveProgramKerja extends EditRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
-        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker)
-        $state = $record->toScheduleConflictState();
-
+        // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker - CACHED)
         $raw = app(DraftProgramKerjaScheduleConflict::class)
-            ->executeRaw(state: $state, excludeEventId: null, bufferMinutes: 0, normalize: true);
+            ->getCachedNormalizedConflicts($record);
 
         $record->overlapDate = $raw;
 

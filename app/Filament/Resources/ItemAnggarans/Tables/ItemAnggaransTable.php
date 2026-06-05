@@ -8,6 +8,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 class ItemAnggaransTable
@@ -15,9 +16,13 @@ class ItemAnggaransTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->groups([
+                Group::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
+                    ->label('Project')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('kategoriItemAnggaran.nama_kategori_item_anggaran')
             ->columns([
-                TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
-                    ->label('Kategori'),
                 TextColumn::make('nama_item_anggaran')
                     ->label('Nama item anggaran')
                     ->searchable(),

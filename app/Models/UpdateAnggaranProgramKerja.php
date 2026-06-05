@@ -38,6 +38,28 @@ class UpdateAnggaranProgramKerja extends Model
         static::saving(function ($model) {
             $model->calculateTotalBudget();
         });
+
+        static::saved(function ($model) {
+            if ($model->id_program_kerja) {
+                if ($model->programKerja && $model->programKerja->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                        $model->programKerja->id_organization,
+                        $model->programKerja->id_tahun_pelajaran
+                    );
+                }
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->id_program_kerja) {
+                if ($model->programKerja && $model->programKerja->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                        $model->programKerja->id_organization,
+                        $model->programKerja->id_tahun_pelajaran
+                    );
+                }
+            }
+        });
     }
 
     public function calculateTotalBudget()

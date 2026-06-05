@@ -21,6 +21,8 @@ use Filament\Schemas\Components\Grid;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\DaftarMateriEventFrekuensi;
 use App\Traits\HasLoadNestedDataAction;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 
 class EditRundownEventFrekuensi extends EditRecord
 {
@@ -76,7 +78,7 @@ class EditRundownEventFrekuensi extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Rundown event';
     }
 
     public function form(Schema $schema): Schema
@@ -159,11 +161,12 @@ class EditRundownEventFrekuensi extends EditRecord
                                             ->modalSubmitActionLabel('Pilih')
                                             ->modalWidth('lg')
                                             ->schema([
-                                                Select::make('id_employee')
-                                                    ->hiddenLabel()
-                                                    ->options(Employee::pluck('nama', 'id')->toArray())
-                                                    ->searchable()
-                                                    ->preload(),
+                                                \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                                                    employeeFieldName: 'id_employee',
+                                                    employeeLabel: 'Pilih PIC',
+                                                    employeeRequired: false,
+                                                    defaultToCurrentUser: false
+                                                ),
                                             ])
                                             ->action(function (array $data, Set $set) {
                                                 $employee = Employee::find($data['id_employee']);

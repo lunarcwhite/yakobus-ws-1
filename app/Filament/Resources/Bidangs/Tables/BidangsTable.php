@@ -4,7 +4,7 @@ namespace App\Filament\Resources\Bidangs\Tables;
 
 use App\Models\Organization;
 use App\Models\TahunPelajaran;
-use App\Utils\FormatBidangCodeUtils;
+use App\Utils\Formater\FormatBidangCodeUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;

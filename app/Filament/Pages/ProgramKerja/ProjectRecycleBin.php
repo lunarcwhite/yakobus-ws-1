@@ -4,13 +4,14 @@ namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
-use App\Utils\ProgramKerjaPicPicker;
-use App\Utils\QueryUtils;
+use App\Utils\Formater\ProgramKerjaPicPicker;
+use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -27,7 +28,7 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
     use HasPageShield;
     use InteractsWithTable;
 
-    protected string $view = 'filament.pages.project-recycle-bin';
+    protected string $view = 'filament.pages.program-kerja.project-recycle-bin';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Trash;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
@@ -45,8 +46,7 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
             ->defaultSort('deleted_at', 'desc')
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
-                    ->searchable(),
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->searchable()
@@ -61,8 +61,11 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
 
                 TextColumn::make('pic')
                     ->getStateUsing(function (ProgramKerja $record) {
-                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
+                        return ProgramKerjaPicPicker::getRaw($record) ?? 'Belum menentukan PIC';
                     })
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
                     ->label('PIC'),
                 TextColumn::make('deleted_at')
                     ->label('Dihapus tanggal'),
@@ -72,6 +75,10 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
                 RestoreAction::make()
                     ->successNotificationTitle('Project restored'),
                 ForceDeleteAction::make(),
+            ])
+            ->toolbarActions([
+                ForceDeleteBulkAction::make()
+                    ->chunkSelectedRecords(250),
             ]);
     }
 }

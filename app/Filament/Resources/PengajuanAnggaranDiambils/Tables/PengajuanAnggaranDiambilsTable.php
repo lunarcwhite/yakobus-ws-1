@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\PengajuanAnggaranDiambils\Tables;
 
 use App\Models\PengajuanAnggaranDiambil;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;

@@ -3,7 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Filament\Components\ProjectRevisionSchema;
+use App\Filament\Components\Schema\ProjectRevisionSchema;
 use App\Models\ProgramKerja;
 use App\Services\BuatCatatanRevisi;
 use Filament\Actions\Action;

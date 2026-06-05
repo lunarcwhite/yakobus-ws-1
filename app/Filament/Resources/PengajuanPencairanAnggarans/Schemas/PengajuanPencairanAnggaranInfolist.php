@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\PengajuanPencairanAnggarans\Schemas;
 
-use App\Filament\Components\CatatanPengajuanSection;
+use App\Filament\Components\Section\CatatanPengajuanSection;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;

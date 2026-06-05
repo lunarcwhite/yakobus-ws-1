@@ -57,7 +57,7 @@ class EditDaftarMateriFrekuensi extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Daftar Materi';
     }
 
     public function form(Schema $schema): Schema

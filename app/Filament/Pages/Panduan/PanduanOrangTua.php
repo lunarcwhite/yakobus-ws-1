@@ -1,0 +1,386 @@
+<?php
+
+namespace App\Filament\Pages\Panduan;
+
+use App\Models\KalenderAkademik as ModelsKalenderAkademik;
+use App\Models\KategoriProgramKerja;
+use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
+use App\Models\Employee;
+use App\Models\PanduanOrangTua as ModelsPanduanOrangTua;
+use App\Models\BranchKelas as ModelsBranchKelas;
+use App\Models\PenjadwalanKelas as ModelsPenjadwalanKelas;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use UnitEnum;
+
+class PanduanOrangTua extends Page
+{
+    use HasPageShield;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Dokumen';
+
+    protected static ?string $navigationLabel = 'Panduan Orang Tua';
+
+    protected static ?string $title = 'Panduan Orang Tua';
+
+    protected ?string $heading = '';
+
+    protected Width|string|null $maxContentWidth = 'full';
+
+    protected string $view = 'filament.pages.panduan.panduan-orang-tua';
+
+    public $calendarData = [];
+    public $draftsList = [];
+    public $selectedDraftId = null;
+    public $initialConfig = [];
+    public $savedAt = null;
+
+    public function mount()
+    {
+        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
+        $idTahunPelajaran = $latestTp ? $latestTp->id : null;
+
+        $categories = KategoriProgramKerja::select('id', 'kategori_program_kerja')->get()->toArray();
+        $libur = \App\Models\PenjadwalanHariLibur::all()->toArray();
+        $pondasi = \App\Models\PenjadwalanHariPondasi::all()->toArray();
+
+        $unitsData = [];
+        foreach ([1 => 'TK', 2 => 'SD', 3 => 'SMP', 4 => 'SMA'] as $orgId => $unitCode) {
+            $kalender = ModelsKalenderAkademik::where('id_organization', $orgId)
+                ->where('id_tahun_pelajaran', $idTahunPelajaran)
+                ->first();
+                
+            $programKerja = ProgramKerja::where('id_organization', $orgId)
+                ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject')
+                ->get()
+                ->toArray();
+
+            $employees = Employee::where('unit', $unitCode)
+                ->select('nama', 'job_position', 'job_level')
+                ->orderBy('nama', 'asc')
+                ->get()
+                ->toArray();
+
+            $branchKelasList = ModelsBranchKelas::whereHas('kelas', function($q) use ($orgId) {
+                $q->where('id_organization', $orgId);
+            })->with(['kelas', 'employee', 'siswa'])->get();
+
+            $dbWaliKelas = [];
+            foreach ($branchKelasList as $bk) {
+                $lCount = $bk->siswa->where('jenis_kelamin', 'L')->count();
+                $pCount = $bk->siswa->where('jenis_kelamin', 'P')->count();
+                $dbWaliKelas[] = [
+                    'kelas' => $bk->kelas ? $bk->kelas->nama_kelas : ($bk->nama_branch ?? ''),
+                    'l' => $lCount,
+                    'p' => $pCount,
+                    'jml' => $lCount + $pCount,
+                    'wali' => $bk->employee ? $bk->employee->nama : '',
+                ];
+            }
+
+            $selectedProgramKerja = [];
+            $eventConfig = [];
+            $showConflicts = true;
+            $kategoriEnabled = [];
+            
+            if ($kalender) {
+                $showConflicts = $kalender->show_conflicts;
+                $kategoriAktif = $kalender->kategori_aktif ?? [];
+                foreach ($categories as $opt) {
+                    $kategoriEnabled[$opt['id']] = in_array((string)$opt['id'], array_map('strval', $kategoriAktif));
+                }
+                $kategoriEnabled['none'] = in_array('none', array_map('strval', $kategoriAktif));
+                $selectedProgramKerja = $kalender->programKerja->pluck('id')->toArray();
+                $eventConfig = $kalender->programKerja->mapWithKeys(function ($pk) {
+                    return [$pk->id => [
+                        'custom_name' => $pk->pivot->custom_name,
+                        'hidden_events' => is_string($pk->pivot->hidden_events) ? json_decode($pk->pivot->hidden_events, true) : ($pk->pivot->hidden_events ?? []),
+                        'custom_child_names' => is_string($pk->pivot->custom_child_names) ? json_decode($pk->pivot->custom_child_names, true) : ($pk->pivot->custom_child_names ?? []),
+                    ]];
+                })->toArray();
+            } else {
+                foreach ($categories as $opt) {
+                    $kategoriEnabled[$opt['id']] = true;
+                }
+                $kategoriEnabled['none'] = true;
+            }
+
+            $classes = \App\Models\Kelas::where('id_organization', $orgId)
+                ->orderBy('id', 'asc')
+                ->get()
+                ->map(function($c) {
+                    return [
+                        'id' => $c->id,
+                        'nama_kelas' => trim(str_ireplace('Peserta didik', '', $c->nama_kelas))
+                    ];
+                })->toArray();
+
+            $penjadwalanList = ModelsPenjadwalanKelas::whereHas('kelas', function($q) use ($orgId) {
+                $q->where('id_organization', $orgId);
+            })->with(['kelas', 'jamIstirahat'])->get();
+
+            $dbJamBelajar = [];
+            foreach ($penjadwalanList as $pk) {
+                $cleansedClassName = $pk->kelas ? trim(str_ireplace('Peserta didik', '', $pk->kelas->nama_kelas)) : 'Umum';
+                
+                $istirahatList = [];
+                foreach ($pk->jamIstirahat as $ji) {
+                    $start = substr($ji->jam_mulai, 0, 5);
+                    $end = substr($ji->jam_selesai, 0, 5);
+                    $istirahatList[] = "$start - $end";
+                }
+                
+                $dbJamBelajar[] = [
+                    'hari' => $pk->nama_hari,
+                    'kelas' => $cleansedClassName,
+                    'masuk' => substr($pk->jam_mulai_sekolah, 0, 5),
+                    'pulang' => substr($pk->jam_selesai_sekolah, 0, 5),
+                    'efektif_mulai' => substr($pk->jam_efektif_mulai_pembelajaran, 0, 5),
+                    'efektif_selesai' => substr($pk->jam_efektif_selesai_pembelajaran, 0, 5),
+                    'istirahat' => implode(', ', $istirahatList) ?: 'Tidak ada',
+                ];
+            }
+
+            $ekskulList = \App\Models\Ekstrakurikuler::select('nama_ekskul', 'is_wajib', 'kuota', 'tempat_pelaksanaan')
+              ->get()
+              ->map(function ($e) {
+                  return [
+                      'nama_ekskul' => $e->nama_ekskul,
+                      'is_wajib' => $e->is_wajib ? 'Wajib' : 'Pilihan',
+                      'kuota' => $e->kuota,
+                      'tempat_pelaksanaan' => $e->tempat_pelaksanaan ?: '-',
+                  ];
+              })->toArray();
+
+            $unitsData[$unitCode] = [
+                'selectedProgramKerja' => $selectedProgramKerja,
+                'programKerjaOptions' => $programKerja,
+                'eventConfig' => $eventConfig,
+                'showConflicts' => $showConflicts,
+                'kategoriEnabled' => $kategoriEnabled,
+                'employeeList' => $employees,
+                'dbWaliKelas' => $dbWaliKelas,
+                'classes' => $classes,
+                'dbJamBelajar' => $dbJamBelajar,
+                'dbEkskul' => $ekskulList,
+            ];
+        }
+
+        $this->calendarData = [
+            'unitsData' => $unitsData,
+            'kategoriOptions' => $categories,
+            'liburOptions' => $libur,
+            'pondasiOptions' => $pondasi,
+            'tahunPelajaranLabel' => $latestTp ? $latestTp->tahun_pelajaran : '',
+            'employeeNames' => Employee::orderBy('nama', 'asc')->pluck('nama')->toArray(),
+        ];
+
+        // Load drafts list for initial unit 'SMA'
+        $this->loadDraftsList('SMA');
+        if (empty($this->draftsList)) {
+            $defaultDraft = ModelsPanduanOrangTua::create([
+                'id_organization' => 4,
+                'id_tahun_pelajaran' => $idTahunPelajaran,
+                'nama_versi' => 'Draf Utama',
+                'konten_json' => [],
+                'is_active' => true,
+            ]);
+            $this->selectedDraftId = $defaultDraft->id;
+            $this->loadDraftsList('SMA');
+            $activeDraftModel = $defaultDraft;
+        } else {
+            $activeDraft = collect($this->draftsList)->firstWhere('is_active', true);
+            if ($activeDraft) {
+                $this->selectedDraftId = $activeDraft['id'];
+            } else {
+                $this->selectedDraftId = $this->draftsList[0]['id'];
+            }
+            $activeDraftModel = ModelsPanduanOrangTua::find($this->selectedDraftId);
+        }
+
+        $this->initialConfig = $activeDraftModel ? $activeDraftModel->konten_json : [];
+        $this->savedAt = $activeDraftModel && $activeDraftModel->updated_at ? $activeDraftModel->updated_at->toISOString() : null;
+    }
+
+    public function loadDraftsList($unitCode)
+    {
+        $orgMap = ['TK' => 1, 'SD' => 2, 'SMP' => 3, 'SMA' => 4];
+        $orgId = $orgMap[$unitCode] ?? 4;
+        
+        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
+        $idTahunPelajaran = $latestTp ? $latestTp->id : null;
+
+        $this->draftsList = ModelsPanduanOrangTua::where('id_organization', $orgId)
+            ->where('id_tahun_pelajaran', $idTahunPelajaran)
+            ->select('id', 'nama_versi', 'is_active')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->toArray();
+    }
+
+    public function changeUnitAction($unitCode)
+    {
+        $this->loadDraftsList($unitCode);
+        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
+        $idTahunPelajaran = $latestTp ? $latestTp->id : null;
+        
+        if (empty($this->draftsList)) {
+            $orgMap = ['TK' => 1, 'SD' => 2, 'SMP' => 3, 'SMA' => 4];
+            $orgId = $orgMap[$unitCode] ?? 4;
+            
+            $defaultDraft = ModelsPanduanOrangTua::create([
+                'id_organization' => $orgId,
+                'id_tahun_pelajaran' => $idTahunPelajaran,
+                'nama_versi' => 'Draf Utama',
+                'konten_json' => [],
+                'is_active' => true,
+            ]);
+            $this->selectedDraftId = $defaultDraft->id;
+            $this->loadDraftsList($unitCode);
+            $activeDraft = $defaultDraft;
+        } else {
+            $activeDraftInfo = collect($this->draftsList)->firstWhere('is_active', true);
+            if ($activeDraftInfo) {
+                $this->selectedDraftId = $activeDraftInfo['id'];
+            } else {
+                $this->selectedDraftId = $this->draftsList[0]['id'];
+            }
+            $activeDraft = ModelsPanduanOrangTua::find($this->selectedDraftId);
+        }
+
+        return [
+            'selectedDraftId' => $this->selectedDraftId,
+            'draftsList' => $this->draftsList,
+            'config' => $activeDraft ? $activeDraft->konten_json : [],
+            'savedAt' => $activeDraft && $activeDraft->updated_at ? $activeDraft->updated_at->toISOString() : null,
+        ];
+    }
+
+    public function loadDraft($draftId)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if ($draft) {
+            $this->selectedDraftId = $draft->id;
+            
+            // Mark it as active and others as inactive
+            ModelsPanduanOrangTua::where('id_organization', $draft->id_organization)
+                ->where('id_tahun_pelajaran', $draft->id_tahun_pelajaran)
+                ->update(['is_active' => false]);
+            $draft->update(['is_active' => true]);
+
+            // reload list to update active badges
+            $orgMap = [1 => 'TK', 2 => 'SD', 3 => 'SMP', 4 => 'SMA'];
+            $unitCode = $orgMap[$draft->id_organization] ?? 'SMA';
+            $this->loadDraftsList($unitCode);
+
+            return [
+                'success' => true,
+                'config' => $draft->konten_json,
+                'savedAt' => $draft->updated_at->toISOString(),
+                'draftsList' => $this->draftsList,
+            ];
+        }
+        return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+    }
+
+    public function saveDraftAction($draftId, $config)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if ($draft) {
+            $draft->update([
+                'konten_json' => $config,
+            ]);
+            return [
+                'success' => true,
+                'message' => 'Draf berhasil disimpan ke database!',
+                'savedAt' => $draft->updated_at->toISOString(),
+            ];
+        }
+        return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+    }
+
+    public function createNewVersionAction($unitCode, $name, $config)
+    {
+        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
+        if (!$latestTp) {
+            return ['success' => false, 'message' => 'Tahun pelajaran tidak ditemukan.'];
+        }
+
+        $orgMap = ['TK' => 1, 'SD' => 2, 'SMP' => 3, 'SMA' => 4];
+        $orgId = $orgMap[$unitCode] ?? 4;
+
+        ModelsPanduanOrangTua::where('id_organization', $orgId)
+            ->where('id_tahun_pelajaran', $latestTp->id)
+            ->update(['is_active' => false]);
+
+        $draft = ModelsPanduanOrangTua::create([
+            'id_organization' => $orgId,
+            'id_tahun_pelajaran' => $latestTp->id,
+            'nama_versi' => $name,
+            'konten_json' => $config,
+            'is_active' => true,
+        ]);
+
+        $this->loadDraftsList($unitCode);
+        $this->selectedDraftId = $draft->id;
+
+        return [
+            'success' => true,
+            'message' => 'Versi baru berhasil dibuat!',
+            'draftId' => $draft->id,
+            'draftsList' => $this->draftsList,
+            'savedAt' => $draft->updated_at->toISOString(),
+        ];
+    }
+
+    public function deleteVersionAction($unitCode, $draftId)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if ($draft) {
+            $draft->delete();
+            $this->loadDraftsList($unitCode);
+            
+            $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
+            $idTahunPelajaran = $latestTp ? $latestTp->id : null;
+            
+            if (empty($this->draftsList)) {
+                $orgMap = ['TK' => 1, 'SD' => 2, 'SMP' => 3, 'SMA' => 4];
+                $orgId = $orgMap[$unitCode] ?? 4;
+                
+                $defaultDraft = ModelsPanduanOrangTua::create([
+                    'id_organization' => $orgId,
+                    'id_tahun_pelajaran' => $idTahunPelajaran,
+                    'nama_versi' => 'Draf Utama',
+                    'konten_json' => [],
+                    'is_active' => true,
+                ]);
+                $this->selectedDraftId = $defaultDraft->id;
+                $this->loadDraftsList($unitCode);
+                $newActiveDraft = $defaultDraft;
+            } else {
+                $this->selectedDraftId = $this->draftsList[0]['id'];
+                $newActiveDraft = ModelsPanduanOrangTua::find($this->selectedDraftId);
+                if ($newActiveDraft) {
+                    $newActiveDraft->update(['is_active' => true]);
+                }
+            }
+            
+            $this->loadDraftsList($unitCode);
+            
+            return [
+                'success' => true,
+                'message' => 'Versi berhasil dihapus!',
+                'draftsList' => $this->draftsList,
+                'selectedDraftId' => $this->selectedDraftId,
+                'config' => $newActiveDraft ? $newActiveDraft->konten_json : [],
+                'savedAt' => $newActiveDraft && $newActiveDraft->updated_at ? $newActiveDraft->updated_at->toISOString() : null,
+            ];
+        }
+        return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+    }
+}

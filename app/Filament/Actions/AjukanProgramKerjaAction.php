@@ -3,16 +3,20 @@
 namespace App\Filament\Actions;
 
 use App\Enums\StatusApproval;
-use App\Filament\Helpers\DisplayBudgetProjectHelper;
-use App\Filament\Helpers\DisplayProjectHelper;
+use App\Utils\Budget\DisplayBudgetProjectHelper;
+use App\Utils\ProgramKerja\DisplayProjectHelper;
 use App\Models\ProgramKerja;
 use App\Services\ProgramKerjaStatusUpdater;
 use App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\DB;
 
@@ -41,12 +45,22 @@ class AjukanProgramKerjaAction
             )
             ->modalHeading('Ajukan Project?')
             ->schema(function (ProgramKerja $record) {
-                $state = $record->toScheduleConflictState();
+                // Compute initial count for visibility setup - CACHED
+                $rawConflicts = app(DraftProgramKerjaScheduleConflict::class)->getCachedConflicts($record);
+                $grouped = $rawConflicts['grouped'] ?? [];
 
-                $conflictHTML = app(DraftProgramKerjaScheduleConflict::class)
-                    // excludeEventId: null (service harus exclude per item jika key numeric)
-                    ->execute(state: $state, excludeEventId: null, bufferMinutes: 0);
-                $hasConflict = !empty($conflictHTML);
+                $hasConflict = !empty($grouped);
+                $totalPages = count($grouped);
+
+                // Build detailed options matching the specific Event names
+                $conflictOptions = [];
+                $index = 1;
+                foreach ($grouped as $g) {
+                    $title = $g['title'] ?? 'Event';
+                    $titleClean = str_contains($title, ' — ') ? explode(' — ', $title, 2)[1] : $title;
+                    $conflictOptions[$index] = "Event {$index} dari {$totalPages} ({$titleClean})";
+                    $index++;
+                }
 
                 return [
                     Hidden::make('has_conflict')->default($hasConflict),
@@ -60,7 +74,45 @@ class AjukanProgramKerjaAction
                     TextEntry::make('conflict_alert')
                         ->hiddenLabel()
                         ->visible($hasConflict)
-                        ->state(new HtmlString($conflictHTML)),
+                        ->state(function (Get $get) use ($record) {
+                            $currentPage = (int) ($get('conflict_page') ?? 1);
+
+                            $conflictResult = app(DraftProgramKerjaScheduleConflict::class)
+                                ->executePaginatedCached(
+                                    record: $record,
+                                    page: $currentPage,
+                                    perPage: 1,
+                                    maxItems: 20
+                                );
+
+                            $htmlContent = $conflictResult['html'] ?? '';
+
+                            return new HtmlString('
+                            <div style="display: block;">
+                                <style>
+                                    @keyframes conflict-pulse {
+                                        0%, 100% { opacity: 1; }
+                                        50% { opacity: .4; }
+                                    }
+                                </style>
+                                <div wire:loading.remove style="display: block;">
+                                    ' . $htmlContent . '
+                                </div>
+                                <div wire:loading style="display: none; animation: conflict-pulse 1.5s infinite; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; background: #f9fafb;">
+                                    <div style="height: 20px; background: #e5e7eb; border-radius: 4px; width: 60%; margin-bottom: 10px;"></div>
+                                    <div style="height: 14px; background: #e5e7eb; border-radius: 4px; width: 40%; margin-bottom: 20px;"></div>
+                                    <div style="height: 40px; background: #e5e7eb; border-radius: 6px; width: 100%;"></div>
+                                </div>
+                            </div>
+                            ');
+                        }),
+                    Select::make('conflict_page')
+                        ->label('Pilih Event Bentrok')
+                        ->options($conflictOptions)
+                        ->default(1)
+                        ->selectablePlaceholder(false)
+                        ->live()
+                        ->visible($hasConflict && $totalPages > 1),
                     Textarea::make('catatan_bentrok')
                         ->label('Alasan/Catatan Pengajuan')
                         ->required($hasConflict)

@@ -4,22 +4,25 @@ namespace App\Filament\Widgets\Anggaran;
 
 
 use App\Models\Organization;
-use App\Utils\FormatAngkaJadiMataUang;
-use App\Utils\QueryUtils;
+use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+
 class AnggaranPerKategoriChart extends ApexChartWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
 
     protected static ?string $chartId = 'anggaranPerKategoriChart';
     protected static ?string $heading = 'Budget Kategori Overview';
     protected static ?int $sort = 3;
 
-    public ?string $filter = '';
     protected string|int|array $columnSpan = 'full';
 
     // public static function canView(): bool
@@ -27,40 +30,35 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     //     return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
     // }
 
-    protected function getFilters(): ?array
+    protected function syncSessionFilters(): void
     {
-        $user = auth()->user();
-
-        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            return [
-                '' => 'Semua unit/division',
-            ] + Organization::query()
-                ->whereNotIn('nama_organization', ['Executive Director', 'FO'])
-                ->orderBy('nama_organization')
-                ->pluck('nama_organization', 'id')
-                ->toArray();
-        }
-
-        $org = Organization::find($user->id_organization);
-        return [
-            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
-        ];
+        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
+        session([
+            'dashboard_exclude_bos' => $exclusions['exclude_bos'],
+            'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
+        ]);
     }
 
     protected function getHeading(): string
     {
-        // Menggunakan GrandTotal dari QueryUtils untuk heading dinamis
-        $total = QueryUtils::getBudgetPerCategory([
-            'organization_id' => $this->filter
-        ])->sum('total');
+        $this->syncSessionFilters();
+        $orgId = $this->filters['organization_id'] ?? null;
+        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+
+        $phases = BudgetStat::getBudgetPhasesPerCategory([
+            'organization_id' => $orgId,
+            'strict_planning' => $strictPlanning,
+        ]);
+
+        $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
 
         return "Budget Overview : " . FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string
     {
-        $user = auth()->user();
-        $orgId = filled($this->filter) ? $this->filter : $user->id_organization;
+        $orgId = $this->filters['organization_id'] ?? null;
 
         if (blank($orgId)) {
             return "Distribusi budget category seluruh unit/division";
@@ -72,37 +70,84 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        // Memanggil fungsi distribusi yang sudah kita buat di QueryUtils
-        $distribusiKategori = QueryUtils::getBudgetPerCategory([
-            'organization_id' => $this->filter
+        $this->syncSessionFilters();
+        $orgId = $this->filters['organization_id'] ?? null;
+
+        $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
+            'organization_id' => $orgId
         ]);
 
         return [
             'chart' => [
                 'type' => 'bar',
                 'height' => 450,
+                'stacked' => true,
                 'toolbar' => ['show' => false],
+                'fontFamily' => 'inherit',
+                'animations' => [
+                    'enabled' => true,
+                    'easing' => 'easeinout',
+                    'speed' => 800,
+                ],
+            ],
+            'plotOptions' => [
+                'bar' => [
+                    'horizontal' => false,
+                    'columnWidth' => '45%',
+                    'borderRadius' => 4,
+                ],
+            ],
+            'dataLabels' => [
+                'enabled' => false,
+            ],
+            'stroke' => [
+                'show' => true,
+                'width' => 2,
+                'colors' => ['transparent'],
             ],
             'series' => [
                 [
-                    'name' => 'Total Budget',
-                    'data' => $distribusiKategori->pluck('total')->toArray(),
+                    'name' => 'Fase Desain',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Perencanaan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Persiapan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
+                ],
+                [
+                    'name' => 'Fase Pelaporan',
+                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
                 ],
             ],
+            'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
             'xaxis' => [
                 'categories' => $distribusiKategori->pluck('name')->toArray(),
                 'labels' => [
-                    'style' => ['fontWeight' => 500]
-                ]
-            ],
-            'colors' => ['#0ea5e9'], // Warna biru modern (tailwind sky-500)
-            'plotOptions' => [
-                'bar' => [
-                    'borderRadius' => 4,
-                    'columnWidth' => '45%',
+                    'style' => [
+                        'fontSize' => '11px',
+                        'fontWeight' => 600,
+                    ],
                 ],
             ],
-            'tooltip' => ['theme' => 'light'],
+            'yaxis' => [
+                'labels' => [
+                    'style' => [
+                        'fontSize' => '11px',
+                        'fontWeight' => 500,
+                    ],
+                ],
+            ],
+            'fill' => [
+                'opacity' => 1,
+            ],
+            'grid' => [
+                'borderColor' => '#e5e7eb',
+                'strokeDashArray' => 4,
+            ],
         ];
     }
 
@@ -113,32 +158,89 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             yaxis: {
                 labels: {
                     formatter: function (val) {
-                        if (val >= 1000000000) return (val / 1000000000).toFixed(1) + ' M';
-                        if (val >= 1000000) return (val / 1000000).toFixed(1) + ' jt';
-                        if (val >= 1000) return (val / 1000).toFixed(1) + ' rb';
-                        return val;
+                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
                     }
                 }
             },
-            dataLabels: {
-                enabled: true,
-                formatter: function (val) {
-                    if (val === 0) return '';
-                    if (val >= 1000000000) return (val / 1000000000).toFixed(1) + ' M';
-                    if (val >= 1000000) return (val / 1000000).toFixed(1) + ' jt';
-                    if (val >= 1000) return (val / 1000).toFixed(1) + ' rb';
-                    return val;
-                },
-                style: { fontSize: '11px'}
-            },
             tooltip: {
-                y: {
-                    formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
-                    }
+                custom: function({ series, seriesIndex, dataPointIndex, w }) {
+                    var categoryName = w.globals.labels[dataPointIndex] || '';
+                    var ds = w.globals.initialSeries[0].data[dataPointIndex] || 0;
+                    var pr = w.globals.initialSeries[1].data[dataPointIndex] || 0;
+                    var ps = w.globals.initialSeries[2].data[dataPointIndex] || 0;
+                    var pl = w.globals.initialSeries[3].data[dataPointIndex] || 0;
+
+                    if (typeof ds === 'object' && ds !== null) { ds = ds.y || 0; }
+                    if (typeof pr === 'object' && pr !== null) { pr = pr.y || 0; }
+                    if (typeof ps === 'object' && ps !== null) { ps = ps.y || 0; }
+                    if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
+
+                    var formatRupiah = function(num) {
+                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+                    };
+
+                    var isDark = document.querySelector('html').classList.contains('dark');
+                    var bgColor = isDark ? '#1e293b' : '#ffffff';
+                    var textColor = isDark ? '#f1f5f9' : '#1e293b';
+                    var labelColor = isDark ? '#cbd5e1' : '#475569';
+                    var valueColor = isDark ? '#f8fafc' : '#0f172a';
+                    var borderColor = isDark ? '#334155' : '#f1f5f9';
+                    var headerBg = isDark ? 'linear-gradient(135deg, #0f172a, #1e293b)' : 'linear-gradient(135deg, #e0f2fe, #bae6fd)';
+                    var headerTextColor = isDark ? '#ffffff' : '#0369a1';
+
+                    return `
+                    <div style='background-color: ${bgColor}; color: ${textColor}; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border: 1px solid ${borderColor}; overflow: hidden; min-width: 280px; font-family: system-ui, -apple-system, sans-serif;'>
+                        <div style='background: ${headerBg}; padding: 12px 16px; color: ${headerTextColor}; border-bottom: 1px solid ${borderColor};'>
+                            <span style='font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.8; display: block;'>Kategori Anggaran</span>
+                            <div style='font-size: 14px; font-weight: 800; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px;' title='${categoryName}'>${categoryName}</div>
+                        </div>
+                        <div style='padding: 16px; display: flex; flex-direction: column; gap: 10px;'>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #6366f1;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ds)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #f59e0b;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Perencanaan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pr)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #10b981;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ps)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #ec4899;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Pelaporan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pl)}</span>
+                            </div>
+                        </div>
+                    </div>`;
                 }
             }
         }
         JS);
+    }
+
+    protected function getFooter(): \Illuminate\Support\HtmlString
+    {
+        return new \Illuminate\Support\HtmlString("
+            <style>
+                #anggaranPerKategoriChart .apexcharts-tooltip {
+                    background: transparent !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                }
+            </style>
+        ");
     }
 }

@@ -249,7 +249,7 @@
 
                 <td class="text-center">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
-                <td class="text-left" style="font-size: 8.5pt;">{{ App\Utils\ProgramKerjaPicPicker::get($programKerja) }}</td>
+                <td class="text-left" style="font-size: 8.5pt;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
             </tr>
             @empty
             <tr>

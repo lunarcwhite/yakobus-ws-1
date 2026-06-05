@@ -17,6 +17,7 @@ class Siswa extends Model
         'id_kelas',
         'id_employee',
         'id_tahun_pelajaran',
+        'id_branch_kelas',
     ];
 
     public const GENDER_LAKI_LAKI = 'L';
@@ -46,5 +47,10 @@ class Siswa extends Model
     public function tahunPelajaran(): BelongsTo
     {
         return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');
+    }
+
+    public function branchKelas(): BelongsTo
+    {
+        return $this->belongsTo(BranchKelas::class, 'id_branch_kelas');
     }
 }

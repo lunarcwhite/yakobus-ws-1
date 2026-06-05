@@ -17,8 +17,11 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
-use App\Filament\Helpers\EventPlanningHelper;
-
+use App\Utils\Event\EventPlanningHelper;
+use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\HtmlString;
 
 class ApprovalProposalsTable
 {
@@ -293,6 +296,55 @@ class ApprovalProposalsTable
                     ->tooltip('Approve dan ajukan event ke Finance & Operation')
                     ->requiresConfirmation()
                     ->modalDescription('Approve dan ajukan event ke Finance & Operation')
+                    ->modalWidth('3xl')
+                    ->modalDescription(function ($record) {
+                        $conflict = EventPlanningHelper::checkScheduleConflict($record->tanggalPelaksanaanKegiatan);
+                        $base = 'Approve dan ajukan event ke Finance & Operation.';
+                        if ($conflict) {
+                            return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
+                        }
+                        return $base;
+                    })
+                    ->schema(function ($record) {
+                        $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record->tanggalPelaksanaanKegiatan);
+
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
+                        }
+
+                        if (!$hasConflict) {
+                            return [];
+                        }
+
+                        return [
+                            Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (Get $get) use ($conflicts) {
+                                    return new HtmlString(
+                                        \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
                     ->action(function ($record) {
                         $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
                         if (!$record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->exists()) {

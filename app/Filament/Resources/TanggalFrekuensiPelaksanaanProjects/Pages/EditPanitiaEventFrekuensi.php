@@ -72,7 +72,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        return $this->previousUrl ?? $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
+        return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]) . '?tab=Daftar Panitia';
     }
 
     private function mapPeranToPanitiaMulti($peranName)
@@ -267,13 +267,12 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                         TableColumn::make('Nama anggota')
                                     ])
                                     ->schema([
-                                        Select::make('id_employee')
-                                            ->hiddenLabel() // UX: Sembunyikan label karena sudah diwakili label Repeater
-                                            ->placeholder('Pilih anggota tim...')
-                                            ->required()
-                                            ->searchable()
-                                            ->relationship('employee', 'nama')
-                                            ->preload(),
+                                        \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
+                                            employeeFieldName: 'id_employee',
+                                            employeeLabel: 'Nama anggota',
+                                            employeeRequired: true,
+                                            defaultToCurrentUser: false
+                                        )->hiddenLabel(),
                                     ])
                             ])
                             ->columnSpanFull(),

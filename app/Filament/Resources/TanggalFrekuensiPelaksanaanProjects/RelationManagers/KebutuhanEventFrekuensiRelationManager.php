@@ -50,10 +50,10 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
         $hasPlanningData = $ownerRecord->kebutuhanEvent()->exists();
 
         return Tab::make('Daftar Kebutuhan')
-            ->badge($hasPlanningData ? '✓' : '✗')
+            ->badge($hasPlanningData ? '✓' : 'i')
             ->badgeColor($hasPlanningData ? 'success' : 'gray')
-            ->badgeTooltip($isValidated 
-                ? 'Data sudah divalidasi' 
+            ->badgeTooltip($isValidated
+                ? 'Data sudah divalidasi'
                 : ($hasPlanningData ? 'Data diisi di fase Planning (Belum divalidasi)' : 'Belum ada data di fase Planning (Belum divalidasi)'))
             ->icon($isValidated ? 'heroicon-o-check-badge' : 'heroicon-o-shopping-bag');
     }
@@ -101,7 +101,7 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
                                     ->schema([
                                         Select::make('id_unit')
                                             ->label('Unit')
-                                            ->options(Organization::pluck('nama_organization', 'id')->toArray())
+                                            ->options(Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray())
                                             ->searchable()
                                             ->preload(),
                                     ])

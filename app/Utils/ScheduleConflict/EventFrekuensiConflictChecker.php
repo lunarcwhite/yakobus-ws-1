@@ -9,7 +9,7 @@ use App\Models\PenjadwalanAktivitas;
 use App\Models\Jenjang;
 use Carbon\Carbon;
 use Illuminate\Support\HtmlString;
-use App\Utils\CacheStd;
+use App\Utils\Cache\CacheStd;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -84,6 +84,34 @@ class EventFrekuensiConflictChecker
     }
 
     /**
+     * Dapatkan data raw konflik untuk event yang sudah tersimpan di DB.
+     */
+    public function getRawConflicts(TanggalPelaksanaanKegiatan $event): array
+    {
+        $event->loadMissing([
+            'sasaranPeserta',
+            'biWeeklyDates',
+            'programKerja.kategoriOutcome.penjadwalanKategori'
+        ]);
+        $myJenjangIds = $this->getJenjangIds($event);
+
+        $mySlots = $this->buildSlotsForEvent($event);
+        if (empty($mySlots)) {
+            return [
+                'event' => [],
+                'activity' => [],
+                'school_hours' => [],
+                'holiday' => [],
+                'foundation' => [],
+            ];
+        }
+
+        $priority = (int) ($event->programKerja?->kategoriOutcome?->penjadwalanKategori?->priority ?? 999999);
+
+        return $this->findConflicts($mySlots, $myJenjangIds, $event->id, $priority);
+    }
+
+    /**
      * Cek konflik dari data form (sebelum simpan ke DB).
      * Berguna saat user edit event dan tanggal belum tersimpan.
      * 
@@ -132,14 +160,73 @@ class EventFrekuensiConflictChecker
     }
 
     /**
+     * Dapatkan data raw konflik dari form state tanpa di-format HTML.
+     */
+    public function getRawConflictsFromFormState(array $formState, TanggalPelaksanaanKegiatan $existingRecord): array
+    {
+        $existingRecord->loadMissing([
+            'sasaranPeserta',
+            'biWeeklyDates',
+            'programKerja.kategoriOutcome.penjadwalanKategori'
+        ]);
+        $myJenjangIds = $this->getJenjangIds($existingRecord);
+
+        $freq = $formState['frekuensi'] ?? $existingRecord->frekuensi?->value ?? 0;
+        if ($freq instanceof StatusFrekuensi) {
+            $freq = $freq->value;
+        }
+        $freqEnum = StatusFrekuensi::tryFrom((int) $freq);
+
+        $mySlots = $this->buildSlotsFromFormState($formState, $existingRecord, $freqEnum);
+        if (empty($mySlots)) {
+            return [];
+        }
+
+        $priority = (int) ($existingRecord->programKerja?->kategoriOutcome?->penjadwalanKategori?->priority ?? 999999);
+
+        return $this->findConflicts($mySlots, $myJenjangIds, $existingRecord->id, $priority);
+    }
+
+    /**
+     * Membangun HTML message konflik yang terfilter berdasarkan kategori.
+     */
+    public function buildHtmlMessageFiltered(array $conflicts, string $category): string
+    {
+        $jenjangMap = Jenjang::query()->pluck('jenjang', 'id')->toArray();
+
+        if ($category !== 'all') {
+            $filtered = [
+                'event' => [],
+                'activity' => [],
+                'school_hours' => [],
+                'holiday' => [],
+                'foundation' => [],
+            ];
+            $filtered[$category] = $conflicts[$category] ?? [];
+            return $this->buildHtmlMessage($filtered, $jenjangMap);
+        }
+
+        return $this->buildHtmlMessage($conflicts, $jenjangMap);
+    }
+
+    /**
      * Sama seperti check(), tapi me-return array konflik terstruktur (untuk Tab infolist).
      * Return [] jika aman, atau array of konflik lengkap per event jika ada.
      */
-    public function checkDetailed(TanggalPelaksanaanKegiatan $event): array
+    public function checkDetailed(\Illuminate\Database\Eloquent\Model $record): array
     {
-        $key = CacheStd::key('tanggal_pelaksanaan_kegiatan', $event->id, 'schedule_conflict_detailed', static::getCacheBust());
+        $event = $record instanceof TanggalFrekuensiPelaksanaanProject
+            ? $record->tanggalPelaksanaanKegiatan
+            : $record;
 
-        return CacheStd::remember($key, function () use ($event) {
+        $key = CacheStd::key(
+            $record instanceof TanggalFrekuensiPelaksanaanProject ? 'tanggal_frekuensi_pelaksanaan_project' : 'tanggal_pelaksanaan_kegiatan',
+            $record->id,
+            'schedule_conflict_detailed',
+            static::getCacheBust()
+        );
+
+        return CacheStd::remember($key, function () use ($record, $event) {
             $event->loadMissing([
                 'sasaranPeserta',
                 'biWeeklyDates',
@@ -147,7 +234,10 @@ class EventFrekuensiConflictChecker
             ]);
             $myJenjangIds = $this->getJenjangIds($event);
 
-            $mySlots = $this->buildSlotsForEvent($event);
+            $mySlots = $record instanceof TanggalFrekuensiPelaksanaanProject
+                ? [$this->buildSlotFromFrekRow($record)]
+                : $this->buildSlotsForEvent($event);
+
             if (empty($mySlots)) {
                 return [];
             }

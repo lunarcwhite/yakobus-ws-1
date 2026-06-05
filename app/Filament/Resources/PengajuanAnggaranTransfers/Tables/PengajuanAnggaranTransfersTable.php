@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\PengajuanAnggaranTransfers\Tables;
 
 use App\Models\PengajuanAnggaranTransfer;
-use App\Utils\QueryUtils;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;

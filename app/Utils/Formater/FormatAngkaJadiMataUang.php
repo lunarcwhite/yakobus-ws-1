@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Utils\Formater;
+
+class FormatAngkaJadiMataUang
+{
+    /**
+     * Format angka menjadi Rupiah (default pakai prefix "Rp ").
+     */
+    public static function rupiah(int|float|null $amount, bool $withPrefix = true): string
+    {
+        $amount ??= 0;
+
+        $formatted = number_format((float) $amount, 0, ',', '.');
+
+        return $withPrefix ? "Rp {$formatted}" : $formatted;
+    }
+
+    /**
+     * Format untuk HTML snippet (opsional) - universal.
+     * Kamu bisa pakai ini untuk berbagai kebutuhan UI.
+     */
+    public static function rupiahHtml(
+        int|float|null $amount,
+        string $label = 'Total',
+        string $valueClass = 'text-sky-600',
+        string $wrapperClass = 'text-sm text-gray-500',
+        bool $withPrefix = true,
+    ): string {
+        $rupiah = self::rupiah($amount, $withPrefix);
+
+        return "<span class='{$wrapperClass}'>{$label}: <strong class='{$valueClass}'>{$rupiah}</strong></span>";
+    }
+
+    /**
+     * Kalau kamu ingin "dua data" kadang-kadang, ini helper universal juga.
+     * (Tidak wajib dipakai, tapi enak buat API/Chart + UI)
+     */
+    public static function asArray(int|float|null $amount, bool $withPrefix = true): array
+    {
+        $amount ??= 0;
+
+        return [
+            'raw' => (float) $amount,
+            'idr' => self::rupiah($amount, $withPrefix),
+        ];
+    }
+}

@@ -121,6 +121,34 @@ class AnggaranProgramKerja extends Model
 
             $model->total_budget_line = $q1 * $q2 * $q3 * $harga;
         });
+
+        static::saved(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+                
+                if ($model->programKerja && $model->programKerja->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                        $model->programKerja->id_organization,
+                        $model->programKerja->id_tahun_pelajaran
+                    );
+                }
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->id_program_kerja) {
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
+                \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+                
+                if ($model->programKerja && $model->programKerja->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache(
+                        $model->programKerja->id_organization,
+                        $model->programKerja->id_tahun_pelajaran
+                    );
+                }
+            }
+        });
     }
 
     public function programKerja()
@@ -176,5 +204,15 @@ class AnggaranProgramKerja extends Model
     public function catatanAnggaran()
     {
         return $this->hasMany(CatatanAnggaran::class, 'id_anggaran_program_kerja');
+    }
+
+    public function honorNonEkskurs()
+    {
+        return $this->hasMany(HonorNonEkskur::class, 'id_anggaran_program_kerja');
+    }
+
+    public function rincianItemPencairanAnggarans()
+    {
+        return $this->hasMany(RincianItemPencairanAnggaran::class, 'id_anggaran');
     }
 }

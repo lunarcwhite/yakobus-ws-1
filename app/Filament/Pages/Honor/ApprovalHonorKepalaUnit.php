@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Filament\Pages\Honor;
+
+use App\Enums\StatusApprovalProposal;
+use App\Models\HonorNonEkskur;
+use App\Utils\Database\QueryUtils;
+use BackedEnum;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Actions\Action;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Filament\Notifications\Notification;
+use Filament\Forms\Components\Textarea;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use UnitEnum;
+
+use App\Utils\Formater\BulanFormatter;
+
+class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
+{
+    use HasPageShield;
+    use InteractsWithTable;
+
+    protected string $view = 'filament.pages.honor.approval-honor-kepala-unit';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
+
+    protected static ?string $navigationLabel = 'Approval Laporan Honor';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $pluralModelLabel = 'Approval Laporan Honor';
+
+    protected static ?string $pluralLabel = 'Approval Laporan Honor';
+
+    protected static ?string $title = 'Approval Laporan Honor';
+
+    public static function getNavigationBadge(): ?string
+    {
+        $query = HonorNonEkskur::query()
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                  ->whereNotNull('submitted_at');
+            });
+
+        QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
+
+        return $query->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'info';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Laporan honor menunggu persetujuan Anda';
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->hasRole('KEPALA_UNIT') ?? false;
+    }
+
+    public function table(Table $table): Table
+    {
+        $query = HonorNonEkskur::with([
+            'tanggalPelaksanaanKegiatan.programKerja.organization',
+            'employee',
+            'pengajuanHonor',
+        ])
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                  ->whereNotNull('submitted_at');
+            });
+
+        QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
+
+        return $table
+            ->query($query)
+            ->striped()
+            ->groups([
+                Group::make('bulan')
+                    ->label('Bulan')
+                    ->getTitleFromRecordUsing(fn($record) => BulanFormatter::format($record->bulan))
+                    ->collapsible(),
+            ])
+            ->defaultGroup('bulan')
+            ->columns([
+                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
+                    ->label('Unit/division')
+                    ->alignCenter()
+                    ->sortable(),
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
+                    ->label('Nama event')
+                    ->color('primary')
+                    ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-honor', [
+                        'record' => $record->id_tanggal_pelaksanaan_kegiatan
+                    ]))
+                    ->sortable(),
+                TextColumn::make('kegiatan')
+                    ->label('Kegiatan Honor')
+                    ->searchable(),
+                TextColumn::make('nama_employee')
+                    ->label('Nama Employee')
+                    ->searchable(),
+                TextColumn::make('tanggal_mulai')
+                    ->label('Tanggal Mulai')
+                    ->date('d M Y')
+                    ->sortable(),
+                TextColumn::make('tanggal_selesai')
+                    ->label('Tanggal Selesai')
+                    ->date('d M Y')
+                    ->sortable(),
+                TextColumn::make('jumlah_honor')
+                    ->label('Jumlah Honor')
+                    ->money('IDR', locale: 'id')
+                    ->alignRight()
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('bulan')
+                    ->label('Bulan')
+                    ->options(function () {
+                        $dbBulan = HonorNonEkskur::query()
+                            ->whereNotNull('bulan')
+                            ->distinct()
+                            ->pluck('bulan')
+                            ->toArray();
+
+                        return BulanFormatter::getFilterOptions($dbBulan);
+                    })
+                    ->searchable(),
+            ])
+            ->recordActions([
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve Laporan Honor')
+                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
+                    ->action(function ($record) {
+                        $record->pengajuanHonor?->update([
+                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'approved_at' => now(),
+                            'rejected_at' => null,
+                        ]);
+                        Notification::make()
+                            ->title('Laporan Honor Berhasil Diapprove')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reject Laporan Honor')
+                    ->schema([
+                        Textarea::make('catatan')
+                            ->label('Alasan Reject')
+                            ->placeholder('Tuliskan alasan penolakan...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $record->pengajuanHonor?->update([
+                            'status_approval' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                            'rejected_at' => now(),
+                            'approved_at' => null,
+                            'submitted_at' => null, // reset submitted_at so they can edit it in draft phase
+                        ]);
+
+                        $record->catatanRincianHonor()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
+
+                        Notification::make()
+                            ->title('Laporan Honor Telah Direject')
+                            ->danger()
+                            ->send();
+                    }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('approve_selected')
+                        ->label('Approve Terpilih')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Approve Laporan Honor Terpilih')
+                        ->modalDescription('Apakah Anda yakin ingin menyetujui laporan honor terpilih ini?')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $records->each(fn($record) => $record->pengajuanHonor?->update([
+                                'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                'approved_at' => now(),
+                                'rejected_at' => null,
+                            ]));
+
+                            Notification::make()
+                                ->title('Laporan Honor Terpilih Berhasil Diapprove')
+                                ->success()
+                                ->send();
+                        }),
+                ]),
+            ])
+            ->defaultSort('tanggal_mulai', 'asc');
+    }
+}
