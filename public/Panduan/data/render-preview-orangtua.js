@@ -145,6 +145,30 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents) {
 }
 
 function buildPreviewHtml(d) {
+  const renderDynamicSubsections = (parentId) => {
+    if (!d.dynamicSections) return '';
+    return d.dynamicSections
+      .filter(ds => ds.parentId === parentId)
+      .map(ds => `
+        <section class="page">
+          <h2 class="sec">${escapeHtml(ds.title)}</h2>
+          <div class="prose">${ds.content || ''}</div>
+        </section>
+      `).join('');
+  };
+
+  const renderRootDynamicSections = () => {
+    if (!d.dynamicSections) return '';
+    return d.dynamicSections
+      .filter(ds => !ds.parentId || ds.parentId === 'none')
+      .map(ds => `
+        <section class="page">
+          <h2 class="sec">${escapeHtml(ds.title)}</h2>
+          <div class="prose">${ds.content || ''}</div>
+        </section>
+      `).join('');
+  };
+
   const sectionTitle = (no, title) =>
     `<h2 class="sec"><span class="sec-no">${escapeHtml(no)}</span>${escapeHtml(title)}</h2>`;
   const subTitle = (t) => `<h3 class="sub">${escapeHtml(t)}</h3>`;
@@ -738,6 +762,37 @@ function buildPreviewHtml(d) {
     .bud-full { font-size: 11px; color: #64748b; font-style: italic; }
     .bud-card p { font-size: 12.5px; margin: 0; text-align: justify; }
     
+    /* Prose styles for CKEditor content in preview */
+    .prose img {
+      max-width: 100% !important;
+      height: auto !important;
+    }
+    .prose table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      margin: 16px 0 !important;
+      font-size: 13px;
+    }
+    .prose table th, .prose table td {
+      border: 1px solid #d1d5db !important;
+      padding: 8px 12px !important;
+      text-align: left !important;
+    }
+    .prose table th {
+      background-color: #f3f4f6 !important;
+      font-weight: bold !important;
+    }
+    .prose ol, .prose ul {
+      padding-left: 2.5rem !important;
+      margin: 1em 0 !important;
+    }
+    .prose ul {
+      list-style-type: disc !important;
+    }
+    .prose ol {
+      list-style-type: decimal !important;
+    }
+    
     @media print {
       .toolbar { display: none; }
       body { background: white; }
@@ -762,7 +817,28 @@ function buildPreviewHtml(d) {
     <button class="sec-btn" onclick="window.close()">✖ Tutup</button>
   </div>
   <div class="wrap">
-    ${cover}${pengantar}${visiMisi}${kaldik}${timPengajar}${waliKelas}${kurikulumStruktur}${jamBelajar}${kurikulumFase}${sistemPenilaian}${kurikulumLain}${kesiswaanSipp}${ekstrakurikuler}${kokurikuler}${budayaSekolah}${peraturanUmum}${pelanggaranSanksi}${poinPrestasi}${apresiasiLomba}${penghargaanSiswa}${perpustakaan}
+    ${cover}
+    ${pengantar}${renderDynamicSubsections('pengantar')}
+    ${visiMisi}${renderDynamicSubsections('visi_misi')}
+    ${kaldik}${renderDynamicSubsections('kaldik')}
+    ${timPengajar}${renderDynamicSubsections('tim_pengajar')}
+    ${waliKelas}${renderDynamicSubsections('wali_kelas')}
+    ${kurikulumStruktur}${renderDynamicSubsections('kurikulum_struktur')}
+    ${jamBelajar}${renderDynamicSubsections('jam_belajar')}
+    ${kurikulumFase}${renderDynamicSubsections('kurikulum_fase')}
+    ${sistemPenilaian}${renderDynamicSubsections('sistem_penilaian')}
+    ${kurikulumLain}${renderDynamicSubsections('kurikulum_lain')}
+    ${kesiswaanSipp}${renderDynamicSubsections('kesiswaan_sipp')}
+    ${ekstrakurikuler}${renderDynamicSubsections('ekstrakurikuler')}
+    ${kokurikuler}${renderDynamicSubsections('kokurikuler')}
+    ${budayaSekolah}${renderDynamicSubsections('budaya_sekolah')}
+    ${peraturanUmum}${renderDynamicSubsections('peraturan_umum')}
+    ${pelanggaranSanksi}${renderDynamicSubsections('pelanggaran_sanksi')}
+    ${poinPrestasi}${renderDynamicSubsections('poin_prestasi')}
+    ${apresiasiLomba}${renderDynamicSubsections('apresiasi_lomba')}
+    ${penghargaanSiswa}${renderDynamicSubsections('penghargaan_siswa')}
+    ${perpustakaan}${renderDynamicSubsections('perpustakaan')}
+    ${renderRootDynamicSections()}
   </div>
 </body>
 </html>`;
