@@ -1615,7 +1615,7 @@ function deleteDynamicSection(id) {
   refresh();
 }
 
-// ================== INIT ==================
+// ================== INIT ===================
 (function init() {
   loadUnitData();
   refresh();

@@ -593,7 +593,7 @@
   </script>
 
   <!-- JS Files -->
-  <script src="{{ asset('Panduan/data/panduan-orangtua-data.js') }}"></script>
-  <script src="{{ asset('Panduan/data/render-preview-orangtua.js') }}"></script>
-  <script src="{{ asset('Panduan/js/app-orangtua.js') }}"></script>
+  <script src="{{ asset('Panduan/data/panduan-orangtua-data.js') }}?v={{ time() }}"></script>
+  <script src="{{ asset('Panduan/data/render-preview-orangtua.js') }}?v={{ time() }}"></script>
+  <script src="{{ asset('Panduan/js/app-orangtua.js') }}?v={{ time() }}"></script>
 </x-filament-panels::page>
