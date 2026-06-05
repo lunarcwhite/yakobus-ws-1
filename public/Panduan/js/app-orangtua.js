@@ -650,9 +650,9 @@ function renderNav() {
   if (!CONFIG.dynamicSections) {
     CONFIG.dynamicSections = [];
   }
-  
+
   let html = '';
-  
+
   SECTIONS.forEach((s) => {
     const sTitle = getSectionTitle(s.id);
     if (s.isHeader) {
@@ -671,7 +671,7 @@ function renderNav() {
         </div>
       `;
     }
-    
+
     // Render dynamic sub-sections that have this core section as parent
     const subMenus = CONFIG.dynamicSections.filter(ds => ds.parentId === s.id);
     subMenus.forEach(sm => {
@@ -683,7 +683,7 @@ function renderNav() {
       `;
     });
   });
-  
+
   // Render dynamic sections with no parent
   const rootDynamic = CONFIG.dynamicSections.filter(ds => !ds.parentId || ds.parentId === 'none');
   if (rootDynamic.length > 0) {
@@ -697,7 +697,7 @@ function renderNav() {
       `;
     });
   }
-  
+
   nav.innerHTML = html;
 }
 
@@ -1150,23 +1150,23 @@ const sectionRenderers = {
 
   jam_belajar: () => {
     const rows = CONFIG.jamBelajar.rows || [];
-    
+
     const grouped = {};
     rows.forEach((row, idx) => {
       const cls = row.kelas || 'Umum';
       if (!grouped[cls]) grouped[cls] = [];
       grouped[cls].push({ row, idx });
     });
-    
+
     let html = `
       <div class="card">
         <div class="card-title">⏰ III. Jam Pembelajaran Sekolah</div>
         <p class="text-xs text-gray-500 mb-4">Jadwal pelajaran harian dan jam istirahat untuk masing-masing kelas.</p>
     `;
-    
+
     for (const cls in grouped) {
       const groupRows = grouped[cls];
-      
+
       const rowsHtml = groupRows.map(({ row, idx }) => `
         <tr>
           <td><input type="text" class="field-input !py-1 !px-2 text-xs" value="${escAttr(row.hari)}" onchange="updJamBelajarCell(${idx}, 'hari', this.value)" /></td>
@@ -1181,7 +1181,7 @@ const sectionRenderers = {
           </td>
         </tr>
       `).join('');
-      
+
       html += `
         <div class="mb-6">
           <div class="text-xs font-bold text-blue-900 bg-blue-50 px-3 py-1.5 rounded-t-lg border border-blue-200 border-b-0 w-fit">${escAttr(cls)}</div>
@@ -1207,7 +1207,7 @@ const sectionRenderers = {
         </div>
       `;
     }
-    
+
     html += `
         <button onclick="addJamBelajarRow()" class="btn btn-secondary mt-1 text-xs">+ Tambah Jadwal Baru</button>
         
@@ -1215,7 +1215,7 @@ const sectionRenderers = {
         <div class="rich-text-editor" data-field="jamBelajar.catatan" style="height: 120px; background: white; margin-top: 8px;"></div>
       </div>
     `;
-    
+
     return html;
   },
 
@@ -1246,7 +1246,7 @@ const sectionRenderers = {
   kesiswaan_sipp: () => {
     const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
     const prokerOptions = prokerList.map(pk => ({ value: pk.id, label: pk.nama_program_kerja }));
-    
+
     if (!Array.isArray(CONFIG.kesiswaanSippTable)) {
       CONFIG.kesiswaanSippTable = [];
     }
@@ -1261,17 +1261,17 @@ const sectionRenderers = {
         <label class="field-label mt-4">Tabel Program Pengembangan Karakter</label>
         <p class="text-xs text-gray-500 mb-3">Pilih Program Kerja unit ${currentUnit} dan tambahkan catatan pendukung.</p>
         ${tableEditor(CONFIG.kesiswaanSippTable, [
-          {
-            key: 'id_program_kerja',
-            label: 'Program Kerja',
-            type: 'select',
-            options: prokerOptions
-          },
-          {
-            key: 'catatan',
-            label: 'Catatan'
-          }
-        ], (rows) => CONFIG.kesiswaanSippTable = rows, { addLabel: 'Tambah Program Karakter' })}
+      {
+        key: 'id_program_kerja',
+        label: 'Program Kerja',
+        type: 'select',
+        options: prokerOptions
+      },
+      {
+        key: 'catatan',
+        label: 'Catatan'
+      }
+    ], (rows) => CONFIG.kesiswaanSippTable = rows, { addLabel: 'Tambah Program Karakter' })}
       </div>
     `;
   },
@@ -1281,19 +1281,19 @@ const sectionRenderers = {
       <div class="card-title">⚽ IV.B. Program Ekstrakurikuler</div>
       <p class="text-xs text-gray-500 mb-3">Daftar ekstrakurikuler unit ${currentUnit} ditarik otomatis dari database.</p>
       ${tableEditor(CONFIG.ekstrakurikuler || [], [
-        { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' },
-        {
-          key: 'is_wajib',
-          label: 'Sifat',
-          type: 'select',
-          options: [
-            { value: 'Wajib', label: 'Wajib' },
-            { value: 'Pilihan', label: 'Pilihan' }
-          ]
-        },
-        { key: 'kuota', label: 'Kuota', type: 'number' },
-        { key: 'tempat_pelaksanaan', label: 'Tempat Pelaksanaan' }
-      ], (rows) => CONFIG.ekstrakurikuler = rows, { addLabel: 'Tambah Ekstrakurikuler' })}
+    { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' },
+    {
+      key: 'is_wajib',
+      label: 'Sifat',
+      type: 'select',
+      options: [
+        { value: 'Wajib', label: 'Wajib' },
+        { value: 'Pilihan', label: 'Pilihan' }
+      ]
+    },
+    { key: 'kuota', label: 'Kuota', type: 'number' },
+    { key: 'tempat_pelaksanaan', label: 'Tempat Pelaksanaan' }
+  ], (rows) => CONFIG.ekstrakurikuler = rows, { addLabel: 'Tambah Ekstrakurikuler' })}
     </div>
   `,
 
@@ -1310,17 +1310,17 @@ const sectionRenderers = {
         <div class="card-title">🎒 IV.C. Program Kokurikuler</div>
         <p class="text-xs text-gray-500 mb-3">Pilih Program Kerja unit ${currentUnit} untuk Kokurikuler dan tambahkan catatan pendukung.</p>
         ${tableEditor(CONFIG.kokurikulerTable, [
-          {
-            key: 'id_program_kerja',
-            label: 'Program Kerja',
-            type: 'select',
-            options: prokerOptions
-          },
-          {
-            key: 'catatan',
-            label: 'Catatan'
-          }
-        ], (rows) => CONFIG.kokurikulerTable = rows, { addLabel: 'Tambah Program Kokurikuler' })}
+      {
+        key: 'id_program_kerja',
+        label: 'Program Kerja',
+        type: 'select',
+        options: prokerOptions
+      },
+      {
+        key: 'catatan',
+        label: 'Catatan'
+      }
+    ], (rows) => CONFIG.kokurikulerTable = rows, { addLabel: 'Tambah Program Kokurikuler' })}
       </div>
     `;
   },
@@ -1460,15 +1460,15 @@ function renderSection() {
     });
   }
   window.activeEditors = [];
- 
+
   const fn = sectionRenderers[activeSection];
   let contentHtml = '';
   let titleCardHtml = '';
-  
+
   if (activeSection && !activeSection.startsWith('dynamic_')) {
     titleCardHtml = renderTitleEditor(activeSection);
   }
-  
+
   if (fn) {
     contentHtml = fn();
   } else {
@@ -1504,7 +1504,7 @@ function renderSection() {
       contentHtml = '<div class="card">Section belum dibuat</div>';
     }
   }
-  
+
   document.getElementById('section-content').innerHTML = titleCardHtml + contentHtml;
 
   const richEditors = document.querySelectorAll('.rich-text-editor');
@@ -1513,22 +1513,22 @@ function renderSection() {
     const dynamicId = el.dataset.dynamicId;
     const fieldKey = el.dataset.field;
     const isDynamic = !!dynamicId;
-    
+
     if (isDynamic) {
       const ds = (CONFIG.dynamicSections || []).find(s => s.id === dynamicId);
       initialValue = ds ? (ds.content || '') : '';
     } else {
       initialValue = getPathValue(CONFIG, fieldKey) || '';
-      
+
       if (Array.isArray(initialValue)) {
         initialValue = '<ul>' + initialValue.map(item => `<li>${item}</li>`).join('') + '</ul>';
       } else if (initialValue && !initialValue.includes('<p>') && !initialValue.includes('<br>') && !initialValue.includes('<li>')) {
         initialValue = initialValue.split('\n').map(p => p.trim() ? `<p>${p}</p>` : '').join('');
       }
     }
-    
+
     el.innerHTML = initialValue;
-    
+
     tinymce.init({
       target: el,
       base_url: 'https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2',
@@ -1565,18 +1565,18 @@ function renderSection() {
 function addDynamicSectionPrompt() {
   const title = prompt("Masukkan nama menu/sub-menu baru:");
   if (!title) return;
-  
+
   if (!CONFIG.dynamicSections) {
     CONFIG.dynamicSections = [];
   }
-  
+
   const id = 'dynamic_' + Math.random().toString(36).slice(2, 9);
-  
+
   let defaultParent = 'none';
   if (SECTIONS.some(s => s.id === activeSection)) {
     defaultParent = activeSection;
   }
-  
+
   CONFIG.dynamicSections.push({
     id: id,
     title: title,
@@ -1585,7 +1585,7 @@ function addDynamicSectionPrompt() {
     content: '<p>Tulis konten di sini...</p>',
     icon: '📄'
   });
-  
+
   activeSection = id;
   refresh();
 }
@@ -1609,13 +1609,13 @@ function updateDynamicSectionParent(id, parentId) {
 
 function deleteDynamicSection(id) {
   if (!confirm("Apakah Anda yakin ingin menghapus menu ini beserta seluruh isinya?")) return;
-  
+
   CONFIG.dynamicSections = (CONFIG.dynamicSections || []).filter(s => s.id !== id);
   activeSection = 'cover';
   refresh();
 }
 
-// =================== INIT ===================
+// ================== INIT ==================
 (function init() {
   loadUnitData();
   refresh();
