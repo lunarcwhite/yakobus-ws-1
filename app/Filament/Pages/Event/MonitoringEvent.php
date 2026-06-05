@@ -8,6 +8,9 @@ use App\Utils\Event\GenerateOccuranceDatesProject;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -118,6 +121,7 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('Status')
             ])
             ->recordActions([
+                DeleteAction::make(),
                 Action::make('sinkronisasi_tanggal')
                     ->label('Sinkronisasi tanggal pelaksanaan')
                     ->color('success')
@@ -142,6 +146,11 @@ class MonitoringEvent extends Page implements HasTable
                     ->icon('heroicon-o-list-bullet')
                     ->url(fn(Model $record): string => MonitoringTanggalPelaksanaan::getUrl(['record' => $record->id]))
                     ->button()
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                ]),
             ]);
     }
 }
