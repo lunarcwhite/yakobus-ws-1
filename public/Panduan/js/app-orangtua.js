@@ -615,6 +615,35 @@ function computeConflicts() {
   });
 }
 
+function getSectionTitle(id) {
+  if (CONFIG.customSectionTitles && CONFIG.customSectionTitles[id]) {
+    return CONFIG.customSectionTitles[id];
+  }
+  const s = SECTIONS.find(sec => sec.id === id);
+  if (s) return s.label;
+  return '';
+}
+
+function renderTitleEditor(sectionId) {
+  if (!CONFIG.customSectionTitles) {
+    CONFIG.customSectionTitles = {};
+  }
+  const isDynamic = sectionId.startsWith('dynamic_');
+  if (isDynamic) {
+    return '';
+  }
+  const currentTitle = getSectionTitle(sectionId);
+  return `
+    <div class="card mb-4 !pb-4 !pt-3 bg-blue-50/20 border-blue-200">
+      <label class="field-label !text-blue-900 uppercase tracking-wider mb-1">✍️ Edit Nama Bab / Sub Bab</label>
+      <div class="flex gap-2">
+        <input type="text" class="field-input !py-1 !px-2.5 text-sm" value="${escAttr(currentTitle)}" 
+          oninput="CONFIG.customSectionTitles['${sectionId}'] = this.value; renderNav();" />
+      </div>
+    </div>
+  `;
+}
+
 // =================== NAV ===================
 function renderNav() {
   const nav = document.getElementById('section-nav');
@@ -625,11 +654,12 @@ function renderNav() {
   let html = '';
   
   SECTIONS.forEach((s) => {
+    const sTitle = getSectionTitle(s.id);
     if (s.isHeader) {
       html += `
-        <div class="text-[11px] font-bold text-gray-500 dark:text-gray-400 mt-4 mb-1.5 px-2 tracking-wider uppercase flex items-center gap-1.5" style="padding-top: 4px;">
+        <div class="nav-item ${s.id === activeSection ? 'active' : ''} !text-[11.5px] font-bold mt-4 mb-1.5 px-2 tracking-wider uppercase flex items-center gap-1.5 cursor-pointer" onclick="setSection('${s.id}')" style="padding-top: 4px; padding-bottom: 4px;">
           <span style="width:18px;text-align:center">${s.icon}</span>
-          <span style="flex:1">${s.label}</span>
+          <span style="flex:1">${escAttr(sTitle)}</span>
         </div>
       `;
     } else {
@@ -637,7 +667,7 @@ function renderNav() {
       html += `
         <div class="nav-item ${s.id === activeSection ? 'active' : ''}" onclick="setSection('${s.id}')" ${isSub ? 'style="padding-left: 24px;"' : ''}>
           <span style="width:18px;text-align:center">${s.icon}</span>
-          <span style="flex:1; ${isSub ? 'font-size:12.5px;' : ''}">${s.label}</span>
+          <span style="flex:1; ${isSub ? 'font-size:12.5px;' : ''}">${escAttr(sTitle)}</span>
         </div>
       `;
     }
@@ -1364,6 +1394,30 @@ const sectionRenderers = {
       <div class="rich-text-editor" data-field="perpustakaan" style="height: 250px; background: white; margin-top: 8px;"></div>
     </div>
   `,
+  bab_ii_header: () => `
+    <div class="card">
+      <div class="card-title">📅 BAB II. Kalender Akademik dan Tim Pengajar</div>
+      <p class="text-xs text-gray-500">Bab ini berfungsi sebagai pengelompokan (header) untuk sub-bab di bawahnya.</p>
+    </div>
+  `,
+  bab_iii_header: () => `
+    <div class="card">
+      <div class="card-title">📖 BAB III. Program Kurikulum</div>
+      <p class="text-xs text-gray-500">Bab ini berfungsi sebagai pengelompokan (header) untuk sub-bab di bawahnya.</p>
+    </div>
+  `,
+  bab_iv_header: () => `
+    <div class="card">
+      <div class="card-title">🌱 BAB IV. Program Kesiswaan</div>
+      <p class="text-xs text-gray-500">Bab ini berfungsi sebagai pengelompokan (header) untuk sub-bab di bawahnya.</p>
+    </div>
+  `,
+  bab_vi_header: () => `
+    <div class="card">
+      <div class="card-title">📋 BAB VI. Peraturan Sekolah</div>
+      <p class="text-xs text-gray-500">Bab ini berfungsi sebagai pengelompokan (header) untuk sub-bab di bawahnya.</p>
+    </div>
+  `,
 };
 
 function toggleAllKaldik(enabled) {
@@ -1406,9 +1460,14 @@ function renderSection() {
     });
   }
   window.activeEditors = [];
-
+ 
   const fn = sectionRenderers[activeSection];
   let contentHtml = '';
+  let titleCardHtml = '';
+  
+  if (activeSection && !activeSection.startsWith('dynamic_')) {
+    titleCardHtml = renderTitleEditor(activeSection);
+  }
   
   if (fn) {
     contentHtml = fn();
@@ -1446,7 +1505,7 @@ function renderSection() {
     }
   }
   
-  document.getElementById('section-content').innerHTML = contentHtml;
+  document.getElementById('section-content').innerHTML = titleCardHtml + contentHtml;
 
   const richEditors = document.querySelectorAll('.rich-text-editor');
   richEditors.forEach(el => {

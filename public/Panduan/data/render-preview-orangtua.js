@@ -9,6 +9,26 @@ function escapeHtml(s) {
     .replace(/\n/g, '<br/>');
 }
 
+function getSectionTitle(id, d) {
+  if (d.customSectionTitles && d.customSectionTitles[id]) {
+    return d.customSectionTitles[id];
+  }
+  if (typeof SECTIONS !== 'undefined') {
+    const s = SECTIONS.find(sec => sec.id === id);
+    if (s) return s.label;
+  }
+  return '';
+}
+
+function renderSmartSectionTitle(id, d, defaultNo = '') {
+  const fullTitle = getSectionTitle(id, d);
+  const match = fullTitle.match(/^(BAB\s+[IVXLCDM]+|[A-Z]\d*)\.?\s*(.*)$/i);
+  if (match) {
+    return sectionTitle(match[1], match[2]);
+  }
+  return sectionTitle(defaultNo, fullTitle);
+}
+
 const INDO_MONTH_MAP = {
   Januari: 0, Februari: 1, Maret: 2, April: 3, Mei: 4, Juni: 5,
   Juli: 6, Agustus: 7, September: 8, Oktober: 9, November: 10, Desember: 11
@@ -206,14 +226,14 @@ function buildPreviewHtml(d) {
   // 2. Pengantar
   const pengantar = `
     <section class="page">
-      ${sectionTitle('A.', 'Pengantar Kepala Sekolah')}
+      ${renderSmartSectionTitle('pengantar', d, 'A.')}
       <div class="prose">${d.pengantar || ''}</div>
     </section>`;
 
   // 3. BAB I. Visi Misi dan Spiritualitas Sekolah
   const visiMisi = `
     <section class="page">
-      ${sectionTitle('BAB I', 'Visi Misi dan Spiritualitas Sekolah')}
+      ${renderSmartSectionTitle('visi_misi', d, 'BAB I')}
       ${subTitle('I.A. Visi Sekolah')}
       <div class="lead">${d.visiMisi.visi || ''}</div>
       ${subTitle('I.B. Misi Sekolah')}
@@ -336,23 +356,23 @@ function buildPreviewHtml(d) {
 
   const kaldik = `
     <section class="page">
-      ${sectionTitle('BAB II', 'Kalender Akademik dan Tim Pengajar')}
-      ${subTitle('II.A. Kalender Akademik (Tentatif)')}
+      ${renderSmartSectionTitle('bab_ii_header', d, 'BAB II')}
+      ${subTitle(getSectionTitle('kaldik', d))}
       <p class="muted" style="font-size:11px;margin:0 0 12px 0;">
         Ringkasan kategori kegiatan tahun pelajaran <b>${escapeHtml(d.schoolInfo.academic_year || '')}</b>.
       </p>
-
+ 
       <div class="kal-stats">
         <div class="kal-stat-box"><div class="kal-stat-num">${enabledCats.length}</div><div class="kal-stat-lbl">Kategori Aktif</div></div>
         <div class="kal-stat-box"><div class="kal-stat-num">${activeEvents.length}</div><div class="kal-stat-lbl">Total Event</div></div>
         <div class="kal-stat-box"><div class="kal-stat-num" style="font-size:13px;line-height:1.2;">${escapeHtml(periodeStr)}</div><div class="kal-stat-lbl">Periode</div></div>
       </div>
-
+ 
       <table class="data compact">
         <thead><tr><th style="width:5%;" class="c">No</th><th>Kategori</th><th style="width:35%;">Rentang Waktu</th><th style="width:15%;" class="c">Jumlah</th></tr></thead>
         <tbody>${kategoriRows}</tbody>
       </table>
-
+ 
       ${conflictsBlock}
     </section>
     
@@ -362,12 +382,12 @@ function buildPreviewHtml(d) {
       <div class="kal-grid">${detailMonths}</div>
     </section>
     `;
-
+ 
   // II.B. Formasi Tim Pengajar
   const emps = d.employeeList || [];
   const timPengajar = `
     <section class="page">
-      ${sectionTitle('II.B.', 'Formasi Tim Pengajar')}
+      ${renderSmartSectionTitle('tim_pengajar', d, 'II.B.')}
       <table class="data">
         <thead>
           <tr>
@@ -387,11 +407,11 @@ function buildPreviewHtml(d) {
         </tbody>
       </table>
     </section>`;
-
+ 
   // II.C. Formasi Wali Kelas
   const waliKelas = `
     <section class="page">
-      ${sectionTitle('II.C.', 'Formasi Wali Kelas')}
+      ${renderSmartSectionTitle('wali_kelas', d, 'II.C.')}
       <table class="data">
         <thead><tr><th>No</th><th>Kelas</th><th>L</th><th>P</th><th>Jml</th><th>Wali Kelas</th></tr></thead>
         <tbody>${d.waliKelas.map((r, i) => `
@@ -399,28 +419,28 @@ function buildPreviewHtml(d) {
         </tbody>
       </table>
     </section>`;
-
+ 
   // 5. BAB III. Program Kurikulum
   // III.A. Struktur Pembelajaran (Struktur Kurikulum & Alokasi Waktu)
   const classes = d.classes || [];
   const rows = Array.isArray(d.strukturKurikulum) ? d.strukturKurikulum : [];
-
+ 
   const kurikulumStruktur = `
     <section class="page">
-      ${sectionTitle('BAB III', 'Program Kurikulum')}
-      ${subTitle('III.A. Alokasi Waktu Pembelajaran — Semester Gasal')}
+      ${renderSmartSectionTitle('bab_iii_header', d, 'BAB III')}
+      ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Semester Gasal')}
       <table class="data compact">
         <thead><tr><th>Bulan</th><th>Minggu</th><th>TE</th><th>Efektif</th><th>Kegiatan</th><th>Waktu</th></tr></thead>
         <tbody>${d.alokasiWaktu.gasal.map((r) => `<tr><td><b>${escapeHtml(r.bulan)}</b></td><td class="c">${escapeHtml(r.minggu)}</td><td class="c">${escapeHtml(r.te)}</td><td class="c"><b>${escapeHtml(r.efektif)}</b></td><td>${escapeHtml(r.kegiatan)}</td><td class="muted">${escapeHtml(r.waktu)}</td></tr>`).join('')}</tbody>
       </table>
 
-      ${subTitle('III.A. Alokasi Waktu Pembelajaran — Semester Genap')}
+      ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Semester Genap')}
       <table class="data compact">
         <thead><tr><th>Bulan</th><th>Minggu</th><th>TE</th><th>Efektif</th><th>Kegiatan</th><th>Waktu</th></tr></thead>
         <tbody>${d.alokasiWaktu.genap.map((r) => `<tr><td><b>${escapeHtml(r.bulan)}</b></td><td class="c">${escapeHtml(r.minggu)}</td><td class="c">${escapeHtml(r.te)}</td><td class="c"><b>${escapeHtml(r.efektif)}</b></td><td>${escapeHtml(r.kegiatan)}</td><td class="muted">${escapeHtml(r.waktu)}</td></tr>`).join('')}</tbody>
       </table>
-
-      ${subTitle('Struktur Kurikulum Pembelajaran')}
+ 
+      ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Struktur Kurikulum')}
       <table class="data compact">
         <thead>
           <tr>
@@ -443,7 +463,7 @@ function buildPreviewHtml(d) {
         </tbody>
       </table>
     </section>`;
-
+ 
   // III.B. Jam Pembelajaran Sekolah
   const groupedJam = {};
   (d.jamBelajar.rows || []).forEach((r) => {
@@ -451,7 +471,7 @@ function buildPreviewHtml(d) {
     if (!groupedJam[cls]) groupedJam[cls] = [];
     groupedJam[cls].push(r);
   });
-
+ 
   let jamTablesHtml = '';
   for (const cls in groupedJam) {
     const rows = groupedJam[cls];
@@ -481,35 +501,35 @@ function buildPreviewHtml(d) {
       </div>
     `;
   }
-
+ 
   const jamBelajar = `
     <section class="page">
-      ${sectionTitle('III.B.', 'Jam Pembelajaran Sekolah')}
+      ${renderSmartSectionTitle('jam_belajar', d, 'III.B.')}
       ${jamTablesHtml}
       ${d.jamBelajar.catatan ? `<div class="note">${d.jamBelajar.catatan}</div>` : ''}
     </section>`;
-
+ 
   // III.C. Fase pembelajaran dan Syarat Kelanjutan Fase
   const kurikulumFase = `
     <section class="page">
-      ${sectionTitle('III.C.', 'Fase Pembelajaran dan Syarat Kelanjutan Fase')}
+      ${renderSmartSectionTitle('kurikulum_fase', d, 'III.C.')}
       <div class="prose">${d.kurikulumFase || ''}</div>
     </section>`;
 
   // III.D. Sistem Penilaian
   const sistemPenilaian = `
     <section class="page">
-      ${sectionTitle('III.D.', 'Sistem Penilaian')}
+      ${renderSmartSectionTitle('sistem_penilaian', d, 'III.D.')}
       <div class="prose">${d.sistemPenilaian || ''}</div>
     </section>`;
-
+ 
   // III.E. Lain-lain
   const kurikulumLain = `
     <section class="page">
-      ${sectionTitle('III.E.', 'Lain-lain')}
+      ${renderSmartSectionTitle('kurikulum_lain', d, 'III.E.')}
       <div class="prose">${d.kurikulumLain || ''}</div>
     </section>`;
-
+ 
   // 6. BAB IV. Program Kesiswaan
   // IV.A. Program Pengembangan Karakter (SIPP)
   const sippTableRows = (d.kesiswaanSippTable || []).map((row, i) => `
@@ -519,7 +539,7 @@ function buildPreviewHtml(d) {
       <td>${escapeHtml(row.catatan || '-')}</td>
     </tr>
   `).join('');
-
+ 
   const sippTableHtml = (d.kesiswaanSippTable && d.kesiswaanSippTable.length > 0) ? `
     <table class="data" style="margin-top: 16px;">
       <thead>
@@ -534,7 +554,7 @@ function buildPreviewHtml(d) {
       </tbody>
     </table>
   ` : '';
-
+ 
   const kokurikulerTableRows = (d.kokurikulerTable || []).map((row, i) => `
     <tr>
       <td class="c">${i + 1}</td>
@@ -542,7 +562,7 @@ function buildPreviewHtml(d) {
       <td>${escapeHtml(row.catatan || '-')}</td>
     </tr>
   `).join('');
-
+ 
   const kokurikulerTableHtml = (d.kokurikulerTable && d.kokurikulerTable.length > 0) ? `
     <table class="data" style="margin-top: 16px;">
       <thead>
@@ -557,19 +577,19 @@ function buildPreviewHtml(d) {
       </tbody>
     </table>
   ` : '';
-
+ 
   const kesiswaanSipp = `
     <section class="page">
-      ${sectionTitle('BAB IV', 'Program Kesiswaan')}
-      ${subTitle('IV.A. Program Pengembangan Karakter (SIPP)')}
+      ${renderSmartSectionTitle('bab_iv_header', d, 'BAB IV')}
+      ${subTitle(getSectionTitle('kesiswaan_sipp', d))}
       <div class="prose">${d.kesiswaanSipp || ''}</div>
       ${sippTableHtml}
     </section>`;
-
+ 
   // IV.B. Program Ekstrakurikuler
   const ekstrakurikuler = `
     <section class="page">
-      ${sectionTitle('IV.B.', 'Program Ekstrakurikuler')}
+      ${renderSmartSectionTitle('ekstrakurikuler', d, 'IV.B.')}
       <table class="data compact">
         <thead>
           <tr>
@@ -601,14 +621,14 @@ function buildPreviewHtml(d) {
   // IV.C. Program Kokurikuler
   const kokurikuler = `
     <section class="page">
-      ${sectionTitle('IV.C.', 'Program Kokurikuler')}
+      ${renderSmartSectionTitle('kokurikuler', d, 'IV.C.')}
       ${kokurikulerTableHtml}
     </section>`;
-
+ 
   // 7. BAB V. Budaya Sekolah: GREAT YAKOBIAN
   const budayaSekolah = `
     <section class="page">
-      ${sectionTitle('BAB V', 'Budaya Sekolah: GREAT YAKOBIAN')}
+      ${renderSmartSectionTitle('budaya_sekolah', d, 'BAB V')}
       
       <div class="great-grid" style="margin-bottom: 24px;">
         ${d.greatYakobian.map((g) => `
@@ -620,7 +640,7 @@ function buildPreviewHtml(d) {
             </div>
           </div>`).join('')}
       </div>
-
+ 
       ${subTitle('Pembiasaan Budaya Sekolah')}
       <div class="bud-grid">
         ${d.budayaSekolah.map((b) => `
@@ -633,13 +653,13 @@ function buildPreviewHtml(d) {
           </div>`).join('')}
       </div>
     </section>`;
-
+ 
   // 8. BAB VI. Peraturan Sekolah
   // VI.A. Peraturan dan Tata Tertib Sekolah
   const peraturanUmum = `
     <section class="page">
-      ${sectionTitle('BAB VI', 'Peraturan Sekolah')}
-      ${subTitle('VI.A. Peraturan dan Tata Tertib Sekolah')}
+      ${renderSmartSectionTitle('bab_vi_header', d, 'BAB VI')}
+      ${subTitle(getSectionTitle('peraturan_umum', d))}
       
       ${subTitle('Kewajiban Orang Tua dan Siswa')}
       ${Array.isArray(d.tataTertib.kewajiban)
@@ -656,11 +676,11 @@ function buildPreviewHtml(d) {
       ? `<ol class="ord">${d.tataTertib.larangan.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
       : `<div class="prose">${d.tataTertib.larangan || ''}</div>`}
     </section>`;
-
+ 
   // VI.B. Pelanggaran dan Sanksi
   const pelanggaranSanksi = `
     <section class="page">
-      ${sectionTitle('VI.B.', 'Pelanggaran dan Sanksi')}
+      ${renderSmartSectionTitle('pelanggaran_sanksi', d, 'VI.B.')}
       <div class="prose">${d.pelanggaranSanksi || ''}</div>
       ${d.tataTertib.sanksi && d.tataTertib.sanksi.length ? `
         <h4 class="sub" style="margin-top: 15px">Sanksi Kategori</h4>
@@ -669,32 +689,32 @@ function buildPreviewHtml(d) {
         : `<div class="prose">${d.tataTertib.sanksi}</div>`}
       ` : ''}
     </section>`;
-
+ 
   // VI.C. Poin Prestasi
   const poinPrestasi = `
     <section class="page">
-      ${sectionTitle('VI.C.', 'Poin Prestasi')}
+      ${renderSmartSectionTitle('poin_prestasi', d, 'VI.C.')}
       <div class="prose">${d.poinPrestasi || ''}</div>
     </section>`;
-
+ 
   // VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar
   const apresiasiLomba = `
     <section class="page">
-      ${sectionTitle('VI.D.', 'Peraturan Sistem Apresiasi Lomba dan Seminar')}
+      ${renderSmartSectionTitle('apresiasi_lomba', d, 'VI.D.')}
       <div class="prose">${d.apresiasiLomba || ''}</div>
     </section>`;
-
+ 
   // 9. BAB VII. Penetapan Penghargaan Siswa Berprestasi
   const penghargaanSiswa = `
     <section class="page">
-      ${sectionTitle('BAB VII', 'Penetapan Penghargaan Siswa Berprestasi')}
+      ${renderSmartSectionTitle('penghargaan_siswa', d, 'BAB VII')}
       <div class="prose">${d.penghargaanSiswa || ''}</div>
     </section>`;
-
+ 
   // 10. BAB VIII. Perpustakaan
   const perpustakaan = `
     <section class="page">
-      ${sectionTitle('BAB VIII', 'Perpustakaan')}
+      ${renderSmartSectionTitle('perpustakaan', d, 'BAB VIII')}
       <div class="prose">${d.perpustakaan || ''}</div>
     </section>`;
 
