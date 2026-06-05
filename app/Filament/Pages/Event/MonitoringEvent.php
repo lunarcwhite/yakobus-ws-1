@@ -60,6 +60,10 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('Event')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('programKerja.organization.nama_organization')
+                    ->label('Unit')
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('employee.nama')
                     ->label('PIC')
                     ->searchable()
