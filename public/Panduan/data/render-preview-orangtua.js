@@ -9,6 +9,15 @@ function escapeHtml(s) {
     .replace(/\n/g, '<br/>');
 }
 
+const sectionTitle = (no, title) => {
+  if (!no) {
+    return `<h2 class="sec">${escapeHtml(title)}</h2>`;
+  }
+  return `<h2 class="sec"><span class="sec-no">${escapeHtml(no)}</span>${escapeHtml(title)}</h2>`;
+};
+
+const subTitle = (t) => `<h3 class="sub">${escapeHtml(t)}</h3>`;
+
 function getSectionTitle(id, d) {
   if (d.customSectionTitles && d.customSectionTitles[id]) {
     return d.customSectionTitles[id];
@@ -189,9 +198,7 @@ function buildPreviewHtml(d) {
       `).join('');
   };
 
-  const sectionTitle = (no, title) =>
-    `<h2 class="sec"><span class="sec-no">${escapeHtml(no)}</span>${escapeHtml(title)}</h2>`;
-  const subTitle = (t) => `<h3 class="sub">${escapeHtml(t)}</h3>`;
+
 
   let prokerList = [];
   if (typeof DB_CALENDAR !== 'undefined' && DB_CALENDAR?.unitsData) {
