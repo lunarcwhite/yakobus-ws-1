@@ -50,12 +50,35 @@ class ApprovalProposalsTable
                 TextColumn::make('rule_bisnis')
                     ->label('Aturan bisnis')
                     ->getStateUsing(function (Model $record) {
-                        return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
+                        $orgId = $record->programKerja?->id_organization;
+                        $warning = '';
+                        if ($orgId) {
+                            $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                            if ($check['exceeds']) {
+                                $warning = '⚠️ WARNING: Total Anggaran Unit Melebihi Batas 5% Baseline (' . round($check['percentage'], 1) . '%)!';
+                            }
+                        }
+                        $ruleMessage = EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
+                        return $warning ? $warning . " \n" . $ruleMessage : $ruleMessage;
                     })
                     ->color(function (Model $record) {
+                        $orgId = $record->programKerja?->id_organization;
+                        if ($orgId) {
+                            $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                            if ($check['exceeds']) {
+                                return 'danger';
+                            }
+                        }
                         return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['color'];
                     })
                     ->icon(function (Model $record) {
+                        $orgId = $record->programKerja?->id_organization;
+                        if ($orgId) {
+                            $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                            if ($check['exceeds']) {
+                                return 'heroicon-m-exclamation-triangle';
+                            }
+                        }
                         return EventPlanningHelper::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['icon'];
                     })
                     ->wrap(),

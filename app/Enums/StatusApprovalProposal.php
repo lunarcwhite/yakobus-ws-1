@@ -15,6 +15,10 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
     case DIAJUKAN_KE_FINANCE_OLEH_UNIT = 5;
     case DIAPPROVE_KEPALA_UNIT = 6;
     case DIAPPROVE_UNIT = 7;
+    case DIAJUKAN_KE_EXECUTIVE_DIRECTOR = 8;
+    case DIREJECT_EXECUTIVE_DIRECTOR = 9;
+    case DIAJUKAN_KE_YAYASAN = 10;
+    case DIREJECT_YAYASAN = 11;
 
 
 
@@ -28,16 +32,20 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
             self::DIAPPROVE_UNIT => 'Diapprove Unit',
             self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
             self::DIREJECT_FINANCE => 'Direject Finance',
-            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Diajukan oleh Unit'
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Diajukan oleh Unit',
+            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'Diajukan ke Executive Director',
+            self::DIREJECT_EXECUTIVE_DIRECTOR => 'Direject Executive Director',
+            self::DIAJUKAN_KE_YAYASAN => 'Diajukan ke Yayasan',
+            self::DIREJECT_YAYASAN => 'Direject Yayasan',
         };
     }
 
     public function getColor(): string|array|null
     {
         return match ($this) {
-            self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE, self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'info',
+            self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE, self::DIAJUKAN_KE_FINANCE_OLEH_UNIT, self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, self::DIAJUKAN_KE_YAYASAN => 'info',
             self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_UNIT => 'success',
-            self::DIREJECT_FINANCE, self::DIREJECT_KEPALA_UNIT => 'danger',
+            self::DIREJECT_FINANCE, self::DIREJECT_KEPALA_UNIT, self::DIREJECT_EXECUTIVE_DIRECTOR, self::DIREJECT_YAYASAN => 'danger',
         };
     }
 
@@ -46,6 +54,20 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
         return [
             self::DIAJUKAN_KE_FINANCE,
             self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+        ];
+    }
+
+    public static function pendingED(): array
+    {
+        return [
+            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+        ];
+    }
+
+    public static function pendingYayasan(): array
+    {
+        return [
+            self::DIAJUKAN_KE_YAYASAN,
         ];
     }
 
@@ -59,6 +81,8 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
         return [
             self::DIREJECT_KEPALA_UNIT,
             self::DIREJECT_FINANCE,
+            self::DIREJECT_EXECUTIVE_DIRECTOR,
+            self::DIREJECT_YAYASAN,
         ];
     }
 
@@ -75,6 +99,8 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
             self::DIAPPROVE_FINANCE,
             self::DIAJUKAN_KE_FINANCE,
             self::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+            self::DIAJUKAN_KE_YAYASAN,
         ];
     }
 

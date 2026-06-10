@@ -15,6 +15,10 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use UnitEnum;
 
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\IconEntry;
+
 class OrganizationResource extends Resource
 {
     protected static ?string $model = Organization::class;
@@ -39,12 +43,51 @@ class OrganizationResource extends Resource
         return OrganizationsTable::configure($table);
     }
 
-
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                \Filament\Schemas\Components\Section::make('Informasi Unit / Division')
+                    ->schema([
+                        \Filament\Schemas\Components\Grid::make(2)
+                            ->schema([
+                                TextEntry::make('nama_organization_full')
+                                    ->label('Full Name / Nama Lengkap Unit')
+                                    ->placeholder('-'),
+                                TextEntry::make('nama_organization')
+                                    ->label('Nama Singkatan Unit'),
+                                TextEntry::make('kategori')
+                                    ->label('Kategori Unit')
+                                    ->badge()
+                                    ->color('info'),
+                                TextEntry::make('anggaran_organization')
+                                    ->label('Budget Baseline')
+                                    ->money('IDR'),
+                                TextEntry::make('jumlah_siswa')
+                                    ->label('Jumlah Siswa')
+                                    ->placeholder('-'),
+                                TextEntry::make('anggaran_per_siswa')
+                                    ->label('Budget Per Siswa')
+                                    ->money('IDR')
+                                    ->placeholder('-'),
+                                IconEntry::make('is_active')
+                                    ->label('Status Aktif')
+                                    ->boolean(),
+                            ]),
+                    ]),
+                \Filament\Schemas\Components\Section::make('Kepala Unit')
+                    ->schema([
+                        TextEntry::make('kepalaUnit.employee.nama')
+                            ->label('Nama Kepala Unit')
+                            ->placeholder('Belum diset'),
+                    ])
+            ]);
+    }
 
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\ActivitiesRelationManager::class,
         ];
     }
 
@@ -53,6 +96,7 @@ class OrganizationResource extends Resource
         return [
             'index' => ListOrganizations::route('/'),
             'create' => CreateOrganization::route('/create'),
+            'view' => ViewOrganization::route('/{record}'),
             'edit' => EditOrganization::route('/{record}/edit'),
         ];
     }

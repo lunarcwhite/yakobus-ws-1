@@ -5,9 +5,14 @@ namespace App\Models;
 use App\Enums\KategoriOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Organization extends Model
 {
+    use LogsActivity;
+
     protected $table = 'organization';
 
     protected $fillable = [
@@ -63,5 +68,41 @@ class Organization extends Model
     public function programOrganization()
     {
         return $this->hasMany(ProgramOrganization::class, 'id_organization');
+    }
+
+    public function kepalaUnit()
+    {
+        return $this->hasOne(KepalaUnit::class, 'id_organization');
+    }
+
+    public ?object $triggered_by_event = null;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['anggaran_organization'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+
+    public function tapActivity(Activity $activity, string $eventName)
+    {
+        $activity->log_name = 'organization';
+
+        $old = (float) $this->getOriginal('anggaran_organization');
+        $new = (float) $this->anggaran_organization;
+
+        $description = sprintf(
+            'Mengubah Baseline Budget Unit "%s" dari Rp %s menjadi Rp %s',
+            $this->nama_organization,
+            number_format($old, 0, ',', '.'),
+            number_format($new, 0, ',', '.')
+        );
+
+        if ($this->triggered_by_event) {
+            $description .= sprintf(' (Disetujui melalui Event: "%s")', $this->triggered_by_event->nama_kegiatan);
+        }
+
+        $activity->description = $description;
     }
 }

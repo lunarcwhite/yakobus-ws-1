@@ -44,6 +44,8 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 {
     protected static string $relationship = 'anggaranProgramKerja';
 
+    protected static bool $useLimitingRule = false;
+
     protected static ?string $pluralModelLabel = 'Event Budget';
 
     protected static ?string $pluralLabel = 'Event Budget';
@@ -120,7 +122,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Select::make('kategori_item_anggaran_id')
                     ->label('Kategori budget item')
                     ->options(function () {
-                        if ($this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                        if (static::$useLimitingRule && $this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
                             // 1. Ambil ID dari semua item anggaran yang sudah pernah dibuat/diinput di kegiatan ini
                             $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
                                 ->pluck('id_item_anggaran')
@@ -157,8 +159,11 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->unique()
                             ->toArray();
                         if ($operation == "edit") {
-                            return ItemAnggaran::whereIn('kategori_item_anggaran_id', $usedCategoryIds)
-                                ->pluck('nama_item_anggaran', 'id');
+                            if (static::$useLimitingRule) {
+                                return ItemAnggaran::whereIn('kategori_item_anggaran_id', $usedCategoryIds)
+                                    ->pluck('nama_item_anggaran', 'id');
+                            }
+                            return ItemAnggaran::pluck('nama_item_anggaran', 'id');
                         }
 
                         // 1. Ambil ID Kategori yang sedang dipilih saat ini
@@ -170,6 +175,11 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         }
 
                         // 3. Tampilkan item yang kategorinya sesuai DAN ID-nya ada di daftar yang sudah dipakai
+                        if (static::$useLimitingRule && $this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                            return ItemAnggaran::where('kategori_item_anggaran_id', $categoryId)
+                                ->whereIn('id', $usedItemAnggaranIds)
+                                ->pluck('nama_item_anggaran', 'id');
+                        }
                         return ItemAnggaran::where('kategori_item_anggaran_id', $categoryId)
                             ->pluck('nama_item_anggaran', 'id');
                     })
