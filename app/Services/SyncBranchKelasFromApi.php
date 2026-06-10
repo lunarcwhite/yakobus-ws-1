@@ -12,7 +12,7 @@ class SyncBranchKelasFromApi
     {
         try {
             // Make API request to get structural job roles
-            $response = Ws4Client::get('/job-structurals?search=wali+kelas');
+            $response = Ws4Client::get('/class-extracurriculars?unit=SMA&school_year_id=2');
 
             if ($response->successful()) {
                 $apiResponse = $response->json();
