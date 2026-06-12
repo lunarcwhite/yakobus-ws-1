@@ -171,6 +171,13 @@ class AdminPanelProvider extends PanelProvider
                         return "Approval RKT";
                     })
                     ->sort(99),
+                NavigationItem::make('Cetak Rekap Honor')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
+                    ->url(fn() => route('honor.cetak-rekap'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-printer')
+                    ->group('Approval Laporan')
+                    ->sort(99),
                 NavigationItem::make('Cetak Semua Data Project')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
                     ->url(fn() => route('export.program-kerja.all'))
