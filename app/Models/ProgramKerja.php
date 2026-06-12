@@ -146,7 +146,7 @@ class ProgramKerja extends Model
                 ->whereNull('jumlah_peserta')
                 ->exists() || $event->sasaranPeserta()->count() == 0
             ) {
-                $missing[] = "Peserta '{$event->nama_event}' Belum Terisi";
+                $missing[] = "Peserta '{$event->nama_kegiatan}' Belum Terisi";
             }
         }
 
