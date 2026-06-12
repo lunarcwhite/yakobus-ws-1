@@ -66,13 +66,13 @@ class PenjadwalanApiController extends Controller
                 $q->where('kategori', $request->kategori);
             }
 
-            // Filter for Pendidikan Unit
-            if ($user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan) {
-                $q->whereHas('sasaranPesertaEvent.jenjang.kelas');
-            }
+            $isPendidikan = $user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan;
+            $hasKelasFilter = $kelas !== null;
+
+            $bypassAccessControl = $isPendidikan && $hasKelasFilter;
 
             // Filter Role Organization
-            if (! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            if (! $user->hasRole(['PLH', 'SUPER_ADMIN']) && !$bypassAccessControl) {
                 $q->where(function ($queryGroup) use ($user) {
                     $orgIds = [];
                     if ($user->id_organization) {
@@ -96,7 +96,7 @@ class PenjadwalanApiController extends Controller
             }
 
             // Filter Jenjang/Kelas
-            if ($kelas) {
+            if ($hasKelasFilter) {
                 $q->whereHas('sasaranPesertaEvent', function ($sq) use ($kelas) {
                     $sq->where('id_jenjang', $kelas->id_jenjang);
                 });

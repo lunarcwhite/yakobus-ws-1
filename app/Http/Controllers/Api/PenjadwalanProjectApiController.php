@@ -238,26 +238,31 @@ class PenjadwalanProjectApiController extends Controller
                 });
             }
 
-            // Filter for Pendidikan Unit
-            if ($user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan) {
-                $q->whereHas('sasaranPeserta.jenjang.kelas');
-            }
+            $isPendidikan = $user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan;
+            $hasKelasFilter = $request->has('kelas') && $request->kelas;
 
-            if ($request->has('kelas') && $request->kelas) {
+            if ($hasKelasFilter) {
                 $q->whereHas('sasaranPeserta.jenjang.kelas', function ($sq) use ($request) {
                     $sq->where('id', $request->kelas);
                 });
             }
 
-            QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
+            $bypassAccessControl = $isPendidikan && $hasKelasFilter;
+            FacadesLog::info("bypassAccessControl $isPendidikan - $hasKelasFilter - $bypassAccessControl");
 
-            if ($request->has('id_unit') && $request->id_unit) {
-                $q->whereHas('programKerja', function ($sq) use ($request) {
-                    $sq->where('id_organization', $request->id_unit);
-                    FacadesLog::debug($request->id_unit);
-                });
+            if (!$bypassAccessControl) {
+                QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
+                
+
+                if ($request->has('id_unit') && $request->id_unit) {
+                
+                    $q->whereHas('programKerja', function ($sq) use ($request) {
+                        $sq->where('id_organization', $request->id_unit);
+                        FacadesLog::debug($request->id_unit);
+                    });
+                }
             }
-
+            
             if ($request->has('status_approval') && $request->filled('status_approval')) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
                     $sq->where('status_approval', $request->status_approval);
