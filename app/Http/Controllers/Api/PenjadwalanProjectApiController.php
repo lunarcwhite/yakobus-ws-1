@@ -238,18 +238,20 @@ class PenjadwalanProjectApiController extends Controller
                 });
             }
 
-            // Filter for Pendidikan Unit
-            if ($user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan) {
-                $q->whereHas('sasaranPeserta.jenjang.kelas');
-            }
+            $isPendidikan = $user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan;
+            $hasKelasFilter = $request->has('kelas') && $request->kelas;
 
-            if ($request->has('kelas') && $request->kelas) {
+            if ($hasKelasFilter) {
                 $q->whereHas('sasaranPeserta.jenjang.kelas', function ($sq) use ($request) {
                     $sq->where('id', $request->kelas);
                 });
             }
 
-            QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
+            $bypassAccessControl = $isPendidikan && $hasKelasFilter;
+
+            if (!$bypassAccessControl) {
+                QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
+            }
 
             if ($request->has('id_unit') && $request->id_unit) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
