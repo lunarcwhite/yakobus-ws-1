@@ -95,12 +95,11 @@ class ApprovalProgramKerjaPLHSTable
             TextColumn::make('validasi_isu')
                 ->label('Business Rules')
                 ->html()
-                ->state(function (Organization $record) {
-                    if (!isset(self::$memoizedIssuesHtml[$record->id])) {
-                        self::$memoizedIssuesHtml[$record->id] = OrganizationValidationBadgeHelper::issuesBadgeHtml($record);
-                    }
-                    return self::$memoizedIssuesHtml[$record->id];
-                })
+                ->state(fn() => new HtmlString("
+                    <div style='display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:12px;font-weight:600;color:#0284c7;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;cursor:pointer;'>
+                        🔍 Periksa Isu & Validasi
+                    </div>
+                "))
                 ->action(self::viewValidationDetailsAction()),
 
         ];
