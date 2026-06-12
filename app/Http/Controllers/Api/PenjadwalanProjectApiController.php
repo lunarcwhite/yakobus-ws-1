@@ -248,18 +248,21 @@ class PenjadwalanProjectApiController extends Controller
             }
 
             $bypassAccessControl = $isPendidikan && $hasKelasFilter;
+            FacadesLog::info("bypassAccessControl $isPendidikan - $hasKelasFilter - $bypassAccessControl");
 
             if (!$bypassAccessControl) {
                 QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
-            }
+                
 
-            if ($request->has('id_unit') && $request->id_unit) {
-                $q->whereHas('programKerja', function ($sq) use ($request) {
-                    $sq->where('id_organization', $request->id_unit);
-                    FacadesLog::debug($request->id_unit);
-                });
+                if ($request->has('id_unit') && $request->id_unit) {
+                
+                    $q->whereHas('programKerja', function ($sq) use ($request) {
+                        $sq->where('id_organization', $request->id_unit);
+                        FacadesLog::debug($request->id_unit);
+                    });
+                }
             }
-
+            
             if ($request->has('status_approval') && $request->filled('status_approval')) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
                     $sq->where('status_approval', $request->status_approval);
