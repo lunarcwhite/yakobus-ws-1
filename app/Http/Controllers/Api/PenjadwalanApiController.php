@@ -17,12 +17,16 @@ use App\Slug\PicProject;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Enums\KategoriOrganization;
 
 class PenjadwalanApiController extends Controller
 {
     public function getActivities(Request $request)
     {
         $user = Auth::user();
+        if ($user) {
+            $user->load('organization');
+        }
         $kelas = $request->has('id_kelas') ? Kelas::find($request->input('id_kelas')) : null;
 
         // 1. Setup Eager Loading Relations
@@ -60,6 +64,11 @@ class PenjadwalanApiController extends Controller
             // Filter Kategori
             if ($request->has('kategori') && $request->kategori) {
                 $q->where('kategori', $request->kategori);
+            }
+
+            // Filter for Pendidikan Unit
+            if ($user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan) {
+                $q->whereHas('sasaranPesertaEvent.jenjang.kelas');
             }
 
             // Filter Role Organization

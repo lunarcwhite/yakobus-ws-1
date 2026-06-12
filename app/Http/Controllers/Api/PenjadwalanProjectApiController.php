@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log as FacadesLog;
+use App\Enums\KategoriOrganization;
 
 class PenjadwalanProjectApiController extends Controller
 {
@@ -217,6 +218,11 @@ class PenjadwalanProjectApiController extends Controller
 
     private function buildBaseQuery(Request $request)
     {
+        $user = Auth::user();
+        if ($user) {
+            $user->load('organization');
+        }
+
         // TARGET THE OCCURRENCE TABLE NOW
         $query = TanggalFrekuensiPelaksanaanProject::with([
             'tanggalPelaksanaanKegiatan.programKerja.kategoriOutcome.penjadwalanKategori',
@@ -225,11 +231,16 @@ class PenjadwalanProjectApiController extends Controller
             'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta',
         ]);
 
-        $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request) {
+        $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request, $user) {
             if ($request->has('kategori') && $request->kategori) {
                 $q->whereHas('programKerja.kategoriOutcome', function ($sq) use ($request) {
                     $sq->where('id_pj_categories', $request->kategori);
                 });
+            }
+
+            // Filter for Pendidikan Unit
+            if ($user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan) {
+                $q->whereHas('sasaranPeserta.jenjang.kelas');
             }
 
             if ($request->has('kelas') && $request->kelas) {
