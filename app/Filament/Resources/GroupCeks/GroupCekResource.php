@@ -25,9 +25,9 @@ class GroupCekResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $navigationLabel = 'Cek Tunai';
+    protected static ?string $navigationLabel = 'Cek Cash';
 
-    protected static ?string $pluralModelLabel = 'Cek Tunai';
+    protected static ?string $pluralModelLabel = 'Cek Cash';
 
     protected static ?string $recordTitleAttribute = 'no_cek';
 

@@ -97,7 +97,7 @@ class BudgetPhaseCalculator
     /**
      * Menerapkan filter global untuk mengecualikan Investasi dan BOS pada query TanggalPelaksanaanKegiatan.
      */
-    public static function applyFilters($query, bool $excludeBos = true, bool $excludeInvestasi = true)
+    public static function applyFilters($query, bool $excludeBos = true, bool $excludeInvestasi = true, bool $onlyBudgeted = false)
     {
         if ($excludeInvestasi) {
             $query->whereHas('programKerja', function ($q) {
@@ -105,15 +105,25 @@ class BudgetPhaseCalculator
             });
         }
 
-        if ($excludeBos) {
-            $query->where(function ($q) {
-                $q->whereHas('anggaranProgramKerja', function ($sq) {
+        if ($onlyBudgeted) {
+            $query->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos) {
+                if ($excludeBos) {
                     $sq->whereNotIn('id_sumber_dana', function ($ssq) {
                         $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
                     });
-                })
-                ->orWhereDoesntHave('anggaranProgramKerja');
+                }
             });
+        } else {
+            if ($excludeBos) {
+                $query->where(function ($q) {
+                    $q->whereHas('anggaranProgramKerja', function ($sq) {
+                        $sq->whereNotIn('id_sumber_dana', function ($ssq) {
+                            $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                        });
+                    })
+                    ->orWhereDoesntHave('anggaranProgramKerja');
+                });
+            }
         }
 
         return $query;

@@ -15,6 +15,15 @@ class BudgetHealthAlerts extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected string|int|array $columnSpan = 'full';
     protected static ?string $heading = 'Peringatan Kesehatan Anggaran (Penyerapan Tinggi >= 90%)';
 
@@ -41,7 +50,8 @@ class BudgetHealthAlerts extends TableWidget
                 }
 
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
-                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
+                $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
+                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted);
 
                 return $query
                     ->with([

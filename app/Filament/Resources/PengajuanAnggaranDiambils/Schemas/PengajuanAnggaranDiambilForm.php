@@ -20,7 +20,9 @@ class PengajuanAnggaranDiambilForm
                     DatePicker::make('tanggal_diambil'),
                     TextInput::make('nama_yang_mengambil'),
                     TextInput::make('no_kwitansi')
-                        ->label('Nomor Kwitansi'),
+                        ->label('Nomor Kwitansi')
+                        ->placeholder('Dibuat otomatis oleh sistem jika kosong')
+                        ->nullable(),
                 ])->columns(3)->columnSpanFull(),
                 Textarea::make('keterangan')
                     ->rows(3)

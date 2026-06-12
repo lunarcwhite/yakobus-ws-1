@@ -19,6 +19,15 @@ class MonitoringBudget extends TableWidget
 
     protected string|int|array $columnSpan = 'full';
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -48,11 +57,22 @@ class MonitoringBudget extends TableWidget
 
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
                 $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
-                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
+                $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
+                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted);
+
+                $faseFilter = $this->filters['fase_berjalan'] ?? null;
+                if ($faseFilter) {
+                    $matchingIds = TanggalPelaksanaanKegiatan::all()
+                        ->filter(fn($event) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($event) === $faseFilter)
+                        ->pluck('id')
+                        ->toArray();
+                    $query->whereIn('tanggal_pelaksanaan_kegiatan.id', $matchingIds);
+                }
 
                 return $query
                     ->with([
-                        'programKerja.organization'
+                        'programKerja.organization',
+                        'linimasaProgramKerja'
                     ])
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
@@ -92,25 +112,48 @@ class MonitoringBudget extends TableWidget
                     ->searchable()
                     ->sortable()
                     ->wrap(),
+                TextColumn::make('tanggal_pelaksanaan')
+                    ->label('Tanggal Pelaksanaan')
+                    ->getStateUsing(function ($record) {
+                        if (!$record->tanggal_mulai_kegiatan) {
+                            return '-';
+                        }
+                        $start = \Carbon\Carbon::parse($record->tanggal_mulai_kegiatan)->translatedFormat('d M Y');
+                        $end = $record->tanggal_selesai_kegiatan ? \Carbon\Carbon::parse($record->tanggal_selesai_kegiatan)->translatedFormat('d M Y') : null;
+                        return $end ? "{$start} - {$end}" : $start;
+                    })
+                    ->sortable(query: function ($query, $direction) {
+                        return $query->orderBy('tanggal_mulai_kegiatan', $direction);
+                    }),
+                TextColumn::make('status_event')
+                    ->label('Status Event')
+                    ->badge()
+                    ->getStateUsing(fn($record) => \App\Utils\Event\EventStatusCalculator::calculatePlanningStatus($record->linimasaProgramKerja))
+                    ->color(fn(string $state): string => \App\Utils\Event\EventStatusCalculator::getStatusColor($state)),
+                TextColumn::make('fase_berjalan')
+                    ->label('Fase Berjalan')
+                    ->badge()
+                    ->getStateUsing(fn($record) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($record))
+                    ->color(fn(string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
                 TextColumn::make('budget_desain')
-                    ->label('Anggaran Fase Desain')
+                    ->label('Design Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('budget_perencanaan')
-                    ->label('Anggaran Fase Perencanaan')
+                    ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(),
                 TextColumn::make('budget_persiapan')
-                    ->label('Anggaran Fase Persiapan (Diambil)')
-                    ->state(fn ($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
+                    ->label('Preparation Budget')
+                    ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),
                 TextColumn::make('budget_pelaporan')
-                    ->label('Anggaran Fase Pelaporan')
-                    ->state(fn ($record) => (float) ($record->budget_honor ?? 0))
+                    ->label('Reporting Budget')
+                    ->state(fn($record) => (float) ($record->budget_honor ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),

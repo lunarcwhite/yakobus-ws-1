@@ -4,19 +4,30 @@ namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
-use App\Enums\StatusApproval;
-use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Cache\CacheStd;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Carbon\Carbon;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+
 class ProgresEventChartWidget extends ApexChartWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
+
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
 
     public static function canView(): bool
     {
@@ -33,116 +44,114 @@ class ProgresEventChartWidget extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
-    public ?string $filter = 'recent_10';
-
-    public function mount(): void
-    {
-        $this->filter = 'recent_10';
-        parent::mount();
-    }
-
-    protected function getFilters(): ?array
-    {
-        return [
-            'recent_10' => '10 Event Terkini',
-            'recent_20' => '20 Event Terkini',
-            'all' => 'Semua Event',
-            'incomplete' => 'Belum Selesai (< 100%)',
-            'completed' => 'Selesai (100%)',
-        ];
-    }
-
     protected function getOptions(): array
     {
-        $currentFilter = $this->filter ?: 'recent_10';
+        $currentFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $orgId = $this->filters['id_organization'] ?? null;
 
-        // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
-        $eventQuery = TanggalPelaksanaanKegiatan::query();
-        QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        $eventIds = $eventQuery->pluck('id');
-
-        // 2. Dapatkan frekuensi pelaksanaan untuk event-event tersebut
-        $frequenciesQuery = TanggalFrekuensiPelaksanaanProject::query()
-            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-            ->with(['tanggalPelaksanaanKegiatan.programKerja', 'tanggalPelaksanaanKegiatan.employee', 'employee', 'linimasaProgramKerja'])
-            ->where(function ($q) {
-                $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
-                    $sq->whereIn('frekuensi', [
-                        StatusFrekuensi::Bulanan,
-                        StatusFrekuensi::Bulan2,
-                        StatusFrekuensi::Kuartal,
-                    ]);
-                })
-                ->orWhere(function ($sq) {
-                    $sq->where(function ($ssq) {
-                        $ssq->whereHas('tanggalPelaksanaanKegiatan', function ($sssq) {
-                            $sssq->whereNotIn('frekuensi', [
-                                StatusFrekuensi::Bulanan,
-                                StatusFrekuensi::Bulan2,
-                                StatusFrekuensi::Kuartal,
-                            ])->orWhereNull('frekuensi');
-                        });
-                    })
-                    ->whereRaw('id = (
-                        SELECT t2.id 
-                        FROM tanggal_frekuensi_pelaksanaan_projects t2 
-                        WHERE t2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
-                        ORDER BY t2.tanggal_mulai ASC, t2.id ASC
-                        LIMIT 1
-                    )');
+        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $this->filters['fase_filter'] ?? 'all');
+        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $orgId) {
+            // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
+            $eventQuery = TanggalPelaksanaanKegiatan::query();
+            QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+            if ($orgId) {
+                $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
+                    $q->where('id_organization', $orgId);
                 });
-            })
-            ->orderBy('tanggal_mulai', 'asc');
+            }
+            $eventIds = $eventQuery->pluck('id');
 
-        if ($currentFilter === 'recent_10') {
-            $frequenciesQuery->limit(10);
-        } elseif ($currentFilter === 'recent_20') {
-            $frequenciesQuery->limit(20);
-        }
+            // 2. Dapatkan frekuensi pelaksanaan untuk event-event tersebut
+            $frequenciesQuery = TanggalFrekuensiPelaksanaanProject::query()
+                ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                ->with(['tanggalPelaksanaanKegiatan.programKerja', 'tanggalPelaksanaanKegiatan.employee', 'employee', 'linimasaProgramKerja'])
+                ->where(function ($q) {
+                    $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
+                        $sq->whereIn('frekuensi', [
+                            StatusFrekuensi::Bulanan,
+                            StatusFrekuensi::Bulan2,
+                            StatusFrekuensi::Kuartal,
+                        ]);
+                    })
+                        ->orWhere(function ($sq) {
+                            $sq->where(function ($ssq) {
+                                $ssq->whereHas('tanggalPelaksanaanKegiatan', function ($sssq) {
+                                    $sssq->whereNotIn('frekuensi', [
+                                        StatusFrekuensi::Bulanan,
+                                        StatusFrekuensi::Bulan2,
+                                        StatusFrekuensi::Kuartal,
+                                    ])->orWhereNull('frekuensi');
+                                });
+                            })
+                                ->whereRaw('id = (
+                            SELECT t2.id 
+                            FROM tanggal_frekuensi_pelaksanaan_projects t2 
+                            WHERE t2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
+                            ORDER BY t2.tanggal_mulai ASC, t2.id ASC
+                            LIMIT 1
+                        )');
+                        });
+                })
+                ->orderBy('tanggal_mulai', 'asc');
 
-        $frequencies = $frequenciesQuery->get();
-
-        $eventNames = [];
-        $progressData = [];
-
-        foreach ($frequencies as $freq) {
-            $event = $freq->tanggalPelaksanaanKegiatan;
-            if (!$event) {
-                continue;
+            if ($currentFilter === 'recent_10') {
+                $frequenciesQuery->limit(10);
+            } elseif ($currentFilter === 'recent_20') {
+                $frequenciesQuery->limit(20);
             }
 
-            $scores = \App\Utils\Event\EventProgressCalculator::calculateFrequencyScores($freq);
-            $totalProgress = $scores['total'];
+            $frequencies = $frequenciesQuery->get();
 
-            // Filter berdasarkan status progres di PHP
-            if ($currentFilter === 'incomplete' && $totalProgress >= 100) {
-                continue;
+            $eventNames = [];
+            $progressData = [];
+
+            foreach ($frequencies as $freq) {
+                $event = $freq->tanggalPelaksanaanKegiatan;
+                if (!$event) {
+                    continue;
+                }
+
+                $scores = \App\Utils\Event\EventProgressCalculator::calculateFrequencyScores($freq);
+                $totalProgress = $scores['total'];
+
+                $currentPhase = \App\Utils\Event\EventProgressCalculator::getFaseBerjalan($freq);
+                $selectedPhase = $this->filters['fase_filter'] ?? null;
+                if ($selectedPhase && $currentPhase !== $selectedPhase) {
+                    continue;
+                }
+
+                // Filter berdasarkan status progres di PHP
+                if ($currentFilter === 'incomplete' && $totalProgress >= 100) {
+                    continue;
+                }
+                if ($currentFilter === 'completed' && $totalProgress < 100) {
+                    continue;
+                }
+
+                // Tentukan label yang jelas (untuk multi-tanggal, lampirkan tanggal pelaksanaan agar unik dan informatif)
+                $frekuensi = $event->frekuensi;
+                if (StatusFrekuensi::isMultiTanggalValue($frekuensi)) {
+                    $name = ($event->nama_kegiatan ?? 'Belum diisi') . ($freq->nama_sub_kegiatan ? ' (' . $freq->nama_sub_kegiatan . ')' : '') . ' - ' . ($freq->tanggal_mulai ? Carbon::parse($freq->tanggal_mulai)->translatedFormat('d M Y') : '?');
+                } else {
+                    $name = $event->nama_kegiatan ?? 'Belum diisi';
+                }
+
+                $eventNames[] = $name;
+
+                $progressData[] = [
+                    'x' => $name,
+                    'y' => $totalProgress,
+                    'desain' => $scores['desain'],
+                    'perencanaan' => $scores['perencanaan'],
+                    'persiapan' => $scores['persiapan'],
+                    'pelaksanaan' => $scores['pelaksanaan'],
+                    'evaluasi' => $scores['evaluasi'],
+                    'laporan' => $scores['laporan'],
+                ];
             }
-            if ($currentFilter === 'completed' && $totalProgress < 100) {
-                continue;
-            }
 
-            // Tentukan label yang jelas (untuk multi-tanggal, lampirkan tanggal pelaksanaan agar unik dan informatif)
-            $frekuensi = $event->frekuensi;
-            if (StatusFrekuensi::isMultiTanggalValue($frekuensi)) {
-                $name = ($event->nama_kegiatan ?? 'Belum diisi') . ($freq->nama_sub_kegiatan ? ' (' . $freq->nama_sub_kegiatan . ')' : '') . ' - ' . ($freq->tanggal_mulai ? Carbon::parse($freq->tanggal_mulai)->translatedFormat('d M Y') : '?');
-            } else {
-                $name = $event->nama_kegiatan ?? 'Belum diisi';
-            }
-
-            $eventNames[] = $name;
-
-            $progressData[] = [
-                'x' => $name,
-                'y' => $totalProgress,
-                'desain' => $scores['desain'],
-                'perencanaan' => $scores['perencanaan'],
-                'persiapan' => $scores['persiapan'],
-                'pelaksanaan' => $scores['pelaksanaan'],
-                'evaluasi' => $scores['evaluasi'],
-                'laporan' => $scores['laporan'],
-            ];
-        }
+            return [$eventNames, $progressData];
+        });
 
         // Palette custom: modern blue theme
         $primaryColor = '#3b82f6';

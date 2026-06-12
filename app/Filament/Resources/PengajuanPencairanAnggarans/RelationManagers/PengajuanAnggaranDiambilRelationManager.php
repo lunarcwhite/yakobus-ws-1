@@ -105,7 +105,9 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                             ])
                             ->required(),
                         TextInput::make('no_kwitansi')
-                            ->label('Nomor Kwitansi'),
+                            ->label('Nomor Kwitansi')
+                            ->placeholder('Dibuat otomatis oleh sistem jika kosong')
+                            ->nullable(),
                         Textarea::make('keterangan')
                             ->rows(3)
                             ->columnSpanFull()

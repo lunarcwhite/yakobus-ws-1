@@ -24,7 +24,8 @@ class PengajuanAnggaranDiterimaForm
                         ->required(),
                     TextInput::make('no_kwitansi')
                         ->label('Nomor Kwitansi')
-                        ->required(),
+                        ->placeholder('Dibuat otomatis oleh sistem jika kosong')
+                        ->nullable(),
                 ])
                     ->columns(3)
                     ->columnSpanFull(),

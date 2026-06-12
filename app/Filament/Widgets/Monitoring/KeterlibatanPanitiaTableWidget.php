@@ -1,38 +1,36 @@
 <?php
 
-namespace App\Filament\Pages\MonitoringKeterlibatan;
+namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\PanitiaEventFrekuensi;
+use App\Enums\StatusApproval;
+use App\Enums\StatusPerencanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Carbon\Carbon;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Actions\Concerns\InteractsWithActions;
-use Filament\Actions\Contracts\HasActions;
-use Filament\Schemas\Contracts\HasSchemas;
-use Filament\Schemas\Concerns\InteractsWithSchemas;
-use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
-use Filament\Schemas\Schema;
-use Filament\Tables\Filters\SelectFilter;
-use Illuminate\Database\Eloquent\Builder;
-use Livewire\Component;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-class KeterlibatanPanitiaTable extends Component implements HasTable, HasActions, HasSchemas
+class KeterlibatanPanitiaTableWidget extends TableWidget
 {
-    use InteractsWithTable;
-    use InteractsWithActions;
-    use InteractsWithSchemas;
+    use InteractsWithPageFilters;
 
-    public function render()
+    protected string|int|array $columnSpan = 'full';
+
+    public static function canView(): bool
     {
-        return view('filament.pages.monitoring-keterlibatan.keterlibatan-panitia-table');
+        return auth()->user()->hasRole(['PIC', 'PIC_EVENT']);
     }
 
-    public function makeFilamentTranslatableContentDriver(): ?\Filament\Support\Contracts\TranslatableContentDriver
+    public function __get($property): mixed
     {
-        return null;
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
     }
 
     public function table(Table $table): Table
@@ -65,6 +63,87 @@ class KeterlibatanPanitiaTable extends Component implements HasTable, HasActions
             ->join('tanggal_frekuensi_pelaksanaan_projects', 'panitia_event_frekuensis.id_tgl_frekuensi', '=', 'tanggal_frekuensi_pelaksanaan_projects.id')
             ->orderBy('tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai', 'asc')
             ->select('panitia_event_frekuensis.*');
+
+        $orgId = $this->filters['id_organization'] ?? null;
+        if ($orgId) {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
+                $q->where('id_organization', $orgId);
+            });
+        }
+
+        $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        if ($eventFilter === 'recent_10') {
+            $panitiaQuery->limit(10);
+        } elseif ($eventFilter === 'recent_20') {
+            $panitiaQuery->limit(20);
+        } elseif ($eventFilter === 'incomplete') {
+            $panitiaQuery->where(function ($q) {
+                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
+                  ->orWhere('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '>=', Carbon::today());
+            });
+        } elseif ($eventFilter === 'completed') {
+            $panitiaQuery->where(function ($q) {
+                $q->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
+                  ->where('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '<', Carbon::today());
+            });
+        }
+
+        $faseFilter = $this->filters['fase_filter'] ?? null;
+        if ($faseFilter === 'Desain') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) {
+                $q->where('status_approval', '!=', StatusApproval::DIAPPROVE_PLH);
+            });
+        } elseif ($faseFilter === 'Perencanaan') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) {
+                $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+            })
+            ->where(function ($q) {
+                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.status_perencanaan')
+                  ->orWhere('tanggal_frekuensi_pelaksanaan_projects.status_perencanaan', '!=', StatusPerencanaan::APPROVED);
+            });
+        } elseif ($faseFilter === 'Persiapan') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) {
+                $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+            })
+            ->where('tanggal_frekuensi_pelaksanaan_projects.status_perencanaan', StatusPerencanaan::APPROVED)
+            ->where(function ($q) {
+                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.status_persiapan')
+                  ->whereHas('tanggalPelaksanaanKegiatanFrekuensi.linimasaProgramKerja', function ($l) {
+                      $l->where('input_phase', 'Preparation')
+                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                  });
+            });
+        } elseif ($faseFilter === 'Pelaksanaan') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) {
+                $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+            })
+            ->where('tanggal_frekuensi_pelaksanaan_projects.status_perencanaan', StatusPerencanaan::APPROVED)
+            ->where(function ($q) {
+                $q->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.status_persiapan')
+                  ->orWhereDoesntHave('tanggalPelaksanaanKegiatanFrekuensi.linimasaProgramKerja', function ($l) {
+                      $l->where('input_phase', 'Preparation')
+                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                  });
+            })
+            ->where(function ($q) {
+                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
+                  ->orWhere('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '>=', Carbon::today());
+            });
+        } elseif ($faseFilter === 'Evaluasi') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) {
+                $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
+            })
+            ->where('tanggal_frekuensi_pelaksanaan_projects.status_perencanaan', StatusPerencanaan::APPROVED)
+            ->where(function ($q) {
+                $q->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.status_persiapan')
+                  ->orWhereDoesntHave('tanggalPelaksanaanKegiatanFrekuensi.linimasaProgramKerja', function ($l) {
+                      $l->where('input_phase', 'Preparation')
+                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                  });
+            })
+            ->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
+            ->where('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '<', Carbon::today());
+        }
 
         return $table
             ->query($panitiaQuery)
@@ -142,33 +221,6 @@ class KeterlibatanPanitiaTable extends Component implements HasTable, HasActions
                     }),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit/Divisi')
-                    ->options(function () {
-                        $currentUserId = auth()->id();
-                        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
-
-                        if (!$currentEmployee) {
-                            return [];
-                        }
-
-                        // Get organizations where user is involved as panitia
-                        return \App\Models\Organization::query()
-                            ->whereHas('programKerja.tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.panitiaEvent.aktorPanitiaProgramKerja', function ($q) use ($currentEmployee) {
-                                $q->where('id_employee', $currentEmployee->id);
-                            })
-                            ->pluck('nama_organization', 'id')
-                            ->toArray();
-                    })
-                    ->placeholder('Semua Unit/Divisi')
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            return $query->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
-                                $q->where('id_organization', $data['value']);
-                            });
-                        }
-                        return $query;
-                    }),
             ])
             ->recordActions([
                 Action::make('lihat_event')

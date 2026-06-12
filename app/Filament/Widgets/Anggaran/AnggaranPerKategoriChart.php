@@ -19,6 +19,15 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     use HasPageShield;
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected static ?string $chartId = 'anggaranPerKategoriChart';
     protected static ?string $heading = 'Budget Kategori Overview';
     protected static ?int $sort = 3;
