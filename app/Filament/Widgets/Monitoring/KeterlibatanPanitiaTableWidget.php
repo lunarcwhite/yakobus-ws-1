@@ -19,15 +19,30 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
 
     protected string|int|array $columnSpan = 'full';
 
+    protected string $view = 'filament.widgets.custom-table-widget';
+
     public static function canView(): bool
     {
         return auth()->user()->hasRole(['PIC', 'PIC_EVENT']);
+    }
+
+    public function getTable(): Table
+    {
+        if (! isset($this->table)) {
+            $this->table = $this->table($this->makeTable());
+        }
+
+        return $this->table;
     }
 
     public function __get($property): mixed
     {
         if ($property === 'filters') {
             return $this->pageFilters ?? [];
+        }
+
+        if ($property === 'table') {
+            return $this->getTable();
         }
 
         return parent::__get($property);
