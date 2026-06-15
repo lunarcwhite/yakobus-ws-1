@@ -153,6 +153,36 @@ class CacheStd
         Cache::put($key, (string) Str::uuid());
     }
 
+    public static function getActivitiesCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_activities', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementActivitiesCacheVersion(): void
+    {
+        Cache::put('cache_version_activities', (string) Str::uuid());
+    }
+
+    public static function getProjectsCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_projects', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementProjectsCacheVersion(): void
+    {
+        Cache::put('cache_version_projects', (string) Str::uuid());
+    }
+
+    public static function getKelasSchedulesCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_kelas_schedules', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementKelasSchedulesCacheVersion(): void
+    {
+        Cache::put('cache_version_kelas_schedules', (string) Str::uuid());
+    }
+
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
         // Increment the cache versions to instantly invalidate versioned caches

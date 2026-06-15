@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PenjadwalanAktivitas extends Model
 {
+    protected static function booted()
+    {
+        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
+        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
+    }
+
     protected $table = 'pj_activities';
 
     protected $fillable = [

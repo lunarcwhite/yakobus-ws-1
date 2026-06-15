@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PenjadwalanKelas extends Model
 {
+    protected static function booted()
+    {
+        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementKelasSchedulesCacheVersion());
+        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementKelasSchedulesCacheVersion());
+    }
+
     protected $table = 'penjadwalan_kelas';
 
     protected $fillable = [
