@@ -22,6 +22,10 @@ class TanggalPelaksanaanKegiatan extends Model
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+                $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
+                if ($pk && $pk->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
+                }
             }
         });
 
@@ -29,6 +33,10 @@ class TanggalPelaksanaanKegiatan extends Model
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
+                $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
+                if ($pk && $pk->id_organization) {
+                    \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
+                }
             }
         });
     }

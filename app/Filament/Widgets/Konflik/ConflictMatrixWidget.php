@@ -7,34 +7,55 @@ use App\Utils\ScheduleConflict\ConflictMatrixEngine;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\Widget;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+ 
 class ConflictMatrixWidget extends Widget
 {
     use HasPageShield;
-
+    use InteractsWithPageFilters;
+ 
     protected static ?string $chartId = 'ConflictMatrixWidget';
-
+ 
     protected string $view = 'livewire.conflict-matrix-widget';
-
+ 
     protected int|string|array $columnSpan = 'full';
-
+ 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+ 
+        return parent::__get($property);
+    }
+ 
     public function getMatrixData()
     {
         $engine = app(ConflictMatrixEngine::class);
-
-        $userOrgId = auth()->user()->id_organization;
-
-        $allUnits = Organization::yangPerluDitampilkan()->get();
-
-        $rowUnits = $userOrgId
-            ? $allUnits->where('id', $userOrgId)
-            : $allUnits;
-
-        $matrix = $engine->buildMatrix($allUnits);
-
-        return [
-            'rowUnits' => $rowUnits,
-            'colUnits' => $allUnits,
-            'matrix'   => $matrix,
-        ];
+ 
+        $user = auth()->user();
+        $orgId = $this->filters['organization_id'] ?? $this->filters['id_organization'] ?? null;
+        if ($orgId === '') {
+            $orgId = null;
+        }
+ 
+        $version = \App\Utils\Cache\CacheStd::getCacheVersion();
+        $key = \App\Utils\Cache\CacheStd::key('conflict_matrix_data', $orgId ?? 'all', $version);
+ 
+        return \App\Utils\Cache\CacheStd::remember($key, function () use ($engine, $orgId, $user) {
+            $allUnits = Organization::yangPerluDitampilkan()->get();
+ 
+            $rowUnits = $orgId
+                ? $allUnits->where('id', $orgId)
+                : ($user->id_organization ? $allUnits->where('id', $user->id_organization) : $allUnits);
+ 
+            $matrix = $engine->buildMatrix($allUnits);
+ 
+            return [
+                'rowUnits' => $rowUnits,
+                'colUnits' => $allUnits,
+                'matrix'   => $matrix,
+            ];
+        }, 60);
     }
 }

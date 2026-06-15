@@ -3,18 +3,18 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
-use App\Models\Organization; // Pastikan import model Organization
+use App\Models\Organization;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Widgets\TableWidget as BaseWidget;
-use Illuminate\Database\Eloquent\Builder;
-use Filament\Tables\Filters\SelectFilter; // Import komponen filter tabel
+use Filament\Widgets\TableWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-class JpKelasStatusTableWidget extends BaseWidget
+class JpKelasStatusTableWidget extends TableWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
 
     protected static ?string $chartId = 'JpKelasStatusTableWidget';
 
@@ -22,15 +22,41 @@ class JpKelasStatusTableWidget extends BaseWidget
     protected int | string | array $columnSpan = 'full';
     protected static ?string $heading = 'Pantauan Status JP & Gangguan Kelas (Minggu Ini)';
 
+    protected string $view = 'filament.widgets.custom-table-widget';
+
+    public function getTable(): Table
+    {
+        if (! isset($this->table)) {
+            $this->table = $this->table($this->makeTable());
+        }
+
+        return $this->table;
+    }
+
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        if ($property === 'table') {
+            return $this->getTable();
+        }
+
+        return parent::__get($property);
+    }
+
     public function table(Table $table): Table
     {
         $user = auth()->user();
 
-        // 1. Sesuaikan Base Query
         $query = Kelas::query()->orderBy('nama_kelas');
 
-        // Jika bukan admin/PLH, paksa query hanya menampilkan kelas dari unitnya sendiri
-        if (!$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+        $orgId = $this->filters['id_organization'] ?? $this->filters['organization_id'] ?? null;
+
+        if ($orgId) {
+            $query->where('id_organization', $orgId);
+        } elseif (!$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
             $query->where('id_organization', $user->id_organization);
         }
 
@@ -46,70 +72,59 @@ class JpKelasStatusTableWidget extends BaseWidget
                 // Computed Column: Menghitung Hari Efektif
                 Tables\Columns\TextColumn::make('hari_efektif')
                     ->label('Hari Efektif')
+                    ->alignCenter()
                     ->state(function (Kelas $record) {
                         return app(JpCalculator::class)->calcHariEfektifSekolah($record->id) . ' Hari';
                     }),
 
                 // Computed Column: Menghitung Supply per kelas
                 Tables\Columns\TextColumn::make('jp_supply')
-                    ->label('Modal JP (Supply)')
+                    ->label('Jam Pelajaran Tersedia (Supply)')
                     ->state(function (Kelas $record) {
-                        return round(app(JpCalculator::class)->hitungJpSupplyPerKelas($record->id), 1);
+                        return round(app(JpCalculator::class)->hitungJpSupplyPerKelas($record->id), 1) . ' JP';
                     })
+                    ->alignCenter()
+
                     ->badge()
-                    ->color('success'),
+                    ->color('success')
+                    ->tooltip('Total modal jam pelajaran (JP) efektif yang tersedia untuk Kegiatan Belajar Mengajar (KBM).'),
 
                 // Computed Column: Menghitung Demand per kelas
                 Tables\Columns\TextColumn::make('jp_demand')
-                    ->label('Beban JP (Demand)')
+                    ->label('Jam Pelajaran Dibutuhkan (Demand)')
                     ->state(function (Kelas $record) {
-                        return round(app(JpCalculator::class)->hitungJpDemandPerKelas($record->id), 1);
+                        return round(app(JpCalculator::class)->hitungJpDemandPerKelas($record->id), 1) . ' JP';
                     })
+                    ->alignCenter()
+
                     ->badge()
                     ->color(
                         fn($state, $record) =>
-                        $state > app(JpCalculator::class)->hitungJpSupplyPerKelas($record->id) ? 'danger' : 'primary'
-                    ),
+                        floatval($state) > app(JpCalculator::class)->hitungJpSupplyPerKelas($record->id) ? 'danger' : 'primary'
+                    )
+                    ->tooltip('Total jam pelajaran (JP) yang dibutuhkan (termasuk penambahan JP akibat adanya bentrokan dengan acara/kegiatan lain).'),
 
                 // Icon Column: Indikator peringatan bentrok jadwal minggu ini
                 Tables\Columns\IconColumn::make('status_gangguan')
-                    ->label('Gangguan Minggu Ini')
+                    ->label('Bentrokan Jadwal Non-KBM (Minggu Ini)')
                     ->state(function (Kelas $record) {
                         $weekStart = now()->startOfWeek();
                         $weekEnd = now()->endOfWeek();
                         // Mengembalikan boolean (true = ada gangguan, false = aman)
                         return app(JpCalculator::class)->adaGangguanPembelajaranPerMinggu($record->id, $weekStart, $weekEnd);
                     })
+                    ->alignCenter()
+
                     ->boolean()
                     ->trueIcon('heroicon-o-exclamation-triangle')
                     ->falseIcon('heroicon-o-check-circle')
                     ->trueColor('danger')
                     ->falseColor('success')
-                    ->tooltip(fn($state) => $state ? 'Ada Program P2-P4 yang mengganggu jam efektif!' : 'Jadwal aman'),
+                    ->tooltip(fn($state) => $state
+                        ? 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event Sekolah), atau P4 (Sosialisasi) yang menyita jam belajar efektif siswa.'
+                        : 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).'),
             ])
-            ->filters([
-                // 2. Tambahkan SelectFilter untuk Dropdown Organisasi
-                SelectFilter::make('id_organization')
-                    ->label('Filter Unit / Division')
-                    ->placeholder(fn() => $user->hasAnyRole(['PLH', 'SUPER_ADMIN']) ? 'Semua unit/division' : 'Unit Saya')
-                    ->options(function () use ($user) {
-                        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-                            return Organization::query()
-                                ->pendidikan()
-                                ->orderBy('nama_organization')
-                                ->pluck('nama_organization', 'id')
-                                ->toArray();
-                        }
-
-                        $org = Organization::find($user->id_organization);
-                        return [
-                            $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
-                        ];
-                    })
-                    ->default(function () use ($user) {
-                        return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']) ? null : $user->id_organization;
-                    }),
-            ])
+            ->filters([])
             ->paginated([5, 10, 25])
             ->defaultPaginationPageOption(5);
     }
