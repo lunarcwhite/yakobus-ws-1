@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class TanggalFrekuensiPenjadwalanEvent extends Model
 {
+    protected static function booted()
+    {
+        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
+        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
+    }
+
     protected $fillable = [
         'id_penjadwalan_aktivitas',
         'tanggal_mulai',

@@ -19,6 +19,7 @@ class TanggalPelaksanaanKegiatan extends Model
     protected static function booted()
     {
         static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
@@ -26,6 +27,7 @@ class TanggalPelaksanaanKegiatan extends Model
         });
 
         static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');

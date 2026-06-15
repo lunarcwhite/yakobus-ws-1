@@ -23,15 +23,23 @@ class PenjadwalanProjectApiController extends Controller
      */
     public function getProject(Request $request)
     {
-        $query = $this->buildBaseQuery($request);
-        $events = $query->orderBy('tanggal_mulai', 'desc')->get();
+        $user = Auth::user();
+        $userId = $user ? $user->id : 0;
+        $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $queryParams = md5(json_encode($request->all()));
+        $cacheKey = "projects_list:{$cacheVersion}:user_{$userId}:q_{$queryParams}";
 
-        $mapped = $this->mapEvents($events, $request);
+        $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
+            $query = $this->buildBaseQuery($request);
+            $events = $query->orderBy('tanggal_mulai', 'desc')->get();
+
+            return $this->mapEvents($events, $request)->values();
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Get project successfully',
-            'data' => $mapped->values(),
+            'data' => $mapped,
         ], 200);
     }
 
@@ -40,23 +48,31 @@ class PenjadwalanProjectApiController extends Controller
      */
     public function getProjectByUnit(Request $request, $unitName)
     {
-        $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
+        $user = Auth::user();
+        $userId = $user ? $user->id : 0;
+        $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $queryParams = md5(json_encode($request->all()));
+        $cacheKey = "projects_unit:{$cacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
 
-        $query = $this->buildBaseQuery($request);
+        $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
+            $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
 
-        // filter by organization through programKerja
-        $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($unit) {
-            $q->where('id_organization', $unit->id);
+            $query = $this->buildBaseQuery($request);
+
+            // filter by organization through programKerja
+            $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($unit) {
+                $q->where('id_organization', $unit->id);
+            });
+
+            $events = $query->orderBy('tanggal_mulai', 'desc')->get();
+
+            return $this->mapEvents($events, $request, $unitName)->values();
         });
-
-        $events = $query->orderBy('tanggal_mulai', 'desc')->get();
-
-        $mapped = $this->mapEvents($events, $request, $unitName);
 
         return response()->json([
             'success' => true,
             'message' => "Get project for unit {$unitName} successfully",
-            'data' => $mapped->values(),
+            'data' => $mapped,
         ], 200);
     }
 
@@ -269,6 +285,16 @@ class PenjadwalanProjectApiController extends Controller
                 });
             }
         });
+
+        // Filter active/nonactive
+        if (!$request->has('show_nonactive') || $request->input('show_nonactive') != 1) {
+            FacadesLog::info('good');
+
+            $query->where('is_active', 1)
+                  ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
+                      $q->where('is_active', 1);
+                  });
+        }
 
         // Date Filter applied directly to occurrence table!
         if ($request->has('start_date') && $request->has('end_date')) {
