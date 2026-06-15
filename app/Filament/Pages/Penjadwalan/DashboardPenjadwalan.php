@@ -3,19 +3,25 @@
 namespace App\Filament\Pages\Penjadwalan;
 
 use App\Filament\Widgets\Konflik\ConflictMatrixWidget;
-use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
-use App\Filament\Widgets\Penjadwalan\JpKelasStatusTableWidget;
 use App\Filament\Widgets\Penjadwalan\JpMingguanTableWidget;
+use App\Filament\Widgets\Penjadwalan\JpKelasStatusTableWidget;
+use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
 use App\Filament\Widgets\Penjadwalan\JpModalVsDemandWidget;
 use App\Filament\Widgets\Penjadwalan\TopDemandProjectWidget;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 
 class DashboardPenjadwalan extends Page
 {
     use HasPageShield;
+    use HasFiltersForm;
 
     protected static ?string $navigationLabel = 'Dashboard penjadwalan';
 
@@ -25,7 +31,50 @@ class DashboardPenjadwalan extends Page
     protected string $view = 'filament.pages.penjadwalan.dashboard-penjadwalan';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDateRange;
 
-    protected function getHeaderWidgets(): array
+    public function filtersForm(Schema $form): Schema
+    {
+        $user = auth()->user();
+        $orgSelect = Select::make('organization_id')
+            ->label('Unit/Division')
+            ->options(function () use ($user) {
+                if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+                    return [
+                        '' => 'Semua unit/division',
+                    ] + \App\Models\Organization::pendidikan()
+                        ->orderBy('nama_organization')
+                        ->pluck('nama_organization', 'id')
+                        ->toArray();
+                }
+
+                $org = \App\Models\Organization::find($user->id_organization);
+                return [
+                    (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
+                ];
+            })
+            ->default(function () use ($user) {
+                if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+                    return '';
+                }
+                return (string) $user->id_organization;
+            })
+            ->selectablePlaceholder(false);
+
+        if (!$user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+            $orgSelect->disabled();
+        }
+
+        return $form->schema([
+            Section::make('Filter Dashboard')
+                ->schema([
+                    Grid::make(3)
+                        ->schema([
+                            $orgSelect,
+                        ])
+                ])->columnSpanFull()
+        ]);
+    }
+
+    protected function getFooterWidgets(): array
     {
         return [
             ConflictMatrixWidget::class,

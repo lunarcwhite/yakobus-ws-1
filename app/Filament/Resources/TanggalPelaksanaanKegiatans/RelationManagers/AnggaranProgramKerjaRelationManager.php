@@ -24,6 +24,7 @@ use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\Repeater\TableColumn;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Budget\CustomizedRateBadgeHelper;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ItemAnggaran;
 use Filament\Tables\Columns\Summarizers\Summarizer;
@@ -34,10 +35,16 @@ use Illuminate\Support\HtmlString;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Models\CatatanAnggaran;
 use App\Utils\Event\EventPlanningHelper;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+
+use function PHPUnit\Framework\isEmpty;
 
 class AnggaranProgramKerjaRelationManager extends RelationManager
 {
     protected static string $relationship = 'anggaranProgramKerja';
+
+    protected static bool $useLimitingRule = false;
 
     protected static ?string $pluralModelLabel = 'Event Budget';
 
@@ -115,7 +122,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Select::make('kategori_item_anggaran_id')
                     ->label('Kategori budget item')
                     ->options(function () {
-                        if ($this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                        if (static::$useLimitingRule && $this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
                             // 1. Ambil ID dari semua item anggaran yang sudah pernah dibuat/diinput di kegiatan ini
                             $usedItemAnggaranIds = $this->ownerRecord->anggaranProgramKerja()
                                 ->pluck('id_item_anggaran')
@@ -152,8 +159,11 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ->unique()
                             ->toArray();
                         if ($operation == "edit") {
-                            return ItemAnggaran::whereIn('kategori_item_anggaran_id', $usedCategoryIds)
-                                ->pluck('nama_item_anggaran', 'id');
+                            if (static::$useLimitingRule) {
+                                return ItemAnggaran::whereIn('kategori_item_anggaran_id', $usedCategoryIds)
+                                    ->pluck('nama_item_anggaran', 'id');
+                            }
+                            return ItemAnggaran::pluck('nama_item_anggaran', 'id');
                         }
 
                         // 1. Ambil ID Kategori yang sedang dipilih saat ini
@@ -165,8 +175,31 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         }
 
                         // 3. Tampilkan item yang kategorinya sesuai DAN ID-nya ada di daftar yang sudah dipakai
+                        if (static::$useLimitingRule && $this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                            return ItemAnggaran::where('kategori_item_anggaran_id', $categoryId)
+                                ->whereIn('id', $usedItemAnggaranIds)
+                                ->pluck('nama_item_anggaran', 'id');
+                        }
                         return ItemAnggaran::where('kategori_item_anggaran_id', $categoryId)
                             ->pluck('nama_item_anggaran', 'id');
+                    })
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function ($state, Set $set) {
+                        $item = ItemAnggaran::find($state);
+                        if ($item) {
+                            $defaultKuantitas = $item->kategoriItemAnggaran->id_satuan_kuantitas ?? null;
+                            $defaultFrekuensi = $item->kategoriItemAnggaran->id_satuan_frekuensi ?? null;
+                            $defaultVolume = $item->kategoriItemAnggaran->id_satuan_volume ?? null;
+                            $harga = $item->budget_item_anggaran ?? 0;
+
+                            $set('harga_satuan', $harga);
+                            $set('q1_kuantitas', 1);
+                            $set('id_satuan_kuantitas', $defaultKuantitas);
+                            $set('q2_frekuensi', 1);
+                            $set('id_satuan_frekuensi', $defaultFrekuensi);
+                            $set('q3_volume', 1);
+                            $set('id_satuan_volume', $defaultVolume);
+                        }
                     }),
                 Textarea::make('keterangan')
                     ->columnSpanFull(),
@@ -186,8 +219,98 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Select::make('id_satuan_volume')
                     ->relationship('satuanVolume', 'satuan_volume'),
                 TextInput::make('harga_satuan')
+                    ->label('Harga Satuan')
+                    ->moneyInput()
+                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                        $itemId = $get('id_item_anggaran');
+                        if (! $itemId) {
+                            return;
+                        }
+
+                        $item = ItemAnggaran::find($itemId);
+                        if (! $item || $item->budget_item_anggaran == 0) {
+                            return;
+                        }
+
+                        $maxPerubahan = $item->kategoriItemAnggaran->max_perubahan_persen ?? 0;
+
+                        $originalPrice = (float) $item->budget_item_anggaran;
+
+                        $maxAllowed = $originalPrice * (1 + ($maxPerubahan / 100));
+
+                        $currentInput = (float) preg_replace('/[^0-9]/', '', (string) $state);
+
+                        if ($currentInput > $maxAllowed) {
+                            $set('harga_satuan', $maxAllowed);
+
+                            Notification::make()
+                                ->title('Batas Perubahan Terlampaui')
+                                ->body(
+                                    'Budget rate tidak boleh melebihi ' . $maxPerubahan . '% dari Standar Rate. '
+                                        . 'Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.')
+                                )
+                                ->warning()
+                                ->persistent() // Agar user harus klik 'close' atau sadar ada perubahan
+                                ->send();
+                        }
+                    })
+                    ->belowContent(function (Get $get) {
+                        $itemId = $get('id_item_anggaran');
+                        if (! $itemId) {
+                            return null;
+                        }
+
+                        $item = ItemAnggaran::find($itemId);
+                        if ($item) {
+                            $satuan = $item->satuan_item_anggaran;
+
+                            return " 💡rate per {$satuan}";
+                        }
+
+                        return null;
+                    })
+                    ->required()
+                    ->default(function (callable $get) {
+                        $itemId = $get('id_item_anggaran');
+                        if ($itemId) {
+                            return ItemAnggaran::find($itemId)?->budget_item_anggaran;
+                        }
+
+                        return 0;
+                    })
                     ->live(onBlur: true)
-                    ->moneyInput(),
+                    ->disabled(function (Get $get) {
+                        $itemId = $get('id_item_anggaran');
+                        if (! $itemId) {
+                            return false;
+                        }
+
+                        $item = ItemAnggaran::find($itemId);
+
+                        return $item ? ! $item->isEditable->value : false;
+                    })
+                    ->hint(function (Get $get) {
+                        $itemId = $get('id_item_anggaran');
+                        if (! $itemId) {
+                            return null;
+                        }
+
+                        $item = ItemAnggaran::find($itemId);
+                        if ($item && $item->isEditable->value) {
+                            $currentValue = (float) $get('harga_satuan');
+                            $originalValue = (float) $item->budget_item_anggaran;
+
+                            // Hanya tampilkan hint jika nilai sudah diubah
+                            if ($currentValue != $originalValue) {
+                                $original = number_format($originalValue, 0, ',', '.');
+
+                                return "Customized rate. Standard rate: Rp. {$original}";
+                            }
+                        }
+
+                        return null;
+                    })
+                    ->dehydrated(true),
                 Select::make('id_sumber_dana')
                     ->relationship('sumberDana', 'sumber_dana'),
                 Placeholder::make('grand_total')
@@ -264,9 +387,17 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             return;
                         }
 
+                        // Jika tidak ada budget di fase desain, kita tetap update status linimasa agar selesai (sinkronisasi 0 budget)
+                        $this->ownerRecord->linimasaProgramKerja()
+                            ->where('kegiatan', 'Sinkronisasi budget event')
+                            ->update([
+                                'status' => 1,
+                                'aktual_selesai' => now()
+                            ]);
+
                         Notification::make()
-                            ->title('Event ini tidak memiliki budget')
-                            ->warning()
+                            ->title('Event tidak memiliki budget desain. Sinkronisasi selesai (budget kosong).')
+                            ->success()
                             ->send();
                         return;
                     })
@@ -291,7 +422,12 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     'tanggalPelaksanaanKegiatan',
                     'updateAnggaranProgramKerja'
                 ]);
-                if (!$this->ownerRecord->updateAnggaranProgramKerja()->exists()) {
+                $isSynced = $this->ownerRecord->linimasaProgramKerja()
+                    ->where('kegiatan', 'Sinkronisasi budget event')
+                    ->whereNotNull('aktual_selesai')
+                    ->exists();
+
+                if (!$isSynced) {
                     $query->whereRaw('1 = 0');
                 }
             })
@@ -354,8 +490,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
                             return "Desain: " . FormatAngkaJadiMataUang::rupiah($originalBudget);
                         }
-                        return null;
+
+                        return CustomizedRateBadgeHelper::make($record->id_item_anggaran, (float) $record->harga_satuan);
                     })
+                    ->html()
                     ->color(fn($record) => ($record->updateAnggaranProgramKerja?->harga_satuan != $record->harga_satuan) ? 'warning' : null),
 
                 TextColumn::make('sumberDana.sumber_dana')

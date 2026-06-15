@@ -4,6 +4,7 @@ use App\Http\Controllers\Cetak\CetakKebutuhanController;
 use App\Http\Controllers\Cetak\CetakRundownController;
 use App\Http\Controllers\Cetak\CetakProgramKerjaController;
 use App\Http\Controllers\Cetak\CetakProgramKerjaInvestasi;
+use App\Http\Controllers\Cetak\CetakHonorController;
 use App\Http\Controllers\Web\SubmitPerencanaanProjectController;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\ProgramKerja;
@@ -240,6 +241,10 @@ Route::get('/go-to-penjadwalan', function () {
 
 Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'cetakRekap'])
     ->name('program-kerja.cetak-rekap')
+    ->middleware(['auth']);
+
+Route::get('/honor/cetak-rekap', [CetakHonorController::class, 'cetakRekap'])
+    ->name('honor.cetak-rekap')
     ->middleware(['auth']);
 
 Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class, 'cetakInvestasi'])

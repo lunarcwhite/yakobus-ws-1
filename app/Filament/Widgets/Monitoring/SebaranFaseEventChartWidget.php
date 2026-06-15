@@ -3,18 +3,28 @@
 namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Enums\StatusApproval;
-use App\Enums\StatusPerencanaan;
-use App\Enums\StatusFrekuensi;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Cache\CacheStd;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
 use Illuminate\Support\Facades\Auth;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+
 class SebaranFaseEventChartWidget extends ApexChartWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
+
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
 
     public static function canView(): bool
     {
@@ -33,26 +43,38 @@ class SebaranFaseEventChartWidget extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        // 1. Dapatkan daftar event dengan Access Control
-        $eventQuery = TanggalPelaksanaanKegiatan::query()
-            ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
+        $orgId = $this->filters['id_organization'] ?? null;
 
-        QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        $events = $eventQuery->get();
+        $cacheKey = CacheStd::key('sebaran_fase', auth()->id(), $orgId ?? 'all');
+        $phasesCount = CacheStd::remember($cacheKey, function () use ($orgId) {
+            // 1. Dapatkan daftar event dengan Access Control
+            $eventQuery = TanggalPelaksanaanKegiatan::query()
+                ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
 
-        $phasesCount = [
-            'Desain' => 0,
-            'Perencanaan' => 0,
-            'Persiapan' => 0,
-            'Pelaksanaan' => 0,
-            'Evaluasi' => 0,
-        ];
+            QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+            if ($orgId) {
+                $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
+                    $q->where('id_organization', $orgId);
+                });
+            }
+            $events = $eventQuery->get();
 
-        foreach ($events as $event) {
-            $scores = \App\Utils\Event\EventProgressCalculator::calculateEventScores($event);
-            $currentPhase = $scores['fase_berjalan'];
-            $phasesCount[$currentPhase]++;
-        }
+            $phasesCount = [
+                'Desain' => 0,
+                'Perencanaan' => 0,
+                'Persiapan' => 0,
+                'Pelaksanaan' => 0,
+                'Evaluasi' => 0,
+            ];
+
+            foreach ($events as $event) {
+                $scores = \App\Utils\Event\EventProgressCalculator::calculateEventScores($event);
+                $currentPhase = $scores['fase_berjalan'];
+                $phasesCount[$currentPhase]++;
+            }
+
+            return $phasesCount;
+        });
 
         // Palette custom: modern blue theme
         $primaryColor = '#3b82f6';

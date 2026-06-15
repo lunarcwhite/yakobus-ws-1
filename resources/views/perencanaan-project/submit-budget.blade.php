@@ -154,7 +154,7 @@
                         <span>{{ number_format($anggaran->harga_satuan, 0, ',', '.') }}</span>
                     </div>
                 </td>
-                <td>{{ $anggaran->sumberDana->sumber_dana ?? 'Tunai' }}</td>
+                <td>{{ $anggaran->sumberDana->sumber_dana ?? 'Cash' }}</td>
 
                 <td>
                     <div class="flex-between">

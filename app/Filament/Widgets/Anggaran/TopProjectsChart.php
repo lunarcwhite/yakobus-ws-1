@@ -12,6 +12,15 @@ class TopProjectsChart extends ApexChartWidget
 {
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected static ?string $chartId = 'topProjectsChart';
 
     protected static ?string $heading = 'Top 5 Project dengan Anggaran Terbesar';

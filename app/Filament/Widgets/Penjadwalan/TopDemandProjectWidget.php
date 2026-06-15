@@ -2,134 +2,167 @@
 
 namespace App\Filament\Widgets\Penjadwalan;
 
-use App\Models\ProgramKerja;
-use App\Models\Organization; // Wajib di-import untuk filter
+use App\Models\Kelas;
+use App\Models\Organization;
+use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Filament\Widgets\ChartWidget;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-class TopDemandProjectWidget extends ChartWidget
+class TopDemandProjectWidget extends TableWidget
 {
     use HasPageShield;
+    use InteractsWithPageFilters;
 
     protected static ?string $chartId = 'TopDemandProjectWidget';
 
-    public ?string $heading = 'Top 10 Project dengan Demand Tertinggi';
     protected static ?int $sort = 4;
     protected int | string | array $columnSpan = 'full';
+    protected static ?string $heading = 'Daftar Event & Kebutuhan JP per Kelas';
 
-    // 1. Tambahkan properti filter
-    public ?string $filter = '';
+    protected string $view = 'filament.widgets.custom-table-widget';
 
-    // 2. Tambahkan method getFilters untuk dropdown
-    protected function getFilters(): ?array
+    public function getTable(): Table
     {
-        $user = auth()->user();
-
-        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            return [
-                '' => 'Semua unit/division',
-            ] + Organization::query()
-                ->pendidikan()
-                ->orderBy('nama_organization')
-                ->pluck('nama_organization', 'id')
-                ->toArray();
+        if (! isset($this->table)) {
+            $this->table = $this->table($this->makeTable());
         }
 
-        $org = Organization::find($user->id_organization);
-        return [
-            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
-        ];
+        return $this->table;
     }
 
-    protected function getData(): array
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        if ($property === 'table') {
+            return $this->getTable();
+        }
+
+        return parent::__get($property);
+    }
+
+    public function table(Table $table): Table
     {
         $user = auth()->user();
         $jpService = app(JpCalculator::class);
 
-        // 3. Tentukan $orgId berdasarkan filter yang dipilih
-        $orgId = $user->id_organization; // Default
+        $orgId = $this->filters['organization_id'] ?? $this->filters['id_organization'] ?? null;
 
-        if (filled($this->filter)) {
-            $orgId = $this->filter;
-        } elseif ($this->filter === '' && $user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = null; // Tampilkan dari semua unit jika filter kosong
+        if ($orgId === '') {
+            $orgId = null;
+        } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgId = $user->id_organization;
         }
 
-        // 4. Bangun query dasar
-        $query = ProgramKerja::query()
-            ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->with('biWeeklyDates')]);
-
-        // 5. Terapkan kondisi WHERE hanya jika $orgId tidak null
+        // Ambil kelas yang sesuai filter organization
+        $kelasQuery = Kelas::query()->orderBy('nama_kelas');
         if ($orgId !== null) {
-            $query->where('id_organization', $orgId);
+            $kelasQuery->where('id_organization', $orgId);
         }
+        $kelasList = $kelasQuery->get();
+        $studentJenjangIds = $kelasList->pluck('id_jenjang')->filter()->unique()->toArray();
 
-        $projects = $query->get();
+        $allIds = [];
+        $allJpMap = [];
+        $allClassesMap = [];
 
-        $projectData = [];
+        if (!empty($studentJenjangIds)) {
+            // Ambil semua TanggalPelaksanaanKegiatan aktif
+            $events = TanggalPelaksanaanKegiatan::query()
+                ->where('is_active', 1)
+                ->doesntHave('excludeFromCalculateJp')
+                ->with([
+                    'sasaranPeserta',
+                    'programKerja.organization',
+                    'tanggalFrekuensiPelaksanaanProject',
+                    'biWeeklyDates'
+                ])
+                ->get();
 
-        // 6. Kalkulasi total waktu untuk setiap project
-        foreach ($projects as $project) {
-            // Pastikan kamu sudah menambahkan method ini di JpCalculator.php
-            $totalMenit = $jpService->hitungTotalMenitProgramKerja($project);
+            $eventDemands = [];
 
-            if ($totalMenit > 0) {
-                // Ganti ->nama dengan nama kolom yang sesuai di tabel program_kerja kamu
-                $namaProject = $project->nama_program_kerja ?? 'Project ID ' . $project->id;
+            foreach ($events as $event) {
+                // Cari kelas dengan target jenjang untuk menghitung JP demand
+                $eventClasses = $kelasList->filter(fn($k) => $event->sasaranPeserta->contains('id_jenjang', $k->id_jenjang));
 
-                // Jika judul project sama dari unit berbeda (karena filter "Semua Unit"), 
-                // kita tambahkan ID agar key array tidak tertimpa
-                $keyProject = $orgId === null ? $namaProject . ' (#' . $project->id . ')' : $namaProject;
+                // Cari demand JP tertinggi yang disebabkan oleh event ini pada salah satu kelas
+                $maxJp = 0;
+                $targetClassNames = [];
+                foreach ($eventClasses as $k) {
+                    $totalMenit = $jpService->hitungTotalMenitEvent($event);
+                    $jpDemand = $k->durasi_per_jp > 0 ? ($totalMenit / $k->durasi_per_jp) : 0;
+                    if ($jpDemand > $maxJp) {
+                        $maxJp = $jpDemand;
+                    }
+                    $targetClassNames[] = $k->nama_kelas;
+                }
 
-                $projectData[$keyProject] = $totalMenit;
+                if ($maxJp > 0) {
+                    $eventDemands[] = [
+                        'id' => $event->id,
+                        'max_jp' => $maxJp,
+                        'classes' => $targetClassNames,
+                    ];
+                }
             }
+
+            // Urutkan berdasarkan demand JP terbesar
+            usort($eventDemands, fn($a, $b) => $b['max_jp'] <=> $a['max_jp']);
+
+            $allIds = array_column($eventDemands, 'id');
+            $allJpMap = array_column($eventDemands, 'max_jp', 'id');
+            $allClassesMap = array_column($eventDemands, 'classes', 'id');
         }
 
-        // 7. Urutkan dari yang terbesar dan ambil 10 teratas
-        arsort($projectData);
-        $topProjects = array_slice($projectData, 0, 10, true);
+        $query = TanggalPelaksanaanKegiatan::query()
+            ->with(['programKerja.organization']);
 
-        $labels = [];
-        $data = [];
-
-        foreach ($topProjects as $name => $menit) {
-            $labels[] = strlen($name) > 35 ? substr($name, 0, 35) . '...' : $name;
-            $data[] = round($menit / 60, 1); // Konversi ke Jam
+        if (!empty($allIds)) {
+            $idsString = implode(',', $allIds);
+            $query->whereIn('id', $allIds)
+                ->orderByRaw("FIELD(id, {$idsString})");
+        } else {
+            $query->whereRaw('1 = 0');
         }
 
-        return [
-            'datasets' => [
-                [
-                    'label' => 'Total Kebutuhan Waktu (Jam)',
-                    'data' => $data,
-                    'backgroundColor' => '#f59e0b', // Warna amber/orange
-                    'borderRadius' => 4,
-                ],
-            ],
-            'labels' => $labels,
-        ];
-    }
+        return $table
+            ->query($query)
+            ->columns([
+                Tables\Columns\TextColumn::make('nama_kegiatan')
+                    ->wrap()
+                    ->label('Nama Kegiatan')
+                    ->weight('bold'),
 
-    protected function getType(): string
-    {
-        return 'bar';
-    }
+                Tables\Columns\TextColumn::make('programKerja.nama_program_kerja')
+                    ->wrap()
+                    ->label('Program Kerja'),
 
-    protected function getOptions(): array
-    {
-        return [
-            'indexAxis' => 'y', // Membuat bar chart menjadi horizontal
-            'plugins' => [
-                'legend' => [
-                    'display' => false,
-                ],
-            ],
-            'scales' => [
-                'x' => [
-                    'beginAtZero' => true,
-                ],
-            ],
-        ];
+                Tables\Columns\TextColumn::make('programKerja.organization.nama_organization')
+                    ->label('Unit / Divisi'),
+
+                Tables\Columns\TextColumn::make('kelas_target')
+                    ->label('Kelas Target')
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->state(fn($record) => $allClassesMap[$record->id] ?? []),
+
+                Tables\Columns\TextColumn::make('demand_jp')
+                    ->label('Demand JP')
+                    ->state(fn($record) => round($allJpMap[$record->id] ?? 0, 1) . ' JP')
+                    ->badge()
+                    ->color('danger')
+                    ->alignCenter(),
+            ])
+            ->filters([])
+            ->paginated([5, 10, 25, 50])
+            ->defaultPaginationPageOption(5);
     }
 }

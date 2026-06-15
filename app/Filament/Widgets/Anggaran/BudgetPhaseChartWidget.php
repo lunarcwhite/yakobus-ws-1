@@ -13,6 +13,15 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 {
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected static ?string $chartId = 'budgetPhaseChartWidget';
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
@@ -44,7 +53,8 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         }
 
         \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
-        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi);
+        $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
+        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted);
 
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
 

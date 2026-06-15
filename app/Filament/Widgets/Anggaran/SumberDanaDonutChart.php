@@ -12,6 +12,15 @@ class SumberDanaDonutChart extends ApexChartWidget
 {
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected static ?string $chartId = 'sumberDanaDonutChart';
 
     protected static ?string $heading = 'Distribusi Sumber Dana';

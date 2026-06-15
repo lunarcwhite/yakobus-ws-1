@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Organizations\Tables;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +33,7 @@ class OrganizationsTable
                     ->label('Budget per siswa')
                     ->money('IDR'),
                 CheckboxColumn::make('is_active')
+                    ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
                     ->label('Active'),
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -50,11 +52,12 @@ class OrganizationsTable
             ])
             ->recordActions([
                 EditAction::make(),
+                ViewAction::make()
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()->after(function () {}),
-                ]),
+                ])->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN')),
             ]);
     }
 }

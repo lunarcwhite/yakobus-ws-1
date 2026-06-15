@@ -199,4 +199,21 @@ class EventProgressCalculator
             'fase_berjalan' => $currentPhase,
         ];
     }
+
+    public static function getFaseBerjalanForEvent(TanggalPelaksanaanKegiatan $event): string
+    {
+        return self::calculateEventScores($event)['fase_berjalan'];
+    }
+
+    public static function getFaseColor(string $state): string
+    {
+        return match ($state) {
+            'Desain' => 'gray',
+            'Perencanaan' => 'warning',
+            'Persiapan' => 'info',
+            'Pelaksanaan' => 'success',
+            'Evaluasi' => 'primary',
+            default => 'gray',
+        };
+    }
 }

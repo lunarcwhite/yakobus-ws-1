@@ -1,116 +1,122 @@
 <?php
-
+ 
 namespace App\Filament\Widgets\Penjadwalan;
-
+ 
 use App\Models\Kelas;
-use App\Models\Organization; // Pastikan model ini di-import
+use App\Models\Organization;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Filament\Widgets\ChartWidget;
-
-class JpModalVsDemandWidget extends ChartWidget
+use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
+ 
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+ 
+class JpModalVsDemandWidget extends ApexChartWidget
 {
     use HasPageShield;
-
+    use InteractsWithPageFilters;
+ 
     protected static ?string $chartId = 'JpModalVsDemandWidget';
-
-    protected ?string $heading = 'Perbandingan JP Modal vs Demand';
-
+ 
+    protected static ?string $heading = 'Perbandingan JP Modal vs Demand';
+ 
     protected static ?int $sort = 1;
-
-    public ?string $filter = '';
+ 
     protected string|int|array $columnSpan = 'full';
-
-    public function getDescription(): ?string
+ 
+    public function __get($property): mixed
     {
-        return 'Perbandingan antara JP tersedia, pembelajaran, dan kebutuhan tiap kelas';
-    }
-
-    // 1. Tambahkan method getFilters persis seperti di widget anggaran
-
-    protected function getFilters(): ?array
-    {
-        $user = auth()->user();
-
-        if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            return [
-                '' => 'Semua unit/division',
-            ] + Organization::query()
-                ->pendidikan()
-                ->orderBy('nama_organization')
-                ->pluck('nama_organization', 'id')
-                ->toArray();
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
         }
-
-        $org = Organization::find($user->id_organization);
-        return [
-            (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
-        ];
+ 
+        return parent::__get($property);
     }
-
-    protected function getData(): array
+ 
+    protected function getOptions(): array
     {
         $user = auth()->user();
         $jpService = app(JpCalculator::class);
-
-        // 2. Sesuaikan penentuan Organisasi berdasarkan filter yang dipilih
-        $orgId = $user->id_organization; // Default ke organisasi user sendiri
-
-        if (filled($this->filter)) {
-            // Jika user memilih dropdown organisasi tertentu
-            $orgId = $this->filter;
-        } elseif ($this->filter === '' && $user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            // Jika filter kosong ('') dan user adalah admin, berarti "Semua unit/division"
+ 
+        // Tentukan Organisasi berdasarkan filter halaman
+        $orgId = $this->filters['organization_id'] ?? $this->filters['id_organization'] ?? null;
+ 
+        if ($orgId === '') {
             $orgId = null;
+        } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgId = $user->id_organization;
         }
-
+ 
         // 3. Terapkan filter ke query Kelas
         $kelasQuery = Kelas::query();
-
-        // Hanya filter berdasarkan id_organization jika $orgId tidak null
+ 
         if ($orgId !== null) {
             $kelasQuery->where('id_organization', $orgId);
         }
-
-        $kelasList = $kelasQuery
-            ->get(['id', 'nama_kelas']);
-
+ 
+        $kelasList = $kelasQuery->get(['id', 'nama_kelas']);
+ 
         $labels = [];
         $supplyData = [];
         $demandData = [];
         $jpPembelajaranData = [];
-
+ 
         foreach ($kelasList as $kelas) {
             $labels[] = $kelas->nama_kelas;
-
+ 
             $hasilJpPembelajaran = $jpService->hitungJpPembelajaranPerKelas($kelas->id);
-            $jpPembelajaranData[] = $hasilJpPembelajaran['totalJp'];
-
-            $supplyData[] = $jpService->hitungJpSupplyPerKelas($kelas->id);
-            $demandData[] = $jpService->hitungJpDemandPerKelas($kelas->id);
+            $jpPembelajaranData[] = (float) $hasilJpPembelajaran['totalJp'];
+ 
+            $supplyData[] = (float) $jpService->hitungJpSupplyPerKelas($kelas->id);
+            $demandData[] = (float) $jpService->hitungJpDemandPerKelas($kelas->id);
         }
-
+ 
         return [
-            'datasets' => [
+            'chart' => [
+                'type' => 'bar',
+                'height' => 380,
+            ],
+            'series' => [
                 [
-                    'label' => 'Modal JP',
+                    'name' => 'Modal JP (Supply)',
                     'data' => $supplyData,
                 ],
                 [
-                    'label' => 'JP Pembelajaran',
+                    'name' => 'JP Pembelajaran (KBM)',
                     'data' => $jpPembelajaranData,
                 ],
                 [
-                    'label' => 'Demand JP',
+                    'name' => 'Demand JP (Dibutuhkan)',
                     'data' => $demandData,
                 ],
             ],
-            'labels' => $labels,
+            'xaxis' => [
+                'categories' => $labels,
+                'labels' => [
+                    'style' => [
+                        'fontWeight' => 600,
+                    ],
+                ],
+            ],
+            // Memberikan warna yang berbeda untuk setiap jenis bar (Supply, Pembelajaran, Demand)
+            'colors' => ['#10b981', '#3b82f6', '#ef4444'], // Hijau (Supply), Biru (KBM), Merah (Demand)
+            'plotOptions' => [
+                'bar' => [
+                    'horizontal' => false,
+                    'columnWidth' => '55%',
+                    'borderRadius' => 4,
+                ],
+            ],
+            'dataLabels' => [
+                'enabled' => false,
+            ],
+            'stroke' => [
+                'show' => true,
+                'width' => 2,
+                'colors' => ['transparent'],
+            ],
+            'legend' => [
+                'position' => 'bottom',
+            ],
         ];
-    }
-
-    protected function getType(): string
-    {
-        return 'bar';
     }
 }

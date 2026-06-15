@@ -4,7 +4,6 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Utils\Event\EventPlanningHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
@@ -37,9 +36,6 @@ use Illuminate\Support\Facades\Cache;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Formater\EmployeeSelectWithUnitFilter;
 use App\Enums\FasePerencanaan;
-use App\Models\AktivitasKunci;
-use App\Models\LinimasaProgramKerja;
-use App\Models\QuartalDate;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 {
@@ -335,7 +331,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance();
+                        && $record->approvalProposal?->status_approved?->isPendingFinance()
+                        && !\App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
                 })
                 ->button()
                 ->color('info')
@@ -357,6 +354,161 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     $record->refresh();
                 })
                 ->closeModalByClickingAway(false),
+            Action::make('EskalasiKeED')
+                ->label('Eskalasi ke Executive Director')
+                ->icon('heroicon-o-arrow-up-circle')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['KEUANGAN'])
+                        && $record->approvalProposal?->status_approved?->isPendingFinance()
+                        && \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
+                })
+                ->button()
+                ->color('warning')
+                ->requiresConfirmation()
+                ->action(function ($record) {
+                    $record->approvalProposal()->update([
+                        'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                        'stamp_waktu_under_review' => now(),
+                    ]);
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal berhasil dieskalasikan ke Executive Director.')
+                        ->warning()
+                        ->send();
+                    $record->refresh();
+                }),
+            Action::make('EskalasiKeYayasan')
+                ->label('Eskalasi ke Yayasan')
+                ->icon('heroicon-o-arrow-up-circle')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['PLH'])
+                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
+                })
+                ->button()
+                ->color('warning')
+                ->requiresConfirmation()
+                ->action(function ($record) {
+                    $record->approvalProposal()->update([
+                        'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_YAYASAN,
+                        'stamp_waktu_under_review' => now(),
+                    ]);
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal berhasil dieskalasikan ke Yayasan.')
+                        ->warning()
+                        ->send();
+                    $record->refresh();
+                }),
+            Action::make('RejectED')
+                ->label('Reject event')
+                ->color('danger')
+                ->button()
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['PLH'])
+                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
+                })
+                ->icon('heroicon-o-information-circle')
+                ->tooltip('Reject event')
+                ->requiresConfirmation()
+                ->modalDescription('Reject event')
+                ->action(function ($record) {
+                    $record->approvalProposal()->update([
+                        'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                    ]);
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).')
+                        ->warning()
+                        ->send();
+                    $record->refresh();
+                }),
+            Action::make('ApproveYayasan')
+                ->label('Approve')
+                ->icon('heroicon-o-check-circle')
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['YAYASAN'])
+                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
+                })
+                ->button()
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalHeading('Approve Proposal Event (Yayasan)')
+                ->modalDescription(function ($record) {
+                    $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
+                    $org = $record->programKerja?->organization;
+                    $baseline = $org ? (float) $org->anggaran_organization : 0.0;
+                    if ($baseline <= 0 && $org) {
+                        $baseline = \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($org->id);
+                    }
+                    $newBaseline = $baseline + $totalBudget;
+                    return new HtmlString(
+                        '<div style="font-family: inherit; font-size: 14px; line-height: 1.5; text-align: left;">' .
+                            '<p style="font-weight: 500; margin-bottom: 12px; color: currentColor;">Menyetujui proposal ini akan meningkatkan Baseline Anggaran Unit/Divisi:</p>' .
+                            '<table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 8px; margin-bottom: 8px;">' .
+                            '<tbody>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Event:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->nama_kegiatan) . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama PIC:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->employee->nama) . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Project:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->programKerja?->nama_program_kerja) . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Unit / Division:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($org?->nama_organization) . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Budget Event:</td><td style="padding: 6px 0; font-weight: 600; color: #38a169;">Rp ' . number_format($totalBudget, 0, ',', '.') . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Saat Ini:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">Rp ' . number_format($baseline, 0, ',', '.') . '</td></tr>' .
+                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Baru (Setelah Approve):</td><td style="padding: 6px 0; font-weight: 600; color: #3182ce;">Rp ' . number_format($newBaseline, 0, ',', '.') . '</td></tr>'
+                    );
+                })
+                ->action(function ($record) {
+                    $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
+                    $org = $record->programKerja?->organization;
+
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($record, $org, $totalBudget) {
+                        if ($org) {
+                            $org->triggered_by_event = $record;
+                            $org->anggaran_organization += $totalBudget;
+                            $org->save();
+                        }
+
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'stamp_waktu_approved' => now(),
+                        ]);
+
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                    });
+
+                    Notification::make()
+                        ->title('Event berhasil diapprove')
+                        ->body('Proposal berhasil diapprove oleh Yayasan dan baseline unit dinaikkan.')
+                        ->success()
+                        ->send();
+                    $record->refresh();
+                })
+                ->closeModalByClickingAway(false),
+            Action::make('RejectYayasan')
+                ->label('Reject event')
+                ->color('danger')
+                ->button()
+                ->visible(function ($record) {
+                    return auth()->user()->hasRole(['YAYASAN'])
+                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
+                })
+                ->icon('heroicon-o-information-circle')
+                ->tooltip('Reject event')
+                ->requiresConfirmation()
+                ->modalDescription('Reject event')
+                ->action(function ($record) {
+                    $record->approvalProposal()->update([
+                        'status_approved' => StatusApprovalProposal::DIREJECT_YAYASAN,
+                    ]);
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).')
+                        ->warning()
+                        ->send();
+                    $record->refresh();
+                }),
             Action::make('reject_event_keuangan')
                 ->label('Reject event')
                 ->color('danger')
@@ -742,6 +894,23 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                             $budget = " - Budget: " . FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja()->sum('total_budget_line'));
                                                         }
                                                         return $record->nama_kegiatan . $budget;
+                                                    })
+                                                    ->description(function ($record) {
+                                                        $orgId = $record->programKerja?->id_organization;
+                                                        if (!$orgId) {
+                                                            return null;
+                                                        }
+                                                        $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                                                        if ($check['exceeds']) {
+                                                            return new HtmlString(
+                                                                '<span style="color: #e53e3e; font-weight: bold;">' .
+                                                                    '⚠️ WARNING: Melebihi Batas 5% Baseline (' . round($check['percentage'], 1) . '%)! ' .
+                                                                    'Total Real Unit: Rp ' . number_format($check['total'], 0, ',', '.') .
+                                                                    ' / Baseline: Rp ' . number_format($check['baseline'], 0, ',', '.') .
+                                                                    '</span>'
+                                                            );
+                                                        }
+                                                        return null;
                                                     })
                                                     // ->collapsed()
                                                     ->collapsible()

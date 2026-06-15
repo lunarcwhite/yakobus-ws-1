@@ -79,6 +79,10 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('17rem')
             ->renderHook(
+                PanelsRenderHook::BODY_START,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Monitoring\MonitoringEventBanner::class)')
+            )
+            ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\'topbar.current-date-time\')')
             )
@@ -110,6 +114,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationEventProposal::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationEscalatedProposal::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
@@ -166,6 +174,13 @@ class AdminPanelProvider extends PanelProvider
 
                         return "Approval RKT";
                     })
+                    ->sort(99),
+                NavigationItem::make('Cetak Rekap Honor')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
+                    ->url(fn() => route('honor.cetak-rekap'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-printer')
+                    ->group('Approval Laporan')
                     ->sort(99),
                 NavigationItem::make('Cetak Semua Data Project')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))

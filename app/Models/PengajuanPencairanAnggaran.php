@@ -101,4 +101,26 @@ class PengajuanPencairanAnggaran extends Model
             }
         });
     }
+
+    public function getOrganization()
+    {
+        if ($this->id_tgl_frekuensi) {
+            return $this->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->organization;
+        }
+        if ($this->id_tanggal_pelaksanaan_kegiatan) {
+            return $this->tanggalPelaksanaanKegiatan?->programKerja?->organization;
+        }
+        return null;
+    }
+
+    public function getTahunPelajaran()
+    {
+        if ($this->id_tgl_frekuensi) {
+            return $this->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->tahunPelajaran;
+        }
+        if ($this->id_tanggal_pelaksanaan_kegiatan) {
+            return $this->tanggalPelaksanaanKegiatan?->programKerja?->tahunPelajaran;
+        }
+        return null;
+    }
 }

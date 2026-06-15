@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Http\Controllers\Cetak;
+
+use App\Http\Controllers\Controller;
+use App\Models\Organization;
+use App\Models\PengajuanHonor;
+use App\Enums\Bulan;
+use App\Enums\StatusApprovalProposal;
+use App\Utils\Formater\RangeTanggalFilter;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class CetakHonorController extends Controller
+{
+    public function cetakRekap(Request $request)
+    {
+        $user = Auth::user();
+        
+        // Define organizations accessible based on user roles
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+            $organizations = Organization::yangDitampilkan()->get();
+        } else {
+            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+        }
+
+        // Get filter inputs
+        $filterFormat = $request->input('format', 'per-kegiatan');
+        $filterBulan = $request->input('bulan', 'all');
+        $filterOrganization = $request->input('organization', 'all');
+
+        // Force organization filter if not admin/finance/plh
+        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+            $filterOrganization = $user->id_organization;
+        }
+
+        // Base query for approved honor reports
+        $query = PengajuanHonor::query()
+            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+
+        // Apply filters
+        if ($filterOrganization && $filterOrganization != 'all') {
+            // Find organization name to filter by 'unit' column in pengajuan_honors
+            $org = Organization::find($filterOrganization);
+            if ($org) {
+                $query->where('unit', $org->nama_organization);
+            }
+        }
+
+        // Get records
+        $records = $query->get();
+
+        // Apply custom monthly filter: 11th of this month to 10th of next month
+        if ($filterBulan && $filterBulan != 'all') {
+            $records = $records->filter(function ($record) use ($filterBulan) {
+                if (empty($record->tanggal)) {
+                    return $record->bulan == $filterBulan;
+                }
+
+                $dates = RangeTanggalFilter::parse($record->tanggal);
+                if ($dates) {
+                    [$start, $end] = $dates;
+                    return RangeTanggalFilter::isDateInMonthRange($start, $filterBulan) || RangeTanggalFilter::isDateInMonthRange($end, $filterBulan);
+                }
+
+                return $record->bulan == $filterBulan;
+            });
+        }
+
+        // Group data based on selected format
+        if ($filterFormat === 'per-individu') {
+            $records = $records->groupBy(function ($item) {
+                return $item->id_employee . '_' . $item->nama_employee . '_' . $item->unit . '_' . $item->bulan;
+            })->map(function ($group) {
+                $first = $group->first();
+                $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
+
+                return (object)[
+                    'id_employee' => $first->id_employee,
+                    'nama_employee' => $first->nama_employee,
+                    'unit' => $first->unit,
+                    'bulan' => $first->bulan,
+                    'kegiatan_list' => $kegiatanList,
+                    'total_fee' => $group->sum('fee'),
+                    'total_transport' => $group->sum(function ($item) {
+                        return $item->total_amount - $item->fee;
+                    }),
+                    'grand_total' => $group->sum('total_amount'),
+                ];
+            })->values();
+
+            // Sort
+            $records = $records->sortBy(function ($item) {
+                return $item->unit . '_' . $item->nama_employee . '_' . $item->bulan;
+            })->values();
+        } else {
+            // Default: per-kegiatan
+            $records = $records->groupBy(function ($item) {
+                return $item->kegiatan . '_' . $item->unit . '_' . $item->tanggal;
+            })->map(function ($group) {
+                $first = $group->first();
+                $penerimaList = $group->pluck('nama_employee')->unique()->filter()->implode(', ');
+
+                return (object)[
+                    'kegiatan' => $first->kegiatan,
+                    'unit' => $first->unit,
+                    'tanggal' => $first->tanggal,
+                    'jumlah_penerima' => $group->pluck('id_employee')->unique()->count(),
+                    'penerima_list' => $penerimaList,
+                    'total_fee' => $group->sum('fee'),
+                    'total_transport' => $group->sum(function ($item) {
+                        return $item->total_amount - $item->fee;
+                    }),
+                    'grand_total' => $group->sum('total_amount'),
+                ];
+            })->values();
+
+            // Sort
+            $records = $records->sortBy(function ($item) {
+                return $item->unit . '_' . $item->tanggal . '_' . $item->kegiatan;
+            })->values();
+        }
+
+        // Check if PDF generation is requested
+        if ($request->has('cetak') && $request->cetak === 'pdf') {
+            $data = [
+                'records' => $records,
+                'format' => $filterFormat,
+                'bulan' => $filterBulan != 'all' ? Bulan::fromInt((int)$filterBulan) : 'Semua Bulan',
+                'unit' => $filterOrganization != 'all' ? (Organization::find($filterOrganization)->nama_organization ?? 'Semua Unit') : 'Semua Unit',
+            ];
+
+            $pdf = Pdf::loadView('pdf.rekap-honor', $data)
+                ->setPaper('a4', 'landscape')
+                ->setOption('margin-top', 10)
+                ->setOption('margin-right', 10)
+                ->setOption('margin-bottom', 10)
+                ->setOption('margin-left', 10);
+
+            return $pdf->stream('Rekap_Honor_' . ($filterFormat === 'per-individu' ? 'Per_Individu_' : 'Per_Kegiatan_') . date('Y-m-d') . '.pdf');
+        }
+
+        // Otherwise show normal view with filters and preview
+        return view('cetak.rekap-honor', [
+            'organizations' => $organizations,
+            'records' => $records,
+            'filterFormat' => $filterFormat,
+            'filterBulan' => $filterBulan,
+            'filterOrganization' => $filterOrganization,
+        ]);
+    }
+}
+

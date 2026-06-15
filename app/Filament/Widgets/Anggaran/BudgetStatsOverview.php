@@ -13,6 +13,15 @@ class BudgetStatsOverview extends BaseWidget
 {
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected function getStats(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';

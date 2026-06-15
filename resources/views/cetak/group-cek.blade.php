@@ -152,7 +152,7 @@
 <body>
     <div class="header">YAYASAN ST. YAKOBUS</div>
 
-    <div class="title">BUKTI PENGELUARAN TUNAI KAS/BANK</div>
+    <div class="title">BUKTI PENGELUARAN CASH KAS/BANK</div>
 
     <table class="info-table" style="width: 50%;">
         <tr>
@@ -168,7 +168,7 @@
         <tr>
             <td class="info-label">DIBAYAR KEPADA</td>
             <td class="info-separator">:</td>
-            <td class="info-value">TUNAI</td>
+            <td class="info-value">CASH</td>
         </tr>
     </table>
 
@@ -260,21 +260,19 @@
     <table class="signatures-table">
         <thead>
             <tr>
-                <th colspan="2" width="30%">YAYASAN</th>
-                <th width="20%">Kabid Keu</th>
+                <th colspan="2" width="40%">YAYASAN</th>
+                <th width="20%">Executive Director</th>
                 <th width="20%">Dibuat Oleh</th>
-                <th width="15%">No. Cek Giro</th>
-                <th width="15%" style="border: none; background-color: transparent;">Yang Menerima,</th>
+                <th width="20%">No. Cek Giro</th>
             </tr>
         </thead>
         <tbody>
             <tr>
-                <td width="15%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Ketua</td>
-                <td width="15%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Bendahara</td>
+                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Ketua</td>
+                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Bendahara</td>
                 <td rowspan="2" class="signature-space"></td>
                 <td rowspan="2" class="signature-space"></td>
                 <td rowspan="2" class="signature-space font-bold" style="vertical-align: middle;">{{ $record->no_cek }}</td>
-                <td rowspan="2" style="border: none; vertical-align: bottom;" class="signature-space"></td>
             </tr>
             <tr>
                 <td class="signature-space"></td>
@@ -284,9 +282,8 @@
                 <td class="signature-name">Judo Suwidji</td>
                 <td class="signature-name">Dianawati Sugiarto</td>
                 <td class="signature-name">Juliana Chen</td>
-                <td class="signature-name">&nbsp;</td>
+                <td class="signature-name">Theresia Emi</td>
                 <td style="background-color: #f8fafc;"></td>
-                <td style="border: none; text-align: center;" class="font-bold">( .................... )</td>
             </tr>
         </tbody>
     </table>

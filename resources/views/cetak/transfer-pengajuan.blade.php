@@ -243,22 +243,21 @@
         </tfoot>
     </table>
     
+
     <table class="signatures-table">
         <thead>
             <tr>
-                <th colspan="2" width="35%">YAYASAN</th>
-                <th width="25%">Kabid Keu</th>
-                <th width="25%">Dibuat Oleh</th>
-                <th width="15%" style="border: none; background-color: transparent;">Yang Menerima,</th>
+                <th colspan="2" width="40%">YAYASAN</th>
+                <th width="30%">Executive Director</th>
+                <th width="30%">Dibuat Oleh</th>
             </tr>
         </thead>
         <tbody>
             <tr>
-                <td width="17.5%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Ketua</td>
-                <td width="17.5%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Bendahara</td>
+                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Ketua</td>
+                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Bendahara</td>
                 <td rowspan="2" class="signature-space"></td>
                 <td rowspan="2" class="signature-space"></td>
-                <td rowspan="2" style="border: none; vertical-align: bottom;" class="signature-space"></td>
             </tr>
             <tr>
                 <td class="signature-space"></td>
@@ -268,8 +267,7 @@
                 <td class="signature-name">Judo Suwidji</td>
                 <td class="signature-name">Dianawati Sugiarto</td>
                 <td class="signature-name">Juliana Chen</td>
-                <td class="signature-name">&nbsp;</td>
-                <td style="border: none; text-align: center;" class="font-bold">( .................... )</td>
+                <td class="signature-name">Theresia Emi</td>
             </tr>
         </tbody>
     </table>

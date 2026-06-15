@@ -1,40 +1,52 @@
 <?php
 
-namespace App\Filament\Pages\MonitoringKeterlibatan;
+namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\LinimasaEventFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Carbon\Carbon;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Actions\Concerns\InteractsWithActions;
-use Filament\Actions\Contracts\HasActions;
-use Filament\Schemas\Contracts\HasSchemas;
-use Filament\Schemas\Concerns\InteractsWithSchemas;
-use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Illuminate\Database\Eloquent\Builder;
-use Livewire\Component;
 
-class KeterlibatanLinimasaTable extends Component implements HasTable, HasActions, HasSchemas
+class KeterlibatanLinimasaTableWidget extends TableWidget
 {
-    use InteractsWithTable;
-    use InteractsWithActions;
-    use InteractsWithSchemas;
+    use InteractsWithPageFilters;
 
-    public function render()
+    protected string|int|array $columnSpan = 'full';
+
+    protected string $view = 'filament.widgets.custom-table-widget';
+
+    public static function canView(): bool
     {
-        return view('filament.pages.monitoring-keterlibatan.keterlibatan-linimasa-table');
+        return auth()->user()->hasRole(['PIC', 'PIC_EVENT']);
     }
 
-    public function makeFilamentTranslatableContentDriver(): ?\Filament\Support\Contracts\TranslatableContentDriver
+    public function getTable(): Table
     {
-        return null;
+        if (! isset($this->table)) {
+            $this->table = $this->table($this->makeTable());
+        }
+
+        return $this->table;
+    }
+
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        if ($property === 'table') {
+            return $this->getTable();
+        }
+
+        return parent::__get($property);
     }
 
     public function table(Table $table): Table
@@ -63,6 +75,43 @@ class KeterlibatanLinimasaTable extends Component implements HasTable, HasAction
             ->orderBy('tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai', 'asc')
             ->orderBy('linimasa_event_frekuensis.rencana_mulai', 'asc')
             ->select('linimasa_event_frekuensis.*');
+
+        $orgId = $this->filters['id_organization'] ?? null;
+        if ($orgId) {
+            $linimasaQuery->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
+                $q->where('id_organization', $orgId);
+            });
+        }
+
+        $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        if ($eventFilter === 'recent_10') {
+            $linimasaQuery->limit(10);
+        } elseif ($eventFilter === 'recent_20') {
+            $linimasaQuery->limit(20);
+        } elseif ($eventFilter === 'incomplete') {
+            $linimasaQuery->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('linimasa_event_frekuensis.status', '!=', 1)
+                        ->orWhereNull('linimasa_event_frekuensis.status');
+                })
+                ->whereNull('linimasa_event_frekuensis.aktual_selesai');
+            });
+        } elseif ($eventFilter === 'completed') {
+            $linimasaQuery->where(function ($q) {
+                $q->where('linimasa_event_frekuensis.status', 1)
+                  ->orWhereNotNull('linimasa_event_frekuensis.aktual_selesai');
+            });
+        }
+
+        $faseFilter = $this->filters['fase_filter'] ?? null;
+        if ($faseFilter) {
+            $mappedPhase = match ($faseFilter) {
+                'Perencanaan' => 'Planning',
+                'Persiapan' => 'Preparation',
+                default => 'NonExistentPhase',
+            };
+            $linimasaQuery->where('linimasa_event_frekuensis.input_phase', $mappedPhase);
+        }
 
         return $table
             ->query($linimasaQuery)
@@ -149,42 +198,6 @@ class KeterlibatanLinimasaTable extends Component implements HasTable, HasAction
                     }),
             ])
             ->filters([
-                SelectFilter::make('input_phase')
-                    ->label('Fase')
-                    ->options([
-                        'Planning' => 'Perencanaan',
-                        'Preparation' => 'Persiapan',
-                        'Implementation and Monitoring' => 'Implementation and Monitoring',
-                        'Reporting and Evaluation' => 'Reporting and Evaluation',
-                    ])
-                    ->placeholder('Semua Fase'),
-                SelectFilter::make('id_organization')
-                    ->label('Unit/Divisi')
-                    ->options(function () {
-                        $currentUserId = auth()->id();
-                        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
-
-                        if (!$currentEmployee) {
-                            return [];
-                        }
-
-                        // Get organizations where user is involved in linimasa
-                        return \App\Models\Organization::query()
-                            ->whereHas('programKerja.tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja', function ($q) use ($currentEmployee) {
-                                $q->where('id_employee', $currentEmployee->id);
-                            })
-                            ->pluck('nama_organization', 'id')
-                            ->toArray();
-                    })
-                    ->placeholder('Semua Unit/Divisi')
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            return $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
-                                $q->where('id_organization', $data['value']);
-                            });
-                        }
-                        return $query;
-                    }),
             ])
             ->recordActions([
                 Action::make('preview_pdf')

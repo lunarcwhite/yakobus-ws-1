@@ -18,6 +18,15 @@ class AnggaranPerBulanChart extends ApexChartWidget
     use HasPageShield;
     use InteractsWithPageFilters;
 
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        return parent::__get($property);
+    }
+
     protected static ?string $chartId = 'anggaranPerBulanChart';
     protected static ?string $heading = 'Budget Perbulan Overview';
     protected static ?int $sort = 3;

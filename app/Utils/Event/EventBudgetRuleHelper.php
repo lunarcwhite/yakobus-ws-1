@@ -20,12 +20,14 @@ class EventBudgetRuleHelper
 
             if ($originalBudget > 0) {
                 $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;
-                if ($persentase > 20) {
+                if ($persentase != 0) {
+                    $simbol = $persentase > 0 ? '+' : '';
+                    $teksPersen = $simbol . round($persentase, 1) . '%';
                     return [
-                        'status' => false,
-                        'message' => 'Perubahan budget melebihi batas maksimal (20%)',
-                        'color' => 'danger',
-                        'icon' => 'heroicon-m-exclamation-triangle'
+                        'status' => true,
+                        'message' => "Perubahan budget: {$teksPersen}",
+                        'color' => $persentase > 0 ? 'warning' : 'success',
+                        'icon' => $persentase > 0 ? 'heroicon-m-exclamation-triangle' : 'heroicon-m-check-circle'
                     ];
                 }
             }
