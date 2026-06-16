@@ -148,14 +148,12 @@ class PanduanOrangTua extends Page
                 ];
             }
 
-            $ekskulList = \App\Models\Ekstrakurikuler::select('nama_ekskul', 'is_wajib', 'kuota', 'tempat_pelaksanaan')
+            $ekskulList = \App\Models\EkstrakurikulerWs4::where('id_organization', $orgId)
+              ->select('extracurricular_name')
               ->get()
               ->map(function ($e) {
                   return [
-                      'nama_ekskul' => $e->nama_ekskul,
-                      'is_wajib' => $e->is_wajib ? 'Wajib' : 'Pilihan',
-                      'kuota' => $e->kuota,
-                      'tempat_pelaksanaan' => $e->tempat_pelaksanaan ?: '-',
+                      'nama_ekskul' => $e->extracurricular_name,
                   ];
               })->toArray();
 

@@ -518,7 +518,38 @@ class JpCalculator
 
             $totalMenit = $this->sumMinutesFromEvents($eventsP1, $weekStart, $weekEnd);
 
-            return round(($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $jpKelasPerMinggu, 2);
+            // Tambahkan custom JP jika ada
+            $queryCustom = ProgramKerja::query()
+                ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
+                ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($weekStart, $weekEnd, $idJenjang) {
+                    $q->where('is_active', 1)
+                        ->has('excludeFromCalculateJp')
+                        ->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                        ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
+                        ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang));
+                })
+                ->with(['tanggalPelaksanaanKegiatan' => function ($q) use ($weekStart, $weekEnd, $idJenjang) {
+                    $q->where('is_active', 1)
+                        ->has('excludeFromCalculateJp')
+                        ->whereDate('tanggal_mulai_kegiatan', '<=', $weekEnd->copy()->addWeeks(1))
+                        ->whereDate('tanggal_selesai_kegiatan', '>=', $weekStart->copy()->subWeeks(1))
+                        ->whereHas('sasaranPeserta', fn($sp) => $sp->where('id_jenjang', $idJenjang))
+                        ->with(['excludeFromCalculateJp', 'biWeeklyDates', 'tanggalFrekuensiPelaksanaanProject']);
+                }]);
+
+            $eventsCustom = $this->applyStatusApprovalFilter($queryCustom)
+                ->get()
+                ->flatMap->tanggalPelaksanaanKegiatan;
+
+            $customJpTotal = 0;
+            foreach ($eventsCustom as $ev) {
+                $occurrences = $this->expandOccurrences($ev, $weekStart, $weekEnd);
+                if (!empty($occurrences)) {
+                    $customJpTotal += (float) ($ev->excludeFromCalculateJp?->custom_jp ?? 1);
+                }
+            }
+
+            return round(($durasiPerJp > 0 ? $totalMenit / $durasiPerJp : 0) + $customJpTotal + $jpKelasPerMinggu, 2);
         });
     }
 

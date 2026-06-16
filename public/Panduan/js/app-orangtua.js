@@ -874,9 +874,28 @@ const sectionRenderers = {
             <label class="field-label">Motto</label>
             <input class="field-input" value="${escAttr(c.motto)}" ${upd('motto')}>
           </div>
-          <div class="col-span-2">
+          <div>
             <label class="field-label">Kepala Sekolah</label>
             <input class="field-input" value="${escAttr(c.kepala_sekolah)}" ${upd('kepala_sekolah')}>
+          </div>
+          <div>
+            <label class="field-label">Tampilkan Daftar Isi</label>
+            <select class="field-input" onchange="CONFIG.showToc = this.value === 'true'; renderSection();">
+              <option value="true" ${CONFIG.showToc !== false ? 'selected' : ''}>Tampilkan</option>
+              <option value="false" ${CONFIG.showToc === false ? 'selected' : ''}>Sembunyikan</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="field-label">Posisi Nomor Halaman</label>
+            <select class="field-input" onchange="CONFIG.pageNumberPosition = this.value; renderSection();">
+              <option value="bottom-right" ${CONFIG.pageNumberPosition === 'bottom-right' || !CONFIG.pageNumberPosition ? 'selected' : ''}>Kanan Bawah (Default)</option>
+              <option value="bottom-center" ${CONFIG.pageNumberPosition === 'bottom-center' ? 'selected' : ''}>Tengah Bawah</option>
+              <option value="bottom-left" ${CONFIG.pageNumberPosition === 'bottom-left' ? 'selected' : ''}>Kiri Bawah</option>
+              <option value="top-right" ${CONFIG.pageNumberPosition === 'top-right' ? 'selected' : ''}>Kanan Atas</option>
+              <option value="top-center" ${CONFIG.pageNumberPosition === 'top-center' ? 'selected' : ''}>Tengah Atas</option>
+              <option value="top-left" ${CONFIG.pageNumberPosition === 'top-left' ? 'selected' : ''}>Kiri Atas</option>
+              <option value="none" ${CONFIG.pageNumberPosition === 'none' ? 'selected' : ''}>Sembunyikan Nomor Halaman</option>
+            </select>
           </div>
         </div>
       </div>
@@ -949,8 +968,11 @@ const sectionRenderers = {
 
     return `
       <div class="card">
-        <div class="card-title">📅 II.A. Kalender Akademik (Ditarik Otomatis dari Kalender Pendidikan database)</div>
-        <p class="text-xs text-gray-500 -mt-2 mb-4">Pilih kategori event yang ingin ditampilkan di dokumen. Data ditarik langsung dari database unit ini.</p>
+        <div class="card-title">📅 II.A. Kalender Akademik</div>
+        
+        <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+          <strong>💡 Sumber Data Sistem:</strong> Bagian ini otomatis mengambil data dari yang sudah dipilih/dikonfigurasi di menu <strong>Kalender Akademik</strong>. Anda hanya tinggal menyesuaikan pilihan kategori event di bawah ini.
+        </div>
 
         <div class="grid grid-cols-3 gap-3 mb-4">
           <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
@@ -976,19 +998,6 @@ const sectionRenderers = {
           </div>
           ${rows}
         </div>
-
-        <div class="card !mb-0 !mt-5 !p-4 bg-gradient-to-br from-red-50 to-amber-50 !border-red-200">
-          <label class="flex items-start gap-3 cursor-pointer">
-            <input type="checkbox" class="w-4 h-4 mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              ${CONFIG.showConflicts ? 'checked' : ''}
-              onchange="CONFIG.showConflicts = this.checked; renderSection()">
-            <div class="flex-1">
-              <div class="font-semibold text-sm text-gray-900 flex items-center gap-2">⚠️ Tampilkan Bagian "Potensi Bentrok Jadwal"</div>
-              <div class="text-xs text-gray-600 mt-0.5">Menampilkan ${(CONFIG.conflicts || []).length} periode dengan event yang berimpit.</div>
-            </div>
-          </label>
-          ${CONFIG.showConflicts ? `<div class="mt-3 pt-3 border-t border-red-200">${conflicts}</div>` : ''}
-        </div>
       </div>
     `;
   },
@@ -997,12 +1006,18 @@ const sectionRenderers = {
     return `
       <div class="card">
         <div class="card-title">📚 II.B. Formasi Tim Pengajar & Tugas Tambahan</div>
-        <p class="text-xs text-gray-500 mb-4">Daftar guru ditarik secara otomatis dari data Kepegawaian, tetapi Anda dapat mengedit, menambah, atau menghapus guru khusus untuk panduan ini.</p>
+        
+        <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+          <strong>💡 Sumber Data Sistem:</strong> Daftar guru otomatis diambil dari data <strong>Kepegawaian (Employee)</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan atau menambah data guru jika diperlukan.
+        </div>
         ${tableEditor(CONFIG.employeeList || [], [
       { key: 'nama', label: 'Nama Guru' },
       { key: 'job_position', label: 'Tugas Utama (Job Position)' },
       { key: 'job_level', label: 'Tugas Struktural (Job Level)' },
     ], (rows) => CONFIG.employeeList = rows, { addLabel: 'Tambah Guru' })}
+        
+        <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
+        <div class="rich-text-editor" data-field="timPengajarExtra" style="height: 150px; background: white; margin-top: 8px;"></div>
       </div>
     `;
   },
@@ -1010,7 +1025,10 @@ const sectionRenderers = {
   wali_kelas: () => `
     <div class="card">
       <div class="card-title">👥 II.C. Formasi Wali Kelas</div>
-      <p class="text-xs text-gray-500 mb-3">Formasi wali kelas dan kapasitas siswa.</p>
+      
+      <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+        <strong>💡 Sumber Data Sistem:</strong> Data wali kelas, kapasitas siswa L/P, dan nama kelas otomatis diambil dari data <strong>Pembagian Kelas (Branch Kelas)</strong>. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
+      </div>
       ${tableEditor(CONFIG.waliKelas || [], [
     { key: 'kelas', label: 'Kelas' },
     { key: 'l', label: 'L', type: 'number' },
@@ -1023,6 +1041,9 @@ const sectionRenderers = {
       options: DB_CALENDAR ? DB_CALENDAR.employeeNames : []
     },
   ], (rows) => CONFIG.waliKelas = rows, { addLabel: 'Tambah Wali Kelas' })}
+      
+      <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
+      <div class="rich-text-editor" data-field="waliKelasExtra" style="height: 150px; background: white; margin-top: 8px;"></div>
     </div>
   `,
 
@@ -1107,6 +1128,10 @@ const sectionRenderers = {
       <div class="card">
         <div class="card-title">📖 III. Struktur Kurikulum Pembelajaran</div>
         
+        <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+          <strong>💡 Sumber Data Sistem:</strong> Kolom kelas pada tabel Struktur Kurikulum otomatis diambil dari master data <strong>Kelas</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal memetakan mata pelajaran untuk masing-masing kelas.
+        </div>
+        
         <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mt-2 mb-2">Alokasi Waktu — Semester Gasal</div>
         ${tableEditor(CONFIG.alokasiWaktu.gasal, [
       { key: 'bulan', label: 'Bulan' },
@@ -1144,6 +1169,9 @@ const sectionRenderers = {
         </div>
         
         <button onclick="addStrukturRow()" class="btn btn-secondary mt-3 text-xs">+ Tambah Mata Pelajaran</button>
+        
+        <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
+        <div class="rich-text-editor" data-field="kurikulumStrukturExtra" style="height: 150px; background: white; margin-top: 8px;"></div>
       </div>
     `;
   },
@@ -1161,7 +1189,10 @@ const sectionRenderers = {
     let html = `
       <div class="card">
         <div class="card-title">⏰ III. Jam Pembelajaran Sekolah</div>
-        <p class="text-xs text-gray-500 mb-4">Jadwal pelajaran harian dan jam istirahat untuk masing-masing kelas.</p>
+        
+        <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+          <strong>💡 Sumber Data Sistem:</strong> Jam sekolah, jam efektif, dan jam istirahat otomatis diambil dari menu <strong>Penjadwalan Kelas</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan jika diperlukan.
+        </div>
     `;
 
     for (const cls in grouped) {
@@ -1253,9 +1284,9 @@ const sectionRenderers = {
 
     return `
       <div class="card">
-        <div class="card-title">🌱 IV.A. Program Pengembangan Karakter (SIPP)</div>
+        <div class="card-title">🌱 IV.A. Program Pengembangan Karakter</div>
 
-        <label class="field-label">Deskripsi SIPP (Sopan, Integritas, Peka, Peduli)</label>
+        <label class="field-label">Deskripsi Program Pengembangan Karakter</label>
         <div class="rich-text-editor" data-field="kesiswaanSipp" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
 
         <label class="field-label mt-4">Tabel Program Pengembangan Karakter</label>
@@ -1279,21 +1310,16 @@ const sectionRenderers = {
   ekstrakurikuler: () => `
     <div class="card">
       <div class="card-title">⚽ IV.B. Program Ekstrakurikuler</div>
-      <p class="text-xs text-gray-500 mb-3">Daftar ekstrakurikuler unit ${currentUnit} ditarik otomatis dari database.</p>
+      
+      <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+        <strong>💡 Sumber Data Sistem:</strong> Daftar ekstrakurikuler otomatis ditarik dari data <strong>Ekstrakurikuler</strong> dan difilter berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
+      </div>
       ${tableEditor(CONFIG.ekstrakurikuler || [], [
-    { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' },
-    {
-      key: 'is_wajib',
-      label: 'Sifat',
-      type: 'select',
-      options: [
-        { value: 'Wajib', label: 'Wajib' },
-        { value: 'Pilihan', label: 'Pilihan' }
-      ]
-    },
-    { key: 'kuota', label: 'Kuota', type: 'number' },
-    { key: 'tempat_pelaksanaan', label: 'Tempat Pelaksanaan' }
+    { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' }
   ], (rows) => CONFIG.ekstrakurikuler = rows, { addLabel: 'Tambah Ekstrakurikuler' })}
+      
+      <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
+      <div class="rich-text-editor" data-field="ekstrakurikulerExtra" style="height: 150px; background: white; margin-top: 8px;"></div>
     </div>
   `,
 
@@ -1308,7 +1334,10 @@ const sectionRenderers = {
     return `
       <div class="card">
         <div class="card-title">🎒 IV.C. Program Kokurikuler</div>
-        <p class="text-xs text-gray-500 mb-3">Pilih Program Kerja unit ${currentUnit} untuk Kokurikuler dan tambahkan catatan pendukung.</p>
+        
+        <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
+          <strong>💡 Sumber Data Sistem:</strong> Pilihan Program Kerja di bawah ini ditarik otomatis dari data <strong>Program Kerja</strong> berdasarkan unit sekolah yang dipilih.
+        </div>
         ${tableEditor(CONFIG.kokurikulerTable, [
       {
         key: 'id_program_kerja',
@@ -1321,6 +1350,9 @@ const sectionRenderers = {
         label: 'Catatan'
       }
     ], (rows) => CONFIG.kokurikulerTable = rows, { addLabel: 'Tambah Program Kokurikuler' })}
+        
+        <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
+        <div class="rich-text-editor" data-field="kokurikulerExtra" style="height: 150px; background: white; margin-top: 8px;"></div>
       </div>
     `;
   },
@@ -1491,7 +1523,7 @@ function renderSection() {
               <label class="field-label">Parent Menu (Sub-Menu Dari)</label>
               <select class="field-input" onchange="updateDynamicSectionParent('${ds.id}', this.value)">
                 <option value="none">-- Tanpa Parent (Menu Utama) --</option>
-                ${SECTIONS.filter(s => !s.isHeader).map(s => `<option value="${s.id}" ${ds.parentId === s.id ? 'selected' : ''}>${escAttr(s.label)}</option>`).join('')}
+                ${SECTIONS.map(s => `<option value="${s.id}" ${ds.parentId === s.id ? 'selected' : ''}>${escAttr(s.label)}</option>`).join('')}
               </select>
             </div>
           </div>

@@ -44,6 +44,18 @@ class EmployeesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('unit')
+                    ->label('Unit')
+                    ->searchable()
+                    ->preload()
+                    ->options(
+                        fn() => Employee::query()
+                            ->whereNotNull('unit')
+                            ->distinct()
+                            ->pluck('unit')
+                            ->mapWithKeys(fn($value) => [$value => Str::limit($value, 30)])
+                    ),
+
                 SelectFilter::make('job_position')
                     ->label('Jabatan')
                     ->searchable()

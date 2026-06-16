@@ -166,6 +166,9 @@
                                     $isActiveEvent = in_array($cellDateStr, $monthEventDates);
 
                                     $class = "mini-cal-cell";
+                                    if ($cellDate->dayOfWeek === 0) $class .= " sunday";
+                                    elseif ($cellDate->dayOfWeek === 6) $class .= " saturday";
+
                                     $title = "";
 
                                     if ($isActiveEvent) {
@@ -176,11 +179,7 @@
                                         if ($ev) {
                                             $title = $ev['deskripsi'] ?? '';
                                             if (isset($ev['kategori']) && $ev['kategori'] === 'libur') $class .= " libur active-holiday";
-                                            if (isset($ev['kategori']) && $ev['kategori'] === 'pondasi') $class .= " pondasi active-foundation";
                                         }
-                                    } else {
-                                        if ($cellDate->dayOfWeek === 0) $class .= " sunday";
-                                        elseif ($cellDate->dayOfWeek === 6) $class .= " saturday";
                                     }
                                 @endphp
                                 <div class="{{ $class }}" @if($title) title="{{ htmlspecialchars($title) }}" @endif>{{ $d }}</div>
@@ -193,7 +192,7 @@
                                 <div class="mini-cal-cell muted">{{ $d }}</div>
                             @endfor
                         </div>
-                        @if(count($liburEvents) > 0 || count($pondasiEvents) > 0)
+                        @if(count($liburEvents) > 0)
                         <div class="mini-cal-legends">
                             @foreach($liburEvents as $h)
                                 <div class="mini-cal-legend-item">
@@ -204,21 +203,11 @@
                                     </div>
                                 </div>
                             @endforeach
-                            @foreach($pondasiEvents as $f)
-                                <div class="mini-cal-legend-item">
-                                    <div class="mini-cal-legend-icon foundation"></div>
-                                    <div class="mini-cal-legend-text">
-                                        <span class="date foundation">{{ $f['tanggal'] }}</span>
-                                        <span>{{ htmlspecialchars($f['deskripsi'] ?? '') }}</span>
-                                    </div>
-                                </div>
-                            @endforeach
                         </div>
                         @endif
                     </div>
                     <div class="mini-cal-tips">
                         <div class="mini-cal-tip-item"><div class="mini-cal-tip-color holiday"></div> Libur</div>
-                        <div class="mini-cal-tip-item"><div class="mini-cal-tip-color foundation"></div> Pondasi</div>
                     </div>
                 </div>
                 <div class="kal-events-list">

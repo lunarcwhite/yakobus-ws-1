@@ -15,6 +15,36 @@ class PanduanOrangTuaWordExporter
         \PhpOffice\PhpWord\Settings::setOutputEscapingEnabled(true);
         $config = self::deepClean($config);
         $phpWord = new PhpWord();
+        
+        $pageNumberPosition = $config['pageNumberPosition'] ?? 'bottom-right';
+        $addSection = function ($args = []) use ($phpWord, $pageNumberPosition) {
+            $sec = $phpWord->addSection($args);
+            if ($pageNumberPosition !== 'none') {
+                $isTop = str_starts_with($pageNumberPosition, 'top');
+                $align = 'right';
+                if (str_ends_with($pageNumberPosition, 'center')) {
+                    $align = 'center';
+                } elseif (str_ends_with($pageNumberPosition, 'left')) {
+                    $align = 'left';
+                }
+                
+                $jc = \PhpOffice\PhpWord\SimpleType\Jc::RIGHT;
+                if ($align === 'center') {
+                    $jc = \PhpOffice\PhpWord\SimpleType\Jc::CENTER;
+                } elseif ($align === 'left') {
+                    $jc = \PhpOffice\PhpWord\SimpleType\Jc::LEFT;
+                }
+                
+                if ($isTop) {
+                    $header = $sec->addHeader();
+                    $header->addPreserveText('{PAGE}', null, ['alignment' => $jc]);
+                } else {
+                    $footer = $sec->addFooter();
+                    $footer->addPreserveText('{PAGE}', null, ['alignment' => $jc]);
+                }
+            }
+            return $sec;
+        };
 
         // Define premium styles
         $phpWord->setDefaultFontName('Calibri');
@@ -101,8 +131,15 @@ class PanduanOrangTuaWordExporter
             $section->addText("Kepala Sekolah: $kepalaSekolah", ['size' => 11, 'color' => $mutedColor], 'Center');
         }
 
+        // 1.B. DAFTAR ISI
+        if (($config['showToc'] ?? true) !== false) {
+            $section = $addSection();
+            $section->addTitle('DAFTAR ISI', 1);
+            $section->addTOC(['size' => 11, 'tabLeader' => \PhpOffice\PhpWord\Style\TOC::TAB_LEADER_DOT]);
+        }
+ 
         // 2. PENGANTAR KEPALA SEKOLAH
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('pengantar', $config, 'A. Pengantar Kepala Sekolah'), 1);
         $pengantar = $config['pengantar'] ?? '';
         $paragraphs = explode("\n", $pengantar);
@@ -115,7 +152,7 @@ class PanduanOrangTuaWordExporter
         }
 
         // 3. BAB I. Visi Misi & Spiritualitas
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('visi_misi', $config, 'BAB I: Visi Misi dan Spiritualitas Sekolah'), 1);
         
         $section->addTitle('I.A. Visi Sekolah', 2);
@@ -137,7 +174,7 @@ class PanduanOrangTuaWordExporter
         $section->addText($spiritualitas, null, 'Justified');
 
         // 4. BAB II. Kalender Akademik & Formasi Staff
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
 
         $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
@@ -188,31 +225,6 @@ class PanduanOrangTuaWordExporter
             $table->addCell(3000)->addText($statusStr, $cellTextStyle, 'Center');
         }
 
-        // Conflicts table if show conflicts is enabled
-        $showConflicts = $config['showConflicts'] ?? true;
-        $conflicts = $config['conflicts'] ?? [];
-        if ($showConflicts && !empty($conflicts)) {
-            $section->addTextBreak(1);
-            $section->addTitle('Potensi Bentrok Jadwal', 3);
-            
-            $confTable = $section->addTable($tableStyle);
-            $confTable->addRow();
-            $confTable->addCell(3000, $headerStyle)->addText('Periode', $headerTextStyle);
-            $confTable->addCell(6000, $headerStyle)->addText('Kegiatan yang Berimpit', $headerTextStyle);
-
-            foreach ($conflicts as $cf) {
-                $confTable->addRow();
-                $confTable->addCell(3000)->addText($cf['periode'] ?? '', $boldCellTextStyle);
-                $cell = $confTable->addCell(6000);
-                if (isset($cf['events']) && is_array($cf['events'])) {
-                    foreach ($cf['events'] as $evName) {
-                        $cell->addText('• ' . $evName, $cellTextStyle);
-                    }
-                } else {
-                    $cell->addText('-', $cellTextStyle);
-                }
-            }
-        }
 
         // II.B. Formasi Tim Pengajar
         $section->addTextBreak(1);
@@ -239,7 +251,12 @@ class PanduanOrangTuaWordExporter
                 $empTable->addCell(2500)->addText($emp['job_level'] ?? '-', $cellTextStyle);
             }
         }
-
+        
+        if (!empty($config['timPengajarExtra'])) {
+            $section->addTextBreak(1);
+            self::addHtmlSafe($section, $config['timPengajarExtra']);
+        }
+ 
         // II.C. Formasi Wali Kelas
         $section->addTextBreak(1);
         $section->addTitle(self::getSectionTitle('wali_kelas', $config, 'II.C. Formasi Wali Kelas'), 2);
@@ -269,9 +286,14 @@ class PanduanOrangTuaWordExporter
                 $waliTable->addCell(4500)->addText($row['wali'] ?? '-', $cellTextStyle);
             }
         }
-
+        
+        if (!empty($config['waliKelasExtra'])) {
+            $section->addTextBreak(1);
+            self::addHtmlSafe($section, $config['waliKelasExtra']);
+        }
+ 
         // 5. BAB III. Program Kurikulum
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('bab_iii_header', $config, 'BAB III: Program Kurikulum'), 1);
 
         $alokasi = $config['alokasiWaktu'] ?? [];
@@ -345,7 +367,12 @@ class PanduanOrangTuaWordExporter
                 }
             }
         }
-
+        
+        if (!empty($config['kurikulumStrukturExtra'])) {
+            $section->addTextBreak(1);
+            self::addHtmlSafe($section, $config['kurikulumStrukturExtra']);
+        }
+ 
         // III.B. Jam Pembelajaran Sekolah
         $section->addTextBreak(1);
         $section->addTitle(self::getSectionTitle('jam_belajar', $config, 'III.B. Jam Pembelajaran Sekolah'), 2);
@@ -398,7 +425,7 @@ class PanduanOrangTuaWordExporter
         $section->addText($config['kurikulumLain'] ?? '', null, 'Justified');
 
         // 6. BAB IV. Program Kesiswaan
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('bab_iv_header', $config, 'BAB IV: Program Kesiswaan'), 1);
         
         $section->addTitle(self::getSectionTitle('kesiswaan_sipp', $config, 'IV.A. PROGRAM PENGEMBANGAN KARAKTER'), 2);
@@ -432,25 +459,21 @@ class PanduanOrangTuaWordExporter
         $ekskul = $config['ekstrakurikuler'] ?? [];
         $ekskulTable = $section->addTable($tableStyle);
         $ekskulTable->addRow();
-        $ekskulTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $ekskulTable->addCell(3000, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
-        $ekskulTable->addCell(1500, $headerStyle)->addText('Sifat', $headerTextStyle, 'Center');
-        $ekskulTable->addCell(1500, $headerStyle)->addText('Kuota', $headerTextStyle, 'Center');
-        $ekskulTable->addCell(2500, $headerStyle)->addText('Tempat Pelaksanaan', $headerTextStyle);
+        $ekskulTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+        $ekskulTable->addCell(8800, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
  
         $ekNo = 1;
         foreach ($ekskul as $e) {
             $name = $e['nama_ekskul'] ?? $e['nama'] ?? '-';
-            $wajib = $e['is_wajib'] ?? ($e['pembina'] ? 'Pilihan' : '-');
-            $kuota = $e['kuota'] ?? '-';
-            $tempat = $e['tempat_pelaksanaan'] ?? $e['jadwal'] ?? '-';
  
             $ekskulTable->addRow();
-            $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
-            $ekskulTable->addCell(3000)->addText($name, $boldCellTextStyle);
-            $ekskulTable->addCell(1500)->addText($wajib, $cellTextStyle, 'Center');
-            $ekskulTable->addCell(1500)->addText($kuota, $cellTextStyle, 'Center');
-            $ekskulTable->addCell(2500)->addText($tempat, $cellTextStyle);
+            $ekskulTable->addCell(1000)->addText($ekNo++, $cellTextStyle, 'Center');
+            $ekskulTable->addCell(8800)->addText($name, $boldCellTextStyle);
+        }
+        
+        if (!empty($config['ekstrakurikulerExtra'])) {
+            $section->addTextBreak(1);
+            self::addHtmlSafe($section, $config['ekstrakurikulerExtra']);
         }
  
         // IV.C. Program Kokurikuler
@@ -474,9 +497,14 @@ class PanduanOrangTuaWordExporter
                 $kTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
             }
         }
+        
+        if (!empty($config['kokurikulerExtra'])) {
+            $section->addTextBreak(1);
+            self::addHtmlSafe($section, $config['kokurikulerExtra']);
+        }
  
         // 7. BAB V. Budaya Sekolah
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('budaya_sekolah', $config, 'BAB V: Budaya Sekolah: GREAT YAKOBIAN'), 1);
  
         $great = $config['greatYakobian'] ?? [];
@@ -494,7 +522,7 @@ class PanduanOrangTuaWordExporter
         }
  
         // 8. BAB VI. Peraturan Sekolah
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('bab_vi_header', $config, 'BAB VI: Peraturan Sekolah'), 1);
  
         $section->addTitle(self::getSectionTitle('peraturan_umum', $config, 'VI.A. Peraturan dan Tata Tertib Sekolah'), 2);
@@ -554,7 +582,7 @@ class PanduanOrangTuaWordExporter
         $section->addText($config['apresiasiLomba'] ?? '', null, 'Justified');
  
         // 9. BAB VII. Penghargaan Siswa (Parsing HTML)
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('penghargaan_siswa', $config, 'BAB VII: Penetapan Penghargaan Siswa Berprestasi'), 1);
         $penghargaan = $config['penghargaanSiswa'] ?? '';
         if ($penghargaan) {
@@ -562,7 +590,7 @@ class PanduanOrangTuaWordExporter
         }
  
         // 10. BAB VIII. Perpustakaan (Parsing HTML)
-        $section = $phpWord->addSection();
+        $section = $addSection();
         $section->addTitle(self::getSectionTitle('perpustakaan', $config, 'BAB VIII: Perpustakaan'), 1);
         $perpus = $config['perpustakaan'] ?? '';
         if ($perpus) {
