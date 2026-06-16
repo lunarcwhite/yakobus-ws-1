@@ -78,43 +78,52 @@ class PenjadwalanEfektifApiController extends Controller
             ], 200);
         }
 
-        $query = PenjadwalanEfektifKelas::with([
-            'penjadwalanEfektif.kelas',
-            'penjadwalanKelas',
-            'jamPelajaranEfektifKelas',
-            'jamIstirahatEfektifKelas',
-            'penjadwalanEfektif.kategoriPenjadwalan',
-            'penjadwalanEfektif.organization',
-        ]);
+        $cacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
+        $userId = $user ? $user->id : 0;
+        $queryParams = md5(json_encode($request->all()));
+        $cacheKey = "kelas_schedules:{$cacheVersion}:user_{$userId}:q_{$queryParams}";
 
-        // --- FILTERS ---
+        $jadwalHarian = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
+            $query = PenjadwalanEfektifKelas::with([
+                'penjadwalanEfektif.kelas',
+                'penjadwalanKelas',
+                'jamPelajaranEfektifKelas',
+                'jamIstirahatEfektifKelas',
+                'penjadwalanEfektif.kategoriPenjadwalan',
+                'penjadwalanEfektif.organization',
+            ]);
 
-        if ($request->has('status') && $request->status !== null) {
-            $query->where('status', $request->status);
-        }
+            // --- FILTERS ---
 
-        // Filter by Unit (Organization) - exists on the parent PenjadwalanEfektif
-        if ($request->filled('id_unit')) {
-            $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
-                $q->where('id_unit', $request->id_unit);
-            });
-        }
+            if ($request->has('status') && $request->status !== null) {
+                $query->where('status', $request->status);
+            } elseif (!$request->has('show_nonactive') || $request->input('show_nonactive') != 1) {
+                $query->where('status', 1);
+            }
 
-        // Filter by Kelas - exists on the parent PenjadwalanEfektif
-        if ($request->filled('id_kelas')) {
-            $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
-                $q->where('id_kelas', $request->id_kelas);
-            });
-        }
+            // Filter by Unit (Organization) - exists on the parent PenjadwalanEfektif
+            if ($request->filled('id_unit')) {
+                $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
+                    $q->where('id_unit', $request->id_unit);
+                });
+            }
 
-        // Filter by specific Date (Tanggal Mulai)
-        if ($request->filled('tanggal')) {
-            $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
-                $q->whereDate('tanggal_mulai', $request->tanggal);
-            });
-        }
+            // Filter by Kelas - exists on the parent PenjadwalanEfektif
+            if ($request->filled('id_kelas')) {
+                $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
+                    $q->where('id_kelas', $request->id_kelas);
+                });
+            }
 
-        $jadwalHarian = $query->get();
+            // Filter by specific Date (Tanggal Mulai)
+            if ($request->filled('tanggal')) {
+                $query->whereHas('penjadwalanEfektif', function ($q) use ($request) {
+                    $q->whereDate('tanggal_mulai', $request->tanggal);
+                });
+            }
+
+            return $query->get();
+        });
 
         return response()->json([
             'success' => true,

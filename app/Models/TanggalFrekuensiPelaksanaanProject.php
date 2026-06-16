@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class TanggalFrekuensiPelaksanaanProject extends Model
 {
+    protected static function booted()
+    {
+        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
+        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
+    }
+
     protected $casts = [
         'status_perencanaan' => StatusPerencanaan::class,
     ];
