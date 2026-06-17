@@ -70,6 +70,11 @@ class Organization extends Model
         return $this->hasMany(ProgramOrganization::class, 'id_organization');
     }
 
+    public function ekstrakurikulerWs4(): HasMany
+    {
+        return $this->hasMany(EkstrakurikulerWs4::class, 'id_organization');
+    }
+
     public function kepalaUnit()
     {
         return $this->hasOne(KepalaUnit::class, 'id_organization');

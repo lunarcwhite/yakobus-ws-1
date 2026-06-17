@@ -31,7 +31,7 @@ function getSectionTitle(id, d) {
 
 function renderSmartSectionTitle(id, d, defaultNo = '') {
   const fullTitle = getSectionTitle(id, d);
-  const match = fullTitle.match(/^(BAB\s+[IVXLCDM]+|[A-Z]\d*)\.?\s*(.*)$/i);
+  const match = fullTitle.match(/^(BAB\s+[IVXLCDM]+|[IVXLCDM]+\.[A-Z]|[A-Z]\d*)\b\.?\s*(.*)$/i);
   if (match) {
     return sectionTitle(match[1], match[2]);
   }
@@ -134,8 +134,13 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents) {
       return target >= start && target <= end;
     });
 
+    const isSunday = cellDate.getDay() === 0;
+    const isSaturday = cellDate.getDay() === 6;
+    let cellClass = "mini-cal-cell";
+    if (isSunday) cellClass += " sunday";
+    else if (isSaturday) cellClass += " saturday";
+
     if (eventsOnDay.length > 0) {
-      let cellClass = "mini-cal-cell";
       let tooltip = eventsOnDay.map((e) => e.deskripsi).join(" | ");
 
       if (eventsOnDay.some((e) => e.kategori === "libur")) {
@@ -148,13 +153,7 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents) {
 
       html += `<div class="${cellClass}" title="${escapeHtml(tooltip)}">${d}</div>`;
     } else {
-      const isSunday = cellDate.getDay() === 0;
-      const isSaturday = cellDate.getDay() === 6;
-      let cellClass = "";
-      if (isSunday) cellClass = "sunday";
-      else if (isSaturday) cellClass = "saturday";
-
-      html += `<div class="mini-cal-cell ${cellClass}">${d}</div>`;
+      html += `<div class="${cellClass}">${d}</div>`;
     }
   }
 
@@ -179,10 +178,10 @@ function buildPreviewHtml(d) {
     return d.dynamicSections
       .filter(ds => ds.parentId === parentId)
       .map(ds => `
-        <section class="page">
+        <div class="sub-page">
           <h2 class="sec">${escapeHtml(ds.title)}</h2>
           <div class="prose">${ds.content || ''}</div>
-        </section>
+        </div>
       `).join('');
   };
 
@@ -212,6 +211,118 @@ function buildPreviewHtml(d) {
     const pk = prokerList.find(p => String(p.id) === String(id));
     return pk ? pk.nama_program_kerja : '-';
   };
+
+  // Table of Contents Generation
+  let tocHtml = '';
+  if (d.showToc !== false) {
+    let pageNum = 1; // Cover
+    const pageMap = {};
+    
+    pageMap['cover'] = pageNum;
+    pageNum++;
+    pageMap['toc'] = pageNum;
+    
+    const mapSection = (id, pageSpan = 1) => {
+      pageNum++;
+      pageMap[id] = pageNum;
+      const subMenus = (d.dynamicSections || []).filter(ds => ds.parentId === id);
+      subMenus.forEach((sm, idx) => {
+        pageMap[sm.id] = pageMap[id] + idx + 1;
+      });
+      pageNum += pageSpan - 1 + subMenus.length;
+    };
+    
+    mapSection('pengantar');
+    mapSection('visi_misi');
+    
+    // kaldik has 2 pages, and we also map bab_ii_header to same page as kaldik
+    mapSection('kaldik', 2);
+    pageMap['bab_ii_header'] = pageMap['kaldik'];
+    
+    mapSection('tim_pengajar');
+    mapSection('wali_kelas');
+    
+    // kurikulum_struktur maps bab_iii_header to same page
+    mapSection('kurikulum_struktur');
+    pageMap['bab_iii_header'] = pageMap['kurikulum_struktur'];
+    
+    mapSection('jam_belajar');
+    mapSection('kurikulum_fase');
+    mapSection('sistem_penilaian');
+    mapSection('kurikulum_lain');
+    
+    // kesiswaan_sipp maps bab_iv_header to same page
+    mapSection('kesiswaan_sipp');
+    pageMap['bab_iv_header'] = pageMap['kesiswaan_sipp'];
+    
+    mapSection('ekstrakurikuler');
+    mapSection('kokurikuler');
+    mapSection('budaya_sekolah');
+    
+    // peraturan_umum maps bab_vi_header to same page
+    mapSection('peraturan_umum');
+    pageMap['bab_vi_header'] = pageMap['peraturan_umum'];
+    
+    mapSection('pelanggaran_sanksi');
+    mapSection('poin_prestasi');
+    mapSection('apresiasi_lomba');
+    mapSection('penghargaan_siswa');
+    mapSection('perpustakaan');
+    
+    // dynamic root menus
+    const rootDynamic = (d.dynamicSections || []).filter(ds => !ds.parentId || ds.parentId === 'none');
+    rootDynamic.forEach((sm, idx) => {
+      pageNum++;
+      pageMap[sm.id] = pageNum;
+    });
+
+    let tocEntries = '';
+    SECTIONS.forEach((s) => {
+      const sTitle = getSectionTitle(s.id, d);
+      const isHeader = s.isHeader || !s.parent;
+      if (isHeader) {
+        tocEntries += `<div class="toc-item toc-header">
+          <span>${escapeHtml(sTitle)}</span>
+          <span class="toc-dots"></span>
+          <span class="toc-num">${pageMap[s.id] || ''}</span>
+        </div>`;
+      } else {
+        tocEntries += `<div class="toc-item toc-sub">
+          <span class="toc-title">${escapeHtml(sTitle)}</span>
+          <span class="toc-dots"></span>
+          <span class="toc-num">${pageMap[s.id] || ''}</span>
+        </div>`;
+      }
+      
+      // Dynamic sub-menus
+      const subMenus = (d.dynamicSections || []).filter(ds => ds.parentId === s.id);
+      subMenus.forEach(sm => {
+        tocEntries += `<div class="toc-item toc-sub-sub">
+          <span class="toc-title">${escapeHtml(sm.title)}</span>
+          <span class="toc-dots"></span>
+          <span class="toc-num">${pageMap[sm.id] || ''}</span>
+        </div>`;
+      });
+    });
+    
+    // Dynamic root menus
+    rootDynamic.forEach(sm => {
+      tocEntries += `<div class="toc-item">
+        <span class="toc-title">${escapeHtml(sm.title)}</span>
+        <span class="toc-dots"></span>
+        <span class="toc-num">${pageMap[sm.id] || ''}</span>
+      </div>`;
+    });
+
+    tocHtml = `
+      <section class="page toc-page">
+        <h2 class="sec"><span class="sec-no">📖</span> DAFTAR ISI</h2>
+        <div class="toc-list">
+          ${tocEntries}
+        </div>
+      </section>
+    `;
+  }
 
   // 1. Cover
   const cover = `
@@ -268,18 +379,6 @@ function buildPreviewHtml(d) {
       </tr>`;
   }).join('');
 
-  const conflictsBlock = (d.showConflicts && d.conflicts && d.conflicts.length) ? `
-    <h3 class="sub" style="margin-top:18px;">Potensi Bentrok Jadwal</h3>
-    <table class="data compact">
-      <thead><tr><th style="width:28%;">Periode</th><th>Kegiatan yang Berimpit</th></tr></thead>
-      <tbody>${d.conflicts.map((cf) => `
-        <tr>
-          <td><b>${escapeHtml(cf.periode)}</b></td>
-          <td><ul class="bul" style="margin:0;padding-left:16px;">${cf.events.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul></td>
-        </tr>
-      `).join('')}</tbody>
-    </table>
-  ` : '';
 
   // Detail per bulan grid
   const detailEvents = (d.detailEvents || []).filter(e => d.kategoriEnabled?.[e.kategori] !== false);
@@ -290,7 +389,7 @@ function buildPreviewHtml(d) {
   }
   const bulanList = [...byBulan.keys()].sort((a, b) => bulanSortKey(a) - bulanSortKey(b));
 
-  const detailMonths = bulanList.map((bln) => {
+  const detailMonthsArr = bulanList.map((bln) => {
     const monthEvents = byBulan.get(bln);
     monthEvents.sort((a, b) => a._startDate.getTime() - b._startDate.getTime());
 
@@ -298,7 +397,7 @@ function buildPreviewHtml(d) {
     const liburEvents = monthEvents.filter(ev => ev.kategori === "libur");
     const pondasiEvents = monthEvents.filter(ev => ev.kategori === "pondasi");
 
-    if (normalEvents.length === 0) return "";
+    if (normalEvents.length === 0) return null;
 
     const rows = normalEvents.map((ev) => `
       <tr>
@@ -348,7 +447,7 @@ function buildPreviewHtml(d) {
               ${miniCalHtml}
               <div class="mini-cal-tips">
                  <div class="mini-cal-tip-item"><div class="mini-cal-tip-color holiday"></div> Libur</div>
-                 <div class="mini-cal-tip-item"><div class="mini-cal-tip-color foundation"></div> Pondasi</div>
+                 <div class="mini-cal-tip-item"><div class="mini-cal-tip-color foundation"></div> Tanggal Penting</div>
               </div>
             </div>
           </div>
@@ -357,7 +456,18 @@ function buildPreviewHtml(d) {
           </div>
         </div>
       </div>`;
-  }).join("");
+  }).filter(Boolean);
+
+  const detailMonths = detailMonthsArr.join("");
+  const detailMonthsPages = `
+    <div class="sub-page">
+      ${subTitle("Detail Kalender per Bulan")}
+      <p class="muted" style="font-size:11px;margin:0 0 12px 0;">Menampilkan event dari kategori yang diaktifkan.</p>
+      <div class="kal-grid">
+        ${detailMonths}
+      </div>
+    </div>
+  `;
 
   const periodeStr = bulanList.length ? shortBulan(bulanList[0]) + " — " + shortBulan(bulanList[bulanList.length - 1]) : "—";
 
@@ -379,15 +489,9 @@ function buildPreviewHtml(d) {
         <thead><tr><th style="width:5%;" class="c">No</th><th>Kategori</th><th style="width:35%;">Rentang Waktu</th><th style="width:15%;" class="c">Jumlah</th></tr></thead>
         <tbody>${kategoriRows}</tbody>
       </table>
- 
-      ${conflictsBlock}
     </section>
     
-    <section class="page">
-      ${subTitle("Detail Kalender per Bulan")}
-      <p class="muted" style="font-size:11px;margin:0 0 12px 0;">Menampilkan event dari kategori yang diaktifkan.</p>
-      <div class="kal-grid">${detailMonths}</div>
-    </section>
+    ${detailMonthsPages}
     `;
  
   // II.B. Formasi Tim Pengajar
@@ -413,6 +517,7 @@ function buildPreviewHtml(d) {
           </tr>`).join('')}
         </tbody>
       </table>
+      ${d.timPengajarExtra ? `<div class="prose" style="margin-top: 16px;">${d.timPengajarExtra}</div>` : ''}
     </section>`;
  
   // II.C. Formasi Wali Kelas
@@ -425,6 +530,7 @@ function buildPreviewHtml(d) {
           <tr><td class="c">${i + 1}</td><td><b>${escapeHtml(r.kelas)}</b></td><td class="c">${escapeHtml(r.l)}</td><td class="c">${escapeHtml(r.p)}</td><td class="c"><b>${escapeHtml(r.jml)}</b></td><td>${escapeHtml(r.wali)}</td></tr>`).join('')}
         </tbody>
       </table>
+      ${d.waliKelasExtra ? `<div class="prose" style="margin-top: 16px;">${d.waliKelasExtra}</div>` : ''}
     </section>`;
  
   // 5. BAB III. Program Kurikulum
@@ -469,6 +575,7 @@ function buildPreviewHtml(d) {
           `).join('')}
         </tbody>
       </table>
+      ${d.kurikulumStrukturExtra ? `<div class="prose" style="margin-top: 16px;">${d.kurikulumStrukturExtra}</div>` : ''}
     </section>`;
  
   // III.B. Jam Pembelajaran Sekolah
@@ -600,29 +707,21 @@ function buildPreviewHtml(d) {
       <table class="data compact">
         <thead>
           <tr>
-            <th style="width: 40px" class="c">No</th>
+            <th style="width: 50px" class="c">No</th>
             <th>Ekstrakurikuler</th>
-            <th class="c" style="width: 15%">Sifat</th>
-            <th class="c" style="width: 15%">Kuota</th>
-            <th>Tempat Pelaksanaan</th>
           </tr>
         </thead>
         <tbody>${(d.ekstrakurikuler || []).map((e, i) => {
           const name = e.nama_ekskul || e.nama || '-';
-          const wajib = e.is_wajib ?? (e.pembina ? 'Pilihan' : '-');
-          const kuota = e.kuota ?? '-';
-          const tempat = e.tempat_pelaksanaan || e.jadwal || '-';
           return `
             <tr>
               <td class="c">${i + 1}</td>
               <td><b>${escapeHtml(name)}</b></td>
-              <td class="c">${escapeHtml(wajib)}</td>
-              <td class="c">${escapeHtml(kuota)}</td>
-              <td>${escapeHtml(tempat)}</td>
             </tr>`;
         }).join('')}
         </tbody>
       </table>
+      ${d.ekstrakurikulerExtra ? `<div class="prose" style="margin-top: 16px;">${d.ekstrakurikulerExtra}</div>` : ''}
     </section>`;
 
   // IV.C. Program Kokurikuler
@@ -630,6 +729,7 @@ function buildPreviewHtml(d) {
     <section class="page">
       ${renderSmartSectionTitle('kokurikuler', d, 'IV.C.')}
       ${kokurikulerTableHtml}
+      ${d.kokurikulerExtra ? `<div class="prose" style="margin-top: 16px;">${d.kokurikulerExtra}</div>` : ''}
     </section>`;
  
   // 7. BAB V. Budaya Sekolah: GREAT YAKOBIAN
@@ -738,10 +838,10 @@ function buildPreviewHtml(d) {
     
     .page { background: white; padding: 56px 56px; margin: 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.08); page-break-after: always; }
     
-    .cover { min-height: 1100px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #050F54, #C10800); color: white; padding: 0; border-top: 15px solid #FFD100; }
+    .cover { height: 297mm; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #050F54, #C10800); color: white; padding: 0; border-top: 15px solid #FFD100; }
     .cover-frame { text-align: center; padding: 40px; border: 4px double rgba(255,255,255,0.4); border-radius: 16px; width: 80%; }
     .cover-stamp { display: inline-block; padding: 4px 16px; border: 2px solid #FFD100; color: #FFD100; border-radius: 999px; font-weight: 700; letter-spacing: 4px; margin-bottom: 32px; font-size: 14px; text-transform: uppercase; }
-    .cover-title { font-size: 42px; font-weight: 800; letter-spacing: 4px; margin: 0 0 4px 0; color: #white; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+    .cover-title { font-size: 42px; font-weight: 800; letter-spacing: 4px; margin: 0 0 4px 0; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
     .cover-for { font-size: 20px; font-weight: 600; letter-spacing: 2px; color: #FFD100; margin-bottom: 32px; }
     .cover-sub { font-size: 26px; font-weight: 600; margin-bottom: 8px; color: white; }
     .cover-year { font-size: 20px; opacity: 0.9; margin-bottom: 48px; letter-spacing: 2px; color: white; }
@@ -752,7 +852,9 @@ function buildPreviewHtml(d) {
     .sec { font-size: 22px; color: #050F54; border-bottom: 3px solid #FFD100; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
     .sec-no { background: #050F54; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
     .sub { font-size: 17px; color: #050F54; margin: 24px 0 12px 0; font-weight: 700; border-left: 4px solid #C10800; padding-left: 10px; }
-    .prose { white-space: pre-wrap; text-align: justify; font-size: 13.5px; }
+    .prose { text-align: justify; font-size: 13.5px; }
+    .prose p { margin: 0 0 8px 0; line-height: 1.6; }
+    .prose p:last-child { margin-bottom: 0; }
     .lead { font-size: 16px; font-style: italic; color: #4b5563; padding-left: 16px; border-left: 4px solid #FFD100; }
     .ord, .bul { margin: 8px 0 8px 24px; padding: 0; font-size: 13.5px; }
     .ord li, .bul li { margin: 4px 0; }
@@ -820,13 +922,73 @@ function buildPreviewHtml(d) {
       list-style-type: decimal !important;
     }
     
+    /* Table of Contents Styling */
+    .toc-page { page-break-after: always; }
+    .toc-list { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+    .toc-item { display: flex; align-items: baseline; font-size: 12.5px; line-height: 1.4; color: #374151; }
+    .toc-item.toc-header { font-weight: 700; color: #050F54; margin-top: 10px; margin-bottom: 2px; font-size: 13px; text-transform: uppercase; border-left: 0; padding-left: 0; }
+    .toc-item.toc-sub { padding-left: 20px; font-size: 12px; color: #4b5563; border-left: 0; }
+    .toc-item.toc-sub-sub { padding-left: 40px; font-size: 11.5px; color: #6b7280; }
+    .toc-title { flex-shrink: 0; }
+    .toc-dots { flex-grow: 1; border-bottom: 1px dotted #9ca3af; margin: 0 8px; }
+    .toc-num { flex-shrink: 0; font-weight: 600; width: 24px; text-align: right; }
+    
+    /* Sub-section flow styles (normal document style) */
+    .sub-page { margin-top: 40px; padding-top: 24px; border-top: 2px dashed #e5e7eb; }
+    .page > .sub-page:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+
+    /* Page Numbering positions using CSS counters */
+    body { counter-reset: page-counter; }
+    .page { position: relative; counter-increment: page-counter; }
+    .page.cover::after { display: none !important; }
+    
+    .page-num-top-left .page::after { top: 20px; left: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-top-center .page::after { top: 20px; left: 50%; transform: translateX(-50%); content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-top-right .page::after { top: 20px; right: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-bottom-left .page::after { bottom: 20px; left: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-bottom-center .page::after { bottom: 20px; left: 50%; transform: translateX(-50%); content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-bottom-right .page::after { bottom: 20px; right: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
+    .page-num-none .page::after { display: none !important; }
+    
     @media print {
+      @page {
+        size: A4;
+        margin: 20mm;
+      }
+      @page :first {
+        margin: 0;
+      }
       .toolbar { display: none; }
-      body { background: white; }
-      .page { box-shadow: none; margin: 0; padding: 30px 40px; page-break-after: always; }
-      .wrap { padding: 0; max-width: none; }
+      body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .wrap { padding: 0; max-width: none; width: 100%; }
+      .page {
+        box-shadow: none;
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        page-break-after: always;
+      }
+      .page.cover {
+        padding: 0;
+        width: 100%;
+        height: 297mm;
+        min-height: 297mm;
+      }
+      .sub-page {
+        margin-top: 30px;
+        padding-top: 15px;
+        border-top: 1px solid #e5e7eb;
+        page-break-inside: avoid;
+      }
+      .page > .sub-page:first-of-type {
+        margin-top: 0;
+        padding-top: 0;
+        border-top: none;
+      }
     }
   `;
+
+  const toSubPage = (html) => html.replace(/<section class="page">/g, '<div class="sub-page">').replace(/<\/section>/g, '</div>');
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -837,7 +999,7 @@ function buildPreviewHtml(d) {
 <link href="${cssUrl}" rel="stylesheet">
 <style>${STYLE}</style>
 </head>
-<body>
+<body class="page-num-${d.pageNumberPosition || 'bottom-right'}">
   <div class="toolbar">
     <h1>📘 Panduan Orang Tua ${escapeHtml(d.schoolInfo.name)} T.A. ${escapeHtml(d.schoolInfo.academic_year)}</h1>
     <button onclick="window.print()">🖨️ Print / Save PDF</button>
@@ -845,26 +1007,84 @@ function buildPreviewHtml(d) {
   </div>
   <div class="wrap">
     ${cover}
-    ${pengantar}${renderDynamicSubsections('pengantar')}
-    ${visiMisi}${renderDynamicSubsections('visi_misi')}
-    ${kaldik}${renderDynamicSubsections('kaldik')}
-    ${timPengajar}${renderDynamicSubsections('tim_pengajar')}
-    ${waliKelas}${renderDynamicSubsections('wali_kelas')}
-    ${kurikulumStruktur}${renderDynamicSubsections('kurikulum_struktur')}
-    ${jamBelajar}${renderDynamicSubsections('jam_belajar')}
-    ${kurikulumFase}${renderDynamicSubsections('kurikulum_fase')}
-    ${sistemPenilaian}${renderDynamicSubsections('sistem_penilaian')}
-    ${kurikulumLain}${renderDynamicSubsections('kurikulum_lain')}
-    ${kesiswaanSipp}${renderDynamicSubsections('kesiswaan_sipp')}
-    ${ekstrakurikuler}${renderDynamicSubsections('ekstrakurikuler')}
-    ${kokurikuler}${renderDynamicSubsections('kokurikuler')}
-    ${budayaSekolah}${renderDynamicSubsections('budaya_sekolah')}
-    ${peraturanUmum}${renderDynamicSubsections('peraturan_umum')}
-    ${pelanggaranSanksi}${renderDynamicSubsections('pelanggaran_sanksi')}
-    ${poinPrestasi}${renderDynamicSubsections('poin_prestasi')}
-    ${apresiasiLomba}${renderDynamicSubsections('apresiasi_lomba')}
-    ${penghargaanSiswa}${renderDynamicSubsections('penghargaan_siswa')}
-    ${perpustakaan}${renderDynamicSubsections('perpustakaan')}
+    ${tocHtml}
+    
+    <!-- Pengantar -->
+    <section class="page">
+      ${toSubPage(pengantar)}
+      ${renderDynamicSubsections('pengantar')}
+    </section>
+
+    <!-- BAB I -->
+    <section class="page">
+      ${toSubPage(visiMisi)}
+      ${renderDynamicSubsections('visi_misi')}
+    </section>
+
+    <!-- BAB II -->
+    <section class="page">
+      ${toSubPage(kaldik)}
+      ${toSubPage(timPengajar)}
+      ${toSubPage(waliKelas)}
+      ${renderDynamicSubsections('kaldik')}
+      ${renderDynamicSubsections('tim_pengajar')}
+      ${renderDynamicSubsections('wali_kelas')}
+    </section>
+
+    <!-- BAB III -->
+    <section class="page">
+      ${toSubPage(kurikulumStruktur)}
+      ${toSubPage(jamBelajar)}
+      ${toSubPage(kurikulumFase)}
+      ${toSubPage(sistemPenilaian)}
+      ${toSubPage(kurikulumLain)}
+      ${renderDynamicSubsections('kurikulum_struktur')}
+      ${renderDynamicSubsections('jam_belajar')}
+      ${renderDynamicSubsections('kurikulum_fase')}
+      ${renderDynamicSubsections('sistem_penilaian')}
+      ${renderDynamicSubsections('kurikulum_lain')}
+    </section>
+
+    <!-- BAB IV -->
+    <section class="page">
+      ${toSubPage(kesiswaanSipp)}
+      ${toSubPage(ekstrakurikuler)}
+      ${toSubPage(kokurikuler)}
+      ${renderDynamicSubsections('kesiswaan_sipp')}
+      ${renderDynamicSubsections('ekstrakurikuler')}
+      ${renderDynamicSubsections('kokurikuler')}
+    </section>
+
+    <!-- BAB V -->
+    <section class="page">
+      ${toSubPage(budayaSekolah)}
+      ${renderDynamicSubsections('budaya_sekolah')}
+    </section>
+
+    <!-- BAB VI -->
+    <section class="page">
+      ${toSubPage(peraturanUmum)}
+      ${toSubPage(pelanggaranSanksi)}
+      ${toSubPage(poinPrestasi)}
+      ${toSubPage(apresiasiLomba)}
+      ${renderDynamicSubsections('peraturan_umum')}
+      ${renderDynamicSubsections('pelanggaran_sanksi')}
+      ${renderDynamicSubsections('poin_prestasi')}
+      ${renderDynamicSubsections('apresiasi_lomba')}
+    </section>
+
+    <!-- BAB VII -->
+    <section class="page">
+      ${toSubPage(penghargaanSiswa)}
+      ${renderDynamicSubsections('penghargaan_siswa')}
+    </section>
+
+    <!-- BAB VIII -->
+    <section class="page">
+      ${toSubPage(perpustakaan)}
+      ${renderDynamicSubsections('perpustakaan')}
+    </section>
+
     ${renderRootDynamicSections()}
   </div>
 </body>

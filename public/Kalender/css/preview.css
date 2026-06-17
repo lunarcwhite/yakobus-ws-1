@@ -328,10 +328,7 @@ table.data tr:nth-child(even) td {
     font-weight: 600;
     background: #fff5f5;
 }
-.mini-cal-cell.saturday {
-    color: #2563eb;
-    background: #f0f7ff;
-}
+
 .mini-cal-cell.active-holiday {
     background-color: #fee2e2 !important;
     color: #991b1b !important;
@@ -381,7 +378,8 @@ table.data tr:nth-child(even) td {
 .mini-cal-legend-text .date {
     font-weight: 700;
     display: inline-block;
-    width: 65px;
+    margin-right: 8px;
+    white-space: nowrap;
 }
 .mini-cal-legend-text .date.holiday {
     color: #991b1b;

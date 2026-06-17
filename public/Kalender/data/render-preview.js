@@ -166,28 +166,25 @@ function generateMiniCalendarHtml(
             return target >= start && target <= end;
         });
 
+        const isSunday = cellDate.getDay() === 0;
+        const isSaturday = cellDate.getDay() === 6;
+        let cellClass = "mini-cal-cell";
+        if (isSunday) cellClass += " sunday";
+        else if (isSaturday) cellClass += " saturday";
+
         if (eventsOnDay.length > 0) {
-            let cellClass = "mini-cal-cell";
             let tooltip = eventsOnDay.map((e) => e.deskripsi).join(" | ");
 
             // Prioritize colors
             if (eventsOnDay.some((e) => e.kategori === "libur")) {
                 cellClass += " active-holiday";
-            } else if (eventsOnDay.some((e) => e.kategori === "pondasi")) {
-                cellClass += " active-foundation";
             } else {
                 cellClass += " active";
             }
 
             html += `<div class="${cellClass}" title="${escapeHtml(tooltip)}">${d}</div>`;
         } else {
-            const isSunday = cellDate.getDay() === 0;
-            const isSaturday = cellDate.getDay() === 6;
-            let cellClass = "";
-            if (isSunday) cellClass = "sunday";
-            else if (isSaturday) cellClass = "saturday";
-
-            html += `<div class="mini-cal-cell ${cellClass}">${d}</div>`;
+            html += `<div class="${cellClass}">${d}</div>`;
         }
     }
 
@@ -289,7 +286,7 @@ function buildPreviewHtml(d) {
             let miniCalHtml = generateMiniCalendarHtml(bln, monthEvents);
 
             // Add legend below calendar
-            if (liburEvents.length > 0 || pondasiEvents.length > 0) {
+            if (liburEvents.length > 0) {
                 miniCalHtml += `<div class="mini-cal-legends">`;
                 liburEvents.forEach((h) => {
                     miniCalHtml += `
@@ -298,16 +295,6 @@ function buildPreviewHtml(d) {
                             <div class="mini-cal-legend-text">
                                 <span class="date holiday">${escapeHtml(h.tanggal)}</span>
                                 <span>${escapeHtml(h.deskripsi)}</span>
-                            </div>
-                        </div>`;
-                });
-                pondasiEvents.forEach((f) => {
-                    miniCalHtml += `
-                        <div class="mini-cal-legend-item">
-                            <div class="mini-cal-legend-icon foundation"></div>
-                            <div class="mini-cal-legend-text">
-                                <span class="date foundation">${escapeHtml(f.tanggal)}</span>
-                                <span>${escapeHtml(f.deskripsi)}</span>
                             </div>
                         </div>`;
                 });
@@ -323,7 +310,6 @@ function buildPreviewHtml(d) {
               ${miniCalHtml}
               <div class="mini-cal-tips">
                  <div class="mini-cal-tip-item"><div class="mini-cal-tip-color holiday"></div> Libur</div>
-                 <div class="mini-cal-tip-item"><div class="mini-cal-tip-color foundation"></div> Pondasi</div>
               </div>
             </div>
           </div>
