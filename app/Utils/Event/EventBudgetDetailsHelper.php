@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Utils\Event;
+
+use Filament\Actions\Action;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
+
+class EventBudgetDetailsHelper
+{
+    /**
+     * Get the Filament action configuration to view detailed event budgets in a modal.
+     */
+    public static function getBudgetDetailsAction(): Action
+    {
+        return Action::make('view_budget_details')
+            ->modalHeading('Detail Anggaran Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->schema(function (Model $record) {
+                $event = $record->tanggalPelaksanaanKegiatan;
+                $budgetItems = $event->anggaranProgramKerja()
+                    ->with([
+                        'itemAnggaran.kategoriItemAnggaran',
+                        'sumberDana',
+                        'satuanKuantitas',
+                        'satuanFrekuensi',
+                        'satuanVolume',
+                        'updateAnggaranProgramKerja'
+                    ])
+                    ->get();
+
+                if ($budgetItems->isEmpty()) {
+                    return [
+                        \Filament\Forms\Components\Placeholder::make('no_budget')
+                            ->hiddenLabel()
+                            ->content('Event ini tidak memiliki detail anggaran.'),
+                    ];
+                }
+
+                $hasOriginals = $event->updateAnggaranProgramKerja()->exists();
+
+                $rows = '';
+                $grandTotalCurrent = 0;
+                $grandTotalOriginal = 0;
+
+                foreach ($budgetItems as $item) {
+                    $currentTotal = $item->total_budget_line;
+                    $original = $item->updateAnggaranProgramKerja;
+                    $originalTotal = $original ? $original->total_budget_line : $currentTotal;
+
+                    $grandTotalCurrent += $currentTotal;
+                    $grandTotalOriginal += $originalTotal;
+
+                    $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
+                    $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+                    $keterangan = $item->keterangan ? "<div style='font-size: 0.75rem; color: #6b7280; margin-top: 2px;'>{$item->keterangan}</div>" : "";
+
+                    $q1 = "{$item->q1_kuantitas} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
+                    $q2 = "{$item->q2_frekuensi} " . ($item->satuanFrekuensi?->satuan_frekuensi ?? '');
+                    $q3 = "{$item->q3_volume} " . ($item->satuanVolume?->satuan_volume ?? '');
+
+                    $harga = 'Rp ' . number_format($item->harga_satuan, 0, ',', '.');
+                    $sumber = $item->sumberDana?->sumber_dana ?? '-';
+
+                    // Detect if this is a newly added budget line during/after design phase
+                    $isNewItem = $hasOriginals && !$original;
+                    $badgeBaru = '';
+                    if ($isNewItem) {
+                        $badgeBaru = " <span style='font-size: 0.7rem; color: #ffffff; background-color: #10b981; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 4px; vertical-align: middle;'>Baru</span>";
+                    }
+
+                    // Q1 changes detection
+                    $q1Html = "<div>{$q1}</div>";
+                    if ($original && $item->q1_kuantitas != $original->q1_kuantitas) {
+                        $origQ1 = "{$original->q1_kuantitas} " . ($original->satuanKuantitas?->satuan_kuantitas ?? '');
+                        $q1Html = "
+                            <div style='color: #d97706; font-weight: 600;'>{$q1}</div>
+                            <div style='font-size: 0.75rem; color: #b45309; margin-top: 2px;'>Design: {$origQ1}</div>
+                        ";
+                    }
+
+                    // Q2 changes detection
+                    $q2Html = "<div>{$q2}</div>";
+                    if ($original && $item->q2_frekuensi != $original->q2_frekuensi) {
+                        $origQ2 = "{$original->q2_frekuensi} " . ($original->satuanFrekuensi?->satuan_frekuensi ?? '');
+                        $q2Html = "
+                            <div style='color: #d97706; font-weight: 600;'>{$q2}</div>
+                            <div style='font-size: 0.75rem; color: #b45309; margin-top: 2px;'>Design: {$origQ2}</div>
+                        ";
+                    }
+
+                    // Q3 changes detection
+                    $q3Html = "<div>{$q3}</div>";
+                    if ($original && $item->q3_volume != $original->q3_volume) {
+                        $origQ3 = "{$original->q3_volume} " . ($original->satuanVolume?->satuan_volume ?? '');
+                        $q3Html = "
+                            <div style='color: #d97706; font-weight: 600;'>{$q3}</div>
+                            <div style='font-size: 0.75rem; color: #b45309; margin-top: 2px;'>Design: {$origQ3}</div>
+                        ";
+                    }
+
+                    // Harga Satuan changes detection
+                    $hargaHtml = "<div>{$harga}</div>";
+                    if ($original && $item->harga_satuan != $original->harga_satuan) {
+                        $origHarga = 'Rp ' . number_format($original->harga_satuan, 0, ',', '.');
+                        $hargaHtml = "
+                            <div style='color: #d97706; font-weight: 600;'>{$harga}</div>
+                            <div style='font-size: 0.75rem; color: #b45309; margin-top: 2px;'>Design: {$origHarga}</div>
+                        ";
+                    }
+
+                    // Sumber Dana changes detection
+                    $sumberHtml = "<span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>";
+                    if ($original && $item->id_sumber_dana != $original->id_sumber_dana) {
+                        $origSumber = $original->sumberDana?->sumber_dana ?? '-';
+                        $sumberHtml = "
+                            <span style='background-color: #fef3c7; color: #d97706; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;'>{$sumber}</span>
+                            <div style='font-size: 0.75rem; color: #b45309; margin-top: 4px;'>Design: {$origSumber}</div>
+                        ";
+                    }
+
+                    // Total Budget line changes detection
+                    $totalFormatted = 'Rp ' . number_format($currentTotal, 0, ',', '.');
+                    $totalHtml = '';
+                    $rowStyle = '';
+
+                    if ($original && $currentTotal != $originalTotal) {
+                        $diff = (($currentTotal - $originalTotal) / $originalTotal) * 100;
+                        $simbol = $diff > 0 ? '+' : '';
+                        $teksPersentase = $simbol . round($diff, 1) . "%";
+                        $formatAsli = 'Rp ' . number_format($originalTotal, 0, ',', '.');
+
+                        $bgColor = $diff > 20 ? '#fee2e2' : '#fef3c7';
+                        $textColor = $diff > 20 ? '#991b1b' : '#92400e';
+                        $borderColor = $diff > 20 ? '#fca5a5' : '#fcd34d';
+
+                        $rowStyle = "background-color: rgba(245, 158, 11, 0.05);";
+                        $totalHtml = "
+                            <span style='display: inline-block; background-color: {$bgColor}; color: {$textColor}; border: 1px solid {$borderColor}; padding: 2px 8px; border-radius: 9999px; font-size: 0.875rem; font-weight: bold;'>
+                                {$totalFormatted}
+                            </span>
+                            <div style='font-size: 0.75rem; color: #4b5563; font-weight: normal; margin-top: 4px;'>
+                                Design: {$formatAsli} ({$teksPersentase})
+                            </div>
+                        ";
+                    } elseif ($isNewItem) {
+                        $rowStyle = "background-color: rgba(16, 185, 129, 0.05);";
+                        $totalHtml = "
+                            <span style='display: inline-block; background-color: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; padding: 2px 8px; border-radius: 9999px; font-size: 0.875rem; font-weight: bold;'>
+                                {$totalFormatted}
+                            </span>
+                            <div style='font-size: 0.75rem; color: #059669; font-weight: normal; margin-top: 4px;'>
+                                Budget line baru
+                            </div>
+                        ";
+                    } else {
+                        $totalHtml = "
+                            <div style='font-weight: bold;'>{$totalFormatted}</div>
+                        ";
+                    }
+
+                    $rows .= "
+                        <tr style='border-bottom: 1px solid #e5e7eb; {$rowStyle}'>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>
+                                <div>{$namaItem}{$badgeBaru}</div>
+                                {$keterangan}
+                            </td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1Html}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q2Html}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q3Html}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: right;'>{$hargaHtml}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$sumberHtml}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right;'>
+                                {$totalHtml}
+                            </td>
+                        </tr>
+                    ";
+                }
+
+                $grandTotalFormatted = 'Rp ' . number_format($grandTotalCurrent, 0, ',', '.');
+                $footerInfo = '';
+                if ($grandTotalOriginal > 0 && $grandTotalCurrent != $grandTotalOriginal) {
+                    $diffGrand = (($grandTotalCurrent - $grandTotalOriginal) / $grandTotalOriginal) * 100;
+                    $simbolGrand = $diffGrand > 0 ? '+' : '';
+                    $colorGrand = $diffGrand > 20 ? '#ef4444' : '#f59e0b';
+                    $formatOriginal = 'Rp ' . number_format($grandTotalOriginal, 0, ',', '.');
+                    $footerInfo = "<div style='font-size: 0.875rem; color: #4b5563; font-weight: normal; margin-top: 4px;'>
+                        Sebelumnya (Design): <strong>{$formatOriginal}</strong> 
+                        <span style='color: {$colorGrand}; font-weight: bold;'>({$simbolGrand}" . round($diffGrand, 1) . "%)</span>
+                    </div>";
+                }
+
+                $tableHtml = "
+                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rows}
+                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                    <td colspan='7' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Budget:</td>
+                                    <td style='padding: 16px 12px; font-size: 1.125rem; font-weight: 800; color: #111827; text-align: right;'>
+                                        <div>{$grandTotalFormatted}</div>
+                                        {$footerInfo}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                ";
+
+                return [
+                    \Filament\Forms\Components\Placeholder::make('budget_table')
+                        ->hiddenLabel()
+                        ->content(new HtmlString($tableHtml)),
+                ];
+            });
+    }
+
+    /**
+     * Return TextColumn Filament untuk budget kegiatan.
+     */
+    public static function getBudgetTableColumn(): \Filament\Tables\Columns\TextColumn
+    {
+        return \Filament\Tables\Columns\TextColumn::make('total_budget')
+            ->getStateUsing(function (Model $record) {
+                return $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
+            })
+            ->money('IDR', locale: 'id')
+            ->label('Budget')
+            ->description(function (Model $record) {
+                $originalBudget = (float) $record->tanggalPelaksanaanKegiatan->updateAnggaranProgramKerja()->sum('total_budget_line');
+                $currentBudget = (float) $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
+
+                if ($originalBudget > 0 && $currentBudget != $originalBudget) {
+                    $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;
+                    $simbol = $persentase > 0 ? "+" : "";
+                    $teksPersentase = $simbol . round($persentase, 1) . "%";
+                    $formatAsli = 'Rp ' . number_format($originalBudget, 0, ',', '.');
+                    return new HtmlString("Design: {$formatAsli} <br/> ({$teksPersentase})");
+                }
+                return null;
+            })
+            ->action(self::getBudgetDetailsAction());
+    }
+}
+

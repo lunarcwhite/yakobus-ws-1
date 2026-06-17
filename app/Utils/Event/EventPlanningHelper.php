@@ -48,7 +48,7 @@ class EventPlanningHelper
                         'catatan' => $item->catatan,
                         'created_by' => $item->created_by,
                         'fase_perencanaan' => $item->fase_perencanaan
-                     ])
+                    ])
                     ->toArray(),
             ])
             ->color('gray')
@@ -274,4 +274,94 @@ class EventPlanningHelper
     {
         EventDataSyncHelper::copyPlanningToPreparation($record);
     }
+
+    /**
+     * Return TextColumn Filament untuk aturan bisnis budget.
+     */
+    public static function getRuleBisnisColumn(bool $showDetailsAlways = false): \Filament\Tables\Columns\TextColumn
+    {
+        return \Filament\Tables\Columns\TextColumn::make('rule_bisnis')
+            ->label('Aturan bisnis')
+            ->getStateUsing(function (Model $record) use ($showDetailsAlways) {
+                $orgId = $record->programKerja?->id_organization;
+                $warning = '';
+                if ($orgId) {
+                    $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                    $details = 'Total Real Unit: Rp ' . number_format($check['total'], 0, ',', '.') . ' / Baseline: Rp ' . number_format($check['baseline'], 0, ',', '.') . ' (' . round($check['percentage'], 1) . '%)';
+                    if ($check['exceeds']) {
+                        $warning = '⚠️ WARNING: Total Anggaran Unit Melebihi Batas 5% Baseline (' . round($check['percentage'], 1) . '%)!';
+                        if ($showDetailsAlways) {
+                            $warning .= " \n" . $details;
+                        }
+                    } elseif ($showDetailsAlways) {
+                        $warning = $details;
+                    }
+                }
+                $ruleMessage = self::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['message'];
+                return $warning ? $warning . " \n" . $ruleMessage : $ruleMessage;
+            })
+            ->color(function (Model $record) {
+                $orgId = $record->programKerja?->id_organization;
+                if ($orgId) {
+                    $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                    if ($check['exceeds']) {
+                        return 'danger';
+                    }
+                }
+                return self::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['color'];
+            })
+            ->icon(function (Model $record) {
+                $orgId = $record->programKerja?->id_organization;
+                if ($orgId) {
+                    $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+                    if ($check['exceeds']) {
+                        return 'heroicon-m-exclamation-triangle';
+                    }
+                }
+                return self::checkBudgetRule($record->tanggalPelaksanaanKegiatan)['icon'];
+            })
+            ->wrap();
+    }
+
+    /**
+     * Return SelectFilter Filament untuk quartal.
+     */
+    public static function getQuartalFilter(): \Filament\Tables\Filters\SelectFilter
+    {
+        return \Filament\Tables\Filters\SelectFilter::make('quartal_filter')
+            ->label('Filter Quartal')
+            ->indicator('Quartal')
+            ->options(function () {
+                return \App\Models\QuartalDate::all()->mapWithKeys(function ($q) {
+                    $start = \Illuminate\Support\Carbon::parse($q->tanggal_mulai)->format('d M');
+                    $end = \Illuminate\Support\Carbon::parse($q->tanggal_selesai)->format('d M');
+                    return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
+                });
+            })
+            ->query(function (\Illuminate\Database\Eloquent\Builder $query, array $data): \Illuminate\Database\Eloquent\Builder {
+                if (!empty($data['value'])) {
+                    $quartal = \App\Models\QuartalDate::find($data['value']);
+
+                    if ($quartal) {
+                        $start = \Illuminate\Support\Carbon::parse($quartal->tanggal_mulai)->format('m-d');
+                        $end = \Illuminate\Support\Carbon::parse($quartal->tanggal_selesai)->format('m-d');
+
+                        return $query->whereHas('tanggalPelaksanaanKegiatan', function (\Illuminate\Database\Eloquent\Builder $q) use ($start, $end) {
+                            if ($start > $end) {
+                                $q->where(function ($subQ) use ($start, $end) {
+                                    $subQ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
+                                        ->orWhereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
+                                });
+                            } else {
+                                $q->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
+                                    ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
+                            }
+                        });
+                    }
+                }
+
+                return $query;
+            });
+    }
 }
+
