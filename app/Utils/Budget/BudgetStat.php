@@ -286,7 +286,7 @@ class BudgetStat
                 'persiapan' => $group->sum('persiapan'),
                 'pelaporan' => $group->sum('pelaporan'),
             ])
-            ->sortBy('month_num')
+            ->sortBy(fn($item) => \App\Enums\Bulan::tryFrom($item['month_num'])?->getUrutanTahunAjaran() ?? 99)
             ->values();
     }
 }

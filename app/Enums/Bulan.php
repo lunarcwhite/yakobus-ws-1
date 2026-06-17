@@ -54,4 +54,58 @@ enum Bulan: int implements HasLabel
     {
         return self::tryFrom($bulan)?->getLabel() ?? '-';
     }
+
+    /**
+     * Mendapatkan urutan bulan berdasarkan tahun ajaran (Juli = 1, Juni = 12)
+     */
+    public function getUrutanTahunAjaran(): int
+    {
+        return match ($this) {
+            self::Juli => 1,
+            self::Agustus => 2,
+            self::September => 3,
+            self::Oktober => 4,
+            self::November => 5,
+            self::Desember => 6,
+            self::Januari => 7,
+            self::Februari => 8,
+            self::Maret => 9,
+            self::April => 10,
+            self::Mei => 11,
+            self::Juni => 12,
+        };
+    }
+
+    /**
+     * Mendapatkan semua case Bulan diurutkan berdasarkan tahun ajaran (Juli sampai Juni)
+     * 
+     * @return array<self>
+     */
+    public static function casesTahunAjaran(): array
+    {
+        return [
+            self::Juli,
+            self::Agustus,
+            self::September,
+            self::Oktober,
+            self::November,
+            self::Desember,
+            self::Januari,
+            self::Februari,
+            self::Maret,
+            self::April,
+            self::Mei,
+            self::Juni,
+        ];
+    }
+
+    /**
+     * Mendapatkan opsi untuk select dropdown diurutkan berdasarkan tahun ajaran (Juli sampai Juni)
+     */
+    public static function getOptionsTahunAjaran(): array
+    {
+        return collect(self::casesTahunAjaran())->mapWithKeys(fn($bulan) => [
+            $bulan->value => $bulan->getLabel()
+        ])->toArray();
+    }
 }
