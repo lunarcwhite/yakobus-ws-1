@@ -15,6 +15,9 @@ class EkstrakurikulerWs4 extends Model
         'extracurricular_name',
         'total_class',
         'school_year_id',
+        'employee_id',
+        'employee_name',
+        'position',
     ];
 
     protected $casts = [
@@ -22,6 +25,9 @@ class EkstrakurikulerWs4 extends Model
         'extracurricular_id' => 'integer',
         'total_class' => 'integer',
         'school_year_id' => 'integer',
+        'employee_id' => 'string',
+        'employee_name' => 'string',
+        'position' => 'string',
     ];
 
     /**

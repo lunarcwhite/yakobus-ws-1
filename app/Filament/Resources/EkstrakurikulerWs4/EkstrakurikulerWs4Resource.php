@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -64,6 +65,17 @@ class EkstrakurikulerWs4Resource extends Resource
                     ->label('School Year ID')
                     ->required()
                     ->numeric(),
+
+                TextInput::make('employee_id')
+                    ->label('Employee ID'),
+
+                TextInput::make('employee_name')
+                    ->label('Employee Name')
+                    ->maxLength(255),
+
+                TextInput::make('position')
+                    ->label('Position')
+                    ->maxLength(255),
             ]);
     }
 
@@ -90,9 +102,25 @@ class EkstrakurikulerWs4Resource extends Resource
                 TextColumn::make('school_year_id')
                     ->label('School Year ID')
                     ->sortable(),
+                TextColumn::make('employee_id')
+                    ->label('Employee ID')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('employee_name')
+                    ->label('Employee Name')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('position')
+                    ->label('Position')
+                    ->sortable()
+                    ->searchable(),
             ])
             ->filters([
-                //
+                SelectFilter::make('id_organization')
+                    ->label('Unit')
+                    ->relationship('organization', 'nama_organization')
+                    ->searchable()
+                    ->preload(),
             ])
             ->recordActions([
                 EditAction::make(),

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\EkstrakurikulerWs4;
 use App\Models\Organization;
 use App\Utils\Api\Ws4Client;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class SyncEkstrakurikulerWs4FromApi
@@ -26,55 +27,106 @@ class SyncEkstrakurikulerWs4FromApi
                     continue;
                 }
 
-                $response = Ws4Client::get('/class-extracurriculars', [
+                // Fetch classes (to get total_class)
+                $responseClass = Ws4Client::get('/class-extracurriculars', [
                     'unit' => $unitName,
                     'school_year_id' => 2,
                 ]);
 
-                if ($response->successful()) {
-                    $apiResponse = $response->json();
+                // Fetch coaches
+                $responseCoaches = Ws4Client::get('/extracurricular-coaches', [
+                    'unit' => $unitName,
+                    'school_year_id' => 2,
+                ]);
 
-                    if (!isset($apiResponse['status']) || $apiResponse['status'] !== 'success' || !isset($apiResponse['data'])) {
-                        Log::error("Invalid API response structure for unit {$unitName}", $apiResponse);
-                        $errorCount++;
-                        continue;
-                    }
+                if ($responseClass->successful() && $responseCoaches->successful()) {
+                    $classDataResponse = $responseClass->json();
+                    $coachesDataResponse = $responseCoaches->json();
 
-                    $extracurriculars = $apiResponse['data'];
-                    $totalInApi += count($extracurriculars);
+                    $classData = $classDataResponse['data'] ?? [];
+                    $coachesData = $coachesDataResponse['data'] ?? [];
 
-                    foreach ($extracurriculars as $item) {
-                        try {
-                            $extracurricularId = $item['extracurricular_id'] ?? null;
-                            if (!$extracurricularId) {
-                                continue;
-                            }
+                    $totalInApi += count($coachesData);
 
-                            EkstrakurikulerWs4::updateOrCreate(
-                                [
-                                    'id_organization' => $organization->id,
-                                    'extracurricular_id' => $extracurricularId,
-                                    'school_year_id' => 2,
-                                ],
-                                [
-                                    'extracurricular_name' => $item['extracurricular_name'] ?? '',
-                                    'total_class' => $item['total_class'] ?? 0,
-                                ]
-                            );
-                            $syncedCount++;
-                        } catch (\Exception $e) {
-                            $errorCount++;
-                            Log::error("Failed to sync extracurricular item for unit {$unitName}: " . ($item['extracurricular_name'] ?? 'unknown'), [
-                                'error' => $e->getMessage(),
-                                'data' => $item,
-                            ]);
+                    // Build class map for total_class lookup
+                    $classMap = [];
+                    foreach ($classData as $c) {
+                        if (isset($c['extracurricular_id'])) {
+                            $classMap[$c['extracurricular_id']] = $c['total_class'] ?? 0;
                         }
                     }
+
+                    DB::transaction(function () use ($organization, $coachesData, $classMap, $classData, &$syncedCount, &$errorCount, $unitName) {
+                        // Delete existing records for this unit and school year
+                        EkstrakurikulerWs4::where('id_organization', $organization->id)
+                            ->where('school_year_id', 2)
+                            ->delete();
+
+                        $syncedExtracurricularIds = [];
+
+                        // 1. Sync coaches
+                        foreach ($coachesData as $coach) {
+                            try {
+                                $extracurricularId = $coach['extracurricular_id'] ?? null;
+                                if (!$extracurricularId) {
+                                    continue;
+                                }
+
+                                $totalClass = $classMap[$extracurricularId] ?? 0;
+
+                                EkstrakurikulerWs4::create([
+                                    'id_organization' => $organization->id,
+                                    'extracurricular_id' => $extracurricularId,
+                                    'extracurricular_name' => $coach['extracurricular_name'] ?? '',
+                                    'total_class' => $totalClass,
+                                    'school_year_id' => 2,
+                                    'employee_id' => !empty($coach['employee_id']) && $coach['employee_id'] !== '-' ? $coach['employee_id'] : null,
+                                    'employee_name' => !empty($coach['employee_name']) && $coach['employee_name'] !== '-' ? $coach['employee_name'] : null,
+                                    'position' => !empty($coach['position']) && $coach['position'] !== '-' ? $coach['position'] : null,
+                                ]);
+
+                                $syncedExtracurricularIds[$extracurricularId] = true;
+                                $syncedCount++;
+                            } catch (\Exception $e) {
+                                $errorCount++;
+                                Log::error("Failed to sync coach item for unit {$unitName}: " . ($coach['extracurricular_name'] ?? 'unknown'), [
+                                    'error' => $e->getMessage(),
+                                    'data' => $coach,
+                                ]);
+                            }
+                        }
+
+                        // 2. Sync any remaining extracurriculars that don't have coaches listed
+                        foreach ($classData as $c) {
+                            try {
+                                $extracurricularId = $c['extracurricular_id'] ?? null;
+                                if ($extracurricularId && !isset($syncedExtracurricularIds[$extracurricularId])) {
+                                    EkstrakurikulerWs4::create([
+                                        'id_organization' => $organization->id,
+                                        'extracurricular_id' => $extracurricularId,
+                                        'extracurricular_name' => $c['extracurricular_name'] ?? '',
+                                        'total_class' => $c['total_class'] ?? 0,
+                                        'school_year_id' => 2,
+                                        'employee_id' => null,
+                                        'employee_name' => null,
+                                        'position' => null,
+                                    ]);
+                                    $syncedCount++;
+                                }
+                            } catch (\Exception $e) {
+                                $errorCount++;
+                                Log::error("Failed to sync fallback extracurricular item for unit {$unitName}: " . ($c['extracurricular_name'] ?? 'unknown'), [
+                                    'error' => $e->getMessage(),
+                                    'data' => $c,
+                                ]);
+                            }
+                        }
+                    });
                 } else {
                     $errorCount++;
-                    Log::error("Failed to fetch extracurriculars for unit {$unitName} from API", [
-                        'status' => $response->status(),
-                        'body' => $response->body(),
+                    Log::error("Failed to fetch extracurriculars or coaches for unit {$unitName} from API", [
+                        'class_status' => $responseClass->status(),
+                        'coaches_status' => $responseCoaches->status(),
                     ]);
                 }
             } catch (\Exception $e) {
