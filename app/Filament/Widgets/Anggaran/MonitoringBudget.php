@@ -51,11 +51,15 @@ class MonitoringBudget extends TableWidget
                 $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
                 $excludeBos = $exclusions['exclude_bos'];
                 $excludeInvestasi = $exclusions['exclude_investasi'];
+                $onlyBos = $exclusions['only_bos'] ?? false;
+                $onlyInvestasi = $exclusions['only_investasi'] ?? false;
                 $orgId = $this->filters['organization_id'] ?? null;
 
                 // Sync with session for widget consumption
                 session(['dashboard_exclude_bos' => $excludeBos]);
                 session(['dashboard_exclude_investasi' => $excludeInvestasi]);
+                session(['dashboard_only_bos' => $onlyBos]);
+                session(['dashboard_only_investasi' => $onlyInvestasi]);
                 session(['dashboard_filter_organization' => $orgId]);
 
                 $query = TanggalPelaksanaanKegiatan::query()
@@ -73,7 +77,7 @@ class MonitoringBudget extends TableWidget
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
                 $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
-                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted);
+                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
                 $faseFilter = $this->filters['fase_berjalan'] ?? null;
                 if ($faseFilter) {
@@ -90,17 +94,23 @@ class MonitoringBudget extends TableWidget
                         'linimasaProgramKerja'
                     ])
                     ->addSelect([
-                        'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos),
-                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning),
-                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
+                        'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                     ])
                     ->withSum([
-                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos) {
+                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos, $onlyBos) {
                             $query->where(
                                 'status_approval',
                                 StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
                             );
-                            if ($excludeBos) {
+                            if ($onlyBos) {
+                                $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
+                                    $q->whereHas('sumberDana', function ($sq) {
+                                        $sq->where('slug', 'bos');
+                                    });
+                                });
+                            } elseif ($excludeBos) {
                                 $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
                                     $q->whereDoesntHave('sumberDana', function ($sq) {
                                         $sq->where('slug', 'bos');

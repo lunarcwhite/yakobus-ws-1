@@ -22,6 +22,7 @@ use Filament\Forms\Form;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Actions\Action;
 
 class DashboardAnggaran extends Page
 {
@@ -73,12 +74,14 @@ class DashboardAnggaran extends Page
                     Grid::make(5)
                         ->schema([
                             Select::make('budget_filter')
-                                ->label('Filter Budget')
+                                ->label('Filter Kategori/Tipe Anggaran')
                                 ->options([
-                                    'exclude_all' => 'Kecualikan BOS & Investasi',
-                                    'exclude_bos' => 'Kecualikan BOS',
-                                    'exclude_investasi' => 'Kecualikan Investasi',
-                                    'show_all' => 'Tampilkan Semua Budget',
+                                    'exclude_all' => 'Hanya SPP',
+                                    'exclude_bos' => 'Kecualikan dana BOS',
+                                    'exclude_investasi' => 'Kecualikan Project Investasi',
+                                    'show_all' => 'Tampilkan Semua',
+                                    'only_bos' => 'Hanya dana BOS',
+                                    'only_investasi' => 'Hanya Project Investasi',
                                 ])
                                 ->default('exclude_all')
                                 ->selectablePlaceholder(false),
@@ -105,6 +108,35 @@ class DashboardAnggaran extends Page
                         ])
                 ])->columnSpanFull()
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export_missing_sumber_dana')
+                ->label('Export Event Tanpa Sumber Dana')
+                ->color('warning')
+                ->icon('heroicon-o-document-arrow-down')
+                ->action(function () {
+                    return response()->streamDownload(function () {
+                        $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('anggaranProgramKerja', function($q) {
+                            $q->whereNull('id_sumber_dana');
+                        })->with(['programKerja.organization'])->get();
+
+                        $file = fopen('php://output', 'w');
+                        // Write CSV Header (Using semicolon separator for better compatibility with Indonesian Excel defaults)
+                        fputcsv($file, ['Nama Kegiatan', 'Unit/Organization'], ';');
+
+                        foreach ($events as $event) {
+                            $namaKegiatan = $event->nama_kegiatan ?? 'Unnamed Event';
+                            $namaOrg = $event->programKerja->organization->nama_organization ?? 'N/A';
+                            fputcsv($file, [$namaKegiatan, $namaOrg], ';');
+                        }
+
+                        fclose($file);
+                    }, 'event_tanpa_sumber_dana.csv');
+                }),
+        ];
     }
 
     protected function getFooterWidgets(): array

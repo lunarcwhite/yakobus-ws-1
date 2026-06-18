@@ -35,6 +35,8 @@ class SumberDanaDonutChart extends ApexChartWidget
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
         $excludeBos = $exclusions['exclude_bos'];
         $excludeInvestasi = $exclusions['exclude_investasi'];
+        $onlyBos = $exclusions['only_bos'] ?? false;
+        $onlyInvestasi = $exclusions['only_investasi'] ?? false;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
         $orgId = $this->filters['organization_id'] ?? null;
 
@@ -52,13 +54,19 @@ class SumberDanaDonutChart extends ApexChartWidget
             $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
         }
 
-        if ($excludeBos) {
+        if ($onlyBos) {
+            $query->where('sumber_danas.slug', '=', 'bos');
+        } elseif ($excludeBos) {
             $query->where(function ($q) {
                 $q->where('sumber_danas.slug', '!=', 'bos')
                   ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
             });
         }
-        if ($excludeInvestasi) {
+        if ($onlyInvestasi) {
+            $query->whereHas('programKerja', function ($q) {
+                $q->has('programKerjaInvestasi');
+            });
+        } elseif ($excludeInvestasi) {
             $query->whereHas('programKerja', function ($q) {
                 $q->doesntHave('programKerjaInvestasi');
             });

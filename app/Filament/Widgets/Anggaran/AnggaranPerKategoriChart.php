@@ -46,6 +46,8 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         session([
             'dashboard_exclude_bos' => $exclusions['exclude_bos'],
             'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
+            'dashboard_only_bos' => $exclusions['only_bos'] ?? false,
+            'dashboard_only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
     }
 
