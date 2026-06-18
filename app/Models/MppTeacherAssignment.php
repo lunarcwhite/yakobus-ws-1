@@ -43,4 +43,13 @@ class MppTeacherAssignment extends Model
     {
         return $this->belongsTo(Organization::class, 'id_organization');
     }
+
+    /**
+     * Get the employee associated with this teacher assignment.
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'employee_id');
+    }
 }
+

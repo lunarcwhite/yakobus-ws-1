@@ -31,6 +31,10 @@ class SyncBranchKelasFromApi
                 $syncedCount = 0;
                 $errorCount = 0;
 
+                // Load all teacher assignments and employees for mapping homeroom teachers (wali kelas)
+                $assignments = \App\Models\MppTeacherAssignment::all();
+                $employees = \App\Models\Employee::all();
+
                 foreach ($branches as $branchData) {
                     try {
                         $namaBranch = $branchData['name'] ?? null;
@@ -89,6 +93,33 @@ class SyncBranchKelasFromApi
                             }
                         }
 
+                        // Find matching teacher assignment for wali kelas
+                        $idEmployee = null;
+                        $normBranch = self::normalizeClassName($namaBranchClean);
+                        $matchedAssignment = null;
+
+                        foreach ($assignments as $assign) {
+                            foreach ($assign->mpp_structurals ?? [] as $struct) {
+                                $structName = $struct['job_structural_name'] ?? '';
+                                if (str_contains(strtoupper($structName), 'WALI KELAS')) {
+                                    if (self::normalizeClassName($structName) === $normBranch) {
+                                        $matchedAssignment = $assign;
+                                        break 2;
+                                    }
+                                }
+                            }
+                        }
+
+                        if ($matchedAssignment && !empty($matchedAssignment->employee_name)) {
+                            $normAssignName = self::normalizeEmployeeName($matchedAssignment->employee_name);
+                            $employee = $employees->first(function ($emp) use ($normAssignName) {
+                                return self::normalizeEmployeeName($emp->nama) === $normAssignName;
+                            });
+                            if ($employee) {
+                                $idEmployee = $employee->id;
+                            }
+                        }
+
                         // Use updateOrCreate to avoid duplicates
                         BranchKelas::updateOrCreate(
                             [
@@ -96,6 +127,7 @@ class SyncBranchKelasFromApi
                             ],
                             [
                                 'id_kelas' => $idKelas,
+                                'id_employee' => $idEmployee,
                             ]
                         );
                         $syncedCount++;
@@ -135,5 +167,37 @@ class SyncBranchKelasFromApi
                 'error' => $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Normalize class/branch names for uniform comparison.
+     */
+    private static function normalizeClassName(string $name): string
+    {
+        $clean = strtoupper($name);
+        $clean = str_ireplace('WALI KELAS', '', $clean);
+        $clean = str_replace([' ', '-'], '', $clean);
+        
+        if (preg_match('/^(VII|VIII|IX)([1-9])$/', $clean, $matches)) {
+            $roman = $matches[1];
+            $number = intval($matches[2]);
+            $letter = chr(64 + $number);
+            $clean = $roman . $letter;
+        }
+        
+        return $clean;
+    }
+
+    /**
+     * Normalize employee name by converting to uppercase, removing titles and symbols.
+     */
+    private static function normalizeEmployeeName(string $name): string
+    {
+        $name = strtoupper($name);
+        // Remove titles like S.Pd, S.Th, S.Kom, Dra, etc.
+        $name = preg_replace('/\b(S\.?PD|S\.?TH|S\.?KOM|DRA\.?|DR\.?|SE\.?|SH\.?|M\.?PD|M\.?TH|M\.?OB|SR\.?|CH\.?)\b/i', '', $name);
+        // Remove dots, commas, spaces, dashes
+        $name = str_replace(['.', ',', ' ', '-'], '', $name);
+        return trim($name);
     }
 }
