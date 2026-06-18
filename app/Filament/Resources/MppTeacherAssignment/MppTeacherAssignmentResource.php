@@ -102,6 +102,11 @@ class MppTeacherAssignmentResource extends Resource
                     ->label('Employee Name')
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('employee.branchKelas.nama_branch')
+                    ->label('Wali Kelas')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->searchable(),
                 TextColumn::make('job_position_name')
                     ->label('Job Position')
                     ->sortable()
