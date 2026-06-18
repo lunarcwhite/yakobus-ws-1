@@ -59,6 +59,70 @@ class EventScheduleConflictHelper
         ];
     }
 
+    /**
+     * Return TextColumn Filament untuk status konflik jadwal.
+     */
+    public static function getConflictTableColumn(): \Filament\Tables\Columns\TextColumn
+    {
+        return \Filament\Tables\Columns\TextColumn::make('jadwal_conflict')
+            ->label('Status Jadwal')
+            ->getStateUsing(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['message'])
+            ->color(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['color'])
+            ->icon(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['icon'])
+            ->wrap()
+            ->action(
+                \Filament\Actions\Action::make('view_conflicts')
+                    ->modalHeading('Detail Konflik Jadwal')
+                    ->modalWidth('3xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->schema(function (\Illuminate\Database\Eloquent\Model $record) {
+                        $conflicts = self::getRawConflicts($record->tanggalPelaksanaanKegiatan);
+
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
+                        }
+
+                        if (!$hasConflict) {
+                            return [
+                                TextEntry::make('no_conflict_message')
+                                    ->hiddenLabel()
+                                    ->state('Tidak ada konflik jadwal terdeteksi.'),
+                            ];
+                        }
+
+                        return [
+                            \Filament\Forms\Components\Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (\Filament\Schemas\Components\Utilities\Get $get) use ($conflicts) {
+                                    return new \Illuminate\Support\HtmlString(
+                                        self::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
+            );
+    }
+
     public static function getRawConflictsFromFormState(array $formState, TanggalPelaksanaanKegiatan $record): array
     {
         return app(EventFrekuensiConflictChecker::class)->getRawConflictsFromFormState($formState, $record);

@@ -100,6 +100,36 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         ];
     }
 
+    private function getSubmitModalDescription(TanggalPelaksanaanKegiatan $record, string $baseText = ''): HtmlString
+    {
+        $conflict = EventPlanningHelper::checkScheduleConflict($record);
+        $orgId = $record->programKerja?->id_organization;
+
+        $warnings = [];
+
+        if ($conflict) {
+            $warnings[] = "<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.";
+        }
+
+        if ($orgId) {
+            $check = \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($orgId);
+            if ($check['exceeds']) {
+                $warnings[] = '<span style="color: #e53e3e; font-weight: bold;">' .
+                    '⚠️ WARNING: Melebihi Batas 5% Baseline (' . round($check['percentage'], 1) . '%)!<br>' .
+                    'Total Real Unit: Rp ' . number_format($check['total'], 0, ',', '.') .
+                    ' / Baseline: Rp ' . number_format($check['baseline'], 0, ',', '.') .
+                    '</span>';
+            }
+        }
+
+        if (!empty($warnings)) {
+            return new HtmlString(implode('<br><br>', $warnings) . "<br><br><strong>{$baseText}</strong>");
+        }
+
+        return new HtmlString($baseText);
+    }
+
+
     protected function getHeaderActions(): array
     {
         return [
@@ -115,14 +145,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
                 ->requiresConfirmation()
                 ->modalWidth('3xl')
-                ->modalDescription(function ($record) {
-                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
-                    $base = 'Approve dan ajukan event ke Finance & Operation.';
-                    if ($conflict) {
-                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
-                    }
-                    return $base;
-                })
+                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
                 ->schema(function ($record) {
                     $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
@@ -221,14 +244,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Approve dan ajukan event ke Finance & Operation')
                 ->modalWidth('3xl')
-                ->modalDescription(function ($record) {
-                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
-                    $base = 'Approve dan ajukan event ke Finance & Operation.';
-                    if ($conflict) {
-                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
-                    }
-                    return $base;
-                })
+                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
                 ->schema(function ($record) {
                     $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
@@ -582,14 +598,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return $reason ?? 'Klik untuk submit proposal';
                 })
                 ->modalWidth('3xl')
-                ->modalDescription(function ($record) {
-                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
-                    $base = 'Approve dan ajukan event ke Finance & Operation.';
-                    if ($conflict) {
-                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
-                    }
-                    return $base;
-                })
+                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
                 ->schema(function ($record) {
                     $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
@@ -672,14 +681,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 })
                 ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
                 ->modalWidth('3xl')
-                ->modalDescription(function ($record) {
-                    $conflict = EventPlanningHelper::checkScheduleConflict($record);
-                    $base = 'Approve dan ajukan event ke Finance & Operation.';
-                    if ($conflict) {
-                        return new HtmlString("<strong>Konflik Jadwal Terdeteksi!</strong><br>Silakan tinjau detail di bawah sebelum melanjutkan.<br><br><strong>{$base}</strong>");
-                    }
-                    return $base;
-                })
+                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
                 ->schema(function ($record) {
                     $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
