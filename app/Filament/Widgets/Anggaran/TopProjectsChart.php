@@ -35,6 +35,8 @@ class TopProjectsChart extends ApexChartWidget
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
         $excludeBos = $exclusions['exclude_bos'];
         $excludeInvestasi = $exclusions['exclude_investasi'];
+        $onlyBos = $exclusions['only_bos'] ?? false;
+        $onlyInvestasi = $exclusions['only_investasi'] ?? false;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
         $orgId = $this->filters['organization_id'] ?? null;
 
@@ -53,12 +55,20 @@ class TopProjectsChart extends ApexChartWidget
             $query->select('program_kerja.nama_program_kerja as name', DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
         }
 
-        if ($excludeBos) {
+        if ($onlyBos) {
+            $query->whereIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {
+                $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+            });
+        } elseif ($excludeBos) {
             $query->whereNotIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {
                 $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
             });
         }
-        if ($excludeInvestasi) {
+        if ($onlyInvestasi) {
+            $query->whereHas('programKerja', function ($q) {
+                $q->has('programKerjaInvestasi');
+            });
+        } elseif ($excludeInvestasi) {
             $query->whereHas('programKerja', function ($q) {
                 $q->doesntHave('programKerjaInvestasi');
             });

@@ -49,6 +49,8 @@ class BudgetHealthAlerts extends TableWidget
                 $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
                 $excludeBos = $exclusions['exclude_bos'];
                 $excludeInvestasi = $exclusions['exclude_investasi'];
+                $onlyBos = $exclusions['only_bos'] ?? false;
+                $onlyInvestasi = $exclusions['only_investasi'] ?? false;
                 $orgId = $this->filters['organization_id'] ?? null;
 
                 $query = TanggalPelaksanaanKegiatan::query()
@@ -65,19 +67,25 @@ class BudgetHealthAlerts extends TableWidget
 
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
-                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted);
+                BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
                 return $query
                     ->with([
                         'programKerja.organization'
                     ])
                     ->withSum([
-                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos) {
+                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos, $onlyBos) {
                             $query->where(
                                 'status_approval',
                                 StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
                             );
-                            if ($excludeBos) {
+                            if ($onlyBos) {
+                                $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
+                                    $q->whereHas('sumberDana', function ($sq) {
+                                        $sq->where('slug', 'bos');
+                                    });
+                                });
+                            } elseif ($excludeBos) {
                                 $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
                                     $q->whereDoesntHave('sumberDana', function ($sq) {
                                         $sq->where('slug', 'bos');
@@ -87,8 +95,8 @@ class BudgetHealthAlerts extends TableWidget
                         }
                     ], 'total_pencairan')
                     ->addSelect([
-                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos),
-                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, false, $onlyBos),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                     ]);
             })
             ->columns([

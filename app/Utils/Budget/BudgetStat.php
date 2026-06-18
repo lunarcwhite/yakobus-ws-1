@@ -20,11 +20,17 @@ class BudgetStat
     {
         $excludeBos = session('dashboard_exclude_bos', true);
         $excludeInvestasi = session('dashboard_exclude_investasi', true);
+        $onlyBos = session('dashboard_only_bos', false);
+        $onlyInvestasi = session('dashboard_only_investasi', false);
 
         $query = AnggaranProgramKerja::query()
             ->whereNotNull('id_tanggal_pelaksanaan_kegiatan');
 
-        if ($excludeBos) {
+        if ($onlyBos) {
+            $query->whereHas('sumberDana', function ($query) {
+                $query->where('slug', 'bos');
+            });
+        } elseif ($excludeBos) {
             $query->whereDoesntHave('sumberDana', function ($query) {
                 $query->where('slug', 'bos');
             });
@@ -32,10 +38,12 @@ class BudgetStat
 
         QueryUtils::applyAccessControl($query, 'programKerja', false);
 
-        $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi) {
+        $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
 
-            if ($excludeInvestasi) {
+            if ($onlyInvestasi) {
+                $q->has('programKerjaInvestasi');
+            } elseif ($excludeInvestasi) {
                 $q->doesntHave('programKerjaInvestasi');
             }
             // ---------------------------
