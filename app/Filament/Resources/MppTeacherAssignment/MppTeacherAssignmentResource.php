@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Filament\Resources\MppTeacherAssignment;
+
+use App\Filament\Resources\MppTeacherAssignment\Pages\ManageMppTeacherAssignments;
+use App\Models\MppTeacherAssignment;
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class MppTeacherAssignmentResource extends Resource
+{
+    protected static ?string $model = MppTeacherAssignment::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Users;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
+
+    protected static ?string $pluralModelLabel = 'MPP Teacher Assignments';
+
+    protected static ?string $pluralLabel = 'MPP Teacher Assignments';
+
+    protected static ?string $modelLabel = 'MPP Teacher Assignment';
+
+    protected static ?string $recordTitleAttribute = 'employee_name';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Select::make('id_organization')
+                    ->label('Unit')
+                    ->relationship('organization', 'nama_organization')
+                    ->required()
+                    ->searchable()
+                    ->preload(),
+
+                TextInput::make('school_year_id')
+                    ->label('School Year ID')
+                    ->required()
+                    ->numeric(),
+
+                TextInput::make('employee_id')
+                    ->label('Employee ID')
+                    ->numeric(),
+
+                TextInput::make('employee_name')
+                    ->label('Employee Name')
+                    ->maxLength(255),
+
+                TextInput::make('job_position_id')
+                    ->label('Job Position ID')
+                    ->numeric(),
+
+                TextInput::make('job_position_name')
+                    ->label('Job Position Name')
+                    ->maxLength(255),
+
+                Toggle::make('is_vacant')
+                    ->label('Is Vacant'),
+
+                TextInput::make('employee_main_branch')
+                    ->label('Employee Main Branch')
+                    ->maxLength(255),
+
+                TextInput::make('employee_main_branch_id')
+                    ->label('Employee Main Branch ID')
+                    ->numeric(),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('employee_name')
+            ->columns([
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('school_year_id')
+                    ->label('School Year ID')
+                    ->sortable(),
+                TextColumn::make('employee_id')
+                    ->label('Employee ID')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('employee_name')
+                    ->label('Employee Name')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('job_position_name')
+                    ->label('Job Position')
+                    ->sortable()
+                    ->searchable(),
+                IconColumn::make('is_vacant')
+                    ->label('Vacant')
+                    ->boolean()
+                    ->sortable(),
+                TextColumn::make('employee_main_branch')
+                    ->label('Main Branch')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('mpp_structurals')
+                    ->label('Structural Jobs')
+                    ->state(fn ($record) => collect($record->mpp_structurals)->pluck('job_structural_name')->toArray())
+                    ->badge()
+                    ->toggleable(),
+                TextColumn::make('mpp_pickets')
+                    ->label('Pickets')
+                    ->state(fn ($record) => $record->mpp_pickets ?? [])
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('mpp_non_teachers')
+                    ->label('Non-Teacher Roles')
+                    ->state(fn ($record) => $record->mpp_non_teachers ?? [])
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('id_organization')
+                    ->label('Unit')
+                    ->relationship('organization', 'nama_organization')
+                    ->searchable()
+                    ->preload(),
+            ])
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ManageMppTeacherAssignments::route('/'),
+        ];
+    }
+}
