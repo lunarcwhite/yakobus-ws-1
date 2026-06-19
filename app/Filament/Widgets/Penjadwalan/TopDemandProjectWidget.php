@@ -69,14 +69,15 @@ class TopDemandProjectWidget extends TableWidget
         $studentJenjangIds = $kelasList->pluck('id_jenjang')->filter()->unique()->toArray();
 
         $allIds = [];
-        $allJpMap = [];
         $allClassesMap = [];
+        $allClassesJpMap = [];
 
         if (!empty($studentJenjangIds)) {
             // Ambil semua TanggalPelaksanaanKegiatan aktif
             $events = TanggalPelaksanaanKegiatan::query()
                 ->where('is_active', 1)
                 ->doesntHave('excludeFromCalculateJp')
+                ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '!=', 1))
                 ->with([
                     'sasaranPeserta',
                     'programKerja.organization',
@@ -94,6 +95,7 @@ class TopDemandProjectWidget extends TableWidget
                 // Cari demand JP tertinggi yang disebabkan oleh event ini pada salah satu kelas
                 $maxJp = 0;
                 $targetClassNames = [];
+                $classesJpList = [];
                 foreach ($eventClasses as $k) {
                     $totalMenit = $jpService->hitungTotalMenitEvent($event);
                     $jpDemand = $k->durasi_per_jp > 0 ? ($totalMenit / $k->durasi_per_jp) : 0;
@@ -101,6 +103,7 @@ class TopDemandProjectWidget extends TableWidget
                         $maxJp = $jpDemand;
                     }
                     $targetClassNames[] = $k->nama_kelas;
+                    $classesJpList[] = $k->nama_kelas . ': ' . round($jpDemand, 1) . ' JP';
                 }
 
                 if ($maxJp > 0) {
@@ -108,6 +111,7 @@ class TopDemandProjectWidget extends TableWidget
                         'id' => $event->id,
                         'max_jp' => $maxJp,
                         'classes' => $targetClassNames,
+                        'classes_jp' => $classesJpList,
                     ];
                 }
             }
@@ -116,8 +120,8 @@ class TopDemandProjectWidget extends TableWidget
             usort($eventDemands, fn($a, $b) => $b['max_jp'] <=> $a['max_jp']);
 
             $allIds = array_column($eventDemands, 'id');
-            $allJpMap = array_column($eventDemands, 'max_jp', 'id');
             $allClassesMap = array_column($eventDemands, 'classes', 'id');
+            $allClassesJpMap = array_column($eventDemands, 'classes_jp', 'id');
         }
 
         $query = TanggalPelaksanaanKegiatan::query()
@@ -135,6 +139,7 @@ class TopDemandProjectWidget extends TableWidget
             ->query($query)
             ->columns([
                 Tables\Columns\TextColumn::make('nama_kegiatan')
+                    ->searchable()
                     ->wrap()
                     ->label('Nama Kegiatan')
                     ->weight('bold'),
@@ -154,12 +159,13 @@ class TopDemandProjectWidget extends TableWidget
                     ->expandableLimitedList()
                     ->state(fn($record) => $allClassesMap[$record->id] ?? []),
 
-                Tables\Columns\TextColumn::make('demand_jp')
-                    ->label('Demand JP')
-                    ->state(fn($record) => round($allJpMap[$record->id] ?? 0, 1) . ' JP')
-                    ->badge()
-                    ->color('danger')
-                    ->alignCenter(),
+                Tables\Columns\TextColumn::make('demand_jp_per_kelas')
+                    ->label('Demand JP per Kelas')
+                    ->listWithLineBreaks()
+                    ->bulleted()
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->state(fn($record) => $allClassesJpMap[$record->id] ?? []),
             ])
             ->filters([])
             ->paginated([5, 10, 25, 50])
