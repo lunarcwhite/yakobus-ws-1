@@ -26,8 +26,9 @@ class PenjadwalanProjectApiController extends Controller
         $user = Auth::user();
         $userId = $user ? $user->id : 0;
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_list:{$cacheVersion}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_list:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
             $query = $this->buildBaseQuery($request);
@@ -51,8 +52,9 @@ class PenjadwalanProjectApiController extends Controller
         $user = Auth::user();
         $userId = $user ? $user->id : 0;
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_unit:{$cacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_unit:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
             $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
@@ -112,6 +114,16 @@ class PenjadwalanProjectApiController extends Controller
         $kategoriId = optional(optional($programKerja)->kategoriOutcome)->id_pj_categories;
         $kategoriName = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->name;
 
+        $kelasId = request('kelas') ?? request('id_kelas');
+        $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper([$event->tanggal_mulai], null, $kelasId);
+        $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
+        $isInsideEffective = $efektifHelper->isInsideEffective(
+            $event->tanggal_mulai,
+            $event->jam_mulai,
+            $event->jam_selesai,
+            $jenjangIds
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Get project detail successfully',
@@ -125,6 +137,7 @@ class PenjadwalanProjectApiController extends Controller
                 'jamMulai' => $event->jam_mulai,
                 'jamSelesai' => $event->jam_selesai,
                 'hari' => Hari::fromCarbon(Carbon::parse($event->tanggal_mulai))->value ?? null,
+                'is_inside_effective' => $isInsideEffective,
 
                 // --- PARENT TEMPLATE DATA ---
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
@@ -320,7 +333,11 @@ class PenjadwalanProjectApiController extends Controller
             ->get()
             ->keyBy('id_program_kerja');
 
-        return $events->map(function ($event) use ($unitName, $pjActivities) {
+        $kelasId = $request->input('kelas') ?? $request->input('id_kelas');
+        $allDates = $events->pluck('tanggal_mulai')->unique()->toArray();
+        $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper($allDates, null, $kelasId);
+
+        return $events->map(function ($event) use ($unitName, $pjActivities, $efektifHelper) {
             $kegiatan = $event->tanggalPelaksanaanKegiatan;
             $programKerja = optional($kegiatan)->programKerja;
 
@@ -344,6 +361,14 @@ class PenjadwalanProjectApiController extends Controller
             $kategoriId = optional(optional($programKerja)->kategoriOutcome)->id_pj_categories;
             $kategoriName = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->name;
 
+            $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
+            $isInsideEffective = $efektifHelper->isInsideEffective(
+                $event->tanggal_mulai,
+                $event->jam_mulai,
+                $event->jam_selesai,
+                $jenjangIds
+            );
+
             return [
                 // OCCURRENCE LEVEL
                 'id' => $event->id,
@@ -355,6 +380,7 @@ class PenjadwalanProjectApiController extends Controller
                 'jamMulai' => $event->jam_mulai,
                 'jamSelesai' => $event->jam_selesai,
                 'hari' => Hari::fromCarbon($date)->value ?? null,
+                'is_inside_effective' => $isInsideEffective,
 
                 // PARENT TEMPLATE LEVEL
                 'nama' => $kegiatan->nama_kegiatan,
