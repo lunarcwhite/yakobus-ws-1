@@ -105,8 +105,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
             ])
             ->columns([
                 TextColumn::make('No')
-                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration)
-                    ->searchable(),
+                    ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
                     ->searchable()
@@ -115,7 +114,7 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
 
                 TextColumn::make('organization.nama_organization')
                     ->label('Unit/Division') // Renamed for clarity
-                    // ->searchable()
+                    ->searchable()
                     ->sortable()
                     ->hidden(function () use ($user) {
                         if ($user->hasRole(['UNIT', 'KEPALA_UNIT'])) {

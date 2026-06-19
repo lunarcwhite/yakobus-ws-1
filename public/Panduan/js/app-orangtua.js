@@ -62,6 +62,8 @@ function getUnitDefaultData(unit) {
   data.kurikulumFase = data.kurikulumFase.replace(/SMA Santo Yakobus/g, fullName);
   data.sistemPenilaian = data.sistemPenilaian.replace(/SMA Santo Yakobus/g, fullName);
 
+  data.waliKelas = [];
+
   return data;
 }
 
@@ -1008,12 +1010,12 @@ const sectionRenderers = {
         <div class="card-title">📚 II.B. Formasi Tim Pengajar & Tugas Tambahan</div>
         
         <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
-          <strong>💡 Sumber Data Sistem:</strong> Daftar guru otomatis diambil dari data <strong>Kepegawaian (Employee)</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan atau menambah data guru jika diperlukan.
+          <strong>💡 Sumber Data Sistem:</strong> Daftar guru otomatis diambil dari data <strong>MPP Teacher Assignment</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan atau menambah data guru jika diperlukan.
         </div>
         ${tableEditor(CONFIG.employeeList || [], [
-      { key: 'nama', label: 'Nama Guru' },
-      { key: 'job_position', label: 'Tugas Utama (Job Position)' },
-      { key: 'job_level', label: 'Tugas Struktural (Job Level)' },
+      { key: 'nama', label: 'Employee Name' },
+      { key: 'job_position', label: 'Job Position' },
+      { key: 'job_level', label: 'Structural Jobs' },
     ], (rows) => CONFIG.employeeList = rows, { addLabel: 'Tambah Guru' })}
         
         <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>

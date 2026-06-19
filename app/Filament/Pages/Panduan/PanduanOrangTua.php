@@ -62,10 +62,21 @@ class PanduanOrangTua extends Page
                 ->get()
                 ->toArray();
 
-            $employees = Employee::where('unit', $unitCode)
-                ->select('nama', 'job_position', 'job_level')
-                ->orderBy('nama', 'asc')
+            $employees = \App\Models\MppTeacherAssignment::where('id_organization', $orgId)
+                ->orderBy('employee_name', 'asc')
                 ->get()
+                ->map(function ($assignment) {
+                    $structuralJobs = collect($assignment->mpp_structurals ?? [])
+                        ->pluck('job_structural_name')
+                        ->filter()
+                        ->implode(', ');
+
+                    return [
+                        'nama' => $assignment->employee_name,
+                        'job_position' => $assignment->job_position_name,
+                        'job_level' => $structuralJobs ?: '-',
+                    ];
+                })
                 ->toArray();
 
             $branchKelasList = ModelsBranchKelas::whereHas('kelas', function($q) use ($orgId) {
@@ -77,7 +88,7 @@ class PanduanOrangTua extends Page
                 $lCount = $bk->siswa->where('jenis_kelamin', 'L')->count();
                 $pCount = $bk->siswa->where('jenis_kelamin', 'P')->count();
                 $dbWaliKelas[] = [
-                    'kelas' => $bk->kelas ? $bk->kelas->nama_kelas : ($bk->nama_branch ?? ''),
+                    'kelas' => $bk->nama_branch ?? '',
                     'l' => $lCount,
                     'p' => $pCount,
                     'jml' => $lCount + $pCount,

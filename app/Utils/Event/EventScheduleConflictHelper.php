@@ -66,6 +66,7 @@ class EventScheduleConflictHelper
     {
         return \Filament\Tables\Columns\TextColumn::make('jadwal_conflict')
             ->label('Status Jadwal')
+            ->tooltip('Klik untuk melihat detail konflik jadwal')
             ->getStateUsing(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['message'])
             ->color(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['color'])
             ->icon(fn(\Illuminate\Database\Eloquent\Model $record) => self::getScheduleConflictBadge($record->tanggalPelaksanaanKegiatan)['icon'])

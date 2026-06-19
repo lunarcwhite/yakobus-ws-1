@@ -239,6 +239,7 @@ class EventBudgetDetailsHelper
             ->getStateUsing(function (Model $record) {
                 return $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
             })
+            ->tooltip('Klik untuk melihat rincian budget')
             ->money('IDR', locale: 'id')
             ->label('Budget')
             ->description(function (Model $record) {
@@ -257,4 +258,3 @@ class EventBudgetDetailsHelper
             ->action(self::getBudgetDetailsAction());
     }
 }
-
