@@ -29,9 +29,10 @@ class PenjadwalanApiController extends Controller
         }
 
         $cacheVersion = \App\Utils\Cache\CacheStd::getActivitiesCacheVersion();
+        $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $userId = $user ? $user->id : 0;
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "activities_list:{$cacheVersion}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "activities_list:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $user) {
             $kelas = $request->has('id_kelas') ? Kelas::find($request->input('id_kelas')) : null;
@@ -133,8 +134,12 @@ class PenjadwalanApiController extends Controller
             // Execute query
             $events = $query->orderBy('tanggal_mulai', 'desc')->get();
 
+            $kelasId = $request->input('id_kelas') ?? $request->input('kelas');
+            $allDates = $events->pluck('tanggal_mulai')->unique()->toArray();
+            $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper($allDates, null, $kelasId);
+
             // 4. Map to Nested JSON Structure (No more looping to generate dates!)
-            return $events->map(function ($event) {
+            return $events->map(function ($event) use ($efektifHelper) {
                 $activity = $event->penjadwalanAktivitas;
 
                 // Safety check in case of orphaned records
@@ -156,6 +161,14 @@ class PenjadwalanApiController extends Controller
                     ->filter()
                     ->values();
 
+                $jenjangIds = $activity->sasaranPesertaEvent->pluck('id_jenjang')->toArray();
+                $isInsideEffective = $efektifHelper->isInsideEffective(
+                    $event->tanggal_mulai,
+                    $event->jam_mulai,
+                    $event->jam_selesai,
+                    $jenjangIds
+                );
+
                 return [
                     // --- OCCURRENCE DATA ---
                     'id' => $event->id, // ID of the specific date occurrence
@@ -167,6 +180,7 @@ class PenjadwalanApiController extends Controller
                     'jamMulai' => $event->jam_mulai,
                     'jamSelesai' => $event->jam_selesai,
                     'hari' => Hari::fromCarbon($date)->value ?? null,
+                    'is_inside_effective' => $isInsideEffective,
                     'nama' => $activity->nama,
                     'kategori' => $activity->kategori,
                     'kategoriName' => optional($activity->kategori_relation)->name ?? null,
@@ -201,8 +215,9 @@ class PenjadwalanApiController extends Controller
     public function getActivitiesByUnit(Request $request, $unitName)
     {
         $cacheVersion = \App\Utils\Cache\CacheStd::getActivitiesCacheVersion();
+        $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "activities_unit:{$cacheVersion}:unit_{$unitName}:q_{$queryParams}";
+        $cacheKey = "activities_unit:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
             // 1. Get the Unit ID
@@ -272,8 +287,13 @@ class PenjadwalanApiController extends Controller
 
             $activities = $query->orderBy('tanggal_mulai', 'desc')->get();
 
+            $start = $request->input('start_date') ?? $activities->min('tanggal_mulai');
+            $end = $request->input('end_date') ?? $activities->max('tanggal_selesai');
+            $kelasId = $request->input('id_kelas') ?? $request->input('kelas');
+            $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper($start, $end, $kelasId);
+
             // 5. Expand Recurring Events (Same logic as getActivities)
-            return $activities->flatMap(function ($activity) use ($request) {
+            return $activities->flatMap(function ($activity) use ($request, $efektifHelper) {
                 // --- Setup ---
                 $startDate = Carbon::parse($activity->tanggal_mulai);
                 $endDate = Carbon::parse($activity->tanggal_selesai);
@@ -413,7 +433,16 @@ class PenjadwalanApiController extends Controller
                     $activity,
                     $approvals,
                     $units,
+                    $efektifHelper,
                 ) {
+                    $jenjangIds = $activity->sasaranPesertaEvent->pluck('id_jenjang')->toArray();
+                    $isInsideEffective = $efektifHelper->isInsideEffective(
+                        $date->format('Y-m-d'),
+                        $activity->jam_mulai,
+                        $activity->jam_selesai,
+                        $jenjangIds
+                    );
+
                     return [
                         'id' => $activity->id,
                         'unique_id' => $activity->id . '_' . $date->format('Ymd'),
@@ -428,6 +457,7 @@ class PenjadwalanApiController extends Controller
 
                         'jamMulai' => $activity->jam_mulai,
                         'jamSelesai' => $activity->jam_selesai,
+                        'is_inside_effective' => $isInsideEffective,
                         'createdBy' => optional($activity->unit)->nama_organization,
                         'createdAt' => $activity->created_at
                             ? $activity->created_at->toIso8601String()
@@ -487,6 +517,16 @@ class PenjadwalanApiController extends Controller
             ->filter()
             ->values();
 
+        $kelasId = request('id_kelas') ?? request('kelas');
+        $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper([$event->tanggal_mulai], null, $kelasId);
+        $jenjangIds = $activity->sasaranPesertaEvent->pluck('id_jenjang')->toArray();
+        $isInsideEffective = $efektifHelper->isInsideEffective(
+            $event->tanggal_mulai,
+            $event->jam_mulai,
+            $event->jam_selesai,
+            $jenjangIds
+        );
+
         // 3. Map Data (Root = Occurrence, Nested = Parent Template)
         $mapped = [
             // --- OCCURRENCE DATA ---
@@ -499,6 +539,7 @@ class PenjadwalanApiController extends Controller
             'jamMulai' => $event->jam_mulai,
             'jamSelesai' => $event->jam_selesai,
             'hari' => Hari::fromCarbon($date)->value ?? null,
+            'is_inside_effective' => $isInsideEffective,
 
             // --- PARENT TEMPLATE DATA ---
             'nama' => $activity->nama,
