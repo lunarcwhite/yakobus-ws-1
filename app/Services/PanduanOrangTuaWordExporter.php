@@ -234,9 +234,9 @@ class PanduanOrangTuaWordExporter
         $empTable = $section->addTable($tableStyle);
         $empTable->addRow();
         $empTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $empTable->addCell(4000, $headerStyle)->addText('Nama Guru', $headerTextStyle);
-        $empTable->addCell(2500, $headerStyle)->addText('Tugas Utama (Job Position)', $headerTextStyle);
-        $empTable->addCell(2500, $headerStyle)->addText('Tugas Struktural (Job Level)', $headerTextStyle);
+        $empTable->addCell(4000, $headerStyle)->addText('Employee Name', $headerTextStyle);
+        $empTable->addCell(2500, $headerStyle)->addText('Job Position', $headerTextStyle);
+        $empTable->addCell(2500, $headerStyle)->addText('Structural Jobs', $headerTextStyle);
 
         if (empty($emps)) {
             $empTable->addRow();

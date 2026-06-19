@@ -503,9 +503,9 @@ function buildPreviewHtml(d) {
         <thead>
           <tr>
             <th class="c" style="width: 50px;">No.</th>
-            <th>Nama Guru</th>
-            <th>Tugas Utama (Job Position)</th>
-            <th>Tugas Struktural (Job Level)</th>
+            <th>Employee Name</th>
+            <th>Job Position</th>
+            <th>Structural Jobs</th>
           </tr>
         </thead>
         <tbody>${emps.length === 0 ? `<tr><td colspan="4" class="c">Tidak ada data guru untuk unit ini.</td></tr>` : emps.map((emp, i) => `
