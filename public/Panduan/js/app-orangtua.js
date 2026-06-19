@@ -204,7 +204,7 @@ function syncDbCalendarToConfig() {
     CONFIG.waliKelas = uData.dbWaliKelas || [];
   }
 
-  const hasEkskulNewKeys = CONFIG.ekstrakurikuler?.[0] && ('nama_ekskul' in CONFIG.ekstrakurikuler[0]);
+  const hasEkskulNewKeys = CONFIG.ekstrakurikuler?.[0] && ('extracurricular_name' in CONFIG.ekstrakurikuler[0]);
   if (!CONFIG.ekstrakurikuler || CONFIG.ekstrakurikuler.length === 0 || !hasEkskulNewKeys) {
     CONFIG.ekstrakurikuler = uData.dbEkskul || [];
   }
@@ -1278,7 +1278,23 @@ const sectionRenderers = {
 
   kesiswaan_sipp: () => {
     const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
-    const prokerOptions = prokerList.map(pk => ({ value: pk.id, label: pk.nama_program_kerja }));
+    const prokerOptions = [];
+    prokerList.forEach(pk => {
+      const dates = pk.tanggal_pelaksanaan_kegiatan || [];
+      dates.forEach(tgl => {
+        const tglName = tgl.nama_kegiatan || 'Kegiatan Utama';
+        prokerOptions.push({
+          value: tgl.id,
+          label: `${pk.nama_program_kerja} - ${tglName}`
+        });
+      });
+      if (dates.length === 0) {
+        prokerOptions.push({
+          value: pk.id,
+          label: pk.nama_program_kerja
+        });
+      }
+    });
 
     if (!Array.isArray(CONFIG.kesiswaanSippTable)) {
       CONFIG.kesiswaanSippTable = [];
@@ -1314,10 +1330,12 @@ const sectionRenderers = {
       <div class="card-title">⚽ IV.B. Program Ekstrakurikuler</div>
       
       <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
-        <strong>💡 Sumber Data Sistem:</strong> Daftar ekstrakurikuler otomatis ditarik dari data <strong>Ekstrakurikuler</strong> dan difilter berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
+        <strong>💡 Sumber Data Sistem:</strong> Daftar ekstrakurikuler otomatis ditarik dari data <strong>Ekstrakurikuler WS4</strong> dan difilter berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
       </div>
       ${tableEditor(CONFIG.ekstrakurikuler || [], [
-    { key: 'nama_ekskul', label: 'Nama Ekstrakurikuler' }
+    { key: 'extracurricular_name', label: 'Nama Ekstrakurikuler' },
+    { key: 'employee_name', label: 'Pembina / Pelatih' },
+    { key: 'position', label: 'Jabatan / Peran' }
   ], (rows) => CONFIG.ekstrakurikuler = rows, { addLabel: 'Tambah Ekstrakurikuler' })}
       
       <label class="field-label mt-6">Keterangan / Narasi Tambahan (Opsional)</label>
@@ -1327,7 +1345,23 @@ const sectionRenderers = {
 
   kokurikuler: () => {
     const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
-    const prokerOptions = prokerList.map(pk => ({ value: pk.id, label: pk.nama_program_kerja }));
+    const prokerOptions = [];
+    prokerList.forEach(pk => {
+      const dates = pk.tanggal_pelaksanaan_kegiatan || [];
+      dates.forEach(tgl => {
+        const tglName = tgl.nama_kegiatan || 'Kegiatan Utama';
+        prokerOptions.push({
+          value: tgl.id,
+          label: `${pk.nama_program_kerja} - ${tglName}`
+        });
+      });
+      if (dates.length === 0) {
+        prokerOptions.push({
+          value: pk.id,
+          label: pk.nama_program_kerja
+        });
+      }
+    });
 
     if (!Array.isArray(CONFIG.kokurikulerTable)) {
       CONFIG.kokurikulerTable = [];
@@ -1576,8 +1610,40 @@ function renderSection() {
       plugins: 'table lists image code link autoresize',
       toolbar: 'undo redo | blocks | bold italic underline | numlist bullist | table image | code',
       paste_data_images: true,
-      images_upload_handler: (blobInfo) => new Promise((resolve) => {
-        resolve('data:' + blobInfo.blob().type + ';base64,' + blobInfo.base64());
+      toolbar_sticky: true,
+      toolbar_sticky_offset: 70,
+      images_upload_handler: (blobInfo) => new Promise((resolve, reject) => {
+        const formData = new FormData();
+        formData.append('file', blobInfo.blob(), blobInfo.filename());
+
+        const csrfToken = document.querySelector('input[name="_token"]')?.value
+          || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+          || (window.Livewire ? window.Livewire.components?.components()?.[0]?.csrfToken : null);
+
+        fetch('/upload-panduan-image', {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'X-CSRF-TOKEN': csrfToken || ''
+          }
+        })
+          .then(response => {
+            if (!response.ok) {
+              throw new Error('HTTP error ' + response.status);
+            }
+            return response.json();
+          })
+          .then(result => {
+            if (result && result.location) {
+              resolve(result.location);
+            } else {
+              reject('Gagal mengunggah gambar');
+            }
+          })
+          .catch(error => {
+            console.error(error);
+            reject('Upload failed: ' + error.message);
+          });
       }),
       content_style: 'body { font-family: Inter,Helvetica,Arial,sans-serif; font-size: 15px; line-height: 1.6; padding: 16px; } img { max-width: 100%; height: auto; } table { border-collapse: collapse; width: 100%; } table th, table td { border: 1px solid #bfbfbf; padding: 8px 12px; }',
       setup: (editor) => {

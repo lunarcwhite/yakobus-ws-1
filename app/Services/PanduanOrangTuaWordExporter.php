@@ -459,16 +459,22 @@ class PanduanOrangTuaWordExporter
         $ekskul = $config['ekstrakurikuler'] ?? [];
         $ekskulTable = $section->addTable($tableStyle);
         $ekskulTable->addRow();
-        $ekskulTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $ekskulTable->addCell(8800, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
+        $ekskulTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+        $ekskulTable->addCell(4000, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
+        $ekskulTable->addCell(2500, $headerStyle)->addText('Pembina / Pelatih', $headerTextStyle);
+        $ekskulTable->addCell(2500, $headerStyle)->addText('Jabatan / Peran', $headerTextStyle);
  
         $ekNo = 1;
         foreach ($ekskul as $e) {
-            $name = $e['nama_ekskul'] ?? $e['nama'] ?? '-';
+            $name = $e['extracurricular_name'] ?? $e['nama_ekskul'] ?? $e['nama'] ?? '-';
+            $tutor = $e['employee_name'] ?? '-';
+            $pos = $e['position'] ?? '-';
  
             $ekskulTable->addRow();
-            $ekskulTable->addCell(1000)->addText($ekNo++, $cellTextStyle, 'Center');
-            $ekskulTable->addCell(8800)->addText($name, $boldCellTextStyle);
+            $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
+            $ekskulTable->addCell(4000)->addText($name, $boldCellTextStyle);
+            $ekskulTable->addCell(2500)->addText($tutor, $cellTextStyle);
+            $ekskulTable->addCell(2500)->addText($pos, $cellTextStyle);
         }
         
         if (!empty($config['ekstrakurikulerExtra'])) {
@@ -749,7 +755,14 @@ class PanduanOrangTuaWordExporter
         if (!$id) return '-';
         $options = $config['programKerjaOptions'] ?? [];
         foreach ($options as $opt) {
-            if (StringVal($opt['id'] ?? '') === StringVal($id)) {
+            $dates = $opt['tanggal_pelaksanaan_kegiatan'] ?? [];
+            foreach ($dates as $tgl) {
+                if (strval($tgl['id'] ?? '') === strval($id)) {
+                    $tglName = $tgl['nama_kegiatan'] ?? 'Kegiatan Utama';
+                    return ($opt['nama_program_kerja'] ?? '') . ' - ' . $tglName;
+                }
+            }
+            if (strval($opt['id'] ?? '') === strval($id)) {
                 return $opt['nama_program_kerja'] ?? '-';
             }
         }

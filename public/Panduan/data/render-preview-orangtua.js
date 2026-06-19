@@ -208,8 +208,16 @@ function buildPreviewHtml(d) {
     }
   }
   const getProkerName = (id) => {
-    const pk = prokerList.find(p => String(p.id) === String(id));
-    return pk ? pk.nama_program_kerja : '-';
+    for (const pk of prokerList) {
+      const tgl = (pk.tanggal_pelaksanaan_kegiatan || []).find(t => String(t.id) === String(id));
+      if (tgl) {
+        return `${pk.nama_program_kerja} - ${tgl.nama_kegiatan || 'Kegiatan Utama'}`;
+      }
+      if (String(pk.id) === String(id)) {
+        return pk.nama_program_kerja;
+      }
+    }
+    return '-';
   };
 
   // Table of Contents Generation
@@ -709,14 +717,20 @@ function buildPreviewHtml(d) {
           <tr>
             <th style="width: 50px" class="c">No</th>
             <th>Ekstrakurikuler</th>
+            <th>Pembina / Pelatih</th>
+            <th>Jabatan / Peran</th>
           </tr>
         </thead>
         <tbody>${(d.ekstrakurikuler || []).map((e, i) => {
-          const name = e.nama_ekskul || e.nama || '-';
+          const name = e.extracurricular_name || e.nama_ekskul || e.nama || '-';
+          const tutor = e.employee_name || '-';
+          const pos = e.position || '-';
           return `
             <tr>
               <td class="c">${i + 1}</td>
               <td><b>${escapeHtml(name)}</b></td>
+              <td>${escapeHtml(tutor)}</td>
+              <td>${escapeHtml(pos)}</td>
             </tr>`;
         }).join('')}
         </tbody>

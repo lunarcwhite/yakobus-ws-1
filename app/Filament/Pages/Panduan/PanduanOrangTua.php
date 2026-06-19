@@ -160,11 +160,13 @@ class PanduanOrangTua extends Page
             }
 
             $ekskulList = \App\Models\EkstrakurikulerWs4::where('id_organization', $orgId)
-              ->select('extracurricular_name')
+              ->select('extracurricular_name', 'employee_name', 'position')
               ->get()
               ->map(function ($e) {
                   return [
-                      'nama_ekskul' => $e->extracurricular_name,
+                      'extracurricular_name' => $e->extracurricular_name,
+                      'employee_name' => $e->employee_name,
+                      'position' => $e->position,
                   ];
               })->toArray();
 
