@@ -771,21 +771,6 @@ class JpCalculator
             $weekStart = Carbon::parse($weekStart)->startOfDay();
             $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
 
-            $supply = $this->hitungJpSupplyPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
-            $demand = $this->hitungJpDemandPerKelasPerMinggu($idKelas, $weekStart, $weekEnd);
-
-            if (abs($demand - $supply) < 0.01) {
-                return false;
-            }
-
-            $queryP1 = ProgramKerja::query()
-                ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', 1))
-                ->whereHas('tanggalPelaksanaanKegiatan', fn($q) => $q->where('is_active', 1)->doesntHave('excludeFromCalculateJp')->whereHas('sasaranPeserta', fn($q2) => $q2->where('id_jenjang', $idJenjang)))
-                ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->where('is_active', 1)->doesntHave('excludeFromCalculateJp')->with(['biWeeklyDates', 'tanggalFrekuensiPelaksanaanProject'])]);
-            $eventsP1 = $this->applyStatusApprovalFilter($queryP1)
-                ->get()
-                ->flatMap->tanggalPelaksanaanKegiatan;
-
             $queryP234 = ProgramKerja::query()
                 ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
                 ->whereHas('tanggalPelaksanaanKegiatan', fn($q) => $q->where('is_active', 1)->doesntHave('excludeFromCalculateJp')->whereHas('sasaranPeserta', fn($q2) => $q2->where('id_jenjang', $idJenjang)))
@@ -793,13 +778,6 @@ class JpCalculator
             $eventsP234 = $this->applyStatusApprovalFilter($queryP234)
                 ->get()
                 ->flatMap->tanggalPelaksanaanKegiatan;
-
-            $occP1 = [];
-            foreach ($eventsP1 as $e) {
-                foreach ($this->expandOccurrences($e, $weekStart, $weekEnd) as [$s, $en]) {
-                    $occP1[] = [$s, $en];
-                }
-            }
 
             $occP234 = [];
             foreach ($eventsP234 as $e) {

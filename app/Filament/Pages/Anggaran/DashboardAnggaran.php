@@ -119,18 +119,19 @@ class DashboardAnggaran extends Page
                 ->icon('heroicon-o-document-arrow-down')
                 ->action(function () {
                     return response()->streamDownload(function () {
-                        $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('anggaranProgramKerja', function($q) {
+                        $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('anggaranProgramKerja', function ($q) {
                             $q->whereNull('id_sumber_dana');
                         })->with(['programKerja.organization'])->get();
 
                         $file = fopen('php://output', 'w');
                         // Write CSV Header (Using semicolon separator for better compatibility with Indonesian Excel defaults)
-                        fputcsv($file, ['Nama Kegiatan', 'Unit/Organization'], ';');
+                        fputcsv($file, ['Nama Kegiatan', 'Nama Project', 'Unit/Organization'], ';');
 
                         foreach ($events as $event) {
                             $namaKegiatan = $event->nama_kegiatan ?? 'Unnamed Event';
+                            $namaProker = $event->programKerja->nama_program_kerja ?? 'Unnamed Project';
                             $namaOrg = $event->programKerja->organization->nama_organization ?? 'N/A';
-                            fputcsv($file, [$namaKegiatan, $namaOrg], ';');
+                            fputcsv($file, [$namaKegiatan, $namaProker, $namaOrg], ';');
                         }
 
                         fclose($file);
