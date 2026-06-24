@@ -90,6 +90,12 @@ class ViewPersiapan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('go_to_pelaksanaan')
+                ->label('Pelaksanaan Event')
+                ->color('success')
+                ->icon('heroicon-m-arrow-right')
+                ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
+
             Action::make('submit_persiapan')
                 ->label('Status Persiapan Event')
                 ->color('info')

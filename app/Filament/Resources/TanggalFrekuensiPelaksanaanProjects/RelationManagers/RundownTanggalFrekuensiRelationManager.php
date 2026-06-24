@@ -31,13 +31,14 @@ use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Grouping\Group;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 
 class RundownTanggalFrekuensiRelationManager extends RelationManager
 {
-    protected static string $relationship = 'rundownPersiapan';
+    protected static string $relationship = 'rundownEventPersiapan';
 
     protected static ?string $title = 'Rundown Event';
 
@@ -88,78 +89,96 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
     {
         return $schema
             ->schema([
-                DatePicker::make('tanggal')
-                    ->label('Tanggal')
-                    ->native(false)
-                    ->columnSpanFull()
-                    ->required(),
-                Textarea::make('keterangan')
-                    ->rows(2)
-                    ->columnSpanFull(),
-                Repeater::make('rundownEventPersiapan')
-                    ->relationship('rundownEventPersiapan')
-                    ->collapsible()
-                    ->collapsed()
-                    ->itemLabel(function (array $state): string {
-                        $aktivitas = $state['aktivitas'] ?? null;
-
-                        return $aktivitas ?? '';
+                Select::make('id_tanggal_rundown_persiapan')
+                    ->label('Tanggal Rundown')
+                    ->options(function () {
+                        return \App\Models\RundownTanggalFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                            ->get()
+                            ->mapWithKeys(function ($item) {
+                                $dateStr = \Carbon\Carbon::parse($item->tanggal)->format('l, d F Y');
+                                $label = $item->keterangan ? "$dateStr ({$item->keterangan})" : $dateStr;
+                                return [$item->id => $label];
+                            });
                     })
-                    ->schema([
-                        Grid::make(2)
-                            ->schema([
-                                TimePicker::make('jam_mulai')
-                                    ->seconds(false)
-                                    ->required(),
-                                TimePicker::make('jam_selesai')
-                                    ->seconds(false)
-                                    ->required(),
-                            ]),
-                        Textarea::make('aktivitas')
-                            ->rows(3)
+                    ->required()
+                    ->searchable()
+                    ->preload()
+                    ->createOptionModalHeading('Tambah Hari/Tanggal Rundown')
+                    ->createOptionForm([
+                        DatePicker::make('tanggal')
+                            ->label('Tanggal')
+                            ->native(false)
                             ->required(),
-                        Grid::make(2)
-                            ->schema([
-                                Select::make('id_daftar_materi_persiapan')
-                                    ->label('Materi')
-                                    ->options(function () {
-                                        return DaftarMateriEventFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
-                                            ->pluck('materi', 'id');
-                                    })
-                                    ->searchable()
-                                    ->preload(),
-                                TextInput::make('PIC')
-                                    ->suffixAction(
-                                        Action::make('pickEmployee')
-                                            ->icon('heroicon-o-users')
-                                            ->modalHeading('Pilih PIC')
-                                            ->modalSubmitActionLabel('Pilih')
-                                            ->modalWidth('lg')
-                                            ->schema([
-                                                Select::make('id_employee')
-                                                    ->options(Employee::pluck('nama', 'id')->toArray())
-                                                    ->searchable()
-                                                    ->preload(),
-                                            ])
-                                            ->action(function (array $data, Set $set) {
-                                                $employee = Employee::find($data['id_employee']);
-                                                if ($employee) {
-                                                    $set('PIC', $employee->nama);
-                                                }
-                                            })
-                                    ),
-                            ]),
-                        TextInput::make('lokasi'),
+                        Textarea::make('keterangan')
+                            ->label('Keterangan')
+                            ->rows(2),
                     ])
-                    ->columnSpanFull()
-                    ->addActionLabel('Tambah Aktivitas'),
+                    ->createOptionUsing(function (array $data) {
+                        $data['id_tgl_frekuensi'] = $this->getOwnerRecord()->id;
+                        return \App\Models\RundownTanggalFrekuensiPersiapan::create($data)->id;
+                    })
+                    ->columnSpanFull(),
+                Grid::make(2)
+                    ->schema([
+                        TimePicker::make('jam_mulai')
+                            ->seconds(false)
+                            ->required(),
+                        TimePicker::make('jam_selesai')
+                            ->seconds(false)
+                            ->required(),
+                    ]),
+                Textarea::make('aktivitas')
+                    ->rows(3)
+                    ->required()
+                    ->columnSpanFull(),
+                Grid::make(2)
+                    ->schema([
+                        Select::make('id_daftar_materi_persiapan')
+                            ->label('Materi')
+                            ->options(function () {
+                                return DaftarMateriEventFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                                    ->pluck('materi', 'id');
+                            })
+                            ->searchable()
+                            ->preload(),
+                        TextInput::make('PIC')
+                            ->suffixAction(
+                                Action::make('pickEmployee')
+                                    ->icon('heroicon-o-users')
+                                    ->modalHeading('Pilih PIC')
+                                    ->modalSubmitActionLabel('Pilih')
+                                    ->modalWidth('lg')
+                                    ->schema([
+                                        Select::make('id_employee')
+                                            ->options(Employee::pluck('nama', 'id')->toArray())
+                                            ->searchable()
+                                            ->preload(),
+                                    ])
+                                    ->action(function (array $data, Set $set) {
+                                        $employee = Employee::find($data['id_employee']);
+                                        if ($employee) {
+                                            $set('PIC', $employee->nama);
+                                        }
+                                    })
+                            ),
+                    ]),
+                TextInput::make('lokasi')
+                    ->columnSpanFull(),
             ]);
     }
 
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('tanggal')
+            ->recordTitleAttribute('aktivitas')
+            ->modifyQueryUsing(fn(\Illuminate\Database\Eloquent\Builder $query) => $query
+                ->with(['daftarMateriPersiapan'])
+                ->select('rundown_event_frekuensi_persiapans.*')
+                ->selectRaw('rundown_tanggal_frekuensi_persiapans.tanggal as tanggal_rundown')
+                ->selectRaw('rundown_tanggal_frekuensi_persiapans.keterangan as keterangan_rundown')
+                ->orderBy('tanggal_rundown')
+                ->orderBy('jam_mulai')
+            )
             ->emptyStateActions([
                 Action::make('sync')
                     ->label('Sinkronisasi data rundown')
@@ -209,34 +228,38 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     }),
             ])
             ->columns([
-                // 1. Baris Atas (Informasi Parent - Data Hari/Tanggal)
-                Split::make([
-                    TextColumn::make('tanggal')
-                        ->label('Tanggal')
-                        ->date('l, d F Y') // Format ramah: Senin, 15 April 2026
-                        ->weight('bold')
-                        ->icon('heroicon-o-calendar-days'),
-
-                    TextColumn::make('keterangan')
-                        ->label('Keterangan')
-                        ->placeholder('Tanpa keterangan')
-                        ->color('gray')
-                ]), // Memberi sedikit spasi di sekitar header parent
-
-                // 2. Panel Bawah yang Bisa Dilipat (Tampilan Looping Child View)
-                Panel::make([
-                    Stack::make([
-                        ViewColumn::make('rundown_detail')
-                            // Merujuk ke file view yang baru kita buat
-                            ->view('filament.tables.looping-rundown-events')
-                    ])
-                ])
-                    ->collapsible() // Panel bisa dilipat
-                    ->collapsed(false), // Terbuka secara default agar langsung terlihat
+                TextColumn::make('jam_mulai')
+                    ->alignCenter()
+                    ->label('Target Mulai')
+                    ->time('H:i')
+                    ->sortable(),
+                TextColumn::make('jam_selesai')
+                    ->alignCenter()
+                    ->label('Target Selesai')
+                    ->time('H:i')
+                    ->sortable(),
+                TextColumn::make('aktivitas')
+                    ->label('Aktivitas')
+                    ->wrap()
+                    ->searchable(),
+                TextColumn::make('daftarMateriPersiapan.materi')
+                    ->label('Materi')
+                    ->placeholder('-')
+                    ->wrap(),
+                TextColumn::make('PIC')
+                    ->label('PIC')
+                    ->placeholder('-'),
+                TextColumn::make('lokasi')
+                    ->label('Lokasi')
+                    ->placeholder('-'),
             ])
-            ->contentGrid([
-                'md' => 1, // Memastikan tampilannya 1 baris penuh per record
+            ->groups([
+                Group::make('tanggal_rundown')
+                    ->label('Tanggal')
+                    ->getTitleFromRecordUsing(fn($record) => \Carbon\Carbon::parse($record->tanggal_rundown)->format('l, d F Y') . ($record->keterangan_rundown ? " ({$record->keterangan_rundown})" : ""))
+                    ->collapsible(),
             ])
+            ->defaultGroup('tanggal_rundown')
             ->headerActions([
                 Action::make('validate_data')
                     ->label('Validasi Data')

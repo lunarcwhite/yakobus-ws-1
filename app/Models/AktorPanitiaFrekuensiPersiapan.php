@@ -11,7 +11,12 @@ class AktorPanitiaFrekuensiPersiapan extends Model
     protected $fillable = [
         'id_panitia_frekuensi_persiapan',
         'id_employee',
-        'sumber'
+        'sumber',
+        'kehadiran',
+    ];
+
+    protected $casts = [
+        'kehadiran' => 'boolean',
     ];
 
     public function panitiaPersiapan()

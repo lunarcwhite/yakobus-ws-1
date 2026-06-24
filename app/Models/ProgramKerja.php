@@ -401,15 +401,6 @@ class ProgramKerja extends Model
         return $this->hasMany(UpdateAnggaranProgramKerja::class, 'id_program_kerja');
     }
 
-    /**
-     * Get all of the comments for the ProgramKerja
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function bulanPelaporanLPJ()
-    {
-        return $this->hasMany(BulanPelaporanLPJ::class, 'id_program_kerja', 'id');
-    }
 
     /**
      * Get all of the realisasiAnggaran for the ProgramKerja

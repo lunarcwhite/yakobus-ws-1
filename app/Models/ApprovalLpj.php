@@ -9,7 +9,7 @@ class ApprovalLpj extends Model
     protected $table = 'approval_lpj';
 
     protected $fillable = [
-        'id_bulan_pelaporan_lpj',
+        'id_tgl_frekuensi',
         'status_lpj',
         'status_under_review',
         'stamp_waktu_under_review',
@@ -17,8 +17,8 @@ class ApprovalLpj extends Model
         'stamp_waktu_approved',
     ];
 
-    public function bulanPelaporanLpj()
+    public function tanggalFrekuensi()
     {
-        return $this->belongsTo(BulanPelaporanLpj::class, 'id_bulan_pelaporan_lpj');
+        return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi');
     }
 }

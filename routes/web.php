@@ -175,6 +175,7 @@ Route::get('/cetak-pengambilan-dana/{record}', function (\App\Models\PengajuanAn
 
 Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
 Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
+Route::get('/cetak-lpj/{id}', [\App\Http\Controllers\Cetak\CetakLpjController::class, 'cetak'])->name('cetak.lpj');
 
 Route::get('/cetak-group-cek/{record}', function (\App\Models\GroupCek $record) {
     $record->load([

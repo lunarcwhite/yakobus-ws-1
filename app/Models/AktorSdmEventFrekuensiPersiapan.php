@@ -11,7 +11,12 @@ class AktorSdmEventFrekuensiPersiapan extends Model
     protected $fillable = [
         'id_daftar_sdm_frekuensi_persiapan',
         'nama',
-        'sumber'
+        'sumber',
+        'kehadiran',
+    ];
+
+    protected $casts = [
+        'kehadiran' => 'boolean',
     ];
 
     public function sdmPersiapan()

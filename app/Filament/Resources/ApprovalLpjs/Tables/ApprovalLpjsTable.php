@@ -21,16 +21,26 @@ class ApprovalLpjsTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    ApprovalLpj::query(), 'bulanPelaporanLpj.programKerja'
+                    ApprovalLpj::query(), 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja'
                 )
             )
             ->columns([
-                TextColumn::make('bulanPelaporanLpj.programKerja.nama_program_kerja')
+                TextColumn::make('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                     ->label('Program Kerja')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('bulanPelaporanLpj.bulan_pelaporan')
+                TextColumn::make('tanggalFrekuensi.tanggal_mulai')
                     ->label('Bulan Pelaporan')
+                    ->formatStateUsing(function ($state) {
+                        if (!$state) return '-';
+                        $months = [
+                            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                        ];
+                        $monthNum = (int) date('n', strtotime($state));
+                        return $months[$monthNum] ?? $state;
+                    })
                     ->searchable()
                     ->sortable(),
                 CheckboxColumn::make('status_lpj')
@@ -101,7 +111,7 @@ class ApprovalLpjsTable
                 //     ->preload(),
 
             ])
-            ->recordUrl(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', $record->bulanPelaporanLpj->realisasiAnggaran->first()->id))
+            ->recordUrl(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', $record->tanggalFrekuensi->realisasiAnggaran->first()?->id))
             ->recordActions([
                 // ViewAction::make(),
                 // EditAction::make(),

@@ -11,6 +11,21 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         static::saved(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
         static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
+
+        static::updating(function ($record) {
+            if ($record->isDirty('bukti_kehadiran')) {
+                $oldFile = $record->getOriginal('bukti_kehadiran');
+                if ($oldFile && \Illuminate\Support\Facades\Storage::disk('public')->exists($oldFile)) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($oldFile);
+                }
+            }
+        });
+
+        static::deleted(function ($record) {
+            if ($record->bukti_kehadiran && \Illuminate\Support\Facades\Storage::disk('public')->exists($record->bukti_kehadiran)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($record->bukti_kehadiran);
+            }
+        });
     }
 
     protected $casts = [
@@ -29,7 +44,10 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         'status_perencanaan',
         'nama_sub_kegiatan',
         'submitted_at',
+        'pelaksanaan_submitted_at',
+        'lpj_submitted_at',
         'is_active',
+        'bukti_kehadiran',
     ];
 
     public function tanggalPelaksanaanKegiatan()
@@ -40,6 +58,16 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     public function panitiaEvent()
     {
         return $this->hasMany(PanitiaEventFrekuensi::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function outputKunciFrekuensiKegiatan()
+    {
+        return $this->hasMany(OutputKunciFrekuensiKegiatan::class, 'id_tgl_frekuensi');
+    }
+
+    public function tujuanEventFrekuensi()
+    {
+        return $this->hasMany(TujuanEventFrekuensi::class, 'id_tgl_event_frekuensi');
     }
 
     public function daftarMateri()
@@ -121,9 +149,33 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return $this->hasMany(KebutuhanEventFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
     }
 
+    public function rincianKebutuhanEventPersiapan()
+    {
+        return $this->hasManyThrough(
+            RincianKebutuhanEventFrekuensiPersiapan::class,
+            KebutuhanEventFrekuensiPersiapan::class,
+            'id_tgl_frekuensi',
+            'id_kebutuhan_event_persiapan',
+            'id',
+            'id'
+        );
+    }
+
     public function rundownPersiapan()
     {
         return $this->hasMany(RundownTanggalFrekuensiPersiapan::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function rundownEventPersiapan()
+    {
+        return $this->hasManyThrough(
+            RundownEventFrekuensiPersiapan::class,
+            RundownTanggalFrekuensiPersiapan::class,
+            'id_tgl_frekuensi',
+            'id_tanggal_rundown_persiapan',
+            'id',
+            'id'
+        );
     }
 
     public function rincianPeserta()
@@ -131,8 +183,42 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return $this->hasMany(RincianPesertaEventFrekuensi::class, 'id_tgl_frekuensi');
     }
 
+    public function aktorPanitia()
+    {
+        return $this->hasManyThrough(
+            AktorPanitiaFrekuensiPersiapan::class,
+            PanitiaEventFrekuensiPersiapan::class,
+            'id_tgl_frekuensi',
+            'id_panitia_frekuensi_persiapan',
+            'id',
+            'id'
+        );
+    }
+
+    public function aktorSdm()
+    {
+        return $this->hasManyThrough(
+            AktorSdmEventFrekuensiPersiapan::class,
+            DaftarSDMEventFrekuensiPersiapan::class,
+            'id_tgl_frekuensi',
+            'id_daftar_sdm_frekuensi_persiapan',
+            'id',
+            'id'
+        );
+    }
+
     public function revisiPerencanaan()
     {
         return $this->hasMany(RevisiPerencanaan::class, 'id_tgl_frekuensi');
+    }
+
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function approvalLpj()
+    {
+        return $this->hasOne(ApprovalLpj::class, 'id_tgl_frekuensi');
     }
 }

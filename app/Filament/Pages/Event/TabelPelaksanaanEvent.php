@@ -136,7 +136,7 @@ class TabelPelaksanaanEvent extends Page implements HasActions, HasTable
                 Action::make('lihat_persiapan')
                     ->label('Lihat Tanggal Pelaksanaan')
                     ->icon('heroicon-o-list-bullet')
-                    ->url(fn(Model $record): string => ListFrekuensiPersiapan::getUrl(['record' => $record->id]))
+                    ->url(fn(Model $record): string => ListFrekuensiPelaksanaan::getUrl(['record' => $record->id]))
                     ->button()
             ])
             ->defaultSort('tanggal_mulai_kegiatan', 'asc');
