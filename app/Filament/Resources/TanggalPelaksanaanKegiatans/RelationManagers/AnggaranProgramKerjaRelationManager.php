@@ -34,6 +34,7 @@ use Filament\Schemas\Components\Section;
 use Illuminate\Support\HtmlString;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Models\CatatanAnggaran;
+use App\Models\SumberDana;
 use App\Utils\Event\EventPlanningHelper;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -312,6 +313,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     })
                     ->dehydrated(true),
                 Select::make('id_sumber_dana')
+                    ->required()
+                    ->default(function () {
+                        return SumberDana::first()?->id ?? null;
+                    })
                     ->relationship('sumberDana', 'sumber_dana'),
                 Placeholder::make('grand_total')
                     ->label('Total budget line')
