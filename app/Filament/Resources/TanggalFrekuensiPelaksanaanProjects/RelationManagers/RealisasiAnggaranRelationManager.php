@@ -6,6 +6,9 @@ use App\Models\RealisasiAnggaran;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Hidden;
+use Filament\Schemas\Components\Section;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -24,6 +27,8 @@ use Filament\Tables\Columns\Summarizers\Summarizer;
 use Illuminate\Support\HtmlString;
 use Illuminate\Database\Query\Builder;
 use App\Utils\Budget\LpjBudgetHelper;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Notifications\Notification;
 
 class RealisasiAnggaranRelationManager extends RelationManager
 {
@@ -33,6 +38,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
     protected $listeners = [
         'lpjSubmitted' => 'refreshRelation',
+        'refreshRelation' => 'refreshRelation',
     ];
 
     public function refreshRelation()
@@ -42,13 +48,31 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if ($this->getOwnerRecord()->lpj_submitted_at !== null) {
+        $owner = $this->getOwnerRecord();
+
+        // Check if current user is the owner (PIC) or SUPER_ADMIN
+        $isPicOrAdmin = false;
+        if (auth()->user()?->employee?->id == $owner->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
+            $isPicOrAdmin = true;
+        }
+
+        if (!$isPicOrAdmin) {
             return true;
         }
 
-        if (auth()->user()->employee->id == $this->ownerRecord->id_employee || auth()->user()->hasRole('SUPER_ADMIN')) {
+        // If not submitted, it is editable
+        if ($owner->lpj_submitted_at === null) {
             return false;
         }
+
+        // If submitted, check approval status
+        $approval = $owner->approvalLpj;
+        if ($approval) {
+            if (in_array($approval->status_approved, \App\Enums\StatusApproval::showForEditable())) {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -80,6 +104,11 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             $set('id_satuan_volume', $item->kategoriItemAnggaran->id_satuan_volume ?? null);
                         }
                     }),
+                Select::make('id_nota_realisasi_anggaran')
+                    ->label('Nota Realisasi Anggaran')
+                    ->options(fn($livewire) => \App\Models\NotaRealisasiAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $livewire->getOwnerRecord()->id)->pluck('nama_nota', 'id')->toArray())
+                    ->searchable()
+                    ->preload(),
                 Textarea::make('keterangan')
                     ->rows(3)
                     ->columnSpanFull(),
@@ -115,6 +144,10 @@ class RealisasiAnggaranRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('keterangan')
             ->columns([
+                SelectColumn::make('id_nota_realisasi_anggaran')
+                    ->label('Nota')
+                    ->options(fn($livewire) => \App\Models\NotaRealisasiAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $livewire->getOwnerRecord()->id)->pluck('nama_nota', 'id')->toArray())
+                    ->disabled(fn() => $this->isReadOnly()),
                 ColumnGroup::make('KETERANGAN')
                     ->columns([
                         // SelectColumn::make('id_item_anggaran')
@@ -185,9 +218,11 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 // 1. Hitung total realisasi dari query
                                 $totalRealisasi = (float) $query->sum('total');
 
-                                // 2. Hitung sisa anggaran yang tersedia menggunakan helper
+                                // 2. Hitung sisa anggaran dari pengajuan pencairan yang sudah diapprove
                                 $owner = $this->getOwnerRecord();
-                                $totalAnggaran = LpjBudgetHelper::calculateAnggaranTersedia($owner);
+                                $totalAnggaran = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
+                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->sum('total_pencairan');
 
                                 // 3. Hitung surplus/defisit
                                 $diff = $totalAnggaran - $totalRealisasi;
@@ -215,7 +250,9 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ),
             ])
             ->filters([
-                //
+                SelectFilter::make('id_nota_realisasi_anggaran')
+                    ->label('Filter Berdasarkan Nota')
+                    ->options(fn($livewire) => \App\Models\NotaRealisasiAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $livewire->getOwnerRecord()->id)->pluck('nama_nota', 'id')->toArray()),
             ])
             ->headerActions([
                 CreateAction::make()
@@ -233,6 +270,301 @@ class RealisasiAnggaranRelationManager extends RelationManager
                         : 'Cetak Laporan Pertanggungjawaban (LPJ) Event'),
             ])
             ->recordActions([
+                Action::make('add_notes')
+                    ->label('Catatan realisasi')
+                    ->hidden(function () {
+                        return auth()->user()?->employee?->id == $this->getOwnerRecord()->id_employee;
+                    })
+                    ->hiddenLabel()
+                    ->icon('heroicon-m-pencil-square')
+                    ->iconButton()
+                    ->badge(function (Model $record) {
+                        return $record->catatanRealisasi->sum(function ($catatan) {
+                            return $catatan->balasanCatatanRealisasi()->count();
+                        });
+                    })
+                    ->requiresConfirmation()
+                    ->fillForm(fn(Model $record): array => [
+                        'catatanRealisasi' => $record->catatanRealisasi->map(fn($item) => [
+                            'id' => $item->id,
+                            'catatan' => $item->catatan,
+                            'balasanCatatanRealisasi' => $item->balasanCatatanRealisasi->map(fn($balasan) => [
+                                'id' => $balasan->id,
+                                'created_by' => $balasan->user->name ?? '-',
+                                'catatan' => $balasan->catatan,
+                                'created_at' => $balasan->created_at
+                            ])->toArray(),
+                        ])->toArray(),
+                    ])
+                    ->modalWidth('3xl')
+                    ->schema([
+                        Section::make('Rincian realisasi item')
+                            ->description('Data realisasi anggaran saat ini.')
+                            ->icon('heroicon-m-document-magnifying-glass')
+                            ->collapsible()
+                            ->compact()
+                            ->columns(3)
+                            ->schema([
+                                Placeholder::make('item_anggaran')
+                                    ->label('Budget item')
+                                    ->columnSpanFull()
+                                    ->content(function (Model $record) {
+                                        $nama = $record->itemAnggaran?->nama_item_anggaran ?? '-';
+                                        $keterangan = $record->keterangan ? "<br><span class='text-sm text-gray-500'>{$record->keterangan}</span>" : '';
+                                        return new HtmlString("<strong>{$nama}</strong>{$keterangan}");
+                                    }),
+
+                                Placeholder::make('q1_kuantitas')
+                                    ->label('Kuantitas (Q1)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}";
+                                    }),
+
+                                Placeholder::make('q2_frekuensi')
+                                    ->label('Frekuensi (Q2)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}";
+                                    }),
+
+                                Placeholder::make('q3_volume')
+                                    ->label('Volume (Q3)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}";
+                                    }),
+
+                                Placeholder::make('harga_satuan')
+                                    ->label('Harga Satuan')
+                                    ->content(function (Model $record) {
+                                        return 'Rp ' . number_format($record->harga_satuan, 0, ',', '.');
+                                    }),
+
+                                Placeholder::make('total')
+                                    ->label('Total Realisasi')
+                                    ->content(function (Model $record) {
+                                        return new HtmlString('<strong>Rp ' . number_format($record->total, 0, ',', '.') . '</strong>');
+                                    }),
+                            ]),
+                        \Filament\Forms\Components\Repeater::make('catatanRealisasi')
+                            ->reorderable(false)
+                            ->hiddenLabel()
+                            ->collapsible()
+                            ->cloneable()
+                            ->addActionLabel('Tambah Catatan')
+                            ->live(true)
+                            ->itemLabel(function (array $state): string {
+                                return !empty($state['catatan']) ? $state['catatan'] : 'Catatan realisasi';
+                            })
+                            ->schema([
+                                \Filament\Forms\Components\Hidden::make('id'),
+                                Textarea::make('catatan')
+                                    ->label('Catatan realisasi')
+                                    ->rows(3)
+                                    ->required(),
+                                \Filament\Infolists\Components\RepeatableEntry::make('balasanCatatanRealisasi')
+                                    ->label('Balasan')
+                                    ->table([
+                                        \Filament\Forms\Components\Repeater\TableColumn::make('Catatan'),
+                                        \Filament\Forms\Components\Repeater\TableColumn::make('Dibuat oleh'),
+                                        \Filament\Forms\Components\Repeater\TableColumn::make('Created_at')
+                                    ])
+                                    ->schema([
+                                        \Filament\Infolists\Components\TextEntry::make('catatan'),
+                                        \Filament\Infolists\Components\TextEntry::make('created_by'),
+                                        \Filament\Infolists\Components\TextEntry::make('created_at')
+                                    ])
+                            ]),
+                    ])
+                    ->modalHeading('Catatan realisasi')
+                    ->action(function (array $data, Model $record): void {
+                        if (empty($data['catatanRealisasi'])) {
+                            return;
+                        }
+
+                        $userId = auth()->id();
+                        $catatanBaru = [];
+
+                        foreach ($data['catatanRealisasi'] as $item) {
+                            if (empty($item['id'])) {
+                                $catatanBaru[] = [
+                                    'catatan' => $item['catatan'],
+                                    'created_by' => $userId,
+                                    'status' => \App\Enums\StatusCatatan::AKTIF,
+                                ];
+                            } else {
+                                $record->catatanRealisasi()->where('id', $item['id'])->update(['catatan' => $item['catatan']]);
+                            }
+                        }
+
+                        if (!empty($catatanBaru)) {
+                            $record->catatanRealisasi()->createMany($catatanBaru);
+                        }
+
+                        Notification::make()
+                            ->title('Catatan berhasil ditambahkan')
+                            ->success()
+                            ->send();
+                    })
+                    ->closeModalByClickingAway(false),
+
+                Action::make('answer_notes')
+                    ->visible(function ($record) {
+                        return auth()->user()?->employee?->id == $this->getOwnerRecord()->id_employee
+                            && $record->catatanRealisasi()->exists();
+                    })
+                    ->hiddenLabel()
+                    ->icon('heroicon-m-pencil-square')
+                    ->iconButton()
+                    ->badge(function (Model $record) {
+                        return $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                    })
+                    ->requiresConfirmation()
+                    ->modalWidth('3xl')
+                    ->fillForm(fn(Model $record): array => [
+                        'catatanRealisasi' => $record->catatanRealisasi->map(fn($item) => [
+                            'id' => $item->id,
+                            'catatan_dari' => $item->user->name ?? '-',
+                            'catatan_text' => $item->catatan,
+                            'created_at' => $item->created_at,
+                            'balasanCatatanRealisasi' => $item->balasanCatatanRealisasi->map(fn($balasan) => [
+                                'id' => $balasan->id,
+                                'created_by' => $balasan->user->name ?? '-',
+                                'catatan' => $balasan->catatan,
+                                'created_at' => $balasan->created_at,
+                            ])->toArray(),
+                        ])->toArray(),
+                    ])
+                    ->schema([
+                        Section::make('Rincian realisasi item')
+                            ->description('Data realisasi anggaran saat ini.')
+                            ->icon('heroicon-m-document-magnifying-glass')
+                            ->collapsible()
+                            ->compact()
+                            ->columns(3)
+                            ->schema([
+                                Placeholder::make('item_anggaran')
+                                    ->label('Budget item')
+                                    ->columnSpanFull()
+                                    ->content(function (Model $record) {
+                                        $nama = $record->itemAnggaran?->nama_item_anggaran ?? '-';
+                                        $keterangan = $record->keterangan ? "<br><span class='text-sm text-gray-500'>{$record->keterangan}</span>" : '';
+                                        return new HtmlString("<strong>{$nama}</strong>{$keterangan}");
+                                    }),
+
+                                Placeholder::make('q1_kuantitas')
+                                    ->label('Kuantitas (Q1)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q1_kuantitas} {$record->satuanKuantitas?->satuan_kuantitas}";
+                                    }),
+
+                                Placeholder::make('q2_frekuensi')
+                                    ->label('Frekuensi (Q2)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q2_frekuensi} {$record->satuanFrekuensi?->satuan_frekuensi}";
+                                    }),
+
+                                Placeholder::make('q3_volume')
+                                    ->label('Volume (Q3)')
+                                    ->content(function (Model $record) {
+                                        return "{$record->q3_volume} {$record->satuanVolume?->satuan_volume}";
+                                    }),
+
+                                Placeholder::make('harga_satuan')
+                                    ->label('Harga Satuan')
+                                    ->content(function (Model $record) {
+                                        return 'Rp ' . number_format($record->harga_satuan, 0, ',', '.');
+                                    }),
+
+                                Placeholder::make('total')
+                                    ->label('Total Realisasi')
+                                    ->content(function (Model $record) {
+                                        return new HtmlString('<strong>Rp ' . number_format($record->total, 0, ',', '.') . '</strong>');
+                                    }),
+                            ]),
+                        \Filament\Forms\Components\Repeater::make('catatanRealisasi')
+                            ->schema([
+                                \Filament\Forms\Components\Hidden::make('id'),
+                                TextInput::make('catatan_dari')
+                                    ->disabled()
+                                    ->columnSpan(1),
+                                TextInput::make('created_at')
+                                    ->disabled()
+                                    ->columnSpan(1),
+                                Textarea::make('catatan_text')
+                                    ->disabled()
+                                    ->columnSpanFull(),
+                                \Filament\Forms\Components\Repeater::make('balasanCatatanRealisasi')
+                                    ->reorderable(false)
+                                    ->hiddenLabel()
+                                    ->collapsible()
+                                    ->addActionLabel('Tambah balasan')
+                                    ->live(true)
+                                    ->itemLabel(function (array $state): string {
+                                        return !empty($state['catatan']) ? $state['catatan'] : 'Balasan catatan';
+                                    })
+                                    ->schema([
+                                        \Filament\Forms\Components\Hidden::make('id_catatan_realisasi')
+                                            ->default(function ($get) {
+                                                return $get('../../id');
+                                            }),
+                                        \Filament\Forms\Components\Hidden::make('created_by')
+                                            ->default(function () {
+                                                return auth()->user()->id;
+                                            }),
+                                        Textarea::make('catatan')
+                                            ->label('Balasan')
+                                            ->rows(3)
+                                            ->required(),
+                                    ])
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(2)
+                            ->addable(false)
+                            ->deletable(false)
+                            ->reorderable(false),
+                    ])
+                    ->action(function (array $data, Model $record): void {
+                        $userId = auth()->id();
+
+                        foreach ($data['catatanRealisasi'] ?? [] as $catatanData) {
+                            $catatanId = $catatanData['id'];
+                            $balasanBaru = [];
+
+                            foreach ($catatanData['balasanCatatanRealisasi'] ?? [] as $balasanData) {
+                                if (empty($balasanData['id'])) {
+                                    $balasanBaru[] = [
+                                        'catatan' => $balasanData['catatan'],
+                                        'created_by' => $userId,
+                                    ];
+                                }
+                            }
+
+                            if (!empty($balasanBaru)) {
+                                $catatan = \App\Models\CatatanRealisasi::find($catatanId);
+                                if ($catatan) {
+                                    $catatan->balasanCatatanRealisasi()->createMany($balasanBaru);
+                                }
+                            }
+                        }
+
+                        Notification::make()
+                            ->title('Balasan berhasil disimpan')
+                            ->success()
+                            ->send();
+                    })
+                    ->modalHeading('Catatan realisasi')
+                    ->closeModalByClickingAway(false),
+
+                Action::make('lihat_nota')
+                    ->label('Buka Nota')
+                    ->icon('heroicon-o-paper-clip')
+                    ->color('info')
+                    ->url(
+                        fn($record) => $record->notaRealisasiAnggaran?->attachment
+                            ? \Illuminate\Support\Facades\Storage::disk('public')->url($record->notaRealisasiAnggaran->attachment)
+                            : null
+                    )
+                    ->openUrlInNewTab()
+                    ->visible(fn($record) => $record->notaRealisasiAnggaran?->attachment !== null),
                 EditAction::make()
                     ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),

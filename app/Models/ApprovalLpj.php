@@ -17,6 +17,10 @@ class ApprovalLpj extends Model
         'stamp_waktu_approved',
     ];
 
+    protected $casts = [
+        'status_approved' => \App\Enums\StatusApproval::class,
+    ];
+
     public function tanggalFrekuensi()
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi');

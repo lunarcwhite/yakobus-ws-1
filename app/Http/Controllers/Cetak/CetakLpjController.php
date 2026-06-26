@@ -24,22 +24,58 @@ class CetakLpjController extends Controller
             'aktorPanitia',
             'rundownEventPersiapan',
             'realisasiAnggaran.itemAnggaran.kategoriItemAnggaran',
+            'realisasiAnggaran.notaRealisasiAnggaran',
             'realisasiAnggaran.satuanKuantitas',
             'realisasiAnggaran.satuanFrekuensi',
             'realisasiAnggaran.satuanVolume',
         ])->findOrFail($id);
 
         // Calculate Ketercapaian Output
-        $outputKunciList = $record->outputKunciFrekuensiKegiatan->map(function ($item) {
-            return ($item->aktual ?? '-') . ' ' . ($item->output_kunci ?? '');
-        })->filter()->implode(', ');
-        $ketercapaianOutput = $outputKunciList ?: '-';
+        $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->with('outputOutcome')
+            ->get();
+
+        $outputDetails = [];
+        foreach ($record->outputKunciFrekuensiKegiatan as $item) {
+            $isNew = true;
+            foreach ($targetOutputs as $target) {
+                if ($target->outputOutcome && 
+                    $target->outputOutcome->target === $item->target && 
+                    $target->outputOutcome->output_outcome === $item->output_kunci) {
+                    $isNew = false;
+                    break;
+                }
+            }
+
+            $label = ($item->aktual ?? '-') . ' ' . ($item->output_kunci ?? '');
+            if ($isNew) {
+                $label .= ' (Baru)';
+            }
+            $outputDetails[] = $label;
+        }
+        $ketercapaianOutput = !empty($outputDetails) ? implode(', ', $outputDetails) : '-';
 
         // Calculate Ketercapaian Tujuan
-        $tujuanList = $record->tujuanEventFrekuensi->map(function ($item) {
-            return ($item->aktual ?? '-') . ' ' . ($item->tujuan_event ?? '');
-        })->filter()->implode(', ');
-        $ketercapaianTujuan = $tujuanList ?: '-';
+        $targetTujuan = \App\Models\TujuanEvent::where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)->get();
+
+        $tujuanDetails = [];
+        foreach ($record->tujuanEventFrekuensi as $item) {
+            $isNew = true;
+            foreach ($targetTujuan as $target) {
+                if ($target->target === $item->target && 
+                    $target->tujuan_event === $item->tujuan_event) {
+                    $isNew = false;
+                    break;
+                }
+            }
+
+            $label = ($item->aktual ?? '-') . ' ' . ($item->tujuan_event ?? '');
+            if ($isNew) {
+                $label .= ' (Baru)';
+            }
+            $tujuanDetails[] = $label;
+        }
+        $ketercapaianTujuan = !empty($tujuanDetails) ? implode(', ', $tujuanDetails) : '-';
 
         // Calculate Kehadiran Peserta
         $targetPeserta = $record->rincianPeserta->count();
@@ -48,21 +84,19 @@ class CetakLpjController extends Controller
         $kehadiranPeserta = $targetPeserta > 0 ? "{$hadirPeserta} Peserta hadir ({$persenPeserta}% Hadir)" : '0 Peserta hadir (0% Hadir)';
 
         // Calculate Kehadiran Panitia
+        $totalPanitia = $record->aktorPanitia->count();
         $hadirPanitia = $record->aktorPanitia->where('kehadiran', 1)->count();
-        $kehadiranPanitia = "{$hadirPanitia} Panitia hadir";
+        $kehadiranPanitia = "{$hadirPanitia}/{$totalPanitia} Panitia hadir";
 
         // Calculate Kesesuaian Pelaksanaan
         $totalRundown = $record->rundownEventPersiapan->count();
-        $tepatWaktu = 0;
+        $terlaksana = 0;
         foreach ($record->rundownEventPersiapan as $item) {
-            if ($item->aktual_mulai && $item->jam_mulai) {
-                if (strtotime($item->aktual_mulai) <= strtotime($item->jam_mulai)) {
-                    $tepatWaktu++;
-                }
+            if ($item->aktual_mulai && $item->aktual_selesai) {
+                $terlaksana++;
             }
         }
-        $persenTepatWaktu = $totalRundown > 0 ? round(($tepatWaktu / $totalRundown) * 100) : 0;
-        $kesesuaianPelaksanaan = "{$tepatWaktu} Aktivitas terlaksana tepat waktu ({$persenTepatWaktu}% tepat waktu)";
+        $kesesuaianPelaksanaan = "{$terlaksana}/{$totalRundown} Aktivitas terlaksana";
 
         // Calculate Penyampaian Materi
         $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
@@ -72,7 +106,9 @@ class CetakLpjController extends Controller
 
         // Calculate Anggaran, Realisasi, Surplus/Defisit
         $totalRealisasi = (float) $record->realisasiAnggaran->sum('total');
-        $totalAnggaran = (float) LpjBudgetHelper::calculateAnggaranTersedia($record);
+        $totalAnggaran = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $record->id)
+            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->sum('total_pencairan');
         $diff = $totalAnggaran - $totalRealisasi;
 
         $pdf = Pdf::loadView('pdf.lpj', [

@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
+
+use App\Models\NotaPenggunaanAnggaran;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\FileUpload;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Table;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Schemas\Schema;
+use Filament\Actions\CreateAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Model;
+
+class NotaPenggunaanAnggaranRelationManager extends RelationManager
+{
+    protected static string $relationship = 'notaPenggunaanAnggaran';
+
+    protected static ?string $title = 'Nota Penggunaan Anggaran';
+
+    public function isReadOnly(): bool
+    {
+        if (auth()->user()->employee && (auth()->user()->employee->id == $this->ownerRecord->id_employee || auth()->user()->hasRole('SUPER_ADMIN'))) {
+            return false;
+        }
+        return true;
+    }
+
+    public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
+    {
+        return Tab::make('Nota Penggunaan Anggaran')
+            ->icon('heroicon-o-document-text');
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->schema([
+                TextInput::make('nama_nota')
+                    ->required()
+                    ->maxLength(255),
+                Textarea::make('deskripsi')
+                    ->maxLength(65535)
+                    ->columnSpanFull(),
+                FileUpload::make('attachment')
+                    ->label('Lampiran Nota')
+                    ->disk('public')
+                    ->directory('nota-attachments')
+                    ->required()
+                    ->openable()
+                    ->downloadable()
+                    ->columnSpanFull(),
+                Select::make('kategoriItemAnggaran')
+                    ->label('Kategori Item Anggaran Terkait')
+                    ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran')
+                    ->multiple()
+                    ->preload()
+                    ->searchable()
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('nama_nota')
+            ->columns([
+                TextColumn::make('nama_nota')
+                    ->label('Nama Nota')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('deskripsi')
+                    ->label('Deskripsi')
+                    ->multiLineFormat()
+                    ->searchable(),
+                TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
+                    ->label('Kategori Item Terkait')
+                    ->badge()
+                    ->separator(', '),
+                TextColumn::make('penggunaan_anggaran_summary')
+                    ->label('Item Penggunaan Terkait')
+                    ->state(function ($record) {
+                        return $record->penggunaanAnggaran->map(function ($penggunaan) {
+                            $namaItem = $penggunaan->itemAnggaran?->nama_item_anggaran ?? 'Item';
+                            $jumlah = 'Rp ' . number_format($penggunaan->jumlah, 0, ',', '.');
+                            return "{$namaItem} ({$jumlah})";
+                        })->toArray();
+                    })
+                    ->badge()
+                    ->color('info')
+                    ->listWithLineBreaks(),
+                ImageColumn::make('attachment')
+                    ->label('Attachment')
+                    ->disk('public')
+                    ->defaultImageUrl(fn($record) => $record->attachment ? null : '/images/default-doc.png')
+                    ->square(),
+            ])
+            ->filters([])
+            ->headerActions([
+                CreateAction::make()->visible(fn() => !$this->isReadOnly()),
+            ])
+            ->recordActions([
+                EditAction::make()->visible(fn() => !$this->isReadOnly()),
+                DeleteAction::make()->visible(fn() => !$this->isReadOnly()),
+            ]);
+    }
+}

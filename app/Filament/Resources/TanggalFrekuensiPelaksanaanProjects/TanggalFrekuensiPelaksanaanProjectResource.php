@@ -14,6 +14,7 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiap
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPenggunaanAnggaran;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas\TanggalFrekuensiPelaksanaanProjectForm;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Tables\TanggalFrekuensiPelaksanaanProjectsTable;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -80,6 +81,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             'view-persiapan' => ViewPersiapan::route('/{record}/persiapan'),
             'view-pelaksanaan' => ViewPelaksanaan::route('/{record}/pelaksanaan'),
             'view-lpj' => ViewLpj::route('/{record}/lpj'),
+            'view-penggunaan-anggaran' => ViewPenggunaanAnggaran::route('/{record}/penggunaan-anggaran'),
         ];
     }
 }
