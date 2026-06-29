@@ -22,7 +22,7 @@ class KategoriItemAnggaran extends Model
     // {
     //     static::creating(function ($model) {
     //         if (empty($model->kode_kategori_item_anggaran)) {
-
+    // 
     //             $latest = self::orderByDesc('kode_kategori_item_anggaran')->first();
     //             $next = $latest ? (floatval(explode('-', $latest->kode_kategori_item_anggaran)[1]) + 0.01) : 11001.01;
     //             $model->kode_kategori_item_anggaran = "5-{$next}";
@@ -48,5 +48,15 @@ class KategoriItemAnggaran extends Model
     public function satuanVolume()
     {
         return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
+    }
+
+    public function notaPenggunaanAnggaran()
+    {
+        return $this->belongsToMany(NotaPenggunaanAnggaran::class, 'kategori_item_anggaran_nota', 'id_kategori_item_anggaran', 'id_nota_penggunaan_anggaran');
+    }
+
+    public function notaRealisasiAnggaran()
+    {
+        return $this->belongsToMany(NotaRealisasiAnggaran::class, 'kategori_item_anggaran_nota_realisasi', 'id_kategori_item_anggaran', 'id_nota_realisasi_anggaran');
     }
 }

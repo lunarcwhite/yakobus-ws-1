@@ -254,12 +254,14 @@
     <table class="budget-table">
         <thead>
             <tr>
-                <th colspan="2" rowspan="2" style="width: 35%;">KETERANGAN</th>
+                <th rowspan="2" style="width: 12%;">KATEGORI</th>
+                <th rowspan="2" style="width: 15%;">KETERANGAN</th>
+                <th rowspan="2" style="width: 10%;">NOTA</th>
                 <th colspan="2" style="width: 13%;">KUANTITAS</th>
                 <th colspan="2" style="width: 13%;">FREKUENSI</th>
                 <th colspan="2" style="width: 13%;">VOLUME</th>
-                <th rowspan="2" style="width: 12%;">H_SATUAN</th>
-                <th rowspan="2" style="width: 14%;">JUMLAH</th>
+                <th rowspan="2" style="width: 11%;">H_SATUAN</th>
+                <th rowspan="2" style="width: 13%;">JUMLAH</th>
             </tr>
             <tr>
                 <th>Q1</th>
@@ -273,8 +275,9 @@
         <tbody>
             @forelse($record->realisasiAnggaran as $item)
             <tr>
-                <td style="width: 15%;">{{ $item->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '-' }}</td>
-                <td style="width: 20%;">{{ $item->keterangan ?? '-' }}</td>
+                <td style="width: 12%;">{{ $item->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '-' }}</td>
+                <td style="width: 15%;">{{ $item->keterangan ?? '-' }}</td>
+                <td style="width: 10%;">{{ $item->notaRealisasiAnggaran->nama_nota ?? '-' }}</td>
                 <td class="text-center">{{ $item->q1_kuantitas ?? 0 }}</td>
                 <td class="text-center">{{ $item->satuanKuantitas->satuan_kuantitas ?? '-' }}</td>
                 <td class="text-center">{{ $item->q2_frekuensi ?? 0 }}</td>
@@ -286,11 +289,11 @@
             </tr>
             @empty
             <tr>
-                <td colspan="10" class="text-center" style="font-style: italic;">Tidak ada realisasi anggaran</td>
+                <td colspan="11" class="text-center" style="font-style: italic;">Tidak ada realisasi anggaran</td>
             </tr>
             @endforelse
             <tr>
-                <td colspan="8" class="text-right" style="font-weight: bold;">TOTAL</td>
+                <td colspan="9" class="text-right" style="font-weight: bold;">TOTAL</td>
                 <td colspan="2" class="text-right" style="font-weight: bold;">Rp {{ number_format($record->realisasiAnggaran->sum('total'), 0, ',', '.') }}</td>
             </tr>
         </tbody>

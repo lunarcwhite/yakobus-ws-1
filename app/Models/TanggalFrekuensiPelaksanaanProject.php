@@ -221,4 +221,24 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasOne(ApprovalLpj::class, 'id_tgl_frekuensi');
     }
+
+    public function penggunaanAnggaran()
+    {
+        return $this->hasMany(PenggunaanAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
+
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function notaPenggunaanAnggaran()
+    {
+        return $this->hasMany(NotaPenggunaanAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
+
+    public function notaRealisasiAnggaran()
+    {
+        return $this->hasMany(NotaRealisasiAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
 }

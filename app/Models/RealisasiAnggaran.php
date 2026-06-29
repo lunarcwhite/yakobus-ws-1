@@ -9,6 +9,7 @@ class RealisasiAnggaran extends Model
     protected $fillable = [
         'id_item_anggaran',
         'id_tgl_frekuensi',
+        'id_nota_realisasi_anggaran',
         'keterangan',
         'q1_kuantitas',
         'id_satuan_kuantitas',
@@ -50,6 +51,11 @@ class RealisasiAnggaran extends Model
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi', 'id');
     }
 
+    public function notaRealisasiAnggaran()
+    {
+        return $this->belongsTo(NotaRealisasiAnggaran::class, 'id_nota_realisasi_anggaran');
+    }
+
     public function satuanKuantitas()
     {
         return $this->belongsTo(SatuanKuantitas::class, 'id_satuan_kuantitas');
@@ -63,5 +69,10 @@ class RealisasiAnggaran extends Model
     public function satuanVolume()
     {
         return $this->belongsTo(SatuanVolume::class, 'id_satuan_volume');
+    }
+
+    public function catatanRealisasi()
+    {
+        return $this->hasMany(CatatanRealisasi::class, 'id_realisasi_anggaran', 'id');
     }
 }

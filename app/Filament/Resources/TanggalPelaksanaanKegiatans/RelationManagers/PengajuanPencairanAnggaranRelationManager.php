@@ -64,10 +64,17 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 }
                             )
                             ->preload()
-                            ->required()
+                            ->required(fn() => $this->ownerRecord->frekuensi?->isMultiTanggal())
+                            ->hidden(fn() => $this->ownerRecord->frekuensi?->isSingleTanggal())
+                            ->dehydrated()
                             ->default(function () {
                                 if ($this->ownerRecord->id) {
-                                    return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)->first()->id;
+                                    $today = Carbon::today();
+                                    $closest = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                        ->get()
+                                        ->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
+                                        ->first();
+                                    return $closest?->id;
                                 }
                                 return null;
                             }),

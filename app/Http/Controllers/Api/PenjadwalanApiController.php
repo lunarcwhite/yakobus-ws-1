@@ -117,9 +117,9 @@ class PenjadwalanApiController extends Controller
             // Filter active/nonactive
             if (!$request->has('show_nonactive') || $request->input('show_nonactive') != 1) {
                 $query->where('is_active', 1)
-                      ->whereHas('penjadwalanAktivitas', function ($q) {
-                          $q->where('is_active', 1);
-                      });
+                    ->whereHas('penjadwalanAktivitas', function ($q) {
+                        $q->where('is_active', 1);
+                    });
             }
 
             // 3. Filter Date Range (Applied directly to the specific event occurrence)

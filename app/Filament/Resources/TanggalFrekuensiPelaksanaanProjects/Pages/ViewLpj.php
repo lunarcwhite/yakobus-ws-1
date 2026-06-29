@@ -13,12 +13,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RealisasiAnggaranRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\OutputKunciFrekuensiKegiatanRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\TujuanEventFrekuensiRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranPesertaRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranPanitiaRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranSdmRelationManager;
-use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RealisasiRundownRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\NotaRealisasiAnggaranRelationManager;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -27,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput;
+use Illuminate\Support\Facades\DB;
 
 class ViewLpj extends ViewRecord
 {
@@ -46,6 +42,7 @@ class ViewLpj extends ViewRecord
     {
         return [
             'linimasa' => LinimasaEventFrekuensiRelationManager::class,
+            'nota_realisasi_anggaran' => NotaRealisasiAnggaranRelationManager::class,
             'realisasi_anggaran' => RealisasiAnggaranRelationManager::class,
         ];
     }
@@ -68,6 +65,70 @@ class ViewLpj extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('import_penggunaan_anggaran')
+                ->label('Import dari Penggunaan Anggaran')
+                ->color('warning')
+                ->icon('heroicon-o-arrow-down-on-square-stack')
+                ->requiresConfirmation()
+                ->modalHeading('Import Data Penggunaan Anggaran')
+                ->modalDescription('Apakah Anda yakin ingin mengimport data dari Nota Penggunaan Anggaran dan Penggunaan Anggaran? Data baru akan ditambahkan tanpa menghapus data realisasi yang sudah ada.')
+                ->action(function (Model $record) {
+                    DB::transaction(function () use ($record) {
+                        // 1. Map of old nota ID => new nota model
+                        $notaMapping = [];
+
+                        // 3. Get all old notas
+                        $oldNotas = \App\Models\NotaPenggunaanAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $record->id)->get();
+                        foreach ($oldNotas as $oldNota) {
+                            $newAttachment = null;
+                            if ($oldNota->attachment && \Storage::disk('public')->exists($oldNota->attachment)) {
+                                $extension = pathinfo($oldNota->attachment, PATHINFO_EXTENSION);
+                                $newAttachment = 'nota-attachments/' . uniqid() . '.' . $extension;
+                                \Storage::disk('public')->copy($oldNota->attachment, $newAttachment);
+                            }
+
+                            $newNota = \App\Models\NotaRealisasiAnggaran::create([
+                                'id_tanggal_frekuensi_pelaksanaan_project' => $record->id,
+                                'nama_nota' => $oldNota->nama_nota,
+                                'deskripsi' => $oldNota->deskripsi,
+                                'attachment' => $newAttachment,
+                            ]);
+
+                            // Sync categories
+                            $newNota->kategoriItemAnggaran()->sync($oldNota->kategoriItemAnggaran->pluck('id'));
+
+                            $notaMapping[$oldNota->id] = $newNota->id;
+                        }
+
+                        // 4. Get all old penggunaan anggarans
+                        $penggunaans = \App\Models\PenggunaanAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $record->id)->get();
+                        foreach ($penggunaans as $p) {
+                            \App\Models\RealisasiAnggaran::create([
+                                'id_tgl_frekuensi' => $record->id,
+                                'id_nota_realisasi_anggaran' => $notaMapping[$p->id_nota_penggunaan_anggaran] ?? null,
+                                'id_item_anggaran' => $p->id_item_anggaran,
+                                'keterangan' => $p->jenis_pembayaran,
+                                'q1_kuantitas' => $p->kuantitas,
+                                'id_satuan_kuantitas' => $p->id_satuan_kuantitas,
+                                'q2_frekuensi' => $p->frekuensi,
+                                'id_satuan_frekuensi' => $p->id_satuan_frekuensi,
+                                'q3_volume' => $p->volume,
+                                'id_satuan_volume' => $p->id_satuan_volume,
+                                'harga_satuan' => $p->harga_satuan,
+                            ]);
+                        }
+                    });
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Data berhasil diimport dari Penggunaan Anggaran.')
+                        ->success()
+                        ->send();
+
+                    $this->dispatch('refreshRelation');
+                })
+                ->visible(fn(Model $record) => $record->lpj_submitted_at === null),
+
             Action::make('go_to_pelaksanaan')
                 ->label('Pelaksanaan Event')
                 ->color('success')
@@ -100,6 +161,11 @@ class ViewLpj extends ViewRecord
                     ]);
                     $this->record->refresh();
 
+                    \App\Models\ApprovalLpj::updateOrCreate(
+                        ['id_tgl_frekuensi' => $record->id],
+                        ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApproval::DIAJUKAN]
+                    );
+
                     \App\Models\LinimasaEventFrekuensi::updateOrCreate(
                         [
                             'id_tgl_frekuensi' => $record->id,
@@ -126,11 +192,141 @@ class ViewLpj extends ViewRecord
                     $this->dispatch('lpjSubmitted');
                 }),
 
+            Action::make('cancel_submit_lpj')
+                ->label('Batalkan Submit LPJ')
+                ->color('danger')
+                ->icon('heroicon-o-x-circle')
+                ->visible(fn(Model $record) => auth()->user()->hasRole('SUPER_ADMIN') && $record->lpj_submitted_at !== null)
+                ->requiresConfirmation()
+                ->action(function (Model $record) {
+                    $record->update([
+                        'lpj_submitted_at' => null,
+                    ]);
+                    $this->record->refresh();
+
+                    \App\Models\ApprovalLpj::where('id_tgl_frekuensi', $record->id)->delete();
+
+                    \App\Models\LinimasaEventFrekuensi::where([
+                        'id_tgl_frekuensi' => $record->id,
+                        'kegiatan' => 'Submit LPJ Event',
+                        'input_phase' => 'Reporting and Evaluation',
+                    ])->update([
+                        'status' => 0,
+                        'aktual_selesai' => null,
+                    ]);
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Submit LPJ event berhasil dibatalkan.')
+                        ->danger()
+                        ->send();
+
+                    $this->dispatch('lpjSubmitted');
+                }),
+
+            Action::make('approve_lpj')
+                ->label('Approve LPJ')
+                ->color('success')
+                ->icon('heroicon-o-check-circle')
+                ->requiresConfirmation()
+                ->visible(function (Model $record) {
+                    $user = auth()->user();
+                    $approval = $record->approvalLpj;
+                    if (!$approval) {
+                        return false;
+                    }
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                    }
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        return true;
+                    }
+                    return false;
+                })
+                ->action(function (Model $record) {
+                    $user = auth()->user();
+                    $approval = $record->approvalLpj;
+                    if (!$approval) {
+                        return;
+                    }
+
+                    if ($user->hasRole('KEPALA_UNIT')) {
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT,
+                            'stamp_waktu_under_review' => now(),
+                        ]);
+                    } else {
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+                            'stamp_waktu_approved' => now(),
+                        ]);
+                    }
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('LPJ berhasil diapprove.')
+                        ->success()
+                        ->send();
+
+                    $this->record->refresh();
+                }),
+
+            Action::make('reject_lpj')
+                ->label('Reject LPJ')
+                ->color('danger')
+                ->icon('heroicon-o-x-circle')
+                ->requiresConfirmation()
+                ->visible(function (Model $record) {
+                    $user = auth()->user();
+                    $approval = $record->approvalLpj;
+                    if (!$approval) {
+                        return false;
+                    }
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                    }
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        return true;
+                    }
+                    return false;
+                })
+                ->action(function (Model $record) {
+                    $user = auth()->user();
+                    $approval = $record->approvalLpj;
+                    if (!$approval) {
+                        return;
+                    }
+
+                    if ($user->hasRole('KEPALA_UNIT')) {
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
+                        ]);
+                    } else {
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_PLH,
+                        ]);
+                    }
+
+                    Notification::make()
+                        ->title('Berhasil!')
+                        ->body('LPJ berhasil direject.')
+                        ->danger()
+                        ->send();
+
+                    $this->record->refresh();
+                }),
+
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')
                 ->icon('heroicon-m-arrow-left')
-                ->url(fn(Model $record): string => ListFrekuensiLpj::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]))
+                ->url(function (Model $record): string {
+                    $user = auth()->user();
+                    if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN'))) {
+                        return \App\Filament\Pages\Event\ApprovalLpj::getUrl();
+                    }
+                    return ListFrekuensiLpj::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                })
         ];
     }
 
@@ -140,6 +336,35 @@ class ViewLpj extends ViewRecord
             ->components([
                 Section::make('Event')
                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
+                    ->description(function ($record) {
+                        $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
+                            ->with('outputOutcome')
+                            ->get();
+                        $actualOutputs = $record->outputKunciFrekuensiKegiatan;
+
+                        $isDifferent = false;
+                        if ($targetOutputs->count() !== $actualOutputs->count()) {
+                            $isDifferent = true;
+                        } else {
+                            foreach ($targetOutputs as $target) {
+                                if ($target->outputOutcome) {
+                                    $match = $actualOutputs->first(function ($actual) use ($target) {
+                                        return $actual->target === $target->outputOutcome->target
+                                            && $actual->output_kunci === $target->outputOutcome->output_outcome;
+                                    });
+                                    if (!$match) {
+                                        $isDifferent = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if ($isDifferent) {
+                            return new HtmlString('<span style="color: #e3a90aff; font-weight: bold;">⚠️ Warning: Data Output Kunci saat ini berbeda dengan output kunci pada fase perencanaan.</span>');
+                        }
+                        return null;
+                    })
                     ->collapsible()
                     ->schema([
                         Grid::make(2)
