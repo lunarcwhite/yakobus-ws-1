@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StatusActiveEvent;
 use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Utils\Formater\FormatRangeTanggal;
@@ -95,6 +96,7 @@ class TanggalPelaksanaanKegiatan extends Model
 
     protected $casts = [
         'frekuensi' => StatusFrekuensi::class,
+        'is_active' => StatusActiveEvent::class,
     ];
 
     protected $fillable = [
@@ -287,5 +289,10 @@ class TanggalPelaksanaanKegiatan extends Model
     public function excludeFromCalculateJp()
     {
         return $this->hasOne(ExcludeProjectFromCalculateJp::class, 'id_tanggal_pelaksanaan_kegiatan', 'id');
+    }
+
+    public function catatanNonaktifEvents()
+    {
+        return $this->hasMany(CatatanNonaktifEvent::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 }

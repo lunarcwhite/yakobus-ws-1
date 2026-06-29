@@ -16,6 +16,13 @@ class RundownEventFrekuensiPersiapan extends Model
         'aktivitas',
         'PIC',
         'lokasi',
+        'aktual_mulai',
+        'aktual_selesai',
+        'materi_tersampaikan',
+    ];
+
+    protected $casts = [
+        'materi_tersampaikan' => 'boolean',
     ];
 
     public function rundownTanggalPersiapan()

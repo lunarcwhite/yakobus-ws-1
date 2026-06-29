@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\RealisasiAnggarans\Tables;
 
-use App\Models\BulanPelaporanLPJ;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RealisasiAnggaran;
 use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
@@ -22,7 +22,7 @@ class RealisasiAnggaransTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    BulanPelaporanLPJ::query(),
+                    TanggalFrekuensiPelaksanaanProject::query(),
                     'programKerja'
                 )
                     ->withSum('realisasiAnggaran', 'total')
@@ -69,24 +69,24 @@ class RealisasiAnggaransTable
                     ->placeholder('Semua Bulan'),
             ])
             ->recordUrl(function ($record) {
-                $realisasiAnggaranId = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id');
+                $realisasiAnggaranId = RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id');
 
                 return $realisasiAnggaranId ? route('filament.admin.resources.realisasi-anggarans.view', ['record' => $realisasiAnggaranId]) : null;
             })
             ->recordActions([
                 ViewAction::make()
                     ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', [
-                        'record' => RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id'),
+                        'record' => RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id'),
                     ]))
                     ->visible(fn ($record) => ! is_null(
-                        RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id')
+                        RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id')
                     )),
                 EditAction::make()
                     ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.edit', [
-                        'record' => RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id'),
+                        'record' => RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id'),
                     ]))
                     ->visible(fn ($record) => ! is_null(
-                        RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id)->value('id')
+                        RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id')
                     )),
 
             ])

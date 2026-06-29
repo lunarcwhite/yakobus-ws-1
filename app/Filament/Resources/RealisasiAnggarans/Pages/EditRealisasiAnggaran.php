@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\RealisasiAnggarans\Pages;
 
 use App\Filament\Resources\RealisasiAnggarans\RealisasiAnggaranResource;
-use App\Models\BulanPelaporanLPJ;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RealisasiAnggaran;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -19,12 +19,22 @@ class EditRealisasiAnggaran extends EditRecord
 
         $record = $this->record;
 
-        // Update BulanPelaporanLPJ record
-        $bulanLpj = BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj);
+        $tglFrekuensi = TanggalFrekuensiPelaksanaanProject::find($record->id_tgl_frekuensi);
 
-        $data['id_program_kerja'] = $bulanLpj->programKerja->id;
-        $data['bulan_pelaporan'] = optional($record->bulanPelaporanLpj)->bulan_pelaporan;
-        $data['items'] = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id_bulan_pelaporan_lpj)
+        $data['id_program_kerja'] = optional(optional($tglFrekuensi->tanggalPelaksanaanKegiatan)->programKerja)->id;
+        
+        $months = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $data['bulan_pelaporan'] = null;
+        if ($tglFrekuensi && $tglFrekuensi->tanggal_mulai) {
+            $monthNum = (int) date('n', strtotime($tglFrekuensi->tanggal_mulai));
+            $data['bulan_pelaporan'] = $months[$monthNum] ?? null;
+        }
+
+        $data['items'] = RealisasiAnggaran::where('id_tgl_frekuensi', $record->id_tgl_frekuensi)
             ->get()
             ->map(function ($item) {
                 return [
@@ -56,22 +66,14 @@ class EditRealisasiAnggaran extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        // Update BulanPelaporanLPJ record
-        $bulanLpj = BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj);
-
-        if ($bulanLpj) {
-            $bulanLpj->update([
-                'bulan_pelaporan' => $data['bulan_pelaporan'],
-                'id_program_kerja' => $data['id_program_kerja'],
-            ]);
-        }
+        $tglFrekuensi = TanggalFrekuensiPelaksanaanProject::find($record->id_tgl_frekuensi);
 
         // Sync RealisasiAnggaran items
         $items = $data['items'] ?? [];
 
         // Delete removed items
         $existingIds = collect($items)->pluck('id')->filter()->toArray();
-        RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $bulanLpj->id)
+        RealisasiAnggaran::where('id_tgl_frekuensi', $tglFrekuensi->id)
             ->whereNotIn('id', $existingIds)
             ->delete();
 
@@ -80,7 +82,7 @@ class EditRealisasiAnggaran extends EditRecord
             RealisasiAnggaran::updateOrCreate(
                 ['id' => $item['id'] ?? null],
                 [
-                    'id_bulan_pelaporan_lpj' => $bulanLpj->id,
+                    'id_tgl_frekuensi' => $tglFrekuensi->id,
                     'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
                     'keterangan' => $item['keterangan'] ?? null,
                     'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,
@@ -106,9 +108,7 @@ class EditRealisasiAnggaran extends EditRecord
             DeleteAction::make()->action(function () {
                 $record = $this->record;
 
-                RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $record->id_bulan_pelaporan_lpj)->delete();
-
-                BulanPelaporanLPJ::find($record->id_bulan_pelaporan_lpj)?->delete();
+                RealisasiAnggaran::where('id_tgl_frekuensi', $record->id_tgl_frekuensi)->delete();
 
                 return redirect(static::getResource()::getUrl('index'));
             }),

@@ -49,11 +49,13 @@ class LinimasaEventFrekuensi extends Model
 
             // Sync parent submitted_at
             $record->checkAndUpdateParentSubmission();
+            $record->checkAndUpdateParentExecution();
         });
 
         // 3. Sync parent submitted_at ketika data disimpan (created/updated)
         static::saved(function ($record) {
             $record->checkAndUpdateParentSubmission();
+            $record->checkAndUpdateParentExecution();
         });
     }
 
@@ -116,6 +118,27 @@ class LinimasaEventFrekuensi extends Model
             if ($parent->status_persiapan !== null) {
                 $parent->update(['status_persiapan' => null]);
             }
+        }
+    }
+
+    /**
+     * Check if any task in Implementation and Monitoring is unfinished, and reset pelaksanaan_submitted_at if so.
+     */
+    public function checkAndUpdateParentExecution(): void
+    {
+        $parent = $this->tanggalFrekuensi()->first();
+        if (!$parent || $parent->pelaksanaan_submitted_at === null) {
+            return;
+        }
+
+        $linimasa = $parent->linimasaProgramKerja()
+            ->where('input_phase', 'Implementation and Monitoring')
+            ->get();
+
+        $hasUnfinished = $linimasa->isEmpty() || $linimasa->contains(fn($task) => (int)$task->status !== 1 || $task->aktual_selesai === null);
+
+        if ($hasUnfinished) {
+            $parent->update(['pelaksanaan_submitted_at' => null]);
         }
     }
 }

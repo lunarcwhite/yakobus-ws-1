@@ -12,6 +12,11 @@ class RincianPesertaEventFrekuensi extends Model
         'jenjang',
         'nama_peserta',
         'unit',
+        'kehadiran',
+    ];
+
+    protected $casts = [
+        'kehadiran' => 'boolean',
     ];
 
     public function kategoriAktor()

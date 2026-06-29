@@ -19,12 +19,22 @@ class ViewRealisasiAnggaran extends ViewRecord
     {
         $record = parent::getRecord();
 
-        $idBulanLpj = $record->id_bulan_pelaporan_lpj;
+        $idBulanLpj = $record->id_tgl_frekuensi;
 
-        $bulan = optional($record->bulanPelaporanLpj)->bulan_pelaporan;
+        $tglFrekuensi = $record->tanggalFrekuensi;
+        $months = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+        $bulan = null;
+        if ($tglFrekuensi && $tglFrekuensi->tanggal_mulai) {
+            $monthNum = (int) date('n', strtotime($tglFrekuensi->tanggal_mulai));
+            $bulan = $months[$monthNum] ?? null;
+        }
 
         // Get all related RealisasiAnggaran items
-        $items = RealisasiAnggaran::where('id_bulan_pelaporan_lpj', $idBulanLpj)
+        $items = RealisasiAnggaran::where('id_tgl_frekuensi', $idBulanLpj)
             ->with('itemAnggaran')
             ->get()
             ->map(function ($item) {
@@ -57,7 +67,7 @@ class ViewRealisasiAnggaran extends ViewRecord
     protected function getHeaderActions(): array
     {
 
-        $approval = ApprovalLpj::where('id_bulan_pelaporan_lpj', $this->record->id_bulan_pelaporan_lpj)->first();
+        $approval = ApprovalLpj::where('id_tgl_frekuensi', $this->record->id_tgl_frekuensi)->first();
 
         $alreadyApproved = $approval && $approval->status_lpj;
 
@@ -70,7 +80,7 @@ class ViewRealisasiAnggaran extends ViewRecord
                     if (! $approval) {
 
                         ApprovalLpj::create([
-                            'id_bulan_pelaporan_lpj' => $this->record->id_bulan_pelaporan_lpj,
+                            'id_tgl_frekuensi' => $this->record->id_tgl_frekuensi,
                             'status_lpj' => true,
                             'status_under_review' => false,
                             'status_approved' => false,

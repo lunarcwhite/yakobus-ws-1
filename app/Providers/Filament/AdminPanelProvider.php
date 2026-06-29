@@ -117,6 +117,10 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationDeactivation::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationEscalatedProposal::class)')
             )
             ->renderHook(
@@ -199,8 +203,9 @@ class AdminPanelProvider extends PanelProvider
                 'Approval Proposal',
                 'Approval Proposal Perencanaan',
                 'Persiapan Project',
-                'Pengajuan Laporan Honor',
                 'Pelaksanaan Project',
+                'Evaluasi dan Pelaporan',
+                'Pengajuan Laporan Honor',
                 'Pelaporan Project',
                 'Approval Pengajuan',
                 'Approval Laporan',

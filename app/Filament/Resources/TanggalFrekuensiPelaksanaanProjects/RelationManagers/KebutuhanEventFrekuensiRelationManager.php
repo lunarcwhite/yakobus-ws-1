@@ -36,7 +36,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 
 class KebutuhanEventFrekuensiRelationManager extends RelationManager
 {
-    protected static string $relationship = 'kebutuhanEventPersiapan';
+    protected static string $relationship = 'rincianKebutuhanEventPersiapan';
 
     protected static ?string $title = 'Daftar Kebutuhan';
 
@@ -87,80 +87,62 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
     {
         return $schema
             ->schema([
-                Grid::make()
-                    ->schema([
+                Select::make('id_kebutuhan_event_persiapan')
+                    ->label('Penyedia Kebutuhan')
+                    ->options(function () {
+                        return \App\Models\KebutuhanEventFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                            ->pluck('penyedia_kebutuhan', 'id');
+                    })
+                    ->required()
+                    ->searchable()
+                    ->preload()
+                    ->createOptionModalHeading('Tambah Penyedia Kebutuhan')
+                    ->createOptionForm([
                         TextInput::make('penyedia_kebutuhan')
                             ->label('Nama Penyedia')
-                            ->required()
-                            ->suffixAction(
-                                Action::make('pickOrganization')
-                                    ->icon('heroicon-o-building-office-2')
-                                    ->modalHeading('Pilih Unit Organisasi')
-                                    ->modalSubmitActionLabel('Gunakan')
-                                    ->modalWidth('lg')
-                                    ->schema([
-                                        Select::make('id_unit')
-                                            ->label('Unit')
-                                            ->options(Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray())
-                                            ->searchable()
-                                            ->preload(),
-                                    ])
-                                    ->action(function (array $data, Set $set) {
-                                        $unit = Organization::find($data['id_unit']);
-                                        if ($unit) {
-                                            $set('penyedia_kebutuhan', $unit->nama_organization);
-                                        }
-                                    })
-                            ),
+                            ->required(),
                         DatePicker::make('tanggal_mulai_dibutuhkan')
                             ->label('Tanggal Dibutuhkan')
                             ->native(false),
                     ])
+                    ->createOptionUsing(function (array $data) {
+                        $data['id_tgl_frekuensi'] = $this->getOwnerRecord()->id;
+                        return \App\Models\KebutuhanEventFrekuensiPersiapan::create($data)->id;
+                    })
                     ->columnSpanFull(),
-                Repeater::make('rincianKebutuhanEventPersiapan')
-                    ->relationship('rincianKebutuhanEventPersiapan')
-                    ->table([
-                        TableColumn::make('Jumlah')
-                            ->width('100px'),
-                        TableColumn::make('Kebutuhan'),
-                        TableColumn::make('Durasi dibutuhkan (Hari)')
-                            ->wrapHeader()
-                            ->width('50px'),
-                        TableColumn::make('Status kesiapan')
-                            ->alignCenter()
-                            ->wrapHeader()
-                            ->width('50px')
-                    ])
-                    ->schema([
-                        TextInput::make('jumlah')
-                            ->numeric()
-                            ->default(1)
-                            ->minValue(1)
-                            ->label('Jumlah')
-                            ->required(),
-
-                        Textarea::make('item_kebutuhan')
-                            ->rows(4)
-                            ->label('Kebutuhan')
-                            ->placeholder('Contoh: ATK / Konsumsi')
-                            ->required(),
-                        TextInput::make('durasi')
-                            ->numeric()
-                            ->default(1)
-                            ->minValue(1)
-                            ->label('Durasi dibutuhkan (Hari)')
-                            ->required(),
-                        Checkbox::make('status_kesiapan')
-
-                    ])
-                    ->columnSpanFull()
-                    ->addActionLabel('Tambah Item'),
+                TextInput::make('jumlah')
+                    ->numeric()
+                    ->default(1)
+                    ->minValue(1)
+                    ->label('Jumlah')
+                    ->required(),
+                TextInput::make('durasi')
+                    ->numeric()
+                    ->default(1)
+                    ->minValue(1)
+                    ->label('Durasi dibutuhkan (Hari)')
+                    ->required(),
+                Textarea::make('item_kebutuhan')
+                    ->rows(4)
+                    ->label('Kebutuhan')
+                    ->placeholder('Contoh: ATK / Konsumsi')
+                    ->required()
+                    ->columnSpanFull(),
+                Checkbox::make('status_kesiapan')
+                    ->label('Siap')
+                    ->columnSpanFull(),
             ]);
     }
 
     public function table(Table $table): Table
     {
         return $table
+            ->recordTitleAttribute('item_kebutuhan')
+            ->modifyQueryUsing(fn(Builder $query) => $query
+                ->select('rincian_kebutuhan_event_frekuensi_persiapans.*')
+                ->selectRaw('kebutuhan_event_frekuensi_persiapans.penyedia_kebutuhan as nama_penyedia')
+                ->selectRaw('kebutuhan_event_frekuensi_persiapans.tanggal_mulai_dibutuhkan as tanggal_kebutuhan')
+            )
             ->emptyStateActions([
                 Action::make('sync')
                     ->label('Sinkronisasi data kebutuhan')
@@ -200,31 +182,31 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
                     }),
             ])
             ->columns([
-                // 1. Baris Atas (Data Parent)
-                Split::make([
-                    TextColumn::make('penyedia_kebutuhan')
-                        ->weight('bold')
-                        ->icon('heroicon-o-building-office-2'),
-
-                    TextColumn::make('tanggal_mulai_dibutuhkan')
-                        ->date('d F Y')
-                        ->badge()
-                        ->color('success'),
-                ]),
-
-                // 2. Baris Bawah (Data Child)
-                Panel::make([
-                    Stack::make([
-                        ViewColumn::make('rincian')
-                            ->view('filament.tables.looping-rincian')
-                    ])
-                ])
-                    ->collapsible()
-                    ->collapsed(false), // Terbuka secara default agar langsung terlihat
+                TextColumn::make('item_kebutuhan')
+                    ->label('Kebutuhan')
+                    ->wrap()
+                    ->searchable(),
+                TextColumn::make('jumlah')
+                    ->label('Jumlah')
+                    ->alignCenter(),
+                TextColumn::make('durasi')
+                    ->label('Durasi (Hari)')
+                    ->alignCenter(),
+                CheckboxColumn::make('status_kesiapan')
+                    ->label('Ceklis Kesiapan')
+                    ->alignCenter()
+                    ->disabled(fn() => $this->isReadOnly())
+                    ->afterStateUpdated(function () {
+                        $this->updateLinimasa();
+                    }),
             ])
-            // ->contentGrid([
-            //     'md' => 1, // Memastikan tampilannya 1 baris penuh per record
-            // ])
+            ->groups([
+                Group::make('nama_penyedia')
+                    ->label('Penyedia')
+                    ->getTitleFromRecordUsing(fn($record) => $record->nama_penyedia . ($record->tanggal_kebutuhan ? " (Dibutuhkan: " . \Carbon\Carbon::parse($record->tanggal_kebutuhan)->format('d F Y') . ")" : ""))
+                    ->collapsible(),
+            ])
+            ->defaultGroup('nama_penyedia')
             ->headerActions([
                 Action::make('validate_data')
                     ->label('Validasi Data')

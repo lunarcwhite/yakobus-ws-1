@@ -1,0 +1,160 @@
+@php
+    $record = $getRecord();
+    $rekap = \App\Models\AktorPanitiaFrekuensiPersiapan::query()
+        ->join('panitia_event_frekuensi_persiapans', 'aktor_panitia_frekuensi_persiapans.id_panitia_frekuensi_persiapan', '=', 'panitia_event_frekuensi_persiapans.id')
+        ->join('peran_panitias', 'panitia_event_frekuensi_persiapans.id_peran_panitia', '=', 'peran_panitias.id')
+        ->where('panitia_event_frekuensi_persiapans.id_tgl_frekuensi', $record->id)
+        ->select('peran_panitias.peran_panitia as nama_peran')
+        ->selectRaw('count(*) as target')
+        ->selectRaw('sum(case when kehadiran = 1 then 1 else 0 end) as aktual')
+        ->groupBy('peran_panitias.peran_panitia')
+        ->get();
+@endphp
+
+<div class="rekap-container">
+    <style>
+        .rekap-container {
+            padding: 20px;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            margin-bottom: 24px;
+            color: #1f2937;
+        }
+        .dark .rekap-container {
+            background-color: #1f2937;
+            border-color: #374151;
+            color: #f3f4f6;
+        }
+        .rekap-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #f3f4f6;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+        }
+        .dark .rekap-header {
+            border-bottom-color: #374151;
+        }
+        .rekap-title {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .rekap-icon {
+            width: 20px;
+            height: 20px;
+            color: #ef4444;
+        }
+        .rekap-table-wrapper {
+            overflow-x: auto;
+        }
+        .rekap-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            text-align: left;
+        }
+        .rekap-table th {
+            padding: 12px;
+            font-weight: 500;
+            background-color: rgba(249, 250, 251, 0.5);
+            border-bottom: 1px solid #e5e7eb;
+            color: #374151;
+        }
+        .dark .rekap-table th {
+            background-color: rgba(17, 24, 39, 0.3);
+            border-bottom-color: #374151;
+            color: #d1d5db;
+        }
+        .rekap-table td {
+            padding: 12px;
+            border-bottom: 1px solid #f3f4f6;
+            color: #4b5563;
+        }
+        .dark .rekap-table td {
+            border-bottom-color: #374151;
+            color: #9ca3af;
+        }
+        .rekap-table tr:hover {
+            background-color: rgba(249, 250, 251, 0.5);
+        }
+        .dark .rekap-table tr:hover {
+            background-color: rgba(55, 65, 81, 0.2);
+        }
+        .rekap-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .badge-success {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+        .dark .badge-success {
+            background-color: rgba(22, 101, 52, 0.3);
+            color: #4ade80;
+        }
+        .badge-primary {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+        .dark .badge-primary {
+            background-color: rgba(30, 64, 175, 0.3);
+            color: #60a5fa;
+        }
+        .rekap-empty {
+            font-size: 14px;
+            color: #6b7280;
+            font-style: italic;
+        }
+        .dark .rekap-empty {
+            color: #9ca3af;
+        }
+    </style>
+
+    <div class="rekap-header">
+        <h3 class="rekap-title">
+            <svg class="rekap-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            Rekap Jumlah Kehadiran Panitia
+        </h3>
+    </div>
+
+    @if($rekap->isEmpty())
+        <p class="rekap-empty">Belum ada data panitia untuk menghitung rekap.</p>
+    @else
+        <div class="rekap-table-wrapper">
+            <table class="rekap-table">
+                <thead>
+                    <tr>
+                        <th>Peran Kepanitiaan</th>
+                        <th style="text-align: center;">Target</th>
+                        <th style="text-align: center;">Aktual Kehadiran</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($rekap as $item)
+                        <tr>
+                            <td style="font-weight: 500; color: inherit;">{{ $item->nama_peran ?? '-' }}</td>
+                            <td style="text-align: center; font-weight: 600;">{{ $item->target }}</td>
+                            <td style="text-align: center;">
+                                <span class="rekap-badge {{ $item->aktual == $item->target ? 'badge-success' : 'badge-primary' }}">
+                                    {{ $item->aktual }}
+                                </span>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</div>

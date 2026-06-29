@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\RealisasiAnggarans\Pages;
 
 use App\Filament\Resources\RealisasiAnggarans\RealisasiAnggaranResource;
-use App\Models\BulanPelaporanLPJ;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RealisasiAnggaran;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -18,12 +18,12 @@ class CreateRealisasiAnggaran extends CreateRecord
         $idProgram = $data['id_program_kerja'];
         $bulanPelaporan = $data['bulan_pelaporan'];
 
-        $dataBulanPelaporanSudahAda = BulanPelaporanLPJ::where('bulan_pelaporan', $bulanPelaporan)->where('id_program_kerja', $idProgram)->first();
+        $dataBulanPelaporanSudahAda = TanggalFrekuensiPelaksanaanProject::where('bulan_pelaporan', $bulanPelaporan)->where('id_program_kerja', $idProgram)->first();
 
         // dd($dataBulanPelaporanSudahAda);
 
         if($dataBulanPelaporanSudahAda == null){
-            $bulanLpj = BulanPelaporanLPJ::Create([
+            $bulanLpj = TanggalFrekuensiPelaksanaanProject::Create([
                 'id_program_kerja' => $idProgram,
                 'bulan_pelaporan' => $bulanPelaporan,
             ]);
@@ -36,7 +36,7 @@ class CreateRealisasiAnggaran extends CreateRecord
 
         foreach ($items as $item) {
             RealisasiAnggaran::create([
-                'id_bulan_pelaporan_lpj' => $bulanPelaporanPj,
+                'id_tgl_frekuensi' => $bulanPelaporanPj,
                 'id_item_anggaran' => $item['id_item_anggaran'] ?? null,
                 'keterangan' => $item['keterangan'] ?? null,
                 'q1_kuantitas' => $item['q1_kuantitas'] ?? 0,

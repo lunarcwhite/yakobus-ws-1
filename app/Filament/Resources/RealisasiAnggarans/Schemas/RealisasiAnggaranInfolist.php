@@ -18,7 +18,7 @@ class RealisasiAnggaranInfolist
                 Section::make('Program Kerja')
                     ->schema([
                         Group::make()->schema([
-                            TextEntry::make('bulanPelaporanLPJ.programKerja.nama_program_kerja')
+                            TextEntry::make('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                                 ->label('Nama Program Kerja')
                                 ->placeholder('-'),
                             TextEntry::make('bulan')

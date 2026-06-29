@@ -78,8 +78,11 @@ class MonitoringEvent extends Page implements HasTable
                     ->alignCenter()
                     ->label('Tanggal selesai')
                     ->sortable(),
-                IconColumn::make('is_active')
-                    ->boolean()
+                TextColumn::make('is_active')
+                    ->label('Status')
+                    ->state(fn($record) => $record->is_active->getLabel())
+                    ->color(fn($record) => $record->is_active->getColor())
+                    ->badge()
             ])
             ->filters([
                 SelectFilter::make('bulan_pelaksanaan')
