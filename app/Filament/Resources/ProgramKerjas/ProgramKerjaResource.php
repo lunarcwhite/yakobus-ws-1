@@ -61,6 +61,7 @@ class ProgramKerjaResource extends Resource
             'index' => ListProgramKerjas::route('/'),
             'create' => CreateProgramKerja::route('/create'),
             'view' => ViewProgramKerja::route('/{record}'),
+            'view-project-report' => Pages\ViewProjectReport::route('/{record}/view-project-report'),
             'edit' => EditProgramKerja::route('/{record}/edit'),
             'reject' => Pages\RejectProgramKerja::route('/{record}/edit/reject'),
             'catatan' => Pages\CatatanExecutiveProgramKerja::route('/{record}/edit/catatan'),

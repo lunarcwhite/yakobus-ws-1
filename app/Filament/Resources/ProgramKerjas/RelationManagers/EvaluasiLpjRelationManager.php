@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Filament\Resources\ProgramKerjas\RelationManagers;
+
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Filament\Tables\Grouping\Group;
+use App\Models\KegiatanOutputKunci;
+use App\Models\TujuanEvent;
+use Carbon\Carbon;
+
+class EvaluasiLpjRelationManager extends RelationManager
+{
+    protected static string $relationship = 'tanggalFrekuensiPelaksanaanProject';
+
+    protected static ?string $title = 'Evaluasi & LPJ Event';
+
+    protected static ?string $pluralModelLabel = 'Evaluasi & LPJ Event';
+
+    protected static ?string $pluralLabel = 'Evaluasi & LPJ Event';
+
+    protected static ?string $modelLabel = 'Evaluasi & LPJ Event';
+
+    public function isReadOnly(): bool
+    {
+        return true;
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('tanggal_mulai')
+            ->columns([
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Jadwal Pelaksanaan')
+                    ->getStateUsing(fn($record) => Carbon::parse($record->tanggal_mulai)->format('d M Y') . ' - ' . Carbon::parse($record->tanggal_selesai)->format('d M Y'))
+                    ->wrap(),
+                TextColumn::make('ketercapaian_output')
+                    ->label('Ketercapaian Output')
+                    ->getStateUsing(function ($record) {
+                        $targetOutputs = KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
+                            ->with('outputOutcome')
+                            ->get();
+
+                        $outputDetails = [];
+                        foreach ($record->outputKunciFrekuensiKegiatan as $item) {
+                            $isNew = true;
+                            foreach ($targetOutputs as $target) {
+                                if (
+                                    $target->outputOutcome &&
+                                    $target->outputOutcome->target === $item->target &&
+                                    $target->outputOutcome->output_outcome === $item->output_kunci
+                                ) {
+                                    $isNew = false;
+                                    break;
+                                }
+                            }
+
+                            $label = ($item->aktual ?? '-') . ' ' . ($item->output_kunci ?? '');
+                            if ($isNew) {
+                                $label .= ' (Baru)';
+                            }
+                            $outputDetails[] = $label;
+                        }
+                        return !empty($outputDetails) ? implode(', ', $outputDetails) : '-';
+                    })
+                    ->wrap(),
+                TextColumn::make('ketercapaian_tujuan')
+                    ->label('Ketercapaian Tujuan')
+                    ->getStateUsing(function ($record) {
+                        $targetTujuan = TujuanEvent::where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)->get();
+
+                        $tujuanDetails = [];
+                        foreach ($record->tujuanEventFrekuensi as $item) {
+                            $isNew = true;
+                            foreach ($targetTujuan as $target) {
+                                if (
+                                    $target->target === $item->target &&
+                                    $target->tujuan_event === $item->tujuan_event
+                                ) {
+                                    $isNew = false;
+                                    break;
+                                }
+                            }
+
+                            $label = ($item->aktual ?? '-') . ' ' . ($item->tujuan_event ?? '');
+                            if ($isNew) {
+                                $label .= ' (Baru)';
+                            }
+                            $tujuanDetails[] = $label;
+                        }
+                        return !empty($tujuanDetails) ? implode(', ', $tujuanDetails) : '-';
+                    })
+                    ->wrap(),
+                TextColumn::make('kehadiran_peserta')
+                    ->label('Kehadiran Peserta')
+                    ->getStateUsing(function ($record) {
+                        $targetPeserta = $record->rincianPeserta->count();
+                        $hadirPeserta = $record->rincianPeserta->where('kehadiran', 1)->count();
+                        $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
+                        return $targetPeserta > 0 ? "{$hadirPeserta} Peserta ({$persenPeserta}%)" : '0 Peserta (0%)';
+                    })
+                    ->wrap(),
+                TextColumn::make('kehadiran_panitia')
+                    ->label('Kehadiran Panitia')
+                    ->getStateUsing(function ($record) {
+                        $totalPanitia = $record->aktorPanitia->count();
+                        $hadirPanitia = $record->aktorPanitia->where('kehadiran', 1)->count();
+                        return "{$hadirPanitia}/{$totalPanitia} Panitia";
+                    })
+                    ->wrap(),
+                TextColumn::make('kesesuaian_pelaksanaan')
+                    ->label('Kesesuaian Pelaksanaan')
+                    ->getStateUsing(function ($record) {
+                        $totalRundown = $record->rundownEventPersiapan->count();
+                        $terlaksana = 0;
+                        foreach ($record->rundownEventPersiapan as $item) {
+                            if ($item->aktual_mulai && $item->aktual_selesai) {
+                                $terlaksana++;
+                            }
+                        }
+                        return "{$terlaksana}/{$totalRundown} Rundown";
+                    })
+                    ->wrap(),
+                TextColumn::make('penyampaian_materi')
+                    ->label('Penyampaian Materi')
+                    ->getStateUsing(function ($record) {
+                        $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
+                        $materiTersampaikan = $record->rundownEventPersiapan->where('materi_tersampaikan', 1)->count();
+                        $persenMateri = $totalMateri > 0 ? round(($materiTersampaikan / $totalMateri) * 100) : 0;
+                        return "{$materiTersampaikan} Materi ({$persenMateri}%)";
+                    })
+                    ->wrap(),
+                TextColumn::make('ketepatan_waktu_linimasa')
+                    ->label('Ketepatan Waktu Linimasa')
+                    ->getStateUsing(function ($record) {
+                        $linimasas = $record->linimasaProgramKerja;
+                        $total = $linimasas->count();
+                        if ($total === 0) {
+                            return '0/0 (0%)';
+                        }
+                        $onTime = 0;
+                        foreach ($linimasas as $task) {
+                            if ($task->status == 1 && $task->aktual_selesai && $task->rencana_selesai) {
+                                if (Carbon::parse($task->aktual_selesai)->startOfDay()->lte(Carbon::parse($task->rencana_selesai)->startOfDay())) {
+                                    $onTime++;
+                                }
+                            }
+                        }
+                        $percent = round(($onTime / $total) * 100);
+                        return "{$onTime}/{$total} Tepat Waktu ({$percent}%)";
+                    })
+                    ->wrap(),
+            ])
+            ->defaultGroup('id_tanggal_pelaksanaan_kegiatan')
+            ->groups([
+                Group::make('id_tanggal_pelaksanaan_kegiatan')
+                    ->label('Nama Kegiatan')
+                    ->collapsible()
+                    ->getTitleFromRecordUsing(fn($record) => $record->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-'),
+            ]);
+    }
+}

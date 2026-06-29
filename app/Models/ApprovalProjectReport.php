@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ApprovalProjectReport extends Model
+{
+    protected $table = 'approval_project_report';
+
+    protected $fillable = [
+        'id_program_kerja',
+        'status_report',
+        'status_under_review',
+        'stamp_waktu_under_review',
+        'status_approved',
+        'stamp_waktu_approved',
+    ];
+
+    protected $casts = [
+        'status_approved' => \App\Enums\StatusApproval::class,
+    ];
+
+    public function programKerja()
+    {
+        return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+    }
+}

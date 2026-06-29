@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ $title }}</title>
+    <style>
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 10px;
+            color: #000;
+            line-height: 1.3;
+            margin: 0;
+            padding: 0;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+        }
+
+        .header-table td {
+            border: 1px solid #000;
+            padding: 6px 10px;
+            vertical-align: middle;
+        }
+
+        .header-left {
+            font-weight: bold;
+            font-size: 12px;
+            width: 70%;
+        }
+
+        .header-right {
+            width: 30%;
+            text-align: right;
+            font-size: 9px;
+        }
+
+        .section-title {
+            font-weight: bold;
+            font-size: 11px;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            border-bottom: 2px solid #000;
+            padding-bottom: 2px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+        }
+
+        .data-table th,
+        .data-table td {
+            border: 1px solid #000;
+            padding: 4px;
+            font-size: 9px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .data-table th {
+            font-weight: bold;
+            background-color: #f2f2f2;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .page-break {
+            page-break-after: always;
+        }
+
+        .group-header {
+            font-weight: bold;
+            background-color: #e6e6e6;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Header Section -->
+    <table class="header-table">
+        <tr>
+            <td class="header-left">
+                LAPORAN KONSOLIDASI PROJECT: {{ strtoupper($record->nama_program_kerja) }}
+            </td>
+            <td class="header-right">
+                Unit/Divisi: {{ $record->organization?->nama_organization ?? '-' }}<br>
+                Tanggal Cetak: {{ date('d F Y') }}
+            </td>
+        </tr>
+    </table>
+
+    <!-- 1. INFORMASI PROJECT -->
+    <div class="section-title">1. Informasi Project</div>
+    <table class="data-table">
+        <tr>
+            <th style="width: 25%;">Nama Project</th>
+            <th style="width: 25%;">Tanggal Mulai</th>
+            <th style="width: 25%;">Tanggal Selesai</th>
+            <th style="width: 25%;">PIC Project</th>
+        </tr>
+        <tr>
+            <td>{{ $record->nama_program_kerja }}</td>
+            <td>{{ \Carbon\Carbon::parse($record->tanggal_mulai_program_kerja)->format('d F Y') }}</td>
+            <td>{{ \Carbon\Carbon::parse($record->tanggal_selesai_program_kerja)->format('d F Y') }}</td>
+            <td>
+                @php
+                $picActors = \App\Utils\Formater\ProgramKerjaPicPicker::getPicAktor($record);
+                @endphp
+                @if($picActors->isNotEmpty())
+                @foreach($picActors as $aktor)
+                - {{ $aktor->employee?->nama }}<br>
+                @endforeach
+                @else
+                -
+                @endif
+            </td>
+        </tr>
+    </table>
+
+    <!-- 2. INDIKATOR OUTCOME -->
+    <div class="section-title">2. Indikator Outcome</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 30%;">Outcome</th>
+                <th style="width: 30%;">Indikator Outcome</th>
+                <th style="width: 25%;">Aktual</th>
+                <th style="width: 15%;">Lampiran</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if($record->outcome->isNotEmpty())
+            @foreach($record->outcome as $out)
+            @if($out->indikatorOutcome->isNotEmpty())
+            @foreach($out->indikatorOutcome as $index => $ind)
+            <tr>
+                @if($index === 0)
+                <td rowspan="{{ $out->indikatorOutcome->count() }}"><strong>{{ $out->outcome }}</strong></td>
+                @endif
+                <td>{{ $ind->indikator_outcome }}</td>
+                <td>{{ $ind->aktual ?? '-' }}</td>
+                <td class="text-center">{{ $ind->attachment ? 'Ada' : '-' }}</td>
+            </tr>
+            @endforeach
+            @else
+            <tr>
+                <td><strong>{{ $out->outcome }}</strong></td>
+                <td colspan="3" class="text-center">Belum ada indikator</td>
+            </tr>
+            @endif
+            @endforeach
+            @else
+            <tr>
+                <td colspan="4" class="text-center">Tidak ada data outcome</td>
+            </tr>
+            @endif
+        </tbody>
+    </table>
+
+    <div class="page-break"></div>
+
+    <!-- 3. JADWAL & EVENT -->
+    <div class="section-title">3. Jadwal & Event</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Nama Kegiatan</th>
+                <th>Frekuensi</th>
+                <th>Planned Date</th>
+                <th>Actual Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if($record->tanggalPelaksanaanKegiatan->isNotEmpty())
+            @foreach($record->tanggalPelaksanaanKegiatan as $event)
+            @php
+            $desain = $event->tanggalPelaksanaanKegiatanDesain;
+            $plannedMulai = $desain?->tanggal_mulai_kegiatan ?? $event->tanggal_mulai_kegiatan;
+            $plannedSelesai = $desain?->tanggal_selesai_kegiatan ?? $event->tanggal_selesai_kegiatan;
+            $planned = ($plannedMulai && $plannedSelesai)
+            ? \Carbon\Carbon::parse($plannedMulai)->format('d M Y') . ' - ' . \Carbon\Carbon::parse($plannedSelesai)->format('d M Y')
+            : '-';
+
+            $actuals = \App\Utils\Event\DisplayJadwalPelaksanaan::fetch($event);
+            @endphp
+            <tr>
+                <td>{{ $event->nama_kegiatan }}</td>
+                <td class="text-center">{{ $event->frekuensi?->getLabel() ?? '-' }}</td>
+                <td class="text-center">{{ $planned }}</td>
+                <td>
+                    @foreach($actuals as $act)
+                    - {{ $act }}<br>
+                    @endforeach
+                </td>
+            </tr>
+            @endforeach
+            @else
+            <tr>
+                <td colspan="4" class="text-center">Tidak ada data jadwal event</td>
+            </tr>
+            @endif
+        </tbody>
+    </table>
+
+    <!-- 4. PROJECT BUDGET -->
+    <div class="section-title">4. Project Budget</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Item Anggaran</th>
+                <th>Kuantitas (Q1)</th>
+                <th>Frekuensi (Q2)</th>
+                <th>Volume (Q3)</th>
+                <th>Harga Satuan</th>
+                <th>Sumber Dana</th>
+                <th>Total Budget</th>
+            </tr>
+        </thead>
+        <tbody>
+            @php
+            $groupedBudget = $record->anggaranProgramKerja->groupBy(fn($item) => $item->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Lain-lain');
+            $grandTotalBudget = 0;
+            @endphp
+            @if($groupedBudget->isNotEmpty())
+            @foreach($groupedBudget as $eventGroup => $budgets)
+            <tr class="group-header">
+                <td colspan="7">Kegiatan: {{ $eventGroup }}</td>
+            </tr>
+            @foreach($budgets as $budget)
+            @php
+            $grandTotalBudget += $budget->total_budget_line;
+            @endphp
+            <tr>
+                <td>
+                    {{ $budget->itemAnggaran?->nama_item_anggaran }}<br>
+                    <span style="font-size: 8px; color: #555;">{{ $budget->keterangan }}</span>
+                </td>
+                <td class="text-center">{{ $budget->q1_kuantitas }} {{ $budget->satuanKuantitas?->satuan_kuantitas }}</td>
+                <td class="text-center">{{ $budget->q2_frekuensi }} {{ $budget->satuanFrekuensi?->satuan_frekuensi }}</td>
+                <td class="text-center">{{ $budget->q3_volume }} {{ $budget->satuanVolume?->satuan_volume }}</td>
+                <td class="text-right">Rp {{ number_format($budget->harga_satuan, 0, ',', '.') }}</td>
+                <td class="text-center"><span class="badge">{{ $budget->sumberDana?->sumber_dana }}</span></td>
+                <td class="text-right">Rp {{ number_format($budget->total_budget_line, 0, ',', '.') }}</td>
+            </tr>
+            @endforeach
+            @endforeach
+            <tr style="font-weight: bold; background-color: #f2f2f2;">
+                <td colspan="6" class="text-right">TOTAL ANGGARAN PROJECT:</td>
+                <td class="text-right">Rp {{ number_format($grandTotalBudget, 0, ',', '.') }}</td>
+            </tr>
+            @else
+            <tr>
+                <td colspan="7" class="text-center">Tidak ada data anggaran</td>
+            </tr>
+            @endif
+        </tbody>
+    </table>
+
+    <div class="page-break"></div>
+
+    <!-- 5. EVALUASI & LPJ EVENT -->
+    <div class="section-title">5. Evaluasi & LPJ Event</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Jadwal Pelaksanaan</th>
+                <th>Ketercapaian Output</th>
+                <th>Ketercapaian Tujuan</th>
+                <th>Kehadiran Peserta</th>
+                <th>Kehadiran Panitia</th>
+                <th>Kesesuaian Pelaksanaan</th>
+                <th>Penyampaian Materi</th>
+                <th>Ketepatan Waktu Linimasa</th>
+            </tr>
+        </thead>
+        <tbody>
+            @php
+            $groupedLpj = $record->tanggalFrekuensiPelaksanaanProject->groupBy(fn($item) => $item->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Lain-lain');
+            @endphp
+            @if($groupedLpj->isNotEmpty())
+            @foreach($groupedLpj as $eventGroup => $frekuensis)
+            <tr class="group-header">
+                <td colspan="8">Kegiatan: {{ $eventGroup }}</td>
+            </tr>
+            @foreach($frekuensis as $freq)
+            @php
+            // Outputs
+            $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $freq->id_tanggal_pelaksanaan_kegiatan)->with('outputOutcome')->get();
+            $outputDetails = [];
+            foreach ($freq->outputKunciFrekuensiKegiatan as $item) {
+            $isNew = true;
+            foreach ($targetOutputs as $target) {
+            if ($target->outputOutcome && $target->outputOutcome->target === $item->target && $target->outputOutcome->output_outcome === $item->output_kunci) {
+            $isNew = false;
+            break;
+            }
+            }
+            $outputDetails[] = ($item->aktual ?? '-') . ' ' . ($item->output_kunci ?? '') . ($isNew ? ' (Baru)' : '');
+            }
+            $outputStr = !empty($outputDetails) ? implode(', ', $outputDetails) : '-';
+
+            // Tujuans
+            $targetTujuan = \App\Models\TujuanEvent::where('id_tanggal_pelaksanaan_kegiatan', $freq->id_tanggal_pelaksanaan_kegiatan)->get();
+            $tujuanDetails = [];
+            foreach ($freq->tujuanEventFrekuensi as $item) {
+            $isNew = true;
+            foreach ($targetTujuan as $target) {
+            if ($target->target === $item->target && $target->tujuan_event === $item->tujuan_event) {
+            $isNew = false;
+            break;
+            }
+            }
+            $tujuanDetails[] = ($item->aktual ?? '-') . ' ' . ($item->tujuan_event ?? '') . ($isNew ? ' (Baru)' : '');
+            }
+            $tujuanStr = !empty($tujuanDetails) ? implode(', ', $tujuanDetails) : '-';
+
+            // Peserta
+            $targetPeserta = $freq->rincianPeserta->count();
+            $hadirPeserta = $freq->rincianPeserta->where('kehadiran', 1)->count();
+            $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
+            $pesertaStr = $targetPeserta > 0 ? "{$hadirPeserta} Peserta ({$persenPeserta}%)" : '0 Peserta (0%)';
+
+            // Panitia
+            $totalPanitia = $freq->aktorPanitia->count();
+            $hadirPanitia = $freq->aktorPanitia->where('kehadiran', 1)->count();
+            $panitiaStr = "{$hadirPanitia}/{$totalPanitia} Panitia";
+
+            // Rundown
+            $totalRundown = $freq->rundownEventPersiapan->count();
+            $terlaksana = 0;
+            foreach ($freq->rundownEventPersiapan as $item) {
+            if ($item->aktual_mulai && $item->aktual_selesai) {
+            $terlaksana++;
+            }
+            }
+            $rundownStr = "{$terlaksana}/{$totalRundown} Rundown";
+
+            // Materi
+            $totalMateri = $freq->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
+            $materiTersampaikan = $freq->rundownEventPersiapan->where('materi_tersampaikan', 1)->count();
+            $persenMateri = $totalMateri > 0 ? round(($materiTersampaikan / $totalMateri) * 100) : 0;
+            $materiStr = "{$materiTersampaikan} Materi ({$persenMateri}%)";
+
+            // Linimasa
+            $linimasas = $freq->linimasaProgramKerja;
+            $totalL = $linimasas->count();
+            $onTime = 0;
+            foreach ($linimasas as $task) {
+            if ($task->status == 1 && $task->aktual_selesai && $task->rencana_selesai) {
+            if (\Carbon\Carbon::parse($task->aktual_selesai)->startOfDay()->lte(\Carbon\Carbon::parse($task->rencana_selesai)->startOfDay())) {
+            $onTime++;
+            }
+            }
+            }
+            $percentL = $totalL > 0 ? round(($onTime / $totalL) * 100) : 0;
+            $linimasaStr = $totalL > 0 ? "{$onTime}/{$totalL} ({$percentL}%)" : '0/0 (0%)';
+            @endphp
+            <tr>
+                <td>{{ \Carbon\Carbon::parse($freq->tanggal_mulai)->format('d M Y') }} - {{ \Carbon\Carbon::parse($freq->tanggal_selesai)->format('d M Y') }}</td>
+                <td>{{ $outputStr }}</td>
+                <td>{{ $tujuanStr }}</td>
+                <td class="text-center">{{ $pesertaStr }}</td>
+                <td class="text-center">{{ $panitiaStr }}</td>
+                <td class="text-center">{{ $rundownStr }}</td>
+                <td class="text-center">{{ $materiStr }}</td>
+                <td class="text-center">{{ $linimasaStr }}</td>
+            </tr>
+            @endforeach
+            @endforeach
+            @else
+            <tr>
+                <td colspan="8" class="text-center">Tidak ada data LPJ</td>
+            </tr>
+            @endif
+        </tbody>
+    </table>
+
+    <!-- 6. REALISASI ANGGARAN -->
+    <div class="section-title">6. Realisasi Anggaran</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Nota</th>
+                <th>Kategori</th>
+                <th>Item Anggaran</th>
+                <th>Keterangan</th>
+                <th>Q1</th>
+                <th>Satuan</th>
+                <th>Q2</th>
+                <th>Satuan</th>
+                <th>Q3</th>
+                <th>Satuan</th>
+                <th>Harga Satuan</th>
+                <th>Total Realisasi</th>
+            </tr>
+        </thead>
+        <tbody>
+            @php
+            $groupedRealisasi = $record->realisasiAnggaran->groupBy('id_tgl_frekuensi');
+            $grandTotalRealisasi = 0;
+            @endphp
+            @if($groupedRealisasi->isNotEmpty())
+            @foreach($groupedRealisasi as $tglFrekuensiId => $realisasias)
+            @php
+                $first = $realisasias->first();
+                $event = $first->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-';
+                $tglMulai = $first->tanggalFrekuensi?->tanggal_mulai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_mulai)->format('d M Y') : '';
+                $tglSelesai = $first->tanggalFrekuensi?->tanggal_selesai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_selesai)->format('d M Y') : '';
+                $jadwal = ($tglMulai && $tglSelesai) ? " ({$tglMulai} - {$tglSelesai})" : "";
+                $groupLabel = "{$event}{$jadwal}";
+            @endphp
+            <tr class="group-header">
+                <td colspan="12">Kegiatan: {{ $groupLabel }}</td>
+            </tr>
+            @foreach($realisasias as $realisasi)
+            @php
+            $grandTotalRealisasi += $realisasi->total;
+            @endphp
+            <tr>
+                <td>{{ $realisasi->notaRealisasiAnggaran?->nama_nota ?? '-' }}</td>
+                <td>{{ $realisasi->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-' }}</td>
+                <td>{{ $realisasi->itemAnggaran?->nama_item_anggaran ?? '-' }}</td>
+                <td>{{ $realisasi->keterangan ?? '-' }}</td>
+                <td class="text-center">{{ $realisasi->q1_kuantitas }}</td>
+                <td>{{ $realisasi->satuanKuantitas?->satuan_kuantitas ?? '-' }}</td>
+                <td class="text-center">{{ $realisasi->q2_frekuensi }}</td>
+                <td>{{ $realisasi->satuanFrekuensi?->satuan_frekuensi ?? '-' }}</td>
+                <td class="text-center">{{ $realisasi->q3_volume }}</td>
+                <td>{{ $realisasi->satuanVolume?->satuan_volume ?? '-' }}</td>
+                <td class="text-right">Rp {{ number_format($realisasi->harga_satuan, 0, ',', '.') }}</td>
+                <td class="text-right">Rp {{ number_format($realisasi->total, 0, ',', '.') }}</td>
+            </tr>
+            @endforeach
+            @endforeach
+            @php
+                $totalAnggaranProject = \App\Models\AnggaranProgramKerja::where('id_program_kerja', $record->id)->sum('total_budget_line');
+                $diffProject = $totalAnggaranProject - $grandTotalRealisasi;
+            @endphp
+            <tr style="font-weight: bold; background-color: #f2f2f2;">
+                <td colspan="11" class="text-right">TOTAL ANGGARAN PROJECT:</td>
+                <td class="text-right">Rp {{ number_format($totalAnggaranProject, 0, ',', '.') }}</td>
+            </tr>
+            <tr style="font-weight: bold; background-color: #f2f2f2;">
+                <td colspan="11" class="text-right">TOTAL REALISASI PROJECT:</td>
+                <td class="text-right">Rp {{ number_format($grandTotalRealisasi, 0, ',', '.') }}</td>
+            </tr>
+            <tr style="font-weight: bold; background-color: #f2f2f2; color: {{ $diffProject >= 0 ? '#16a34a' : '#dc2626' }};">
+                <td colspan="11" class="text-right">SURPLUS / DEFISIT:</td>
+                <td class="text-right">Rp {{ number_format($diffProject, 0, ',', '.') }}</td>
+            </tr>
+            @else
+            <tr>
+                <td colspan="12" class="text-center">Tidak ada data realisasi anggaran</td>
+            </tr>
+            @endif
+        </tbody>
+    </table>
+
+</body>
+
+</html>
