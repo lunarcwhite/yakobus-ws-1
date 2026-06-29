@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\PenjadwalanGlobalApiController;
 use App\Http\Controllers\Api\PenjadwalanKelasApiController;
 use App\Http\Controllers\Api\PenjadwalanProjectApiController;
 use App\Http\Controllers\Api\ProjectApiController;
+use App\Http\Controllers\Api\PenjadwalanPublicApiController;
 use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,26 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::post('/login', [PenjadwalanAuthApiController::class, 'login']);
+
+// Public/Guest Endpoints (without login)
+Route::prefix('public')->group(function () {
+    Route::get('/categories', [PenjadwalanPublicApiController::class, 'getCategories']);
+    Route::get('/activities/conflicted/count', [PenjadwalanPublicApiController::class, 'getConflictedCount']);
+    Route::get('/holidays', [PenjadwalanPublicApiController::class, 'getHolidays']);
+    Route::get('/foundations', [PenjadwalanPublicApiController::class, 'getFoundationDays']);
+    Route::get('/units', [PenjadwalanPublicApiController::class, 'getUnits']);
+    Route::get('/kelas', [PenjadwalanPublicApiController::class, 'getKelas']);
+    Route::get('/status-approvals', [PenjadwalanPublicApiController::class, 'getStatusApprovals']);
+    Route::get('/activities', [PenjadwalanPublicApiController::class, 'getActivities']);
+    Route::get('/activities/{id}', [PenjadwalanPublicApiController::class, 'getActivity']);
+    Route::get('/units/{unit_name}/activities', [PenjadwalanPublicApiController::class, 'getActivitiesByUnit']);
+    Route::get('/penjadwalan-kelas', [PenjadwalanPublicApiController::class, 'getPenjadwalanKelas']);
+    Route::get('/penjadwalan-kelas/{id}', [PenjadwalanPublicApiController::class, 'showPenjadwalanKelas']);
+    Route::get('/penjadwalan-efektif', [PenjadwalanPublicApiController::class, 'getPenjadwalanEfektif']);
+    Route::get('/penjadwalan-efektif-kelas', [PenjadwalanPublicApiController::class, 'getPenjadwalanEfektifKelas']);
+    Route::get('/penjadwalan-efektif-kelas/calendar', [PenjadwalanPublicApiController::class, 'getPenjadwalanEfektifKelasFiltered']);
+    Route::get('/penjadwalan-efektif-kelas/{id}', [PenjadwalanPublicApiController::class, 'getPenjadwalanEfektifKelasOne']);
+});
 
 Route::middleware('auth:sanctum')->group(function () {
 
