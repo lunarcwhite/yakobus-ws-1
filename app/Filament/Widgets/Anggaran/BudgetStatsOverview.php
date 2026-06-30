@@ -26,7 +26,7 @@ class BudgetStatsOverview extends BaseWidget
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
-        
+
         session([
             'dashboard_exclude_bos' => $exclusions['exclude_bos'],
             'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
@@ -45,11 +45,11 @@ class BudgetStatsOverview extends BaseWidget
         $totalDesain = (float) $phases->sum('desain');
         $totalRencana = (float) $phases->sum('perencanaan');
         $totalRealisasi = (float) $phases->sum('persiapan');
+        $totalPelaksanaan = (float) $phases->sum('pelaksanaan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
-        
+
         $totalDicairkan = max(0.0, $totalRealisasi - $totalPelaporan);
         $sisa = max(0.0, $totalRencana - $totalRealisasi);
-        $penyerapan = $totalRencana > 0 ? round(($totalRealisasi / $totalRencana) * 100, 1) : 0;
 
         return [
             Stat::make('Total Pengajuan Awal (Desain)', FormatAngkaJadiMataUang::rupiah($totalDesain))
@@ -64,17 +64,17 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 
-            Stat::make('Total Realisasi Honor (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
-                ->description('Total pengajuan honor disetujui')
+            Stat::make('Total Penggunaan Anggaran (Pelaksanaan)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
+                ->description('Total penggunaan anggaran')
+                ->color('info'),
+
+            Stat::make('Total Honor dan Realisasi Anggaran (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
+                ->description('Total honor dan realisasi anggaran')
                 ->color('success'),
 
             Stat::make('Sisa Anggaran', FormatAngkaJadiMataUang::rupiah($sisa))
                 ->description('Sisa dana perencanaan belum direalisasikan')
                 ->color($sisa > 0 ? 'warning' : 'danger'),
-
-            Stat::make('Persentase Penyerapan', $penyerapan . '%')
-                ->description('Rasio realisasi berbanding rencana')
-                ->color($penyerapan > 90 ? 'success' : ($penyerapan > 50 ? 'warning' : 'primary')),
         ];
     }
 }

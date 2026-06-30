@@ -69,6 +69,12 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->dehydrated()
                             ->default(function () {
                                 if ($this->ownerRecord->id) {
+                                    if ($this->ownerRecord->frekuensi?->isSingleTanggal()) {
+                                        return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                            ->first()
+                                            ?->id;
+                                    }
+
                                     $today = Carbon::today();
                                     $closest = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
                                         ->get()

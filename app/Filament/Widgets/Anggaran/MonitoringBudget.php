@@ -96,6 +96,8 @@ class MonitoringBudget extends TableWidget
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                        'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                     ])
                     ->withSum([
@@ -176,9 +178,15 @@ class MonitoringBudget extends TableWidget
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),
+                TextColumn::make('budget_pelaksanaan')
+                    ->label('Execution Budget')
+                    ->state(fn($record) => (float) ($record->budget_pelaksanaan ?? 0))
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->sortable(),
                 TextColumn::make('budget_pelaporan')
                     ->label('Reporting Budget')
-                    ->state(fn($record) => (float) ($record->budget_honor ?? 0))
+                    ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),

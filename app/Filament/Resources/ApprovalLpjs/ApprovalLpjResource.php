@@ -31,6 +31,8 @@ class ApprovalLpjResource extends Resource
 
     protected static ?string $pluralLabel = 'Approval LPJ';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return ApprovalLpjForm::configure($schema);

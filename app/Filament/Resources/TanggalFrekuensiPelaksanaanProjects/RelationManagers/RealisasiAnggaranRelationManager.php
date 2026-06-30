@@ -220,9 +220,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
                                 // 2. Hitung sisa anggaran dari pengajuan pencairan yang sudah diapprove
                                 $owner = $this->getOwnerRecord();
-                                $totalAnggaran = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
-                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                                    ->sum('total_pencairan');
+                                $totalAnggaran = LpjBudgetHelper::calculateTotalAnggaran($owner);
 
                                 // 3. Hitung surplus/defisit
                                 $diff = $totalAnggaran - $totalRealisasi;

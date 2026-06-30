@@ -64,6 +64,8 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
+                'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
             ])
             ->withSum([
@@ -95,16 +97,19 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $desainData = [];
         $perencanaanData = [];
         $persiapanData = [];
+        $pelaksanaanData = [];
         $pelaporanData = [];
 
         foreach ($grouped as $orgName => $orgEvents) {
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
             $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor');
-            $pelaporanVal = (float) $orgEvents->sum('budget_honor');
+            $pelaksanaanVal = (float) $orgEvents->sum('budget_pelaksanaan');
+            $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi');
+
 
             // Skip organizations with no budget to keep the chart clean
-            if ($desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0 && $pelaporanVal == 0) {
+            if ($desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0 && $pelaksanaanVal == 0 && $pelaporanVal == 0) {
                 continue;
             }
 
@@ -121,6 +126,10 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'x' => $orgName,
                 'y' => $persiapanVal,
             ];
+            $pelaksanaanData[] = [
+                'x' => $orgName,
+                'y' => $pelaksanaanVal,
+            ];
             $pelaporanData[] = [
                 'x' => $orgName,
                 'y' => $pelaporanVal,
@@ -133,6 +142,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             $desainData[] = 0;
             $perencanaanData[] = 0;
             $persiapanData[] = 0;
+            $pelaksanaanData[] = 0;
             $pelaporanData[] = 0;
         }
 
@@ -177,11 +187,15 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     'data' => $persiapanData,
                 ],
                 [
+                    'name' => 'Fase Pelaksanaan',
+                    'data' => $pelaksanaanData,
+                ],
+                [
                     'name' => 'Fase Pelaporan',
                     'data' => $pelaporanData,
                 ],
             ],
-            'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
+            'colors' => ['#6366f1', '#f59e0b', '#10b981', '#0ea5e9', '#ec4899'], // Indigo, Amber, Emerald, Sky, Pink
             'xaxis' => [
                 'categories' => $categories,
                 'labels' => [
@@ -226,11 +240,13 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     var ds = w.globals.initialSeries[0].data[dataPointIndex] || 0;
                     var pr = w.globals.initialSeries[1].data[dataPointIndex] || 0;
                     var ps = w.globals.initialSeries[2].data[dataPointIndex] || 0;
-                    var pl = w.globals.initialSeries[3].data[dataPointIndex] || 0;
+                    var pk = w.globals.initialSeries[3].data[dataPointIndex] || 0;
+                    var pl = w.globals.initialSeries[4].data[dataPointIndex] || 0;
 
                     if (typeof ds === 'object' && ds !== null) { ds = ds.y || 0; }
                     if (typeof pr === 'object' && pr !== null) { pr = pr.y || 0; }
                     if (typeof ps === 'object' && ps !== null) { ps = ps.y || 0; }
+                    if (typeof pk === 'object' && pk !== null) { pk = pk.y || 0; }
                     if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
@@ -273,6 +289,13 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                                     <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ps)}</span>
+                            </div>
+                            <div style='display: flex; align-items: center; justify-content: space-between;'>
+                                <div style='display: flex; align-items: center; gap: 8px;'>
+                                    <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #0ea5e9;'></span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Pelaksanaan</span>
+                                </div>
+                                <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pk)}</span>
                             </div>
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>

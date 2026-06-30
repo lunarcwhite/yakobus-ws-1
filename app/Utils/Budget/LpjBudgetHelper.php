@@ -24,4 +24,23 @@ class LpjBudgetHelper
 
         return $totalAnggaranEvent - $realisasiLain;
     }
+
+    /**
+     * Hitung total anggaran yang diapprove untuk frekuensi tertentu.
+     * Jika event bernilai isSingleTanggal, maka dihitung total keseluruhan pengajuan pencairan anggaran event tersebut.
+     */
+    public static function calculateTotalAnggaran(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $parent = $owner->tanggalPelaksanaanKegiatan;
+
+        if ($parent?->frekuensi?->isSingleTanggal()) {
+            return (float) $parent->pengajuanPencairanAnggaran()
+                ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                ->sum('total_pencairan');
+        }
+
+        return (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
+            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->sum('total_pencairan');
+    }
 }

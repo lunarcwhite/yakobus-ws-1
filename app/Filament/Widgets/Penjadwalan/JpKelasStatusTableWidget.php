@@ -105,24 +105,24 @@ class JpKelasStatusTableWidget extends TableWidget
                     ->tooltip('Total jam pelajaran (JP) yang dibutuhkan (termasuk penambahan JP akibat adanya bentrokan dengan acara/kegiatan lain).'),
 
                 // Icon Column: Indikator peringatan bentrok jadwal minggu ini
-                Tables\Columns\IconColumn::make('status_gangguan')
-                    ->label('Bentrokan Jadwal Non-KBM (Minggu Ini)')
-                    ->state(function (Kelas $record) {
-                        $weekStart = now()->startOfWeek();
-                        $weekEnd = now()->endOfWeek();
-                        // Mengembalikan boolean (true = ada gangguan, false = aman)
-                        return app(JpCalculator::class)->adaGangguanPembelajaranPerMinggu($record->id, $weekStart, $weekEnd);
-                    })
-                    ->alignCenter()
+                // Tables\Columns\IconColumn::make('status_gangguan')
+                //     ->label('Bentrokan Jadwal Non-KBM (Minggu Ini)')
+                //     ->state(function (Kelas $record) {
+                //         $weekStart = now()->startOfWeek();
+                //         $weekEnd = now()->endOfWeek();
+                //         // Mengembalikan boolean (true = ada gangguan, false = aman)
+                //         return app(JpCalculator::class)->adaGangguanPembelajaranPerMinggu($record->id, $weekStart, $weekEnd);
+                //     })
+                //     ->alignCenter()
 
-                    ->boolean()
-                    ->trueIcon('heroicon-o-exclamation-triangle')
-                    ->falseIcon('heroicon-o-check-circle')
-                    ->trueColor('danger')
-                    ->falseColor('success')
-                    ->tooltip(fn($state) => $state
-                        ? 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event Sekolah), atau P4 (Sosialisasi) yang menyita jam belajar efektif siswa.'
-                        : 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).'),
+                //     ->boolean()
+                //     ->trueIcon('heroicon-o-exclamation-triangle')
+                //     ->falseIcon('heroicon-o-check-circle')
+                //     ->trueColor('danger')
+                //     ->falseColor('success')
+                //     ->tooltip(fn($state) => $state
+                //         ? 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event Sekolah), atau P4 (Sosialisasi) yang menyita jam belajar efektif siswa.'
+                //         : 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).'),
             ])
             ->filters([])
             ->paginated([5, 10, 25])

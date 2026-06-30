@@ -63,7 +63,9 @@ class MonitoringEventTableWidget extends TableWidget
                 'tanggalPelaksanaanKegiatan.programKerja',
                 'tanggalPelaksanaanKegiatan.employee',
                 'tanggalPelaksanaanKegiatan.approvalProposal',
-                'linimasaProgramKerja'
+                'linimasaProgramKerja',
+                'approvalLpj',
+                'pengajuanPencairanAnggaran'
             ])
             ->where(function ($q) {
                 $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
