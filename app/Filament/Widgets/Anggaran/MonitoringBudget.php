@@ -91,6 +91,9 @@ class MonitoringBudget extends TableWidget
                 return $query
                     ->with([
                         'programKerja.organization',
+                        'approvalProposal',
+                        'pengajuanPencairanAnggaran',
+                        'tanggalFrekuensiPelaksanaanProject',
                         'linimasaProgramKerja'
                     ])
                     ->addSelect([
@@ -162,6 +165,11 @@ class MonitoringBudget extends TableWidget
                     ->badge()
                     ->getStateUsing(fn($record) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($record))
                     ->color(fn(string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
+                TextColumn::make('status_fase_event')
+                    ->label('Status Fase Event')
+                    ->badge()
+                    ->getStateUsing(fn($record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
+                    ->color(fn($record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
                 TextColumn::make('budget_desain')
                     ->label('Design Budget')
                     ->money('IDR', locale: 'id')

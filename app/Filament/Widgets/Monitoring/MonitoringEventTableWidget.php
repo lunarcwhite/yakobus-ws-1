@@ -107,7 +107,7 @@ class MonitoringEventTableWidget extends TableWidget
         if ($monthFilter) {
             $freqQuery->where(function ($q) use ($monthFilter) {
                 $q->whereMonth('tanggal_mulai', $monthFilter)
-                  ->orWhereMonth('tanggal_selesai', $monthFilter);
+                    ->orWhereMonth('tanggal_selesai', $monthFilter);
             });
         }
 
@@ -159,52 +159,52 @@ class MonitoringEventTableWidget extends TableWidget
             $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) {
                 $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
             })
-            ->where(function ($q) {
-                $q->whereNull('status_perencanaan')
-                  ->orWhere('status_perencanaan', '!=', StatusPerencanaan::APPROVED);
-            });
+                ->where(function ($q) {
+                    $q->whereNull('status_perencanaan')
+                        ->orWhere('status_perencanaan', '!=', StatusPerencanaan::APPROVED);
+                });
         } elseif ($faseFilter === 'Persiapan') {
             $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) {
                 $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
             })
-            ->where('status_perencanaan', StatusPerencanaan::APPROVED)
-            ->where(function ($q) {
-                $q->whereNull('status_persiapan')
-                  ->whereHas('linimasaProgramKerja', function ($l) {
-                      $l->where('input_phase', 'Preparation')
-                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
-                  });
-            });
+                ->where('status_perencanaan', StatusPerencanaan::APPROVED)
+                ->where(function ($q) {
+                    $q->whereNull('status_persiapan')
+                        ->whereHas('linimasaProgramKerja', function ($l) {
+                            $l->where('input_phase', 'Preparation')
+                                ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                        });
+                });
         } elseif ($faseFilter === 'Pelaksanaan') {
             $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) {
                 $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
             })
-            ->where('status_perencanaan', StatusPerencanaan::APPROVED)
-            ->where(function ($q) {
-                $q->whereNotNull('status_persiapan')
-                  ->orWhereDoesntHave('linimasaProgramKerja', function ($l) {
-                      $l->where('input_phase', 'Preparation')
-                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
-                  });
-            })
-            ->where(function ($q) {
-                $q->whereNull('tanggal_selesai')
-                  ->orWhere('tanggal_selesai', '>=', Carbon::today());
-            });
+                ->where('status_perencanaan', StatusPerencanaan::APPROVED)
+                ->where(function ($q) {
+                    $q->whereNotNull('status_persiapan')
+                        ->orWhereDoesntHave('linimasaProgramKerja', function ($l) {
+                            $l->where('input_phase', 'Preparation')
+                                ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                        });
+                })
+                ->where(function ($q) {
+                    $q->whereNull('tanggal_selesai')
+                        ->orWhere('tanggal_selesai', '>=', Carbon::today());
+                });
         } elseif ($faseFilter === 'Evaluasi') {
             $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) {
                 $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
             })
-            ->where('status_perencanaan', StatusPerencanaan::APPROVED)
-            ->where(function ($q) {
-                $q->whereNotNull('status_persiapan')
-                  ->orWhereDoesntHave('linimasaProgramKerja', function ($l) {
-                      $l->where('input_phase', 'Preparation')
-                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
-                  });
-            })
-            ->whereNotNull('tanggal_selesai')
-            ->where('tanggal_selesai', '<', Carbon::today());
+                ->where('status_perencanaan', StatusPerencanaan::APPROVED)
+                ->where(function ($q) {
+                    $q->whereNotNull('status_persiapan')
+                        ->orWhereDoesntHave('linimasaProgramKerja', function ($l) {
+                            $l->where('input_phase', 'Preparation')
+                                ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
+                        });
+                })
+                ->whereNotNull('tanggal_selesai')
+                ->where('tanggal_selesai', '<', Carbon::today());
         }
 
         return $table
@@ -217,10 +217,12 @@ class MonitoringEventTableWidget extends TableWidget
                     ->rowIndex(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                     ->label('Project')
+                    ->searchable()
                     ->wrap()
                     ->weight('semibold'),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
+                    ->searchable()
                     ->description(fn($record) => $record->nama_sub_kegiatan ?? null)
                     ->wrap()
                     ->weight('medium'),

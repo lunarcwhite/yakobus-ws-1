@@ -20,7 +20,7 @@ class JpKelasStatusTableWidget extends TableWidget
 
     protected static ?int $sort = 2;
     protected int | string | array $columnSpan = 'full';
-    protected static ?string $heading = 'Pantauan Status JP & Gangguan Kelas (Minggu Ini)';
+    protected static ?string $heading = 'Pantauan Status JP';
 
     protected string $view = 'filament.widgets.custom-table-widget';
 

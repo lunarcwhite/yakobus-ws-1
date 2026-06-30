@@ -51,6 +51,16 @@ class JpMingguanTableWidget extends TableWidget
     {
         $targetDate = Carbon::now();
 
+        // Ambil tanggal target dari filter jika ada
+        $filterTanggal = $this->tableFilters['tanggal_target']['tanggal'] ?? null;
+        $pilihanMinggu = $this->tableFilters['pilihan_minggu']['value'] ?? null;
+
+        if (!empty($filterTanggal)) {
+            $targetDate = Carbon::parse($filterTanggal);
+        } elseif ($pilihanMinggu !== null && $pilihanMinggu !== '') {
+            $targetDate = Carbon::now()->addWeeks((int) $pilihanMinggu);
+        }
+
         $calendar = app(\App\Utils\Penjadwalan\AcademicCalendar::class);
         [$minDate, $maxDate] = $calendar->getYearRange($record->id);
 
@@ -94,6 +104,18 @@ class JpMingguanTableWidget extends TableWidget
                     ->sortable()
                     ->weight('bold'),
 
+                // Kolom Rentang Tanggal
+                Tables\Columns\TextColumn::make('rentang_tanggal')
+                    ->label('Rentang Tanggal')
+                    ->state(function (Kelas $record) {
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
+                        return $weekStart->translatedFormat('d M') . ' - ' . $weekEnd->translatedFormat('d M Y');
+                    })
+                    ->alignCenter()
+                    ->color('gray')
+                    ->icon('heroicon-m-calendar')
+                    ->tooltip('Rentang tanggal minggu efektif yang sedang dipantau saat ini.'),
+
                 // Kolom Peringatan Bentrok
                 Tables\Columns\TextColumn::make('status_gangguan')
                     ->label('Bentrokan Jadwal Non-KBM')
@@ -119,9 +141,21 @@ class JpMingguanTableWidget extends TableWidget
                         'Aman' => 'heroicon-m-check-badge',
                         'Ada Bentrok' => 'heroicon-m-x-circle',
                     })
-                    ->tooltip(fn(string $state) => $state === 'Ada Bentrok'
-                        ? 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event/Lomba Sekolah), atau P4 (Sosialisasi/Pertemuan) yang menyita jam belajar efektif.'
-                        : 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).'),
+                    ->tooltip(function (Kelas $record, string $state) {
+                        if ($state === 'Aman') {
+                            return 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).';
+                        }
+                        
+                        $jpService = app(JpCalculator::class);
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
+                        $bentrokList = $jpService->getGangguanPembelajaranPerMinggu($record->id, $weekStart, $weekEnd);
+                        
+                        if (!empty($bentrokList)) {
+                            return 'Bentrokan terdeteksi dengan kegiatan: ' . implode(', ', $bentrokList);
+                        }
+                        
+                        return 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event/Lomba Sekolah), atau P4 (Sosialisasi/Pertemuan) yang menyita jam belajar efektif.';
+                    }),
 
                 // Kolom Supply Mingguan
                 Tables\Columns\TextColumn::make('supply_mingguan')
@@ -150,8 +184,69 @@ class JpMingguanTableWidget extends TableWidget
                     ->alignCenter()
                     ->color('warning')
                     ->tooltip('Total jam pelajaran (JP) yang dibutuhkan minggu ini (bertambah jika ada jam KBM yang terpotong/bentrok dengan kegiatan lain).'),
+
+                // Kolom Status Kecukupan JP (Selisih)
+                Tables\Columns\TextColumn::make('status_kecukupan')
+                    ->label('Status Kecukupan JP')
+                    ->state(function (Kelas $record) {
+                        $jpService = app(JpCalculator::class);
+                        [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
+
+                        $supply = $jpService->hitungJpSupplyPerKelasPerMinggu($record->id, $weekStart, $weekEnd);
+                        $demand = $jpService->hitungJpDemandPerKelasPerMinggu($record->id, $weekStart, $weekEnd);
+
+                        return $supply - $demand;
+                    })
+                    ->formatStateUsing(function (float $state) {
+                        $formatted = round(abs($state), 1) . ' JP';
+                        if ($state < 0) {
+                            return "Kurang {$formatted}";
+                        } elseif ($state > 0) {
+                            return "Lebih {$formatted}";
+                        }
+                        return 'Sesuai (0 JP)';
+                    })
+                    ->badge()
+                    ->alignCenter()
+                    ->color(fn(float $state): string => match (true) {
+                        $state < 0 => 'danger',
+                        $state > 0 => 'success',
+                        default => 'gray',
+                    })
+                    ->icon(fn(float $state): string => match (true) {
+                        $state < 0 => 'heroicon-m-minus-circle',
+                        $state > 0 => 'heroicon-m-plus-circle',
+                        default => 'heroicon-m-check-circle',
+                    })
+                    ->tooltip(function (float $state) {
+                        if ($state < 0) {
+                            return 'Kekurangan Jam Pelajaran (JP) efektif minggu ini karena adanya bentrokan atau pemotongan jadwal.';
+                        } elseif ($state > 0) {
+                            return 'Kelebihan Jam Pelajaran (JP) efektif tersedia dibandingkan kebutuhan KBM minggu ini.';
+                        }
+                        return 'Jumlah JP tersedia tepat sesuai dengan kebutuhan KBM minggu ini.';
+                    }),
             ])
-            ->filters([])
+            ->filters([
+                Tables\Filters\SelectFilter::make('pilihan_minggu')
+                    ->label('Pilih Minggu')
+                    ->options([
+                        '-1' => 'Minggu Lalu',
+                        '0' => 'Minggu Ini',
+                        '1' => 'Minggu Depan',
+                        '2' => '2 Minggu Ke Depan',
+                        '3' => '3 Minggu Ke Depan',
+                    ])
+                    ->default('0')
+                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query) => $query),
+
+                Tables\Filters\Filter::make('tanggal_target')
+                    ->form([
+                        \Filament\Forms\Components\DatePicker::make('tanggal')
+                            ->label('Pilih Tanggal Kustom')
+                            ->placeholder('Pilih tanggal di minggu tujuan...'),
+                    ]),
+            ])
             ->paginated([5, 10, 25, 50])
             ->defaultPaginationPageOption(5);
     }

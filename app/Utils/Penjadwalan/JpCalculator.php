@@ -790,6 +790,50 @@ class JpCalculator
         });
     }
 
+    public function getGangguanPembelajaranPerMinggu(int $idKelas, $weekStart, $weekEnd): array
+    {
+        $kelas = Kelas::with('jenjang')->findOrFail($idKelas);
+        $orgId = $kelas->id_organization;
+        $version = CacheStd::getCacheVersion($orgId);
+        $statusPart = $this->getStatusApprovalCacheKeyPart();
+        
+        $startStr = Carbon::parse($weekStart)->toDateString();
+        $endStr = Carbon::parse($weekEnd)->toDateString();
+        
+        $key = CacheStd::key('get_gangguan_kelas_minggu_details', $idKelas, $startStr, $endStr, $version, $statusPart);
+
+        return CacheStd::remember($key, function () use ($kelas, $idKelas, $weekStart, $weekEnd) {
+            $idJenjang = $kelas->jenjang->id;
+
+            $weekStart = Carbon::parse($weekStart)->startOfDay();
+            $weekEnd   = Carbon::parse($weekEnd)->endOfDay();
+
+            $queryP234 = ProgramKerja::query()
+                ->whereHas('kategoriOutcome.penjadwalanKategori', fn($q) => $q->whereIn('priority', [2, 3, 4]))
+                ->whereHas('tanggalPelaksanaanKegiatan', fn($q) => $q->where('is_active', 1)->doesntHave('excludeFromCalculateJp')->whereHas('sasaranPeserta', fn($q2) => $q2->where('id_jenjang', $idJenjang)))
+                ->with(['tanggalPelaksanaanKegiatan' => fn($q) => $q->where('is_active', 1)->doesntHave('excludeFromCalculateJp')->with(['biWeeklyDates', 'tanggalFrekuensiPelaksanaanProject'])]);
+            
+            $programsP234 = $this->applyStatusApprovalFilter($queryP234)->get();
+
+            $conflicts = [];
+            foreach ($programsP234 as $p) {
+                $hasConflict = false;
+                foreach ($p->tanggalPelaksanaanKegiatan as $e) {
+                    $occurrences = $this->expandOccurrences($e, $weekStart, $weekEnd);
+                    if ($this->adaGangguanKePembelajaran($idKelas, $occurrences)) {
+                        $hasConflict = true;
+                        break;
+                    }
+                }
+                if ($hasConflict) {
+                    $conflicts[] = $p->nama_kegiatan;
+                }
+            }
+
+            return $conflicts;
+        });
+    }
+
     private function getJamEfektifPembelajaran(int $idKelas, Carbon $date): ?array
     {
         $data = PenjadwalanEfektifKelas::query()
