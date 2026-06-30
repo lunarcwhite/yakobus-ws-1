@@ -236,7 +236,6 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     ->label('Invoice Pembayaran')
                                     ->directory('invoices')
                                     ->disk('public')
-                                    ->required()
                                     ->columnSpanFull()
                                     ->downloadable()
                                     ->acceptedFileTypes(['image/*', 'application/pdf']),

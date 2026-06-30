@@ -453,6 +453,42 @@ class PengajuanPencairanAnggaransTable
                         $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
                             !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
                     ),
+                Action::make('unapprove')
+                    ->label('Batal Approve')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->visible(fn ($record) => auth()->user()?->hasRole('SUPER_ADMIN') && in_array($record->status_approval, [
+                        StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                        StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                    ]))
+                    ->action(function ($record) {
+                        $record->update([
+                            'approved_at' => null,
+                            'rejected_at' => null,
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                            'id_group_cek' => null,
+                        ]);
+
+                        Notification::make()
+                            ->title('Status approval berhasil dibatalkan')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('delete')
+                    ->label('Hapus')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->visible(fn () => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->action(function ($record) {
+                        $record->delete();
+
+                        Notification::make()
+                            ->title('Data berhasil dihapus')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
