@@ -157,7 +157,7 @@ class BudgetPhaseCalculator
                             $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
                         });
                     })
-                    ->orWhereDoesntHave('anggaranProgramKerja');
+                        ->orWhereDoesntHave('anggaranProgramKerja');
                 });
             }
         }

@@ -62,6 +62,7 @@ class MonitoringEventTableWidget extends TableWidget
             ->with([
                 'tanggalPelaksanaanKegiatan.programKerja',
                 'tanggalPelaksanaanKegiatan.employee',
+                'tanggalPelaksanaanKegiatan.approvalProposal',
                 'linimasaProgramKerja'
             ])
             ->where(function ($q) {
@@ -97,6 +98,14 @@ class MonitoringEventTableWidget extends TableWidget
         if ($orgId) {
             $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
                 $q->where('id_organization', $orgId);
+            });
+        }
+
+        $monthFilter = $this->filters['month_filter'] ?? null;
+        if ($monthFilter) {
+            $freqQuery->where(function ($q) use ($monthFilter) {
+                $q->whereMonth('tanggal_mulai', $monthFilter)
+                  ->orWhereMonth('tanggal_selesai', $monthFilter);
             });
         }
 
@@ -235,6 +244,11 @@ class MonitoringEventTableWidget extends TableWidget
                     ->getStateUsing(fn(TanggalFrekuensiPelaksanaanProject $record) => $this->getFaseBerjalan($record))
                     ->badge()
                     ->color(fn(string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
+                TextColumn::make('status_fase_event')
+                    ->label('Status Fase Event')
+                    ->getStateUsing(fn(TanggalFrekuensiPelaksanaanProject $record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
+                    ->badge()
+                    ->color(fn(TanggalFrekuensiPelaksanaanProject $record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
                 TextColumn::make('kegiatan_belum_berjalan')
                     ->label('Kegiatan Belum Selesai')
                     ->wrap()
