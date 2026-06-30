@@ -30,7 +30,12 @@ class Outcome extends Model
 
     protected $table = 'outcome';
 
-    protected $fillable = ['id_program_kerja', 'kode_outcome', 'keterangan', 'outcome'];
+    protected $fillable = [
+        'id_program_kerja',
+        'kode_outcome',
+        'keterangan',
+        'outcome'
+    ];
 
     public function programKerja()
     {

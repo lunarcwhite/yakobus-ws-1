@@ -106,9 +106,7 @@ class CetakLpjController extends Controller
 
         // Calculate Anggaran, Realisasi, Surplus/Defisit
         $totalRealisasi = (float) $record->realisasiAnggaran->sum('total');
-        $totalAnggaran = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $record->id)
-            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->sum('total_pencairan');
+        $totalAnggaran = LpjBudgetHelper::calculateTotalAnggaran($record);
         $diff = $totalAnggaran - $totalRealisasi;
 
         $pdf = Pdf::loadView('pdf.lpj', [

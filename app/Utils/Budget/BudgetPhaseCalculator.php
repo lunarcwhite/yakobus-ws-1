@@ -157,7 +157,7 @@ class BudgetPhaseCalculator
                             $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
                         });
                     })
-                    ->orWhereDoesntHave('anggaranProgramKerja');
+                        ->orWhereDoesntHave('anggaranProgramKerja');
                 });
             }
         }
@@ -197,6 +197,160 @@ class BudgetPhaseCalculator
             ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
             ->selectRaw('COALESCE(SUM(total_amount), 0)');
     }
+
+    /**
+     * Menghitung total anggaran fase Pelaksanaan (PenggunaanAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
+     * @param bool $onlyBos
+     * @return float
+     */
+    public static function getExecutionBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        $query = \App\Models\PenggunaanAnggaran::whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
+            $q->select('id')
+                ->from('tanggal_frekuensi_pelaksanaan_projects')
+                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        });
+
+        if ($onlyBos) {
+            $query->whereIn('id_item_anggaran', function ($q) use ($eventId) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                    ->whereIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        } elseif ($excludeBos) {
+            $query->whereIn('id_item_anggaran', function ($q) use ($eventId) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                    ->whereNotIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        }
+
+        return (float) $query->sum('jumlah');
+    }
+
+    /**
+     * Subquery untuk mendapatkan aggregate budget pelaksanaan (PenggunaanAnggaran) secara efisien.
+     */
+    public static function getExecutionBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    {
+        $query = \App\Models\PenggunaanAnggaran::query()
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+            });
+
+        if ($onlyBos) {
+            $query->whereIn('id_item_anggaran', function ($q) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                    ->whereIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        } elseif ($excludeBos) {
+            $query->whereIn('id_item_anggaran', function ($q) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                    ->whereNotIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        }
+
+        return $query->selectRaw('COALESCE(SUM(jumlah), 0)');
+    }
+
+    /**
+     * Menghitung total anggaran fase Pelaporan (RealisasiAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
+     * @param bool $onlyBos
+     * @return float
+     */
+    public static function getRealisasiBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        $query = \App\Models\RealisasiAnggaran::whereIn('id_tgl_frekuensi', function ($q) use ($eventId) {
+            $q->select('id')
+                ->from('tanggal_frekuensi_pelaksanaan_projects')
+                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        });
+
+        if ($onlyBos) {
+            $query->whereIn('id_item_anggaran', function ($q) use ($eventId) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                    ->whereIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        } elseif ($excludeBos) {
+            $query->whereIn('id_item_anggaran', function ($q) use ($eventId) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                    ->whereNotIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        }
+
+        return (float) $query->sum('total');
+    }
+
+    /**
+     * Subquery untuk mendapatkan aggregate budget realisasi (RealisasiAnggaran) secara efisien.
+     */
+    public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    {
+        $query = \App\Models\RealisasiAnggaran::query()
+            ->whereIn('id_tgl_frekuensi', function ($q) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+            });
+
+        if ($onlyBos) {
+            $query->whereIn('id_item_anggaran', function ($q) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                    ->whereIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        } elseif ($excludeBos) {
+            $query->whereIn('id_item_anggaran', function ($q) {
+                $q->select('id_item_anggaran')
+                    ->from('anggaran_program_kerja')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                    ->whereNotIn('id_sumber_dana', function ($sq) {
+                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        }
+
+        return $query->selectRaw('COALESCE(SUM(total), 0)');
+    }
+
+
 
     /**
      * Menerjemahkan filter menjadi opsi boolean untuk BOS dan Investasi.

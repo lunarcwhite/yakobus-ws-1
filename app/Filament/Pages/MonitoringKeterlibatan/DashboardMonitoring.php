@@ -49,7 +49,7 @@ class DashboardMonitoring extends Page
         return $form->schema([
             Section::make('Filter Dashboard')
                 ->schema([
-                    Grid::make(3)
+                    Grid::make(4)
                         ->schema([
                             Select::make('id_organization')
                                 ->label('Unit/Divisi')
@@ -79,6 +79,15 @@ class DashboardMonitoring extends Page
                                     'Pelaksanaan' => 'Pelaksanaan',
                                     'Evaluasi' => 'Evaluasi',
                                 ])
+                                ->default(''),
+                            Select::make('month_filter')
+                                ->label('Bulan')
+                                ->options(
+                                    ['' => 'Semua Bulan'] +
+                                    collect(\App\Enums\Bulan::casesTahunAjaran())
+                                        ->mapWithKeys(fn($bulan) => [$bulan->value => $bulan->getLabel()])
+                                        ->toArray()
+                                )
                                 ->default(''),
                         ])
                 ])->columnSpanFull()

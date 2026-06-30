@@ -25,6 +25,8 @@ class PengajuanAnggaranDiambilResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Konfirmasi Pengajuan';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function form(Schema $schema): Schema
     {
         return PengajuanAnggaranDiambilForm::configure($schema);

@@ -191,7 +191,8 @@ class BudgetStat
     {
         $lines = self::getBudgetStats($filters)
             ->with([
-                'tanggalPelaksanaanKegiatan',
+                'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.penggunaanAnggaran',
+                'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.realisasiAnggaran',
                 'updateAnggaranProgramKerja',
                 'itemAnggaran.kategoriItemAnggaran',
                 'honorNonEkskurs.pengajuanHonor',
@@ -213,6 +214,24 @@ class BudgetStat
             $approvedPencairan = $line->rincianItemPencairanAnggarans
                 ->filter(fn($r) => $r->pengajuanPencairanAnggaran?->status_approval === \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                 ->sum('jumlah_pengajuan');
+
+            $pelaksanaan = 0.0;
+            if ($line->tanggalPelaksanaanKegiatan) {
+                foreach ($line->tanggalPelaksanaanKegiatan->tanggalFrekuensiPelaksanaanProject as $freq) {
+                    $pelaksanaan += $freq->penggunaanAnggaran
+                        ->where('id_item_anggaran', $line->id_item_anggaran)
+                        ->sum('jumlah');
+                }
+            }
+
+            $realisasi = 0.0;
+            if ($line->tanggalPelaksanaanKegiatan) {
+                foreach ($line->tanggalPelaksanaanKegiatan->tanggalFrekuensiPelaksanaanProject as $freq) {
+                    $realisasi += $freq->realisasiAnggaran
+                        ->where('id_item_anggaran', $line->id_item_anggaran)
+                        ->sum('total');
+                }
+            }
 
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
             $date = $line->tanggalPelaksanaanKegiatan?->tanggal_mulai_kegiatan;
@@ -240,7 +259,8 @@ class BudgetStat
                 'desain' => $design,
                 'perencanaan' => $planning,
                 'persiapan' => (float) $approvedPencairan + $eventMonthApprovedHonor,
-                'pelaporan' => $eventMonthApprovedHonor,
+                'pelaksanaan' => (float) $pelaksanaan,
+                'pelaporan' => $eventMonthApprovedHonor + (float) $realisasi,
             ];
 
             // 2. Extra records for other months that have approved honors
@@ -258,6 +278,7 @@ class BudgetStat
                     'desain' => 0.0,
                     'perencanaan' => 0.0,
                     'persiapan' => $honorAmount,
+                    'pelaksanaan' => 0.0,
                     'pelaporan' => $honorAmount,
                 ];
             }
@@ -275,8 +296,9 @@ class BudgetStat
                 'desain' => $group->sum('desain'),
                 'perencanaan' => $group->sum('perencanaan'),
                 'persiapan' => $group->sum('persiapan'),
+                'pelaksanaan' => $group->sum('pelaksanaan'),
                 'pelaporan' => $group->sum('pelaporan'),
-                'total' => $group->sum('desain') + $group->sum('perencanaan') + $group->sum('persiapan') + $group->sum('pelaporan'),
+                'total' => $group->sum('desain') + $group->sum('perencanaan') + $group->sum('persiapan') + $group->sum('pelaksanaan') + $group->sum('pelaporan'),
             ])
             ->sortByDesc('total')
             ->values();
@@ -292,6 +314,7 @@ class BudgetStat
                 'desain' => $group->sum('desain'),
                 'perencanaan' => $group->sum('perencanaan'),
                 'persiapan' => $group->sum('persiapan'),
+                'pelaksanaan' => $group->sum('pelaksanaan'),
                 'pelaporan' => $group->sum('pelaporan'),
             ])
             ->sortBy(fn($item) => \App\Enums\Bulan::tryFrom($item['month_num'])?->getUrutanTahunAjaran() ?? 99)

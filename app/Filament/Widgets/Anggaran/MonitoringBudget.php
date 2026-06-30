@@ -91,11 +91,16 @@ class MonitoringBudget extends TableWidget
                 return $query
                     ->with([
                         'programKerja.organization',
+                        'approvalProposal',
+                        'pengajuanPencairanAnggaran',
+                        'tanggalFrekuensiPelaksanaanProject',
                         'linimasaProgramKerja'
                     ])
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                        'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                     ])
                     ->withSum([
@@ -160,6 +165,11 @@ class MonitoringBudget extends TableWidget
                     ->badge()
                     ->getStateUsing(fn($record) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($record))
                     ->color(fn(string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
+                TextColumn::make('status_fase_event')
+                    ->label('Status Fase Event')
+                    ->badge()
+                    ->getStateUsing(fn($record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
+                    ->color(fn($record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
                 TextColumn::make('budget_desain')
                     ->label('Design Budget')
                     ->money('IDR', locale: 'id')
@@ -176,9 +186,15 @@ class MonitoringBudget extends TableWidget
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),
+                TextColumn::make('budget_pelaksanaan')
+                    ->label('Execution Budget')
+                    ->state(fn($record) => (float) ($record->budget_pelaksanaan ?? 0))
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->sortable(),
                 TextColumn::make('budget_pelaporan')
                     ->label('Reporting Budget')
-                    ->state(fn($record) => (float) ($record->budget_honor ?? 0))
+                    ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false),
