@@ -37,10 +37,37 @@ class EvaluasiLpjRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('tanggal_mulai')
+            ->modifyQueryUsing(function ($query) {
+                $query->where(function ($q) {
+                    $q->whereHas('tanggalPelaksanaanKegiatan', function ($sub) {
+                        $sub->whereIn('frekuensi', [
+                            \App\Enums\StatusFrekuensi::Bulanan->value,
+                            \App\Enums\StatusFrekuensi::Bulan2->value,
+                            \App\Enums\StatusFrekuensi::Kuartal->value,
+                        ]);
+                    })
+                    ->orWhere(function ($subQ) {
+                        $subQ->whereHas('tanggalPelaksanaanKegiatan', function ($sub) {
+                            $sub->whereNotIn('frekuensi', [
+                                \App\Enums\StatusFrekuensi::Bulanan->value,
+                                \App\Enums\StatusFrekuensi::Bulan2->value,
+                                \App\Enums\StatusFrekuensi::Kuartal->value,
+                            ]);
+                        })
+                        ->where('tanggal_frekuensi_pelaksanaan_projects.id', function ($rawQuery) {
+                            $rawQuery->selectRaw('MIN(id)')
+                                ->from('tanggal_frekuensi_pelaksanaan_projects as tf')
+                                ->whereColumn('tf.id_tanggal_pelaksanaan_kegiatan', 'tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan');
+                        });
+                    });
+                });
+            })
             ->columns([
                 TextColumn::make('jadwal_pelaksanaan')
                     ->label('Jadwal Pelaksanaan')
-                    ->getStateUsing(fn($record) => Carbon::parse($record->tanggal_mulai)->format('d M Y') . ' - ' . Carbon::parse($record->tanggal_selesai)->format('d M Y'))
+                    ->getStateUsing(fn($record) => \App\Utils\Event\DisplayJadwalPelaksanaan::getDetailState($record))
+                    ->color(fn($record) => \App\Utils\Event\DisplayJadwalPelaksanaan::getDetailColor($record))
+                    ->tooltip(fn($record) => \App\Utils\Event\DisplayJadwalPelaksanaan::getDetailTooltip($record))
                     ->wrap(),
                 TextColumn::make('ketercapaian_output')
                     ->label('Ketercapaian Output')

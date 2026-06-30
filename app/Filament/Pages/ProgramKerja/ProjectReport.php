@@ -92,15 +92,24 @@ class ProjectReport extends Page implements HasActions, HasTable
                         $approvedEventsCount = 0;
                         foreach ($events as $event) {
                             $frekuensis = $event->tanggalFrekuensiPelaksanaanProject;
-                            $frekuensiCount = $frekuensis->count();
 
-                            if ($frekuensiCount > 0) {
-                                $approvedFrekuensiCount = $frekuensis->filter(function ($freq) {
-                                    return $freq->approvalLpj && $freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH;
-                                })->count();
+                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event->frekuensi)) {
+                                $firstFreq = $frekuensis->sortBy('tanggal_mulai')->first();
+                                if ($firstFreq) {
+                                    if ($firstFreq->approvalLpj && $firstFreq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                        $approvedEventsCount++;
+                                    }
+                                }
+                            } else {
+                                $frekuensiCount = $frekuensis->count();
+                                if ($frekuensiCount > 0) {
+                                    $approvedFrekuensiCount = $frekuensis->filter(function ($freq) {
+                                        return $freq->approvalLpj && $freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH;
+                                    })->count();
 
-                                if ($approvedFrekuensiCount === $frekuensiCount) {
-                                    $approvedEventsCount++;
+                                    if ($approvedFrekuensiCount === $frekuensiCount) {
+                                        $approvedEventsCount++;
+                                    }
                                 }
                             }
                         }
@@ -122,14 +131,30 @@ class ProjectReport extends Page implements HasActions, HasTable
                         $submittedFrekuensi = 0;
 
                         foreach ($events as $event) {
-                            foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
-                                $totalFrekuensi++;
-                                if ($freq->approvalLpj) {
-                                    if ($freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
-                                        $approvedFrekuensi++;
-                                        $submittedFrekuensi++;
-                                    } elseif ($freq->approvalLpj->status_lpj) {
-                                        $submittedFrekuensi++;
+                            $frekuensis = $event->tanggalFrekuensiPelaksanaanProject;
+                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event->frekuensi)) {
+                                $firstFreq = $frekuensis->sortBy('tanggal_mulai')->first();
+                                if ($firstFreq) {
+                                    $totalFrekuensi++;
+                                    if ($firstFreq->approvalLpj) {
+                                        if ($firstFreq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                            $approvedFrekuensi++;
+                                            $submittedFrekuensi++;
+                                        } elseif ($firstFreq->approvalLpj->status_lpj) {
+                                            $submittedFrekuensi++;
+                                        }
+                                    }
+                                }
+                            } else {
+                                foreach ($frekuensis as $freq) {
+                                    $totalFrekuensi++;
+                                    if ($freq->approvalLpj) {
+                                        if ($freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                            $approvedFrekuensi++;
+                                            $submittedFrekuensi++;
+                                        } elseif ($freq->approvalLpj->status_lpj) {
+                                            $submittedFrekuensi++;
+                                        }
                                     }
                                 }
                             }
