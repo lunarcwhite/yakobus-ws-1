@@ -25,13 +25,13 @@
                 <div style="padding: 20px; margin-bottom: 16px; border: 1px solid #fed7aa; background-color: #fff7ed; border-radius: 8px;">
                     <div style="margin-bottom: 15px;">
                         <h4 style="font-weight: 600; font-size: 16px; color: #000000;">
-                            Nama event: {{ $item->tanggalPelaksanaanKegiatan->nama_kegiatan }}
+                            Nama event: {{ optional($item->tanggalPelaksanaanKegiatan)->nama_kegiatan ?? 'Event Tidak Ditemukan' }}
                         </h4>
                         @if($item->nama_sub_kegiatan)
                         <p style="font-size: 14px; color: #4b5563;">Sub kegiatan: {{ $item->nama_sub_kegiatan }}</p>
                         @endif
                         <p style="font-size: 13px; color: #6b7280; margin-top: 5px;">
-                            PIC: <strong>{{ $item->employee->nama }}</strong>
+                            PIC: <strong>{{ optional($item->employee)->nama ?? '-' }}</strong>
                         </p>
                     </div>
 

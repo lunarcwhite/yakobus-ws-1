@@ -365,9 +365,26 @@ class ProgramKerja extends Model
         return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
     }
 
+    public function tanggalFrekuensiPelaksanaanProject()
+    {
+        return $this->hasManyThrough(
+            TanggalFrekuensiPelaksanaanProject::class,
+            TanggalPelaksanaanKegiatan::class,
+            'id_program_kerja',
+            'id_tanggal_pelaksanaan_kegiatan',
+            'id',
+            'id'
+        );
+    }
+
     public function outcome()
     {
         return $this->hasMany(Outcome::class, 'id_program_kerja');
+    }
+
+    public function indikatorOutcome()
+    {
+        return $this->hasManyThrough(IndikatorOutcome::class, Outcome::class, 'id_program_kerja', 'id_outcome');
     }
 
     public function faseProgramKerja()
@@ -399,6 +416,11 @@ class ProgramKerja extends Model
     public function updateAnggaranProgramKerja()
     {
         return $this->hasMany(UpdateAnggaranProgramKerja::class, 'id_program_kerja');
+    }
+
+    public function approvalProjectReport()
+    {
+        return $this->hasOne(ApprovalProjectReport::class, 'id_program_kerja');
     }
 
 

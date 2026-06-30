@@ -8,9 +8,29 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+use Illuminate\Support\Facades\Storage;
+
 class IndikatorOutcome extends Model
 {
     use LogsActivity;
+
+    protected static function booted(): void
+    {
+        static::updating(function ($record) {
+            if ($record->isDirty('attachment')) {
+                $oldFile = $record->getOriginal('attachment');
+                if ($oldFile && Storage::disk('public')->exists($oldFile)) {
+                    Storage::disk('public')->delete($oldFile);
+                }
+            }
+        });
+
+        static::deleted(function ($record) {
+            if ($record->attachment && Storage::disk('public')->exists($record->attachment)) {
+                Storage::disk('public')->delete($record->attachment);
+            }
+        });
+    }
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -34,6 +54,8 @@ class IndikatorOutcome extends Model
     protected $fillable = [
         'id_outcome',
         'indikator_outcome',
+        'aktual',
+        'attachment',
     ];
 
     /**
