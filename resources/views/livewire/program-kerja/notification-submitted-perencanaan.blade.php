@@ -31,7 +31,7 @@
                         <p style="font-size: 14px; color: #4b5563;">Sub kegiatan: {{ $item->nama_sub_kegiatan }}</p>
                         @endif
                         <p style="font-size: 13px; color: #6b7280; margin-top: 5px;">
-                            PIC: <strong>{{ $item->employee->nama }}</strong>
+                            PIC: <strong>{{ $item?->employee?->nama ?? '-' }}</strong>
                         </p>
                     </div>
 
