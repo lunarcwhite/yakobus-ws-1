@@ -98,8 +98,8 @@ class DashboardAnggaran extends Page
                                 ])
                                 ->default(''),
                             Toggle::make('strict_planning')
-                                ->label('Strict Planning')
-                                ->helperText('Aktifkan untuk hanya menghitung perencanaan jika sudah ada revisi budget.')
+                                ->label('Approved Planning')
+                                ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
                                 ->default(false),
                             Toggle::make('only_budgeted')
                                 ->label('Hanya Event Beranggaran')

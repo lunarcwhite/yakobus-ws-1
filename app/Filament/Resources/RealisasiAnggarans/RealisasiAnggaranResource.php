@@ -32,6 +32,9 @@ class RealisasiAnggaranResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
+    protected static bool $shouldRegisterNavigation = false;
+
+
 
     // protected static ?string $recordTitleAttribute = 'Realisasi Anggaran';
 
