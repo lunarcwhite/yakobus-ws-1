@@ -14,7 +14,10 @@ class SyncEkstrakurikulerFromApi
 
         try {
             $response = Http::timeout(30)
-                ->withHeaders(['Accept' => 'application/json'])
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
                 ->get($apiUrl);
 
             if (!$response->successful()) {

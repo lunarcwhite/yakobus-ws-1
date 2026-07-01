@@ -40,6 +40,8 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public ?string $academic_year_id = null;
     public int $bulan;
     public int $tahun;
+    public ?string $unit_id = null;
+    public ?string $pelatih_id = null;
 
     // Data hasil fetch
     public array $laporanData = [];
@@ -60,6 +62,8 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             'academic_year_id' => $this->academic_year_id,
             'bulan' => $this->bulan,
             'tahun' => $this->tahun,
+            'unit_id' => $this->unit_id,
+            'pelatih_id' => $this->pelatih_id,
         ]);
     }
 
@@ -86,8 +90,24 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                             ->options($this->getTahunOptions())
                             ->default($this->tahun)
                             ->required(),
+
+                        Select::make('unit_id')
+                            ->label('Unit')
+                            ->options($this->getUnitOptions())
+                            ->searchable()
+                            ->reactive()
+                            ->afterStateUpdated(fn (callable $set) => $set('pelatih_id', null))
+                            ->placeholder('Semua Unit'),
+
+                        Select::make('pelatih_id')
+                            ->label('Pelatih')
+                            ->options(function (callable $get) {
+                                return $this->getPelatihOptions($get('unit_id'));
+                            })
+                            ->searchable()
+                            ->placeholder('Semua Pelatih'),
                     ])
-                    ->columns(3)
+                    ->columns(5)
                     ->columnSpanFull(),
             ]);
     }
@@ -99,16 +119,23 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         $this->academic_year_id = $data['academic_year_id'] ?? null;
         $this->bulan = (int) ($data['bulan'] ?? now()->month);
         $this->tahun = (int) ($data['tahun'] ?? now()->year);
+        $this->unit_id = $data['unit_id'] ?? null;
+        $this->pelatih_id = $data['pelatih_id'] ?? null;
 
         $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
 
         try {
             $response = Http::timeout(30)
-                ->withHeaders(['Accept' => 'application/json'])
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
                 ->get($apiUrl, array_filter([
                     'academic_year_id' => $this->academic_year_id,
                     'bulan' => $this->bulan,
                     'tahun' => $this->tahun,
+                    'unit_id' => $this->unit_id,
+                    'pelatih_id' => $this->pelatih_id,
                 ]));
 
             if (!$response->successful()) {
@@ -127,17 +154,6 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
             $json = $response->json();
             $rawRows = $json['data'] ?? [];
-
-            // Filter data by Kepala Unit's Organization
-            $user = auth()->user();
-            if ($user && $user->hasRole('KEPALA_UNIT') && !$user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN'])) {
-                $userOrgName = $user->organization ? $user->organization->nama_organization : null;
-                if ($userOrgName) {
-                    $rawRows = collect($rawRows)->filter(function ($row) use ($userOrgName) {
-                        return strtolower($row['unit'] ?? '') === strtolower($userOrgName);
-                    })->values()->all();
-                }
-            }
 
             $this->laporanData = $rawRows;
 
@@ -332,7 +348,10 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         try {
             $apiUrl = rtrim(config('app.ws2_url'), '/') . '/academic-years';
             $response = Http::timeout(10)
-                ->withHeaders(['Accept' => 'application/json'])
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
                 ->get($apiUrl);
 
             if ($response->successful()) {
@@ -359,5 +378,60 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         }
 
         return $options;
+    }
+
+    protected function getUnitOptions(): array
+    {
+        try {
+            $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/units';
+            $response = Http::timeout(10)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
+                ->get($apiUrl);
+
+            if ($response->successful()) {
+                $data = $response->json('data') ?? [];
+
+                return collect($data)
+                    ->mapWithKeys(fn($item) => [$item['id'] => $item['name'] ?? $item['id']])
+                    ->toArray();
+            }
+        } catch (\Exception) {
+            // fallback
+        }
+
+        return [];
+    }
+
+    protected function getPelatihOptions(?string $unitId = null): array
+    {
+        try {
+            $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/pelatih';
+            $params = [];
+            if ($unitId) {
+                $params['unit_id'] = $unitId;
+            }
+
+            $response = Http::timeout(10)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
+                ->get($apiUrl, $params);
+
+            if ($response->successful()) {
+                $data = $response->json('data') ?? [];
+
+                return collect($data)
+                    ->mapWithKeys(fn($item) => [$item['id'] => $item['name'] ?? $item['id']])
+                    ->toArray();
+            }
+        } catch (\Exception) {
+            // fallback
+        }
+
+        return [];
     }
 }

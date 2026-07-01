@@ -18,7 +18,7 @@ class ApprovalLpj extends Model
     ];
 
     protected $casts = [
-        'status_approved' => \App\Enums\StatusApproval::class,
+        'status_approved' => \App\Enums\StatusApprovalProposal::class,
     ];
 
     public function tanggalFrekuensi()

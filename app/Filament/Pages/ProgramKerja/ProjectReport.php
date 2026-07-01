@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\ProgramKerja;
 
 use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
@@ -96,7 +97,7 @@ class ProjectReport extends Page implements HasActions, HasTable
                             if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event->frekuensi)) {
                                 $firstFreq = $frekuensis->sortBy('tanggal_mulai')->first();
                                 if ($firstFreq) {
-                                    if ($firstFreq->approvalLpj && $firstFreq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                    if ($firstFreq->approvalLpj && $firstFreq->approvalLpj->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
                                         $approvedEventsCount++;
                                     }
                                 }
@@ -104,7 +105,7 @@ class ProjectReport extends Page implements HasActions, HasTable
                                 $frekuensiCount = $frekuensis->count();
                                 if ($frekuensiCount > 0) {
                                     $approvedFrekuensiCount = $frekuensis->filter(function ($freq) {
-                                        return $freq->approvalLpj && $freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH;
+                                        return $freq->approvalLpj && $freq->approvalLpj->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE;
                                     })->count();
 
                                     if ($approvedFrekuensiCount === $frekuensiCount) {
@@ -137,7 +138,7 @@ class ProjectReport extends Page implements HasActions, HasTable
                                 if ($firstFreq) {
                                     $totalFrekuensi++;
                                     if ($firstFreq->approvalLpj) {
-                                        if ($firstFreq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                        if ($firstFreq->approvalLpj->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
                                             $approvedFrekuensi++;
                                             $submittedFrekuensi++;
                                         } elseif ($firstFreq->approvalLpj->status_lpj) {
@@ -149,7 +150,7 @@ class ProjectReport extends Page implements HasActions, HasTable
                                 foreach ($frekuensis as $freq) {
                                     $totalFrekuensi++;
                                     if ($freq->approvalLpj) {
-                                        if ($freq->approvalLpj->status_approved === StatusApproval::DIAPPROVE_PLH) {
+                                        if ($freq->approvalLpj->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
                                             $approvedFrekuensi++;
                                             $submittedFrekuensi++;
                                         } elseif ($freq->approvalLpj->status_lpj) {

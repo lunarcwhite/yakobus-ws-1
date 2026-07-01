@@ -12,6 +12,7 @@ class Ws2Client
             ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
             ->withHeaders([
                 'Accept' => 'application/json',
+                'X-API-Key' => config('app.ws2_api_key'),
             ])
             ->baseUrl(config('app.ws2_url'));
     }

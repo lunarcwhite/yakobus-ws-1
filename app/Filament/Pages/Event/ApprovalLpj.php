@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages\Event;
 
-use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\ApprovalLpj as ApprovalLpjModel;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -70,9 +70,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         $query = ApprovalLpjModel::query();
         if ($user->hasRole('KEUANGAN')) {
-            $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT);
+            $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
         } elseif ($user->hasRole('KEPALA_UNIT')) {
-            $query->where('status_approved', StatusApproval::DIAJUKAN)
+            $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
                     $q->where('id_organization', $user->id_organization);
                 });
@@ -93,17 +93,17 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     {
         $user = auth()->user();
 
-        if ($user?->hasRole('KEUANGAN')) {
+        if ($user->hasRole('KEUANGAN')) {
             return [
                 'Submited Keuangan' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count()),
                 'Approved' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-check')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIAPPROVE_PLH)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE)->count()),
                 'Rejected' => Tab::make()
                     ->icon('heroicon-m-document-minus')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIREJECT_PLH)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE)->count()),
             ];
         }
 
@@ -114,7 +114,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->where('status_approved', StatusApproval::DIAJUKAN)
+                        ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -122,7 +122,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->whereIn('status_approved', [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH])
+                        ->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE])
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -130,7 +130,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-document-minus')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->where('status_approved', StatusApproval::DIREJECT_KEPALA_UNIT)
+                        ->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -148,10 +148,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('KEUANGAN')) {
             match ($this->activeTab) {
-                'Submited Keuangan' => $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT),
-                'Approved' => $query->where('status_approved', StatusApproval::DIAPPROVE_PLH),
-                'Rejected' => $query->where('status_approved', StatusApproval::DIREJECT_PLH),
-                default => $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT),
+                'Submited Keuangan' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
+                'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
+                default => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
             };
         } else {
             // Kepala Unit
@@ -159,10 +159,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
             $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
 
             match ($this->activeTab) {
-                'Submited' => $query->where('status_approved', StatusApproval::DIAJUKAN),
-                'Approved' => $query->whereIn('status_approved', [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH]),
-                'Rejected' => $query->where('status_approved', StatusApproval::DIREJECT_KEPALA_UNIT),
-                default => $query->where('status_approved', StatusApproval::DIAJUKAN),
+                'Submited' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+                'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE]),
+                'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
+                default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
             };
         }
 
@@ -212,10 +212,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-check-circle')
                     ->requiresConfirmation()
                     ->visible(function ($record) use ($user) {
-                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
+                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApprovalProposal::DIAJUKAN) {
                             return true;
                         }
-                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                             return true;
                         }
                         return false;
@@ -223,12 +223,12 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(function ($record) use ($user) {
                         if ($user->hasRole('KEPALA_UNIT')) {
                             $record->update([
-                                'status_approved' => StatusApproval::DIAPPROVE_KEPALA_UNIT,
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                                 'stamp_waktu_under_review' => now(),
                             ]);
                         } else {
                             $record->update([
-                                'status_approved' => StatusApproval::DIAPPROVE_PLH,
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
                                 'stamp_waktu_approved' => now(),
                             ]);
                         }
@@ -246,10 +246,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle')
                     ->requiresConfirmation()
                     ->visible(function ($record) use ($user) {
-                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
+                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApprovalProposal::DIAJUKAN) {
                             return true;
                         }
-                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                             return true;
                         }
                         return false;
@@ -257,11 +257,11 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(function ($record) use ($user) {
                         if ($user->hasRole('KEPALA_UNIT')) {
                             $record->update([
-                                'status_approved' => StatusApproval::DIREJECT_KEPALA_UNIT,
+                                'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                             ]);
                         } else {
                             $record->update([
-                                'status_approved' => StatusApproval::DIREJECT_PLH,
+                                'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
                             ]);
                         }
 

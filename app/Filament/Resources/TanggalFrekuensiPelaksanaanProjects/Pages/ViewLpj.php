@@ -136,14 +136,28 @@ class ViewLpj extends ViewRecord
                 ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
 
             Action::make('submit_lpj')
-                ->label('Submit LPJ Event')
+                ->label(function (Model $record) {
+                    if ($record->lpj_submitted_at !== null && $record->approvalLpj?->status_approved?->isRejected()) {
+                        return 'Submit Ulang LPJ Event';
+                    }
+                    return 'Submit LPJ Event';
+                })
                 ->color('info')
                 ->icon('heroicon-o-check-circle')
                 ->disabled(function (Model $record) {
-                    return $record->lpj_submitted_at !== null;
+                    if ($record->lpj_submitted_at === null) {
+                        return false;
+                    }
+                    if ($record->approvalLpj?->status_approved?->isRejected()) {
+                        return false;
+                    }
+                    return true;
                 })
                 ->tooltip(function (Model $record) {
                     if ($record->lpj_submitted_at !== null) {
+                        if ($record->approvalLpj?->status_approved?->isRejected()) {
+                            return 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
+                        }
                         return 'LPJ event sudah disubmit.';
                     }
 
@@ -151,6 +165,16 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    $record->refresh();
+                    if ($record->lpj_submitted_at !== null && !$record->approvalLpj?->status_approved?->isRejected()) {
+                        Notification::make()
+                            ->title('Gagal')
+                            ->body('LPJ event sudah disubmit sebelumnya.')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
+
                     $employeeId = $record->id_employee ?? auth()->user()?->employee?->id;
                     $tanggalSelesai = $record->tanggal_selesai;
                     $minTanggal = $tanggalSelesai ? \Illuminate\Support\Carbon::parse($tanggalSelesai)->addDay() : null;
@@ -163,7 +187,7 @@ class ViewLpj extends ViewRecord
 
                     \App\Models\ApprovalLpj::updateOrCreate(
                         ['id_tgl_frekuensi' => $record->id],
-                        ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApproval::DIAJUKAN]
+                        ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN]
                     );
 
                     \App\Models\LinimasaEventFrekuensi::updateOrCreate(
@@ -235,10 +259,10 @@ class ViewLpj extends ViewRecord
                     if (!$approval) {
                         return false;
                     }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN) {
                         return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
                     }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
                     return false;
@@ -252,12 +276,12 @@ class ViewLpj extends ViewRecord
 
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT,
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'stamp_waktu_under_review' => now(),
                         ]);
                     } else {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE,
                             'stamp_waktu_approved' => now(),
                         ]);
                     }
@@ -282,10 +306,10 @@ class ViewLpj extends ViewRecord
                     if (!$approval) {
                         return false;
                     }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN) {
                         return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
                     }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
                     return false;
@@ -299,11 +323,11 @@ class ViewLpj extends ViewRecord
 
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                         ]);
                     } else {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_PLH,
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE,
                         ]);
                     }
 

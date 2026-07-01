@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Event;
 
-use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
 use App\Models\ApprovalLpj;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -39,7 +39,7 @@ class NotificationLpjApproval extends Component
         }
 
         if ($user->hasRole('KEPALA_UNIT')) {
-            return ApprovalLpj::where('status_approved', StatusApproval::DIAJUKAN)
+            return ApprovalLpj::where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->with([
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensi.employee'
@@ -51,7 +51,7 @@ class NotificationLpjApproval extends Component
         }
 
         if ($user->hasRole('KEUANGAN')) {
-            return ApprovalLpj::where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT)
+            return ApprovalLpj::where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                 ->with([
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensi.employee'

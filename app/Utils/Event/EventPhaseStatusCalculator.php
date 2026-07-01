@@ -111,7 +111,7 @@ class EventPhaseStatusCalculator
 
             if ($approvalLpj) {
                 $statusLpj = $approvalLpj->status_approved;
-                return 'LPJ: ' . ($statusLpj instanceof StatusApproval ? $statusLpj->getLabel() : $statusLpj);
+                return 'LPJ: ' . ($statusLpj instanceof StatusApprovalProposal ? $statusLpj->getLabel() : $statusLpj);
             }
 
             $lpjSubmitted = $record instanceof TanggalPelaksanaanKegiatan
