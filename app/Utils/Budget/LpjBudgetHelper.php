@@ -34,13 +34,27 @@ class LpjBudgetHelper
         $parent = $owner->tanggalPelaksanaanKegiatan;
 
         if ($parent?->frekuensi?->isSingleTanggal()) {
-            return (float) $parent->pengajuanPencairanAnggaran()
+            $transferTotal = (float) $parent->pengajuanPencairanAnggaran()
                 ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
                 ->sum('total_pencairan');
+
+            $diambilTotal = (float) \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($parent) {
+                $q->where('id_tanggal_pelaksanaan_kegiatan', $parent->id);
+            })->sum('jumlah_anggaran_yang_diambil');
+
+            return $transferTotal + $diambilTotal;
         }
 
-        return (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
+        $transferTotal = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
             ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
             ->sum('total_pencairan');
+
+        $diambilTotal = (float) \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($owner) {
+            $q->where('id_tgl_frekuensi', $owner->id);
+        })->sum('jumlah_anggaran_yang_diambil');
+
+        return $transferTotal + $diambilTotal;
     }
 }
