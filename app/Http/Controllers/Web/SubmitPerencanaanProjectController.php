@@ -69,8 +69,21 @@ class SubmitPerencanaanProjectController extends Controller
         $eventId = $request->get('eventId');
 
         // Fetch the project and event
-        $project = ProgramKerja::findOrFail($projectId);
-        $event = TanggalPelaksanaanKegiatan::findOrFail($eventId);
+        $project = ProgramKerja::with('organization')->findOrFail($projectId);
+        $event = TanggalPelaksanaanKegiatan::with([
+            'employee',
+            'sasaranPeserta.jenjang',
+            'sasaranPeserta.satuanPeserta',
+            'kegiatanOutputKunci.outputOutcome',
+            'tujuanEvent',
+            'linimasaProgramKerja',
+            'panitiaEvent',
+            'karakterSpiritualEvent.tujuanKarakterSpiritual',
+            'daftarMateri',
+            'daftarSdmNonPanitia',
+            'kebutuhanEvent',
+            'rundownTanggal',
+        ])->findOrFail($eventId);
 
         // Fetch the budgets specifically for this project and event
         // Eager load relationships to prevent N+1 query issues
@@ -85,6 +98,8 @@ class SubmitPerencanaanProjectController extends Controller
             ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
             ->get();
 
-        return view('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'));
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'))
+            ->setPaper('a4', 'landscape')
+            ->stream('Budget-' . str_replace(' ', '-', $event->nama_kegiatan ?? $eventId) . '.pdf');
     }
 }
