@@ -65,7 +65,8 @@ class LpjBudgetHelper
     {
         $budget_cair = self::calculateTotalAnggaran($owner);
         $total_lpj = $owner->realisasiAnggaran()->sum('total');
-        return max(0.0, $budget_cair - $total_lpj);
+        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', 'lpj')->sum('jumlah_yang_dikembalikan');
+        return max(0.0, $budget_cair - $total_lpj - $total_returned);
     }
 
     /**
@@ -84,6 +85,8 @@ class LpjBudgetHelper
             $sisa_pencairan += max(0.0, (float) $pencairan->total_pencairan - $diambil);
         }
 
-        return $sisa_pencairan;
+        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', 'pencairan')->sum('jumlah_yang_dikembalikan');
+
+        return max(0.0, $sisa_pencairan - $total_returned);
     }
 }

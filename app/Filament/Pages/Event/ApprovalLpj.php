@@ -319,6 +319,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                                         'id_tanggal_frekuensi_pelaksanaan_project' => $record->id_tgl_frekuensi,
                                         'jumlah_yang_dikembalikan' => $sisa_budget,
                                         'jenis_pengembalian' => $data['jenis_pengembalian_sisa_lpj'] ?? \App\Enums\JenisPengembalian::CASH->value,
+                                        'sumber_pengembalian' => 'lpj',
                                     ]);
                                 }
                             }
@@ -332,6 +333,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                                         'id_tanggal_frekuensi_pelaksanaan_project' => $record->id_tgl_frekuensi,
                                         'jumlah_yang_dikembalikan' => $sisa_pencairan,
                                         'jenis_pengembalian' => $data['jenis_pengembalian_sisa_pencairan'] ?? \App\Enums\JenisPengembalian::CASH->value,
+                                        'sumber_pengembalian' => 'pencairan',
                                     ]);
                                 }
                             }

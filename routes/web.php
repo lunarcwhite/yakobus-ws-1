@@ -226,6 +226,52 @@ Route::get('/cetak-transfer-pengajuan/{record}', function (\App\Models\Pengajuan
     return $pdf->stream('Transfer-Pengajuan-' . $record->id . '.pdf');
 })->name('cetak.transfer-pengajuan');
 
+Route::get('/cetak-bukti-penerimaan/{record}', function (\App\Models\BuktiPenerimaan $record) {
+    $record->load([
+        'cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+        'cashIns.transferCashIn',
+    ]);
+
+    $pdf = Pdf::loadView('cetak.bukti-penerimaan', ['record' => $record])
+        ->setPaper('a4', 'landscape');
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    $safeNo = str_replace(['/', '\\'], '-', $record->no_bukti ?? 'draft');
+    return $pdf->stream('Receipt-' . $safeNo . '.pdf');
+})->name('cetak.bukti-penerimaan');
+
+Route::get('/cetak-cash-in/{record}', function (\App\Models\CashIn $record) {
+    $record->load([
+        'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+        'transferCashIn',
+        'buktiPenerimaan',
+    ]);
+
+    $pdf = Pdf::loadView('cetak.cash-in-receipt', ['record' => $record])
+        ->setPaper('a4', 'landscape');
+
+    $pdf->getDomPDF()->setHttpContext(
+        stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ])
+    );
+
+    return $pdf->stream('CashIn-Receipt-' . $record->id . '.pdf');
+})->name('cetak.cash-in');
+
 Route::get('/go-to-penjadwalan', function () {
     $user = auth()->user();
 

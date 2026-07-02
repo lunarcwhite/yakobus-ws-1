@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\CashIns\Schemas;
 
+use App\Enums\JenisPengembalian;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -17,8 +19,8 @@ class CashInInfolist
                         TextEntry::make('tanggalFrekuensiPelaksanaanProject.nama_sub_kegiatan')
                             ->label('Project / Kegiatan')
                             ->placeholder('-'),
-                        TextEntry::make('tanggalFrekuensiPelaksanaanProject.tanggal_mulai')
-                            ->label('Tanggal Mulai Project')
+                        TextEntry::make('tanggal_pengembalian')
+                            ->label('Tanggal Pengembalian')
                             ->date('d M Y')
                             ->placeholder('-'),
                         TextEntry::make('jumlah_yang_dikembalikan')
@@ -29,6 +31,28 @@ class CashInInfolist
                             ->label('Jenis Pengembalian')
                             ->badge()
                             ->placeholder('-'),
+                    ])->columns(2),
+
+                Section::make('Detail Transfer')
+                    ->visible(fn ($record) => $record?->jenis_pengembalian === JenisPengembalian::TRANSFER)
+                    ->schema([
+                        TextEntry::make('transferCashIn.nama_bank')
+                            ->label('Nama Bank')
+                            ->placeholder('-'),
+                        TextEntry::make('transferCashIn.atas_nama')
+                            ->label('Atas Nama')
+                            ->placeholder('-'),
+                        TextEntry::make('transferCashIn.rekening_tujuan')
+                            ->label('Rekening Tujuan')
+                            ->placeholder('-'),
+                        TextEntry::make('transferCashIn.tanggal_transfer')
+                            ->label('Tanggal Transfer')
+                            ->date('d M Y')
+                            ->placeholder('-'),
+                        ImageEntry::make('transferCashIn.bukti_transfer')
+                            ->label('Bukti Transfer')
+                            ->disk('public')
+                            ->columnSpanFull(),
                     ])->columns(2),
 
                 Section::make('Informasi Sistem')
