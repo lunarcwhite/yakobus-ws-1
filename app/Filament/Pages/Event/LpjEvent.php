@@ -47,6 +47,7 @@ class LpjEvent extends Page implements HasActions, HasTable
             'anggaranProgramKerja',
             'employee',
             'programKerja',
+            'tanggalFrekuensiPelaksanaanProject',
         ])
             ->whereHas('approvalProposal', function ($q) {
                 $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());

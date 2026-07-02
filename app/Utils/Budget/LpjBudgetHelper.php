@@ -57,4 +57,33 @@ class LpjBudgetHelper
 
         return $transferTotal + $diambilTotal;
     }
+
+    /**
+     * Hitung sisa budget LPJ (anggaran yang diapprove - realisasi).
+     */
+    public static function calculateSisaBudgetLPJ(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $budget_cair = self::calculateTotalAnggaran($owner);
+        $total_lpj = $owner->realisasiAnggaran()->sum('total');
+        return max(0.0, $budget_cair - $total_lpj);
+    }
+
+    /**
+     * Hitung sisa pencairan tunai (Cash) yang belum diambil/dicairkan PIC.
+     */
+    public static function calculateSisaPencairanBelumDiambil(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $pencairans = \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
+            ->where('jenis_pencairan_anggaran', 'Cash')
+            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->get();
+
+        $sisa_pencairan = 0.0;
+        foreach ($pencairans as $pencairan) {
+            $diambil = (float) $pencairan->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
+            $sisa_pencairan += max(0.0, (float) $pencairan->total_pencairan - $diambil);
+        }
+
+        return $sisa_pencairan;
+    }
 }

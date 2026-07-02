@@ -241,4 +241,9 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasMany(NotaRealisasiAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
     }
+
+    public function cashIns()
+    {
+        return $this->hasMany(CashIn::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
 }

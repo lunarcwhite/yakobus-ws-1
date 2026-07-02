@@ -165,7 +165,6 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
-                    $record->refresh();
                     if ($record->lpj_submitted_at !== null && !$record->approvalLpj?->status_approved?->isRejected()) {
                         Notification::make()
                             ->title('Gagal')
@@ -184,6 +183,7 @@ class ViewLpj extends ViewRecord
                         'lpj_submitted_at' => now(),
                     ]);
                     $this->record->refresh();
+                    $record->refresh();
 
                     \App\Models\ApprovalLpj::updateOrCreate(
                         ['id_tgl_frekuensi' => $record->id],
@@ -214,6 +214,7 @@ class ViewLpj extends ViewRecord
                         ->send();
 
                     $this->dispatch('lpjSubmitted');
+                    $record->load('approvalLpj');
                 }),
 
             Action::make('cancel_submit_lpj')

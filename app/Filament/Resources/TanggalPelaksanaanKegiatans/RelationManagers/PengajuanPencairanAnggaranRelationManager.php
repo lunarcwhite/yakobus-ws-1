@@ -394,6 +394,11 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->label('Status')
                     ->badge()
                     ->sortable(),
+                TextColumn::make('tanggal_pelaksanaan')
+                    ->getStateUsing(fn($record) => $record->tanggalFrekuensiPelaksanaanProject?->tanggal_mulai)
+                    ->alignCenter()
+                    ->date('d M Y')
+                    ->sortable(),
                 TextColumn::make('tanggal_dibutuhkan')
                     ->alignCenter()
                     ->date('d M Y')

@@ -213,6 +213,7 @@ class AdminPanelProvider extends PanelProvider
                 'Approval Pengajuan',
                 'Pengajuan Laporan Honor',
                 'Approval Laporan',
+                'Penerimaan Anggaran',
                 'Honor',
                 'Satuan Item Anggaran',
                 'Penjadwalan',
