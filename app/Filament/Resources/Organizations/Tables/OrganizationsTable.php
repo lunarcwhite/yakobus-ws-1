@@ -11,6 +11,9 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Filament\Actions\BulkAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 
 class OrganizationsTable
 {
@@ -35,6 +38,10 @@ class OrganizationsTable
                 CheckboxColumn::make('is_active')
                     ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
                     ->label('Active'),
+                TextColumn::make('tanggal_kunci_design_phase')
+                    ->label('Kunci Design Phase')
+                    ->date()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -56,6 +63,27 @@ class OrganizationsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('setTanggalKunci')
+                        ->label('Set Tanggal Kunci Design Phase')
+                        ->icon('heroicon-o-calendar')
+                        ->schema([
+                            DatePicker::make('tanggal_kunci_design_phase')
+                                ->label('Tanggal Kunci Design Phase')
+                                ->required(),
+                        ])
+                        ->action(function (\Illuminate\Support\Collection $records, array $data): void {
+                            $tanggal = $data['tanggal_kunci_design_phase'];
+                            foreach ($records as $record) {
+                                $record->update([
+                                    'tanggal_kunci_design_phase' => $tanggal,
+                                ]);
+                            }
+
+                            Notification::make()
+                                ->success()
+                                ->title('Tanggal Kunci Design Phase berhasil diupdate!')
+                                ->send();
+                        }),
                     DeleteBulkAction::make()->after(function () {}),
                 ])->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN')),
             ]);

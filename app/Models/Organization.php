@@ -23,11 +23,13 @@ class Organization extends Model
         'nama_organization_full',
         'kategori',
         'is_active',
+        'tanggal_kunci_design_phase',
     ];
 
     protected $casts = [
         'kategori' => KategoriOrganization::class,
         'is_active' => 'boolean',
+        'tanggal_kunci_design_phase' => 'date',
     ];
 
     public function scopePendidikan($query)
