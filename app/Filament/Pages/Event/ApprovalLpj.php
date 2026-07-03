@@ -213,7 +213,74 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(self::getLpjDetailsAction()),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
+                    ->alignCenter(),
+                TextColumn::make('sisa_hari_approval')
+                    ->label('Sisa Hari Approval')
+                    ->badge()
                     ->alignCenter()
+                    ->state(function (Model $record) {
+                        if ($record->status_approved?->isRejected()) {
+                            return 'Rejected';
+                        }
+                        if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            return 'Sudah diapprove';
+                        }
+
+                        if ($record->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            $state = $record->tanggalFrekuensi?->lpj_submitted_at;
+                            if (!$state) return '-';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysText(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                fn($rec) => $rec->status_approved !== StatusApprovalProposal::DIAJUKAN
+                            );
+                        } elseif ($record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $state = $record->stamp_waktu_under_review;
+                            if (!$state) return '-';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysText(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_FINANCE,
+                                fn($rec) => $rec->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                            );
+                        }
+
+                        return '-';
+                    })
+                    ->color(function (Model $record) {
+                        if ($record->status_approved?->isRejected()) {
+                            return 'danger';
+                        }
+                        if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            return 'success';
+                        }
+
+                        if ($record->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            $state = $record->tanggalFrekuensi?->lpj_submitted_at;
+                            if (!$state) return 'gray';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysColor(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                fn($rec) => $rec->status_approved !== StatusApprovalProposal::DIAJUKAN
+                            );
+                        } elseif ($record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $state = $record->stamp_waktu_under_review;
+                            if (!$state) return 'gray';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysColor(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_FINANCE,
+                                fn($rec) => $rec->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                            );
+                        }
+                        return 'gray';
+                    })
             ])
             ->recordActions([
                 Action::make('approve_lpj')

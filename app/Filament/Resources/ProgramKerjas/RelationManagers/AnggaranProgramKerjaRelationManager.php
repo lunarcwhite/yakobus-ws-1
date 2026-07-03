@@ -16,13 +16,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 {
     protected static string $relationship = 'anggaranProgramKerja';
 
-    protected static ?string $pluralModelLabel = 'Project Budget';
+    protected static ?string $pluralModelLabel = 'Planned Budget';
 
-    protected static ?string $pluralLabel = 'Project Budget';
+    protected static ?string $pluralLabel = 'Planned Budget';
 
-    protected static ?string $title = 'Project Budget';
+    protected static ?string $title = 'Planned Budget';
 
-    protected static ?string $label = 'Project Budget';
+    protected static ?string $label = 'Planned Budget';
 
     public function isReadOnly(): bool
     {

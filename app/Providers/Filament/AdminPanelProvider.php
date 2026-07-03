@@ -121,6 +121,10 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationSubmitLpj::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationDeactivation::class)')
             )
             ->renderHook(

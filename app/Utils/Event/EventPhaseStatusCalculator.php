@@ -144,7 +144,7 @@ class EventPhaseStatusCalculator
         if ($fase === 'Desain') {
             $statusApproval = $eventModel?->programKerja?->status_approval;
             if ($statusApproval) {
-                $val = is_object($statusApproval) && method_exists($statusApproval, 'name') 
+                $val = $statusApproval instanceof \UnitEnum 
                     ? $statusApproval->name 
                     : (string) $statusApproval;
                 
@@ -229,7 +229,7 @@ class EventPhaseStatusCalculator
             }
 
             if ($approvalLpj) {
-                $val = is_object($approvalLpj->status_approved) && method_exists($approvalLpj->status_approved, 'name') 
+                $val = $approvalLpj->status_approved instanceof \UnitEnum 
                     ? $approvalLpj->status_approved->name 
                     : (string) $approvalLpj->status_approved;
 

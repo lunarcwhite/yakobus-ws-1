@@ -5,24 +5,30 @@ namespace App\Utils\Budget;
 use App\Models\AnggaranProgramKerja;
 use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\PengajuanPencairanAnggaran;
+use App\Models\PengajuanAnggaranDiambil;
+use App\Enums\StatusApprovalPencairanAnggaran;
 
 class LpjBudgetHelper
 {
+    // Konstanta untuk menghindari hardcoded string
+    const JENIS_TRANSFER = ['Transfer Langsung', 'Transfer PIC'];
+    const JENIS_CASH = 'Cash';
+    const SUMBER_LPJ = 'lpj';
+    const SUMBER_PENCAIRAN = 'pencairan';
+
     /**
-     * Hitung anggaran tersedia untuk frekuensi tertentu, 
-     * yaitu total anggaran event dikurangi realisasi dari frekuensi lain.
+     * Helper untuk menentukan kolom filter dan ID yang sesuai berdasarkan tipe event (single-date vs multi-date).
      */
-    public static function calculateAnggaranTersedia(TanggalFrekuensiPelaksanaanProject $owner): float
+    private static function getBudgetFilter(TanggalFrekuensiPelaksanaanProject $owner): array
     {
-        $totalAnggaranEvent = (float) AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $owner->id_tanggal_pelaksanaan_kegiatan)
-            ->sum('total_budget_line');
+        $parent = $owner->tanggalPelaksanaanKegiatan;
 
-        $realisasiLain = (float) RealisasiAnggaran::whereHas('tanggalFrekuensi', function ($q) use ($owner) {
-            $q->where('id_tanggal_pelaksanaan_kegiatan', $owner->id_tanggal_pelaksanaan_kegiatan)
-              ->where('id', '!=', $owner->id);
-        })->sum('total');
+        if ($parent?->frekuensi?->isSingleTanggal()) {
+            return ['id_tanggal_pelaksanaan_kegiatan', $parent->id];
+        }
 
-        return $totalAnggaranEvent - $realisasiLain;
+        return ['id_tgl_frekuensi', $owner->id];
     }
 
     /**
@@ -31,28 +37,15 @@ class LpjBudgetHelper
      */
     public static function calculateTotalAnggaran(TanggalFrekuensiPelaksanaanProject $owner): float
     {
-        $parent = $owner->tanggalPelaksanaanKegiatan;
+        [$filterColumn, $filterId] = self::getBudgetFilter($owner);
 
-        if ($parent?->frekuensi?->isSingleTanggal()) {
-            $transferTotal = (float) $parent->pengajuanPencairanAnggaran()
-                ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                ->sum('total_pencairan');
-
-            $diambilTotal = (float) \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($parent) {
-                $q->where('id_tanggal_pelaksanaan_kegiatan', $parent->id);
-            })->sum('jumlah_anggaran_yang_diambil');
-
-            return $transferTotal + $diambilTotal;
-        }
-
-        $transferTotal = (float) \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
-            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+        $transferTotal = (float) PengajuanPencairanAnggaran::where($filterColumn, $filterId)
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('jenis_pencairan_anggaran', self::JENIS_TRANSFER)
             ->sum('total_pencairan');
 
-        $diambilTotal = (float) \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($owner) {
-            $q->where('id_tgl_frekuensi', $owner->id);
+        $diambilTotal = (float) PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($filterColumn, $filterId) {
+            $q->where($filterColumn, $filterId);
         })->sum('jumlah_anggaran_yang_diambil');
 
         return $transferTotal + $diambilTotal;
@@ -65,7 +58,7 @@ class LpjBudgetHelper
     {
         $budget_cair = self::calculateTotalAnggaran($owner);
         $total_lpj = $owner->realisasiAnggaran()->sum('total');
-        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', 'lpj')->sum('jumlah_yang_dikembalikan');
+        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_LPJ)->sum('jumlah_yang_dikembalikan');
         return max(0.0, $budget_cair - $total_lpj - $total_returned);
     }
 
@@ -74,9 +67,11 @@ class LpjBudgetHelper
      */
     public static function calculateSisaPencairanBelumDiambil(TanggalFrekuensiPelaksanaanProject $owner): float
     {
-        $pencairans = \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $owner->id)
-            ->where('jenis_pencairan_anggaran', 'Cash')
-            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+        [$filterColumn, $filterId] = self::getBudgetFilter($owner);
+
+        $pencairans = PengajuanPencairanAnggaran::where($filterColumn, $filterId)
+            ->where('jenis_pencairan_anggaran', self::JENIS_CASH)
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
             ->get();
 
         $sisa_pencairan = 0.0;
@@ -85,7 +80,7 @@ class LpjBudgetHelper
             $sisa_pencairan += max(0.0, (float) $pencairan->total_pencairan - $diambil);
         }
 
-        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', 'pencairan')->sum('jumlah_yang_dikembalikan');
+        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_PENCAIRAN)->sum('jumlah_yang_dikembalikan');
 
         return max(0.0, $sisa_pencairan - $total_returned);
     }

@@ -423,6 +423,11 @@ class ProgramKerja extends Model
         return $this->hasOne(ApprovalProjectReport::class, 'id_program_kerja');
     }
 
+    public function feedbackRefleksiProgramKerja()
+    {
+        return $this->hasMany(FeedbackRefleksiProgramKerja::class, 'id_program_kerja');
+    }
+
 
     /**
      * Get all of the realisasiAnggaran for the ProgramKerja

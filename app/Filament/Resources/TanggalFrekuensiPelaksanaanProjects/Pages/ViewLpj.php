@@ -154,14 +154,22 @@ class ViewLpj extends ViewRecord
                     return true;
                 })
                 ->tooltip(function (Model $record) {
+                    $prefix = '';
+                    if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
+                        $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
+                        if (now()->isAfter($tanggalSelesai->addDays(30))) {
+                            $prefix = '⚠️ [Batas Waktu Terlewat] ';
+                        }
+                    }
+
                     if ($record->lpj_submitted_at !== null) {
                         if ($record->approvalLpj?->status_approved?->isRejected()) {
-                            return 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
+                            return $prefix . 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
                         }
                         return 'LPJ event sudah disubmit.';
                     }
 
-                    return 'Submit Laporan Pertanggungjawaban (LPJ) Event';
+                    return $prefix . 'Submit Laporan Pertanggungjawaban (LPJ) Event';
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
@@ -362,6 +370,8 @@ class ViewLpj extends ViewRecord
                 Section::make('Event')
                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
                     ->description(function ($record) {
+                        $warnings = [];
+
                         $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
                             ->with('outputOutcome')
                             ->get();
@@ -386,9 +396,17 @@ class ViewLpj extends ViewRecord
                         }
 
                         if ($isDifferent) {
-                            return new HtmlString('<span style="color: #e3a90aff; font-weight: bold;">⚠️ Warning: Data Output Kunci saat ini berbeda dengan output kunci pada fase perencanaan.</span>');
+                            $warnings[] = '<span style="color: #e3a90aff; font-weight: bold;">⚠️ Warning: Data Output Kunci saat ini berbeda dengan output kunci pada fase perencanaan.</span>';
                         }
-                        return null;
+
+                        if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
+                            $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
+                            if (now()->isAfter($tanggalSelesai->addDays(30))) {
+                                $warnings[] = '<span style="color: #ef4444; font-weight: bold;">⚠️ Warning: Batas waktu submit LPJ (30 hari setelah event selesai) telah terlewati.</span>';
+                            }
+                        }
+
+                        return !empty($warnings) ? new HtmlString(implode('<br>', $warnings)) : null;
                     })
                     ->collapsible()
                     ->schema([

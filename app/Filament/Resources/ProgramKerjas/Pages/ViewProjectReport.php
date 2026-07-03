@@ -11,9 +11,10 @@ use Filament\Schemas\Components\Tabs;
 use Illuminate\Database\Eloquent\Model;
 
 use App\Filament\Resources\ProgramKerjas\RelationManagers\TanggalPelaksanaanKegiatanRelationManager;
-use App\Filament\Resources\ProgramKerjas\RelationManagers\EvaluasiLpjRelationManager;
+use App\Filament\Resources\ProgramKerjas\RelationManagers\PelaksanaanEventRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\AnggaranProgramKerjaRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\RealisasiAnggaranReportRelationManager;
+use App\Filament\Resources\ProgramKerjas\RelationManagers\FeedbackRefleksiProgramKerjaRelationManager;
 
 class ViewProjectReport extends ViewRecord
 {
@@ -80,6 +81,35 @@ class ViewProjectReport extends ViewRecord
                     \Filament\Notifications\Notification::make()
                         ->title('Berhasil!')
                         ->body('Project Report berhasil disubmit.')
+                        ->success()
+                        ->send();
+                    $this->record->refresh();
+                }),
+
+            \Filament\Actions\Action::make('batalkan_submit_project_report')
+                ->label('Batalkan Submit Project Report')
+                ->color('danger')
+                ->icon('heroicon-o-x-circle')
+                ->visible(function (Model $record) {
+                    $user = auth()->user();
+                    if (!$user) {
+                        return false;
+                    }
+                    if (!$user->hasRole('SUPER_ADMIN')) {
+                        return false;
+                    }
+                    $approval = $record->approvalProjectReport;
+                    return $approval && $approval->status_report;
+                })
+                ->requiresConfirmation()
+                ->action(function (Model $record) {
+                    $approval = $record->approvalProjectReport;
+                    if ($approval) {
+                        $approval->delete();
+                    }
+                    \Filament\Notifications\Notification::make()
+                        ->title('Berhasil!')
+                        ->body('Submit Project Report berhasil dibatalkan.')
                         ->success()
                         ->send();
                     $this->record->refresh();
@@ -178,9 +208,10 @@ class ViewProjectReport extends ViewRecord
         return [
             'indikator_outcome' => IndikatorOutcomeRelationManager::class,
             'tanggal_pelaksanaan_kegiatan' => TanggalPelaksanaanKegiatanRelationManager::class,
-            'tanggal_pelaksanaan_kegiatan_lpj' => EvaluasiLpjRelationManager::class,
+            'tanggal_pelaksanaan_kegiatan_lpj' => PelaksanaanEventRelationManager::class,
             'anggaran_program_kerja' => AnggaranProgramKerjaRelationManager::class,
             'realisasi_anggaran_report' => RealisasiAnggaranReportRelationManager::class,
+            'feedback' => FeedbackRefleksiProgramKerjaRelationManager::class,
         ];
     }
 }
