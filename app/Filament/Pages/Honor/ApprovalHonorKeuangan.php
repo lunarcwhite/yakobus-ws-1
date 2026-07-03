@@ -27,6 +27,14 @@ use Illuminate\Support\Facades\Storage;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Columns\CheckboxColumn;
 use UnitEnum;
+use Filament\Forms\Components\DatePicker;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use App\Models\Ekstrakurikuler;
+use App\Models\Employee;
+use App\Models\HonorEkskur;
+use App\Services\Ekskur\EkskurHonorImporter;
+use Filament\Schemas\Components\Grid;
 
 class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 {
@@ -210,6 +218,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
                     ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
                     ->action(function (PengajuanHonor $record) {
+                        if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
+                            $monitoringId = $record->honorable->monitoring_id;
+                            if ($monitoringId) {
+                                $this->syncToWs2($monitoringId, 'approve_finance');
+                            }
+                        }
+
                         $record->update([
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
                             'approved_at' => now(),
@@ -296,6 +311,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 'created_by' => auth()->id(),
                             ]);
                         } else {
+                            if ($record->honorable instanceof \App\Models\HonorEkskur) {
+                                $monitoringId = $record->honorable->monitoring_id;
+                                if ($monitoringId) {
+                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan']);
+                                }
+                            }
+
                             $record->update([
                                 'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
                                 'rejected_at' => now(),
@@ -322,6 +344,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(function (PengajuanHonor $record) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                                    if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
+                                        $monitoringId = $record->honorable->monitoring_id;
+                                        if ($monitoringId) {
+                                            $this->syncToWs2($monitoringId, 'approve_finance');
+                                        }
+                                    }
+
                                     $record->update([
                                         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
                                         'approved_at' => now(),
@@ -354,5 +383,144 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ])->visible(fn() => $this->activeTab === 'Menunggu Persetujuan'),
             ])
             ->defaultSort('bulan', 'asc');
+    }
+
+    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null): void
+    {
+        $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/laporan-kehadiran/approve';
+
+        try {
+            $response = Http::timeout(30)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
+                ->post($apiUrl, array_filter([
+                    'monitoring_id' => $monitoringId,
+                    'status_before' => 'pending',
+                    'status' => $status,
+                    'catatan_reject' => $catatanReject,
+                ]));
+
+            if (!$response->successful()) {
+                throw new \Exception('API WS-2 mengembalikan status error: ' . $response->status() . ' - ' . $response->body());
+            }
+        } catch (\Exception $e) {
+            throw new \Exception('Gagal menyelaraskan status dengan WS-2: ' . $e->getMessage());
+        }
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('tarik_data_ekskur')
+                ->label('Tarik Data Ekskur WS-2')
+                ->icon('heroicon-o-arrow-path')
+                ->color('success')
+                ->form([
+                    Select::make('academic_year_id')
+                        ->label('Tahun Ajaran')
+                        ->options($this->getAcademicYearOptions())
+                        ->searchable()
+                        ->required()
+                        ->placeholder('Pilih Tahun Ajaran'),
+                    Grid::make(2)->schema([
+                        Select::make('bulan')
+                            ->label('Bulan')
+                            ->options(Bulan::getOptions())
+                            ->default((int) now()->month)
+                            ->required()
+                            ->reactive()
+                            ->afterStateUpdated(function (callable $set, $state, callable $get) {
+                                $year = (int) ($get('tahun') ?? now()->year);
+                                $range = Bulan::getDefaultDateRangeForMonth((int) $state, $year);
+                                $set('start_date', $range['start_date']);
+                                $set('end_date', $range['end_date']);
+                            }),
+                        Select::make('tahun')
+                            ->label('Tahun')
+                            ->options($this->getTahunOptions())
+                            ->default((int) now()->year)
+                            ->required()
+                            ->reactive()
+                            ->afterStateUpdated(function (callable $set, $state, callable $get) {
+                                $month = (int) ($get('bulan') ?? now()->month);
+                                $range = Bulan::getDefaultDateRangeForMonth($month, (int) $state);
+                                $set('start_date', $range['start_date']);
+                                $set('end_date', $range['end_date']);
+                            }),
+                    ]),
+                    Grid::make(2)->schema([
+                        DatePicker::make('start_date')
+                            ->label('Tanggal Mulai')
+                            ->required()
+                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth((int) ($get('bulan') ?? now()->month), (int) ($get('tahun') ?? now()->year))['start_date']),
+                        DatePicker::make('end_date')
+                            ->label('Tanggal Selesai')
+                            ->required()
+                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth((int) ($get('bulan') ?? now()->month), (int) ($get('tahun') ?? now()->year))['end_date']),
+                    ]),
+                ])
+                ->action(function (array $data) {
+                    $this->importEkskurData($data);
+                }),
+        ];
+    }
+
+    protected function getAcademicYearOptions(): array
+    {
+        try {
+            $apiUrl = rtrim(config('app.ws2_url'), '/') . '/academic-years';
+            $response = Http::timeout(10)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
+                ->get($apiUrl);
+
+            if ($response->successful()) {
+                $data = $response->json('data') ?? [];
+
+                return collect($data)
+                    ->mapWithKeys(fn($item) => [$item['id'] => $item['tahun_pelajaran'] ?? $item['name'] ?? $item['id']])
+                    ->toArray();
+            }
+        } catch (\Exception) {
+        }
+
+        return [];
+    }
+
+    protected function getTahunOptions(): array
+    {
+        $currentYear = (int) now()->year;
+        $options = [];
+
+        for ($y = $currentYear - 2; $y <= $currentYear + 1; $y++) {
+            $options[$y] = (string) $y;
+        }
+
+        return $options;
+    }
+
+    private function importEkskurData(array $data): void
+    {
+        try {
+            $syncedCount = EkskurHonorImporter::import($data);
+
+            Notification::make()
+                ->title('Berhasil disinkronisasi')
+                ->body("Berhasil menarik {$syncedCount} pertemuan honor ekskur ke database.")
+                ->success()
+                ->send();
+
+            $this->resetTable();
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Terjadi kesalahan')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 }

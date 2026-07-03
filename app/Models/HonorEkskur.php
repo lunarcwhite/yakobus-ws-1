@@ -21,6 +21,7 @@ class HonorEkskur extends Model
         'guru_pendukung_api',
         'id_organization',
         'tanggal_pertemuan',
+        'monitoring_id',
     ];
 
     protected $casts = [

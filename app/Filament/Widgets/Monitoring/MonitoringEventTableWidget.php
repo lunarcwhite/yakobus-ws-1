@@ -51,6 +51,58 @@ class MonitoringEventTableWidget extends TableWidget
         return \App\Utils\Event\EventProgressCalculator::getFaseBerjalan($record);
     }
 
+    public function getStaticTasksForFase(TanggalFrekuensiPelaksanaanProject $record, string $fase): array
+    {
+        $programKerjaId = $record->tanggalPelaksanaanKegiatan?->id_program_kerja;
+        $tasks = [];
+
+        $dbPhase = match ($fase) {
+            'Desain' => 'Design',
+            'Perencanaan' => 'Planning',
+            'Persiapan' => 'Preparation',
+            'Pelaksanaan' => 'Implementation and Monitoring',
+            'Evaluasi' => 'Reporting and Evaluation',
+            default => null,
+        };
+
+        if ($dbPhase === 'Planning') {
+            $tasks = [
+                'Melengkapi data event (lokasi, output kunci, dll)',
+                'Sinkronisasi budget event',
+                'Membuat tujuan event',
+                'Membuat daftar materi event',
+                'Membuat daftar panitia',
+                'Membuat daftar kebutuhan',
+                'Membuat daftar rundown',
+                'Membuat daftar SDM non panitia',
+            ];
+        } elseif ($dbPhase === 'Preparation') {
+            $tasks = [
+                'Membuat rincian daftar peserta',
+                'Validasi daftar panitia',
+                'Validasi daftar materi event',
+                'Validasi daftar SDM non panitia',
+                'Validasi daftar kebutuhan',
+                'Validasi daftar rundown',
+            ];
+        }
+
+        if ($programKerjaId && $dbPhase) {
+            $keyActivities = \App\Models\AktivitasKunci::query()
+                ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
+                ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
+                ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+                ->where('fase_aktifitas.fase', $dbPhase)
+                ->pluck('aktivitas_kunci')
+                ->toArray();
+
+            $tasks = array_merge($tasks, $keyActivities);
+        }
+
+        return array_values(array_unique($tasks));
+    }
+
+
     public function table(Table $table): Table
     {
         $eventQuery = TanggalPelaksanaanKegiatan::query();
@@ -253,23 +305,25 @@ class MonitoringEventTableWidget extends TableWidget
                     ->getStateUsing(fn(TanggalFrekuensiPelaksanaanProject $record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
                     ->badge()
                     ->color(fn(TanggalFrekuensiPelaksanaanProject $record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
-                TextColumn::make('kegiatan_belum_berjalan')
-                    ->label('Kegiatan Belum Selesai')
-                    ->wrap()
-                    ->listWithLineBreaks()
-                    ->bulleted()
-                    ->limitList(3)
-                    ->expandableLimitedList()
-                    ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record) {
-                        return $record->linimasaProgramKerja()
-                            ->where(function ($query) {
-                                $query->where('status', '!=', 1)
-                                    ->orWhereNull('status');
-                            })
-                            ->pluck('kegiatan')
-                            ->unique()
-                            ->toArray();
-                    }),
+                TextColumn::make('linimasa_event')
+                    ->label('Linimasa Event')
+                    ->default('Lihat Linimasa')
+                    ->color('primary')
+                    ->icon('heroicon-m-clock')
+                    ->extraAttributes([
+                        'style' => 'cursor: pointer; text-decoration: underline;',
+                    ])
+                    ->action(
+                        Action::make('detail_linimasa')
+                            ->modalHeading('Detail Linimasa Event')
+                            ->modalWidth('7xl')
+                            ->modalContent(fn(TanggalFrekuensiPelaksanaanProject $record) => view('filament.components.linimasa-detail', [
+                                'record' => $record,
+                                'fase' => $this->getFaseBerjalan($record),
+                            ]))
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                    ),
                 TextColumn::make('tanggal_mulai')
                     ->label('Tanggal Pelaksanaan')
                     ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record) {

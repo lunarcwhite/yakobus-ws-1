@@ -8,7 +8,11 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Filament\Actions\BulkAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Tables\Filters\SelectFilter;
 
 class EkstrakurikulersTable
 {
@@ -20,6 +24,11 @@ class EkstrakurikulersTable
                     ->label('Nama Ekskul')
                     ->searchable()
                     ->sortable(),
+
+                TextColumn::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->searchable()
+                    ->placeholder('-'),
 
                 TextColumn::make('kategori')
                     ->label('Kategori')
@@ -96,6 +105,15 @@ class EkstrakurikulersTable
 
                 TernaryFilter::make('is_pilihan_2')
                     ->label('Pilihan 2'),
+
+                SelectFilter::make('id_organization')
+                    ->label('Unit')
+                    ->options(function () {
+                        return \App\Models\Organization::query()
+                            ->whereIn('id', \App\Models\Ekstrakurikuler::query()->distinct()->pluck('id_organization')->filter())
+                            ->pluck('nama_organization', 'id')
+                            ->toArray();
+                    }),
             ])
             ->recordActions([
                 EditAction::make(),
@@ -103,8 +121,25 @@ class EkstrakurikulersTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
+                    BulkAction::make('update_fee')
+                        ->label('Update Fee')
+                        ->icon('heroicon-o-currency-dollar')
+                        ->schema([
+                            TextInput::make('fee_pertemuan')
+                                ->label('Fee per Pertemuan')
+                                ->moneyInput()
+                                ->required(),
+                        ])
+                        ->action(fn(\Illuminate\Database\Eloquent\Collection $records, array $data) => $records->each(fn($record) => $record->update(['fee_pertemuan' => $data['fee_pertemuan']])))
+                        ->deselectRecordsAfterCompletion(),
                 ]),
             ])
+            ->groups([
+                Group::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('organization.nama_organization')
             ->defaultSort('nama_ekskul');
     }
 }

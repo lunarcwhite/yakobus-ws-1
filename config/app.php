@@ -126,7 +126,7 @@ return [
     'ws2_url' => env('WS2_URL_LOCAL') 
         ? rtrim(env('WS2_URL_LOCAL'), '/') . '/api' 
         : env('WS2_URL', 'https://sistem-ekstrakurikuler.theprime.id/api'),
-    'ws2_api_key' => env('API_HEADER_WS_2_LOCAL'),
+    'ws2_api_key' => env('API_KEY_WS_2'),
     'ws4_url' => env('WS4_URL', 'https://hr-yakobus.theprime.id/api'),
     'ws4_client_id' => env('WS4_CLIENT_ID', ''),
     'ws4_client_secret' => env('WS4_CLIENT_SECRET', ''),

@@ -28,13 +28,18 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
 
-    protected static ?string $navigationLabel = 'Laporan Honor Ekstrakurikuler';
+    protected static ?string $navigationLabel = 'Tarik Honor Ekskur';
 
-    protected static ?string $title = 'Laporan Kehadiran Pelatih Ekstrakurikuler';
+    protected static ?string $title = 'Tarik Honor Ekstrakurikuler';
 
     protected string $view = 'filament.pages.ekskur.laporan-kehadiran-pelatih-ekskur';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+    }
 
     // Filter state
     public ?string $academic_year_id = null;
@@ -155,6 +160,20 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             $json = $response->json();
             $rawRows = $json['data'] ?? [];
 
+            foreach ($rawRows as &$row) {
+                if (isset($row['link_absensi'])) {
+                    $row['link_absensi'] = $this->formatLinkAbsensi($row['link_absensi']);
+                }
+                if (isset($row['detail_pertemuan']) && is_array($row['detail_pertemuan'])) {
+                    foreach ($row['detail_pertemuan'] as &$detail) {
+                        if (isset($detail['link_absensi'])) {
+                            $detail['link_absensi'] = $this->formatLinkAbsensi($detail['link_absensi']);
+                        }
+                    }
+                }
+            }
+            unset($row);
+
             $this->laporanData = $rawRows;
 
             // Recalculate summary dynamically so it matches the filtered view exactly
@@ -174,9 +193,16 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                 ->values()
                 ->toArray();
 
+            $ekskulNames = collect($this->laporanData)
+                ->pluck('ekstrakurikuler')
+                ->filter()
+                ->unique()
+                ->values()
+                ->toArray();
+
             $this->ekskurCache = Ekstrakurikuler::whereIn('ekskur_api_id', $ekskurApiIds)
+                ->orWhereIn('nama_ekskul', $ekskulNames)
                 ->get()
-                ->keyBy('ekskur_api_id')
                 ->toArray();
 
             // Check if submission already exists in database
@@ -202,10 +228,10 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     public function ajukanKeKeuangan(): void
     {
-        if (!auth()->user()?->hasRole('KEPALA_UNIT')) {
+        if (!auth()->user()?->hasRole('KEUANGAN')) {
             Notification::make()
                 ->title('Akses ditolak')
-                ->body('Hanya Kepala Unit yang dapat mengajukan laporan honor ke keuangan.')
+                ->body('Hanya Keuangan yang dapat menarik data laporan honor.')
                 ->danger()
                 ->send();
             return;
@@ -220,96 +246,25 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             return;
         }
 
-        // Validate all ekskur have fee_pertemuan
-        foreach ($this->laporanData as $row) {
-            $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
-            if (!$ekskur || is_null($ekskur['fee_pertemuan'])) {
-                Notification::make()
-                    ->title('Gagal mengajukan')
-                    ->body("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.")
-                    ->danger()
-                    ->send();
-                return;
-            }
-        }
-
-        DB::beginTransaction();
         try {
-            foreach ($this->laporanData as $row) {
-                $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
-                $idProgramKerja = $ekskur ? $ekskur['id_program_kerja'] : null;
-
-                // Match employee
-                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
-                $idEmployee = $employee ? $employee->id : null;
-                $transport = $idEmployee ? false : true;
-
-                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
-
-                $idOrganization = null;
-                if ($ekskur) {
-                    $localEkskurModel = Ekstrakurikuler::find($ekskur['id']);
-                    $idOrganization = $localEkskurModel && $localEkskurModel->programKerja ? $localEkskurModel->programKerja->id_organization : null;
-                }
-
-                if (!$idOrganization && !empty($row['unit'])) {
-                    $org = \App\Models\Organization::where('nama_organization', $row['unit'])->first();
-                    $idOrganization = $org ? $org->id : null;
-                }
-
-                // Delete existing ones individually so model events trigger morph deletion
-                $existing = HonorEkskur::where([
-                    'bulan' => $this->bulan,
-                    'ekstrakurikuler' => $row['ekstrakurikuler'],
-                    'guru_pendukung_api' => $row['guru_aktor_pendukung'],
-                ])->get();
-
-                foreach ($existing as $ex) {
-                    $ex->delete();
-                }
-
-                $dates = collect($row['detail_pertemuan'] ?? [])
-                    ->pluck('tanggal')
-                    ->filter()
-                    ->values()
-                    ->toArray();
-
-                foreach ($dates as $tanggal) {
-                    $honor = HonorEkskur::create([
-                        'bulan' => $this->bulan,
-                        'ekstrakurikuler' => $row['ekstrakurikuler'],
-                        'nama_program_api' => $row['ekstrakurikuler'],
-                        'guru_pendukung_api' => $row['guru_aktor_pendukung'],
-                        'tanggal_pertemuan' => $tanggal,
-                        'id_program_kerja' => $idProgramKerja,
-                        'id_employee' => $idEmployee,
-                        'unit' => $row['unit'] ?? null,
-                        'fee' => $fee,
-                        'id_organization' => $idOrganization,
-                        'link_absensi' => $row['link_absensi'] ?? null,
-                    ]);
-
-                    $honor->pengajuanHonor()->update([
-                        'transport' => $transport,
-                        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        'submitted_at' => now(),
-                        'approved_at' => now(),
-                        'rejected_at' => null,
-                    ]);
-                }
-            }
-
-            DB::commit();
+            $syncedCount = \App\Services\Ekskur\EkskurHonorImporter::import([
+                'academic_year_id' => $this->academic_year_id,
+                'bulan' => $this->bulan,
+                'tahun' => $this->tahun,
+                'start_date' => null,
+                'end_date' => null,
+            ]);
 
             $this->submissionStatus = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
 
             Notification::make()
                 ->title('Berhasil diajukan')
-                ->body('Laporan honor ekskur berhasil diajukan ke keuangan.')
+                ->body("Laporan honor ekskur ({$syncedCount} pertemuan) berhasil diajukan ke keuangan.")
                 ->success()
                 ->send();
+
+            $this->fetchLaporan();
         } catch (\Exception $e) {
-            DB::rollBack();
             Notification::make()
                 ->title('Terjadi kesalahan')
                 ->body($e->getMessage())
@@ -321,9 +276,31 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     /**
      * Ambil data ekskur lokal berdasarkan ekskur_api_id
      */
-    public function getEkskurLokal(string $ekskurApiId): ?array
+    public function getEkskurLokal(string $ekskurApiId, ?string $namaEkskul = null, ?string $unitName = null): ?array
     {
-        return $this->ekskurCache[$ekskurApiId] ?? null;
+        foreach ($this->ekskurCache as $ekskur) {
+            if (!empty($ekskurApiId) && ($ekskur['ekskur_api_id'] ?? '') === $ekskurApiId) {
+                return $ekskur;
+            }
+        }
+
+        if (!empty($namaEkskul)) {
+            $orgId = null;
+            if ($unitName) {
+                $organization = \App\Models\Organization::where('nama_organization', $unitName)->first();
+                $orgId = $organization ? $organization->id : null;
+            }
+
+            foreach ($this->ekskurCache as $ekskur) {
+                if (strcasecmp($ekskur['nama_ekskul'] ?? '', $namaEkskul) === 0) {
+                    if (!$orgId || ($ekskur['id_organization'] ?? null) == $orgId) {
+                        return $ekskur;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -331,7 +308,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
      */
     public function hitungTotalFee(array $row): ?float
     {
-        $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+        $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
 
         if (!$ekskur || !isset($ekskur['fee_pertemuan'])) {
             return null;
@@ -433,5 +410,40 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         }
 
         return [];
+    }
+
+    /**
+     * Format link absensi sesuai requirement environment
+     */
+    public function formatLinkAbsensi(?string $link): ?string
+    {
+        if (empty($link)) {
+            return null;
+        }
+
+        // Tentukan base URL berdasarkan environment (production vs local)
+        $envBase = app()->environment('production')
+            ? env('WS2_URL', 'https://sistem-ekstrakurikuler.theprime.id/api')
+            : env('WS2_URL_LOCAL');
+
+        if (empty($envBase)) {
+            $envBase = env('WS2_URL', 'https://sistem-ekstrakurikuler.theprime.id/api');
+        }
+
+        // Hapus trailing slash dan '/api' dari URL base
+        $baseUrl = rtrim($envBase, '/');
+        if (str_ends_with($baseUrl, '/api')) {
+            $baseUrl = substr($baseUrl, 0, -4);
+        }
+        $baseUrl = rtrim($baseUrl, '/');
+
+        // Jika link berupa URL penuh, ambil path-nya saja
+        if (preg_match('/^https?:\/\/[^\/]+(.*)$/i', $link, $matches)) {
+            $path = $matches[1];
+        } else {
+            $path = $link;
+        }
+
+        return $baseUrl . '/' . ltrim($path, '/');
     }
 }
