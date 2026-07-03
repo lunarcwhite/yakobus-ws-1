@@ -10,6 +10,7 @@ use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
+use App\Enums\StatusInputProject;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
@@ -26,6 +27,30 @@ class ProgramKerja extends Model
 
     protected static function booted()
     {
+        static::creating(function ($model) {
+            $user = auth()->user();
+            if ($user) {
+                if ($user->hasRole('PLH')) {
+                    $model->status_input_project = StatusInputProject::DiInputExecutiveDirector;
+                } else {
+                    $orgId = $model->id_organization;
+                    $org = $orgId ? Organization::find($orgId) : null;
+
+                    if ($org && $org->tanggal_kunci_design_phase) {
+                        if (now()->greaterThan($org->tanggal_kunci_design_phase)) {
+                            $model->status_input_project = StatusInputProject::Tambahan;
+                        } else {
+                            $model->status_input_project = StatusInputProject::Utama;
+                        }
+                    } else {
+                        $model->status_input_project = StatusInputProject::Utama;
+                    }
+                }
+            } else {
+                $model->status_input_project = StatusInputProject::Utama;
+            }
+        });
+
         static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
@@ -41,6 +66,7 @@ class ProgramKerja extends Model
 
     protected $casts = [
         'status_approval' => StatusApproval::class,
+        'status_input_project' => StatusInputProject::class,
     ];
 
     protected $fillable = [
@@ -67,7 +93,8 @@ class ProgramKerja extends Model
         'batas_waktu_diapprove',
         'id_kategori_outcome',
         'max_anggaran',
-        'id_kategori_program_kerja'
+        'id_kategori_program_kerja',
+        'status_input_project',
     ];
 
     public function getIncompleteFields(): array
