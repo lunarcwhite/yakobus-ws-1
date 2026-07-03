@@ -1,0 +1,821 @@
+{
+    "info": {
+        "name": "Yakobus Kurikulum API",
+        "description": null,
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Get Laporan Pelatihan",
+            "protocolProfileBehavior": {
+                "disableBodyPruning": true
+            },
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "bearer",
+                    "bearer": {
+                        "key": "token",
+                        "value": "",
+                        "type": "string"
+                    }
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/laporan-kehadiran-pelatih?academic_year_id=08ef405f-fbc9-410c-83c0-bbd24e1b30b7&bulan=8&tahun=2026&unit_id=&ekskul_id=&pelatih_id=",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "laporan-kehadiran-pelatih"
+                    ],
+                    "query": [
+                        {
+                            "key": "academic_year_id",
+                            "value": "08ef405f-fbc9-410c-83c0-bbd24e1b30b7"
+                        },
+                        {
+                            "key": "bulan",
+                            "value": "8"
+                        },
+                        {
+                            "key": "tahun",
+                            "value": "2026"
+                        },
+                        {
+                            "key": "unit_id",
+                            "value": ""
+                        },
+                        {
+                            "key": "ekskul_id",
+                            "value": ""
+                        },
+                        {
+                            "key": "pelatih_id",
+                            "value": ""
+                        }
+                    ],
+                    "variable": []
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\"email\":\"raihanarpe@gmail.com\",\"password\":\"admin123\"}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/laporan-kehadiran-pelatih?academic_year_id=08ef405f-fbc9-410c-83c0-bbd24e1b30b7&bulan=8&tahun=2026&unit_id=&ekskul_id=&pelatih_id=",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "laporan-kehadiran-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "academic_year_id",
+                                    "value": "08ef405f-fbc9-410c-83c0-bbd24e1b30b7"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": ""
+                                },
+                                {
+                                    "key": "ekskul_id",
+                                    "value": ""
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": ""
+                                }
+                            ],
+                            "variable": []
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"email\":\"raihanarpe@gmail.com\",\"password\":\"admin123\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [
+                        {
+                            "key": "x-powered-by",
+                            "value": "Express",
+                            "name": "x-powered-by",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "access-control-allow-origin",
+                            "value": "*",
+                            "name": "access-control-allow-origin",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-type",
+                            "value": "application/json; charset=utf-8",
+                            "name": "content-type",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-length",
+                            "value": "3393",
+                            "name": "content-length",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "etag",
+                            "value": "W/\"d41-4x/YFlPYAO6ti8Yt6trLGhU5eDU\"",
+                            "name": "etag",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "date",
+                            "value": "Tue, 30 Jun 2026 15:56:51 GMT",
+                            "name": "date",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "connection",
+                            "value": "keep-alive",
+                            "name": "connection",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "keep-alive",
+                            "value": "timeout=5",
+                            "name": "keep-alive",
+                            "description": "",
+                            "type": "text"
+                        }
+                    ],
+                    "cookie": [],
+                    "body": "{\n  \"data\": [\n    {\n      \"unit\": \"SMA\",\n      \"bulan\": \"Agustus\",\n      \"nama_program\": \"Kegiatan Ekstrakurikuler\",\n      \"guru_aktor_pendukung\": \"Eko Dwi Purnomo\",\n      \"pelatih_id\": \"81b5cd4b-d934-452f-9196-09348ab21ef6\",\n      \"pelatih\": {\n        \"id\": \"81b5cd4b-d934-452f-9196-09348ab21ef6\",\n        \"nama_pelatih\": \"Eko Dwi Purnomo\",\n        \"kontak\": null,\n        \"jenis\": null,\n        \"transport\": false\n      },\n      \"ekstrakurikuler\": \"Mini Soccer\",\n      \"ekskul_id\": \"a18a5fee-9d0a-436c-a7ba-077c46c7b20a\",\n      \"ekskul_kelas_id\": \"aea6def6-81b8-4ad9-82f0-db3b0227eb90\",\n      \"nama_kelas\": \"Mini Soccer 1\",\n      \"tanggal_jam_p1\": \"04 Agu 2026 15:30:00-17:30:00\",\n      \"siswa_hadir_p1\": 0,\n      \"tanggal_jam_p2\": \"11 Agu 2026 15:30:00-17:30:00\",\n      \"siswa_hadir_p2\": 0,\n      \"tanggal_jam_p3\": \"18 Agu 2026 15:30:00-17:30:00\",\n      \"siswa_hadir_p3\": 0,\n      \"tanggal_jam_p4\": \"25 Agu 2026 15:30:00-17:30:00\",\n      \"siswa_hadir_p4\": 0,\n      \"tanggal_jam_p5\": null,\n      \"siswa_hadir_p5\": null,\n      \"tanggal_jam_p6\": null,\n      \"siswa_hadir_p6\": null,\n      \"tanggal_jam_p7\": null,\n      \"siswa_hadir_p7\": null,\n      \"link_absensi\": \"/public/kehadiran-siswa?jadwal_id=c814813d-ea91-4f9a-ae58-b3940e841905\",\n      \"total_pertemuan\": 4,\n      \"detail_pertemuan\": [\n        {\n          \"pertemuan_ke\": 1,\n          \"tanggal\": \"2026-08-03\",\n          \"hari\": \"Selasa\",\n          \"jam_mulai\": \"15:30:00\",\n          \"jam_selesai\": \"17:30:00\",\n          \"tanggal_jam\": \"04 Agu 2026 15:30:00-17:30:00\",\n          \"jadwal_id\": \"c814813d-ea91-4f9a-ae58-b3940e841905\",\n          \"monitoring_id\": \"76ce7884-7488-11f1-9a43-bceca0435f86\",\n          \"guru_piket_id\": \"1223322\",\n          \"guru_piket_nama\": \"Super Administrator\",\n          \"siswa_hadir\": 0,\n          \"link_absensi\": \"/public/kehadiran-siswa?jadwal_id=c814813d-ea91-4f9a-ae58-b3940e841905\",\n          \"status_pelatih\": \"hadir\",\n          \"approval_status\": \"approve_finance\",\n          \"catatan_reject\": null,\n          \"approved_at\": \"2026-06-30T15:36:17.000Z\",\n          \"approved_by\": \"ws1\"\n        },\n        {\n          \"pertemuan_ke\": 2,\n          \"tanggal\": \"2026-08-10\",\n          \"hari\": \"Selasa\",\n          \"jam_mulai\": \"15:30:00\",\n          \"jam_selesai\": \"17:30:00\",\n          \"tanggal_jam\": \"11 Agu 2026 15:30:00-17:30:00\",\n          \"jadwal_id\": \"75bcecf4-1592-45bd-82e4-65a085fab104\",\n          \"monitoring_id\": \"76ceb591-7488-11f1-9a43-bceca0435f86\",\n          \"guru_piket_id\": \"1223322\",\n          \"guru_piket_nama\": \"Super Administrator\",\n          \"siswa_hadir\": 0,\n          \"link_absensi\": \"/public/kehadiran-siswa?jadwal_id=75bcecf4-1592-45bd-82e4-65a085fab104\",\n          \"status_pelatih\": \"hadir\",\n          \"approval_status\": \"reject_finance\",\n          \"catatan_reject\": \"Dokumen tidak lengkap\",\n          \"approved_at\": \"2026-06-30T14:11:01.000Z\",\n          \"approved_by\": \"ws1\"\n        },\n        {\n          \"pertemuan_ke\": 3,\n          \"tanggal\": \"2026-08-17\",\n          \"hari\": \"Selasa\",\n          \"jam_mulai\": \"15:30:00\",\n          \"jam_selesai\": \"17:30:00\",\n          \"tanggal_jam\": \"18 Agu 2026 15:30:00-17:30:00\",\n          \"jadwal_id\": \"a2741b58-1197-4e59-b542-c8992c6409fb\",\n          \"monitoring_id\": \"76cebdc2-7488-11f1-9a43-bceca0435f86\",\n          \"guru_piket_id\": \"1223322\",\n          \"guru_piket_nama\": \"Super Administrator\",\n          \"siswa_hadir\": 0,\n          \"link_absensi\": \"/public/kehadiran-siswa?jadwal_id=a2741b58-1197-4e59-b542-c8992c6409fb\",\n          \"status_pelatih\": \"hadir\",\n          \"approval_status\": \"approve_finance\",\n          \"catatan_reject\": null,\n          \"approved_at\": \"2026-06-30T14:36:56.000Z\",\n          \"approved_by\": \"ws1\"\n        },\n        {\n          \"pertemuan_ke\": 4,\n          \"tanggal\": \"2026-08-24\",\n          \"hari\": \"Selasa\",\n          \"jam_mulai\": \"15:30:00\",\n          \"jam_selesai\": \"17:30:00\",\n          \"tanggal_jam\": \"25 Agu 2026 15:30:00-17:30:00\",\n          \"jadwal_id\": \"02de9c3b-699a-421c-89c8-639e4636060b\",\n          \"monitoring_id\": \"76cec1e8-7488-11f1-9a43-bceca0435f86\",\n          \"guru_piket_id\": \"1223322\",\n          \"guru_piket_nama\": \"Super Administrator\",\n          \"siswa_hadir\": 0,\n          \"link_absensi\": \"/public/kehadiran-siswa?jadwal_id=02de9c3b-699a-421c-89c8-639e4636060b\",\n          \"status_pelatih\": \"hadir\",\n          \"approval_status\": \"approve_finance\",\n          \"catatan_reject\": null,\n          \"approved_at\": \"2026-06-30T14:47:06.000Z\",\n          \"approved_by\": \"ws1\"\n        }\n      ],\n      \"no\": 1\n    }\n  ],\n  \"summary\": {\n    \"total_pelatih\": 1,\n    \"total_baris\": 1,\n    \"total_pertemuan\": 4\n  }\n}",
+                    "_postman_previewlanguage": "json"
+                }
+            ]
+        },
+        {
+            "name": "Login",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/auth/login",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "auth",
+                        "login"
+                    ],
+                    "query": [],
+                    "variable": []
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"admin@mail.com\",\n  \"password\": \"12345678\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "Get Academic Years",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/academic-years",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "academic-years"
+                    ],
+                    "query": [],
+                    "variable": []
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/academic-years",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "academic-years"
+                            ],
+                            "query": [],
+                            "variable": []
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [
+                        {
+                            "key": "x-powered-by",
+                            "value": "Express",
+                            "name": "x-powered-by",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "access-control-allow-origin",
+                            "value": "*",
+                            "name": "access-control-allow-origin",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-type",
+                            "value": "application/json; charset=utf-8",
+                            "name": "content-type",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-length",
+                            "value": "247",
+                            "name": "content-length",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "etag",
+                            "value": "W/\"f7-JXg0oPWKxK+ozxoV+VUYcqI+pDw\"",
+                            "name": "etag",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "date",
+                            "value": "Tue, 30 Jun 2026 13:55:52 GMT",
+                            "name": "date",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "connection",
+                            "value": "keep-alive",
+                            "name": "connection",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "keep-alive",
+                            "value": "timeout=5",
+                            "name": "keep-alive",
+                            "description": "",
+                            "type": "text"
+                        }
+                    ],
+                    "cookie": [],
+                    "body": "{\n  \"data\": [\n    {\n      \"id\": \"08ef405f-fbc9-410c-83c0-bbd24e1b30b7\",\n      \"name\": \"2026/2027\",\n      \"is_active\": 1,\n      \"created_at\": \"2026-03-12T03:39:52.000Z\",\n      \"updated_at\": \"2026-06-19T17:05:10.000Z\",\n      \"start_date\": \"2026-08-02T17:00:00.000Z\",\n      \"end_date\": \"2027-05-20T17:00:00.000Z\"\n    }\n  ]\n}",
+                    "_postman_previewlanguage": "json"
+                }
+            ]
+        },
+        {
+            "name": "Get Pelatih",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/pelatih",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "ws1",
+                        "pelatih"
+                    ],
+                    "query": [
+                        {
+                            "key": "unit_id",
+                            "value": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb"
+                        }
+                    ],
+                    "variable": []
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/pelatih",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "ws1",
+                                "pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "unit_id",
+                                    "value": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb"
+                                }
+                            ],
+                            "variable": []
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [
+                        {
+                            "key": "x-powered-by",
+                            "value": "Express",
+                            "name": "x-powered-by",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "access-control-allow-origin",
+                            "value": "*",
+                            "name": "access-control-allow-origin",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-type",
+                            "value": "application/json; charset=utf-8",
+                            "name": "content-type",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-length",
+                            "value": "9342",
+                            "name": "content-length",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "etag",
+                            "value": "W/\"247e-ZzSeYsp+1myyZWoInqNGO5lLUNc\"",
+                            "name": "etag",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "date",
+                            "value": "Tue, 30 Jun 2026 15:56:20 GMT",
+                            "name": "date",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "connection",
+                            "value": "keep-alive",
+                            "name": "connection",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "keep-alive",
+                            "value": "timeout=5",
+                            "name": "keep-alive",
+                            "description": "",
+                            "type": "text"
+                        }
+                    ],
+                    "cookie": [],
+                    "body": "{\n  \"data\": [\n    {\n      \"id\": \"beba7eee-4df9-4f25-9ae5-88c0472acacb\",\n      \"name\": \"AGATHA DEA DALAMANTA\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"4105078e-2ac4-4ff1-a222-2bc616d078ad\",\n      \"name\": \"AGNES ENDAH PRIMELASARI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"f0c63bf7-6bc2-4147-9d2e-bd0ac7a14277\",\n      \"name\": \"Agustina Triakartanti\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"d4fae31f-c4ca-43bb-be00-922e6ac1ae3d\",\n      \"name\": \"Agustunus Banu Hapsoro\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"efeb3c6e-ed80-48f5-b306-945fc942ea2f\",\n      \"name\": \"Andreas Triyanto\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"fc9dbf16-d85c-4cf4-9fab-9cc77f249063\",\n      \"name\": \"ANDRIANUS ADI PRADANA\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"a9e0b079-1c67-45aa-8428-e3e38860a5ff\",\n      \"name\": \"ANGELA MERICI OLIVIA PUTRI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"3c51a86a-502f-4cb5-908c-38b5ed83611e\",\n      \"name\": \"ANGGITA SITUMORANG\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"b4a3fa1b-63be-433c-9c09-2faca22aea02\",\n      \"name\": \"ASTERIA DWI SUSANTI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"65dccfe4-0b43-49f3-99c4-142c5c90bf3d\",\n      \"name\": \"Bambang\",\n      \"kontak\": \"081234567890\",\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"d56f87c8-59bc-4c79-8029-3df4a6064d23\",\n      \"name\": \"Bapak Ibu Guru Bahasa Indonesia\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"48dbe5a5-6bec-4b3c-accf-5ec2d3b36aca\",\n      \"name\": \"BELA ARDIANTI SIMBOLON\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"f3e0b7a1-56a1-4c4b-83d0-8e7a8d983fe3\",\n      \"name\": \"Benediktus Sugiyo\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"427d2aef-e2bd-4072-bf61-525979c5cf96\",\n      \"name\": \"BERNADET SUMARSIH\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"b9687ea4-92d0-4b0b-a8af-96511d53e03a\",\n      \"name\": \"Budi\",\n      \"kontak\": \"081234567891\",\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"a290b07d-a74a-4b21-97f5-b94cf2657938\",\n      \"name\": \"CH. LADY SURYANI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"067d0065-4a85-4d82-965c-3d7accd75cd0\",\n      \"name\": \"CHORNELIUS PANDU PRASETYO\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"beee3058-33ab-4fed-984e-406cbf92fec8\",\n      \"name\": \"CHRISTINA ASMI PAMUNGKAS\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"e5d0cdfd-825b-4868-832c-6f7be7a27e50\",\n      \"name\": \"Coach Catur\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"28873bd9-695f-41d3-96db-8cd82d258e36\",\n      \"name\": \"Coach Ekky\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"b89083ce-7ffc-4a0d-b8a3-59baf4eb9531\",\n      \"name\": \"Coach Jose Andreas (Tim Rony Gunawan)\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"1a3a2f63-b016-49f7-a09a-3dc8e4f55deb\",\n      \"name\": \"Dede Supriadi\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"8c8f5f5a-0291-44b3-a324-e89a0103b6b8\",\n      \"name\": \"Dimitri Arditya H\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"52b34e25-451a-48c6-a85b-1929159399cb\",\n      \"name\": \"DONDA NOVA MARLINANG SIMAMORA\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"4b339380-9410-46af-877c-623d53b4e318\",\n      \"name\": \"Edo Simanjuntak\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"81b5cd4b-d934-452f-9196-09348ab21ef6\",\n      \"name\": \"Eko Dwi Purnomo\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"b137ed86-1cb3-4f56-a85f-217c3a71b770\",\n      \"name\": \"Erlangga\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"a0f34cc6-90ce-488e-889e-70a17e9fd559\",\n      \"name\": \"FERNANDO HASUGIAN\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"79ca31f0-b9fb-4584-af3b-e3bf51b129e2\",\n      \"name\": \"Firman\",\n      \"kontak\": \"081234567893\",\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"b17dc329-d4bf-40da-8194-073a0d72cf37\",\n      \"name\": \"Flaviana Andini Octavia\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"b2d0b9e5-2c98-4e5b-bd57-69689de14552\",\n      \"name\": \"GABRIELA SEPTIANE SUMARCELIS\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"85d7316e-9a67-49ab-ae3e-c152823e56f2\",\n      \"name\": \"HENI SETYO PUJI LESTARI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"50a7d90f-04db-491c-9e2e-16791193c67f\",\n      \"name\": \"I Ketut Budiyasa\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"364d4867-1fe3-4b8f-aa13-8a5beceaad96\",\n      \"name\": \"Ibu Galuh\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"16980120-8f57-49f5-af0f-363c92b1a4c8\",\n      \"name\": \"Ignatius Agus\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"ea608786-66c3-42bd-9ea4-15512dccfc66\",\n      \"name\": \"IGNATIUS AGUS SILALAHI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"6b4fccfc-46ab-498f-a841-08a873f39c47\",\n      \"name\": \"Jhonsyah Yakin Sembiring\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"51f82db4-49f8-4110-9121-c3fc11f6f520\",\n      \"name\": \"Kak Chariesta\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"b0f90fdc-0224-4330-af5e-655dc21135bb\",\n      \"name\": \"Kak Ica\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"f6839c31-f681-4d21-a10f-823d55c22f99\",\n      \"name\": \"Kak Natalya Putri\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"32658293-33ab-4d37-a3eb-29695735aac4\",\n      \"name\": \"Kak Philip\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"e52894f9-524f-41da-a9c1-bef3b0a7149f\",\n      \"name\": \"Kak Satria\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"a8cd8b69-f8f2-444b-bf2f-78450f38cabc\",\n      \"name\": \"Kakak Pembina Penggalang SMP\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"6ff33144-9892-4eab-b24d-9a748c69a73d\",\n      \"name\": \"Karisya Putri\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"29252a07-c74a-4324-adef-df72f3261f1f\",\n      \"name\": \"LISA BELA\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"63519e26-aa0c-4d7e-b5ce-38bb294e543b\",\n      \"name\": \"LUSIA RINI\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"d17ac1fc-e888-4a0d-a6c3-da022dac0e62\",\n      \"name\": \"LUYEN DEA JUNIAR SINAGA\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"d59645e1-7c22-408f-a00e-42178d37badb\",\n      \"name\": \"MAGDALENA RULIANTI NADEAK\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"bc00e950-7fc7-4148-8240-610623a9e6f7\",\n      \"name\": \"MARIA ANGGRAINI\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"21db146b-29fb-4204-a91e-1526997e4ccc\",\n      \"name\": \"MARTHINA HARYATI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"fc810951-5a3c-4d3b-8be2-9627464ae1c4\",\n      \"name\": \"MELANIA ENGGAL NASTITI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"e47e160c-a22b-461c-9f24-743d5f23a68d\",\n      \"name\": \"Melinda Swasti\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"e807b07f-4ec2-4df9-a595-0471f4ee62c8\",\n      \"name\": \"Michael Julianto\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"94f18503-9729-446f-8e2e-a341a6c45fca\",\n      \"name\": \"Michael Julianto\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"f83fe960-64c4-4389-b054-8d871ef7f957\",\n      \"name\": \"NELSON PANJAITAN\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"231e0591-290d-4ace-9d1f-9809305a799d\",\n      \"name\": \"NURUL AIN\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"e02c9941-f5ed-493d-94f0-ca50f24bb38c\",\n      \"name\": \"Pak Richard\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"544332c0-d5bf-4d65-9b1b-4ec7b5c763dd\",\n      \"name\": \"Pembina Pramuka\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"8e8ae6b1-97c2-41ee-a294-ab2a7f779f1d\",\n      \"name\": \"Pembina Pramuka SMA\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"e9626cb0-cc9a-40ac-ab29-5492643f8343\",\n      \"name\": \"Pingkan Margaret\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"73b18fd4-2680-4771-8f11-106f6c32c77c\",\n      \"name\": \"Pingkan Margareth\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"cc0be082-b2df-49e2-acfd-71e8cf0ae5c0\",\n      \"name\": \"RAFIQ ZACKLY M\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"c35d94cd-305b-47b6-a925-9db886faefc6\",\n      \"name\": \"RAY HIDAYAT\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"d038691e-1cd8-49e1-bd49-b70c0c41cc2f\",\n      \"name\": \"Raylly Pratama Putra\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"16dfda76-ae33-49c8-85d7-eb9cc88d43dd\",\n      \"name\": \"RB Yoga Kuswandono\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"4992c9be-d860-4cfe-b285-25a563aeddca\",\n      \"name\": \"REBEKA FIBRIANA\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"68cf5d8b-f692-4499-80ad-12ef64df4a78\",\n      \"name\": \"Rendy Martin\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"879644f2-03da-4170-96c8-796d4b590c46\",\n      \"name\": \"Ricky Gunawan\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"f2d9c935-5fb6-4eae-b61e-5883c06a6480\",\n      \"name\": \"Rike Elystya\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"b0095e88-dff7-46c4-88bf-512abb2b0190\",\n      \"name\": \"Roely Bernaroelisti\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"e3decae7-1841-4bbb-82ce-dfb083f0bebf\",\n      \"name\": \"Rosalina\",\n      \"kontak\": null,\n      \"keterangan\": \"Eksternal\"\n    },\n    {\n      \"id\": \"216f2659-6f55-4d56-be06-ee9d6931de1a\",\n      \"name\": \"SERAVINA CHELZIA WIDYANI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"b33dcb95-6405-427a-b14d-f9a61d94a682\",\n      \"name\": \"Shaira\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"6a9eefbe-1793-4766-bb49-541e3cc1315f\",\n      \"name\": \"SITI DESIMAYANTI HERLINA, SE.\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"c1f4ea7c-0d69-4699-819e-465aa490d648\",\n      \"name\": \"Sri Rejeki\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"1014418c-9532-42d2-bd62-1315f7d439b6\",\n      \"name\": \"Sri Supatmi\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"7a62e1f3-cf1f-452c-ab7f-e9f1c0933b1e\",\n      \"name\": \"SUHENDRI, SH.\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"8af76ad7-d122-459d-86dd-d9b13b439881\",\n      \"name\": \"TIO SADEWO\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"479b2e3b-e361-47b3-9bbc-5283027905e8\",\n      \"name\": \"VALENTINA GALUH SUNARYATI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"46781f48-83ba-4590-bf2c-558ecad06daa\",\n      \"name\": \"WENDY ZELDA HELLING\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"356de65e-718a-46d2-868f-d9ff14ac375b\",\n      \"name\": \"WIDJI HASTUTI\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"2933aa31-fa05-491f-bd63-8c7a9eb392c2\",\n      \"name\": \"WILBRORDUS WOLO M.\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"81340aed-3c49-4a2a-8db5-2bf8c38c8711\",\n      \"name\": \"YOHANA FRANSISCA DREANA HUTRI PERTIWI\",\n      \"kontak\": null,\n      \"keterangan\": \"Internal\"\n    },\n    {\n      \"id\": \"43c3b193-7b06-42c7-9b79-2ef8c0555936\",\n      \"name\": \"Yudi\",\n      \"kontak\": \"081234567892\",\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"1022b6b4-34ca-4515-9584-a3b76eba9418\",\n      \"name\": \"Yulinar Simammora\",\n      \"kontak\": null,\n      \"keterangan\": null\n    },\n    {\n      \"id\": \"cdf00b2a-5d90-428c-b6c4-2a3354794aa8\",\n      \"name\": \"YUNITA GRACIA\",\n      \"kontak\": null,\n      \"keterangan\": null\n    }\n  ]\n}",
+                    "_postman_previewlanguage": "json"
+                }
+            ]
+        },
+        {
+            "name": "Get Kurikulum Units",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/units",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "ws1",
+                        "units"
+                    ],
+                    "query": [],
+                    "variable": []
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/units",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "ws1",
+                                "units"
+                            ],
+                            "query": [],
+                            "variable": []
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [
+                        {
+                            "key": "x-powered-by",
+                            "value": "Express",
+                            "name": "x-powered-by",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "access-control-allow-origin",
+                            "value": "*",
+                            "name": "access-control-allow-origin",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-type",
+                            "value": "application/json; charset=utf-8",
+                            "name": "content-type",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "content-length",
+                            "value": "294",
+                            "name": "content-length",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "etag",
+                            "value": "W/\"126-72Loj5qNkFb5qOKV0yDbuZlC+1A\"",
+                            "name": "etag",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "date",
+                            "value": "Tue, 30 Jun 2026 13:55:25 GMT",
+                            "name": "date",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "connection",
+                            "value": "keep-alive",
+                            "name": "connection",
+                            "description": "",
+                            "type": "text"
+                        },
+                        {
+                            "key": "keep-alive",
+                            "value": "timeout=5",
+                            "name": "keep-alive",
+                            "description": "",
+                            "type": "text"
+                        }
+                    ],
+                    "cookie": [],
+                    "body": "{\n  \"data\": [\n    {\n      \"id\": \"3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb\",\n      \"name\": \"TK\",\n      \"code\": \"TK\"\n    },\n    {\n      \"id\": \"37f94332-4f1b-4e57-a1ec-3a1529eb4646\",\n      \"name\": \"SD\",\n      \"code\": \"SD\"\n    },\n    {\n      \"id\": \"6bbc3367-5a2f-4290-9053-3f0049b21e34\",\n      \"name\": \"SMP\",\n      \"code\": \"SMP\"\n    },\n    {\n      \"id\": \"c8867c56-af7d-4fdd-a6ac-cc0fa081ed95\",\n      \"name\": \"SMA\",\n      \"code\": \"SMA\"\n    }\n  ]\n}",
+                    "_postman_previewlanguage": "json"
+                }
+            ]
+        },
+        {
+            "name": "--------- APPROVE / REJECT PERTEMUAN ----------",
+            "request": {
+                "method": "BR",
+                "header": [],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [],
+                    "query": [],
+                    "variable": []
+                }
+            }
+        },
+        {
+            "name": "Approve Laporan Pelatihan",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/laporan-kehadiran/approve",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "ws1",
+                        "laporan-kehadiran",
+                        "approve"
+                    ],
+                    "query": [],
+                    "variable": []
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"monitoring_id\": \"76ce7884-7488-11f1-9a43-bceca0435f86\",\n  \"status_before\": \"pending\",\n  \"status\": \"approve_finance\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/laporan-kehadiran/approve",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "ws1",
+                                "laporan-kehadiran",
+                                "approve"
+                            ],
+                            "query": [],
+                            "variable": []
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"monitoring_id\": \"76ce7884-7488-11f1-9a43-bceca0435f86\",\n  \"status_before\": \"pending\",\n  \"status\": \"approve_finance\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [],
+                    "cookie": [],
+                    "body": "{\n  \"monitoring_id\": \"76ce7884-7488-11f1-9a43-bceca0435f86\",\n  \"approval_status\": \"approve_finance\",\n  \"catatan_reject\": null,\n  \"message\": \"Laporan disetujui\"\n}"
+                }
+            ]
+        },
+        {
+            "name": "Reject Laporan Pelatihan",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "X-API-Key",
+                        "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                        "disabled": false,
+                        "type": "default"
+                    }
+                ],
+                "auth": {
+                    "type": "noauth"
+                },
+                "description": "",
+                "url": {
+                    "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/laporan-kehadiran/approve",
+                    "protocol": "https",
+                    "host": [
+                        "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                    ],
+                    "path": [
+                        "api",
+                        "ws1",
+                        "laporan-kehadiran",
+                        "approve"
+                    ],
+                    "query": [],
+                    "variable": []
+                },
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"monitoring_id\": \"76ceb591-7488-11f1-9a43-bceca0435f86\",\n  \"status_before\": \"pending\",\n  \"status\": \"reject_finance\",\n  \"catatan_reject\": \"Dokumen pendukung tidak lengkap\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "response": [
+                {
+                    "name": "Success",
+                    "originalRequest": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+                                "disabled": false,
+                                "type": "default"
+                            }
+                        ],
+                        "url": {
+                            "raw": "https://5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app/api/ws1/laporan-kehadiran/approve",
+                            "protocol": "https",
+                            "host": [
+                                "5757-2404-c0-a701-911f-39c6-b116-ebe6-8fe8.ngrok-free.app"
+                            ],
+                            "path": [
+                                "api",
+                                "ws1",
+                                "laporan-kehadiran",
+                                "approve"
+                            ],
+                            "query": [],
+                            "variable": []
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"monitoring_id\": \"76ceb591-7488-11f1-9a43-bceca0435f86\",\n  \"status_before\": \"pending\",\n  \"status\": \"reject_finance\",\n  \"catatan_reject\": \"Dokumen pendukung tidak lengkap\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "status": "OK",
+                    "code": 200,
+                    "header": [],
+                    "cookie": [],
+                    "body": "{\n  \"monitoring_id\": \"76ceb591-7488-11f1-9a43-bceca0435f86\",\n  \"approval_status\": \"reject_finance\",\n  \"catatan_reject\": \"Dokumen pendukung tidak lengkap\",\n  \"message\": \"Laporan ditolak\"\n}"
+                }
+            ]
+        }
+    ],
+    "variable": []
+}

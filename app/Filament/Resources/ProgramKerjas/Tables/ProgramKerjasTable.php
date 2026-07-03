@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
 use App\Enums\StatusApproval;
+use App\Enums\StatusInputProject;
 use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
 use App\Filament\Components\Fields\StatusKepemilikanText;
@@ -33,6 +34,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -245,6 +247,17 @@ class ProgramKerjasTable
                     ->color(fn($record) => $record->isComplete() ? 'success' : 'warning')
                     ->icon(fn($record) => $record->isComplete() ? 'heroicon-m-check-badge' : 'heroicon-m-exclamation-triangle')
                     ->tooltip(fn($record) => $record->getIncompleteTooltip()),
+
+                SelectColumn::make('status_input_project')
+                    ->label('Status Input Project')
+                    ->options(StatusInputProject::class)
+                    ->visible(fn () => auth()->user()->hasRole('SUPER_ADMIN')),
+
+                TextColumn::make('created_at')
+                    ->label('Tanggal Dibuat')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
@@ -283,6 +296,56 @@ class ProgramKerjasTable
                             ->success()
                             ->title('Perbaikan Selesai!')
                             ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
+                            ->send();
+                    }),
+                Action::make('syncStatusInputProject')
+                    ->label('Sync Status Input Project')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('warning')
+                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Sync Status Input Project?')
+                    ->modalDescription('Aksi ini akan menyelaraskan status input project (Utama / Tambahan) berdasarkan tanggal pembuatan project (created_at) dibandingkan dengan tanggal kunci design phase dari unit masing-masing. Lanjutkan?')
+                    ->action(function () {
+                        $organizations = Organization::all();
+                        $totalUpdated = 0;
+
+                        foreach ($organizations as $org) {
+                            if ($org->tanggal_kunci_design_phase) {
+                                // Set Tambahan if created_at > tanggal_kunci_design_phase
+                                $updatedTambahan = ProgramKerja::where('id_organization', $org->id)
+                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                    ->where('created_at', '>', $org->tanggal_kunci_design_phase)
+                                    ->update(['status_input_project' => StatusInputProject::Tambahan->value]);
+
+                                // Set Utama if created_at <= tanggal_kunci_design_phase
+                                $updatedUtama = ProgramKerja::where('id_organization', $org->id)
+                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                    ->where('created_at', '<=', $org->tanggal_kunci_design_phase)
+                                    ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                                $totalUpdated += $updatedTambahan + $updatedUtama;
+                            } else {
+                                // Set Utama if tanggal_kunci_design_phase is null
+                                $updated = ProgramKerja::where('id_organization', $org->id)
+                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                    ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                                $totalUpdated += $updated;
+                            }
+                        }
+
+                        // Also handle case where id_organization is null
+                        $updatedNull = ProgramKerja::whereNull('id_organization')
+                            ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                            ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                        $totalUpdated += $updatedNull;
+
+                        Notification::make()
+                            ->success()
+                            ->title('Sync Selesai!')
+                            ->body("Berhasil menyinkronkan status input project untuk {$totalUpdated} project.")
                             ->send();
                     }),
                 Action::make('export_all_pdf')
