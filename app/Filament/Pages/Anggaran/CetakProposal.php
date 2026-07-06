@@ -84,7 +84,9 @@ class CetakProposal extends Page implements HasActions, HasTable
                 TextColumn::make('tanggal_pelaksanaan')
                     ->label('Jadwal Pelaksanaan')
                     ->getStateUsing(fn($record) => DisplayJadwalPelaksanaan::fetch($record))
-                    ->listWithLineBreaks(),
+                    ->limitList(3)
+                    ->expandableLimitedList()
+                    ->bulleted(),
 
                 TextColumn::make('employee.nama')
                     ->label('PIC')
@@ -102,6 +104,14 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->label('Unit/Division')
                     ->options(function () {
                         return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+                    })
+                    ->multiple()
+                    ->query(function ($query, array $data) {
+                        if (!empty($data['values'])) {
+                            $query->whereHas('programKerja', function ($q) use ($data) {
+                                $q->whereIn('id_organization', $data['values']);
+                            });
+                        }
                     })
                     ->preload(),
             ])

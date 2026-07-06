@@ -58,14 +58,4 @@ class ItemAnggaran extends Model
     {
         return $this->hasMany(RealisasiAnggaran::class, 'id_item_anggaran', 'id');
     }
-
-    /**
-     * Get all of the daftarKebutuhan for the ItemAnggaran
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
-     */
-    public function daftarKebutuhan()
-    {
-        return $this->hasMany(DaftarKebutuhan::class, 'id_item_anggaran', 'id');
-    }
 }

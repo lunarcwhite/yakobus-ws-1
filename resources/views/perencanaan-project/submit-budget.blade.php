@@ -7,8 +7,9 @@
     <title>Budget - {{ $project->nama_program_kerja }}</title>
     <style>
         body {
-            font-size: 14px;
-            padding: 10px;
+            font-size: 12px;
+            padding: 0px;
+            margin: 0px;
             color: #000;
         }
 
@@ -16,13 +17,13 @@
         table {
             border-collapse: collapse;
             width: 100%;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
 
         th,
         td {
             border: 1px solid #000;
-            padding: 5px 8px;
+            padding: 4px 6px;
             text-align: left;
             vertical-align: middle;
         }
@@ -55,12 +56,12 @@
             display: inline-block;
             padding: 4px 60px 4px 4px;
             font-weight: bold;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
 
         /* Header Information Table */
         .header-info-table th {
-            width: 250px;
+            width: 220px;
             font-weight: bold;
             text-transform: uppercase;
         }
@@ -88,8 +89,13 @@
 
             @page {
                 size: A4 landscape;
-                margin: 15mm;
+                margin: 10mm;
             }
+        }
+
+        @page {
+            size: A4 landscape;
+            margin: 10mm;
         }
 
         .no-print {
@@ -103,18 +109,13 @@
             color: white;
             border: none;
             padding: 8px 16px;
-            font-size: 14px;
+            font-size: 12px;
             font-weight: bold;
             border-radius: 4px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 8px;
-        }
-
-        .budget-table th {
-            text-align: center;
-            font-weight: bold;
         }
 
         /* Enforce borders for budget and info tables during print rendering */
@@ -129,19 +130,32 @@
             border: none !important;
             padding: 2px !important;
         }
+
+        .page-break {
+            page-break-after: always;
+        }
     </style>
 </head>
 
 <body>
 
+    @php
+        $totalItems = $anggarans->count();
+        $limitPage1 = 7;
+        $hasTwoPages = $totalItems > $limitPage1;
+        $page1Items = $anggarans->take($limitPage1);
+        $page2Items = $hasTwoPages ? $anggarans->slice($limitPage1) : collect();
+        $grandTotal = $anggarans->sum('total_budget_line');
+    @endphp
 
-    <table style="width: 100%; border: 2px solid #000; border-collapse: collapse; margin-bottom: 20px;">
+    <!-- PAGE 1 -->
+    <table style="width: 100%; border: 2px solid #000; border-collapse: collapse; margin-bottom: 10px;">
         <tr>
-            <td style="padding: 8px 10px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 15px; text-align: left; line-height: 1.3;">
+            <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
                 YAYASAN SANTO YAKOBUS<br>
                 PROPOSAL EVENT
             </td>
-            <td style="width: 200px; padding: 8px 10px; border-left: 2px solid #000; font-weight: bold; font-size: 14px; text-align: left; border-top: none; border-bottom: none; border-right: none; vertical-align: middle;">
+            <td style="width: 200px; padding: 6px 8px; border-left: 2px solid #000; font-weight: bold; font-size: 12px; text-align: left; border-top: none; border-bottom: none; border-right: none; vertical-align: middle;">
                 1) BAGIAN KEUANGAN
             </td>
         </tr>
@@ -171,45 +185,54 @@
         <tr>
             <th>RENTANG PELAKSANAAN EVENT</th>
             <td class="font-bold">
-                {!! implode('<br>', \App\Utils\Event\DisplayJadwalPelaksanaan::fetch($event)) !!}
+                {{ implode(', ', \App\Utils\Event\DisplayJadwalPelaksanaan::fetch($event)) }}
             </td>
         </tr>
         <tr>
             <th>SASARAN PESERTA</th>
             <td class="font-bold">
-                @forelse($event->sasaranPeserta as $peserta)
-                <div>- {{ $peserta->jenjang->jenjang ?? '-' }}: {{ $peserta->jumlah_peserta ?? 0 }} {{ $peserta->satuanPeserta->satuan_peserta ?? 'Peserta' }}</div>
-                @empty
-                -
-                @endforelse
+                @php
+                    $pesertaList = [];
+                    foreach($event->sasaranPeserta as $peserta) {
+                        $pesertaList[] = ($peserta->jenjang->jenjang ?? '-') . ': ' . ($peserta->jumlah_peserta ?? 0) . ' ' . ($peserta->satuanPeserta->satuan_peserta ?? 'Peserta');
+                    }
+                @endphp
+                {{ !empty($pesertaList) ? implode(', ', $pesertaList) : '-' }}
             </td>
         </tr>
         <tr>
             <th>OUTPUT KUNCI</th>
             <td class="font-bold">
-                @forelse($event->kegiatanOutputKunci as $output)
-                <div>- {{ $output->outputOutcome->output_kunci ?? '-' }}</div>
-                @empty
-                -
-                @endforelse
+                @php
+                    $outputList = [];
+                    foreach($event->kegiatanOutputKunci as $output) {
+                        $outputList[] = $output->outputOutcome->output_kunci ?? '-';
+                    }
+                @endphp
+                {{ !empty($outputList) ? implode(', ', $outputList) : '-' }}
             </td>
         </tr>
         <tr>
             <th>TUJUAN EVENT</th>
             <td class="font-bold">
-                @forelse($event->tujuanEvent as $tujuan)
-                <div>- {{ $tujuan->tujuan_event ?? '-' }}</div>
-                @empty
-                <div>-</div>
-                @endforelse
+                @php
+                    $tujuanList = [];
+                    foreach($event->tujuanEvent as $tujuan) {
+                        $tujuanList[] = $tujuan->tujuan_event ?? '-';
+                    }
+                @endphp
+                {{ !empty($tujuanList) ? implode(', ', $tujuanList) : '-' }}
 
                 @if($event->karakterSpiritualEvent && $event->karakterSpiritualEvent->isNotEmpty())
-                <div style="margin-top: 8px; font-weight: normal; font-size: 0.95em; border-top: 1px dashed #ccc; padding-top: 5px;">
-                    <div class="font-bold" style="font-size: 1em; margin-bottom: 2px;">Karakter Spiritual:</div>
-                    @foreach($event->karakterSpiritualEvent as $karakter)
-                    <div>• {{ $karakter->tujuanKarakterSpiritual->tujuan ?? '-' }}</div>
-                    @endforeach
-                </div>
+                    @php
+                        $karakterList = [];
+                        foreach($event->karakterSpiritualEvent as $karakter) {
+                            $karakterList[] = $karakter->tujuanKarakterSpiritual->tujuan ?? '-';
+                        }
+                    @endphp
+                    <span style="font-weight: normal; font-size: 0.95em; color: #444; margin-left: 8px;">
+                        (Karakter Spiritual: {{ implode(', ', $karakterList) }})
+                    </span>
                 @endif
             </td>
         </tr>
@@ -280,7 +303,6 @@
                 <th rowspan="2">H_SATUAN</th>
                 <th rowspan="2">SUMBER DANA</th>
                 <th rowspan="2">JUMLAH</th>
-
             </tr>
             <tr>
                 <th>Q1</th>
@@ -292,9 +314,7 @@
             </tr>
         </thead>
         <tbody>
-            @php $total = 0; @endphp
-            @forelse($anggarans as $anggaran)
-            @php $total += $anggaran->total_budget_line; @endphp
+            @foreach($page1Items as $anggaran)
             <tr>
                 <td style="width: 15%;">{{ $anggaran->itemAnggaran->nama_item_anggaran ?? '-' }}</td>
                 <td style="width: 18%;">{{ $anggaran->keterangan ?? '-' }}</td>
@@ -322,42 +342,143 @@
                         <span>{{ number_format($anggaran->total_budget_line, 0, ',', '.') }}</span>
                     </div>
                 </td>
-
             </tr>
-            @empty
-            <tr>
-                <td colspan="11" class="text-center">Belum ada data anggaran yang diinput.</td>
-            </tr>
-            @endforelse
+            @endforeach
 
-            @for($i = 0; $i < 5; $i++) <tr>
-                <td>&nbsp;</td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
+            @if(!$hasTwoPages)
+                @for($i = 0; $i < ($limitPage1 - $totalItems); $i++)
+                <tr>
+                    <td>&nbsp;</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
                 </tr>
                 @endfor
+            @endif
         </tbody>
+        @if(!$hasTwoPages)
         <tfoot>
             <tr class="thick-border">
                 <td colspan="9" class="font-bold">TOTAL</td>
                 <td colspan="2" class="font-bold">
                     <div class="text-right">
                         <span>Rp</span>
-                        <span>{{ number_format($total, 0, ',', '.') }}</span>
+                        <span>{{ number_format($grandTotal, 0, ',', '.') }}</span>
                     </div>
                 </td>
             </tr>
         </tfoot>
+        @endif
     </table>
 
+    @if($hasTwoPages)
+        <!-- PAGE BREAK TO PAGE 2 -->
+        <div class="page-break"></div>
+
+        <!-- PAGE 2 -->
+        <table style="width: 100%; border: 2px solid #000; border-collapse: collapse; margin-bottom: 10px;">
+            <tr>
+                <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
+                    YAYASAN SANTO YAKOBUS<br>
+                    PROPOSAL EVENT (Lanjutan)
+                </td>
+                <td style="width: 200px; padding: 6px 8px; border-left: 2px solid #000; font-weight: bold; font-size: 12px; text-align: left; border-top: none; border-bottom: none; border-right: none; vertical-align: middle;">
+                    1) BAGIAN KEUANGAN
+                </td>
+            </tr>
+        </table>
+
+        <table class="budget-table">
+            <thead>
+                <tr>
+                    <th colspan="11" style="text-align: center; border-bottom: 2px solid #000;">BUDGET</th>
+                </tr>
+                <tr>
+                    <th colspan="2" rowspan="2">KETERANGAN</th>
+                    <th colspan="2">KUANTITAS</th>
+                    <th colspan="2">FREKUENSI</th>
+                    <th colspan="2">VOLUME</th>
+                    <th rowspan="2">H_SATUAN</th>
+                    <th rowspan="2">SUMBER DANA</th>
+                    <th rowspan="2">JUMLAH</th>
+                </tr>
+                <tr>
+                    <th>Q1</th>
+                    <th>SATUAN</th>
+                    <th>Q2</th>
+                    <th>SATUAN</th>
+                    <th>Q3</th>
+                    <th>SATUAN</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($page2Items as $anggaran)
+                <tr>
+                    <td style="width: 15%;">{{ $anggaran->itemAnggaran->nama_item_anggaran ?? '-' }}</td>
+                    <td style="width: 18%;">{{ $anggaran->keterangan ?? '-' }}</td>
+
+                    <td class="text-center">{{ $anggaran->q1_kuantitas ?? 1 }}</td>
+                    <td class="text-center">{{ $anggaran->satuanKuantitas->satuan_kuantitas ?? '-' }}</td>
+
+                    <td class="text-center">{{ $anggaran->q2_frekuensi ?? 1 }}</td>
+                    <td class="text-center">{{ $anggaran->satuanFrekuensi->satuan_frekuensi ?? '-' }}</td>
+
+                    <td class="text-center">{{ $anggaran->q3_volume ?? 1 }}</td>
+                    <td class="text-center">{{ $anggaran->satuanVolume->satuan_volume ?? '-' }}</td>
+
+                    <td>
+                        <div class="text-right">
+                            <span>Rp</span>
+                            <span>{{ number_format($anggaran->harga_satuan, 0, ',', '.') }}</span>
+                        </div>
+                    </td>
+                    <td>{{ $anggaran->sumberDana->sumber_dana ?? 'Cash' }}</td>
+
+                    <td>
+                        <div class="flex-between">
+                            <span>Rp</span>
+                            <span>{{ number_format($anggaran->total_budget_line, 0, ',', '.') }}</span>
+                        </div>
+                    </td>
+                </tr>
+                @endforeach
+
+                @for($i = 0; $i < max(0, 10 - $page2Items->count()); $i++)
+                <tr>
+                    <td>&nbsp;</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                </tr>
+                @endfor
+            </tbody>
+            <tfoot>
+                <tr class="thick-border">
+                    <td colspan="9" class="font-bold">TOTAL</td>
+                    <td colspan="2" class="font-bold">
+                        <div class="text-right">
+                            <span>Rp</span>
+                            <span>{{ number_format($grandTotal, 0, ',', '.') }}</span>
+                        </div>
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    @endif
 </body>
 
 </html>
