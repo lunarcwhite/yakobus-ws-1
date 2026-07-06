@@ -331,7 +331,11 @@ class PengajuanPencairanAnggaransTable
                                 TextInput::make('no_cek')
                                     ->label('No Cek')
                                     ->required(fn(Get $get) => $get('group_cek_option') === 'new')
-                                    ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                                    ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
+                                    ->unique('group_ceks', 'no_cek')
+                                    ->validationMessages([
+                                        'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
+                                    ]),
                                 DatePicker::make('tanggal')
                                     ->label('Tanggal Cek')
                                     ->displayFormat('d M Y')
@@ -379,8 +383,10 @@ class PengajuanPencairanAnggaransTable
 
                         if ($activeTab === 'Cash') {
                             if ($data['group_cek_option'] === 'new') {
-                                $groupCek = GroupCek::create([
-                                    'no_cek' => $data['no_cek'] ?? null,
+                                $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
+                                $groupCek = GroupCek::firstOrCreate([
+                                    'no_cek' => $noCek,
+                                ], [
                                     'tanggal' => $data['tanggal'] ?? null,
                                 ]);
                                 $idGroupCek = $groupCek->id;
@@ -509,7 +515,11 @@ class PengajuanPencairanAnggaransTable
                             TextInput::make('no_cek')
                                 ->label('No Cek')
                                 ->required(fn(Get $get) => $get('group_cek_option') === 'new')
-                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
+                                ->unique('group_ceks', 'no_cek')
+                                ->validationMessages([
+                                    'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
+                                ]),
                             DatePicker::make('tanggal')
                                 ->label('Tanggal Cek')
                                 ->displayFormat('d M Y')
@@ -526,8 +536,10 @@ class PengajuanPencairanAnggaransTable
                         ->action(function (Collection $records, array $data) {
                             $idGroupCek = null;
                             if ($data['group_cek_option'] === 'new') {
-                                $groupCek = GroupCek::create([
-                                    'no_cek' => $data['no_cek'] ?? null,
+                                $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
+                                $groupCek = GroupCek::firstOrCreate([
+                                    'no_cek' => $noCek,
+                                ], [
                                     'tanggal' => $data['tanggal'] ?? null,
                                 ]);
                                 $idGroupCek = $groupCek->id;

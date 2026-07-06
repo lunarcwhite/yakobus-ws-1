@@ -348,6 +348,36 @@ class ProgramKerjasTable
                             ->body("Berhasil menyinkronkan status input project untuk {$totalUpdated} project.")
                             ->send();
                     }),
+                Action::make('syncAnggaranOrganization')
+                    ->label('Sync Anggaran Organisasi')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('success')
+                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Sync Anggaran Organisasi?')
+                    ->modalDescription('Aksi ini akan menyinkronkan anggaran_organization pada setiap unit/organization berdasarkan total Anggaran Program Kerja yang dibuat sebelum atau sama dengan tanggal kunci design phase. Lanjutkan?')
+                    ->action(function () {
+                        $organizations = Organization::all();
+                        $totalUpdated = 0;
+
+                        foreach ($organizations as $org) {
+                            if ($org->tanggal_kunci_design_phase) {
+                                $sum = \App\Models\AnggaranProgramKerja::whereHas('programKerja', function ($q) use ($org) {
+                                    $q->where('id_organization', $org->id)
+                                        ->where('created_at', '<=', $org->tanggal_kunci_design_phase);
+                                })->sum('total_budget_line');
+
+                                $org->update(['anggaran_organization' => $sum]);
+                                $totalUpdated++;
+                            }
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title('Sync Selesai!')
+                            ->body("Berhasil menyinkronkan anggaran untuk {$totalUpdated} organisasi.")
+                            ->send();
+                    }),
                 Action::make('export_all_pdf')
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')

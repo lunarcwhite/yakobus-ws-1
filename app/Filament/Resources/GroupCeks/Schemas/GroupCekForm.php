@@ -17,7 +17,8 @@ class GroupCekForm
             ->components([
                 Section::make('Informasi Group Cek')
                     ->schema([
-                        TextInput::make('no_cek'),
+                        TextInput::make('no_cek')
+                            ->unique(ignoreRecord: true),
                         DatePicker::make('tanggal')
                             ->displayFormat('d M Y')
                             ->native(false),
