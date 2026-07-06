@@ -22,9 +22,9 @@ enum StatusApproval: int implements HasColor, HasLabel
             self::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
             self::DIREJECT_KEPALA_UNIT => 'Direject oleh Kepala Unit',
             self::DIAJUKAN => 'Diajukan',
-            self::DIAJUKAN_KE_PLH => 'Diajukan ke Executive Director',
-            self::DIREJECT_PLH => 'Direject oleh Executive Director',
-            self::DIAPPROVE_PLH => 'Approved oleh Executive Director',
+            self::DIAJUKAN_KE_PLH => 'Diajukan ke Pelaksana Harian (ED)',
+            self::DIREJECT_PLH => 'Direject oleh Pelaksana Harian (ED)',
+            self::DIAPPROVE_PLH => 'Approved oleh Pelaksana Harian (ED)',
         };
     }
 

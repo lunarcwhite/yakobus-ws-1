@@ -371,7 +371,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 })
                 ->closeModalByClickingAway(false),
             Action::make('EskalasiKeED')
-                ->label('Eskalasi ke Executive Director')
+                ->label('Eskalasi ke Pelaksana Harian (ED)')
                 ->icon('heroicon-o-arrow-up-circle')
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
@@ -389,7 +389,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal berhasil dieskalasikan ke Executive Director.')
+                        ->body('Proposal berhasil dieskalasikan ke Pelaksana Harian (ED).')
                         ->warning()
                         ->send();
                     $record->refresh();
@@ -436,7 +436,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).')
+                        ->body('Proposal direject oleh Pelaksana Harian (ED) (PIC & Kepala Unit dinotifikasi).')
                         ->warning()
                         ->send();
                     $record->refresh();
@@ -520,7 +520,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).')
+                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).')
                         ->warning()
                         ->send();
                     $record->refresh();

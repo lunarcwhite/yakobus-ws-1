@@ -59,7 +59,7 @@ class RejectedByExecutiveDirectorWarning extends Widget implements HasActions, H
             ->name('openNotesAction')
             ->color('danger')
             ->button()
-            ->label('Baca Catatan Executive Director');
+            ->label('Baca Catatan Pelaksana Harian (ED)');
     }
 
     protected string $view = 'filament.widgets.rejected-by-executive-director-warning';

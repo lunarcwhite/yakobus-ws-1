@@ -145,7 +145,7 @@
 </head>
 
 <body>
-    <div class="header">YAYASAN ST. YAKOBUS</div>
+    <div class="header">YAYASAN SANTO YAKOBUS</div>
     
     <div class="title">BUKTI PENGELUARAN TRANSFER KAS/BANK</div>
     
@@ -248,7 +248,7 @@
         <thead>
             <tr>
                 <th colspan="2" width="40%">YAYASAN</th>
-                <th width="30%">Executive Director</th>
+                <th width="30%">Pelaksana Harian (ED)</th>
                 <th width="30%">Dibuat Oleh</th>
             </tr>
         </thead>

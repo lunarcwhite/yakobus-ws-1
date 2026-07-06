@@ -35,7 +35,8 @@ class ListPengajuanPencairanAnggarans extends ListRecords
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
                     ->where('jenis_pencairan_anggaran', 'Cash')
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->orderBy('total_pencairan', 'asc')),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(PengajuanPencairanAnggaran::query()

@@ -251,7 +251,7 @@ class ProgramKerjasTable
                 SelectColumn::make('status_input_project')
                     ->label('Status Input Project')
                     ->options(StatusInputProject::class)
-                    ->visible(fn () => auth()->user()->hasRole('SUPER_ADMIN')),
+                    ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN')),
 
                 TextColumn::make('created_at')
                     ->label('Tanggal Dibuat')
@@ -563,7 +563,7 @@ class ProgramKerjasTable
                         ->color('info')
                         ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
-                        ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
+                        ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Pelaksana Harian (ED)?')
                         ->action(function (Collection $records) {
                             $user = auth()->user();
                             if (! $user) {
@@ -586,7 +586,7 @@ class ProgramKerjasTable
                             $isFastTrack = in_array($orgName, ['GA1', 'GA2']);
 
                             $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
-                            $targetPhase = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
+                            $targetPhase = $isFastTrack ? 'Diajukan Langsung ke Pelaksana Harian (ED)' : 'Diajukan';
 
                             // Minta array data yang komplit (termasuk timestamp, SLA, dan role) dari Updater
                             $updatePayload = $updater->payload(

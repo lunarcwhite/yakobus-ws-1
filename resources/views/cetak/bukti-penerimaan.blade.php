@@ -157,7 +157,7 @@
 <body>
 
     <div class="header-title-container">
-        <div class="yayasan-name">YAYASAN ST. YAKOBUS</div>
+        <div class="yayasan-name">YAYASAN SANTO YAKOBUS</div>
         <div class="main-title">BUKTI PENERIMAAN KAS/BANK</div>
     </div>
 

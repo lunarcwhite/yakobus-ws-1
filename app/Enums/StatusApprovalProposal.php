@@ -33,8 +33,8 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
             self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
             self::DIREJECT_FINANCE => 'Direject Finance',
             self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Diajukan oleh Unit',
-            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'Diajukan ke Executive Director',
-            self::DIREJECT_EXECUTIVE_DIRECTOR => 'Direject Executive Director',
+            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'Diajukan ke Pelaksana Harian (ED)',
+            self::DIREJECT_EXECUTIVE_DIRECTOR => 'Direject Pelaksana Harian (ED)',
             self::DIAJUKAN_KE_YAYASAN => 'Diajukan ke Yayasan',
             self::DIREJECT_YAYASAN => 'Direject Yayasan',
         };

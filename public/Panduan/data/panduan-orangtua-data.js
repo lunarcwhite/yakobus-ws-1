@@ -225,7 +225,7 @@ Kepala Sekolah`,
 
   kurikulumLain: `Kegiatan kokurikuler dan program pendukung kurikulum lainnya seperti pembelajaran luar kelas (field trip), kunjungan studi, dan praktikum mandiri dijadwalkan secara berkala guna melengkapi pemahaman konseptual siswa secara kontekstual.`,
 
-  kesiswaanSipp: `Program pengembangan karakter di Sekolah St. Yakobus dilakukan terintegrasi baik dalam pembelajaran kelas maupun aktivitas ekstrakurikuler serta kehidupan sehari-hari siswa.`,
+  kesiswaanSipp: `Program pengembangan karakter di Sekolah Santo Yakobus dilakukan terintegrasi baik dalam pembelajaran kelas maupun aktivitas ekstrakurikuler serta kehidupan sehari-hari siswa.`,
 
   tataTertib: {
     kewajiban: [
