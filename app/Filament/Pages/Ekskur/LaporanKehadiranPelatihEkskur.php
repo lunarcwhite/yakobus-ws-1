@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
@@ -47,6 +48,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public int $tahun;
     public ?string $unit_id = null;
     public ?string $pelatih_id = null;
+    public bool $hanya_resubmitted = false;
 
     // Data hasil fetch
     public array $laporanData = [];
@@ -60,8 +62,10 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->bulan = (int) now()->month;
-        $this->tahun = (int) now()->year;
+        $now = now();
+        $activeDate = $now->day <= 11 ? $now->copy()->subMonth() : $now;
+        $this->bulan = (int) $activeDate->month;
+        $this->tahun = (int) $activeDate->year;
 
         $this->form->fill([
             'academic_year_id' => $this->academic_year_id,
@@ -69,6 +73,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
             'tahun' => $this->tahun,
             'unit_id' => $this->unit_id,
             'pelatih_id' => $this->pelatih_id,
+            'hanya_resubmitted' => $this->hanya_resubmitted,
         ]);
     }
 
@@ -111,6 +116,11 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                             })
                             ->searchable()
                             ->placeholder('Semua Pelatih'),
+
+                        Toggle::make('hanya_resubmitted')
+                            ->label('Hanya Pengajuan Ulang (Resubmitted)')
+                            ->default(false)
+                            ->columnSpanFull(),
                     ])
                     ->columns(5)
                     ->columnSpanFull(),
@@ -126,6 +136,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         $this->tahun = (int) ($data['tahun'] ?? now()->year);
         $this->unit_id = $data['unit_id'] ?? null;
         $this->pelatih_id = $data['pelatih_id'] ?? null;
+        $this->hanya_resubmitted = (bool) ($data['hanya_resubmitted'] ?? false);
 
         $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
 
@@ -159,6 +170,12 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
             $json = $response->json();
             $rawRows = $json['data'] ?? [];
+
+            if ($this->hanya_resubmitted) {
+                $rawRows = collect($rawRows)->filter(function ($row) {
+                    return collect($row['detail_pertemuan'] ?? [])->contains('approval_status', 'resubmitted');
+                })->values()->toArray();
+            }
 
             foreach ($rawRows as &$row) {
                 if (isset($row['link_absensi'])) {
@@ -253,6 +270,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                 'tahun' => $this->tahun,
                 'start_date' => null,
                 'end_date' => null,
+                'hanya_resubmitted' => $this->hanya_resubmitted,
             ]);
 
             $this->submissionStatus = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;

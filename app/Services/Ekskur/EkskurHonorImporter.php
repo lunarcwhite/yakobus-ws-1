@@ -40,6 +40,13 @@ class EkskurHonorImporter
         $json = $response->json();
         $laporanData = $json['data'] ?? [];
 
+        $hanyaResubmitted = $data['hanya_resubmitted'] ?? false;
+        if ($hanyaResubmitted) {
+            $laporanData = collect($laporanData)->filter(function ($row) {
+                return collect($row['detail_pertemuan'] ?? [])->contains('approval_status', 'resubmitted');
+            })->values()->toArray();
+        }
+
         if (empty($laporanData)) {
             return 0;
         }
@@ -178,6 +185,8 @@ class EkskurHonorImporter
                         'id_organization' => $idOrganization,
                         'link_absensi' => $row['link_absensi'] ?? null,
                         'monitoring_id' => $monitoringId,
+                        'api_approval_status' => $detail['approval_status'] ?? null,
+                        'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
 
                     $honor->pengajuanHonor()->update([

@@ -35,6 +35,7 @@ use App\Models\Employee;
 use App\Models\HonorEkskur;
 use App\Services\Ekskur\EkskurHonorImporter;
 use Filament\Schemas\Components\Grid;
+use Filament\Forms\Components\Toggle;
 
 class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 {
@@ -154,7 +155,18 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 TextColumn::make('kegiatan')
                     ->label('Kegiatan / Ekskul')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(function ($record) {
+                        if ($record->source === 'Ekskur' && $record->honorable) {
+                            $status = $record->honorable->api_approval_status;
+                            $catatan = $record->honorable->catatan_reject_api;
+                            if ($status === 'resubmitted') {
+                                return '🔄 Pengajuan Ulang' . ($catatan ? " (Tolak sebelumnya: {$catatan})" : "");
+                            }
+                        }
+                        return null;
+                    })
+                    ->color(fn ($record) => ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') ? 'warning' : null),
                 TextColumn::make('source')
                     ->label('Tipe')
                     ->badge()
@@ -221,7 +233,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
                             $monitoringId = $record->honorable->monitoring_id;
                             if ($monitoringId) {
-                                $this->syncToWs2($monitoringId, 'approve_finance');
+                                $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
                             }
                         }
 
@@ -314,7 +327,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             if ($record->honorable instanceof \App\Models\HonorEkskur) {
                                 $monitoringId = $record->honorable->monitoring_id;
                                 if ($monitoringId) {
-                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan']);
+                                    $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore);
                                 }
                             }
 
@@ -347,7 +361,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                     if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
                                         $monitoringId = $record->honorable->monitoring_id;
                                         if ($monitoringId) {
-                                            $this->syncToWs2($monitoringId, 'approve_finance');
+                                            $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
                                         }
                                     }
 
@@ -385,7 +400,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->defaultSort('bulan', 'asc');
     }
 
-    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null): void
+    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending'): void
     {
         $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/laporan-kehadiran/approve';
 
@@ -397,7 +412,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ])
                 ->post($apiUrl, array_filter([
                     'monitoring_id' => $monitoringId,
-                    'status_before' => 'pending',
+                    'status_before' => $statusBefore,
                     'status' => $status,
                     'catatan_reject' => $catatanReject,
                 ]));
@@ -428,11 +443,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         Select::make('bulan')
                             ->label('Bulan')
                             ->options(Bulan::getOptions())
-                            ->default((int) now()->month)
+                            ->default(fn() => now()->day <= 11 ? (int) now()->subMonth()->month : (int) now()->month)
                             ->required()
                             ->reactive()
                             ->afterStateUpdated(function (callable $set, $state, callable $get) {
-                                $year = (int) ($get('tahun') ?? now()->year);
+                                $year = (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year));
                                 $range = Bulan::getDefaultDateRangeForMonth((int) $state, $year);
                                 $set('start_date', $range['start_date']);
                                 $set('end_date', $range['end_date']);
@@ -440,11 +455,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         Select::make('tahun')
                             ->label('Tahun')
                             ->options($this->getTahunOptions())
-                            ->default((int) now()->year)
+                            ->default(fn() => now()->day <= 11 ? (int) now()->subMonth()->year : (int) now()->year)
                             ->required()
                             ->reactive()
                             ->afterStateUpdated(function (callable $set, $state, callable $get) {
-                                $month = (int) ($get('bulan') ?? now()->month);
+                                $month = (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month));
                                 $range = Bulan::getDefaultDateRangeForMonth($month, (int) $state);
                                 $set('start_date', $range['start_date']);
                                 $set('end_date', $range['end_date']);
@@ -454,12 +469,21 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         DatePicker::make('start_date')
                             ->label('Tanggal Mulai')
                             ->required()
-                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth((int) ($get('bulan') ?? now()->month), (int) ($get('tahun') ?? now()->year))['start_date']),
+                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth(
+                                (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month)),
+                                (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year))
+                            )['start_date']),
                         DatePicker::make('end_date')
                             ->label('Tanggal Selesai')
                             ->required()
-                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth((int) ($get('bulan') ?? now()->month), (int) ($get('tahun') ?? now()->year))['end_date']),
+                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth(
+                                (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month)),
+                                (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year))
+                            )['end_date']),
                     ]),
+                    Toggle::make('hanya_resubmitted')
+                        ->label('Hanya Pengajuan Ulang (Resubmitted)')
+                        ->default(false),
                 ])
                 ->action(function (array $data) {
                     $this->importEkskurData($data);
@@ -508,6 +532,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         try {
             $syncedCount = EkskurHonorImporter::import($data);
 
+            cache()->forget('ws2_has_resubmitted_data');
+
             Notification::make()
                 ->title('Berhasil disinkronisasi')
                 ->body("Berhasil menarik {$syncedCount} pertemuan honor ekskur ke database.")
@@ -522,5 +548,53 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->danger()
                 ->send();
         }
+    }
+
+    public function hasResubmittedData(): bool
+    {
+        return cache()->remember('ws2_has_resubmitted_data', 600, function () {
+            try {
+                $academicYears = $this->getAcademicYearOptions();
+                if (empty($academicYears)) {
+                    return false;
+                }
+                
+                $academicYearId = array_key_last($academicYears) ?? array_key_first($academicYears);
+                if (!$academicYearId) {
+                    return false;
+                }
+
+                $now = now();
+                $activeDate = $now->day <= 11 ? $now->copy()->subMonth() : $now;
+                $bulan = (int) $activeDate->month;
+                $tahun = (int) $activeDate->year;
+
+                $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
+                $response = Http::timeout(5)
+                    ->withHeaders([
+                        'Accept' => 'application/json',
+                        'X-API-Key' => config('app.ws2_api_key'),
+                    ])
+                    ->get($apiUrl, [
+                        'academic_year_id' => $academicYearId,
+                        'bulan' => $bulan,
+                        'tahun' => $tahun,
+                    ]);
+
+                if ($response->successful()) {
+                    $laporanData = $response->json('data') ?? [];
+                    foreach ($laporanData as $row) {
+                        $details = $row['detail_pertemuan'] ?? [];
+                        foreach ($details as $detail) {
+                            if (($detail['approval_status'] ?? '') === 'resubmitted') {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            } catch (\Exception $e) {
+            }
+            return false;
+        });
     }
 }

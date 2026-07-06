@@ -109,17 +109,14 @@ enum Bulan: int implements HasLabel
         ])->toArray();
     }
 
-    /**
-     * Mendapatkan rentang tanggal default (tanggal 11 bulan ini s/d tanggal 10 bulan berikutnya)
-     */
     public static function getDefaultDateRangeForMonth(int $month, int $year): array
     {
-        $start = \Carbon\Carbon::create($year, $month, 11)->startOfDay();
+        $start = \Carbon\Carbon::create($year, $month, 10)->startOfDay();
         
         $nextMonth = $month === 12 ? 1 : $month + 1;
         $nextYear = $month === 12 ? $year + 1 : $year;
         
-        $end = \Carbon\Carbon::create($nextYear, $nextMonth, 10)->endOfDay();
+        $end = \Carbon\Carbon::create($nextYear, $nextMonth, 11)->endOfDay();
         
         return [
             'start_date' => $start->toDateString(),
