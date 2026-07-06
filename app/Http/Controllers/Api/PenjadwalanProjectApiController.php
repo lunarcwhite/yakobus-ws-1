@@ -93,6 +93,7 @@ class PenjadwalanProjectApiController extends Controller
             'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
             'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta',
             'tanggalPelaksanaanKegiatan.programKerja.organization',
+            'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
         ])->findOrFail($id);
 
         $kegiatan = $event->tanggalPelaksanaanKegiatan;
@@ -113,16 +114,21 @@ class PenjadwalanProjectApiController extends Controller
 
         $kategoriId = optional(optional($programKerja)->kategoriOutcome)->id_pj_categories;
         $kategoriName = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->name;
+        $priority = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->priority;
 
-        $kelasId = request('kelas') ?? request('id_kelas');
-        $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper([$event->tanggal_mulai], null, $kelasId);
-        $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
-        $isInsideEffective = $efektifHelper->isInsideEffective(
-            $event->tanggal_mulai,
-            $event->jam_mulai,
-            $event->jam_selesai,
-            $jenjangIds
-        );
+        if ($priority == 1) {
+            $isInsideEffective = false;
+        } else {
+            $kelasId = request('kelas') ?? request('id_kelas');
+            $efektifHelper = new \App\Utils\Penjadwalan\PenjadwalanEfektifHelper([$event->tanggal_mulai], null, $kelasId);
+            $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
+            $isInsideEffective = $efektifHelper->isInsideEffective(
+                $event->tanggal_mulai,
+                $event->jam_mulai,
+                $event->jam_selesai,
+                $jenjangIds
+            );
+        }
 
         return response()->json([
             'success' => true,
@@ -138,6 +144,7 @@ class PenjadwalanProjectApiController extends Controller
                 'jamSelesai' => $event->jam_selesai,
                 'hari' => Hari::fromCarbon(Carbon::parse($event->tanggal_mulai))->value ?? null,
                 'is_inside_effective' => $isInsideEffective,
+                'total_anggaran' => (float) $kegiatan->anggaranProgramKerja->sum('total_budget_line'),
 
                 // --- PARENT TEMPLATE DATA ---
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
@@ -258,9 +265,19 @@ class PenjadwalanProjectApiController extends Controller
             'tanggalPelaksanaanKegiatan.programKerja.organization',
             'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
             'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta',
+            'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
         ]);
 
         $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request, $user) {
+            if ($request->has('has_budget') && $request->input('has_budget') !== null && $request->input('has_budget') !== '') {
+                $hasBudget = filter_var($request->input('has_budget'), FILTER_VALIDATE_BOOLEAN);
+                if ($hasBudget) {
+                    $q->whereHas('anggaranProgramKerja');
+                } else {
+                    $q->whereDoesntHave('anggaranProgramKerja');
+                }
+            }
+
             if ($request->has('kategori') && $request->kategori) {
                 $q->whereHas('programKerja.kategoriOutcome', function ($sq) use ($request) {
                     $sq->where('id_pj_categories', $request->kategori);
@@ -360,14 +377,19 @@ class PenjadwalanProjectApiController extends Controller
 
             $kategoriId = optional(optional($programKerja)->kategoriOutcome)->id_pj_categories;
             $kategoriName = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->name;
+            $priority = optional(optional(optional($programKerja)->kategoriOutcome)->penjadwalanKategori)->priority;
 
-            $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
-            $isInsideEffective = $efektifHelper->isInsideEffective(
-                $event->tanggal_mulai,
-                $event->jam_mulai,
-                $event->jam_selesai,
-                $jenjangIds
-            );
+            if ($priority == 1) {
+                $isInsideEffective = false;
+            } else {
+                $jenjangIds = $kegiatan->sasaranPeserta->pluck('id_jenjang')->toArray();
+                $isInsideEffective = $efektifHelper->isInsideEffective(
+                    $event->tanggal_mulai,
+                    $event->jam_mulai,
+                    $event->jam_selesai,
+                    $jenjangIds
+                );
+            }
 
             return [
                 // OCCURRENCE LEVEL
@@ -381,6 +403,7 @@ class PenjadwalanProjectApiController extends Controller
                 'jamSelesai' => $event->jam_selesai,
                 'hari' => Hari::fromCarbon($date)->value ?? null,
                 'is_inside_effective' => $isInsideEffective,
+                'total_anggaran' => (float) $kegiatan->anggaranProgramKerja->sum('total_budget_line'),
 
                 // PARENT TEMPLATE LEVEL
                 'nama' => $kegiatan->nama_kegiatan,
