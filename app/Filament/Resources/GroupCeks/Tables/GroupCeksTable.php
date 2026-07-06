@@ -4,6 +4,9 @@ namespace App\Filament\Resources\GroupCeks\Tables;
 
 use Filament\Actions\EditAction;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -12,13 +15,14 @@ class GroupCeksTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => $query
-                ->withCount('pengajuanPencairanAnggaran as totalPengajuan')
-                ->withSum('pengajuanPencairanAnggaran as totalNominal', 'total_pencairan')
-                ->with([
-                    'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
-                    'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
-                ])
+            ->modifyQueryUsing(
+                fn($query) => $query
+                    ->withCount('pengajuanPencairanAnggaran as totalPengajuan')
+                    ->withSum('pengajuanPencairanAnggaran as totalNominal', 'total_pencairan')
+                    ->with([
+                        'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
+                        'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+                    ])
             )
             ->columns([
                 TextColumn::make('no_cek')
@@ -34,8 +38,8 @@ class GroupCeksTable
                     ->state(function ($record) {
                         $units = [];
                         foreach ($record->pengajuanPencairanAnggaran as $pengajuan) {
-                            $org = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization 
-                                ?? $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization 
+                            $org = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization
+                                ?? $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization
                                 ?? null;
                             if ($org) {
                                 $units[] = $org;
@@ -59,6 +63,7 @@ class GroupCeksTable
                 //
             ])
             ->recordActions([
+                DeleteAction::make(),
                 Action::make('Cetak')
                     ->label('Cetak')
                     ->icon('heroicon-o-printer')
@@ -67,6 +72,11 @@ class GroupCeksTable
                     ->color('success'),
                 EditAction::make()
                     ->label('Lihat'),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                ])
             ]);
     }
 }
