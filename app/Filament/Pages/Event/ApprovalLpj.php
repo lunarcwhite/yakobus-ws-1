@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages\Event;
 
-use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\ApprovalLpj as ApprovalLpjModel;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -21,6 +22,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\DB;
 use UnitEnum;
@@ -70,9 +72,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         $query = ApprovalLpjModel::query();
         if ($user->hasRole('KEUANGAN')) {
-            $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT);
+            $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
         } elseif ($user->hasRole('KEPALA_UNIT')) {
-            $query->where('status_approved', StatusApproval::DIAJUKAN)
+            $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
                     $q->where('id_organization', $user->id_organization);
                 });
@@ -93,17 +95,17 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     {
         $user = auth()->user();
 
-        if ($user?->hasRole('KEUANGAN')) {
+        if ($user->hasRole('KEUANGAN')) {
             return [
                 'Submited Keuangan' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count()),
                 'Approved' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-check')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIAPPROVE_PLH)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE)->count()),
                 'Rejected' => Tab::make()
                     ->icon('heroicon-m-document-minus')
-                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApproval::DIREJECT_PLH)->count()),
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE)->count()),
             ];
         }
 
@@ -114,7 +116,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->where('status_approved', StatusApproval::DIAJUKAN)
+                        ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -122,7 +124,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->whereIn('status_approved', [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH])
+                        ->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE])
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -130,7 +132,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-document-minus')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->where('status_approved', StatusApproval::DIREJECT_KEPALA_UNIT)
+                        ->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
                         ->count()
                 ),
@@ -148,10 +150,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('KEUANGAN')) {
             match ($this->activeTab) {
-                'Submited Keuangan' => $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT),
-                'Approved' => $query->where('status_approved', StatusApproval::DIAPPROVE_PLH),
-                'Rejected' => $query->where('status_approved', StatusApproval::DIREJECT_PLH),
-                default => $query->where('status_approved', StatusApproval::DIAPPROVE_KEPALA_UNIT),
+                'Submited Keuangan' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
+                'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
+                default => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
             };
         } else {
             // Kepala Unit
@@ -159,10 +161,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
             $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
 
             match ($this->activeTab) {
-                'Submited' => $query->where('status_approved', StatusApproval::DIAJUKAN),
-                'Approved' => $query->whereIn('status_approved', [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH]),
-                'Rejected' => $query->where('status_approved', StatusApproval::DIREJECT_KEPALA_UNIT),
-                default => $query->where('status_approved', StatusApproval::DIAJUKAN),
+                'Submited' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+                'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE]),
+                'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
+                default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
             };
         }
 
@@ -192,6 +194,15 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->alignCenter()
                     ->label('Tanggal pelaksanaan')
                     ->sortable(),
+                TextColumn::make('budget_cair')
+                    ->label('Budget')
+                    ->getStateUsing(function (Model $record) {
+                        if (!$record->tanggalFrekuensi) {
+                            return 0;
+                        }
+                        return \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record->tanggalFrekuensi);
+                    })
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('total_lpj')
                     ->getStateUsing(function (Model $record) {
                         return $record->tanggalFrekuensi->realisasiAnggaran()->sum('total');
@@ -202,35 +213,197 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(self::getLpjDetailsAction()),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
+                    ->alignCenter(),
+                TextColumn::make('sisa_hari_approval')
+                    ->label('Sisa Hari Approval')
+                    ->badge()
                     ->alignCenter()
+                    ->state(function (Model $record) {
+                        if ($record->status_approved?->isRejected()) {
+                            return 'Rejected';
+                        }
+                        if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            return 'Sudah diapprove';
+                        }
+
+                        if ($record->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            $state = $record->tanggalFrekuensi?->lpj_submitted_at;
+                            if (!$state) return '-';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysText(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                fn($rec) => $rec->status_approved !== StatusApprovalProposal::DIAJUKAN
+                            );
+                        } elseif ($record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $state = $record->stamp_waktu_under_review;
+                            if (!$state) return '-';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysText(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_FINANCE,
+                                fn($rec) => $rec->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                            );
+                        }
+
+                        return '-';
+                    })
+                    ->color(function (Model $record) {
+                        if ($record->status_approved?->isRejected()) {
+                            return 'danger';
+                        }
+                        if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            return 'success';
+                        }
+
+                        if ($record->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            $state = $record->tanggalFrekuensi?->lpj_submitted_at;
+                            if (!$state) return 'gray';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysColor(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                fn($rec) => $rec->status_approved !== StatusApprovalProposal::DIAJUKAN
+                            );
+                        } elseif ($record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $state = $record->stamp_waktu_under_review;
+                            if (!$state) return 'gray';
+                            return \App\Utils\Event\ApprovalDeadlineHelper::getRemainingDaysColor(
+                                $state,
+                                $record,
+                                7,
+                                StatusApprovalProposal::DIREJECT_FINANCE,
+                                fn($rec) => $rec->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                            );
+                        }
+                        return 'gray';
+                    })
             ])
             ->recordActions([
                 Action::make('approve_lpj')
                     ->label('Approve LPJ')
                     ->color('success')
                     ->button()
+                    ->modalWidth('3xl')
                     ->icon('heroicon-o-check-circle')
                     ->requiresConfirmation()
                     ->visible(function ($record) use ($user) {
-                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
+                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApprovalProposal::DIAJUKAN) {
                             return true;
                         }
-                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                             return true;
                         }
                         return false;
                     })
-                    ->action(function ($record) use ($user) {
+                    ->schema(function ($record) use ($user) {
+                        if (!$user->hasRole('KEUANGAN')) {
+                            return [];
+                        }
+
+                        // Calculate sisa budget LPJ using LpjBudgetHelper
+                        $budget_cair = 0;
+                        if ($record->tanggalFrekuensi) {
+                            $budget_cair = \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record->tanggalFrekuensi);
+                        }
+                        $total_lpj = $record->tanggalFrekuensi ? $record->tanggalFrekuensi->realisasiAnggaran()->sum('total') : 0;
+                        $sisa_budget = $record->tanggalFrekuensi ? \App\Utils\Budget\LpjBudgetHelper::calculateSisaBudgetLPJ($record->tanggalFrekuensi) : 0;
+
+                        // Calculate sisa pencairan belum diambil using LpjBudgetHelper
+                        $sisa_pencairan = $record->tanggalFrekuensi ? \App\Utils\Budget\LpjBudgetHelper::calculateSisaPencairanBelumDiambil($record->tanggalFrekuensi) : 0;
+
+                        $schema = [];
+
+                        if ($sisa_budget > 0) {
+                            $schema[] = Section::make('Sisa Anggaran LPJ')
+                                ->description('Ditemukan sisa anggaran dari realisasi LPJ.')
+                                ->schema([
+                                    \Filament\Forms\Components\Placeholder::make('sisa_budget_info')
+                                        ->label('Informasi Anggaran')
+                                        ->content(new HtmlString(
+                                            "Total Budget: <strong>Rp " . number_format($budget_cair, 0, ',', '.') . "</strong><br>" .
+                                                "Total Realisasi LPJ: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
+                                                "Sisa Budget: <strong>Rp " . number_format($sisa_budget, 0, ',', '.') . "</strong>"
+                                        )),
+                                    \Filament\Forms\Components\Toggle::make('input_sisa_lpj_ke_cash_in')
+                                        ->label('Masukkan sisa anggaran LPJ ke Cash In')
+                                        ->default(true)
+                                        ->live(),
+                                    \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_lpj')
+                                        ->label('Jenis Pengembalian Sisa LPJ')
+                                        ->options(\App\Enums\JenisPengembalian::class)
+                                        ->default(\App\Enums\JenisPengembalian::CASH->value)
+                                        ->visible(fn(Get $get) => $get('input_sisa_lpj_ke_cash_in'))
+                                        ->required(),
+                                ]);
+                        }
+
+                        if ($sisa_pencairan > 0) {
+                            $schema[] = Section::make('Sisa Pencairan Belum Diambil')
+                                ->description('Ditemukan sisa pencairan tunai (Cash) yang belum diambil/dicairkan PIC.')
+                                ->schema([
+                                    \Filament\Forms\Components\Placeholder::make('sisa_pencairan_info')
+                                        ->label('Informasi Pencairan')
+                                        ->content(new HtmlString(
+                                            "Total Sisa Pencairan Belum Diambil: <strong>Rp " . number_format($sisa_pencairan, 0, ',', '.') . "</strong>"
+                                        )),
+                                    \Filament\Forms\Components\Toggle::make('input_sisa_pencairan_ke_cash_in')
+                                        ->label('Masukkan sisa pencairan belum diambil ke Cash In')
+                                        ->default(true)
+                                        ->live(),
+                                    \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_pencairan')
+                                        ->label('Jenis Pengembalian Sisa Pencairan')
+                                        ->options(\App\Enums\JenisPengembalian::class)
+                                        ->default(\App\Enums\JenisPengembalian::CASH->value)
+                                        ->visible(fn(Get $get) => $get('input_sisa_pencairan_ke_cash_in'))
+                                        ->required(),
+                                ]);
+                        }
+
+                        return $schema;
+                    })
+                    ->action(function ($record, array $data) use ($user) {
                         if ($user->hasRole('KEPALA_UNIT')) {
                             $record->update([
-                                'status_approved' => StatusApproval::DIAPPROVE_KEPALA_UNIT,
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                                 'stamp_waktu_under_review' => now(),
                             ]);
                         } else {
                             $record->update([
-                                'status_approved' => StatusApproval::DIAPPROVE_PLH,
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
                                 'stamp_waktu_approved' => now(),
                             ]);
+
+                            // Process sisa budget LPJ CashIn
+                            if (!empty($data['input_sisa_lpj_ke_cash_in']) && $record->tanggalFrekuensi) {
+                                $sisa_budget = \App\Utils\Budget\LpjBudgetHelper::calculateSisaBudgetLPJ($record->tanggalFrekuensi);
+
+                                if ($sisa_budget > 0) {
+                                    \App\Models\CashIn::create([
+                                        'id_tanggal_frekuensi_pelaksanaan_project' => $record->id_tgl_frekuensi,
+                                        'jumlah_yang_dikembalikan' => $sisa_budget,
+                                        'jenis_pengembalian' => $data['jenis_pengembalian_sisa_lpj'] ?? \App\Enums\JenisPengembalian::CASH->value,
+                                        'sumber_pengembalian' => 'lpj',
+                                    ]);
+                                }
+                            }
+
+                            // Process sisa pencairan belum diambil CashIn
+                            if (!empty($data['input_sisa_pencairan_ke_cash_in']) && $record->tanggalFrekuensi) {
+                                $sisa_pencairan = \App\Utils\Budget\LpjBudgetHelper::calculateSisaPencairanBelumDiambil($record->tanggalFrekuensi);
+
+                                if ($sisa_pencairan > 0) {
+                                    \App\Models\CashIn::create([
+                                        'id_tanggal_frekuensi_pelaksanaan_project' => $record->id_tgl_frekuensi,
+                                        'jumlah_yang_dikembalikan' => $sisa_pencairan,
+                                        'jenis_pengembalian' => $data['jenis_pengembalian_sisa_pencairan'] ?? \App\Enums\JenisPengembalian::CASH->value,
+                                        'sumber_pengembalian' => 'pencairan',
+                                    ]);
+                                }
+                            }
                         }
 
                         Notification::make()
@@ -246,10 +419,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle')
                     ->requiresConfirmation()
                     ->visible(function ($record) use ($user) {
-                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
+                        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApprovalProposal::DIAJUKAN) {
                             return true;
                         }
-                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApproval::DIAPPROVE_KEPALA_UNIT) {
+                        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                             return true;
                         }
                         return false;
@@ -257,11 +430,11 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(function ($record) use ($user) {
                         if ($user->hasRole('KEPALA_UNIT')) {
                             $record->update([
-                                'status_approved' => StatusApproval::DIREJECT_KEPALA_UNIT,
+                                'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                             ]);
                         } else {
                             $record->update([
-                                'status_approved' => StatusApproval::DIREJECT_PLH,
+                                'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
                             ]);
                         }
 

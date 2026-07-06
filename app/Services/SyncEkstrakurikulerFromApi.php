@@ -14,7 +14,10 @@ class SyncEkstrakurikulerFromApi
 
         try {
             $response = Http::timeout(30)
-                ->withHeaders(['Accept' => 'application/json'])
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
                 ->get($apiUrl);
 
             if (!$response->successful()) {
@@ -47,6 +50,10 @@ class SyncEkstrakurikulerFromApi
 
             foreach ($items as $item) {
                 try {
+                    $unitName = $item['unit']['nama'] ?? null;
+                    $organization = $unitName ? \App\Models\Organization::where('nama_organization', $unitName)->first() : null;
+                    $idOrganization = $organization ? $organization->id : null;
+
                     // Identifikasi unik berdasarkan UUID dari API
                     Ekstrakurikuler::updateOrCreate(
                         ['ekskur_api_id' => $item['id']],
@@ -61,6 +68,7 @@ class SyncEkstrakurikulerFromApi
                             'minimal_kuota' => $item['minimal_kuota'] ?? null,
                             'deskripsi' => $item['deskripsi'] ?? null,
                             'is_active' => $item['is_active'] ?? null,
+                            'id_organization' => $idOrganization,
                         ]
                     );
 

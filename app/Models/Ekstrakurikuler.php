@@ -11,6 +11,7 @@ class Ekstrakurikuler extends Model
 
     protected $fillable = [
         'id_program_kerja',
+        'id_organization',
         'ekskur_api_id',
         'nama_ekskul',
         'kategori',
@@ -39,5 +40,13 @@ class Ekstrakurikuler extends Model
     public function programKerja(): BelongsTo
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get the organization that owns the Ekstrakurikuler
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
 }

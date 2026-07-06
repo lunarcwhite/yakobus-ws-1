@@ -11,17 +11,17 @@ use App\Models\KegiatanOutputKunci;
 use App\Models\TujuanEvent;
 use Carbon\Carbon;
 
-class EvaluasiLpjRelationManager extends RelationManager
+class PelaksanaanEventRelationManager extends RelationManager
 {
     protected static string $relationship = 'tanggalFrekuensiPelaksanaanProject';
 
-    protected static ?string $title = 'Evaluasi & LPJ Event';
+    protected static ?string $title = 'Pelaksanaan Event';
 
-    protected static ?string $pluralModelLabel = 'Evaluasi & LPJ Event';
+    protected static ?string $pluralModelLabel = 'Pelaksanaan Event';
 
-    protected static ?string $pluralLabel = 'Evaluasi & LPJ Event';
+    protected static ?string $pluralLabel = 'Pelaksanaan Event';
 
-    protected static ?string $modelLabel = 'Evaluasi & LPJ Event';
+    protected static ?string $modelLabel = 'Pelaksanaan Event';
 
     public function isReadOnly(): bool
     {
@@ -46,20 +46,20 @@ class EvaluasiLpjRelationManager extends RelationManager
                             \App\Enums\StatusFrekuensi::Kuartal->value,
                         ]);
                     })
-                    ->orWhere(function ($subQ) {
-                        $subQ->whereHas('tanggalPelaksanaanKegiatan', function ($sub) {
-                            $sub->whereNotIn('frekuensi', [
-                                \App\Enums\StatusFrekuensi::Bulanan->value,
-                                \App\Enums\StatusFrekuensi::Bulan2->value,
-                                \App\Enums\StatusFrekuensi::Kuartal->value,
-                            ]);
-                        })
-                        ->where('tanggal_frekuensi_pelaksanaan_projects.id', function ($rawQuery) {
-                            $rawQuery->selectRaw('MIN(id)')
-                                ->from('tanggal_frekuensi_pelaksanaan_projects as tf')
-                                ->whereColumn('tf.id_tanggal_pelaksanaan_kegiatan', 'tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan');
+                        ->orWhere(function ($subQ) {
+                            $subQ->whereHas('tanggalPelaksanaanKegiatan', function ($sub) {
+                                $sub->whereNotIn('frekuensi', [
+                                    \App\Enums\StatusFrekuensi::Bulanan->value,
+                                    \App\Enums\StatusFrekuensi::Bulan2->value,
+                                    \App\Enums\StatusFrekuensi::Kuartal->value,
+                                ]);
+                            })
+                                ->where('tanggal_frekuensi_pelaksanaan_projects.id', function ($rawQuery) {
+                                    $rawQuery->selectRaw('MIN(id)')
+                                        ->from('tanggal_frekuensi_pelaksanaan_projects as tf')
+                                        ->whereColumn('tf.id_tanggal_pelaksanaan_kegiatan', 'tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan');
+                                });
                         });
-                    });
                 });
             })
             ->columns([

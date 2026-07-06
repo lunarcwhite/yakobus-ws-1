@@ -219,7 +219,7 @@
     </table>
 
     <!-- 4. PROJECT BUDGET -->
-    <div class="section-title">4. Project Budget</div>
+    <div class="section-title">4. Planned Budget</div>
     <table class="data-table">
         <thead>
             <tr>
@@ -275,7 +275,7 @@
     <div class="page-break"></div>
 
     <!-- 5. EVALUASI & LPJ EVENT -->
-    <div class="section-title">5. Evaluasi & LPJ Event</div>
+    <div class="section-title">5. Pelaksanaan Event</div>
     <table class="data-table">
         <thead>
             <tr>
@@ -391,8 +391,8 @@
         </tbody>
     </table>
 
-    <!-- 6. REALISASI ANGGARAN -->
-    <div class="section-title">6. Realisasi Anggaran</div>
+    <!-- 6. Actual Budget -->
+    <div class="section-title">6. Actual Budget</div>
     <table class="data-table">
         <thead>
             <tr>
@@ -418,12 +418,12 @@
             @if($groupedRealisasi->isNotEmpty())
             @foreach($groupedRealisasi as $tglFrekuensiId => $realisasias)
             @php
-                $first = $realisasias->first();
-                $event = $first->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-';
-                $tglMulai = $first->tanggalFrekuensi?->tanggal_mulai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_mulai)->format('d M Y') : '';
-                $tglSelesai = $first->tanggalFrekuensi?->tanggal_selesai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_selesai)->format('d M Y') : '';
-                $jadwal = ($tglMulai && $tglSelesai) ? " ({$tglMulai} - {$tglSelesai})" : "";
-                $groupLabel = "{$event}{$jadwal}";
+            $first = $realisasias->first();
+            $event = $first->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-';
+            $tglMulai = $first->tanggalFrekuensi?->tanggal_mulai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_mulai)->format('d M Y') : '';
+            $tglSelesai = $first->tanggalFrekuensi?->tanggal_selesai ? \Carbon\Carbon::parse($first->tanggalFrekuensi->tanggal_selesai)->format('d M Y') : '';
+            $jadwal = ($tglMulai && $tglSelesai) ? " ({$tglMulai} - {$tglSelesai})" : "";
+            $groupLabel = "{$event}{$jadwal}";
             @endphp
             <tr class="group-header">
                 <td colspan="12">Kegiatan: {{ $groupLabel }}</td>
@@ -449,8 +449,8 @@
             @endforeach
             @endforeach
             @php
-                $totalAnggaranProject = \App\Models\AnggaranProgramKerja::where('id_program_kerja', $record->id)->sum('total_budget_line');
-                $diffProject = $totalAnggaranProject - $grandTotalRealisasi;
+            $totalAnggaranProject = \App\Models\AnggaranProgramKerja::where('id_program_kerja', $record->id)->sum('total_budget_line');
+            $diffProject = $totalAnggaranProject - $grandTotalRealisasi;
             @endphp
             <tr style="font-weight: bold; background-color: #f2f2f2;">
                 <td colspan="11" class="text-right">TOTAL ANGGARAN PROJECT:</td>

@@ -115,10 +115,17 @@ class RealisasiAnggaranReportRelationManager extends RelationManager
                     ->summarize(
                         \Filament\Tables\Columns\Summarizers\Summarizer::make()
                             ->html()
-                            ->using(function (\Illuminate\Database\Query\Builder $query) {
-                                $totalRealisasi = (float) $query->sum('total');
+                            ->using(function () {
                                 $owner = $this->getOwnerRecord();
-                                $totalAnggaran = (float) \App\Models\AnggaranProgramKerja::where('id_program_kerja', $owner->id)->sum('total_budget_line');
+
+                                $totalRealisasi = (float) \App\Models\RealisasiAnggaran::whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan', function ($q) use ($owner) {
+                                    $q->where('id_program_kerja', $owner->id);
+                                })->sum('total');
+
+                                $totalAnggaran = 0.0;
+                                foreach ($owner->tanggalFrekuensiPelaksanaanProject as $frekuensi) {
+                                    $totalAnggaran += \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($frekuensi);
+                                }
                                 $diff = $totalAnggaran - $totalRealisasi;
 
                                 $formatAnggaran = 'Rp ' . number_format($totalAnggaran, 0, ',', '.');

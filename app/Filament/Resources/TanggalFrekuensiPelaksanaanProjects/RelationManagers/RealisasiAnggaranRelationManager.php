@@ -68,7 +68,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
         // If submitted, check approval status
         $approval = $owner->approvalLpj;
         if ($approval) {
-            if (in_array($approval->status_approved, \App\Enums\StatusApproval::showForEditable())) {
+            if ($approval->status_approved instanceof \App\Enums\StatusApprovalProposal && $approval->status_approved->isRejected()) {
                 return false;
             }
         }

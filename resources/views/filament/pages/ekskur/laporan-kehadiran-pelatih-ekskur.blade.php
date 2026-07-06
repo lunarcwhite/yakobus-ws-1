@@ -140,11 +140,11 @@
                         </span>
                     @endif
 
-                    @if (auth()->user()?->hasRole('KEPALA_UNIT') && (!$this->submissionStatus || $this->submissionStatus === \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT))
+                    @if (auth()->user()?->hasRole('KEUANGAN'))
                         <x-filament::button 
-                            x-on:click="if (confirm('Apakah Anda yakin ingin mengajukan seluruh laporan honor ekskur bulan ini ke keuangan?')) { $wire.ajukanKeKeuangan() }"
-                            icon="heroicon-o-paper-airplane" color="success" size="sm" wire:loading.attr="disabled" wire:target="ajukanKeKeuangan">
-                            Ajukan ke Keuangan
+                            x-on:click="if (confirm('Apakah Anda yakin ingin menarik & menyimpan data laporan honor ekskur bulan ini?')) { $wire.ajukanKeKeuangan() }"
+                            icon="heroicon-o-arrow-path" color="success" size="sm" wire:loading.attr="disabled" wire:target="ajukanKeKeuangan">
+                            Tarik & Simpan Data
                         </x-filament::button>
                     @endif
                     
@@ -181,7 +181,7 @@
                         <tbody>
                             @foreach ($this->laporanData as $row)
                                 @php
-                                    $ekskurLokal  = $this->getEkskurLokal($row['ekskul_id'] ?? '');
+                                    $ekskurLokal  = $this->getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
                                     $feePertemuan = $ekskurLokal['fee_pertemuan'] ?? null;
                                     $totalFee     = $this->hitungTotalFee($row);
                                 @endphp

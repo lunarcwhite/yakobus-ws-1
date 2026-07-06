@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\JenisPengembalian;
+use Illuminate\Database\Eloquent\Model;
+
+class CashIn extends Model
+{
+    protected $fillable = [
+        'id_tanggal_frekuensi_pelaksanaan_project',
+        'jumlah_yang_dikembalikan',
+        'jenis_pengembalian',
+        'tanggal_pengembalian',
+        'id_bukti_penerimaan',
+        'sumber_pengembalian',
+    ];
+
+    protected $casts = [
+        'jenis_pengembalian' => JenisPengembalian::class,
+    ];
+
+    public function tanggalFrekuensiPelaksanaanProject()
+    {
+        return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tanggal_frekuensi_pelaksanaan_project');
+    }
+
+    public function buktiPenerimaan()
+    {
+        return $this->belongsTo(BuktiPenerimaan::class, 'id_bukti_penerimaan');
+    }
+
+    public function transferCashIn()
+    {
+        return $this->hasOne(TransferCashIn::class, 'id_cash_in');
+    }
+
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        static::saving(function ($model) {
+            // Auto generate BuktiPenerimaan if cash and > 500,000
+            if ($model->jenis_pengembalian === JenisPengembalian::CASH && (float) $model->jumlah_yang_dikembalikan > 500000) {
+                if (empty($model->id_bukti_penerimaan)) {
+                    $bukti = BuktiPenerimaan::create([
+                        'tanggal' => $model->tanggal_pengembalian ?: now(),
+                        'keterangan' => 'Otomatis dibuat untuk CashIn event dengan pengembalian > Rp 500.000',
+                    ]);
+                    $model->id_bukti_penerimaan = $bukti->id;
+                }
+            }
+        });
+    }
+}

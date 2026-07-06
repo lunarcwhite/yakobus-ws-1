@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -71,9 +72,9 @@
             margin: 0;
             padding-left: 20px;
         }
-
     </style>
 </head>
+
 <body>
 
     <div class="preview-container">
@@ -82,7 +83,7 @@
         <table>
             <tbody>
                 <tr>
-                    <td class="header-col">Nama Program</td>
+                    <td class="header-col">Nama Project</td>
                     <td class="data-col">{{ $project->nama_program_kerja ?? '-' }}</td>
                 </tr>
                 <tr>
@@ -209,4 +210,5 @@
     </div>
 
 </body>
+
 </html>
