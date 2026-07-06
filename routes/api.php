@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PenjadwalanKelasApiController;
 use App\Http\Controllers\Api\PenjadwalanProjectApiController;
 use App\Http\Controllers\Api\ProjectApiController;
 use App\Http\Controllers\Api\PenjadwalanPublicApiController;
+use App\Http\Controllers\Api\AnggaranProgramKerjaApiController;
 use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -116,3 +117,5 @@ Route::get('/project/{id}/raci', [ProjectApiController::class, 'getProjectRaci']
 
 Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']);
 Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
+
+Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
