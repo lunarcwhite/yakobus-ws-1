@@ -48,7 +48,7 @@
                 margin-bottom: 20px; 
                 line-height: 1.5;
             ">
-                Terdapat <strong style="font-weight: 800; font-size: 16px;">{{ $count }}</strong> project yang telah direject oleh Executive Director. Mohon segera periksa dan lakukan revisi.
+                Terdapat <strong style="font-weight: 800; font-size: 16px;">{{ $count }}</strong> project yang telah direject oleh Pelaksana Harian (ED). Mohon segera periksa dan lakukan revisi.
             </p>
 
             <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">

@@ -132,7 +132,7 @@
         <table class="header-table">
             <tr>
                 <td style="vertical-align: top; text-align: left;">
-                    <div class="title">YAYASAN ST. YAKOBUS</div>
+                    <div class="title">YAYASAN SANTO YAKOBUS</div>
                     <div class="address">
                         Jl. Pegangsaan Dua Km. 3,5<br>
                         Kelapa Gading - Jakarta Utara<br>

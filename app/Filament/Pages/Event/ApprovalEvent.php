@@ -255,7 +255,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->send();
                     }),
                 Action::make('eskalasi_ke_ed')
-                    ->label('Eskalasi ke Executive Director')
+                    ->label('Eskalasi ke Pelaksana Harian (ED)')
                     ->color('warning')
                     ->button()
                     ->icon('heroicon-o-arrow-up-circle')
@@ -269,7 +269,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         Notification::make()
                             ->title('Berhasil!')
-                            ->body('Proposal berhasil dieskalasikan ke Executive Director.')
+                            ->body('Proposal berhasil dieskalasikan ke Pelaksana Harian (ED).')
                             ->warning()
                             ->send();
                     }),
@@ -371,10 +371,10 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         if ($user->hasRole('PLH')) {
                             $status = StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR;
-                            $notifBody = 'Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Pelaksana Harian (ED) (PIC & Kepala Unit dinotifikasi).';
                         } elseif ($user->hasRole('YAYASAN')) {
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
-                            $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
                         } else {
                             $notifBody = 'Proposal direject oleh Keuangan (PIC & Kepala Unit dinotifikasi).';
                         }

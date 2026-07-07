@@ -135,7 +135,7 @@ class AjukanProgramKerjaAction
 
                 // Tentukan target status & phase berdasarkan organisasi
                 $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
-                $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
+                $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Pelaksana Harian (ED)' : 'Diajukan';
 
                 try {
                     // Gunakan DB Transaction agar Catatan dan Status tersimpan secara atomik (bersamaan)

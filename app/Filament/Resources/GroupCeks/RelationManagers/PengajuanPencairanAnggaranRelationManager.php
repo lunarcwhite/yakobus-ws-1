@@ -98,7 +98,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->color('success')
                     ->url(fn($record) => WhatsAppUrlGenerator::generate($record, 'notifikasi_pengambilan_dana'))
                     ->openUrlInNewTab()
-                    ->visible(fn($record) => 
+                    ->visible(
+                        fn($record) =>
                         !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
                     ),
             ])
@@ -107,6 +108,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     DissociateBulkAction::make(),
                 ]),
             ])
+            ->defaultSort('total_pencairan', 'asc')
             ->striped();
     }
 }
