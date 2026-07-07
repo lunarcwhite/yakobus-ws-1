@@ -15,7 +15,7 @@ enum StatusInputProject: int implements HasLabel
         return match ($this) {
             self::Utama => 'Utama',
             self::Tambahan => 'Tambahan',
-            self::DiInputExecutiveDirector => 'Di input Executive Director',
+            self::DiInputExecutiveDirector => 'Di input Pelaksana Harian (ED)',
         };
     }
 

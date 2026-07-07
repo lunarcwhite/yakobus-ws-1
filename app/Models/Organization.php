@@ -32,6 +32,17 @@ class Organization extends Model
         'tanggal_kunci_design_phase' => 'date',
     ];
 
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+        });
+    }
+
     public function scopePendidikan($query)
     {
         return $query->where('kategori', KategoriOrganization::Pendidikan);

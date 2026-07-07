@@ -150,7 +150,7 @@
 </head>
 
 <body>
-    <div class="header">YAYASAN ST. YAKOBUS</div>
+    <div class="header">YAYASAN SANTO YAKOBUS</div>
 
     <div class="title">BUKTI PENGELUARAN CASH KAS/BANK</div>
 
@@ -261,7 +261,7 @@
         <thead>
             <tr>
                 <th colspan="2" width="40%">YAYASAN</th>
-                <th width="20%">Executive Director</th>
+                <th width="20%">Pelaksana Harian (ED)</th>
                 <th width="20%">Dibuat Oleh</th>
                 <th width="20%">No. Cek Giro</th>
             </tr>

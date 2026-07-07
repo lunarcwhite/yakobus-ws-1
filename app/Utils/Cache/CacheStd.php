@@ -62,7 +62,12 @@ class CacheStd
             }
         }
 
-        return Cache::remember($key, $ttl, $resolver);
+        try {
+            return Cache::remember($key, $ttl, $resolver);
+        } catch (Throwable $e) {
+            // Fallback jika cache driver error (misal file permission / Redis down)
+            return $resolver();
+        }
     }
 
     public static function get(string $key, $default = null, ?array $tags = null)
@@ -75,7 +80,11 @@ class CacheStd
             }
         }
 
-        return Cache::get($key, $default);
+        try {
+            return Cache::get($key, $default);
+        } catch (Throwable $e) {
+            return $default;
+        }
     }
 
     public static function put(string $key, $value, ?int $ttlMinutes = null, ?array $tags = null): void
@@ -92,7 +101,11 @@ class CacheStd
             }
         }
 
-        Cache::put($key, $value, $ttl);
+        try {
+            Cache::put($key, $value, $ttl);
+        } catch (Throwable $e) {
+            // ignore error
+        }
     }
 
     public static function forget(string $key, ?array $tags = null): bool
@@ -105,7 +118,11 @@ class CacheStd
             }
         }
 
-        return Cache::forget($key);
+        try {
+            return Cache::forget($key);
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     /**
