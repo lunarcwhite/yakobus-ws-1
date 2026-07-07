@@ -34,6 +34,16 @@ class Organization extends Model
 
     protected static function booted()
     {
+        static::saving(function ($model) {
+            if ($model->id) {
+                $count = \App\Models\Siswa::where('id_organization', $model->id)->count();
+                if ($count > 0) {
+                    $model->jumlah_siswa = $count;
+                    $model->anggaran_per_siswa = $model->anggaran_organization / $count;
+                }
+            }
+        });
+
         static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
         });
@@ -98,7 +108,7 @@ class Organization extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['anggaran_organization'])
+            ->logOnly(['anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -107,15 +117,35 @@ class Organization extends Model
     {
         $activity->log_name = 'organization';
 
-        $old = (float) $this->getOriginal('anggaran_organization');
-        $new = (float) $this->anggaran_organization;
+        $oldBudget = (float) $this->getOriginal('anggaran_organization');
+        $newBudget = (float) $this->anggaran_organization;
 
-        $description = sprintf(
-            'Mengubah Baseline Budget Unit "%s" dari Rp %s menjadi Rp %s',
-            $this->nama_organization,
-            number_format($old, 0, ',', '.'),
-            number_format($new, 0, ',', '.')
-        );
+        $descriptionParts = [];
+        if ($oldBudget !== $newBudget) {
+            $descriptionParts[] = sprintf(
+                'Baseline Budget Unit dari Rp %s menjadi Rp %s',
+                number_format($oldBudget, 0, ',', '.'),
+                number_format($newBudget, 0, ',', '.')
+            );
+        }
+
+        $oldSiswa = (int) $this->getOriginal('jumlah_siswa');
+        $newSiswa = (int) $this->jumlah_siswa;
+        if ($oldSiswa !== $newSiswa) {
+            $descriptionParts[] = sprintf('Jumlah Siswa dari %d menjadi %d', $oldSiswa, $newSiswa);
+        }
+
+        $oldPerSiswa = (float) $this->getOriginal('anggaran_per_siswa');
+        $newPerSiswa = (float) $this->anggaran_per_siswa;
+        if (abs($oldPerSiswa - $newPerSiswa) > 0.01) {
+            $descriptionParts[] = sprintf('Anggaran per Siswa dari Rp %s menjadi Rp %s', number_format($oldPerSiswa, 0, ',', '.'), number_format($newPerSiswa, 0, ',', '.'));
+        }
+
+        if (empty($descriptionParts)) {
+            $description = sprintf('Mengubah Unit "%s"', $this->nama_organization);
+        } else {
+            $description = sprintf('Mengubah Unit "%s": %s', $this->nama_organization, implode(', ', $descriptionParts));
+        }
 
         if ($this->triggered_by_event) {
             $description .= sprintf(' (Disetujui melalui Event: "%s")', $this->triggered_by_event->nama_kegiatan);
