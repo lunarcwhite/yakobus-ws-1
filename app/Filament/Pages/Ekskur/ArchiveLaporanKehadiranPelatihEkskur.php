@@ -192,7 +192,7 @@ class ArchiveLaporanKehadiranPelatihEkskur extends Page implements HasForms
             $this->submissionStatus = null;
             $exists = HonorEkskur::where('bulan', $this->bulan)
                 ->whereHas('pengajuanHonor', function ($q) {
-                    $q->whereYear('submitted_at', $this->tahun);
+                    $q->where('tahun', $this->tahun);
                 })
                 ->first();
             $this->submissionStatus = $exists ? $exists->pengajuanHonor?->status_approval : null;

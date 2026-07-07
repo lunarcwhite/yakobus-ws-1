@@ -134,6 +134,11 @@ class HonorNonEkskur extends Model
         return $this->pengajuanHonor?->rejected_at;
     }
 
+    public function getApprovedKuAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_ku_at;
+    }
+
     public function getTransportAttribute()
     {
         return (bool) ($this->pengajuanHonor?->transport ?? false);

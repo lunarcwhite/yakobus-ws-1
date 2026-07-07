@@ -25,6 +25,8 @@ class PengajuanHonor extends Model
         'submitted_at',
         'approved_at',
         'rejected_at',
+        'approved_ku_at',
+        'tahun',
         'catatan',
         'source',
         'tanggal',
@@ -36,6 +38,8 @@ class PengajuanHonor extends Model
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'approved_ku_at' => 'datetime',
+        'tahun' => 'integer',
         'transport' => 'boolean',
         'fee' => 'float',
         'total_amount' => 'float',
@@ -51,6 +55,27 @@ class PengajuanHonor extends Model
             } elseif ($model->source === 'Ekskur') {
                 $model->fee = $model->honorable?->fee ?? 0;
                 $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
+            }
+
+            if ($model->approved_ku_at) {
+                $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
+                $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
+                $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
+            } else {
+                if ($model->honorable && isset($model->honorable->bulan)) {
+                    $model->bulan = (string) $model->honorable->bulan;
+                }
+                
+                $fallbackYear = null;
+                if ($model->submitted_at) {
+                    $fallbackYear = $model->submitted_at->year;
+                } elseif ($model->honorable) {
+                    $meetingDate = $model->honorable->tanggal_mulai ?? $model->honorable->tanggal_pertemuan ?? null;
+                    if ($meetingDate) {
+                        $fallbackYear = \Carbon\Carbon::parse($meetingDate)->year;
+                    }
+                }
+                $model->tahun = $fallbackYear ?? now()->year;
             }
         });
 

@@ -1,0 +1,213 @@
+{
+	"info": {
+		"_postman_id": "82fee639-0475-4c6b-9003-1cfeba1cf694",
+		"name": "Yakobus Penjadwalan & Anggaran API",
+		"description": "Collection documenting the new AnggaranProgramKerja APIs and project activities budget filtering capabilities.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Anggaran Program Kerja",
+			"item": [
+				{
+					"name": "Get Anggaran Program Kerja (All or Filtered)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/anggaran-program-kerja?id_tanggal_pelaksanaan_kegiatan=",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"anggaran-program-kerja"
+							],
+							"query": [
+								{
+									"key": "id_tanggal_pelaksanaan_kegiatan",
+									"value": "",
+									"description": "Filter by Tanggal Pelaksanaan Kegiatan ID"
+								}
+							]
+						},
+						"description": "Retrieves the list of AnggaranProgramKerja. Supports filter for execution date."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Project Activities",
+			"item": [
+				{
+					"name": "Get Project Activities",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/project-activities?has_budget=true&kelas=&kategori=&id_unit=&status_approval=&show_nonactive=&start_date=&end_date=",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"project-activities"
+							],
+							"query": [
+								{
+									"key": "has_budget",
+									"value": "true",
+									"description": "Filters project activities by budget availability. Pass 'true' or '1' to only show events with budgets, or 'false' or '0' to show only events without budgets. Default is show all."
+								},
+								{
+									"key": "kelas",
+									"value": "",
+									"description": "Filter by Kelas ID"
+								},
+								{
+									"key": "kategori",
+									"value": "",
+									"description": "Filter by Category ID"
+								},
+								{
+									"key": "id_unit",
+									"value": "",
+									"description": "Filter by Unit ID"
+								},
+								{
+									"key": "status_approval",
+									"value": "",
+									"description": "Filter by status approval (e.g. approved, pending)"
+								},
+								{
+									"key": "show_nonactive",
+									"value": "",
+									"description": "Pass 1 to show nonactive events"
+								},
+								{
+									"key": "start_date",
+									"value": "",
+									"description": "Filter by starting date (YYYY-MM-DD)"
+								},
+								{
+									"key": "end_date",
+									"value": "",
+									"description": "Filter by ending date (YYYY-MM-DD)"
+								}
+							]
+						},
+						"description": "Retrieves project activities (occurrences). Includes a 'total_anggaran' field in each item representing the sum of associated budget lines."
+					},
+					"response": []
+				},
+				{
+					"name": "Get One Project Activity Details",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/project-activities/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"project-activities",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "",
+									"description": "Specific project event occurrence ID"
+								}
+							]
+						},
+						"description": "Retrieves detail of a single project activity occurrence, including 'total_anggaran'."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Project Activities by Unit",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/api/units/:unit_name/projects",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"units",
+								":unit_name",
+								"projects"
+							],
+							"variable": [
+								{
+									"key": "unit_name",
+									"value": "",
+									"description": "Name of the organization unit"
+								}
+							]
+						},
+						"description": "Retrieves project activities filtered by unit name. Response contains occurrences with 'total_anggaran'."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8000",
+			"type": "string"
+		}
+	]
+}

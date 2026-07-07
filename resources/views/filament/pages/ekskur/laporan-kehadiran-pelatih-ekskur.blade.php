@@ -311,12 +311,30 @@
     }
     function lkpBuildDetail(d){
         if(!d||!Object.keys(d).length)return'<p style="text-align:center;color:#9ca3af;padding:32px 0;font-size:13px;">Tidak ada data detail.</p>';
+        
+        let approvalLabel = d.approval_status ?? '—';
+        if(d.approval_status === 'resubmitted'){
+            approvalLabel = '<span style="color:#d97706; font-weight:bold;">🔄 Resubmitted (Pengajuan Ulang)</span>';
+        } else if(d.approval_status === 'pending'){
+            approvalLabel = '<span style="color:#2563eb; font-weight:bold;">Pending</span>';
+        } else if(d.approval_status === 'approve_finance'){
+            approvalLabel = '<span style="color:#16a34a; font-weight:bold;">Approved by Finance</span>';
+        } else if(d.approval_status === 'reject_finance'){
+            approvalLabel = '<span style="color:#dc2626; font-weight:bold;">Rejected by Finance</span>';
+        }
+
         const rows=[
             ['Pertemuan ke',d.pertemuan_ke??'—'],['Tanggal',d.tanggal??'—'],['Hari',d.hari??'—'],
             ['Jam Mulai',d.jam_mulai??'—'],['Jam Selesai',d.jam_selesai??'—'],['Tanggal & Jam',d.tanggal_jam??'—'],
             ['Siswa Hadir',d.siswa_hadir!=null?`<span class="lkp-badge-siswa" style="font-size:12px;">${d.siswa_hadir} siswa</span>`:'—'],
             ['Status Pelatih',lkpStatusBadge(d.status_pelatih)],['Guru Piket',lkpEsc(d.guru_piket_nama)||'—'],
+            ['Status Approval WS-2', approvalLabel],
         ];
+
+        if(d.catatan_reject){
+            rows.push(['Alasan Tolak Sebelumnya', `<span style="color:#dc2626; font-style:italic; font-weight:bold;">${lkpEsc(d.catatan_reject)}</span>`]);
+        }
+
         let html=`<table class="lkp-detail-table" style="margin-bottom:20px;"><thead><tr><th style="width:40%;">Keterangan</th><th>Nilai</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td style="color:#6b7280;font-weight:600;">${lkpEsc(k)}</td><td>${v}</td></tr>`).join('')}</tbody></table>`;
         if(d.link_absensi)html+=`<div style="padding-top:4px;"><a href="${lkpEsc(d.link_absensi)}" target="_blank" class="lkp-link" style="font-size:13px;"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>Lihat Absensi Siswa</a></div>`;
         return html;

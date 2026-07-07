@@ -22,6 +22,8 @@ class HonorEkskur extends Model
         'id_organization',
         'tanggal_pertemuan',
         'monitoring_id',
+        'api_approval_status',
+        'catatan_reject_api',
     ];
 
     protected $casts = [
@@ -90,6 +92,11 @@ class HonorEkskur extends Model
     public function getRejectedAtAttribute()
     {
         return $this->pengajuanHonor?->rejected_at;
+    }
+
+    public function getApprovedKuAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_ku_at;
     }
 
     public function getTransportAttribute()

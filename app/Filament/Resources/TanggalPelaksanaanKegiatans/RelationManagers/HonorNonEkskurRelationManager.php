@@ -403,6 +403,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                         $record->pengajuanHonor()->update([
                             'status_approval' => StatusApprovalProposal::DIAJUKAN,
                             'submitted_at' => now(),
+                            'approved_ku_at' => null,
                             'approved_at' => null,
                             'rejected_at' => null,
                         ]);
@@ -430,6 +431,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                                     $record->pengajuanHonor()->update([
                                         'status_approval' => StatusApprovalProposal::DIAJUKAN,
                                         'submitted_at' => now(),
+                                        'approved_ku_at' => null,
                                         'approved_at' => null,
                                         'rejected_at' => null,
                                     ]);

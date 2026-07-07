@@ -15,9 +15,9 @@ class UnitBudgetCalculationHelper
         $events = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->whereHas('programKerja', function ($q) use ($organizationId) {
                 $q->whereNull('deleted_at')
-                  ->doesntHave('programKerjaInvestasi')
-                  ->where('id_organization', $organizationId)
-                  ->where('status_approval', \App\Enums\StatusApproval::DIAPPROVE_PLH);
+                    ->doesntHave('programKerjaInvestasi')
+                    ->where('id_organization', $organizationId)
+                    ->where('status_approval', \App\Enums\StatusApproval::DIAPPROVE_PLH);
             })
             ->get();
 
@@ -41,8 +41,8 @@ class UnitBudgetCalculationHelper
             })
             ->whereHas('programKerja', function ($q) use ($organizationId) {
                 $q->whereNull('deleted_at')
-                  ->doesntHave('programKerjaInvestasi')
-                  ->where('id_organization', $organizationId);
+                    ->doesntHave('programKerjaInvestasi')
+                    ->where('id_organization', $organizationId);
             })
             ->sum('total_budget_line');
     }
