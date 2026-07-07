@@ -34,7 +34,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $recordTitleAttribute = '';
+    protected static ?string $recordTitleAttribute = null;
 
     public static function getRecordTitle(?Model $record): string|null
     {
