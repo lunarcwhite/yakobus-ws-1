@@ -13,7 +13,7 @@ class SyncEmployeeFromApi
 
         try {
             // Make API request to get employees
-            $response = Ws4Client::get('/extracurricular-coaches?unit=SMA&school_year_id=2');
+            $response = Ws4Client::get('/employees/all');
 
             if ($response->successful()) {
                 $apiResponse = $response->json();
@@ -28,7 +28,6 @@ class SyncEmployeeFromApi
                 }
 
                 $employees = $apiResponse['data'];
-                dd($employees);
                 $syncedCount = 0;
                 $errorCount = 0;
 

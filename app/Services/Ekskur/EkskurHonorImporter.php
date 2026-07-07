@@ -117,23 +117,29 @@ class EkskurHonorImporter
                     $idOrganization = $org ? $org->id : null;
                 }
 
-                $existing = HonorEkskur::where([
+                $detailPertemuan = $row['detail_pertemuan'] ?? [];
+                $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();
+
+                // Delete only pending local records for this coach and month that are NOT in the API payload anymore
+                $staleRecords = HonorEkskur::where([
                     'bulan' => $bulan,
                     'ekstrakurikuler' => $row['ekstrakurikuler'],
                     'guru_pendukung_api' => $row['guru_aktor_pendukung'],
-                ])->get();
+                ])
+                ->whereNotIn('monitoring_id', $apiMonitoringIds)
+                ->get();
 
-                foreach ($existing as $ex) {
-                    $ex->delete();
+                foreach ($staleRecords as $stale) {
+                    if ($stale->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                        $stale->delete();
+                    }
                 }
-
-                $detailPertemuan = $row['detail_pertemuan'] ?? [];
 
                 foreach ($detailPertemuan as $detail) {
                     $tanggal = $detail['tanggal'] ?? null;
                     $monitoringId = $detail['monitoring_id'] ?? null;
 
-                    if (!$tanggal) {
+                    if (!$tanggal || !$monitoringId) {
                         continue;
                     }
 
@@ -141,6 +147,79 @@ class EkskurHonorImporter
                         continue;
                     }
                     if ($endDate && $tanggal > $endDate) {
+                        continue;
+                    }
+
+                    // Check if record already exists locally by monitoring_id
+                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)->first();
+
+                    if ($existingLocal) {
+                        $status = $existingLocal->pengajuanHonor?->status_approval;
+                        
+                        // If already approved by Finance, do not touch it
+                        if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            continue;
+                        }
+
+                        // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut (selain record ini)
+                        $hasDbTransport = false;
+                        if ($idEmployee) {
+                            $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
+                                ->where('id_employee', $idEmployee)
+                                ->where('id', '!=', $existingLocal->id)
+                                ->whereHas('pengajuanHonor', function ($q) {
+                                    $q->where('transport', true);
+                                })
+                                ->exists();
+                        } else {
+                            $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
+                                ->where('guru_pendukung_api', $row['guru_aktor_pendukung'])
+                                ->where('id', '!=', $existingLocal->id)
+                                ->whereHas('pengajuanHonor', function ($q) {
+                                    $q->where('transport', true);
+                                })
+                                ->exists();
+                        }
+
+                        $pelatihKey = $idEmployee ? "emp_{$idEmployee}" : "api_{$row['guru_aktor_pendukung']}";
+                        $memKey = "{$pelatihKey}_{$tanggal}";
+
+                        $assignTransport = false;
+                        if ($transport && !$hasDbTransport && !isset($transportTracker[$memKey])) {
+                            $assignTransport = true;
+                            $transportTracker[$memKey] = true;
+                        }
+
+                        // Update the existing record (this is useful if status was reject_finance but now resubmitted)
+                        $existingLocal->update([
+                            'bulan' => $bulan,
+                            'ekstrakurikuler' => $row['ekstrakurikuler'],
+                            'nama_program_api' => $row['ekstrakurikuler'],
+                            'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                            'tanggal_pertemuan' => $tanggal,
+                            'id_program_kerja' => $idProgramKerja,
+                            'id_employee' => $idEmployee,
+                            'unit' => $row['unit'] ?? null,
+                            'fee' => $fee,
+                            'id_organization' => $idOrganization,
+                            'link_absensi' => $row['link_absensi'] ?? null,
+                            'api_approval_status' => $detail['approval_status'] ?? null,
+                            'catatan_reject_api' => $detail['catatan_reject'] ?? null,
+                        ]);
+
+                        $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
+                        $submittedAt = $detail['submitted_at'] ?? now();
+
+                        $existingLocal->pengajuanHonor()->update([
+                            'transport' => $assignTransport,
+                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, // Reset back to pending for Finance review
+                            'submitted_at' => $submittedAt,
+                            'approved_ku_at' => $approvedKuAt,
+                            'approved_at' => null,
+                            'rejected_at' => null,
+                        ]);
+
+                        $syncedCount++;
                         continue;
                     }
 
@@ -189,11 +268,15 @@ class EkskurHonorImporter
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
 
+                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
+                    $submittedAt = $detail['submitted_at'] ?? now();
+
                     $honor->pengajuanHonor()->update([
                         'transport' => $assignTransport,
                         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        'submitted_at' => now(),
-                        'approved_at' => now(),
+                        'submitted_at' => $submittedAt,
+                        'approved_ku_at' => $approvedKuAt,
+                        'approved_at' => null,
                         'rejected_at' => null,
                     ]);
 

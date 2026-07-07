@@ -166,7 +166,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         }
                         return null;
                     })
-                    ->color(fn ($record) => ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') ? 'warning' : null),
+                    ->color(fn($record) => ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') ? 'warning' : null),
                 TextColumn::make('source')
                     ->label('Tipe')
                     ->badge()
@@ -192,6 +192,21 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->weight('bold')
                     ->color('success')
                     ->sortable(),
+                TextColumn::make('submitted_at')
+                    ->label('Disubmit')
+                    ->dateTime('d M Y, H:i')
+                    ->toggleable()
+                    ->sortable(),
+                TextColumn::make('approved_ku_at')
+                    ->label('Diapprove KU')
+                    ->dateTime('d M Y, H:i')
+                    ->toggleable()
+                    ->sortable(),
+                TextColumn::make('approved_at')
+                    ->label('Diapprove Finance')
+                    ->dateTime('d M Y, H:i')
+                    ->toggleable()
+                    ->sortable(),
                 TextColumn::make('bukti')
                     ->label('Bukti Kehadiran / Absensi')
                     ->getStateUsing(fn($record) => ($record->source === 'Non-Ekskur' ? $record->honorable?->bukti : $record->honorable?->link_absensi) ? 'Lihat Kehadiran / Absensi' : '-')
@@ -201,7 +216,18 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             $bukti = $record->honorable?->bukti;
                             return $bukti ? Storage::url($bukti) : null;
                         } else {
-                            return $record->honorable?->link_absensi;
+                            $link = $record->honorable?->link_absensi;
+                            if (empty($link)) {
+                                return null;
+                            }
+                            if (str_starts_with($link, 'http://') || str_starts_with($link, 'https://')) {
+                                return $link;
+                            }
+                            $baseUrl = rtrim(config('app.ws2_url'), '/');
+                            if (str_ends_with($baseUrl, '/api')) {
+                                $baseUrl = substr($baseUrl, 0, -4);
+                            }
+                            return $baseUrl . '/' . ltrim($link, '/');
                         }
                     })
                     ->openUrlInNewTab(),
@@ -230,7 +256,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
                     ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
                     ->action(function (PengajuanHonor $record) {
-                        if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
+                        if ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) {
                             $monitoringId = $record->honorable->monitoring_id;
                             if ($monitoringId) {
                                 $statusBefore = $record->honorable->api_approval_status ?? 'pending';
@@ -244,12 +270,19 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             'rejected_at' => null,
                         ]);
 
-                        if ($record->id_employee && $record->id_organization && $record->bulan) {
-                            $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate([
+                        if ($record->id_organization && $record->bulan) {
+                            $matchFields = [
                                 'bulan' => (int) $record->bulan,
-                                'id_employee' => $record->id_employee,
                                 'id_organization' => $record->id_organization,
-                            ], [
+                            ];
+
+                            if ($record->id_employee) {
+                                $matchFields['id_employee'] = $record->id_employee;
+                            } else {
+                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                            }
+
+                            $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
                                 'nama' => $record->nama_employee ?? $record->employee?->nama ?? '',
                                 'total_honor' => 0,
                                 'dibayarkan' => 0,
@@ -316,6 +349,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
                                 'rejected_at' => now(),
                                 'approved_at' => null,
+                                'approved_ku_at' => null,
                                 'catatan' => $data['catatan'],
                             ]);
 
@@ -324,7 +358,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 'created_by' => auth()->id(),
                             ]);
                         } else {
-                            if ($record->honorable instanceof \App\Models\HonorEkskur) {
+                            if ($record->honorable instanceof HonorEkskur) {
                                 $monitoringId = $record->honorable->monitoring_id;
                                 if ($monitoringId) {
                                     $statusBefore = $record->honorable->api_approval_status ?? 'pending';
@@ -336,6 +370,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
                                 'rejected_at' => now(),
                                 'approved_at' => null,
+                                'approved_ku_at' => null,
                                 'catatan' => $data['catatan'],
                             ]);
                         }
@@ -358,7 +393,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(function (PengajuanHonor $record) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                                    if ($record->source === 'Ekskur' && $record->honorable instanceof \App\Models\HonorEkskur) {
+                                    if ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) {
                                         $monitoringId = $record->honorable->monitoring_id;
                                         if ($monitoringId) {
                                             $statusBefore = $record->honorable->api_approval_status ?? 'pending';
@@ -372,12 +407,19 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         'rejected_at' => null,
                                     ]);
 
-                                    if ($record->id_employee && $record->id_organization && $record->bulan) {
-                                        $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate([
+                                    if ($record->id_organization && $record->bulan) {
+                                        $matchFields = [
                                             'bulan' => (int) $record->bulan,
-                                            'id_employee' => $record->id_employee,
                                             'id_organization' => $record->id_organization,
-                                        ], [
+                                        ];
+
+                                        if ($record->id_employee) {
+                                            $matchFields['id_employee'] = $record->id_employee;
+                                        } else {
+                                            $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                        }
+
+                                        $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
                                             'nama' => $record->nama_employee ?? $record->employee?->nama ?? '',
                                             'total_honor' => 0,
                                             'dibayarkan' => 0,
@@ -432,7 +474,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->label('Tarik Data Ekskur WS-2')
                 ->icon('heroicon-o-arrow-path')
                 ->color('success')
-                ->form([
+                ->schema([
                     Select::make('academic_year_id')
                         ->label('Tahun Ajaran')
                         ->options($this->getAcademicYearOptions())
@@ -558,7 +600,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 if (empty($academicYears)) {
                     return false;
                 }
-                
+
                 $academicYearId = array_key_last($academicYears) ?? array_key_first($academicYears);
                 if (!$academicYearId) {
                     return false;

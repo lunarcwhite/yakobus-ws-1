@@ -157,7 +157,8 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->action(function ($record) {
                         $record->pengajuanHonor?->update([
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                            'approved_at' => now(),
+                            'approved_ku_at' => now(),
+                            'approved_at' => null,
                             'rejected_at' => null,
                         ]);
                         Notification::make()
@@ -184,6 +185,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                             'rejected_at' => now(),
                             'approved_at' => null,
                             'submitted_at' => null, // reset submitted_at so they can edit it in draft phase
+                            'approved_ku_at' => null,
                         ]);
 
                         $record->catatanRincianHonor()->create([
@@ -209,7 +211,8 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(fn($record) => $record->pengajuanHonor?->update([
                                 'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                                'approved_at' => now(),
+                                'approved_ku_at' => now(),
+                                'approved_at' => null,
                                 'rejected_at' => null,
                             ]));
 

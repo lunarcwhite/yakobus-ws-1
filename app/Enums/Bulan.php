@@ -123,4 +123,20 @@ enum Bulan: int implements HasLabel
             'end_date' => $end->toDateString(),
         ];
     }
+
+    public static function getTargetMonthForDate(\Carbon\Carbon $date): int
+    {
+        if ($date->day <= 11) {
+            return $date->copy()->subMonth()->month;
+        }
+        return $date->month;
+    }
+
+    public static function getTargetYearForDate(\Carbon\Carbon $date): int
+    {
+        if ($date->day <= 11) {
+            return $date->copy()->subMonth()->year;
+        }
+        return $date->year;
+    }
 }
