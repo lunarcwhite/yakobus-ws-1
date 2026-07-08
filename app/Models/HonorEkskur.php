@@ -24,6 +24,7 @@ class HonorEkskur extends Model
         'monitoring_id',
         'api_approval_status',
         'catatan_reject_api',
+        'pelatih_id',
     ];
 
     protected $casts = [

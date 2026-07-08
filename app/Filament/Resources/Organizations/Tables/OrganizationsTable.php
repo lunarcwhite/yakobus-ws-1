@@ -30,14 +30,14 @@ class OrganizationsTable
                     ->formatStateUsing(fn($state) => $state->label()),
                 TextColumn::make('anggaran_organization')
                     ->label('Budget')
-                    ->money('IDR'),
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('jumlah_siswa'),
                 TextColumn::make('anggaran_per_siswa')
                     ->label('Budget per siswa')
-                    ->money('IDR'),
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('anggaran_event_peserta_didik')
                     ->label('Budget Event Peserta Didik')
-                    ->money('IDR')
+                    ->money('IDR', locale: 'id')
                     ->sortable(),
                 CheckboxColumn::make('is_active')
                     ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))

@@ -12,9 +12,7 @@
             </div>
             <x-filament::button 
                 x-on:click="$wire.mountAction('tarik_data_ekskur', { 
-                    hanya_resubmitted: true,
-                    bulan: {{ now()->day <= 11 ? now()->subMonth()->month : now()->month }},
-                    tahun: {{ now()->day <= 11 ? now()->subMonth()->year : now()->year }}
+                    hanya_resubmitted: true
                 })" 
                 size="sm" 
                 color="warning" 

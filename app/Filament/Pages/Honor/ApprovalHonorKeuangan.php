@@ -36,6 +36,7 @@ use App\Models\HonorEkskur;
 use App\Services\Ekskur\EkskurHonorImporter;
 use Filament\Schemas\Components\Grid;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 
 class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 {
@@ -260,7 +261,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             $monitoringId = $record->honorable->monitoring_id;
                             if ($monitoringId) {
                                 $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
+                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id);
                             }
                         }
 
@@ -279,7 +280,15 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             if ($record->id_employee) {
                                 $matchFields['id_employee'] = $record->id_employee;
                             } else {
-                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                $pelatihId = ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur)
+                                    ? $record->honorable->pelatih_id
+                                    : null;
+
+                                if ($pelatihId) {
+                                    $matchFields['pelatih_id'] = $pelatihId;
+                                } else {
+                                    $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                }
                             }
 
                             $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
@@ -362,7 +371,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 $monitoringId = $record->honorable->monitoring_id;
                                 if ($monitoringId) {
                                     $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore);
+                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore, pelatihId: $record->honorable->pelatih_id);
                                 }
                             }
 
@@ -397,7 +406,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         $monitoringId = $record->honorable->monitoring_id;
                                         if ($monitoringId) {
                                             $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
+                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id);
                                         }
                                     }
 
@@ -416,7 +425,15 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         if ($record->id_employee) {
                                             $matchFields['id_employee'] = $record->id_employee;
                                         } else {
-                                            $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                            $pelatihId = ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur)
+                                                ? $record->honorable->pelatih_id
+                                                : null;
+
+                                            if ($pelatihId) {
+                                                $matchFields['pelatih_id'] = $pelatihId;
+                                            } else {
+                                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                            }
                                         }
 
                                         $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
@@ -442,7 +459,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->defaultSort('bulan', 'asc');
     }
 
-    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending'): void
+    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?string $pelatihId = null): void
     {
         $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/laporan-kehadiran/approve';
 
@@ -457,6 +474,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     'status_before' => $statusBefore,
                     'status' => $status,
                     'catatan_reject' => $catatanReject,
+                    'pelatih_id' => $pelatihId,
                 ]));
 
             if (!$response->successful()) {
@@ -474,55 +492,23 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->label('Tarik Data Ekskur WS-2')
                 ->icon('heroicon-o-arrow-path')
                 ->color('success')
+                ->modalHeading('Tarik Data Kehadiran Pelatih Ekskur')
+                ->modalDescription('Proses ini akan mengambil data pengajuan honor pelatih ekskur langsung dari sistem WS-2 untuk diproses pembayarannya di Keuangan.')
                 ->schema([
+                    TextEntry::make('info_tarik')
+                        ->hiddenLabel()
+                        ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
+                            <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
+                            1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 15).<br>
+                            2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah disetujui (Approved Finance) atau ditolak (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
+                            3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya ditolak oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Menunggu Persetujuan".
+                        </div>')),
                     Select::make('academic_year_id')
                         ->label('Tahun Ajaran')
                         ->options($this->getAcademicYearOptions())
                         ->searchable()
                         ->required()
                         ->placeholder('Pilih Tahun Ajaran'),
-                    Grid::make(2)->schema([
-                        Select::make('bulan')
-                            ->label('Bulan')
-                            ->options(Bulan::getOptions())
-                            ->default(fn() => now()->day <= 11 ? (int) now()->subMonth()->month : (int) now()->month)
-                            ->required()
-                            ->reactive()
-                            ->afterStateUpdated(function (callable $set, $state, callable $get) {
-                                $year = (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year));
-                                $range = Bulan::getDefaultDateRangeForMonth((int) $state, $year);
-                                $set('start_date', $range['start_date']);
-                                $set('end_date', $range['end_date']);
-                            }),
-                        Select::make('tahun')
-                            ->label('Tahun')
-                            ->options($this->getTahunOptions())
-                            ->default(fn() => now()->day <= 11 ? (int) now()->subMonth()->year : (int) now()->year)
-                            ->required()
-                            ->reactive()
-                            ->afterStateUpdated(function (callable $set, $state, callable $get) {
-                                $month = (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month));
-                                $range = Bulan::getDefaultDateRangeForMonth($month, (int) $state);
-                                $set('start_date', $range['start_date']);
-                                $set('end_date', $range['end_date']);
-                            }),
-                    ]),
-                    Grid::make(2)->schema([
-                        DatePicker::make('start_date')
-                            ->label('Tanggal Mulai')
-                            ->required()
-                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth(
-                                (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month)),
-                                (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year))
-                            )['start_date']),
-                        DatePicker::make('end_date')
-                            ->label('Tanggal Selesai')
-                            ->required()
-                            ->default(fn(callable $get) => Bulan::getDefaultDateRangeForMonth(
-                                (int) ($get('bulan') ?? (now()->day <= 11 ? now()->subMonth()->month : now()->month)),
-                                (int) ($get('tahun') ?? (now()->day <= 11 ? now()->subMonth()->year : now()->year))
-                            )['end_date']),
-                    ]),
                     Toggle::make('hanya_resubmitted')
                         ->label('Hanya Pengajuan Ulang (Resubmitted)')
                         ->default(false),
@@ -607,7 +593,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 }
 
                 $now = now();
-                $activeDate = $now->day <= 11 ? $now->copy()->subMonth() : $now;
+                $activeDate = $now->day <= 15 ? $now->copy()->subMonth() : $now;
                 $bulan = (int) $activeDate->month;
                 $tahun = (int) $activeDate->year;
 

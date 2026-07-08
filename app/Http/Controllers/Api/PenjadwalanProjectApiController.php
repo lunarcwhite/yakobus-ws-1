@@ -273,8 +273,6 @@ class PenjadwalanProjectApiController extends Controller
                 $hasBudget = filter_var($request->input('has_budget'), FILTER_VALIDATE_BOOLEAN);
                 if ($hasBudget) {
                     $q->whereHas('anggaranProgramKerja');
-                } else {
-                    $q->whereDoesntHave('anggaranProgramKerja');
                 }
             }
 

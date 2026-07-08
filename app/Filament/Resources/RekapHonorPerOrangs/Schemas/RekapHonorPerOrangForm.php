@@ -64,6 +64,7 @@ class RekapHonorPerOrangForm
                             ->label('Total Honor')
                             ->moneyInput()
                             ->default(0)
+                            ->disabled()
                             ->required(),
 
                         TextInput::make('dibayarkan')

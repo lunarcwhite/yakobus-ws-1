@@ -57,8 +57,8 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                                 // 1. Ambil semua panitia/aktor
                                 $options = AktorPanitiaProgramKerja::query()
                                     ->whereHas('panitiaProgramKerja', function ($q) use ($record) {
-                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan);
-                                })
+                                        $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan);
+                                    })
                                     ->with('employee')
                                     ->get()
                                     ->pluck('employee.nama', 'employee.nama')
