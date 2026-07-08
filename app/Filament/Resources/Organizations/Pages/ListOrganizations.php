@@ -15,9 +15,12 @@ class ListOrganizations extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('Sync Data Unit')->label('Sync Data Unit')->action(function () {
-                SyncOrganizationFromApi::execute();
-            })
+            Action::make('Sync Data Unit')
+                ->visible(auth()->user()->hasRole('SUPER_ADMIN'))
+                ->label('Sync Data Unit')
+                ->action(function () {
+                    SyncOrganizationFromApi::execute();
+                })
                 ->failureNotificationTitle('Gagal disinkronkan!')->color('danger')
                 ->successNotificationTitle('Data Unit berhasil disinkronkan dari HR Yakobus!')->color('success'),
             CreateAction::make()->label('Tambah Unit/division'),
