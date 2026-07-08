@@ -5,6 +5,8 @@ namespace App\Filament\Pages\Event;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -67,6 +69,7 @@ class MonitoringTanggalPelaksanaan extends Page implements HasTable
                     ->boolean()
             ])
             ->recordActions([
+                DeleteAction::make(),
                 Action::make('ubah_status')
                     ->label('Ubah Status')
                     ->requiresConfirmation()
@@ -76,6 +79,9 @@ class MonitoringTanggalPelaksanaan extends Page implements HasTable
                     ->button()
                     ->successNotificationTitle('Berhasil mengubah status')
                     ->failureNotificationTitle('Gagal mengubah status'),
+            ])
+            ->toolbarActions([
+                DeleteBulkAction::make(),
             ])
             ->defaultSort('tanggal_mulai', 'asc')
             ->striped();
