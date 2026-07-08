@@ -86,8 +86,8 @@ class CetakDokumenController extends Controller
     public function cetakPengambilanDana(PengajuanAnggaranDiambil $record)
     {
         $record->load([
-            'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja',
-            'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
+            'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
+            'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
         ]);
 
@@ -96,6 +96,18 @@ class CetakDokumenController extends Controller
         $amount = $record->jumlah_anggaran_yang_diambil ?? 0;
         $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
 
+        $keteranganKebutuhan = $parent?->keterangan_kebutuhan_anggaran ?? '';
+        $namaProgramKerja = '';
+        $namaKegiatan = '';
+        if ($parent) {
+            if ($parent->id_tgl_frekuensi) {
+                $namaProgramKerja = $parent->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? '';
+                $namaKegiatan = $parent->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '';
+            } elseif ($parent->id_tanggal_pelaksanaan_kegiatan) {
+                $namaProgramKerja = $parent->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? '';
+                $namaKegiatan = $parent->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '';
+            }
+        }
         $uraianItems = [];
         if ($parent && $parent->rincianItemPencairanAnggaran) {
             foreach ($parent->rincianItemPencairanAnggaran as $rincian) {
@@ -106,7 +118,25 @@ class CetakDokumenController extends Controller
                 }
             }
         }
-        $fullDescription = count($uraianItems) > 0 ? implode(', ', $uraianItems) : '-';
+        $uraianText = count($uraianItems) > 0 ? implode(', ', $uraianItems) : '';
+
+        $parts = [];
+        if ($keteranganKebutuhan) {
+            $parts[] = $keteranganKebutuhan;
+        }
+        if ($namaKegiatan) {
+            $parts[] = $namaKegiatan;
+        }
+        if ($namaProgramKerja) {
+            $parts[] = $namaProgramKerja;
+        }
+        $baseDesc = implode(' - ', $parts);
+
+        if ($uraianText) {
+            $fullDescription = $baseDesc ? "{$baseDesc} ({$uraianText})" : $uraianText;
+        } else {
+            $fullDescription = $baseDesc ?: '-';
+        }
 
         $tanggalDiambilPIC = $record->tanggal_diambil ?? '-';
         $namaYangMengambil = $record->nama_yang_mengambil ?? '-';
