@@ -45,8 +45,8 @@ class Organization extends Model
                     $model->anggaran_per_siswa = $model->anggaran_organization / $model->jumlah_siswa;
                 }
 
-                // Recalculate budget used for events whose participants are only students (peserta didik)
-                $pesertaDidikId = \App\Models\SatuanPeserta::where('satuan_peserta', 'Peserta didik')->value('id') ?? 1;
+                // Recalculate budget used for events whose participants have Jenjang that has relation to Kelas
+                $kelasJenjangIds = \App\Models\Kelas::whereNotNull('id_jenjang')->pluck('id_jenjang')->unique()->toArray();
                 $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('programKerja', function ($query) use ($model) {
                     $query->where('id_organization', $model->id);
                 })->get();
@@ -54,7 +54,11 @@ class Organization extends Model
                 $totalPesertaDidikBudget = 0;
                 foreach ($events as $event) {
                     $sasaran = $event->sasaranPeserta;
-                    if ($sasaran->isNotEmpty() && $sasaran->every(fn($s) => $s->id_satuan_peserta == $pesertaDidikId)) {
+                    $hasKelasRelation = $sasaran->contains(function ($s) use ($kelasJenjangIds) {
+                        return in_array($s->id_jenjang, $kelasJenjangIds);
+                    });
+
+                    if ($hasKelasRelation) {
                         $totalPesertaDidikBudget += $event->anggaranProgramKerja()->sum('total_budget_line');
                     }
                 }
