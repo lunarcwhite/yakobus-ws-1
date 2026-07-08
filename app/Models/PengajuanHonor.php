@@ -79,14 +79,14 @@ class PengajuanHonor extends Model
             }
         });
 
-        static::updated(function ($model) {
-            if ($model->wasChanged('rekap_honor_per_orang_id') || $model->wasChanged('total_amount')) {
+        static::saved(function ($model) {
+            if ($model->wasChanged('rekap_honor_per_orang_id') || $model->wasChanged('total_amount') || $model->wasRecentlyCreated) {
                 if ($model->rekapHonorPerOrang) {
                     $model->rekapHonorPerOrang->update([
                         'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
                     ]);
                 }
-                if ($model->getOriginal('rekap_honor_per_orang_id')) {
+                if ($model->wasChanged('rekap_honor_per_orang_id') && $model->getOriginal('rekap_honor_per_orang_id')) {
                     $oldParent = \App\Models\RekapHonorPerOrang::find($model->getOriginal('rekap_honor_per_orang_id'));
                     if ($oldParent) {
                         $oldParent->update([

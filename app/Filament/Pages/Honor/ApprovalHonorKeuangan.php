@@ -261,7 +261,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             $monitoringId = $record->honorable->monitoring_id;
                             if ($monitoringId) {
                                 $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
+                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id);
                             }
                         }
 
@@ -280,7 +280,15 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             if ($record->id_employee) {
                                 $matchFields['id_employee'] = $record->id_employee;
                             } else {
-                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                $pelatihId = ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur)
+                                    ? $record->honorable->pelatih_id
+                                    : null;
+
+                                if ($pelatihId) {
+                                    $matchFields['pelatih_id'] = $pelatihId;
+                                } else {
+                                    $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                }
                             }
 
                             $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
@@ -363,7 +371,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 $monitoringId = $record->honorable->monitoring_id;
                                 if ($monitoringId) {
                                     $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore);
+                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore, pelatihId: $record->honorable->pelatih_id);
                                 }
                             }
 
@@ -398,7 +406,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         $monitoringId = $record->honorable->monitoring_id;
                                         if ($monitoringId) {
                                             $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore);
+                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id);
                                         }
                                     }
 
@@ -417,7 +425,15 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         if ($record->id_employee) {
                                             $matchFields['id_employee'] = $record->id_employee;
                                         } else {
-                                            $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                            $pelatihId = ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur)
+                                                ? $record->honorable->pelatih_id
+                                                : null;
+
+                                            if ($pelatihId) {
+                                                $matchFields['pelatih_id'] = $pelatihId;
+                                            } else {
+                                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
+                                            }
                                         }
 
                                         $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
@@ -443,7 +459,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->defaultSort('bulan', 'asc');
     }
 
-    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending'): void
+    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?string $pelatihId = null): void
     {
         $apiUrl = rtrim(config('app.ws2_url'), '/') . '/ws1/laporan-kehadiran/approve';
 
@@ -458,6 +474,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     'status_before' => $statusBefore,
                     'status' => $status,
                     'catatan_reject' => $catatanReject,
+                    'pelatih_id' => $pelatihId,
                 ]));
 
             if (!$response->successful()) {

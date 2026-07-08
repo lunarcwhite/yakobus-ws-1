@@ -54,7 +54,7 @@ class EkskurHonorApiController extends Controller
         }
 
         // Load the relationship
-        $records = $query->with('pengajuanHonor')->get();
+        $records = $query->with(['pengajuanHonor.rekapHonorPerOrang'])->get();
 
         $feeTransportVal = FeeTransport::first()?->jumlah ?? 60000;
 
@@ -71,6 +71,7 @@ class EkskurHonorApiController extends Controller
                 'guru_aktor_pendukung' => $record->guru_pendukung_api,
                 'status_approval' => 'DIAPPROVE_FINANCE',
                 'approved_at' => $record->pengajuanHonor?->approved_at ? $record->pengajuanHonor->approved_at->toDateTimeString() : null,
+                'tanggal_dibayarkan' => $record->pengajuanHonor?->rekapHonorPerOrang?->tanggal_dibayarkan ?? null,
                 'nominal_honor' => $nominalHonor,
                 'nominal_transport' => $nominalTransport,
                 'total_diterima' => $totalReceived,

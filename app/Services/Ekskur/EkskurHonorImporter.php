@@ -105,6 +105,7 @@ class EkskurHonorImporter
                 $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : ($idEmployee ? false : true);
 
                 $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
+                $pelatihId = $row['pelatih']['id'] ?? null;
 
                 $idOrganization = null;
                 if ($ekskur) {
@@ -223,6 +224,7 @@ class EkskurHonorImporter
                             'link_absensi' => $row['link_absensi'] ?? null,
                             'api_approval_status' => $detail['approval_status'] ?? null,
                             'catatan_reject_api' => $detail['catatan_reject'] ?? null,
+                            'pelatih_id' => $pelatihId,
                         ]);
 
                         $existingLocal->pengajuanHonor()->update([
@@ -281,6 +283,7 @@ class EkskurHonorImporter
                         'monitoring_id' => $monitoringId,
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
+                        'pelatih_id' => $pelatihId,
                     ]);
 
                     $honor->pengajuanHonor()->update([

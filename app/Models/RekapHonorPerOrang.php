@@ -14,6 +14,7 @@ class RekapHonorPerOrang extends Model
     protected $fillable = [
         'bulan',
         'id_employee',
+        'pelatih_id',
         'nama',
         'id_organization',
         'total_honor',
@@ -61,5 +62,14 @@ class RekapHonorPerOrang extends Model
     public function setTanggalDibayarkanAttribute($value)
     {
         $this->attributes['tanggal_dibayarkan'] = blank($value) ? null : $value;
+    }
+
+    protected static function booted()
+    {
+        static::saving(function ($model) {
+            if ($model->exists) {
+                $model->total_honor = (float) $model->pengajuanHonor()->sum('total_amount');
+            }
+        });
     }
 }
