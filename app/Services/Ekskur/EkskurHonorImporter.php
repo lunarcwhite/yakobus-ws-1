@@ -15,8 +15,8 @@ class EkskurHonorImporter
     public static function import(array $data): int
     {
         $academicYearId = $data['academic_year_id'];
-        $bulan = (int) $data['bulan'];
-        $tahun = (int) $data['tahun'];
+        $bulan = isset($data['bulan']) && !empty($data['bulan']) ? (int) $data['bulan'] : null;
+        $tahun = isset($data['tahun']) && !empty($data['tahun']) ? (int) $data['tahun'] : null;
         $startDate = $data['start_date'] ?? null;
         $endDate = $data['end_date'] ?? null;
 
@@ -27,11 +27,11 @@ class EkskurHonorImporter
                 'Accept' => 'application/json',
                 'X-API-Key' => config('app.ws2_api_key'),
             ])
-            ->get($apiUrl, [
+            ->get($apiUrl, array_filter([
                 'academic_year_id' => $academicYearId,
                 'bulan' => $bulan,
                 'tahun' => $tahun,
-            ]);
+            ]));
 
         if (!$response->successful()) {
             throw new \Exception('API WS-2 mengembalikan status: ' . $response->status());
@@ -120,12 +120,25 @@ class EkskurHonorImporter
                 $detailPertemuan = $row['detail_pertemuan'] ?? [];
                 $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();
 
+                // If $bulan is provided, we restrict stale checking to that month. Otherwise we dynamically gather months.
+                if ($bulan) {
+                    $targetMonths = [$bulan];
+                } else {
+                    $targetMonths = collect($detailPertemuan)->map(function ($detail) {
+                        $tanggal = $detail['tanggal'] ?? null;
+                        if (!$tanggal) {
+                            return null;
+                        }
+                        return \App\Enums\Bulan::getTargetMonthForDate(\Carbon\Carbon::parse($tanggal));
+                    })->filter()->unique()->toArray();
+                }
+
                 // Delete only pending local records for this coach and month that are NOT in the API payload anymore
                 $staleRecords = HonorEkskur::where([
-                    'bulan' => $bulan,
                     'ekstrakurikuler' => $row['ekstrakurikuler'],
                     'guru_pendukung_api' => $row['guru_aktor_pendukung'],
                 ])
+                ->whereIn('bulan', $targetMonths)
                 ->whereNotIn('monitoring_id', $apiMonitoringIds)
                 ->get();
 
@@ -149,6 +162,11 @@ class EkskurHonorImporter
                     if ($endDate && $tanggal > $endDate) {
                         continue;
                     }
+
+                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
+                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuDate = \Carbon\Carbon::parse($approvedKuAt);
+                    $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
                     // Check if record already exists locally by monitoring_id
                     $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)->first();
@@ -192,7 +210,7 @@ class EkskurHonorImporter
 
                         // Update the existing record (this is useful if status was reject_finance but now resubmitted)
                         $existingLocal->update([
-                            'bulan' => $bulan,
+                            'bulan' => $meetingTargetMonth,
                             'ekstrakurikuler' => $row['ekstrakurikuler'],
                             'nama_program_api' => $row['ekstrakurikuler'],
                             'guru_pendukung_api' => $row['guru_aktor_pendukung'],
@@ -206,9 +224,6 @@ class EkskurHonorImporter
                             'api_approval_status' => $detail['approval_status'] ?? null,
                             'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                         ]);
-
-                        $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                        $submittedAt = $detail['submitted_at'] ?? now();
 
                         $existingLocal->pengajuanHonor()->update([
                             'transport' => $assignTransport,
@@ -229,14 +244,14 @@ class EkskurHonorImporter
                         $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
                             ->where('id_employee', $idEmployee)
                             ->whereHas('pengajuanHonor', function ($q) {
-                                $q->where('transport', true);
+                                    $q->where('transport', true);
                             })
                             ->exists();
                     } else {
                         $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
                             ->where('guru_pendukung_api', $row['guru_aktor_pendukung'])
                             ->whereHas('pengajuanHonor', function ($q) {
-                                $q->where('transport', true);
+                                    $q->where('transport', true);
                             })
                             ->exists();
                     }
@@ -252,7 +267,7 @@ class EkskurHonorImporter
                     }
 
                     $honor = HonorEkskur::create([
-                        'bulan' => $bulan,
+                        'bulan' => $meetingTargetMonth,
                         'ekstrakurikuler' => $row['ekstrakurikuler'],
                         'nama_program_api' => $row['ekstrakurikuler'],
                         'guru_pendukung_api' => $row['guru_aktor_pendukung'],
@@ -267,9 +282,6 @@ class EkskurHonorImporter
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
-
-                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                    $submittedAt = $detail['submitted_at'] ?? now();
 
                     $honor->pengajuanHonor()->update([
                         'transport' => $assignTransport,

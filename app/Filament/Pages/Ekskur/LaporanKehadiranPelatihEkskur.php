@@ -31,9 +31,9 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
 
-    protected static ?string $navigationLabel = 'Tarik Honor Ekskur';
+    protected static ?string $navigationLabel = 'Laporan Honor Ekskur';
 
-    protected static ?string $title = 'Tarik Honor Ekstrakurikuler';
+    protected static ?string $title = 'Laporan Honor Ekskur';
 
     protected string $view = 'filament.pages.ekskur.laporan-kehadiran-pelatih-ekskur';
 
@@ -63,7 +63,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public function mount(): void
     {
         $now = now();
-        $activeDate = $now->day <= 11 ? $now->copy()->subMonth() : $now;
+        $activeDate = $now->day <= 15 ? $now->copy()->subMonth() : $now;
         $this->bulan = (int) $activeDate->month;
         $this->tahun = (int) $activeDate->year;
 
@@ -106,7 +106,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                             ->options($this->getUnitOptions())
                             ->searchable()
                             ->reactive()
-                            ->afterStateUpdated(fn (callable $set) => $set('pelatih_id', null))
+                            ->afterStateUpdated(fn(callable $set) => $set('pelatih_id', null))
                             ->placeholder('Semua Unit'),
 
                         Select::make('pelatih_id')

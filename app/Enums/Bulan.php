@@ -116,7 +116,7 @@ enum Bulan: int implements HasLabel
         $nextMonth = $month === 12 ? 1 : $month + 1;
         $nextYear = $month === 12 ? $year + 1 : $year;
         
-        $end = \Carbon\Carbon::create($nextYear, $nextMonth, 11)->endOfDay();
+        $end = \Carbon\Carbon::create($nextYear, $nextMonth, 15)->endOfDay();
         
         return [
             'start_date' => $start->toDateString(),
@@ -126,7 +126,7 @@ enum Bulan: int implements HasLabel
 
     public static function getTargetMonthForDate(\Carbon\Carbon $date): int
     {
-        if ($date->day <= 11) {
+        if ($date->day <= 15) {
             return $date->copy()->subMonth()->month;
         }
         return $date->month;
@@ -134,7 +134,7 @@ enum Bulan: int implements HasLabel
 
     public static function getTargetYearForDate(\Carbon\Carbon $date): int
     {
-        if ($date->day <= 11) {
+        if ($date->day <= 15) {
             return $date->copy()->subMonth()->year;
         }
         return $date->year;
