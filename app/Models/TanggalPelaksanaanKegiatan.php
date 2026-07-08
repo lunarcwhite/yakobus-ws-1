@@ -27,6 +27,7 @@ class TanggalPelaksanaanKegiatan extends Model
                 $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
                 }
             }
         });
@@ -39,6 +40,7 @@ class TanggalPelaksanaanKegiatan extends Model
                 $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
                 }
             }
         });
