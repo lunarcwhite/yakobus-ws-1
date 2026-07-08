@@ -44,7 +44,11 @@ class MonitoringEvent extends Page implements HasTable
     {
         $query = TanggalPelaksanaanKegiatan::with([
             'programKerja',
-        ]);
+        ])->withExists(['tanggalFrekuensiPelaksanaanProject as has_duplicates' => function ($subQuery) {
+            $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                ->havingRaw('COUNT(*) > 1');
+        }]);
         $applyAcl = QueryUtils::applyAccessControl($query, 'programKerja');
         return $table
             ->query($applyAcl)
@@ -56,6 +60,13 @@ class MonitoringEvent extends Page implements HasTable
             ])
             ->defaultGroup('programKerja.nama_program_kerja')
             ->columns([
+                IconColumn::make('has_duplicates')
+                    ->label('Duplikat')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-exclamation-triangle')
+                    ->trueColor('danger')
+                    ->falseIcon('')
+                    ->alignCenter(),
                 TextColumn::make('nama_kegiatan')
                     ->label('Event')
                     ->searchable()
@@ -66,6 +77,10 @@ class MonitoringEvent extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('employee.nama')
                     ->label('PIC')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('frekuensi')
+                    ->label('Frekuensi')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggal_mulai_kegiatan')
@@ -125,7 +140,24 @@ class MonitoringEvent extends Page implements HasTable
                         return $query;
                     }),
                 TernaryFilter::make('is_active')
-                    ->label('Status')
+                    ->label('Status'),
+                TernaryFilter::make('has_duplicates')
+                    ->label('Filter Data Duplikat')
+                    ->placeholder('Semua Data')
+                    ->trueLabel('Hanya Data Duplikat')
+                    ->falseLabel('Hanya Data Normal')
+                    ->queries(
+                        true: fn ($query) => $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
+                            $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                                ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                                ->havingRaw('COUNT(*) > 1');
+                        }),
+                        false: fn ($query) => $query->whereDoesntHave('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
+                            $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                                ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
+                                ->havingRaw('COUNT(*) > 1');
+                        }),
+                    ),
             ])
             ->recordActions([
                 DeleteAction::make(),

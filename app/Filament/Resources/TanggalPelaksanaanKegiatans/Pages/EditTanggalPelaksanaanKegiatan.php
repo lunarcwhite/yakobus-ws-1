@@ -25,6 +25,8 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
 
     public bool $ignoreConflicts = false;
     public array $currentConflicts = [];
+    public bool $datesChanged = false;
+    public bool $timesChanged = false;
 
     public function openConflictConfirmationAction(): Action
     {
@@ -116,6 +118,19 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         }
 
         $record = $this->getRecord();
+
+        $this->datesChanged = $record->isDirty([
+            'tanggal_mulai_kegiatan',
+            'tanggal_selesai_kegiatan',
+            'frekuensi',
+            'pelaksanaan_termasuk_hari_weekend',
+        ]);
+
+        $this->timesChanged = $record->isDirty([
+            'jam_mulai',
+            'jam_selesai',
+        ]);
+
         $idTglEvent = $record->id;
 
         // Load data relasi untuk diduplikasi
@@ -218,7 +233,17 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
                 $firstFrekuensi->sasaranPeserta()->createMany($peserta);
             }
 
-            OccuranceDatesProjectJob::dispatch($record);
+            $hasFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->exists();
+
+            if ($this->datesChanged || !$hasFrekuensi) {
+                $record->tanggalFrekuensiPelaksanaanProject()->delete();
+                OccuranceDatesProjectJob::dispatch($record);
+            } elseif ($this->timesChanged) {
+                $record->tanggalFrekuensiPelaksanaanProject()->update([
+                    'jam_mulai' => $record->jam_mulai,
+                    'jam_selesai' => $record->jam_selesai,
+                ]);
+            }
         }
 
         // 5. Linimasa program kerja logic
