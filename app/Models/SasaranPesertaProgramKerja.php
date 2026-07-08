@@ -76,6 +76,27 @@ class SasaranPesertaProgramKerja extends Model
         ]);
     }
 
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            if ($model->tanggalPelaksanaanKegiatan && $model->tanggalPelaksanaanKegiatan->id_program_kerja) {
+                $pk = \App\Models\ProgramKerja::find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
+                if ($pk && $pk->id_organization) {
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
+                }
+            }
+        });
+
+        static::deleted(function ($model) {
+            if ($model->tanggalPelaksanaanKegiatan && $model->tanggalPelaksanaanKegiatan->id_program_kerja) {
+                $pk = \App\Models\ProgramKerja::find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
+                if ($pk && $pk->id_organization) {
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
+                }
+            }
+        });
+    }
+
     protected $table = 'sasaran_peserta_program_kerja';
 
     protected $fillable = [

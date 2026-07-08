@@ -20,6 +20,7 @@ class Organization extends Model
         'anggaran_organization',
         'jumlah_siswa',
         'anggaran_per_siswa',
+        'anggaran_event_peserta_didik',
         'nama_organization_full',
         'kategori',
         'is_active',
@@ -43,6 +44,21 @@ class Organization extends Model
                 if ($model->jumlah_siswa > 0) {
                     $model->anggaran_per_siswa = $model->anggaran_organization / $model->jumlah_siswa;
                 }
+
+                // Recalculate budget used for events whose participants are only students (peserta didik)
+                $pesertaDidikId = \App\Models\SatuanPeserta::where('satuan_peserta', 'Peserta didik')->value('id') ?? 1;
+                $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('programKerja', function ($query) use ($model) {
+                    $query->where('id_organization', $model->id);
+                })->get();
+
+                $totalPesertaDidikBudget = 0;
+                foreach ($events as $event) {
+                    $sasaran = $event->sasaranPeserta;
+                    if ($sasaran->isNotEmpty() && $sasaran->every(fn($s) => $s->id_satuan_peserta == $pesertaDidikId)) {
+                        $totalPesertaDidikBudget += $event->anggaranProgramKerja()->sum('total_budget_line');
+                    }
+                }
+                $model->anggaran_event_peserta_didik = $totalPesertaDidikBudget;
             }
         });
 
@@ -110,7 +126,7 @@ class Organization extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa'])
+            ->logOnly(['anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -143,6 +159,12 @@ class Organization extends Model
             $descriptionParts[] = sprintf('Anggaran per Siswa dari Rp %s menjadi Rp %s', number_format($oldPerSiswa, 0, ',', '.'), number_format($newPerSiswa, 0, ',', '.'));
         }
 
+        $oldEventBudget = (float) $this->getOriginal('anggaran_event_peserta_didik');
+        $newEventBudget = (float) $this->anggaran_event_peserta_didik;
+        if (abs($oldEventBudget - $newEventBudget) > 0.01) {
+            $descriptionParts[] = sprintf('Anggaran Event Peserta Didik dari Rp %s menjadi Rp %s', number_format($oldEventBudget, 0, ',', '.'), number_format($newEventBudget, 0, ',', '.'));
+        }
+
         if (empty($descriptionParts)) {
             $description = sprintf('Mengubah Unit "%s"', $this->nama_organization);
         } else {
@@ -154,5 +176,13 @@ class Organization extends Model
         }
 
         $activity->description = $description;
+    }
+
+    public static function recalculateAnggaranEventPesertaDidikFor(int $organizationId): void
+    {
+        $org = self::find($organizationId);
+        if ($org) {
+            $org->save();
+        }
     }
 }

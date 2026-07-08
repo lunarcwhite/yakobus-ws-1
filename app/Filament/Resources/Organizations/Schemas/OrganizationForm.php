@@ -36,6 +36,11 @@ class OrganizationForm
                         TextInput::make('anggaran_per_siswa')
                             ->label('Budget per siswa')
                             ->numeric(),
+                        TextInput::make('anggaran_event_peserta_didik')
+                            ->label('Budget Event Peserta Didik')
+                            ->numeric()
+                            ->disabled()
+                            ->dehydrated(),
                         Toggle::make('is_active')
                             ->label('Active')
                             ->default(true),

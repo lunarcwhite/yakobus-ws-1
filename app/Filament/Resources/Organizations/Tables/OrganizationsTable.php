@@ -35,6 +35,10 @@ class OrganizationsTable
                 TextColumn::make('anggaran_per_siswa')
                     ->label('Budget per siswa')
                     ->money('IDR'),
+                TextColumn::make('anggaran_event_peserta_didik')
+                    ->label('Budget Event Peserta Didik')
+                    ->money('IDR')
+                    ->sortable(),
                 CheckboxColumn::make('is_active')
                     ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
                     ->label('Active'),

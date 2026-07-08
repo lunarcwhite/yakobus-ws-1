@@ -132,6 +132,7 @@ class AnggaranProgramKerja extends Model
                         $model->programKerja->id_organization,
                         $model->programKerja->id_tahun_pelajaran
                     );
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $model->programKerja->id_organization);
                 }
             }
         });
@@ -146,6 +147,7 @@ class AnggaranProgramKerja extends Model
                         $model->programKerja->id_organization,
                         $model->programKerja->id_tahun_pelajaran
                     );
+                    \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $model->programKerja->id_organization);
                 }
             }
         });
