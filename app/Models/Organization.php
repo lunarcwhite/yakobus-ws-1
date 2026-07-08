@@ -29,7 +29,6 @@ class Organization extends Model
     protected $casts = [
         'kategori' => KategoriOrganization::class,
         'is_active' => 'boolean',
-        'tanggal_kunci_design_phase' => 'date',
     ];
 
     protected static function booted()
@@ -39,7 +38,10 @@ class Organization extends Model
                 $count = \App\Models\Siswa::where('id_organization', $model->id)->count();
                 if ($count > 0) {
                     $model->jumlah_siswa = $count;
-                    $model->anggaran_per_siswa = $model->anggaran_organization / $count;
+                }
+
+                if ($model->jumlah_siswa > 0) {
+                    $model->anggaran_per_siswa = $model->anggaran_organization / $model->jumlah_siswa;
                 }
             }
         });
