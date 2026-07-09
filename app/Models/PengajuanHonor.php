@@ -104,6 +104,7 @@ class PengajuanHonor extends Model
             }
 
             $model->clearBudgetCache();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
 
         static::deleted(function ($model) {
@@ -114,6 +115,7 @@ class PengajuanHonor extends Model
             }
 
             $model->clearBudgetCache();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
     }
 
