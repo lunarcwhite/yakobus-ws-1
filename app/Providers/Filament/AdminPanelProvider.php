@@ -83,6 +83,14 @@ class AdminPanelProvider extends PanelProvider
                 fn(): string => Blade::render('@livewire(\App\Livewire\Monitoring\MonitoringEventBanner::class)')
             )
             ->renderHook(
+                PanelsRenderHook::BODY_START,
+                fn(): string => Blade::render('@livewire(\App\Livewire\KepalaUnit\KepalaUnitNotificationBanner::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::BODY_START,
+                fn(): string => Blade::render('@livewire(\App\Livewire\Keuangan\KeuanganNotificationBanner::class)')
+            )
+            ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\'topbar.current-date-time\')')
             )
