@@ -63,7 +63,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public function mount(): void
     {
         $now = now();
-        $activeDate = $now->day <= 15 ? $now->copy()->subMonth() : $now;
+        $activeDate = Bulan::getActiveDateFor($now);
         $this->bulan = (int) $activeDate->month;
         $this->tahun = (int) $activeDate->year;
 

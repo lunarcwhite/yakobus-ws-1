@@ -499,9 +499,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->hiddenLabel()
                         ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
                             <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
-                            1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 15).<br>
-                            2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah disetujui (Approved Finance) atau ditolak (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
-                            3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya ditolak oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Menunggu Persetujuan".
+                             1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 13).<br>
+                             2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah disetujui (Approved Finance) atau ditolak (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
+                             3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya ditolak oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Menunggu Persetujuan".
                         </div>')),
                     Select::make('academic_year_id')
                         ->label('Tahun Ajaran')
@@ -593,7 +593,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 }
 
                 $now = now();
-                $activeDate = $now->day <= 15 ? $now->copy()->subMonth() : $now;
+                $activeDate = Bulan::getActiveDateFor($now);
                 $bulan = (int) $activeDate->month;
                 $tahun = (int) $activeDate->year;
 

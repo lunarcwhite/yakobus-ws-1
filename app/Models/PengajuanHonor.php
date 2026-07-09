@@ -96,6 +96,13 @@ class PengajuanHonor extends Model
                 }
             }
 
+            // Sync bulan to honorable model if they differ
+            if ($model->wasChanged('bulan') && $model->honorable) {
+                if ($model->honorable->bulan != $model->bulan) {
+                    $model->honorable()->update(['bulan' => $model->bulan]);
+                }
+            }
+
             $model->clearBudgetCache();
         });
 
