@@ -195,39 +195,39 @@ class AdminPanelProvider extends PanelProvider
                         return "Approval RKT";
                     })
                     ->sort(99),
-                NavigationItem::make('Cetak Rekap Honor')
+                NavigationItem::make('Print Honor Recap')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
                     ->url(fn() => route('honor.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Approval Laporan')
+                    ->group('Report Approval')
                     ->sort(99),
-                NavigationItem::make('Cetak Semua Data Project')
+                NavigationItem::make('Print All Project Data')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
                     ->url(fn() => route('export.program-kerja.all'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
-                    ->group('Rencana Kerja Tahunan')
+                    ->group('Annual Work Plan')
                     ->sort(99),
             ])
             ->navigationGroups([
                 'Dokumen',
                 'Kelola Master Data',
-                'Rencana Kerja Tahunan',
+                'Annual Work Plan',
                 'Approval RKT',
                 'Perencanaan Project',
-                'Approval Proposal',
-                'Approval Proposal Perencanaan',
+                'Proposal Approval',
+                'Planning Proposal Approval',
                 'Persiapan Project',
                 'Pelaksanaan Project',
                 'Evaluasi dan Pelaporan',
                 'Pelaporan Project',
                 'Approval Pengajuan',
                 'Pengajuan Laporan Honor',
-                'Approval Laporan',
-                'Penerimaan Anggaran',
+                'Report Approval',
+                'Budget Receipt',
                 'Honor',
-                'Satuan Item Anggaran',
+                'Budget Item Unit',
                 'Penjadwalan',
                 'Lainnya',
                 'Pelindung',

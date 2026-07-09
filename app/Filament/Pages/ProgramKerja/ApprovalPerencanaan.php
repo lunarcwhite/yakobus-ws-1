@@ -27,13 +27,13 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
 
-    protected static ?string $navigationLabel = 'Approval Perencanaan';
+    protected static ?string $navigationLabel = 'Planning Approval';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal';
+    protected static string|UnitEnum|null $navigationGroup = 'Proposal Approval';
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $title = 'Approval Perencanaan Event';
+    protected static ?string $title = 'Event Planning Approval';
 
     protected string $view = 'filament.pages.program-kerja.approval-perencanaan';
 
@@ -112,16 +112,16 @@ class ApprovalPerencanaan extends Page implements HasTable
             ->query($query)
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Nama Event')
+                    ->label('Event Name')
                     ->description(fn($record) => $record->nama_sub_kegiatan)
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Pelaksanaan')
+                    ->label('Implementation Date')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('employee.nama')
-                    ->label('PIC Event'),
+                    ->label('Event PIC'),
                 TextColumn::make('status_perencanaan')
                     ->label('Status')
                     ->badge(),
@@ -140,7 +140,7 @@ class ApprovalPerencanaan extends Page implements HasTable
 
                         \App\Utils\Event\EventPlanningHelper::copyPlanningToPreparation($record);
 
-                        Notification::make()->title('Perencanaan di-approve dan data persiapan telah disiapkan')->success()->send();
+                        Notification::make()->title('Planning approved and preparation data has been set up')->success()->send();
                     }),
 
                 Action::make('reject')
@@ -150,10 +150,10 @@ class ApprovalPerencanaan extends Page implements HasTable
                     ->color('danger')
                     ->form([
                         \Filament\Forms\Components\Textarea::make('keterangan_revisi')
-                            ->label('Catatan Revisi')
+                            ->label('Revision Notes')
                             ->required(),
                     ])
-                    ->modalHeading('Reject Perencanaan?')
+                    ->modalHeading('Reject Planning?')
                     ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->status_perencanaan === StatusPerencanaan::SUBMITTED)
                     ->action(function (TanggalFrekuensiPelaksanaanProject $record, array $data) {
                         $record->update(['status_perencanaan' => StatusPerencanaan::REJECTED]);
@@ -163,7 +163,7 @@ class ApprovalPerencanaan extends Page implements HasTable
                             'id_user' => auth()->id(),
                         ]);
 
-                        Notification::make()->title('Perencanaan di-reject dengan catatan')->danger()->send();
+                        Notification::make()->title('Planning rejected with notes')->danger()->send();
                     }),
             ]);
     }

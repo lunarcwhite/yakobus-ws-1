@@ -15,9 +15,9 @@ enum StatusRevisi: int implements HasColor, HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::Nonaktif => 'Nonaktif',
-            self::Aktif => 'Aktiv',
-            self::CatatanExecutiveDirector => 'Catatan Pelaksana Harian (ED)',
+            self::Nonaktif => 'Inactive',
+            self::Aktif => 'Active',
+            self::CatatanExecutiveDirector => 'Notes from Executive Director (ED)',
         };
     }
 

@@ -13,8 +13,8 @@ enum EditableItemAnggaran: int implements HasLabel, HasColor
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::No => 'Tidak',
-            self::Yes => 'Bisa',
+            self::No => 'No',
+            self::Yes => 'Editable',
         };
     }
 

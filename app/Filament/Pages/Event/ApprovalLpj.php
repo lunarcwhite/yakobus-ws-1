@@ -38,9 +38,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     {
         $user = auth()->user();
         if ($user?->hasRole('KEUANGAN')) {
-            $this->activeTab = 'Submited Keuangan';
+            $this->activeTab = 'Submitted Finance';
         } else {
-            $this->activeTab = 'Submited';
+            $this->activeTab = 'Submitted';
         }
     }
 
@@ -53,7 +53,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
     protected string $view = 'filament.pages.event.approval-lpj';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
+    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
 
     protected static ?string $navigationLabel = 'LPJ Approval';
 
@@ -88,7 +88,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Total LPJ Event yang diajukan';
+        return 'Total event LPJ submissions';
     }
 
     public function getTabs(): array
@@ -97,7 +97,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user->hasRole('KEUANGAN')) {
             return [
-                'Submited Keuangan' => Tab::make()
+                'Submitted Finance' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
                     ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count()),
                 'Approved' => Tab::make()
@@ -112,7 +112,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         // Default: Kepala Unit
         $orgId = $user?->id_organization;
         return [
-            'Submited' => Tab::make()
+            'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     ApprovalLpjModel::query()
@@ -150,7 +150,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('KEUANGAN')) {
             match ($this->activeTab) {
-                'Submited Keuangan' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                'Submitted Finance' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
@@ -161,7 +161,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
             $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
 
             match ($this->activeTab) {
-                'Submited' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+                'Submitted' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
                 'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE]),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
@@ -180,7 +180,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->url(function ($record) {
                         return TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $record->id_tgl_frekuensi]);
                     })
-                    ->description('Buka LPJ')
+                    ->description('Open LPJ')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
@@ -190,9 +190,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 TextColumn::make('tanggalFrekuensi.employee.nama')
                     ->label('PIC'),
                 TextColumn::make('tanggalFrekuensi.tanggal_mulai')
-                    ->date('d F Y')
+                    ->date('d M Y')
                     ->alignCenter()
-                    ->label('Tanggal pelaksanaan')
+                    ->label('Implementation date')
                     ->sortable(),
                 TextColumn::make('budget_cair')
                     ->label('Budget')
@@ -207,15 +207,15 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->getStateUsing(function (Model $record) {
                         return $record->tanggalFrekuensi->realisasiAnggaran()->sum('total');
                     })
-                    ->tooltip('Klik untuk melihat rincian realisasi')
+                    ->tooltip('Click to see realization details')
                     ->money('IDR', locale: 'id')
                     ->label('Total LPJ')
                     ->action(self::getLpjDetailsAction()),
                 TextColumn::make('status_approved')
-                    ->label('Status approval')
+                    ->label('Approval status')
                     ->alignCenter(),
                 TextColumn::make('sisa_hari_approval')
-                    ->label('Sisa Hari Approval')
+                    ->label('Remaining Days for Approval')
                     ->badge()
                     ->alignCenter()
                     ->state(function (Model $record) {
@@ -223,7 +223,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             return 'Rejected';
                         }
                         if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
-                            return 'Sudah diapprove';
+                            return 'Already approved';
                         }
 
                         if ($record->status_approved === StatusApprovalProposal::DIAJUKAN) {
@@ -318,22 +318,22 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         $schema = [];
 
                         if ($sisa_budget > 0) {
-                            $schema[] = Section::make('Sisa Anggaran LPJ')
-                                ->description('Ditemukan sisa anggaran dari realisasi LPJ.')
+                            $schema[] = Section::make('Remaining LPJ Budget')
+                                ->description('Remaining budget found from LPJ realization.')
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('sisa_budget_info')
-                                        ->label('Informasi Anggaran')
+                                        ->label('Budget Information')
                                         ->content(new HtmlString(
                                             "Total Budget: <strong>Rp " . number_format($budget_cair, 0, ',', '.') . "</strong><br>" .
-                                                "Total Realisasi LPJ: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
-                                                "Sisa Budget: <strong>Rp " . number_format($sisa_budget, 0, ',', '.') . "</strong>"
+                                                "Total LPJ Realization: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
+                                                "Remaining Budget: <strong>Rp " . number_format($sisa_budget, 0, ',', '.') . "</strong>"
                                         )),
                                     \Filament\Forms\Components\Toggle::make('input_sisa_lpj_ke_cash_in')
-                                        ->label('Masukkan sisa anggaran LPJ ke Cash In')
+                                        ->label('Add remaining LPJ budget to Cash In')
                                         ->default(true)
                                         ->live(),
                                     \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_lpj')
-                                        ->label('Jenis Pengembalian Sisa LPJ')
+                                        ->label('Remaining LPJ Return Type')
                                         ->options(\App\Enums\JenisPengembalian::class)
                                         ->default(\App\Enums\JenisPengembalian::CASH->value)
                                         ->visible(fn(Get $get) => $get('input_sisa_lpj_ke_cash_in'))
@@ -342,20 +342,20 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         }
 
                         if ($sisa_pencairan > 0) {
-                            $schema[] = Section::make('Sisa Pencairan Belum Diambil')
-                                ->description('Ditemukan sisa pencairan tunai (Cash) yang belum diambil/dicairkan PIC.')
+                            $schema[] = Section::make('Remaining Cash Disbursement')
+                                ->description('Remaining cash disbursement not withdrawn by PIC.')
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('sisa_pencairan_info')
-                                        ->label('Informasi Pencairan')
+                                        ->label('Disbursement Information')
                                         ->content(new HtmlString(
-                                            "Total Sisa Pencairan Belum Diambil: <strong>Rp " . number_format($sisa_pencairan, 0, ',', '.') . "</strong>"
+                                            "Total Remaining Cash Disbursement: <strong>Rp " . number_format($sisa_pencairan, 0, ',', '.') . "</strong>"
                                         )),
                                     \Filament\Forms\Components\Toggle::make('input_sisa_pencairan_ke_cash_in')
-                                        ->label('Masukkan sisa pencairan belum diambil ke Cash In')
+                                        ->label('Add remaining disbursement to Cash In')
                                         ->default(true)
                                         ->live(),
                                     \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_pencairan')
-                                        ->label('Jenis Pengembalian Sisa Pencairan')
+                                        ->label('Remaining Disbursement Return Type')
                                         ->options(\App\Enums\JenisPengembalian::class)
                                         ->default(\App\Enums\JenisPengembalian::CASH->value)
                                         ->visible(fn(Get $get) => $get('input_sisa_pencairan_ke_cash_in'))
@@ -407,8 +407,8 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         }
 
                         Notification::make()
-                            ->title('Berhasil!')
-                            ->body('LPJ berhasil diapprove.')
+                            ->title('Success!')
+                            ->body('LPJ successfully approved.')
                             ->success()
                             ->send();
                     }),
@@ -439,8 +439,8 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         }
 
                         Notification::make()
-                            ->title('Berhasil!')
-                            ->body('LPJ berhasil direject.')
+                            ->title('Success!')
+                            ->body('LPJ successfully rejected.')
                             ->danger()
                             ->send();
                     }),
@@ -450,10 +450,10 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     public static function getLpjDetailsAction(): Action
     {
         return Action::make('view_lpj_details')
-            ->modalHeading('Detail Realisasi Anggaran LPJ')
+            ->modalHeading('LPJ Budget Realization Detail')
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
-            ->modalCancelActionLabel('Tutup')
+            ->modalCancelActionLabel('Close')
             ->schema(function (Model $record) {
                 $frekuensi = $record->tanggalFrekuensi;
                 $realisasiItems = $frekuensi->realisasiAnggaran()
@@ -470,7 +470,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     return [
                         \Filament\Forms\Components\Placeholder::make('no_realisasi')
                             ->hiddenLabel()
-                            ->content('LPJ ini tidak memiliki detail realisasi anggaran.'),
+                            ->content('This LPJ does not have budget realization details.'),
                     ];
                 }
 
@@ -522,12 +522,12 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                             <thead>
                                 <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Category</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Budget Item</th>
                                     <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
                                     <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
                                     <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Price</th>
                                     <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Nota</th>
                                     <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
                                 </tr>
@@ -535,7 +535,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             <tbody>
                                 {$rows}
                                 <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
-                                    <td colspan='7' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Realisasi:</td>
+                                    <td colspan='7' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Realization:</td>
                                     <td style='padding: 16px 12px; font-size: 1.125rem; font-weight: 800; color: #111827; text-align: right;'>
                                         <div>{$grandTotalFormatted}</div>
                                     </td>

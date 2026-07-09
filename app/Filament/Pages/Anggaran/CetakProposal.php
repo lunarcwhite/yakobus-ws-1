@@ -30,13 +30,13 @@ class CetakProposal extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Printer;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Perencanaan';
+    protected static string|UnitEnum|null $navigationGroup = 'Planning Proposal Approval';
 
-    protected static ?string $navigationLabel = 'Cetak Proposal';
+    protected static ?string $navigationLabel = 'Print Proposal';
 
     protected static ?int $navigationSort = 10;
 
-    protected static ?string $title = 'Cetak Proposal';
+    protected static ?string $title = 'Print Proposal';
 
     public function table(Table $table): Table
     {
@@ -77,12 +77,12 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->searchable(),
 
                 TextColumn::make('nama_kegiatan')
-                    ->label('Nama Event/Kegiatan')
+                    ->label('Event')
                     ->sortable()
                     ->searchable(),
 
                 TextColumn::make('tanggal_pelaksanaan')
-                    ->label('Jadwal Pelaksanaan')
+                    ->label('Schedule')
                     ->getStateUsing(fn($record) => DisplayJadwalPelaksanaan::fetch($record))
                     ->limitList(3)
                     ->expandableLimitedList()
@@ -117,7 +117,7 @@ class CetakProposal extends Page implements HasActions, HasTable
             ])
             ->recordActions([
                 Action::make('cetak_anggaran')
-                    ->label('Cetak Proposal')
+                    ->label('Print Proposal')
                     ->icon('heroicon-o-printer')
                     ->color('primary')
                     ->url(fn($record) => route('submit.perencanaan.budget', [

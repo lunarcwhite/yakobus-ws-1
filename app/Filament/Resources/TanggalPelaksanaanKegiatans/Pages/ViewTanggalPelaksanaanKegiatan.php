@@ -571,7 +571,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     }
 
                     // Jika berupa integer, kita parse menggunakan tryFrom()
-                    return StatusApprovalProposal::tryFrom($status)?->getLabel() ?? 'Belum Diajukan';
+                    return StatusApprovalProposal::tryFrom($status)?->getLabel() ?? 'Not Submitted';
                 })
                 ->color(function ($record) {
                     $status = $record->approvalProposal?->status_approved;

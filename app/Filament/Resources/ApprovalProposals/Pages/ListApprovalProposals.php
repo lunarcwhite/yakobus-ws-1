@@ -25,7 +25,7 @@ class ListApprovalProposals extends ListRecords
     public function getTabs(): array
     {
         return [
-            'Diajukan' => Tab::make()
+            'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(function () {
                     $data = ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN);
@@ -33,7 +33,7 @@ class ListApprovalProposals extends ListRecords
                     return QueryUtils::applyAccessControl($data, 'programKerja')->count();
                 })
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)),
-            'Diajukan ke Finance' => Tab::make()
+            'Submitted to Finance' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(function () {
                     $data = ApprovalProposal::query()->whereIn(
@@ -44,7 +44,7 @@ class ListApprovalProposals extends ListRecords
                     return QueryUtils::applyAccessControl($data, 'programKerja')->count();
                 })
                 ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance())),
-            'Diapprove' => Tab::make()
+            'Approved' => Tab::make()
                 ->icon('heroicon-m-document-check')
                 ->badge(function () {
                     $data = ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU());
@@ -52,7 +52,7 @@ class ListApprovalProposals extends ListRecords
                     return QueryUtils::applyAccessControl($data, 'programKerja')->count();
                 })
                 ->modifyQueryUsing(fn(Builder $query) => $query->whereIn('status_approved', StatusApprovalProposal::approvedOrAdvancedKU())),
-            'Direject' => Tab::make()
+            'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(function () {
                     $data = ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT);

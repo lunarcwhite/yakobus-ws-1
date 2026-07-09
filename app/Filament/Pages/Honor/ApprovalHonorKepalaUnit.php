@@ -36,17 +36,17 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pengajuan Laporan Honor';
+    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
 
-    protected static ?string $navigationLabel = 'Approval Laporan Honor';
+    protected static ?string $navigationLabel = 'Honor Report Approval';
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $pluralModelLabel = 'Approval Laporan Honor';
+    protected static ?string $pluralModelLabel = 'Honor Report Approval';
 
-    protected static ?string $pluralLabel = 'Approval Laporan Honor';
+    protected static ?string $pluralLabel = 'Honor Report Approval';
 
-    protected static ?string $title = 'Approval Laporan Honor';
+    protected static ?string $title = 'Honor Report Approval';
 
     public static function getNavigationBadge(): ?string
     {
@@ -68,7 +68,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Laporan honor menunggu persetujuan Anda';
+        return 'Honor reports pending your approval';
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -95,7 +95,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
             ->striped()
             ->groups([
                 Group::make('bulan')
-                    ->label('Bulan')
+                    ->label('Month')
                     ->getTitleFromRecordUsing(fn($record) => BulanFormatter::format($record->bulan))
                     ->collapsible(),
             ])
@@ -106,35 +106,35 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Nama event')
+                    ->label('Event Name')
                     ->color('primary')
                     ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-honor', [
                         'record' => $record->id_tanggal_pelaksanaan_kegiatan
                     ]))
                     ->sortable(),
                 TextColumn::make('kegiatan')
-                    ->label('Kegiatan Honor')
+                    ->label('Honorarium Event')
                     ->searchable(),
                 TextColumn::make('nama_employee')
-                    ->label('Nama Employee')
+                    ->label('Employee Name')
                     ->searchable(),
                 TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Mulai')
+                    ->label('Start Date')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('tanggal_selesai')
-                    ->label('Tanggal Selesai')
+                    ->label('End Date')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('jumlah_honor')
-                    ->label('Jumlah Honor')
+                    ->label('Honorarium Amount')
                     ->money('IDR', locale: 'id')
                     ->alignRight()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('bulan')
-                    ->label('Bulan')
+                    ->label('Month')
                     ->options(function () {
                         $dbBulan = HonorNonEkskur::query()
                             ->whereNotNull('bulan')
@@ -152,8 +152,8 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Approve Laporan Honor')
-                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
+                    ->modalHeading('Approve Honor Report')
+                    ->modalDescription('Are you sure you want to approve this honor report?')
                     ->action(function ($record) {
                         $record->pengajuanHonor?->update([
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
@@ -162,7 +162,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                             'rejected_at' => null,
                         ]);
                         Notification::make()
-                            ->title('Laporan Honor Berhasil Diapprove')
+                            ->title('Honor Report Successfully Approved')
                             ->success()
                             ->send();
                     }),
@@ -171,11 +171,11 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->modalHeading('Reject Laporan Honor')
+                    ->modalHeading('Reject Honor Report')
                     ->schema([
                         Textarea::make('catatan')
-                            ->label('Alasan Reject')
-                            ->placeholder('Tuliskan alasan penolakan...')
+                            ->label('Rejection Reason')
+                            ->placeholder('Write rejection reason...')
                             ->rows(3)
                             ->required(),
                     ])
@@ -194,7 +194,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                         ]);
 
                         Notification::make()
-                            ->title('Laporan Honor Telah Direject')
+                            ->title('Honor Report Rejected')
                             ->danger()
                             ->send();
                     }),
@@ -202,12 +202,12 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('approve_selected')
-                        ->label('Approve Terpilih')
+                        ->label('Approve Selected')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->modalHeading('Approve Laporan Honor Terpilih')
-                        ->modalDescription('Apakah Anda yakin ingin menyetujui laporan honor terpilih ini?')
+                        ->modalHeading('Approve Selected Honor Reports')
+                        ->modalDescription('Are you sure you want to approve these selected honor reports?')
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(fn($record) => $record->pengajuanHonor?->update([
                                 'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
@@ -217,7 +217,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                             ]));
 
                             Notification::make()
-                                ->title('Laporan Honor Terpilih Berhasil Diapprove')
+                                ->title('Selected Honor Reports Successfully Approved')
                                 ->success()
                                 ->send();
                         }),

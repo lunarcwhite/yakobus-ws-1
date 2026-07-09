@@ -21,13 +21,13 @@ class RekapHonorPerOrangResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
+    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
 
     protected static ?int $navigationSort = 9;
 
-    protected static ?string $navigationLabel = 'Rekap Honor Per Orang';
+    protected static ?string $navigationLabel = 'Honor Recap per Person';
 
-    protected static ?string $pluralModelLabel = 'Rekap Honor Per Orang';
+    protected static ?string $pluralModelLabel = 'Honor Recap per Person';
 
     protected static ?string $recordTitleAttribute = 'nama';
 

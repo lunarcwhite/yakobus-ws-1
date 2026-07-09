@@ -30,7 +30,7 @@ class PengambilanDana extends Page implements HasTable
     use HasPageShield;
     use InteractsWithTable;
 
-    public ?string $activeTab = 'Belum Diambil / Diambil Sebagian';
+    public ?string $activeTab = 'Not Withdrawn / Partially Withdrawn';
 
     public function updatedActiveTab()
     {
@@ -39,24 +39,24 @@ class PengambilanDana extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static ?string $navigationLabel = 'Pengambilan Dana';
+    protected static ?string $navigationLabel = 'Fund Withdrawal';
 
-    protected static ?string $title = 'Pengambilan Dana';
+    protected static ?string $title = 'Fund Withdrawal';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
+    protected static string|UnitEnum|null $navigationGroup = 'Submission Approval';
 
     protected string $view = 'filament.pages.anggaran.pengambilan-dana';
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $pluralModelName = 'Pengambilan Dana';
+    protected static ?string $pluralModelName = 'Fund Withdrawal';
 
     public function getTabs(): array
     {
         $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
 
         return [
-            'Belum Diambil / Diambil Sebagian' => Tab::make()
+            'Not Withdrawn / Partially Withdrawn' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     PengajuanPencairanAnggaran::query()
@@ -65,7 +65,7 @@ class PengambilanDana extends Page implements HasTable
                         ->whereRaw("total_pencairan > {$subquerySql}")
                         ->count()
                 ),
-            'Diambil Semua' => Tab::make()
+            'Fully Withdrawn' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     PengajuanPencairanAnggaran::query()
@@ -86,8 +86,8 @@ class PengambilanDana extends Page implements HasTable
         $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
 
         match ($this->activeTab) {
-            'Belum Diambil / Diambil Sebagian' => $query->whereRaw("total_pencairan > {$subquerySql}"),
-            'Diambil Semua' => $query->whereRaw("total_pencairan <= {$subquerySql}"),
+            'Not Withdrawn / Partially Withdrawn' => $query->whereRaw("total_pencairan > {$subquerySql}"),
+            'Fully Withdrawn' => $query->whereRaw("total_pencairan <= {$subquerySql}"),
             default => null,
         };
 
@@ -103,7 +103,7 @@ class PengambilanDana extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('tanggal_dibutuhkan')
-                    ->label('Tgl Dibutuhkan')
+                    ->label('Date Required')
                     ->date('d F Y', 'Asia/Jakarta')
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
@@ -112,7 +112,7 @@ class PengambilanDana extends Page implements HasTable
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
-                    ->label('Nama Project / Event')
+                    ->label('Project / Event Name')
                     ->searchable()
                     ->description(function ($record) {
                         $event = $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '';
@@ -121,7 +121,7 @@ class PengambilanDana extends Page implements HasTable
                     })
                     ->sortable(),
                 TextColumn::make('rincianItemPencairanAnggaran')
-                    ->label('Uraian Kategori')
+                    ->label('Category Description')
                     ->state(function ($record) {
                         $uraianItems = [];
                         if ($record->rincianItemPencairanAnggaran) {
@@ -140,16 +140,16 @@ class PengambilanDana extends Page implements HasTable
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->label('Diperlukan')
+                    ->label('Required')
                     ->sortable(),
                 TextColumn::make('pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil')
-                    ->label('Diambil')
+                    ->label('Withdrawn')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->placeholder('Rp 0')
                     ->sortable(),
                 TextColumn::make('sisa_anggaran')
-                    ->label('Sisa')
+                    ->label('Remaining')
                     ->state(function ($record) {
                         return $record->total_pencairan - ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
                     })
@@ -163,44 +163,44 @@ class PengambilanDana extends Page implements HasTable
                         $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
                         $sisa = $record->total_pencairan - $taken;
                         if ($taken == 0) {
-                            return 'Belum Diambil';
+                            return 'Not Withdrawn';
                         }
                         if ($sisa > 0) {
-                            return 'Diambil Sebagian';
+                            return 'Partially Withdrawn';
                         }
-                        return 'Lunas / Selesai';
+                        return 'Fully Paid / Completed';
                     })
                     ->badge()
                     ->color(fn ($state) => match ($state) {
-                        'Belum Diambil' => 'danger',
-                        'Diambil Sebagian' => 'warning',
-                        'Lunas / Selesai' => 'success',
+                        'Not Withdrawn' => 'danger',
+                        'Partially Withdrawn' => 'warning',
+                        'Fully Paid / Completed' => 'success',
                         default => 'gray',
                     }),
             ])
             ->filters([
                 SelectFilter::make('id_group_cek')
                     ->relationship('groupCek', 'no_cek')
-                    ->label('Nomor Cek'),
+                    ->label('Check Number'),
                 SelectFilter::make('organization')
                     ->label('Unit/Division')
                     ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
                     ->preload(),
                 SelectFilter::make('bulan')
-                    ->label('Bulan')
+                    ->label('Month')
                     ->options([
-                        '01' => 'Januari',
-                        '02' => 'Februari',
-                        '03' => 'Maret',
+                        '01' => 'January',
+                        '02' => 'February',
+                        '03' => 'March',
                         '04' => 'April',
-                        '05' => 'Mei',
-                        '06' => 'Juni',
-                        '07' => 'Juli',
-                        '08' => 'Agustus',
+                        '05' => 'May',
+                        '06' => 'June',
+                        '07' => 'July',
+                        '08' => 'August',
                         '09' => 'September',
-                        '10' => 'Oktober',
+                        '10' => 'October',
                         '11' => 'November',
-                        '12' => 'Desember',
+                        '12' => 'December',
                     ])
                     ->query(function (Builder $query, array $data) {
                         if (!empty($data['value'])) {
@@ -210,13 +210,13 @@ class PengambilanDana extends Page implements HasTable
             ])
             ->groups([
                 Group::make('groupCek.no_cek')
-                    ->label('Nomor Cek'),
+                    ->label('Check Number'),
             ])
             ->defaultGroup('groupCek.no_cek')
             ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([
                 Action::make('pengambilanDana')
-                    ->label('Pengambilan Dana')
+                    ->label('Fund Withdrawal')
                     ->icon('heroicon-o-banknotes')
                     ->color('info')
                     ->url(fn(PengajuanPencairanAnggaran $record) => PengajuanPencairanAnggaranResource::getUrl('view', ['record' => $record])),

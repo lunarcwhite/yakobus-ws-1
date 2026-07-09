@@ -82,10 +82,10 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
                     ->time()
                     ->sortable(),
                 TextColumn::make('status_perencanaan')
-                    ->label('Status Perencanaan')
+                    ->label('Planning Status')
                     ->badge()
                     ->color(fn ($state) => $state?->getColor() ?? 'gray')
-                    ->formatStateUsing(fn ($state) => $state?->getLabel() ?? 'Belum Diajukan')
+                    ->formatStateUsing(fn ($state) => $state?->getLabel() ?? 'Not Submitted')
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

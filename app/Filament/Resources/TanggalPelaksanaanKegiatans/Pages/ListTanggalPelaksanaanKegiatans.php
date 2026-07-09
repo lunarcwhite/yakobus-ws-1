@@ -18,7 +18,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
     public function getTabs(): array
     {
         return [
-            'Belum Diajukan' => Tab::make()
+            'Not Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(function () {
                     $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
@@ -33,7 +33,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
                     })
                         ->whereDoesntHave('approvalProposal');
                 }),
-            'Diajukan ke Head division' => Tab::make()
+            'Submitted to Head Division' => Tab::make()
                 ->icon('heroicon-m-clipboard-document')
                 ->badge(function () {
                     $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
@@ -53,7 +53,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
                             $q->where('status_approved', StatusApprovalProposal::DIAJUKAN);
                         });
                 }),
-            'Diajukan ke Finance' => Tab::make()
+            'Submitted to Finance' => Tab::make()
                 ->icon('heroicon-m-document-arrow-up')
                 ->badge(function () {
                     $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
@@ -73,7 +73,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
                             $q->whereIn('status_approved', StatusApprovalProposal::pendingFinance());
                         });
                 }),
-            'Diapprove' => Tab::make()
+            'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(function () {
                     $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {
@@ -93,7 +93,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
                             $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
                         });
                 }),
-            'Direject' => Tab::make()
+            'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(function () {
                     $query = TanggalPelaksanaanKegiatan::query()->whereHas('programKerja', function ($q) {

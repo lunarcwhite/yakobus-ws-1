@@ -27,8 +27,8 @@ class EventPhaseStatusCalculator
         if ($fase === 'Desain') {
             $statusApproval = $eventModel?->programKerja?->status_approval;
             return $statusApproval 
-                ? 'Program Kerja: ' . $statusApproval->getLabel() 
-                : 'Program Kerja: Belum Diajukan';
+                ? 'Project: ' . $statusApproval->getLabel() 
+                : 'Project: Not Submitted';
         }
 
         if ($fase === 'Perencanaan') {
@@ -42,10 +42,10 @@ class EventPhaseStatusCalculator
                 : $record->status_perencanaan;
 
             if ($statusPerencanaan === StatusPerencanaan::SUBMITTED) {
-                return 'Perencanaan: Diajukan';
+                return 'Planning: Submitted';
             }
             
-            return 'Perencanaan: Draft';
+            return 'Planning: Draft';
         }
 
         if ($fase === 'Persiapan') {
@@ -53,16 +53,16 @@ class EventPhaseStatusCalculator
             if ($pencairan && $pencairan->isNotEmpty()) {
                 $hasSubmitted = $pencairan->contains(fn($p) => $p->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE);
                 if ($hasSubmitted) {
-                    return 'Pencairan: Diajukan ke Finance';
+                    return 'Disbursement: Submitted to Finance';
                 }
 
                 $hasRejected = $pencairan->contains(fn($p) => $p->status_approval === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE);
                 if ($hasRejected) {
-                    return 'Pencairan: Direject Finance';
+                    return 'Disbursement: Rejected by Finance';
                 }
 
                 $latest = $pencairan->sortByDesc('created_at')->first();
-                return 'Pencairan: ' . $latest->status_approval->getLabel();
+                return 'Disbursement: ' . $latest->status_approval->getLabel();
             }
 
             $statusPersiapan = $record instanceof TanggalPelaksanaanKegiatan
@@ -70,7 +70,7 @@ class EventPhaseStatusCalculator
                 : ($record->status_persiapan !== null);
 
             if ($statusPersiapan) {
-                return 'Selesai Persiapan';
+                return 'Preparation Completed';
             }
             
             $linimasa = $record->linimasaProgramKerja
@@ -80,10 +80,10 @@ class EventPhaseStatusCalculator
             if ($linimasa->isNotEmpty()) {
                 $totalTasks = $linimasa->count();
                 $completedTasks = $linimasa->where('status', 1)->count();
-                return "Persiapan ({$completedTasks}/{$totalTasks} Selesai)";
+                return "Preparation ({$completedTasks}/{$totalTasks} Completed)";
             }
             
-            return 'Proses Persiapan';
+            return 'Preparation Process';
         }
 
         if ($fase === 'Pelaksanaan') {
@@ -94,10 +94,10 @@ class EventPhaseStatusCalculator
             if ($linimasa->isNotEmpty()) {
                 $totalTasks = $linimasa->count();
                 $completedTasks = $linimasa->where('status', 1)->count();
-                return "Pelaksanaan ({$completedTasks}/{$totalTasks} Selesai)";
+                return "Implementation ({$completedTasks}/{$totalTasks} Completed)";
             }
 
-            return 'Sedang Berlangsung';
+            return 'In Progress';
         }
 
         if ($fase === 'Evaluasi') {
@@ -119,10 +119,10 @@ class EventPhaseStatusCalculator
                 : ($record->lpj_submitted_at !== null);
 
             if ($lpjSubmitted) {
-                return 'LPJ: Diajukan';
+                return 'LPJ: Submitted';
             }
 
-            return 'LPJ: Belum Dibuat';
+            return 'LPJ: Not Created';
         }
 
         return $fase;
