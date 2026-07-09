@@ -41,13 +41,13 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::InboxArrowDown;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Submission Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Pengajuan';
 
     protected static ?int $navigationSort = 5;
 
-    protected static ?string $pluralModelName = 'Approved Submissions';
+    protected static ?string $pluralModelName = 'Approved Pengajuan';
 
-    protected static ?string $navigationLabel = 'Approved Submissions';
+    protected static ?string $navigationLabel = 'Approved Pengajuan';
 
     public static function getNavigationBadge(): ?string
     {
@@ -61,7 +61,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Total approved budget submissions';
+        return 'Total pengajuan budget yang diapprove';
     }
 
     public function getTabs(): array
@@ -70,7 +70,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             'Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Cash')->count()),
-            'Direct Transfer' => Tab::make()
+            'Transfer Langsung' => Tab::make()
                 ->icon('heroicon-m-clipboard-document')
                 ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer Langsung')->count()),
             // 'Transfer PIC' => Tab::make()
@@ -90,7 +90,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
         // Aplikasikan query berdasarkan tab yang sedang di-klik
         match ($this->activeTab) {
             'Cash' => $query->where('jenis_pencairan_anggaran', 'Cash'),
-            'Direct Transfer' => $query->where('jenis_pencairan_anggaran', 'Transfer Langsung'),
+            'Transfer Langsung' => $query->where('jenis_pencairan_anggaran', 'Transfer Langsung'),
             // 'Transfer PIC' => $query->where('jenis_pencairan_anggaran', 'Transfer PIC'),
             default => $query,
         };
@@ -99,7 +99,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             ->query($query)
             ->groups([
                 Group::make('tanggal_dibutuhkan')
-                    ->label('Date Required')
+                    ->label('Tanggal dibutuhkan')
                     ->collapsible(),
             ])
             ->defaultGroup('tanggal_dibutuhkan')
@@ -109,11 +109,11 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->alignCenter()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Event name')
+                    ->label('Nama event')
                     ->description(function ($record) {
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
-                    ->tooltip('Click to see all event submission lists')
+                    ->tooltip('Klik untuk melihat semua list pengajuan event')
                     ->url(function ($record) {
                         return TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', [
                             'record' => $record->id_tanggal_pelaksanaan_kegiatan
@@ -126,12 +126,11 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->alignStart()
                     ->sortable(),
                 TextColumn::make('tanggal_dibutuhkan')
-                    ->label('Date Required')
                     ->alignCenter()
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Transfer Information')
+                    ->label('Informasi Transfer')
                     ->description(function ($record) {
 
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
@@ -153,14 +152,14 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->label('Budget item'),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Description')
+                    ->label('Keterangan kebutuhan anggaran')
                     ->searchable(),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->label('Amount Requested'),
+                    ->label('Jumlah yang diperlukan'),
                 TextColumn::make('approved_at')
-                    ->label('Approved At')
+                    ->label('Diapprove pada')
                     ->sortable(),
             ])
             ->filters([
@@ -169,20 +168,20 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
                     ->preload(),
                 SelectFilter::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->options([
-                        '01' => 'January',
-                        '02' => 'February',
-                        '03' => 'March',
+                        '01' => 'Januari',
+                        '02' => 'Februari',
+                        '03' => 'Maret',
                         '04' => 'April',
-                        '05' => 'May',
-                        '06' => 'June',
-                        '07' => 'July',
-                        '08' => 'August',
+                        '05' => 'Mei',
+                        '06' => 'Juni',
+                        '07' => 'Juli',
+                        '08' => 'Agustus',
                         '09' => 'September',
-                        '10' => 'October',
+                        '10' => 'Oktober',
                         '11' => 'November',
-                        '12' => 'December',
+                        '12' => 'Desember',
                     ])
                     ->query(function (Builder $query, array $data) {
                         if (!empty($data['value'])) {
@@ -192,15 +191,15 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->label('View notes'),
+                    ->label('Lihat catatan'),
                 Action::make('upload_bukti')
-                    ->label(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'Receipt Uploaded' : 'Upload Receipt')
+                    ->label(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'Bukti Terupload' : 'Upload Bukti')
                     ->icon(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'heroicon-o-check-circle' : 'heroicon-o-arrow-up-tray')
                     ->color(fn($record) => $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer?->bukti_transfer ? 'success' : 'info')
                     ->visible(fn($record) => $record->jenis_pencairan_anggaran !== 'Cash')
                     ->schema([
                         FileUpload::make('bukti_transfer')
-                            ->label('Transfer Receipt')
+                            ->label('Bukti Transfer')
                             ->directory('bukti-transfer')
                             ->disk('public')
                             ->image()
@@ -217,14 +216,14 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                         }
 
                         Notification::make()
-                            ->title('Success!')
-                            ->body('Transfer receipt successfully uploaded')
+                            ->title('Berhasil!')
+                            ->body('Bukti transfer berhasil diupload')
                             ->success()
                             ->send();
                     })
 
                     ->modalWidth('md')
-                    ->modalHeading('Upload Transfer Receipt'),
+                    ->modalHeading('Upload Bukti Transfer'),
             ])
             ->striped()
             ->defaultSort('tanggal_dibutuhkan', 'asc');

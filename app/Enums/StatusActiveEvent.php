@@ -14,9 +14,9 @@ enum StatusActiveEvent: int implements HasColor, HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::ACTIVE => 'Active',
-            self::NEED_APPROVAL => 'Requested for Deactivation',
-            self::NON_ACTIVE => 'Inactive',
+            self::ACTIVE => 'Aktif',
+            self::NEED_APPROVAL => 'Diajukan Nonaktif',
+            self::NON_ACTIVE => 'Nonaktif',
         };
     }
 

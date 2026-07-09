@@ -72,9 +72,9 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->label(function (Model $record) {
                     $status = $record->status_perencanaan;
                     if ($status instanceof \App\Enums\StatusPerencanaan) {
-                        return 'Planning Status: ' . $status->getLabel();
+                        return 'Status Perencanaan: ' . $status->getLabel();
                     }
-                    return 'Planning Status: Not Submitted';
+                    return 'Status Perencanaan: Belum Diajukan';
                 })
                 ->color(function (Model $record) {
                     $status = $record->status_perencanaan;
@@ -171,10 +171,10 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->tooltip(function (Model $record) {
                     $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
                     if (!$proposal) {
-                        return 'Event proposal has not been created / submitted.';
+                        return 'Proposal event belum dibuat / diajukan.';
                     }
                     if (!$proposal->status_approved?->isReadyForPersiapan()) {
-                        return 'Event proposal has not been approved (Status: ' . ($proposal->status_approved?->getLabel() ?? 'Not Submitted') . ').';
+                        return 'Proposal event belum disetujui (Status: ' . ($proposal->status_approved?->getLabel() ?? 'Belum Diajukan') . ').';
                     }
                     return 'Submit Perencanaan';
                 })

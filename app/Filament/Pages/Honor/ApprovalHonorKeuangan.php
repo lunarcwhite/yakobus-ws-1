@@ -43,17 +43,17 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     use HasPageShield;
     use InteractsWithTable;
 
-    public ?string $activeTab = 'Pending Approval';
+    public ?string $activeTab = 'Menunggu Persetujuan';
 
     protected string $view = 'filament.pages.honor.approval-honor-keuangan';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
 
-    protected static ?string $navigationLabel = 'Honor Approval';
+    protected static ?string $navigationLabel = 'Approval Honor';
 
-    protected static ?string $title = 'Honor Approval';
+    protected static ?string $title = 'Approval Honor';
 
     protected static ?int $navigationSort = 1;
 
@@ -82,14 +82,14 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     public function getTabs(): array
     {
         return [
-            'Pending Approval' => Tab::make()
+            'Menunggu Persetujuan' => Tab::make()
                 ->icon('heroicon-m-clock')
                 ->badge(
                     PengajuanHonor::query()
                         ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                         ->count()
                 ),
-            'Approved' => Tab::make()
+            'Disetujui' => Tab::make()
                 ->icon('heroicon-m-check-circle')
                 ->badgeColor('success')
                 ->badge(
@@ -98,7 +98,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->whereNotNull('rekap_honor_per_orang_id')
                         ->count()
                 ),
-            'Not Recapped' => Tab::make()
+            'Belum Ter-Rekap' => Tab::make()
                 ->icon('heroicon-m-exclamation-triangle')
                 ->badgeColor('warning')
                 ->badge(
@@ -107,7 +107,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->whereNull('rekap_honor_per_orang_id')
                         ->count()
                 ),
-            'Rejected' => Tab::make()
+            'Ditolak' => Tab::make()
                 ->icon('heroicon-m-x-circle')
                 ->badgeColor('danger')
                 ->badge(
@@ -123,10 +123,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         $query = PengajuanHonor::query();
 
         match ($this->activeTab) {
-            'Pending Approval' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
-            'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
-            'Not Recapped' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
-            'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+            'Menunggu Persetujuan' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+            'Disetujui' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
+            'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
+            'Ditolak' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
             default => null,
         };
 
@@ -135,13 +135,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->striped()
             ->groups([
                 Group::make('nama_employee')
-                    ->label('Name')
+                    ->label('Nama')
                     ->collapsible(),
             ])
             ->defaultGroup('nama_employee')
             ->columns([
                 TextColumn::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->formatStateUsing(fn($state) => Bulan::fromInt((int)$state))
                     ->sortable(),
                 TextColumn::make('unit')
@@ -150,11 +150,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->badge()
                     ->color('info'),
                 TextColumn::make('nama_employee')
-                    ->label('Employee Name')
+                    ->label('Nama Pegawai')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('kegiatan')
-                    ->label('Event / Extracurricular')
+                    ->label('Kegiatan / Ekskul')
                     ->searchable()
                     ->sortable()
                     ->description(function ($record) {
@@ -162,24 +162,24 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             $status = $record->honorable->api_approval_status;
                             $catatan = $record->honorable->catatan_reject_api;
                             if ($status === 'resubmitted') {
-                                return '🔄 Resubmitted' . ($catatan ? " (Previous reject: {$catatan})" : "");
+                                return '🔄 Pengajuan Ulang' . ($catatan ? " (Tolak sebelumnya: {$catatan})" : "");
                             }
                         }
                         return null;
                     })
                     ->color(fn($record) => ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') ? 'warning' : null),
                 TextColumn::make('source')
-                    ->label('Type')
+                    ->label('Tipe')
                     ->badge()
                     ->color(fn($state) => $state === 'Ekskur' ? 'warning' : 'primary')
                     ->sortable(),
                 TextColumn::make('tanggal')
-                    ->label('Date')
+                    ->label('Tanggal')
                     ->alignCenter()
                     ->color('info')
                     ->sortable(),
                 TextColumn::make('fee')
-                    ->label('Honorarium')
+                    ->label('Honor')
                     ->money('IDR', locale: 'id')
                     ->alignRight()
                     ->sortable(),
@@ -194,23 +194,23 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color('success')
                     ->sortable(),
                 TextColumn::make('submitted_at')
-                    ->label('Submitted')
+                    ->label('Disubmit')
                     ->dateTime('d M Y, H:i')
                     ->toggleable()
                     ->sortable(),
                 TextColumn::make('approved_ku_at')
-                    ->label('Approved by Unit Head')
+                    ->label('Diapprove KU')
                     ->dateTime('d M Y, H:i')
                     ->toggleable()
                     ->sortable(),
                 TextColumn::make('approved_at')
-                    ->label('Approved by Finance')
+                    ->label('Diapprove Finance')
                     ->dateTime('d M Y, H:i')
                     ->toggleable()
                     ->sortable(),
                 TextColumn::make('bukti')
-                    ->label('Proof of Attendance / Absence')
-                    ->getStateUsing(fn($record) => ($record->source === 'Non-Ekskur' ? $record->honorable?->bukti : $record->honorable?->link_absensi) ? 'View Attendance / Absence' : '-')
+                    ->label('Bukti Kehadiran / Absensi')
+                    ->getStateUsing(fn($record) => ($record->source === 'Non-Ekskur' ? $record->honorable?->bukti : $record->honorable?->link_absensi) ? 'Lihat Kehadiran / Absensi' : '-')
                     ->color('primary')
                     ->url(function ($record) {
                         if ($record->source === 'Non-Ekskur') {
@@ -219,14 +219,14 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         } else {
                             $link = $record->honorable?->link_absensi;
                             if (empty($link)) {
-                                  return null;
+                                return null;
                             }
                             if (str_starts_with($link, 'http://') || str_starts_with($link, 'https://')) {
-                                  return $link;
+                                return $link;
                             }
                             $baseUrl = rtrim(config('app.ws2_url'), '/');
                             if (str_ends_with($baseUrl, '/api')) {
-                                  $baseUrl = substr($baseUrl, 0, -4);
+                                $baseUrl = substr($baseUrl, 0, -4);
                             }
                             return $baseUrl . '/' . ltrim($link, '/');
                         }
@@ -235,7 +235,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ])
             ->filters([
                 SelectFilter::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->options(Bulan::getOptions()),
                 SelectFilter::make('unit')
                     ->label('Unit')
@@ -253,9 +253,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Approve Honor Report')
-                    ->modalDescription('Are you sure you want to approve this honorarium submission?')
-                    ->visible(fn($record) => $this->activeTab === 'Pending Approval')
+                    ->modalHeading('Approve Laporan Honor')
+                    ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
+                    ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
                     ->action(function (PengajuanHonor $record) {
                         if ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) {
                             $monitoringId = $record->honorable->monitoring_id;
@@ -303,18 +303,18 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         }
 
                         Notification::make()
-                            ->title('Honor Report Successfully Approved')
+                            ->title('Laporan Honor Berhasil Diapprove')
                             ->success()
                             ->send();
                     }),
                 Action::make('hubungkan_rekap')
-                    ->label('Link to Recap')
+                    ->label('Hubungkan ke Rekap')
                     ->icon('heroicon-o-link')
                     ->color('warning')
-                    ->visible(fn($record) => $this->activeTab === 'Not Recapped')
+                    ->visible(fn($record) => $this->activeTab === 'Belum Ter-Rekap')
                     ->schema([
                         Select::make('rekap_honor_per_orang_id')
-                            ->label('Select Honor Recap')
+                            ->label('Pilih Rekap Honor')
                             ->options(function () {
                                 return \App\Models\RekapHonorPerOrang::query()
                                     ->with(['organization'])
@@ -335,7 +335,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ]);
 
                         Notification::make()
-                            ->title('Successfully linked to Recap')
+                            ->title('Berhasil dihubungkan ke Rekap')
                             ->success()
                             ->send();
                     }),
@@ -344,13 +344,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->modalHeading('Reject Honor Report')
-                    ->visible(fn($record) => $this->activeTab === 'Pending Approval')
+                    ->modalHeading('Reject Laporan Honor')
+                    ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
                     ->form([
                         Textarea::make('catatan')
-                            ->label('Rejection Reason')
+                            ->label('Alasan Penolakan')
                             ->required()
-                            ->placeholder('Write rejection reason...'),
+                            ->placeholder('Tuliskan alasan penolakan...'),
                     ])
                     ->action(function (PengajuanHonor $record, array $data) {
                         if ($record->source === 'Non-Ekskur') {
@@ -385,7 +385,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         }
 
                         Notification::make()
-                            ->title('Honor Report Rejected')
+                            ->title('Laporan Honor Telah Direject')
                             ->danger()
                             ->send();
                     }),
@@ -393,12 +393,12 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('approve_selected')
-                        ->label('Approve Selected')
+                        ->label('Approve Terpilih')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
                         ->requiresConfirmation()
-                        ->modalHeading('Approve Selected Honorarium Submissions')
-                        ->modalDescription('Are you sure you want to approve all selected honorarium submissions?')
+                        ->modalHeading('Approve Pengajuan Honor Terpilih')
+                        ->modalDescription('Apakah Anda yakin ingin menyetujui seluruh pengajuan honor terpilih?')
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
                             $records->each(function (PengajuanHonor $record) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
@@ -450,11 +450,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             });
 
                             Notification::make()
-                                ->title('Selected Honor Reports Successfully Approved')
+                                ->title('Laporan Honor Terpilih Berhasil Diapprove')
                                 ->success()
                                 ->send();
                         }),
-                ])->visible(fn() => $this->activeTab === 'Pending Approval'),
+                ])->visible(fn() => $this->activeTab === 'Menunggu Persetujuan'),
             ])
             ->defaultSort('bulan', 'asc');
     }
@@ -489,28 +489,28 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     {
         return [
             Action::make('tarik_data_ekskur')
-                ->label('Fetch WS-2 Extracurricular Data')
+                ->label('Tarik Data Ekskur WS-2')
                 ->icon('heroicon-o-arrow-path')
                 ->color('success')
-                ->modalHeading('Fetch Extracurricular Coach Attendance Data')
-                ->modalDescription('This process will retrieve extracurricular coach honorarium submission data directly from the WS-2 system to process payments in Finance.')
+                ->modalHeading('Tarik Data Kehadiran Pelatih Ekskur')
+                ->modalDescription('Proses ini akan mengambil data pengajuan honor pelatih ekskur langsung dari sistem WS-2 untuk diproses pembayarannya di Keuangan.')
                 ->schema([
                     TextEntry::make('info_tarik')
                         ->hiddenLabel()
                         ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
-                            <strong>📌 Data Fetching System Conditions:</strong><br>
-                             1. <strong>Automatic Report Month:</strong> Report month and year are dynamically determined based on the Unit Head approval date (cutoff on the 13th).<br>
-                             2. <strong>Data Security:</strong> Honor data previously approved (Approved Finance) or rejected (Rejected) in Finance will not be overwritten or deleted during re-fetching.<br>
-                             3. <strong>Resubmission:</strong> Data previously rejected by Finance and then resubmitted in WS-2 will be automatically updated and returned to the "Pending Approval" tab.
+                            <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
+                             1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 13).<br>
+                             2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah disetujui (Approved Finance) atau ditolak (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
+                             3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya ditolak oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Menunggu Persetujuan".
                         </div>')),
                     Select::make('academic_year_id')
-                        ->label('Academic Year')
+                        ->label('Tahun Ajaran')
                         ->options($this->getAcademicYearOptions())
                         ->searchable()
                         ->required()
-                        ->placeholder('Select Academic Year'),
+                        ->placeholder('Pilih Tahun Ajaran'),
                     Toggle::make('hanya_resubmitted')
-                        ->label('Only Resubmitted Submissions')
+                        ->label('Hanya Pengajuan Ulang (Resubmitted)')
                         ->default(false),
                 ])
                 ->action(function (array $data) {
@@ -563,15 +563,15 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             cache()->forget('ws2_has_resubmitted_data');
 
             Notification::make()
-                ->title('Successfully Synced')
-                ->body("Successfully fetched {$syncedCount} extracurricular honor meetings to the database.")
+                ->title('Berhasil disinkronisasi')
+                ->body("Berhasil menarik {$syncedCount} pertemuan honor ekskur ke database.")
                 ->success()
                 ->send();
 
             $this->resetTable();
         } catch (\Exception $e) {
             Notification::make()
-                ->title('An error occurred')
+                ->title('Terjadi kesalahan')
                 ->body($e->getMessage())
                 ->danger()
                 ->send();

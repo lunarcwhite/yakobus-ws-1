@@ -19,7 +19,7 @@ class SatuanVolumeResource extends Resource
 {
     protected static ?string $model = SatuanVolume::class;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Budget Item Unit';
+    protected static string|UnitEnum|null $navigationGroup = 'Satuan Item Anggaran';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::FolderPlus;
 

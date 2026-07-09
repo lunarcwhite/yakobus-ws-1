@@ -20,7 +20,7 @@ class ListHonorEkskurs extends ListRecords
     public function getTabs(): array
     {
         return [
-            'Submitted' => Tab::make()
+            'Diajukan' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(HonorEkskur::query()
                     ->whereHas('pengajuanHonor', function (Builder $query) {

@@ -29,11 +29,11 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
 
-    protected static ?string $navigationLabel = 'Ekskur Honor Report';
+    protected static ?string $navigationLabel = 'Laporan Honor Ekskur';
 
-    protected static ?string $title = 'Ekskur Honor Report';
+    protected static ?string $title = 'Laporan Honor Ekskur';
 
     protected string $view = 'filament.pages.ekskur.laporan-kehadiran-pelatih-ekskur';
 

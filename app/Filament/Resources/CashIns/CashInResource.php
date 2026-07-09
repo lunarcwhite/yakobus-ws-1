@@ -23,7 +23,7 @@ class CashInResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CurrencyDollar;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Budget Receipt';
+    protected static string|UnitEnum|null $navigationGroup = 'Penerimaan Anggaran';
 
     protected static ?string $pluralModelLabel = 'Cash In';
 

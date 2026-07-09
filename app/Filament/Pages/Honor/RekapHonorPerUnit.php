@@ -29,11 +29,11 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentCheck;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Report Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Laporan';
 
-    protected static ?string $navigationLabel = 'Honor Recap per Unit';
+    protected static ?string $navigationLabel = 'Rekap Honor Per Unit';
 
-    protected static ?string $title = 'Honor Recap per Unit';
+    protected static ?string $title = 'Rekap Honor Per Unit';
 
     protected static ?int $navigationSort = 10;
 
@@ -65,7 +65,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ->striped()
             ->columns([
                 TextColumn::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->formatStateUsing(fn($state) => Bulan::fromInt((int)$state))
                     ->sortable(),
                 TextColumn::make('unit')
@@ -104,7 +104,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ])
             ->filters([
                 SelectFilter::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->options(Bulan::getOptions()),
                 SelectFilter::make('unit')
                     ->label('Unit')
@@ -121,7 +121,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                     ->label('Unit')
                     ->collapsible(),
                 Group::make('bulan')
-                    ->label('Month')
+                    ->label('Bulan')
                     ->getTitleFromRecordUsing(fn($record) => Bulan::fromInt((int)$record->bulan))
                     ->collapsible(),
             ])

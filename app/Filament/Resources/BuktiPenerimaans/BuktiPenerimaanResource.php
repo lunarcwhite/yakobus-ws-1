@@ -24,7 +24,7 @@ class BuktiPenerimaanResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Budget Receipt';
+    protected static string|UnitEnum|null $navigationGroup = 'Penerimaan Anggaran';
 
     protected static ?string $pluralModelLabel = 'Bukti Penerimaan';
 

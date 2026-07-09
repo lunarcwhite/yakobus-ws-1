@@ -59,7 +59,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
     protected string $view = 'filament.pages.event.approval-event';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Planning Proposal Approval';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Perencanaan';
 
     protected static ?string $navigationLabel = 'Event Approval';
 
@@ -93,7 +93,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
     public static function getNavigationBadgeTooltip(): ?string
     {
-        return 'Total event budget submissions';
+        return 'Total event budget yang diajukan';
     }
 
     public function getTabs(): array
@@ -102,7 +102,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('PLH')) {
             return [
-                'ED Escalation' => Tab::make()
+                'Eskalasi ED' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
                     ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingED())->count()),
                 'Approved' => Tab::make()
@@ -116,7 +116,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('YAYASAN')) {
             return [
-                'Foundation Escalation' => Tab::make()
+                'Eskalasi Yayasan' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
                     ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingYayasan())->count()),
                 'Approved' => Tab::make()
@@ -129,7 +129,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         }
 
         return [
-            'Submitted' => Tab::make()
+            'Submited' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingFinance())->count()),
             'Approved' => Tab::make()
@@ -154,14 +154,14 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('PLH')) {
             match ($this->activeTab) {
-                'ED Escalation' => $query->whereIn('status_approved', StatusApprovalProposal::pendingED()),
+                'Eskalasi ED' => $query->whereIn('status_approved', StatusApprovalProposal::pendingED()),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->whereIn('status_approved', [StatusApprovalProposal::DIREJECT_FINANCE, StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR, StatusApprovalProposal::DIREJECT_YAYASAN]),
                 default => $query->whereIn('status_approved', StatusApprovalProposal::pendingED()),
             };
         } elseif ($user?->hasRole('YAYASAN')) {
             match ($this->activeTab) {
-                'Foundation Escalation' => $query->whereIn('status_approved', StatusApprovalProposal::pendingYayasan()),
+                'Eskalasi Yayasan' => $query->whereIn('status_approved', StatusApprovalProposal::pendingYayasan()),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->whereIn('status_approved', [StatusApprovalProposal::DIREJECT_FINANCE, StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR, StatusApprovalProposal::DIREJECT_YAYASAN]),
                 default => $query->whereIn('status_approved', StatusApprovalProposal::pendingYayasan()),
@@ -169,7 +169,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         } else {
             // Keuangan (default)
             match ($this->activeTab) {
-                'Submitted' => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
+                'Submited' => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
                 default => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
@@ -190,7 +190,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->url(function ($record) {
                         return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
                     })
-                    ->description('View event')
+                    ->description('Lihat event')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('programKerja.nama_program_kerja')
@@ -198,15 +198,15 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->url(function ($record) {
                         return ProgramKerjaResource::getUrl('view', ['record' => $record->tanggalPelaksanaanKegiatan->id_program_kerja]);
                     })
-                    ->description('View project')
+                    ->description('Lihat project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.employee.nama')
                     ->label('PIC'),
                 TextColumn::make('tanggalPelaksanaanKegiatan.tanggal_mulai_kegiatan')
-                    ->date('d M Y')
+                    ->date('d F Y')
                     ->alignCenter()
-                    ->label('Implementation date')
+                    ->label('Tanggal pelaksanaan')
                     ->sortable(),
                 \App\Utils\Event\EventBudgetDetailsHelper::getBudgetTableColumn(),
                 \App\Utils\Event\ApprovalDeadlineHelper::getSlaColumn(
@@ -216,7 +216,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     fn($rec) => $rec->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
                 ),
                 TextColumn::make('status_approved')
-                    ->label('Approval status')
+                    ->label('Status approval')
                     ->alignCenter()
             ])
             ->filters([
@@ -249,13 +249,13 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         // Kirim notifikasi sukses
                         Notification::make()
-                            ->title('Success!')
-                            ->body('Proposal successfully approved.')
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil diapprove.')
                             ->success()
                             ->send();
                     }),
                 Action::make('eskalasi_ke_ed')
-                    ->label('Escalate to Executive Director (ED)')
+                    ->label('Eskalasi ke Pelaksana Harian (ED)')
                     ->color('warning')
                     ->button()
                     ->icon('heroicon-o-arrow-up-circle')
@@ -268,13 +268,13 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         ]);
 
                         Notification::make()
-                            ->title('Success!')
-                            ->body('Proposal successfully escalated to Executive Director (ED).')
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil dieskalasikan ke Pelaksana Harian (ED).')
                             ->warning()
                             ->send();
                     }),
                 Action::make('eskalasi_ke_yayasan')
-                    ->label('Escalate to Foundation')
+                    ->label('Eskalasi ke Yayasan')
                     ->color('warning')
                     ->button()
                     ->icon('heroicon-o-arrow-up-circle')
@@ -287,8 +287,8 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         ]);
 
                         Notification::make()
-                            ->title('Success!')
-                            ->body('Proposal successfully escalated to Foundation.')
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil dieskalasikan ke Yayasan.')
                             ->warning()
                             ->send();
                     }),
@@ -298,7 +298,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->button()
                     ->icon('heroicon-o-check-circle')
                     ->requiresConfirmation()
-                    ->modalHeading('Approve Event Proposal (Foundation)')
+                    ->modalHeading('Approve Proposal Event (Yayasan)')
                     ->modalDescription(function ($record) {
                         $event = $record->tanggalPelaksanaanKegiatan;
                         $totalBudget = (float) $event?->anggaranProgramKerja()->sum('total_budget_line');
@@ -310,19 +310,19 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         $newBaseline = $baseline + $totalBudget;
                         return new HtmlString(
                             '<div style="font-family: inherit; font-size: 14px; line-height: 1.5; text-align: left;">' .
-                                '<p style="font-weight: 500; margin-bottom: 12px; color: currentColor;">Approving this proposal will increase the Unit/Division Budget Baseline:</p>' .
+                                '<p style="font-weight: 500; margin-bottom: 12px; color: currentColor;">Menyetujui proposal ini akan meningkatkan Baseline Anggaran Unit/Divisi:</p>' .
                                 '<table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 8px; margin-bottom: 8px;">' .
                                 '<tbody>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Event Name:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event->nama_kegiatan) . '</td></tr>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">PIC Name:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event?->employee?->nama) . '</td></tr>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Project Name:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event?->programKerja?->nama_program_kerja) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Event:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event->nama_kegiatan) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama PIC:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event?->employee?->nama) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Project:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($event?->programKerja?->nama_program_kerja) . '</td></tr>' .
                                 '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Unit / Division:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($org?->nama_organization) . '</td></tr>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Event Budget:</td><td style="padding: 6px 0; font-weight: 600; color: #38a169;">Rp ' . number_format($totalBudget, 0, ',', '.') . '</td></tr>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Current Baseline:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">Rp ' . number_format($baseline, 0, ',', '.') . '</td></tr>' .
-                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">New Baseline (After Approval):</td><td style="padding: 6px 0; font-weight: 600; color: #3182ce;">Rp ' . number_format($newBaseline, 0, ',', '.') . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Budget Event:</td><td style="padding: 6px 0; font-weight: 600; color: #38a169;">Rp ' . number_format($totalBudget, 0, ',', '.') . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Saat Ini:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">Rp ' . number_format($baseline, 0, ',', '.') . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Baru (Setelah Approve):</td><td style="padding: 6px 0; font-weight: 600; color: #3182ce;">Rp ' . number_format($newBaseline, 0, ',', '.') . '</td></tr>' .
                                 '</tbody>' .
                                 '</table>' .
-                                '<p style="font-size: 12px; color: #a0aec0; margin-top: 12px;">This action cannot be undone automatically.</p>' .
+                                '<p style="font-size: 12px; color: #a0aec0; margin-top: 12px;">Tindakan ini tidak dapat dibatalkan secara otomatis.</p>' .
                                 '</div>'
                         );
                     })
@@ -346,8 +346,8 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         });
 
                         Notification::make()
-                            ->title('Success!')
-                            ->body('Proposal successfully approved by Foundation and unit baseline increased.')
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil diapprove oleh Yayasan dan baseline unit dinaikkan.')
                             ->success()
                             ->send();
                     }),
@@ -371,12 +371,12 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         if ($user->hasRole('PLH')) {
                             $status = StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR;
-                            $notifBody = 'Proposal rejected by Executive Director (ED) (PIC & Unit Head notified).';
+                            $notifBody = 'Proposal direject oleh Pelaksana Harian (ED) (PIC & Kepala Unit dinotifikasi).';
                         } elseif ($user->hasRole('YAYASAN')) {
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
-                            $notifBody = 'Proposal rejected by Foundation (PIC, Unit Head & Executive Director (ED) notified).';
+                            $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
                         } else {
-                            $notifBody = 'Proposal rejected by Finance (PIC & Unit Head notified).';
+                            $notifBody = 'Proposal direject oleh Keuangan (PIC & Kepala Unit dinotifikasi).';
                         }
 
                         $record->update([
@@ -384,7 +384,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         ]);
 
                         Notification::make()
-                            ->title('Success!')
+                            ->title('Berhasil!')
                             ->body($notifBody)
                             ->warning()
                             ->send();

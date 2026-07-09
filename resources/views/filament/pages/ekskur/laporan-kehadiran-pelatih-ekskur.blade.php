@@ -136,7 +136,7 @@
                         </span>
                     @else
                         <span style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:4px 12px; border-radius:999px; background:#f3f4f6; color:#374151;">
-                            Status: Draft (Not Submitted)
+                            Status: Draft (Belum Diajukan)
                         </span>
                     @endif
 

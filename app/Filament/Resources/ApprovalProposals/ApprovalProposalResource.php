@@ -24,7 +24,7 @@ class ApprovalProposalResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentPlus;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal';
+    protected static string|UnitEnum|null $navigationGroup = 'Proposal Approval';
 
     protected static ?string $recordTitleAttribute = 'tanggalPelaksanaanKegiatan.nama_kegiatan';
 

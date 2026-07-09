@@ -16,9 +16,9 @@ enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
     {
         return match ($this) {
             self::PENDING => 'Draft',
-            self::DIAJUKAN_KE_FINANCE => 'Submitted to Finance',
-            self::DIAPPROVE_FINANCE => 'Approved by Finance',
-            self::DIREJECT_FINANCE => 'Rejected by Finance',
+            self::DIAJUKAN_KE_FINANCE => 'Diajukan ke Finance',
+            self::DIAPPROVE_FINANCE => 'Diapprove Finance',
+            self::DIREJECT_FINANCE => 'Direject Finance',
         };
     }
 
