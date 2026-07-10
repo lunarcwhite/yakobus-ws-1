@@ -32,7 +32,9 @@ class EkstrakurikulersTable
 
                 TextColumn::make('kategori')
                     ->label('Kategori')
-                    ->searchable()
+                    ->searchable(query: function ($query, string $search) {
+                        $query->where('ekstrakurikulers.kategori', 'like', "%{$search}%");
+                    })
                     ->placeholder('-'),
 
                 TextColumn::make('tempat_pelaksanaan')
