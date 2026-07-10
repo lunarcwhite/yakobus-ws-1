@@ -316,6 +316,9 @@
                     <button type="button" class="btn btn-success" onclick="cetakPDF()">
                         Cetak PDF
                     </button>
+                    <button type="button" class="btn btn-success" onclick="exportExcel()">
+                        Export Excel
+                    </button>
                 </div>
             </form>
         </div>
@@ -474,6 +477,21 @@
             url.searchParams.set('cetak', 'pdf');
 
             // Buka di tab baru
+            window.open(url.toString(), '_blank');
+        }
+
+        function exportExcel() {
+            const form = document.getElementById('filterForm');
+            const organization = document.getElementById('organization').value;
+            const statusApproval = document.getElementById('status_approval').value;
+
+            // Buat URL dengan parameter cetak=excel
+            const url = new URL(form.action);
+            url.searchParams.set('organization', organization);
+            url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('cetak', 'excel');
+
+            // Buka di tab baru / trigger download
             window.open(url.toString(), '_blank');
         }
     </script>

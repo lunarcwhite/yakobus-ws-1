@@ -11,6 +11,8 @@ use App\Models\TahunPelajaran;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Exports\RekapProgramKerjaInvestasiExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CetakProgramKerjaInvestasi extends Controller
 {
@@ -79,6 +81,18 @@ class CetakProgramKerjaInvestasi extends Controller
                 ->setOption('margin-left', 10);
 
             return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
+        }
+
+        // Jika parameter cetak=excel, generate Excel
+        if ($request->has('cetak') && $request->cetak == 'excel') {
+            $data = [
+                'programKerjas' => $programKerjas,
+                'organization' => $organizations,
+                'tahunPelajaran' => $tahunAjarans,
+                'tahunAjaran' => $selectedTahunAjaran,
+            ];
+
+            return Excel::download(new RekapProgramKerjaInvestasiExport($data), 'Rekap_Program_Kerja_Investasi_' . date('Y-m-d') . '.xlsx');
         }
 
         // Tampilkan halaman view dengan filter dan preview

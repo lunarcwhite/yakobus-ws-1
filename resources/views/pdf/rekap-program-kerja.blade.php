@@ -234,10 +234,16 @@
                 <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
 
                 @php
-                $itemsAnggaran = $programKerja->anggaranProgramKerja;
-                $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
-                $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
-                $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
+                    $subTotalBaris = $programKerja->custom_total_budget;
+                    $valSpp = $programKerja->custom_val_spp;
+                    $valBos = $programKerja->custom_val_bos;
+                } else {
+                    $itemsAnggaran = $programKerja->anggaranProgramKerja;
+                    $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
+                    $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                    $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                }
                 $totalBudget += $subTotalBaris;
                 $totalSpp += $valSpp;
                 $totalBos += $valBos;
