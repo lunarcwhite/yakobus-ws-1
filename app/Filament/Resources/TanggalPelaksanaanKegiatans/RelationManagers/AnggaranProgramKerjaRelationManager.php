@@ -369,10 +369,16 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     // Siapkan data yang akan diinsert
                                     $dataToInsert = $anggaran->toArray();
                                     $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
+                                    $dataToInsert['id_tgl_event'] = $this->ownerRecord->id;
 
                                     // Pastikan menghapus 'id' asli agar tidak conflict saat create di tabel baru
                                     unset($dataToInsert['total_budget_line']);
                                     unset($dataToInsert['id']);
+
+                                    // Hapus data lama yang sama jika ada untuk mencegah data double
+                                    $this->ownerRecord->updateAnggaranProgramKerja()
+                                        ->where('id_anggaran_program_kerja', $anggaran->id)
+                                        ->delete();
 
                                     // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
                                     $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
