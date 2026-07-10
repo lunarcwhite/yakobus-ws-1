@@ -17,6 +17,7 @@ class Organization extends Model
 
     protected $fillable = [
         'nama_organization',
+        'budget_awal',
         'anggaran_organization',
         'jumlah_siswa',
         'anggaran_per_siswa',
@@ -126,7 +127,7 @@ class Organization extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik'])
+            ->logOnly(['budget_awal', 'anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }
@@ -137,8 +138,19 @@ class Organization extends Model
 
         $oldBudget = (float) $this->getOriginal('anggaran_organization');
         $newBudget = (float) $this->anggaran_organization;
+        
+        $oldBudgetAwal = (float) $this->getOriginal('budget_awal');
+        $newBudgetAwal = (float) $this->budget_awal;
 
         $descriptionParts = [];
+        if ($oldBudgetAwal !== $newBudgetAwal) {
+            $descriptionParts[] = sprintf(
+                'Budget Awal Unit dari Rp %s menjadi Rp %s',
+                number_format($oldBudgetAwal, 0, ',', '.'),
+                number_format($newBudgetAwal, 0, ',', '.')
+            );
+        }
+
         if ($oldBudget !== $newBudget) {
             $descriptionParts[] = sprintf(
                 'Baseline Budget Unit dari Rp %s menjadi Rp %s',

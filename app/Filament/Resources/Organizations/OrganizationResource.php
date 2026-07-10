@@ -60,6 +60,9 @@ class OrganizationResource extends Resource
                                     ->label('Kategori Unit')
                                     ->badge()
                                     ->color('info'),
+                                TextEntry::make('budget_awal')
+                                    ->label('Budget Awal')
+                                    ->money('IDR'),
                                 TextEntry::make('anggaran_organization')
                                     ->label('Budget Baseline')
                                     ->money('IDR'),
