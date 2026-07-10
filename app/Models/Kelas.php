@@ -16,6 +16,12 @@ class Kelas extends Model
         'jumlah_peserta_didik'
     ];
 
+    protected static function booted()
+    {
+        static::saved(fn() => \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion());
+        static::deleted(fn() => \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion());
+    }
+
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'id_organization', 'id');

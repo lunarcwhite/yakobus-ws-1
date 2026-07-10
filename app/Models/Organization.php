@@ -68,10 +68,12 @@ class Organization extends Model
 
         static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+            \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion();
         });
 
         static::deleted(function ($model) {
             \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+            \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion();
         });
     }
 

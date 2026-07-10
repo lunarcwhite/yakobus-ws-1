@@ -200,6 +200,16 @@ class CacheStd
         Cache::put('cache_version_kelas_schedules', (string) Str::uuid());
     }
 
+    public static function getPenjadwalanGlobalCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_penjadwalan_global', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementPenjadwalanGlobalCacheVersion(): void
+    {
+        Cache::put('cache_version_penjadwalan_global', (string) Str::uuid());
+    }
+
     public static function getEkskurRatesCacheVersion(): string
     {
         return (string) Cache::rememberForever('cache_version_ekskur_rates', fn() => (string) Str::uuid());
