@@ -23,7 +23,7 @@ class OrganizationForm
                         TextInput::make('nama_organization')
                             ->label('Nama singkatan')
                             ->required(),
-                        TextInput::make('budget_awal')
+                        TextInput::make('anggaran_awal')
                             ->label('Budget Awal')
                             ->numeric(),
                         Select::make('kategori')

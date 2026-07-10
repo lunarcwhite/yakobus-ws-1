@@ -28,7 +28,7 @@ class OrganizationsTable
                     ->label('Full name'),
                 TextColumn::make('kategori')
                     ->formatStateUsing(fn($state) => $state->label()),
-                TextColumn::make('budget_awal')
+                TextColumn::make('anggaran_awal')
                     ->label('Budget Awal')
                     ->money('IDR', locale: 'id'),
                 TextColumn::make('anggaran_organization')
