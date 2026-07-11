@@ -135,6 +135,7 @@ class BudgetHealthAlerts extends TableWidget
                 $query->havingRaw('(COALESCE(budget_pencairan_persiapan, 0) + COALESCE(budget_honor, 0)) >= (COALESCE(budget_perencanaan, 0) * 0.9)')
                     ->havingRaw('COALESCE(budget_perencanaan, 0) > 0');
             })
-            ->striped();
+            ->striped()
+            ->paginated(false);
     }
 }

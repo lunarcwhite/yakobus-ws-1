@@ -28,8 +28,11 @@ class BudgetPhaseCalculator
                 $q->select('id')->from('sumber_danas')->where('slug', 'bos');
             });
         } elseif ($excludeBos) {
-            $backupQuery->whereNotIn('id_sumber_dana', function ($q) {
-                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            $backupQuery->where(function ($w) {
+                $w->whereNull('id_sumber_dana')
+                  ->orWhereNotIn('id_sumber_dana', function ($q) {
+                      $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+                  });
             });
         }
 
@@ -43,8 +46,11 @@ class BudgetPhaseCalculator
                 $q->select('id')->from('sumber_danas')->where('slug', 'bos');
             });
         } elseif ($excludeBos) {
-            $activeQuery->whereNotIn('id_sumber_dana', function ($q) {
-                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            $activeQuery->where(function ($w) {
+                $w->whereNull('id_sumber_dana')
+                  ->orWhereNotIn('id_sumber_dana', function ($q) {
+                      $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+                  });
             });
         }
 
@@ -66,8 +72,11 @@ class BudgetPhaseCalculator
                 $q->select('id')->from('sumber_danas')->where('slug', 'bos');
             });
         } elseif ($excludeBos) {
-            $activeQuery->whereNotIn('id_sumber_dana', function ($q) {
-                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            $activeQuery->where(function ($w) {
+                $w->whereNull('id_sumber_dana')
+                  ->orWhereNotIn('id_sumber_dana', function ($q) {
+                      $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+                  });
             });
         }
 
@@ -83,7 +92,7 @@ class BudgetPhaseCalculator
         if ($onlyBos) {
             $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
         } else {
-            $bosCondition = $excludeBos ? "AND id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos')" : "";
+            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
         return DB::query()->selectRaw("CASE 
             WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
@@ -101,7 +110,7 @@ class BudgetPhaseCalculator
         if ($onlyBos) {
             $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
         } else {
-            $bosCondition = $excludeBos ? "AND id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos')" : "";
+            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
         if ($strictPlanning) {
             return DB::query()->selectRaw("CASE 
@@ -136,8 +145,11 @@ class BudgetPhaseCalculator
                         $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
                     });
                 } elseif ($excludeBos) {
-                    $sq->whereNotIn('id_sumber_dana', function ($ssq) {
-                        $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    $sq->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($ssq) {
+                              $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
                     });
                 }
             });
@@ -153,8 +165,11 @@ class BudgetPhaseCalculator
             } elseif ($excludeBos) {
                 $query->where(function ($q) {
                     $q->whereHas('anggaranProgramKerja', function ($sq) {
-                        $sq->whereNotIn('id_sumber_dana', function ($ssq) {
-                            $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                        $sq->where(function ($w) {
+                            $w->whereNull('id_sumber_dana')
+                              ->orWhereNotIn('id_sumber_dana', function ($ssq) {
+                                  $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                              });
                         });
                     })
                         ->orWhereDoesntHave('anggaranProgramKerja');
@@ -188,8 +203,11 @@ class BudgetPhaseCalculator
                     $q->whereIn('id_anggaran_program_kerja', function ($sq) {
                         $sq->select('id')
                             ->from('anggaran_program_kerja')
-                            ->whereNotIn('id_sumber_dana', function ($ssq) {
-                                $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                            ->where(function ($w) {
+                                $w->whereNull('id_sumber_dana')
+                                  ->orWhereNotIn('id_sumber_dana', function ($ssq) {
+                                      $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                                  });
                             });
                     });
                 }
@@ -230,8 +248,11 @@ class BudgetPhaseCalculator
                 $q->select('id_item_anggaran')
                     ->from('anggaran_program_kerja')
                     ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
-                    ->whereNotIn('id_sumber_dana', function ($sq) {
-                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    ->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($sq) {
+                              $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
                     });
             });
         }
@@ -265,8 +286,11 @@ class BudgetPhaseCalculator
                 $q->select('id_item_anggaran')
                     ->from('anggaran_program_kerja')
                     ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
-                    ->whereNotIn('id_sumber_dana', function ($sq) {
-                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    ->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($sq) {
+                              $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
                     });
             });
         }
@@ -306,8 +330,11 @@ class BudgetPhaseCalculator
                 $q->select('id_item_anggaran')
                     ->from('anggaran_program_kerja')
                     ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
-                    ->whereNotIn('id_sumber_dana', function ($sq) {
-                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    ->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($sq) {
+                              $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
                     });
             });
         }
@@ -341,8 +368,11 @@ class BudgetPhaseCalculator
                 $q->select('id_item_anggaran')
                     ->from('anggaran_program_kerja')
                     ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
-                    ->whereNotIn('id_sumber_dana', function ($sq) {
-                        $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    ->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($sq) {
+                              $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
                     });
             });
         }

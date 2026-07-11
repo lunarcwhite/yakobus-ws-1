@@ -71,7 +71,7 @@ class DashboardAnggaran extends Page
         return $form->schema([
             Section::make('Filter Dashboard')
                 ->schema([
-                    Grid::make(5)
+                    Grid::make(4)
                         ->schema([
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Anggaran')
@@ -86,17 +86,6 @@ class DashboardAnggaran extends Page
                                 ->default('exclude_all')
                                 ->selectablePlaceholder(false),
                             $orgSelect,
-                            Select::make('fase_berjalan')
-                                ->label('Fase Berjalan')
-                                ->options([
-                                    '' => 'Semua Fase',
-                                    'Desain' => 'Desain',
-                                    'Perencanaan' => 'Perencanaan',
-                                    'Persiapan' => 'Persiapan',
-                                    'Pelaksanaan' => 'Pelaksanaan',
-                                    'Evaluasi' => 'Evaluasi',
-                                ])
-                                ->default(''),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
                                 ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')

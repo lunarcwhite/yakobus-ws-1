@@ -40,6 +40,10 @@ class BudgetStatsOverview extends BaseWidget
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
             'strict_planning' => $strictPlanning,
+            'exclude_bos' => $exclusions['exclude_bos'],
+            'exclude_investasi' => $exclusions['exclude_investasi'],
+            'only_bos' => $exclusions['only_bos'] ?? false,
+            'only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
 
         $totalDesain = (float) $phases->sum('desain');
