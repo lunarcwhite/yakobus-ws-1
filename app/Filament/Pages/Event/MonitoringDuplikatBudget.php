@@ -80,6 +80,40 @@ class MonitoringDuplikatBudget extends Page implements HasTable
                                 ->send();
                         }
                     });
+                }),
+            Action::make('repair_null_events')
+                ->label('Perbaiki Budget Tanpa Event (NULL)')
+                ->color('warning')
+                ->icon('heroicon-o-wrench-screwdriver')
+                ->requiresConfirmation()
+                ->modalHeading('Perbaiki Data Budget Terputus?')
+                ->modalDescription('Sistem akan memindai seluruh data budget yang tidak memiliki referensi event (id_tgl_event NULL). Data tersebut akan dicocokkan kembali ke event aslinya atau dihapus jika data acuan desainnya sudah tidak ada.')
+                ->action(function () {
+                    DB::transaction(function () {
+                        $orphanBudgets = UpdateAnggaranProgramKerja::whereNull('id_tgl_event')->get();
+                        $repairedCount = 0;
+                        $deletedCount = 0;
+
+                        foreach ($orphanBudgets as $updateBudget) {
+                            $originalBudget = \App\Models\AnggaranProgramKerja::find($updateBudget->id_anggaran_program_kerja);
+
+                            if ($originalBudget && $originalBudget->id_tanggal_pelaksanaan_kegiatan) {
+                                $updateBudget->update([
+                                    'id_tgl_event' => $originalBudget->id_tanggal_pelaksanaan_kegiatan
+                                ]);
+                                $repairedCount++;
+                            } else {
+                                $updateBudget->delete();
+                                $deletedCount++;
+                            }
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title('Proses Cleansing Selesai')
+                            ->body("Berhasil memperbaiki {$repairedCount} data budget terputus dan menghapus {$deletedCount} data sampah.")
+                            ->send();
+                    });
                 })
         ];
     }
