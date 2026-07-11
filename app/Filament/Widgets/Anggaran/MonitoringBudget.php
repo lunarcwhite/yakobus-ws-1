@@ -5,6 +5,7 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Event\EventBudgetDetailsHelper;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -190,12 +191,16 @@ class MonitoringBudget extends TableWidget
                     ->label('Design Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget awal')
+                    ->action(EventBudgetDetailsHelper::getDesignBudgetDetailsAction()),
                 TextColumn::make('budget_perencanaan')
                     ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget')
+                    ->action(EventBudgetDetailsHelper::getBudgetDetailsAction()),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
                     ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
