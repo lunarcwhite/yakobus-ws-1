@@ -9,6 +9,11 @@
         <tr>
             <th colspan="9" style="text-align: center; font-weight: bold;">TAHUN AJARAN: {{ $tahunAjaran }}</th>
         </tr>
+        @if(isset($filterBudgetPhase) && $filterBudgetPhase !== 'all')
+        <tr>
+            <th colspan="9" style="text-align: center; font-style: italic;">FASE BUDGET: {{ strtoupper($filterBudgetPhase) }}</th>
+        </tr>
+        @endif
         <tr></tr>
         <tr>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">No</th>
@@ -33,60 +38,63 @@
 
         @foreach($programKerjas as $index => $programKerja)
         @php
-        $itemsAnggaran = $programKerja->anggaranProgramKerja;
-        $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
-        $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
-        $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+        $itemsAnggaran = (isset($filterBudgetPhase) && $filterBudgetPhase === 'design')
+            ? $programKerja->updateAnggaranProgramKerja
+            : $programKerja->anggaranProgramKerja;
+
+        if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
+            $subTotalBaris = $programKerja->custom_total_budget;
+            $valSpp = $programKerja->custom_val_spp;
+            $valBos = $programKerja->custom_val_bos;
+        } else {
+            $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
+            $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+            $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+        }
         $totalBudget += $subTotalBaris;
         $totalSpp += $valSpp;
         $totalBos += $valBos;
         $hasBudget = $itemsAnggaran->isNotEmpty();
         @endphp
         <tr>
-            <td style="border: 1px solid #000000; text-align: center; vertical-align: top;">{{ $index + 1 }}</td>
-            <td style="border: 1px solid #000000; vertical-align: top;">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
-            <td style="border: 1px solid #000000; font-weight: bold; vertical-align: top;">{{ $programKerja->nama_program_kerja }}</td>
-            <td style="border: 1px solid #000000; text-align: right; vertical-align: top;">{{ $subTotalBaris }}</td>
-            <td style="border: 1px solid #000000; text-align: right; vertical-align: top;">{{ $valSpp }}</td>
-            <td style="border: 1px solid #000000; text-align: right; vertical-align: top;">{{ $valBos }}</td>
-            <td style="border: 1px solid #000000; text-align: center; vertical-align: top;">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
-            <td style="border: 1px solid #000000; text-align: center; vertical-align: top;">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
-            <td style="border: 1px solid #000000; vertical-align: top;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
+            <td style="border: 1px solid #000000; text-align: center; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $index + 1 }}</td>
+            <td style="border: 1px solid #000000; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
+            <td style="border: 1px solid #000000; font-weight: bold; vertical-align: top; background-color: #e6f2ff;">{{ $programKerja->nama_program_kerja }}</td>
+            <td style="border: 1px solid #000000; text-align: right; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $subTotalBaris }}</td>
+            <td style="border: 1px solid #000000; text-align: right; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $valSpp }}</td>
+            <td style="border: 1px solid #000000; text-align: right; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $valBos }}</td>
+            <td style="border: 1px solid #000000; text-align: center; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
+            <td style="border: 1px solid #000000; text-align: center; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
+            <td style="border: 1px solid #000000; vertical-align: top; font-weight: bold; background-color: #e6f2ff;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
         </tr>
 
         @if($hasBudget)
         <tr>
             <td></td>
-            <td colspan="8">
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">BUDGET ITEM</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">RATE</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">SUMBER DANA</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">KETERANGAN</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">QTY</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">FREQ</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">VOL</th>
-                            <th style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: right;">TOTAL</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($itemsAnggaran as $item)
-                        <tr>
-                            <td style="border: 1px solid #dcdcdc;">{{ $item->itemAnggaran->nama_item_anggaran ?? 'Item' }}</td>
-                            <td style="border: 1px solid #dcdcdc;">{{ $item->harga_satuan }} / {{ $item->satuanKuantitas->satuan_kuantitas ?? 'satuan' }}</td>
-                            <td style="border: 1px solid #dcdcdc;">{{ $item->sumberDana->sumber_dana ?? '-' }}</td>
-                            <td style="border: 1px solid #dcdcdc;">{{ $item->keterangan ?? '-' }}</td>
-                            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q1_kuantitas ?? 1 }} {{ $item->satuanKuantitas->satuan_kuantitas ?? '-' }}</td>
-                            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q2_frekuensi ?? 1 }} {{ $item->satuanFrekuensi->satuan_frekuensi  ?? '-'}}</td>
-                            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q3_volume ?? 1 }} {{ $item->satuanVolume->satuan_volume ?? '-'}}</td>
-                            <td style="border: 1px solid #dcdcdc; text-align: right; font-weight: bold;">{{ $item->total_budget_line }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">BUDGET ITEM</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">RATE</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">SUMBER DANA</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc;">KETERANGAN</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">QTY</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">FREQ</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: center;">VOL</td>
+            <td style="font-weight: bold; background-color: #f9f9f9; border: 1px solid #dcdcdc; text-align: right;">TOTAL</td>
+        </tr>
+        @foreach($itemsAnggaran as $item)
+        <tr>
+            <td></td>
+            <td style="border: 1px solid #dcdcdc;">{{ $item->itemAnggaran->nama_item_anggaran ?? 'Item' }}</td>
+            <td style="border: 1px solid #dcdcdc;">{{ $item->harga_satuan }} / {{ $item->satuanKuantitas->satuan_kuantitas ?? 'satuan' }}</td>
+            <td style="border: 1px solid #dcdcdc;">{{ $item->sumberDana->sumber_dana ?? '-' }}</td>
+            <td style="border: 1px solid #dcdcdc;">{{ $item->keterangan ?? '-' }}</td>
+            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q1_kuantitas ?? 1 }} {{ $item->satuanKuantitas->satuan_kuantitas ?? '-' }}</td>
+            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q2_frekuensi ?? 1 }} {{ $item->satuanFrekuensi->satuan_frekuensi  ?? '-'}}</td>
+            <td style="border: 1px solid #dcdcdc; text-align: center;">{{ $item->q3_volume ?? 1 }} {{ $item->satuanVolume->satuan_volume ?? '-'}}</td>
+            <td style="border: 1px solid #dcdcdc; text-align: right; font-weight: bold;">{{ $item->total_budget_line }}</td>
+        </tr>
+        @endforeach
+        <tr>
+            <td colspan="9" style="height: 5px;"></td>
         </tr>
         @endif
         @endforeach

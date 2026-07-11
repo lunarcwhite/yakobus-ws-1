@@ -31,6 +31,7 @@ class CetakProgramKerjaInvestasi extends Controller
         $filterOrganization = $request->input('organization', 'all');
         // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
         $filterStatus = $request->input('status_approval', 'all');
+        $filterBudgetPhase = $request->input('budget_phase', 'all');
 
         // HANYA ambil Program Kerja yang memiliki ProgramKerjaInvestasi
         $query = ProgramKerja::has('programKerjaInvestasi')->with([
@@ -42,6 +43,12 @@ class CetakProgramKerjaInvestasi extends Controller
             'anggaranProgramKerja.satuanKuantitas',
             'anggaranProgramKerja.satuanFrekuensi',
             'anggaranProgramKerja.satuanVolume',
+            'updateAnggaranProgramKerja.itemAnggaran',
+            'updateAnggaranProgramKerja.sumberDana',
+            'updateAnggaranProgramKerja.satuanKuantitas',
+            'updateAnggaranProgramKerja.satuanFrekuensi',
+            'updateAnggaranProgramKerja.satuanVolume',
+            'tanggalPelaksanaanKegiatan',
         ]);
 
         // Apply filter organization jika ada
@@ -62,6 +69,39 @@ class CetakProgramKerjaInvestasi extends Controller
             ->orderBy('program_kerja.nama_program_kerja', 'asc')
             ->get();
 
+        if ($filterBudgetPhase && $filterBudgetPhase !== 'all') {
+            foreach ($programKerjas as $programKerja) {
+                $totalBudget = 0;
+                $valSpp = 0;
+                $valBos = 0;
+
+                foreach ($programKerja->tanggalPelaksanaanKegiatan as $event) {
+                    if ($filterBudgetPhase === 'design') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, true);
+                    } elseif ($filterBudgetPhase === 'planning') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, false, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, true);
+                    } elseif ($filterBudgetPhase === 'execution') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, true);
+                    } elseif ($filterBudgetPhase === 'realisasi') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, true);
+                    }
+                }
+
+                $programKerja->custom_total_budget = $totalBudget;
+                $programKerja->custom_val_spp = $valSpp;
+                $programKerja->custom_val_bos = $valBos;
+                $programKerja->has_custom_budget = true;
+            }
+        }
+
         $selectedTahunAjaran = '2026/2027'; // default
 
         // Jika parameter cetak=pdf, generate PDF
@@ -71,6 +111,7 @@ class CetakProgramKerjaInvestasi extends Controller
                 'organization' => $organizations,
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
+                'filterBudgetPhase' => $filterBudgetPhase,
             ];
 
             $pdf = Pdf::loadView('pdf.program-kerja-investasi', $data)
@@ -90,6 +131,7 @@ class CetakProgramKerjaInvestasi extends Controller
                 'organization' => $organizations,
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
+                'filterBudgetPhase' => $filterBudgetPhase,
             ];
 
             return Excel::download(new RekapProgramKerjaInvestasiExport($data), 'Rekap_Program_Kerja_Investasi_' . date('Y-m-d') . '.xlsx');
@@ -103,6 +145,7 @@ class CetakProgramKerjaInvestasi extends Controller
             'filterOrganization' => $filterOrganization,
             'filterStatus' => $filterStatus,
             'statusApproval' => $statusApproval,
+            'filterBudgetPhase' => $filterBudgetPhase,
         ]);
     }
 }

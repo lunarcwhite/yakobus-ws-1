@@ -278,10 +278,19 @@
 
             @forelse($programKerjas as $index => $programKerja)
             @php
-            $itemsAnggaran = $programKerja->anggaranProgramKerja;
-            $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
-            $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
-            $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+            $itemsAnggaran = (isset($filterBudgetPhase) && $filterBudgetPhase === 'design')
+                ? $programKerja->updateAnggaranProgramKerja
+                : $programKerja->anggaranProgramKerja;
+
+            if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
+                $subTotalBaris = $programKerja->custom_total_budget;
+                $valSpp = $programKerja->custom_val_spp;
+                $valBos = $programKerja->custom_val_bos;
+            } else {
+                $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
+                $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+            }
             $totalBudget += $subTotalBaris;
             $hasBudget = $itemsAnggaran->isNotEmpty();
             $totalSpp += $valSpp;
