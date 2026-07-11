@@ -198,7 +198,29 @@ class EventBudgetDetailsHelper
                     </div>";
                 }
 
+                $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'planning']);
+
                 $tableHtml = "
+                    <div style='display: flex; justify-content: flex-end; margin-bottom: 16px;'>
+                        <a href='{$printUrl}' target='_blank' style='
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 8px;
+                            background-color: #d97706;
+                            color: white;
+                            font-weight: 600;
+                            font-size: 0.875rem;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            text-decoration: none;
+                            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                        '>
+                            <svg style='width: 16px; height: 16px;' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'>
+                                <path stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z'></path>
+                            </svg>
+                            Cetak PDF
+                        </a>
+                    </div>
                     <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                         <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                             <thead>
@@ -345,7 +367,29 @@ class EventBudgetDetailsHelper
 
                 $grandTotalFormatted = 'Rp ' . number_format($grandTotal, 0, ',', '.');
 
+                $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'design']);
+
                 $tableHtml = "
+                    <div style='display: flex; justify-content: flex-end; margin-bottom: 16px;'>
+                        <a href='{$printUrl}' target='_blank' style='
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 8px;
+                            background-color: #d97706;
+                            color: white;
+                            font-weight: 600;
+                            font-size: 0.875rem;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            text-decoration: none;
+                            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                        '>
+                            <svg style='width: 16px; height: 16px;' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'>
+                                <path stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z'></path>
+                            </svg>
+                            Cetak PDF
+                        </a>
+                    </div>
                     <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                         <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                             <thead>
