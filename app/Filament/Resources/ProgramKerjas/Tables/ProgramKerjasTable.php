@@ -362,10 +362,15 @@ class ProgramKerjasTable
 
                         foreach ($organizations as $org) {
                             if ($org->tanggal_kunci_design_phase) {
-                                $sum = \App\Models\AnggaranProgramKerja::whereHas('programKerja', function ($q) use ($org) {
+                                $events = TanggalPelaksanaanKegiatan::whereHas('programKerja', function ($q) use ($org) {
                                     $q->where('id_organization', $org->id)
                                         ->where('created_at', '<=', $org->tanggal_kunci_design_phase);
-                                })->sum('total_budget_line');
+                                })->get();
+
+                                $sum = 0.0;
+                                foreach ($events as $event) {
+                                    $sum += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true);
+                                }
 
                                 $org->update(['anggaran_organization' => $sum]);
                                 $totalUpdated++;
