@@ -294,6 +294,18 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="tahun_ajaran">Tahun Ajaran</label>
+                        <select name="tahun_ajaran" id="tahun_ajaran">
+                            <option value="all" {{ $filterTahunAjaran == 'all' ? 'selected' : '' }}>Semua Tahun Ajaran</option>
+                            @foreach ($tahunAjarans as $tahun)
+                            <option value="{{ $tahun->id }}" {{ $filterTahunAjaran == $tahun->id ? 'selected' : '' }}>
+                                {{ $tahun->tahun_pelajaran }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label for="status_approval">Status Approval</label>
                         <select name="status_approval" id="status_approval">
                             <option value="all" {{ $filterStatus == 'all' ? 'selected' : '' }}>Semua Status</option>
@@ -390,7 +402,7 @@
                                 $valBos = $programKerja->custom_val_bos;
                             } else {
                                 $totalAnggaranBaris = $anggaran->sum('total_budget_line');
-                                $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                                $valSpp = $anggaran->filter(fn($item) => $item->id_sumber_dana == $idSpp || is_null($item->id_sumber_dana))->sum('total_budget_line');
                                 $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
                             }
 

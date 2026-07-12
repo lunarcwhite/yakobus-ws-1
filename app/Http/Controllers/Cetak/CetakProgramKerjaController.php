@@ -36,7 +36,8 @@ class CetakProgramKerjaController extends Controller
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');
-        // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
+        $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
+        $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', 'all');
         $filterInvestasi = $request->input('investasi', 'all');
         $filterBudgetPhase = $request->input('budget_phase', 'all');
@@ -55,9 +56,9 @@ class CetakProgramKerjaController extends Controller
         }
 
         // Apply filter tahun ajaran jika ada
-        // if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
-        //     $query->where('id_tahun_pelajaran', $filterTahunAjaran);
-        // }
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $query->where('id_tahun_pelajaran', $filterTahunAjaran);
+        }
 
         // Apply filter status jika ada
         if (filled($filterStatus) && $filterStatus != 'all') {
@@ -111,13 +112,17 @@ class CetakProgramKerjaController extends Controller
         }
 
         // Tentukan tahun ajaran yang ditampilkan
-        $selectedTahunAjaran = '2026/2027'; // default
-        // if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
-        //     $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
-        //     if ($tahunPelajaranObj) {
-        //         $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
-        //     }
-        // }
+        $selectedTahunAjaran = 'Semua Tahun Ajaran';
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
+            if ($tahunPelajaranObj) {
+                $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
+            }
+        } else {
+            if ($latestTahunPelajaran) {
+                $selectedTahunAjaran = $latestTahunPelajaran->tahun_pelajaran;
+            }
+        }
 
         // Jika parameter cetak=pdf, generate PDF
         if ($request->has('cetak') && $request->cetak == 'pdf') {
@@ -127,6 +132,7 @@ class CetakProgramKerjaController extends Controller
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterBudgetPhase' => $filterBudgetPhase,
+                'filterTahunAjaran' => $filterTahunAjaran,
             ];
 
             $pdf = Pdf::loadView('pdf.rekap-program-kerja', $data)
@@ -147,6 +153,7 @@ class CetakProgramKerjaController extends Controller
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterBudgetPhase' => $filterBudgetPhase,
+                'filterTahunAjaran' => $filterTahunAjaran,
             ];
 
             return Excel::download(new RekapProgramKerjaExport($data), 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
@@ -158,7 +165,7 @@ class CetakProgramKerjaController extends Controller
             'organizations' => $organizations,
             'programKerjas' => $programKerjas,
             'filterOrganization' => $filterOrganization,
-            // 'filterTahunAjaran' => $filterTahunAjaran,
+            'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
             'filterInvestasi' => $filterInvestasi,
             'statusApproval' => $statusApproval,
