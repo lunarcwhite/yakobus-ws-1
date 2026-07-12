@@ -18,13 +18,13 @@ class BudgetStat
      */
     public static function getBudgetStats(array $filters = []): Builder
     {
-        $excludeBos = session('dashboard_exclude_bos', true);
-        $excludeInvestasi = session('dashboard_exclude_investasi', true);
-        $onlyBos = session('dashboard_only_bos', false);
-        $onlyInvestasi = session('dashboard_only_investasi', false);
+        $excludeBos = isset($filters['exclude_bos']) ? (bool) $filters['exclude_bos'] : session('dashboard_exclude_bos', true);
+        $excludeInvestasi = isset($filters['exclude_investasi']) ? (bool) $filters['exclude_investasi'] : session('dashboard_exclude_investasi', true);
+        $onlyBos = isset($filters['only_bos']) ? (bool) $filters['only_bos'] : session('dashboard_only_bos', false);
+        $onlyInvestasi = isset($filters['only_investasi']) ? (bool) $filters['only_investasi'] : session('dashboard_only_investasi', false);
 
         $query = AnggaranProgramKerja::query()
-            ->whereNotNull('id_tanggal_pelaksanaan_kegiatan');
+            ->whereHas('tanggalPelaksanaanKegiatan');
 
         if ($onlyBos) {
             $query->whereHas('sumberDana', function ($query) {
@@ -202,13 +202,28 @@ class BudgetStat
 
         $strictPlanning = $filters['strict_planning'] ?? false;
 
-        return $lines->flatMap(function ($line) use ($strictPlanning) {
-            $hasBackup = $line->updateAnggaranProgramKerja !== null;
+        $eventIdsWithBackup = [];
+        $eventIds = $lines->pluck('id_tanggal_pelaksanaan_kegiatan')->filter()->unique()->toArray();
+        if (!empty($eventIds)) {
+            $eventIdsWithBackup = \App\Models\UpdateAnggaranProgramKerja::whereIn('id_tgl_event', $eventIds)
+                ->pluck('id_tgl_event')
+                ->unique()
+                ->flip()
+                ->toArray();
+        }
 
-            $design = $hasBackup ? (float) $line->updateAnggaranProgramKerja->total_budget_line : (float) $line->total_budget_line;
+        return $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup) {
+            $eventHasBackup = isset($eventIdsWithBackup[$line->id_tanggal_pelaksanaan_kegiatan]);
+
+            $design = 0.0;
+            if ($eventHasBackup) {
+                $design = $line->updateAnggaranProgramKerja ? (float) $line->updateAnggaranProgramKerja->total_budget_line : 0.0;
+            } else {
+                $design = (float) $line->total_budget_line;
+            }
 
             $planning = $strictPlanning
-                ? ($hasBackup ? (float) $line->total_budget_line : 0.0)
+                ? ($eventHasBackup ? (float) $line->total_budget_line : 0.0)
                 : (float) $line->total_budget_line;
 
             $approvedPencairan = $line->rincianItemPencairanAnggarans

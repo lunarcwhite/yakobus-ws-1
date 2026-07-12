@@ -5,7 +5,9 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Event\EventBudgetDetailsHelper;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -81,10 +83,25 @@ class MonitoringBudget extends TableWidget
 
                 $faseFilter = $this->filters['fase_berjalan'] ?? null;
                 if ($faseFilter) {
-                    $matchingIds = TanggalPelaksanaanKegiatan::all()
+                    $matchingIdsQuery = TanggalPelaksanaanKegiatan::query()
+                        ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
+                        ->whereNull('program_kerja.deleted_at');
+
+                    if ($orgId) {
+                        $matchingIdsQuery->where('program_kerja.id_organization', $orgId);
+                    }
+
+                    \App\Utils\Database\QueryUtils::applyAccessControl($matchingIdsQuery, 'programKerja');
+                    BudgetPhaseCalculator::applyFilters($matchingIdsQuery, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
+
+                    $matchingIds = $matchingIdsQuery
+                        ->select('tanggal_pelaksanaan_kegiatan.*')
+                        ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
+                        ->get()
                         ->filter(fn($event) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($event) === $faseFilter)
                         ->pluck('id')
                         ->toArray();
+
                     $query->whereIn('tanggal_pelaksanaan_kegiatan.id', $matchingIds);
                 }
 
@@ -174,12 +191,16 @@ class MonitoringBudget extends TableWidget
                     ->label('Design Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget awal')
+                    ->action(EventBudgetDetailsHelper::getDesignBudgetDetailsAction()),
                 TextColumn::make('budget_perencanaan')
                     ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget')
+                    ->action(EventBudgetDetailsHelper::getBudgetDetailsAction()),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
                     ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
@@ -199,7 +220,23 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable(false),
             ])
-            ->filters([])
+            ->filters([
+                Filter::make('selisih_budget')
+                    ->label('Selisih Desain vs Perencanaan')
+                    ->query(function ($query) {
+                        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+                        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
+                        $excludeBos = $exclusions['exclude_bos'];
+                        $onlyBos = $exclusions['only_bos'] ?? false;
+                        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+
+                        $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
+                        $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
+
+                        return $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})");
+                    })
+                    ->toggle()
+            ])
             ->striped();
     }
 }

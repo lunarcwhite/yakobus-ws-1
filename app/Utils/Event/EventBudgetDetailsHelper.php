@@ -18,8 +18,13 @@ class EventBudgetDetailsHelper
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->schema(function (Model $record) {
-                $event = $record->tanggalPelaksanaanKegiatan;
+            ->schema(function (?Model $record = null) {
+                if (!$record) {
+                    return [];
+                }
+                $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+                    ? $record
+                    : $record->tanggalPelaksanaanKegiatan;
                 $budgetItems = $event->anggaranProgramKerja()
                     ->with([
                         'itemAnggaran.kategoriItemAnggaran',
@@ -193,7 +198,29 @@ class EventBudgetDetailsHelper
                     </div>";
                 }
 
+                $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'planning']);
+
                 $tableHtml = "
+                    <div style='display: flex; justify-content: flex-end; margin-bottom: 16px;'>
+                        <a href='{$printUrl}' target='_blank' style='
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 8px;
+                            background-color: #d97706;
+                            color: white;
+                            font-weight: 600;
+                            font-size: 0.875rem;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            text-decoration: none;
+                            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                        '>
+                            <svg style='width: 16px; height: 16px;' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'>
+                                <path stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z'></path>
+                            </svg>
+                            Cetak PDF
+                        </a>
+                    </div>
                     <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                         <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                             <thead>
@@ -241,7 +268,7 @@ class EventBudgetDetailsHelper
             })
             ->tooltip('Klik untuk melihat rincian budget')
             ->money('IDR', locale: 'id')
-            ->label('Budget')
+            ->label('Planning Budget')
             ->description(function (Model $record) {
                 $originalBudget = (float) $record->tanggalPelaksanaanKegiatan->updateAnggaranProgramKerja()->sum('total_budget_line');
                 $currentBudget = (float) $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
@@ -256,5 +283,143 @@ class EventBudgetDetailsHelper
                 return null;
             })
             ->action(self::getBudgetDetailsAction());
+    }
+
+    /**
+     * Get the Filament action configuration to view detailed design event budgets in a modal.
+     */
+    public static function getDesignBudgetDetailsAction(): Action
+    {
+        return Action::make('view_design_budget_details')
+            ->modalHeading('Detail Anggaran Awal (Desain) Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->schema(function (?Model $record = null) {
+                if (!$record) {
+                    return [];
+                }
+                $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+                    ? $record
+                    : $record->tanggalPelaksanaanKegiatan;
+
+                $budgetItems = $event->anggaranProgramKerja()
+                    ->with([
+                        'itemAnggaran.kategoriItemAnggaran',
+                        'sumberDana',
+                        'satuanKuantitas',
+                        'satuanFrekuensi',
+                        'satuanVolume',
+                        'updateAnggaranProgramKerja'
+                    ])
+                    ->get();
+
+                if ($budgetItems->isEmpty()) {
+                    return [
+                        \Filament\Forms\Components\Placeholder::make('no_budget')
+                            ->hiddenLabel()
+                            ->content('Event ini tidak memiliki detail anggaran desain.'),
+                    ];
+                }
+
+                $rows = '';
+                $grandTotal = 0;
+
+                foreach ($budgetItems as $item) {
+                    $original = $item->updateAnggaranProgramKerja;
+
+                    // Fallback to active budget if no backup exists
+                    $q1_val = $original ? $original->q1_kuantitas : $item->q1_kuantitas;
+                    $q2_val = $original ? $original->q2_frekuensi : $item->q2_frekuensi;
+                    $q3_val = $original ? $original->q3_volume : $item->q3_volume;
+                    $harga_val = $original ? $original->harga_satuan : $item->harga_satuan;
+                    $total_val = $original ? $original->total_budget_line : $item->total_budget_line;
+
+                    $grandTotal += $total_val;
+
+                    $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
+                    $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+                    $keterangan = $item->keterangan ? "<div style='font-size: 0.75rem; color: #6b7280; margin-top: 2px;'>{$item->keterangan}</div>" : "";
+
+                    $q1 = "{$q1_val} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
+                    $q2 = "{$q2_val} " . ($item->satuanFrekuensi?->satuan_frekuensi ?? '');
+                    $q3 = "{$q3_val} " . ($item->satuanVolume?->satuan_volume ?? '');
+                    $harga = 'Rp ' . number_format($harga_val, 0, ',', '.');
+                    $sumber = $item->sumberDana?->sumber_dana ?? '-';
+                    $total = 'Rp ' . number_format($total_val, 0, ',', '.');
+
+                    $rows .= "
+                        <tr style='border-bottom: 1px solid #e5e7eb;'>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>
+                                <div>{$namaItem}</div>
+                                {$keterangan}
+                            </td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q2}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q3}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: right;'>{$harga}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$sumber}</td>
+                            <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right;'>{$total}</td>
+                        </tr>
+                    ";
+                }
+
+                $grandTotalFormatted = 'Rp ' . number_format($grandTotal, 0, ',', '.');
+
+                $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'design']);
+
+                $tableHtml = "
+                    <div style='display: flex; justify-content: flex-end; margin-bottom: 16px;'>
+                        <a href='{$printUrl}' target='_blank' style='
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 8px;
+                            background-color: #d97706;
+                            color: white;
+                            font-weight: 600;
+                            font-size: 0.875rem;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            text-decoration: none;
+                            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                        '>
+                            <svg style='width: 16px; height: 16px;' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'>
+                                <path stroke-linecap='round' stroke-linejoin='round' d='M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z'></path>
+                            </svg>
+                            Cetak PDF
+                        </a>
+                    </div>
+                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rows}
+                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                    <td colspan='7' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Budget Awal (Desain):</td>
+                                    <td style='padding: 16px 12px; font-size: 1.125rem; font-weight: 800; color: #111827; text-align: right;'>{$grandTotalFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                ";
+
+                return [
+                    \Filament\Forms\Components\Placeholder::make('budget_table')
+                        ->hiddenLabel()
+                        ->content(new HtmlString($tableHtml)),
+                ];
+            });
     }
 }

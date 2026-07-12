@@ -93,10 +93,27 @@ class SubmitPerencanaanProjectController extends Controller
             'satuanFrekuensi',
             'satuanVolume',
             'sumberDana',
+            'updateAnggaranProgramKerja.sumberDana',
         ])
             ->where('id_program_kerja', $projectId)
             ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
             ->get();
+
+        if ($request->get('phase') === 'design') {
+            foreach ($anggarans as $anggaran) {
+                $backup = $anggaran->updateAnggaranProgramKerja;
+                if ($backup) {
+                    $anggaran->q1_kuantitas = $backup->q1_kuantitas;
+                    $anggaran->q2_frekuensi = $backup->q2_frekuensi;
+                    $anggaran->q3_volume = $backup->q3_volume;
+                    $anggaran->harga_satuan = $backup->harga_satuan;
+                    $anggaran->total_budget_line = $backup->total_budget_line;
+                    if ($backup->sumberDana) {
+                        $anggaran->setRelation('sumberDana', $backup->sumberDana);
+                    }
+                }
+            }
+        }
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'))
             ->setPaper('a4', 'landscape')

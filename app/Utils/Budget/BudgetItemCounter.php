@@ -49,7 +49,10 @@ class BudgetItemCounter
         $anggaran = AnggaranProgramKerja::class;
 
         if ($desain) {
-            $anggaran = UpdateAnggaranProgramKerja::class;
+            $hasBackup = UpdateAnggaranProgramKerja::where('id_program_kerja', $id)->exists();
+            if ($hasBackup) {
+                $anggaran = UpdateAnggaranProgramKerja::class;
+            }
         }
         return $anggaran::where('id_program_kerja', $id)
             ->with([

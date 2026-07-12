@@ -14,6 +14,8 @@ use App\Utils\Formater\ProgramKerjaPicPicker;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Exports\RekapProgramKerjaExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CetakProgramKerjaController extends Controller
 {
@@ -37,12 +39,14 @@ class CetakProgramKerjaController extends Controller
         // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
         $filterStatus = $request->input('status_approval', 'all');
         $filterInvestasi = $request->input('investasi', 'all');
+        $filterBudgetPhase = $request->input('budget_phase', 'all');
 
         $query = ProgramKerja::with([
             'organization',
             'aktor.employee',
             'aktor.darci',
             'anggaranProgramKerja',
+            'tanggalPelaksanaanKegiatan',
         ]);
 
         // Apply filter organization jika ada
@@ -73,6 +77,39 @@ class CetakProgramKerjaController extends Controller
             ->orderBy('program_kerja.nama_program_kerja', 'asc')
             ->get();
 
+        if ($filterBudgetPhase && $filterBudgetPhase !== 'all') {
+            foreach ($programKerjas as $programKerja) {
+                $totalBudget = 0;
+                $valSpp = 0;
+                $valBos = 0;
+
+                foreach ($programKerja->tanggalPelaksanaanKegiatan as $event) {
+                    if ($filterBudgetPhase === 'design') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, true);
+                    } elseif ($filterBudgetPhase === 'planning') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, false, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, true);
+                    } elseif ($filterBudgetPhase === 'execution') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, true);
+                    } elseif ($filterBudgetPhase === 'realisasi') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, true);
+                    }
+                }
+
+                $programKerja->custom_total_budget = $totalBudget;
+                $programKerja->custom_val_spp = $valSpp;
+                $programKerja->custom_val_bos = $valBos;
+                $programKerja->has_custom_budget = true;
+            }
+        }
+
         // Tentukan tahun ajaran yang ditampilkan
         $selectedTahunAjaran = '2026/2027'; // default
         // if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
@@ -89,6 +126,7 @@ class CetakProgramKerjaController extends Controller
                 'organization' => $organizations,
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
+                'filterBudgetPhase' => $filterBudgetPhase,
             ];
 
             $pdf = Pdf::loadView('pdf.rekap-program-kerja', $data)
@@ -101,6 +139,19 @@ class CetakProgramKerjaController extends Controller
             return $pdf->stream('Rekap_Program_Kerja_' . date('Y-m-d') . '.pdf');
         }
 
+        // Jika parameter cetak=excel, generate Excel
+        if ($request->has('cetak') && $request->cetak == 'excel') {
+            $data = [
+                'programKerjas' => $programKerjas,
+                'organization' => $organizations,
+                'tahunPelajaran' => $tahunAjarans,
+                'tahunAjaran' => $selectedTahunAjaran,
+                'filterBudgetPhase' => $filterBudgetPhase,
+            ];
+
+            return Excel::download(new RekapProgramKerjaExport($data), 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
+        }
+
         // Tampilkan halaman view dengan filter dan preview
         return view('cetak.rekap-program-kerja', [
             'tahunAjarans' => $tahunAjarans,
@@ -111,6 +162,7 @@ class CetakProgramKerjaController extends Controller
             'filterStatus' => $filterStatus,
             'filterInvestasi' => $filterInvestasi,
             'statusApproval' => $statusApproval,
+            'filterBudgetPhase' => $filterBudgetPhase,
         ]);
     }
 

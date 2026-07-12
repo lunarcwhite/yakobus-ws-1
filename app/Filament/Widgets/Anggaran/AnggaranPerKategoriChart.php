@@ -39,27 +39,25 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     //     return Auth::user()->hasAnyRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'PIC']);
     // }
 
-    protected function syncSessionFilters(): void
+    protected function getExclusions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
-        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
-        session([
-            'dashboard_exclude_bos' => $exclusions['exclude_bos'],
-            'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
-            'dashboard_only_bos' => $exclusions['only_bos'] ?? false,
-            'dashboard_only_investasi' => $exclusions['only_investasi'] ?? false,
-        ]);
+        return BudgetPhaseCalculator::determineExclusions($currentFilter);
     }
 
     protected function getHeading(): string
     {
-        $this->syncSessionFilters();
         $orgId = $this->filters['organization_id'] ?? null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+        $exclusions = $this->getExclusions();
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
             'strict_planning' => $strictPlanning,
+            'exclude_bos' => $exclusions['exclude_bos'],
+            'exclude_investasi' => $exclusions['exclude_investasi'],
+            'only_bos' => $exclusions['only_bos'] ?? false,
+            'only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
 
         $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
@@ -81,11 +79,15 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $this->syncSessionFilters();
         $orgId = $this->filters['organization_id'] ?? null;
+        $exclusions = $this->getExclusions();
 
         $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
-            'organization_id' => $orgId
+            'organization_id' => $orgId,
+            'exclude_bos' => $exclusions['exclude_bos'],
+            'exclude_investasi' => $exclusions['exclude_investasi'],
+            'only_bos' => $exclusions['only_bos'] ?? false,
+            'only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
 
         return [
