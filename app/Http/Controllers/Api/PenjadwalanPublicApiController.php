@@ -508,7 +508,7 @@ class PenjadwalanPublicApiController extends Controller
         $query = PenjadwalanEfektif::with(['organization', 'kategoriPenjadwalan', 'kelas']);
 
         if ($request->filled('nama')) {
-            $query->where('nama', 'like', '%'.$request->nama.'%');
+            $query->where('nama', 'like', '%' . $request->nama . '%');
         }
 
         if ($request->filled('id_unit')) {
@@ -900,13 +900,13 @@ class PenjadwalanPublicApiController extends Controller
                     if ($role === 'PIC' && $targetUserId) {
                         $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($targetUserId) {
                             $sq->whereHas('employee', fn($e) => $e->where('user_id', $targetUserId))
-                               ->where('id_peran', PicProject::getId());
+                                ->where('id_peran', PicProject::getId());
                         })->pluck('id_organization')->toArray();
                         $orgIds = array_merge($orgIds, $picOrgIds);
                     }
 
                     if (!empty($orgIds)) {
-                        $query->whereHas('kelas', function($q) use ($orgIds) {
+                        $query->whereHas('kelas', function ($q) use ($orgIds) {
                             $q->whereIn('id_organization', array_unique($orgIds));
                         });
                     } else {
@@ -921,7 +921,7 @@ class PenjadwalanPublicApiController extends Controller
         }
 
         $schedules = $query->get()->sortBy(function ($jadwal) {
-            return optional($jadwal->kelas)->nama_kelas.'-'.$jadwal->nama_hari;
+            return optional($jadwal->kelas)->nama_kelas . '-' . $jadwal->nama_hari;
         });
 
         $mapped = $schedules->map(function ($jadwal) {

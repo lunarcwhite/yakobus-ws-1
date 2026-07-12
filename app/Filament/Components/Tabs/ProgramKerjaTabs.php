@@ -3,12 +3,14 @@
 namespace App\Filament\Components\Tabs;
 
 use App\Enums\StatusApproval;
+use App\Enums\StatusFrekuensi;
 use App\Filament\Components\Section\LayoutWithRevisionSection;
 use App\Filament\Components\Fields\StatusKepemilikanText;
 use App\Utils\Budget\AnggaranLinkHelper;
 use App\Utils\ProgramKerja\ColoringNamaProgramKerjaBasedOnPriority;
 use App\Utils\Budget\DisplayBudgetWithJustifyContentHelper;
 use App\Models\BiWeeklyDates;
+use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -63,10 +65,12 @@ class ProgramKerjaTabs
         return [
             self::informasiProjectTab($user),
             self::outcomeTab(),
-            self::tanggalPelaksanaanTab($edit),
+            self::tanggalPelaksanaanDesignTab(),
+            self::tanggalPelaksanaanPlanningTab($edit),
             self::projectPhaseTab(),
             self::raciTab(),
-            self::projectBudgetTab(),
+            self::projectBudgetDesignTab(),
+            self::projectBudgetPlanningTab(),
             self::overlapDateTab(),
         ];
     }
@@ -240,9 +244,9 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function tanggalPelaksanaanTab(bool $edit): Tab
+    protected static function tanggalPelaksanaanDesignTab(): Tab
     {
-        return Tab::make('Tanggal pelaksanaan project')
+        return Tab::make('Tanggal pelaksanaan (Desain)')
             ->badge(function ($record) {
                 $jumlah = $record->revisiProgramKerja
                     ->where('bagian_yang_perlu_direvisi', 'Tanggal pelaksanaan event')
@@ -256,7 +260,7 @@ class ProgramKerjaTabs
             })
             ->schema([
                 LayoutWithRevisionSection::make(
-                    'Tanggal pelaksanaan event',
+                    'Tanggal pelaksanaan event (Design Phase)',
                     'Tanggal pelaksanaan event',
                     [
                         Group::make()->schema([
@@ -268,25 +272,135 @@ class ProgramKerjaTabs
                                 ->date('d F Y'),
                         ])->columns(2),
 
-                        RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+
+                        RepeatableEntry::make('designTanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
-                            // ->table([
-                            //     TableColumn::make('Nama event'),
-                            //     TableColumn::make('Event start date'),
-                            //     TableColumn::make('Event end date'),
-                            // ])
+                            ->schema([
+                                Section::make(fn($get) => $get('nama_kegiatan') ?? 'Event')
+                                    ->collapsed()
+                                    ->collapsible()
+                                    ->schema([
+                                        Group::make()
+                                            ->schema([
+                                                TextEntry::make('id')
+                                                    ->hidden(),
+                                                TextEntry::make('nama_kegiatan')
+                                                    ->label('Event'),
+                                                TextEntry::make('frekuensi')
+                                                    ->label('Frekuensi pelaksanaan event')
+                                                    ->belowContent(function ($state, Get $get) {
+                                                        $idEvent = $get('id');
+                                                        $frekuensiVal = is_object($state) ? $state->value : $state;
+                                                        if ($frekuensiVal == 4) {
+                                                            $biWeeklyDate = \App\Models\BiWeeklyDatesDesain::where('id_tgl_event', $idEvent)->first()
+                                                                ?? BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                                            if ($biWeeklyDate) {
+                                                                return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
+                                                            }
+                                                        }
+
+                                                        return null;
+                                                    }),
+                                            ])->columns(2),
+                                        Group::make()
+                                            ->schema([
+                                                TextEntry::make('pelaksanaan_termasuk_hari_weekend')
+                                                    ->hiddenLabel()
+                                                    ->formatStateUsing(
+                                                        fn() => 'Pelaksanaan event termasuk di hari weekend'
+                                                    )
+                                                    ->visible(
+                                                        function ($state) {
+                                                            return $state === 1;
+                                                        }
+                                                    )
+                                                    ->color('info')
+                                                    ->icon('heroicon-o-check-circle'),
+                                            ])->columns(2),
+                                        Group::make()->schema([
+                                            TextEntry::make('tanggal_mulai_kegiatan')
+                                                ->label('Event start date')
+                                                ->date('d F Y'),
+                                            TextEntry::make('tanggal_selesai_kegiatan')
+                                                ->label('Event end date')
+                                                ->date('d F Y'),
+                                        ])->columns(2),
+                                        Group::make()->schema([
+                                            TextEntry::make('jam_mulai')
+                                                ->label('Jam mulai event'),
+                                            TextEntry::make('jam_selesai')
+                                                ->label('Jam selesai event'),
+                                        ])->columns(2),
+                                        RepeatableEntry::make('sasaranPeserta')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Peserta event'),
+                                                TableColumn::make('Jumlah peserta'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
+                                                TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                                            ])
+                                            ->placeholder('Event tidak memiliki peserta'),
+                                    ]),
+                            ])
+                            ->label('')
+                            ->placeholder('Project tidak memiliki tanggal pelaksanaan event Desain'),
+                    ],
+                ),
+            ]);
+    }
+
+    protected static function tanggalPelaksanaanPlanningTab(bool $edit): Tab
+    {
+        return Tab::make('Tanggal pelaksanaan (Perencanaan)')
+            ->schema([
+                Group::make()->schema([
+                    TextEntry::make('tanggal_mulai_rentang_program')
+                        ->label('Project start date')
+                        ->date('d F Y'),
+                    TextEntry::make('tanggal_selesai_rentang_program')
+                        ->label('Project end date')
+                        ->date('d F Y'),
+                ])->columns(2),
+
+                RepeatableEntry::make('tanggalPelaksanaanKegiatan')
+                    ->hiddenLabel()
+                    ->schema([
+                        Section::make(function ($record) {
+                            $budget = '';
+                            if ($record && method_exists($record, 'anggaranProgramKerja')) {
+                                $adaBudget = $record->anggaranProgramKerja()->exists();
+                                if ($adaBudget) {
+                                    $budget = " - Budget: " . \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja()->sum('total_budget_line'));
+                                }
+                            }
+                            return ($record?->nama_kegiatan ?? 'Event') . $budget;
+                        })
+                            ->collapsed()
+                            ->collapsible()
                             ->schema([
                                 Group::make()
                                     ->schema([
                                         TextEntry::make('id')
                                             ->hidden(),
                                         TextEntry::make('nama_kegiatan')
+                                            ->belowContent(function ($record) {
+                                                return $record->nama_sub_kegiatan ?? null;
+                                            })
                                             ->label('Event'),
+                                        TextEntry::make('employee.nama')
+                                            ->placeholder('Belum diset')
+                                            ->label('PIC Event'),
+                                        TextEntry::make('lokasi_kegiatan')
+                                            ->placeholder('Tidak di set')
+                                            ->label('Lokasi event'),
                                         TextEntry::make('frekuensi')
                                             ->label('Frekuensi pelaksanaan event')
                                             ->belowContent(function ($state, Get $get) {
                                                 $idEvent = $get('id');
-                                                if ($state->value == 4) {
+                                                $frekuensiVal = is_object($state) ? $state->value : $state;
+                                                if ($frekuensiVal == 4) {
                                                     $biWeeklyDate = BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
                                                     if ($biWeeklyDate) {
                                                         return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
@@ -302,10 +416,6 @@ class ProgramKerjaTabs
                                                     ->visible(function () use ($edit) {
                                                         return $edit;
                                                     })
-
-                                                // ->url(function () {
-                                                //     return $this->getResource()::getUrl('view', ['record' => $this->getRecord()]);
-                                                // }),
                                             )
                                             ->suffixAction(
                                                 Action::make('submit_event')
@@ -331,49 +441,78 @@ class ProgramKerjaTabs
                                             )
                                             ->visible(
                                                 function ($state) {
-                                                    if ($state === 1) {
-                                                        return true;
-                                                    } else {
-                                                        return false;
-                                                    }
+                                                    return $state === 1;
                                                 }
                                             )
                                             ->color('info')
                                             ->icon('heroicon-o-check-circle'),
                                     ])->columns(2),
-                                Group::make()->schema([
-                                    TextEntry::make('tanggal_mulai_kegiatan')
-                                        ->label('Event start date')
-                                        ->date('d F Y'),
-                                    TextEntry::make('tanggal_selesai_kegiatan')
-                                        ->label('Event end date')
-                                        ->date('d F Y'),
-                                ])->columns(2),
-                                Group::make()->schema([
-                                    TextEntry::make('jam_mulai')
-                                        ->label('Jam mulai event'),
-                                    TextEntry::make('jam_selesai')
-                                        ->label('Jam selesai event'),
-                                ])->columns(2),
+                                Group::make()
+                                    ->hidden(function (TanggalPelaksanaanKegiatan $record) {
+                                        return StatusFrekuensi::isMultiTanggalValue($record->frekuensi);
+                                    })
+                                    ->schema([
+                                        TextEntry::make('tanggal_mulai_kegiatan')
+                                            ->label('Event start date')
+                                            ->date('d F Y'),
+                                        TextEntry::make('tanggal_selesai_kegiatan')
+                                            ->label('Event end date')
+                                            ->date('d F Y'),
+                                        TextEntry::make('jam_mulai')
+                                            ->label('Jam mulai event'),
+                                        TextEntry::make('jam_selesai')
+                                            ->label('Jam selesai event'),
+                                    ])->columns(2),
+                                Group::make()
+                                    ->visible(function (TanggalPelaksanaanKegiatan $record) {
+                                        return StatusFrekuensi::isMultiTanggalValue($record->frekuensi);
+                                    })
+                                    ->schema([
+                                        RepeatableEntry::make('tanggalFrekuensiPelaksanaanProject')
+                                            ->label('Tanggal pelaksaan')
+                                            ->table([
+                                                TableColumn::make('Event start date'),
+                                                TableColumn::make('Event end date'),
+                                                TableColumn::make('Jam mulai'),
+                                                TableColumn::make('Jam selesai'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('tanggal_mulai')
+                                                    ->label('Event start date')
+                                                    ->date('d M Y'),
+                                                TextEntry::make('tanggal_selesai')
+                                                    ->label('Event end date')
+                                                    ->date('d M Y'),
+                                                TextEntry::make('jam_mulai')
+                                                    ->label('Jam mulai'),
+                                                TextEntry::make('jam_selesai')
+                                                    ->label('Jam selesai'),
+                                            ]),
+                                    ])->columnSpanFull(),
+                                RepeatableEntry::make('kegiatanOutputKunci')
+                                    ->hiddenLabel()
+                                    ->table([
+                                        TableColumn::make('Output kunci'),
+                                    ])
+                                    ->schema([
+                                        TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
+                                    ])
+                                    ->placeholder('Event tidak memiliki output kunci'),
                                 RepeatableEntry::make('sasaranPeserta')
                                     ->hiddenLabel()
                                     ->table([
                                         TableColumn::make('Peserta event'),
                                         TableColumn::make('Jumlah peserta'),
-                                        // TableColumn::make('Satuan peserta'),
                                     ])
                                     ->schema([
                                         TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
                                         TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
-                                        // TextEntry::make('satuanPeserta.satuan_peserta')->label('Peserta'),
                                     ])
                                     ->placeholder('Event tidak memiliki peserta'),
-                            ])
-
-                            ->label('')
-                            ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
-                    ],
-                ),
+                            ]),
+                    ])
+                    ->label('')
+                    ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
             ]);
     }
 
@@ -492,9 +631,103 @@ class ProgramKerjaTabs
             ]);
     }
 
-    protected static function projectBudgetTab(): Tab
+    protected static function projectBudgetPlanningTab(): Tab
     {
-        return Tab::make('Project budget')
+        return Tab::make('Project budget (Perencanaan)')
+            ->schema([
+                TextEntry::make('total_budget')
+                    ->label('Total budget')
+                    ->weight('bold')
+                    ->default('Rp 0')
+                    ->belowContent(function ($state, $record) {
+                        if ($state == 'Rp 0') {
+                            return AnggaranLinkHelper::make($record);
+                        } else {
+                            return AnggaranLinkHelper::make(
+                                record: $record,
+                                isEdit: true
+                            );
+                        }
+                    })
+                    ->color('primary'),
+                RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
+                    ->hiddenLabel()
+                    ->schema([
+                        Section::make(function ($get) {
+
+                            $fullString = $get('nama_kegiatan') ?? 'Event';
+
+                            return DisplayBudgetWithJustifyContentHelper::render($fullString);
+                        })
+                            ->collapsed()
+                            ->collapsible()
+                            ->schema([
+                                TextEntry::make('nama_kegiatan')
+                                    ->hiddenLabel()
+                                    ->hidden()
+                                    ->weight('bold')
+                                    ->color('primary'),
+                                RepeatableEntry::make('budgetCategories')
+                                    ->hiddenLabel()
+                                    ->schema([
+                                        TextEntry::make('nama_kategori')
+                                            ->formatStateUsing(function ($state) {
+                                                return DisplayBudgetWithJustifyContentHelper::render($state, 'end');
+                                            })
+                                            ->hiddenLabel()
+                                            ->weight('bold')
+                                            ->color('info'),
+                                        RepeatableEntry::make('items')
+                                            ->hiddenLabel()
+                                            ->table([
+                                                TableColumn::make('Budget item'),
+                                                TableColumn::make('Rate'),
+                                                TableColumn::make('Keterangan'),
+                                                TableColumn::make('Qty'),
+                                                TableColumn::make('Freq'),
+                                                TableColumn::make('Vol'),
+                                                TableColumn::make('Total'),
+                                            ])
+                                            ->schema([
+                                                TextEntry::make('nama_item_anggaran')
+                                                    ->label('Item Anggaran')
+                                                    ->placeholder('-'),
+                                                TextEntry::make('harga_satuan')
+                                                    ->label('Rate')
+                                                    ->html()
+                                                    ->placeholder('-'),
+                                                TextEntry::make('keterangan')
+                                                    ->label('Keterangan')
+                                                    ->placeholder('-'),
+
+                                                TextEntry::make('qty')->label('Q1')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
+
+                                                TextEntry::make('freq')->label('Q2')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
+
+                                                TextEntry::make('vol')->label('Q3')
+                                                    ->numeric()
+                                                    ->placeholder('-'),
+
+                                                TextEntry::make('total_budget_line')
+                                                    ->label('Total')
+                                                    ->money('IDR', locale: 'id')
+                                                    ->placeholder('-'),
+                                            ]),
+                                    ]),
+                            ]),
+                    ])
+                    ->label('')
+                    ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
+            ]);
+    }
+
+    protected static function projectBudgetDesignTab(): Tab
+    {
+        return Tab::make('Project budget (Desain)')
             ->badge(function ($record) {
                 $jumlah = $record->revisiProgramKerja
                     ->where('bagian_yang_perlu_direvisi', 'Budget project')
@@ -509,25 +742,15 @@ class ProgramKerjaTabs
             ->schema([
                 LayoutWithRevisionSection::make(
 
-                    'Event budget distribution',
+                    'Event budget distribution (Design Phase)',
                     'Budget project',
                     [
-                        TextEntry::make('total_budget')
-                            ->label('Total budget')
+                        TextEntry::make('total_design_budget')
+                            ->label('Total budget awal')
                             ->weight('bold')
                             ->default('Rp 0')
-                            ->belowContent(function ($state, $record) {
-                                if ($state == 'Rp 0') {
-                                    return AnggaranLinkHelper::make($record);
-                                } else {
-                                    return AnggaranLinkHelper::make(
-                                        record: $record,
-                                        isEdit: true
-                                    );
-                                }
-                            })
                             ->color('primary'),
-                        RepeatableEntry::make('budgetGroupedTanggalPelaksanaanKegiatan')
+                        RepeatableEntry::make('designBudgetGroupedTanggalPelaksanaanKegiatan')
                             ->hiddenLabel()
                             ->schema([
                                 Section::make(function ($get) {
@@ -593,25 +816,14 @@ class ProgramKerjaTabs
                                                             ->label('Total')
                                                             ->money('IDR', locale: 'id')
                                                             ->placeholder('-'),
-                                                        // ->suffixAction(
-                                                        //     Action::make('delete_note_')
-                                                        //         ->icon('heroicon-m-trash')
-                                                        //         ->color('danger')
-                                                        //         ->tooltip('Hapus catatan ini')
-                                                        //         ->requiresConfirmation()
-                                                        //         ->modalHeading('Hapus Catatan?')
-                                                        //         ->action(function ($state) {
-                                                        //             dd($state);
-                                                        //         })
-                                                        // )
                                                     ]),
                                             ]),
-                                    ])
-                                    ->columnSpanFull(),
+                                    ]),
                             ])
-                            ->columnSpanFull(),
+                            ->label('')
+                            ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
                     ],
-                )->columnSpanFull(),
+                ),
             ]);
     }
 

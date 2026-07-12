@@ -466,5 +466,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 ->info()
                 ->send();
         }
+
+        // 6. Jalankan pemulihan data aktivitas kunci (jika ada yang terhapus)
+        app(\App\Services\SyncLinimasa::class)->execute($record, $employeeId, false);
     }
 }

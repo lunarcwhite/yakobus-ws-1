@@ -112,6 +112,21 @@ class ViewProgramKerja extends ViewRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
+        $resultDesign = BudgetItemCounter::count($idProgram, true);
+        $record->designBudgetGroupedTanggalPelaksanaanKegiatan = $resultDesign['tanggalPelaksanaanGrouped'];
+        $record->total_design_budget = $resultDesign['total_budget'];
+
+        $hasDesignEvents = \App\Models\TanggalPelaksanaanKegiatanDesain::where('id_program_kerja', $idProgram)->exists();
+        if ($hasDesignEvents) {
+            $record->designTanggalPelaksanaanKegiatan = \App\Models\TanggalPelaksanaanKegiatanDesain::where('id_program_kerja', $idProgram)
+                ->with(['sasaranPeserta', 'biWeeklyDates'])
+                ->get();
+        } else {
+            $record->designTanggalPelaksanaanKegiatan = $record->tanggalPelaksanaanKegiatan()
+                ->with(['sasaranPeserta', 'biWeeklyDates'])
+                ->get();
+        }
+
 
         // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker - CACHED)
         $raw = app(DraftProgramKerjaScheduleConflict::class)

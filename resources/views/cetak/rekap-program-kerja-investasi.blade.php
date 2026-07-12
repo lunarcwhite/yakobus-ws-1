@@ -304,6 +304,16 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label for="budget_phase">Fase Budget</label>
+                        <select name="budget_phase" id="budget_phase">
+                            <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
+                            <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
+                            <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
+                            <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
+                            <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="btn-container">
@@ -315,6 +325,9 @@
                     </button>
                     <button type="button" class="btn btn-success" onclick="cetakPDF()">
                         Cetak PDF
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="exportExcel()">
+                        Export Excel
                     </button>
                 </div>
             </form>
@@ -367,11 +380,19 @@
                             <td><strong>{{ $programKerja->nama_program_kerja }}</strong></td>
 
                             @php
-                            $anggaran = $programKerja->anggaranProgramKerja;
-                            $totalAnggaranBaris = $anggaran->sum('total_budget_line');
+                            $anggaran = (isset($filterBudgetPhase) && $filterBudgetPhase === 'design')
+                                ? $programKerja->updateAnggaranProgramKerja
+                                : $programKerja->anggaranProgramKerja;
 
-                            $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
-                            $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                            if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
+                                $totalAnggaranBaris = $programKerja->custom_total_budget;
+                                $valSpp = $programKerja->custom_val_spp;
+                                $valBos = $programKerja->custom_val_bos;
+                            } else {
+                                $totalAnggaranBaris = $anggaran->sum('total_budget_line');
+                                $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                                $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                            }
 
                             $totalBudget += $totalAnggaranBaris;
                             $totalSpp += $valSpp;
@@ -459,6 +480,7 @@
         function resetForm() {
             document.getElementById('organization').value = 'all';
             document.getElementById('status_approval').value = 'all';
+            document.getElementById('budget_phase').value = 'all';
             document.getElementById('filterForm').submit();
         }
 
@@ -466,14 +488,33 @@
             const form = document.getElementById('filterForm');
             const organization = document.getElementById('organization').value;
             const statusApproval = document.getElementById('status_approval').value;
+            const budgetPhase = document.getElementById('budget_phase').value;
 
             // Buat URL dengan parameter cetak=pdf
             const url = new URL(form.action);
             url.searchParams.set('organization', organization);
             url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('budget_phase', budgetPhase);
             url.searchParams.set('cetak', 'pdf');
 
             // Buka di tab baru
+            window.open(url.toString(), '_blank');
+        }
+
+        function exportExcel() {
+            const form = document.getElementById('filterForm');
+            const organization = document.getElementById('organization').value;
+            const statusApproval = document.getElementById('status_approval').value;
+            const budgetPhase = document.getElementById('budget_phase').value;
+
+            // Buat URL dengan parameter cetak=excel
+            const url = new URL(form.action);
+            url.searchParams.set('organization', organization);
+            url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('budget_phase', budgetPhase);
+            url.searchParams.set('cetak', 'excel');
+
+            // Buka di tab baru / trigger download
             window.open(url.toString(), '_blank');
         }
     </script>

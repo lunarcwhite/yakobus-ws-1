@@ -23,6 +23,9 @@ class OrganizationForm
                         TextInput::make('nama_organization')
                             ->label('Nama singkatan')
                             ->required(),
+                        TextInput::make('anggaran_awal')
+                            ->label('Budget Awal')
+                            ->numeric(),
                         Select::make('kategori')
                             ->options(function () {
                                 return KategoriOrganization::getOptions();

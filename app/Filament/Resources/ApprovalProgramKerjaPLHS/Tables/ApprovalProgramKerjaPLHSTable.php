@@ -66,23 +66,19 @@ class ApprovalProgramKerjaPLHSTable
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->alignCenter(),
 
-            TextColumn::make('total_budget_unit')
-                ->label('Total budget unit')
+            TextColumn::make('anggaran_awal')
+                ->label('Plafon Awal')
                 ->money('IDR', locale: 'id')
-                ->state(function ($record) {
-                    if (!isset(self::$memoizedGrandTotal[$record->id])) {
-                        self::$memoizedGrandTotal[$record->id] = BudgetStat::getGrandTotalOwnerUnit([
-                            'organization_id' => $record->id
-                        ]);
-                    }
-                    return self::$memoizedGrandTotal[$record->id];
-                })
+                ->tooltip('Nilai awal pagu anggaran (Plafon Awal) yang diatur di master unit.')
                 ->alignCenter(),
 
             TextColumn::make('anggaran_organization')
                 ->label('Plafon Unit')
                 ->color('gray')
                 ->money('IDR', locale: 'id')
+                ->state(function ($record) {
+                    return \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($record->id);
+                })
                 ->description(function (Organization $record) {
                     if (!isset(self::$memoizedPlafonHtml[$record->id])) {
                         $html = OrganizationValidationBadgeHelper::plafonBadge($record->id)?->toHtml() ?? '';
@@ -90,6 +86,29 @@ class ApprovalProgramKerjaPLHSTable
                     }
                     return self::$memoizedPlafonHtml[$record->id];
                 })
+                ->tooltip('Dihitung berdasarkan total budget fase Desain untuk event-event yang disetujui (Excl. BOS & Investasi).')
+                ->alignCenter(),
+
+            TextColumn::make('total_budget_unit')
+                ->label('Total budget unit')
+                ->money('IDR', locale: 'id')
+                ->state(function ($record) {
+                    // source data as planning budget (getPlanningBudget)
+                    $events = \App\Models\TanggalPelaksanaanKegiatan::query()
+                        ->whereHas('programKerja', function ($q) use ($record) {
+                            $q->whereNull('deleted_at')
+                                ->doesntHave('programKerjaInvestasi')
+                                ->where('id_organization', $record->id);
+                        })
+                        ->get();
+
+                    $total = 0.0;
+                    foreach ($events as $event) {
+                        $total += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true);
+                    }
+                    return $total;
+                })
+                ->tooltip('Dihitung berdasarkan total budget fase Perencanaan (Excl. BOS & Investasi).')
                 ->alignCenter(),
 
             TextColumn::make('validasi_isu')

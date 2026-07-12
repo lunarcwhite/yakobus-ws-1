@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Event;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
 use App\Utils\Event\GenerateOccuranceDatesProject;
+use App\Filament\Pages\Event\MonitoringDuplikatBudget;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -41,6 +42,18 @@ class MonitoringEvent extends Page implements HasTable
     protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Monitoring Event';
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('monitoring_duplikat_budget')
+                ->label('Monitoring Duplikat Budget')
+                ->color('warning')
+                ->icon('heroicon-o-exclamation-triangle')
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                ->url(fn(): string => MonitoringDuplikatBudget::getUrl()),
+        ];
+    }
 
     public static function table(Table $table): Table
     {

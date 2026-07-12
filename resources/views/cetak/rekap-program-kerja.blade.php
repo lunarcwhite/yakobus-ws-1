@@ -327,6 +327,16 @@
                         <option value="non-investasi" {{ $filterInvestasi == 'non-investasi' ? 'selected' : '' }}>Hanya Project Non-Investasi</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="budget_phase">Fase Budget</label>
+                    <select name="budget_phase" id="budget_phase">
+                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
+                        <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
+                        <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
+                        <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
+                        <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
+                    </select>
+                </div>
         </div>
 
         <div class="btn-container">
@@ -352,6 +362,14 @@
                     </path>
                 </svg>
                 Cetak PDF
+            </button>
+            <button type="button" class="btn btn-success" onclick="exportExcel()">
+                <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                    </path>
+                </svg>
+                Export Excel
             </button>
         </div>
         </form>
@@ -407,11 +425,17 @@
                         <td>{{ $programKerja->nama_program_kerja }}</td>
 
                         @php
-                        $anggaran = $programKerja->anggaranProgramKerja; // Cache collection
-                        $totalAnggaranBaris = $anggaran->sum('total_budget_line');
+                        if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
+                            $totalAnggaranBaris = $programKerja->custom_total_budget;
+                            $valSpp = $programKerja->custom_val_spp;
+                            $valBos = $programKerja->custom_val_bos;
+                        } else {
+                            $anggaran = $programKerja->anggaranProgramKerja; // Cache collection
+                            $totalAnggaranBaris = $anggaran->sum('total_budget_line');
 
-                        $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
-                        $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                            $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                            $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
+                        }
 
                         $totalBudget += $totalAnggaranBaris;
                         $totalSpp += $valSpp;
@@ -475,6 +499,7 @@
             document.getElementById('organization').value = 'all';
             document.getElementById('status_approval').value = 'all';
             document.getElementById('investasi').value = 'all';
+            document.getElementById('budget_phase').value = 'all';
             // document.getElementById('tahun_ajaran').value = 'all';
             document.getElementById('filterForm').submit();
         }
@@ -484,6 +509,7 @@
             const organization = document.getElementById('organization').value;
             const statusApproval = document.getElementById('status_approval').value;
             const investasi = document.getElementById('investasi').value;
+            const budgetPhase = document.getElementById('budget_phase').value;
             // const tahunAjaran = document.getElementById('tahun_ajaran').value;
 
             // Buat URL dengan parameter cetak=pdf
@@ -491,10 +517,30 @@
             url.searchParams.set('organization', organization);
             url.searchParams.set('status_approval', statusApproval);
             url.searchParams.set('investasi', investasi);
+            url.searchParams.set('budget_phase', budgetPhase);
             // url.searchParams.set('tahun_ajaran', tahunAjaran);
             url.searchParams.set('cetak', 'pdf');
 
             // Buka di tab baru
+            window.open(url.toString(), '_blank');
+        }
+
+        function exportExcel() {
+            const form = document.getElementById('filterForm');
+            const organization = document.getElementById('organization').value;
+            const statusApproval = document.getElementById('status_approval').value;
+            const investasi = document.getElementById('investasi').value;
+            const budgetPhase = document.getElementById('budget_phase').value;
+
+            // Buat URL dengan parameter cetak=excel
+            const url = new URL(form.action);
+            url.searchParams.set('organization', organization);
+            url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('investasi', investasi);
+            url.searchParams.set('budget_phase', budgetPhase);
+            url.searchParams.set('cetak', 'excel');
+
+            // Buka di tab baru / trigger download
             window.open(url.toString(), '_blank');
         }
     </script>
