@@ -64,31 +64,11 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
                 'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
             ])
-            ->withSum([
-                'pengajuanPencairanAnggaran as budget_persiapan' => function ($query) use ($excludeBos, $onlyBos) {
-                    $query->where(
-                        'status_approval',
-                        StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
-                    );
-                    if ($onlyBos) {
-                        $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                            $q->whereHas('sumberDana', function ($sq) {
-                                $sq->where('slug', 'bos');
-                            });
-                        });
-                    } elseif ($excludeBos) {
-                        $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                            $q->whereDoesntHave('sumberDana', function ($sq) {
-                                $sq->where('slug', 'bos');
-                            });
-                        });
-                    }
-                }
-            ], 'total_pencairan')
             ->get();
 
         $grouped = $events->groupBy('nama_organization');

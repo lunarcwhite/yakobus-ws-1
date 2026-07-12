@@ -187,6 +187,70 @@ class BudgetStat
         return self::calculateTotal(self::getBudgetStatsOwnerUnit($filters));
     }
 
+    public static function getDeletedBackupLines(array $filters = []): Builder
+    {
+        $excludeBos = isset($filters['exclude_bos']) ? (bool) $filters['exclude_bos'] : session('dashboard_exclude_bos', true);
+        $excludeInvestasi = isset($filters['exclude_investasi']) ? (bool) $filters['exclude_investasi'] : session('dashboard_exclude_investasi', true);
+        $onlyBos = isset($filters['only_bos']) ? (bool) $filters['only_bos'] : session('dashboard_only_bos', false);
+        $onlyInvestasi = isset($filters['only_investasi']) ? (bool) $filters['only_investasi'] : session('dashboard_only_investasi', false);
+
+        $query = \App\Models\UpdateAnggaranProgramKerja::query()
+            ->whereHas('tanggalPelaksanaanKegiatan')
+            ->where(function ($q) {
+                $q->whereNull('id_anggaran_program_kerja')
+                  ->orWhereNotExists(function ($sub) {
+                      $sub->select(DB::raw(1))
+                          ->from('anggaran_program_kerja')
+                          ->whereColumn('anggaran_program_kerja.id', 'update_anggaran_program_kerja.id_anggaran_program_kerja');
+                  });
+            });
+
+        if ($onlyBos) {
+            $query->whereHas('sumberDana', function ($query) {
+                $query->where('slug', 'bos');
+            });
+        } elseif ($excludeBos) {
+            $query->whereDoesntHave('sumberDana', function ($query) {
+                $query->where('slug', 'bos');
+            });
+        }
+
+        QueryUtils::applyAccessControl($query, 'programKerja', false);
+
+        $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
+            $q->whereNull('deleted_at');
+
+            if ($onlyInvestasi) {
+                $q->has('programKerjaInvestasi');
+            } elseif ($excludeInvestasi) {
+                $q->doesntHave('programKerjaInvestasi');
+            }
+            if (!empty($filters['organization_id'])) {
+                $q->where('id_organization', $filters['organization_id']);
+            }
+            if (isset($filters['status_approval']) && $filters['status_approval'] !== '') {
+                $q->where('status_approval', $filters['status_approval']);
+            }
+            if (!empty($filters['id_program_kerja'])) {
+                $q->where('program_kerja.id', $filters['id_program_kerja']);
+            }
+        });
+
+        if (!empty($filters['kategori_id'])) {
+            $query->whereHas('itemAnggaran', function ($q) use ($filters) {
+                $q->where('kategori_item_anggaran_id', $filters['kategori_id']);
+            });
+        }
+
+        if (!empty($filters['bulan'])) {
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($filters) {
+                $q->whereMonth('tanggal_mulai_kegiatan', $filters['bulan']);
+            });
+        }
+
+        return $query;
+    }
+
     public static function getBudgetPhases(array $filters = []): Collection
     {
         $lines = self::getBudgetStats($filters)
@@ -212,7 +276,7 @@ class BudgetStat
                 ->toArray();
         }
 
-        return $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup) {
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup) {
             $eventHasBackup = isset($eventIdsWithBackup[$line->id_tanggal_pelaksanaan_kegiatan]);
 
             $design = 0.0;
@@ -300,6 +364,33 @@ class BudgetStat
 
             return $results;
         });
+
+        $deletedLines = self::getDeletedBackupLines($filters)
+            ->with([
+                'tanggalPelaksanaanKegiatan',
+                'itemAnggaran.kategoriItemAnggaran',
+            ])
+            ->get();
+
+        $mappedDeletedLines = $deletedLines->flatMap(function ($line) {
+            $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
+            $date = $line->tanggalPelaksanaanKegiatan?->tanggal_mulai_kegiatan;
+            $eventMonthName = $date ? Carbon::parse($date)->translatedFormat('F') : 'Tidak Diketahui';
+            $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
+
+            return [[
+                'category' => $categoryName,
+                'month_name' => $eventMonthName,
+                'month_num' => $eventMonthNum,
+                'desain' => (float) $line->total_budget_line,
+                'perencanaan' => 0.0,
+                'persiapan' => 0.0,
+                'pelaksanaan' => 0.0,
+                'pelaporan' => 0.0,
+            ]];
+        });
+
+        return $mappedLines->concat($mappedDeletedLines);
     }
 
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection
