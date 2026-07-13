@@ -683,6 +683,7 @@ class ProgramKerjaTabs
                                                 TableColumn::make('Budget item'),
                                                 TableColumn::make('Rate'),
                                                 TableColumn::make('Keterangan'),
+                                                TableColumn::make('Sumber'),
                                                 TableColumn::make('Qty'),
                                                 TableColumn::make('Freq'),
                                                 TableColumn::make('Vol'),
@@ -698,6 +699,9 @@ class ProgramKerjaTabs
                                                     ->placeholder('-'),
                                                 TextEntry::make('keterangan')
                                                     ->label('Keterangan')
+                                                    ->placeholder('-'),
+                                                TextEntry::make('sumber_dana')
+                                                    ->label('Sumber')
                                                     ->placeholder('-'),
 
                                                 TextEntry::make('qty')->label('Q1')
@@ -783,6 +787,7 @@ class ProgramKerjaTabs
                                                         TableColumn::make('Budget item'),
                                                         TableColumn::make('Rate'),
                                                         TableColumn::make('Keterangan'),
+                                                        TableColumn::make('Sumber'),
                                                         TableColumn::make('Qty'),
                                                         TableColumn::make('Freq'),
                                                         TableColumn::make('Vol'),
@@ -798,6 +803,9 @@ class ProgramKerjaTabs
                                                             ->placeholder('-'),
                                                         TextEntry::make('keterangan')
                                                             ->label('Keterangan')
+                                                            ->placeholder('-'),
+                                                        TextEntry::make('sumber_dana')
+                                                            ->label('Sumber')
                                                             ->placeholder('-'),
 
                                                         TextEntry::make('qty')->label('Q1')
