@@ -321,7 +321,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgEv};'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Evaluasi & Laporan</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Reporting</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${ev + lp}% <span style='color: #94a3b8; font-weight: 400;'>/ 30%</span></span>
                             </div>

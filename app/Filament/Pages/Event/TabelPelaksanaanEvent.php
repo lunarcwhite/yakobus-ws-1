@@ -28,17 +28,17 @@ class TabelPelaksanaanEvent extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Implementation Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Pelaksanaan Project';
 
-    protected static ?string $navigationLabel = 'Implementation Event';
+    protected static ?string $navigationLabel = 'Pelaksanaan Event';
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $pluralModelLabel = 'Implementation Event';
+    protected static ?string $pluralModelLabel = 'Pelaksanaan Event';
 
-    protected static ?string $pluralLabel = 'Implementation Event';
+    protected static ?string $pluralLabel = 'Pelaksanaan Event';
 
-    protected static ?string $title = 'Implementation Event';
+    protected static ?string $title = 'Pelaksanaan Event';
 
     public static function table(Table $table): Table
     {

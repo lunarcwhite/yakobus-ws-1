@@ -72,7 +72,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total penggunaan budget')
                 ->color('info'),
 
-            Stat::make('Total Honor dan Realisasi Budget (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
+            Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')
                 ->color('success'),
 

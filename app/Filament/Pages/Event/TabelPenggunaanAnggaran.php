@@ -28,7 +28,7 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Implementation Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Pelaksanaan Project';
 
     protected static ?string $navigationLabel = 'Penggunaan Budget';
 
