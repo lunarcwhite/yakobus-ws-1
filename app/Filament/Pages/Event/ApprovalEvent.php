@@ -376,7 +376,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
                             $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
                         } else {
-                            $notifBody = 'Proposal direject oleh Keuangan (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Finance (PIC & Kepala Unit dinotifikasi).';
                         }
 
                         $record->update([
@@ -388,6 +388,169 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->body($notifBody)
                             ->warning()
                             ->send();
+                    }),
+                Action::make('cancel_approval')
+                    ->label('Batalkan approval')
+                    ->color('danger')
+                    ->button()
+                    ->icon('heroicon-o-x-circle')
+                    ->tooltip('Batalkan Approval')
+                    ->requiresConfirmation()
+                    ->modalDescription('Apakah Anda yakin ingin membatalkan status approval proposal ini? Status akan diubah menjadi DIREJECT_FINANCE.')
+                    ->visible(
+                        fn($record) => auth()->user()->hasRole('SUPER_ADMIN') &&
+                            $record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                    )
+                    ->action(function ($record) {
+                        $totalBudget = (float) $record->tanggalPelaksanaanKegiatan?->anggaranProgramKerja()->sum('total_budget_line') ?? 0;
+                        $org = $record->programKerja?->organization;
+
+                        DB::transaction(function () use ($record, $org, $totalBudget) {
+                            // Revert organization budget if it was approved by Yayasan (escalated)
+                            if ($record->stamp_waktu_under_review !== null && $org) {
+                                $org->anggaran_organization -= $totalBudget;
+                                $org->save();
+                            }
+
+                            // Update proposal status
+                            $record->update([
+                                'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                'stamp_waktu_approved' => null,
+                            ]);
+
+                            // Clean up frequency level planning & preparation data
+                            $event = $record->tanggalPelaksanaanKegiatan;
+                            if ($event) {
+                                foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
+                                    // Deleting Preparation Nested Children explicitly
+                                    $panitiaPersiapanIds = $freq->panitiaEventPersiapan()->pluck('id');
+                                    \App\Models\AktorPanitiaFrekuensiPersiapan::whereIn('id_panitia_frekuensi_persiapan', $panitiaPersiapanIds)->delete();
+                                    $freq->panitiaEventPersiapan()->delete();
+
+                                    $sdmPersiapanIds = $freq->daftarSdmPersiapan()->pluck('id');
+                                    \App\Models\AktorSdmEventFrekuensiPersiapan::whereIn('id_daftar_sdm_frekuensi_persiapan', $sdmPersiapanIds)->delete();
+                                    $freq->daftarSdmPersiapan()->delete();
+
+                                    $kebutuhanPersiapanIds = $freq->kebutuhanEventPersiapan()->pluck('id');
+                                    \App\Models\RincianKebutuhanEventFrekuensiPersiapan::whereIn('id_kebutuhan_event_persiapan', $kebutuhanPersiapanIds)->delete();
+                                    $freq->kebutuhanEventPersiapan()->delete();
+
+                                    $rundownPersiapanIds = $freq->rundownPersiapan()->pluck('id');
+                                    \App\Models\RundownEventFrekuensiPersiapan::whereIn('id_tanggal_rundown_persiapan', $rundownPersiapanIds)->delete();
+                                    $freq->rundownPersiapan()->delete();
+
+                                    $freq->daftarMateriPersiapan()->delete();
+
+                                    // Deleting Planning Copies Nested Children/Parents
+                                    $freq->panitiaEvent()->delete();
+                                    $freq->daftarMateri()->delete();
+                                    $freq->daftarSdmNonPanitia()->delete();
+                                    $freq->kebutuhanEvent()->delete();
+                                    $freq->rundownTanggal()->delete();
+
+                                    // Delete timeline tasks (LinimasaEventFrekuensi)
+                                    \App\Models\LinimasaEventFrekuensi::where('id_tgl_frekuensi', $freq->id)->delete();
+
+                                    // Reset frequency planning status & info
+                                    $freq->update([
+                                        'status_perencanaan' => null,
+                                        'id_employee' => null,
+                                        'lokasi_kegiatan' => null,
+                                        'nama_sub_kegiatan' => null,
+                                        'status_persiapan' => null,
+                                    ]);
+                                }
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Status approval berhasil dibatalkan, data frekuensi terkait telah dibersihkan, dan diubah menjadi DIREJECT_FINANCE.')
+                            ->warning()
+                            ->send();
+                    }),
+                Action::make('cleansing_data')
+                    ->label('Bersihkan data sampah')
+                    ->color('warning')
+                    ->button()
+                    ->icon('heroicon-o-trash')
+                    ->tooltip('Membersihkan sisa data perencanaan/persiapan pada event yang di-reject/diajukan ulang')
+                    ->requiresConfirmation()
+                    ->modalDescription('Apakah Anda yakin ingin membersihkan data sampah frekuensi/persiapan untuk proposal ini?')
+                    ->visible(function ($record) {
+                        if (!auth()->user()->hasRole('SUPER_ADMIN')) {
+                            return false;
+                        }
+                        if ($record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            return false;
+                        }
+                        $event = $record->tanggalPelaksanaanKegiatan;
+                        if (!$event) {
+                            return false;
+                        }
+                        foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
+                            if ($freq->status_perencanaan !== null ||
+                                $freq->panitiaEventPersiapan()->exists() ||
+                                $freq->daftarMateriPersiapan()->exists() ||
+                                $freq->kebutuhanEventPersiapan()->exists() ||
+                                $freq->rundownPersiapan()->exists() ||
+                                $freq->linimasaProgramKerja()->exists()) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    })
+                    ->action(function ($record) {
+                        $event = $record->tanggalPelaksanaanKegiatan;
+                        if ($event) {
+                            DB::transaction(function () use ($event) {
+                                foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
+                                    // Deleting Preparation Nested Children explicitly
+                                    $panitiaPersiapanIds = $freq->panitiaEventPersiapan()->pluck('id');
+                                    \App\Models\AktorPanitiaFrekuensiPersiapan::whereIn('id_panitia_frekuensi_persiapan', $panitiaPersiapanIds)->delete();
+                                    $freq->panitiaEventPersiapan()->delete();
+
+                                    $sdmPersiapanIds = $freq->daftarSdmPersiapan()->pluck('id');
+                                    \App\Models\AktorSdmEventFrekuensiPersiapan::whereIn('id_daftar_sdm_frekuensi_persiapan', $sdmPersiapanIds)->delete();
+                                    $freq->daftarSdmPersiapan()->delete();
+
+                                    $kebutuhanPersiapanIds = $freq->kebutuhanEventPersiapan()->pluck('id');
+                                    \App\Models\RincianKebutuhanEventFrekuensiPersiapan::whereIn('id_kebutuhan_event_persiapan', $kebutuhanPersiapanIds)->delete();
+                                    $freq->kebutuhanEventPersiapan()->delete();
+
+                                    $rundownPersiapanIds = $freq->rundownPersiapan()->pluck('id');
+                                    \App\Models\RundownEventFrekuensiPersiapan::whereIn('id_tanggal_rundown_persiapan', $rundownPersiapanIds)->delete();
+                                    $freq->rundownPersiapan()->delete();
+
+                                    $freq->daftarMateriPersiapan()->delete();
+
+                                    // Deleting Planning Copies Nested Children/Parents
+                                    $freq->panitiaEvent()->delete();
+                                    $freq->daftarMateri()->delete();
+                                    $freq->daftarSdmNonPanitia()->delete();
+                                    $freq->kebutuhanEvent()->delete();
+                                    $freq->rundownTanggal()->delete();
+
+                                    // Delete timeline tasks (LinimasaEventFrekuensi)
+                                    \App\Models\LinimasaEventFrekuensi::where('id_tgl_frekuensi', $freq->id)->delete();
+
+                                    // Reset frequency planning status & info
+                                    $freq->update([
+                                        'status_perencanaan' => null,
+                                        'id_employee' => null,
+                                        'lokasi_kegiatan' => null,
+                                        'nama_sub_kegiatan' => null,
+                                        'status_persiapan' => null,
+                                    ]);
+                                }
+                            });
+
+                            Notification::make()
+                                ->title('Berhasil!')
+                                ->body('Data sampah frekuensi berhasil dibersihkan.')
+                                ->success()
+                                ->send();
+                        }
                     }),
             ])
             ->defaultSort('stamp_diapprove_kepala_unit', 'desc');
