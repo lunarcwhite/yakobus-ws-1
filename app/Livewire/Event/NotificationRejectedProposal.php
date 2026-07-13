@@ -31,7 +31,7 @@ class NotificationRejectedProposal extends Component
         */
         $user = Auth::user();
 
-        if (! $user || ! $user->hasRole(['PIC'])) {
+        if (! $user || ! $user->hasRole(['PIC', 'KEPALA_UNIT', 'PIC_EVENT'])) {
             return false;
         }
 
@@ -42,7 +42,7 @@ class NotificationRejectedProposal extends Component
     {
         $user = Auth::user();
 
-        if (! $user || ! $user->hasRole(['PIC'])) {
+        if (! $user || ! $user->hasRole(['PIC', 'KEPALA_UNIT', 'PIC_EVENT'])) {
             return collect();
         }
 
