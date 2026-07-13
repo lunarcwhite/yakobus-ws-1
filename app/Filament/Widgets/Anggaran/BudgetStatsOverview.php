@@ -68,7 +68,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 
-            Stat::make('Total Penggunaan Budget (Pelaksanaan)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
+            Stat::make('Total Penggunaan Budget (Implementation)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
                 ->description('Total penggunaan budget')
                 ->color('info'),
 

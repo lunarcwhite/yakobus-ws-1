@@ -28,17 +28,17 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Pelaksanaan Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Implementation Project';
 
-    protected static ?string $navigationLabel = 'Penggunaan Anggaran';
+    protected static ?string $navigationLabel = 'Penggunaan Budget';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $pluralModelLabel = 'Penggunaan Anggaran';
+    protected static ?string $pluralModelLabel = 'Penggunaan Budget';
 
-    protected static ?string $pluralLabel = 'Penggunaan Anggaran';
+    protected static ?string $pluralLabel = 'Penggunaan Budget';
 
-    protected static ?string $title = 'Penggunaan Anggaran';
+    protected static ?string $title = 'Penggunaan Budget';
 
     public static function table(Table $table): Table
     {

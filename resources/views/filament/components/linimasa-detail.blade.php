@@ -205,7 +205,7 @@
                                     'Design' => 'Design',
                                     'Planning' => 'Planning',
                                     'Preparation' => 'Preparation',
-                                    'Implementation and Monitoring' => 'Pelaksanaan',
+                                    'Implementation and Monitoring' => 'Implementation',
                                     'Reporting and Evaluation' => 'Evaluasi',
                                     default => $item->input_phase
                                 } }}

@@ -219,7 +219,7 @@ class AdminPanelProvider extends PanelProvider
                 'Approval Proposal',
                 'Approval Proposal Perencanaan',
                 'Persiapan Project',
-                'Pelaksanaan Project',
+                'Implementation Project',
                 'Evaluasi dan Pelaporan',
                 'Pelaporan Project',
                 'Approval Pengajuan',
