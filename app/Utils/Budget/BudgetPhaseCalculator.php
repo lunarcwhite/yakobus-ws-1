@@ -299,6 +299,40 @@ class BudgetPhaseCalculator
     }
 
     /**
+     * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
+     */
+    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    {
+        $query = \App\Models\RincianItemPencairanAnggaran::query()
+            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
+            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', DB::raw('tanggal_pelaksanaan_kegiatan.id'));
+
+        if ($onlyBos) {
+            $query->whereIn('id_anggaran', function ($sq) {
+                $sq->select('id')
+                    ->from('anggaran_program_kerja')
+                    ->whereIn('id_sumber_dana', function ($ssq) {
+                        $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+            });
+        } elseif ($excludeBos) {
+            $query->whereIn('id_anggaran', function ($sq) {
+                $sq->select('id')
+                    ->from('anggaran_program_kerja')
+                    ->where(function ($w) {
+                        $w->whereNull('id_sumber_dana')
+                          ->orWhereNotIn('id_sumber_dana', function ($ssq) {
+                              $ssq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
+                    });
+            });
+        }
+
+        return $query->selectRaw('COALESCE(SUM(jumlah_pengajuan), 0)');
+    }
+
+    /**
      * Menghitung total anggaran fase Pelaporan (RealisasiAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
      *
      * @param TanggalPelaksanaanKegiatan|int $event

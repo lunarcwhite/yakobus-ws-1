@@ -46,15 +46,53 @@ class BudgetItemCounter
      */
     private static function fetch(int $id, bool $desain = false): Collection
     {
-        $anggaran = AnggaranProgramKerja::class;
-
         if ($desain) {
-            $hasBackup = UpdateAnggaranProgramKerja::where('id_program_kerja', $id)->exists();
-            if ($hasBackup) {
-                $anggaran = UpdateAnggaranProgramKerja::class;
+            $eventIds = \App\Models\TanggalPelaksanaanKegiatan::where('id_program_kerja', $id)->pluck('id')->toArray();
+            
+            $collection = collect();
+            
+            foreach ($eventIds as $eventId) {
+                $hasBackup = UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId)->exists();
+                
+                $modelClass = $hasBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
+                $foreignKey = $hasBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
+                
+                $items = $modelClass::where($foreignKey, $eventId)
+                    ->with([
+                        'itemAnggaran.kategoriItemAnggaran',
+                        'tanggalPelaksanaanKegiatan',
+                        'programKerja',
+                        'satuanKuantitas',
+                        'satuanFrekuensi',
+                        'satuanVolume',
+                        'sumberDana',
+                    ])
+                    ->get();
+                    
+                $collection = $collection->concat($items);
             }
+            
+            $hasNullBackup = UpdateAnggaranProgramKerja::where('id_program_kerja', $id)->whereNull('id_tgl_event')->exists();
+            $nullClass = $hasNullBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
+            $nullForeign = $hasNullBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
+            
+            $nullItems = $nullClass::where('id_program_kerja', $id)
+                ->whereNull($nullForeign)
+                ->with([
+                    'itemAnggaran.kategoriItemAnggaran',
+                    'tanggalPelaksanaanKegiatan',
+                    'programKerja',
+                    'satuanKuantitas',
+                    'satuanFrekuensi',
+                    'satuanVolume',
+                    'sumberDana',
+                ])
+                ->get();
+                
+            return $collection->concat($nullItems);
         }
-        return $anggaran::where('id_program_kerja', $id)
+
+        return AnggaranProgramKerja::where('id_program_kerja', $id)
             ->with([
                 'itemAnggaran.kategoriItemAnggaran',
                 'tanggalPelaksanaanKegiatan',
@@ -66,6 +104,7 @@ class BudgetItemCounter
             ])
             ->get();
     }
+
 
     /**
      * Response default saat data kosong.

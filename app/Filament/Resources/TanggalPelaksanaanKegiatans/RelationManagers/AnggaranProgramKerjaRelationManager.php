@@ -490,7 +490,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->description(function ($record) {
                         $original = $record->updateAnggaranProgramKerja;
                         if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
-                            return "Desain: {$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
+                            return "Design: {$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
                         }
                         return null;
                     })
@@ -502,7 +502,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->description(function ($record) {
                         $original = $record->updateAnggaranProgramKerja;
                         if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
-                            return "Desain: {$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
+                            return "Design: {$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
                         }
                         return null;
                     })
@@ -514,7 +514,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->description(function ($record) {
                         $original = $record->updateAnggaranProgramKerja;
                         if ($original !== null && $record->q3_volume != $original->q3_volume) {
-                            return "Desain: {$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
+                            return "Design: {$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
                         }
                         return null;
                     })
@@ -528,7 +528,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->description(function ($record) {
                         $originalBudget = $record->updateAnggaranProgramKerja?->harga_satuan;
                         if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
-                            return "Desain: " . FormatAngkaJadiMataUang::rupiah($originalBudget);
+                            return "Design: " . FormatAngkaJadiMataUang::rupiah($originalBudget);
                         }
 
                         return CustomizedRateBadgeHelper::make($record->id_item_anggaran, (float) $record->harga_satuan);
@@ -544,7 +544,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         $original = $record->updateAnggaranProgramKerja;
                         // Membandingkan ID sumber dana agar lebih akurat daripada membandingkan string
                         if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
-                            return "Desain: " . $original->sumberDana?->sumber_dana;
+                            return "Design: " . $original->sumberDana?->sumber_dana;
                         }
                         return null;
                     })
@@ -588,7 +588,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                 $teksPersentase = $simbol . round($persentase, 1) . "%";
 
                                 $formatAsli = FormatAngkaJadiMataUang::rupiah($originalBudget);
-                                $deskripsi = "Desain: {$formatAsli} ({$teksPersentase})";
+                                $deskripsi = "Design: {$formatAsli} ({$teksPersentase})";
 
                                 return $deskripsi;
                             }
@@ -623,14 +623,36 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                 // 1. Hitung total dari data yang sedang difilter/tampil di grup tabel saat ini
                                 $totalSekarang = (float) $query->sum('total_budget_line');
 
-                                // [PERBAIKAN ADA DI SINI]
                                 // Ambil ID dari record-record yang tergabung dalam grup/filter saat ini
                                 $recordIdsInGroup = $query->pluck('id')->toArray();
+                                $itemCategoryIds = [];
+                                if (count($recordIdsInGroup) > 0) {
+                                    $itemCategoryIds = \App\Models\AnggaranProgramKerja::whereIn('anggaran_program_kerja.id', $recordIdsInGroup)
+                                        ->join('item_anggaran', 'anggaran_program_kerja.id_item_anggaran', '=', 'item_anggaran.id')
+                                        ->pluck('item_anggaran.kategori_item_anggaran_id')
+                                        ->filter()
+                                        ->unique()
+                                        ->toArray();
+                                }
 
-                                // 2. Hitung total dari relasi updateAnggaranProgramKerja HANYA untuk record yang ada di dalam grup ini
-                                $totalDesain = (float) $this->ownerRecord->updateAnggaranProgramKerja()
-                                    ->whereIn('id_anggaran_program_kerja', $recordIdsInGroup)
-                                    ->sum('total_budget_line');
+                                // 2. Hitung total dari relasi updateAnggaranProgramKerja termasuk item yang didelete
+                                $hasBackup = $this->ownerRecord->updateAnggaranProgramKerja()->exists();
+                                if ($hasBackup) {
+                                    $backupQuery = $this->ownerRecord->updateAnggaranProgramKerja();
+                                    $totalActiveCount = $this->ownerRecord->anggaranProgramKerja()->count();
+
+                                    // Jika ini adalah subgroup (bukan grand total keseluruhan table), filter berdasarkan kategori aktif di group ini
+                                    if (count($recordIdsInGroup) > 0 && count($recordIdsInGroup) < $totalActiveCount) {
+                                        $backupQuery->whereIn('id_item_anggaran', function ($q) use ($itemCategoryIds) {
+                                            $q->select('id')
+                                                ->from('item_anggaran')
+                                                ->whereIn('kategori_item_anggaran_id', $itemCategoryIds);
+                                        });
+                                    }
+                                    $totalDesain = (float) $backupQuery->sum('total_budget_line');
+                                } else {
+                                    $totalDesain = $totalSekarang;
+                                }
 
                                 // 3. Format secara manual karena kita mereturn string HTML
                                 $formatSekarang = 'Rp ' . number_format($totalSekarang, 0, ',', '.');
@@ -657,7 +679,14 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     $htmlPersentase = " <span style='color: {$warnaText}; font-weight: 600;'>({$teksPersen})</span>";
                                 }
 
-                                return "{$formatSekarang}<br><span style='font-size: 0.875rem; color: #000000; font-weight: normal;'>Desain: {$formatDesain}{$htmlPersentase}</span>";
+                                return "
+                                    <div style='font-size: 1rem; font-weight: 800; color: #111827;'>
+                                        Planning {$formatSekarang}
+                                    </div>
+                                    <div style='font-size: 0.875rem; color: #4b5563; font-weight: normal; margin-top: 2px;'>
+                                        Design: {$formatDesain}{$htmlPersentase}
+                                    </div>
+                                ";
                             })
                     )
             ])
@@ -665,6 +694,15 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('view_design_budget_details_header')
+                    ->label('Detail Anggaran Desain')
+                    ->icon('heroicon-m-eye')
+                    ->color('info')
+                    ->modalHeading('Detail Anggaran Awal (Desain) Event')
+                    ->modalWidth('7xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->schema(fn() => \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->ownerRecord)),
                 CreateAction::make()
                     ->after(
                         fn() => $this->updateLinimasa()
@@ -722,7 +760,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
                                             $desain = "{$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -735,7 +773,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
                                             $desain = "{$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -748,7 +786,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q3_volume != $original->q3_volume) {
                                             $desain = "{$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -761,7 +799,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
                                             $desain = FormatAngkaJadiMataUang::rupiah($originalBudget);
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -774,7 +812,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
                                             $desain = $original->sumberDana?->sumber_dana ?? '-';
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -801,7 +839,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                                 }
 
                                                 $desainFormat = FormatAngkaJadiMataUang::rupiah($originalBudget);
-                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Desain: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
+                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Design: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
                                             }
                                         } else {
                                             return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-success-600 font-medium'>Budget line baru</span>");
@@ -929,7 +967,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q1_kuantitas != $original->q1_kuantitas) {
                                             $desain = "{$original->q1_kuantitas} {$original->satuanKuantitas?->satuan_kuantitas}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -942,7 +980,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q2_frekuensi != $original->q2_frekuensi) {
                                             $desain = "{$original->q2_frekuensi} {$original->satuanFrekuensi?->satuan_frekuensi}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -955,7 +993,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->q3_volume != $original->q3_volume) {
                                             $desain = "{$original->q3_volume} {$original->satuanVolume?->satuan_volume}";
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -968,7 +1006,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($originalBudget !== null && $record->harga_satuan != $originalBudget) {
                                             $desain = FormatAngkaJadiMataUang::rupiah($originalBudget);
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -981,7 +1019,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
 
                                         if ($original !== null && $record->id_sumber_dana != $original->id_sumber_dana) {
                                             $desain = $original->sumberDana?->sumber_dana ?? '-';
-                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Desain: {$desain}</span>");
+                                            return new HtmlString("{$current}<br><span class='text-sm text-warning-600 font-medium'>Design: {$desain}</span>");
                                         }
                                         return $current;
                                     }),
@@ -1008,7 +1046,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                                 }
 
                                                 $desainFormat = FormatAngkaJadiMataUang::rupiah($originalBudget);
-                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Desain: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
+                                                return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-gray-500'>Design: {$desainFormat}</span> <span class='text-sm font-bold {$warnaText}'>({$teksPersentase})</span>");
                                             }
                                         } else {
                                             return new HtmlString("<strong>{$currentFormat}</strong><br><span class='text-sm text-success-600 font-medium'>Budget line baru</span>");
