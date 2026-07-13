@@ -55,13 +55,17 @@ class HonorNonEkskursTable
                 TextColumn::make('nama_employee')
                     ->label('Nama Employee')
                     ->searchable(),
-                TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Mulai')
+                TextColumn::make('tanggal')
+                    ->label('Tanggal')
                     ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('tanggal_selesai')
-                    ->label('Tanggal Selesai')
-                    ->date('d M Y')
+                TextColumn::make('jam_mulai')
+                    ->label('Jam Mulai')
+                    ->time('H:i')
+                    ->sortable(),
+                TextColumn::make('jam_selesai')
+                    ->label('Jam Selesai')
+                    ->time('H:i')
                     ->sortable(),
                 TextColumn::make('jumlah_honor')
                     ->label('Jumlah Honor')
@@ -115,6 +119,6 @@ class HonorNonEkskursTable
                 ])
             ])
             ->striped()
-            ->defaultSort('tanggal_mulai', 'asc');
+            ->defaultSort('tanggal', 'asc');
     }
 }

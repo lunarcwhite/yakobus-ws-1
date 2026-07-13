@@ -70,7 +70,7 @@ class PengajuanHonor extends Model
                 if ($model->submitted_at) {
                     $fallbackYear = $model->submitted_at->year;
                 } elseif ($model->honorable) {
-                    $meetingDate = $model->honorable->tanggal_mulai ?? $model->honorable->tanggal_pertemuan ?? null;
+                    $meetingDate = $model->honorable->tanggal ?? $model->honorable->tanggal_mulai ?? $model->honorable->tanggal_pertemuan ?? null;
                     if ($meetingDate) {
                         $fallbackYear = \Carbon\Carbon::parse($meetingDate)->year;
                     }

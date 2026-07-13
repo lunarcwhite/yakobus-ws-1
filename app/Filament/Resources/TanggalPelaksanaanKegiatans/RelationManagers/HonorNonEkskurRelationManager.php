@@ -19,6 +19,8 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TimePicker;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Notifications\Notification;
@@ -63,7 +65,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->required()
                             ->disabled()
                             ->dehydrated(true)
-                            ->default(now()->month),
+                            ->default(\App\Enums\Bulan::getTargetMonthForDate(now())),
 
                         Select::make('id_anggaran_program_kerja')
                             ->label('Pilih Budget')
@@ -96,7 +98,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             }),
 
                         Textarea::make('kegiatan')
-                            ->label('Event')
+                            ->label('Aktivitas / Kegiatan')
                             ->required()
                             ->columnSpanFull(),
                         Fieldset::make('Nama Aktor')
@@ -120,6 +122,7 @@ class HonorNonEkskurRelationManager extends RelationManager
 
                                 TextInput::make('nama_employee')
                                     ->label('Nama')
+                                    ->required()
                                     ->belowContent('Input nama aktor secara manual jika tidak ada dalam list. Gunakan huruf kapital'),
                             ])->columnSpanFull(),
                     ])
@@ -128,27 +131,73 @@ class HonorNonEkskurRelationManager extends RelationManager
 
                 Fieldset::make('Periode & Nominal')
                     ->schema([
-                        DatePicker::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
-                            ->displayFormat('d M Y')
-                            ->native(false)
-                            ->live(true)
-                            ->afterStateUpdated(function (Get $get, Set $set, $state) {
-                                if (empty($get('tanggal_selesai'))) {
-                                    $set('tanggal_selesai', $state);
-                                }
+                        Repeater::make('detail_pertemuan')
+                            ->label('Tanggal Kegiatan')
+                            ->schema([
+                                DatePicker::make('tanggal')
+                                    ->label('Tanggal Kegiatan')
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
+                                    ->required(),
+                                TimePicker::make('jam_mulai')
+                                    ->label('Jam Mulai')
+                                    ->seconds(false)
+                                    ->required(),
+                                TimePicker::make('jam_selesai')
+                                    ->label('Jam Selesai')
+                                    ->seconds(false)
+                                    ->required(),
+                            ])
+                            ->columns(3)
+                            ->addActionLabel('Tambah Tanggal Kegiatan')
+                            ->visible(fn($context) => $context === 'create')
+                            ->live()
+                            ->afterStateUpdated(function (Get $get, Set $set) {
+                                $pertemuan = $get('detail_pertemuan') ?? [];
+                                $count = count($pertemuan);
+                                $anggaran = (float) preg_replace('/[^0-9.]/', '', (string) ($get('anggaran_per_pertemuan') ?? 0));
+                                $set('jumlah_honor', $count * $anggaran);
                             })
-                            ->required(),
+                            ->cloneable()
+                            ->columnSpanFull(),
 
-                        DatePicker::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
+                        TextInput::make('anggaran_per_pertemuan')
+                            ->label('Budget per pertemuan')
+                            ->moneyInput()
+                            ->required()
+                            ->visible(fn($context) => $context === 'create')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                $pertemuan = $get('detail_pertemuan') ?? [];
+                                $count = count($pertemuan);
+                                $anggaran = (float) preg_replace('/[^0-9.]/', '', (string) $state);
+                                $set('jumlah_honor', $count * $anggaran);
+                            }),
+
+                        DatePicker::make('tanggal')
+                            ->label('Tanggal Kegiatan')
                             ->displayFormat('d M Y')
                             ->native(false)
-                            ->required(),
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
+
+                        TimePicker::make('jam_mulai')
+                            ->label('Jam Mulai')
+                            ->native(false)
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
+
+                        TimePicker::make('jam_selesai')
+                            ->label('Jam Selesai')
+                            ->native(false)
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
 
                         TextInput::make('jumlah_honor')
-                            ->label('Jumlah Honor')
+                            ->label(fn($context) => $context === 'create' ? 'Total Budget (Otomatis)' : 'Jumlah Honor')
                             ->moneyInput()
+                            ->disabled(fn($context) => $context === 'create')
+                            ->dehydrated()
                             ->live(onBlur: true)
                             ->required()
                             ->rules([
@@ -187,7 +236,6 @@ class HonorNonEkskurRelationManager extends RelationManager
                         Textarea::make('keterangan')
                             ->label('Keterangan')
                             ->rows(3)
-                            ->placeholder('Bisa di isi dengan jam pelaksanaan')
                             ->columnSpanFull(),
 
                         FileUpload::make('bukti')
@@ -212,7 +260,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->label('Bulan')
                             ->formatStateUsing(fn($state) => BulanFormatter::format($state)),
                         TextEntry::make('kegiatan')
-                            ->label('Event'),
+                            ->label('Aktivitas / Kegiatan'),
                         TextEntry::make('nama_employee')
                             ->label('Nama'),
                         TextEntry::make('pengajuanHonor.status_approval')
@@ -253,17 +301,20 @@ class HonorNonEkskurRelationManager extends RelationManager
 
                 Fieldset::make('Periode & Nominal')
                     ->schema([
-                        TextEntry::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
+                        TextEntry::make('tanggal')
+                            ->label('Tanggal')
                             ->date('d M Y'),
-                        TextEntry::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
-                            ->date('d M Y'),
+                        TextEntry::make('jam_mulai')
+                            ->label('Jam Mulai')
+                            ->time('H:i'),
+                        TextEntry::make('jam_selesai')
+                            ->label('Jam Selesai')
+                            ->time('H:i'),
                         TextEntry::make('jumlah_honor')
                             ->label('Jumlah Honor')
                             ->money('IDR', locale: 'id'),
                     ])
-                    ->columns(3)
+                    ->columns(4)
                     ->columnSpanFull(),
 
                 CatatanPengajuanSection::make('catatanRincianHonor'),
@@ -336,13 +387,20 @@ class HonorNonEkskurRelationManager extends RelationManager
                 TextColumn::make('nama_employee')
                     ->label('Nama Employee')
                     ->searchable(),
-                TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Mulai')
+                TextColumn::make('tanggal')
+                    ->label('Tanggal')
+                    ->alignCenter()
                     ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('tanggal_selesai')
-                    ->label('Tanggal Selesai')
-                    ->date('d M Y')
+                TextColumn::make('jam_mulai')
+                    ->label('Jam Mulai')
+                    ->alignCenter()
+                    ->time('H:i')
+                    ->sortable(),
+                TextColumn::make('jam_selesai')
+                    ->label('Jam Selesai')
+                    ->alignCenter()
+                    ->time('H:i')
                     ->sortable(),
                 TextColumn::make('jumlah_honor')
                     ->label('Jumlah Honor')
@@ -350,9 +408,46 @@ class HonorNonEkskurRelationManager extends RelationManager
                     ->alignRight()
                     ->sortable(),
             ])
-            ->defaultSort('tanggal_mulai', 'asc')
+            ->defaultSort('tanggal', 'asc')
             ->headerActions([
-                CreateAction::make(),
+                CreateAction::make()
+                    ->using(function (array $data, string $model): HonorNonEkskur {
+                        $meetings = $data['detail_pertemuan'] ?? [];
+                        $anggaran = (float) preg_replace('/[^0-9.]/', '', (string) ($data['anggaran_per_pertemuan'] ?? 0));
+
+                        // Clear batch fields to ensure individual records are clean
+                        unset($data['detail_pertemuan']);
+                        unset($data['anggaran_per_pertemuan']);
+
+                        if (empty($meetings)) {
+                            return $this->getRelationship()->create(array_merge($data, [
+                                'tanggal' => now(),
+                                'jumlah_honor' => 0,
+                            ]));
+                        }
+
+                        $firstMeeting = array_shift($meetings);
+                        $firstRecord = $this->getRelationship()->create(array_merge($data, [
+                            'tanggal' => $firstMeeting['tanggal'],
+                            'jam_mulai' => $firstMeeting['jam_mulai'],
+                            'jam_selesai' => $firstMeeting['jam_selesai'],
+                            'jumlah_honor' => $anggaran,
+                        ]));
+
+                        foreach ($meetings as $meeting) {
+                            $this->getRelationship()->create(array_merge($data, [
+                                'tanggal' => $meeting['tanggal'],
+                                'jam_mulai' => $meeting['jam_mulai'],
+                                'jam_selesai' => $meeting['jam_selesai'],
+                                'jumlah_honor' => $anggaran,
+                            ]));
+                        }
+
+                        return $firstRecord;
+                    })
+                    ->after(function () {
+                        $this->dispatch('refreshHonor');
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -375,7 +470,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                     })
                     ->beforeReplicaSaved(function (HonorNonEkskur $replica) {
                         $sisa = SisaBudgetHelper::getSisaBudgetHonor(null, $replica->id_anggaran_program_kerja);
-                        $replica->bulan = now()->month;
+                        $replica->bulan = \App\Enums\Bulan::getTargetMonthForDate(now());
                         $replica->jumlah_honor = min((float) $replica->jumlah_honor, $sisa);
                     })
                     ->after(function (HonorNonEkskur $original, HonorNonEkskur $replica, $livewire) {
@@ -395,7 +490,13 @@ class HonorNonEkskurRelationManager extends RelationManager
                     ->visible(fn($record) => $record->isCanEdit())
                     ->tooltip(function ($record) {
                         if ($this->isPastDeadline($record->bulan)) {
-                            return 'Laporan honor hanya bisa disubmit sampai tanggal 10 bulan laporan';
+                            $nomorBulan = is_numeric($record->bulan) ? (int)$record->bulan : 1;
+                            $tahun = now()->year;
+                            if ($nomorBulan > now()->month) {
+                                $tahun--;
+                            }
+                            $cutoffDay = \App\Enums\Bulan::getCutoffDayForMonthAndYear($nomorBulan, $tahun);
+                            return "Laporan honor hanya bisa disubmit sampai tanggal {$cutoffDay} bulan laporan";
                         }
                         return null;
                     })
@@ -461,7 +562,7 @@ class HonorNonEkskurRelationManager extends RelationManager
      * Cek apakah sudah melewati tanggal 10 dari bulan laporan.
      * $bulan berupa nama bulan dalam bahasa Indonesia, misal "Januari", "Februari", dst.
      */
-    private function isPastDeadline(int $bulan): bool
+    private function isPastDeadline(string|int $bulan): bool
     {
         if (is_numeric($bulan)) {
             $nomorBulan = (int)$bulan;
@@ -496,7 +597,8 @@ class HonorNonEkskurRelationManager extends RelationManager
             $tahun--;
         }
 
-        $deadline = Carbon::create($tahun, $nomorBulan, 10)->endOfDay();
+        $cutoffDay = \App\Enums\Bulan::getCutoffDayForMonthAndYear($nomorBulan, $tahun);
+        $deadline = Carbon::create($tahun, $nomorBulan, $cutoffDay)->endOfDay();
 
         return now()->gt($deadline);
     }

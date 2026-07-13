@@ -132,7 +132,7 @@ class ViewHonor extends ViewRecord
                     ->columnSpanFull()
                     ->columns(5),
 
-                Fieldset::make('Pencairan Honor via Menu Pengajuan Pencairan')
+                Fieldset::make('Pencairan Honor via Menu Pengajuan Budget Event')
                     ->schema([
                         TextEntry::make('honor_pencairan_total')
                             ->label('Terdata')

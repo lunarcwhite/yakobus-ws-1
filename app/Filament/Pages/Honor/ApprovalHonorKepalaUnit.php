@@ -21,11 +21,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\Textarea;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use UnitEnum;
+use Illuminate\Support\Facades\Storage;
 
 use App\Utils\Formater\BulanFormatter;
+use Filament\Actions\BulkAction;
 
 class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 {
@@ -53,7 +54,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
         $query = HonorNonEkskur::query()
             ->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-                  ->whereNotNull('submitted_at');
+                    ->whereNotNull('submitted_at');
             });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
@@ -85,7 +86,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
         ])
             ->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-                  ->whereNotNull('submitted_at');
+                    ->whereNotNull('submitted_at');
             });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
@@ -118,19 +119,32 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                 TextColumn::make('nama_employee')
                     ->label('Nama Employee')
                     ->searchable(),
-                TextColumn::make('tanggal_mulai')
-                    ->label('Tanggal Mulai')
+                TextColumn::make('tanggal')
+                    ->label('Tanggal')
+                    ->alignCenter()
                     ->date('d M Y')
                     ->sortable(),
-                TextColumn::make('tanggal_selesai')
-                    ->label('Tanggal Selesai')
-                    ->date('d M Y')
+                TextColumn::make('jam_mulai')
+                    ->label('Jam Mulai')
+                    ->alignCenter()
+                    ->time('H:i')
+                    ->sortable(),
+                TextColumn::make('jam_selesai')
+                    ->label('Jam Selesai')
+                    ->alignCenter()
+                    ->time('H:i')
                     ->sortable(),
                 TextColumn::make('jumlah_honor')
                     ->label('Jumlah Honor')
                     ->money('IDR', locale: 'id')
                     ->alignRight()
                     ->sortable(),
+                TextColumn::make('bukti')
+                    ->label('Bukti')
+                    ->getStateUsing(fn($record) => $record->bukti ? 'Lihat Bukti' : '-')
+                    ->color('primary')
+                    ->url(fn($record) => $record->bukti ? Storage::url($record->bukti) : null)
+                    ->openUrlInNewTab(),
             ])
             ->filters([
                 SelectFilter::make('bulan')
@@ -223,6 +237,6 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                         }),
                 ]),
             ])
-            ->defaultSort('tanggal_mulai', 'asc');
+            ->defaultSort('tanggal', 'asc');
     }
 }

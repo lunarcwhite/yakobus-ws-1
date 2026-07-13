@@ -49,12 +49,15 @@ class HonorNonEkskurInfolist
 
                 Fieldset::make('Periode & Nominal')
                     ->schema([
-                        TextEntry::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
+                        TextEntry::make('tanggal')
+                            ->label('Tanggal')
                             ->date('d M Y'),
-                        TextEntry::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
-                            ->date('d M Y'),
+                        TextEntry::make('jam_mulai')
+                            ->label('Jam Mulai')
+                            ->time('H:i'),
+                        TextEntry::make('jam_selesai')
+                            ->label('Jam Selesai')
+                            ->time('H:i'),
                         TextEntry::make('jumlah_honor')
                             ->label('Jumlah Honor')
                             ->money('IDR', locale: 'id'),
