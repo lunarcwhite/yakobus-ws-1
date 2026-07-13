@@ -223,7 +223,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>Item Anggaran</th>
+                <th>Item Budget</th>
                 <th>Kuantitas (Q1)</th>
                 <th>Frekuensi (Q2)</th>
                 <th>Volume (Q3)</th>
@@ -261,12 +261,12 @@
             @endforeach
             @endforeach
             <tr style="font-weight: bold; background-color: #f2f2f2;">
-                <td colspan="6" class="text-right">TOTAL ANGGARAN PROJECT:</td>
+                <td colspan="6" class="text-right">TOTAL BUDGET PROJECT:</td>
                 <td class="text-right">Rp {{ number_format($grandTotalBudget, 0, ',', '.') }}</td>
             </tr>
             @else
             <tr>
-                <td colspan="7" class="text-center">Tidak ada data anggaran</td>
+                <td colspan="7" class="text-center">Tidak ada data budget</td>
             </tr>
             @endif
         </tbody>
@@ -398,7 +398,7 @@
             <tr>
                 <th>Nota</th>
                 <th>Kategori</th>
-                <th>Item Anggaran</th>
+                <th>Item Budget</th>
                 <th>Keterangan</th>
                 <th>Q1</th>
                 <th>Satuan</th>

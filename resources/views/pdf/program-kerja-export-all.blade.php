@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Export Program Kerja</title>
+    <title>Export Project</title>
     <style>
         @page {
             size: A4 landscape;
@@ -102,7 +102,7 @@
 
     @foreach($records as $record)
 
-    <h1>Detail Program Kerja: {{ $record->nama_program_kerja ?? '-' }}</h1>
+    <h1>Detail Project: {{ $record->nama_program_kerja ?? '-' }}</h1>
 
     <h2>1. INFORMASI PROJECT</h2>
     <table class="info-table">
@@ -326,7 +326,7 @@
         <thead>
             <tr>
                 <th style="width: 20%">Kegiatan / Kategori</th>
-                <th style="width: 20%">Item Anggaran</th>
+                <th style="width: 20%">Item Budget</th>
                 <th style="width: 10%">Sumber Dana</th>
                 <th style="width: 15%">Q1 / Q2 / Q3</th>
                 <th style="width: 15%">Rate</th>

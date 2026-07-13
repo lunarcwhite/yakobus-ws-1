@@ -57,10 +57,10 @@ class BudgetStatsOverview extends BaseWidget
 
         return [
             Stat::make('Total Pengajuan Awal (Desain)', FormatAngkaJadiMataUang::rupiah($totalDesain))
-                ->description('Total anggaran awal yang diajukan')
+                ->description('Total budget awal yang diajukan')
                 ->color('info'),
 
-            Stat::make('Total Rencana Anggaran (Perencanaan)', FormatAngkaJadiMataUang::rupiah($totalRencana))
+            Stat::make('Total Rencana Budget (Perencanaan)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
                 ->color('primary'),
 
@@ -68,15 +68,15 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 
-            Stat::make('Total Penggunaan Anggaran (Pelaksanaan)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
-                ->description('Total penggunaan anggaran')
+            Stat::make('Total Penggunaan Budget (Pelaksanaan)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
+                ->description('Total penggunaan budget')
                 ->color('info'),
 
-            Stat::make('Total Honor dan Realisasi Anggaran (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
-                ->description('Total honor dan realisasi anggaran')
+            Stat::make('Total Honor dan Realisasi Budget (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
+                ->description('Total honor dan realisasi budget')
                 ->color('success'),
 
-            Stat::make('Sisa Anggaran', FormatAngkaJadiMataUang::rupiah($sisa))
+            Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
                 ->description('Sisa dana perencanaan belum direalisasikan')
                 ->color($sisa > 0 ? 'warning' : 'danger'),
         ];

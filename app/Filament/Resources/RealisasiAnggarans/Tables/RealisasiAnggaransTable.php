@@ -29,7 +29,7 @@ class RealisasiAnggaransTable
             )
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('bulan_pelaporan')
@@ -37,7 +37,7 @@ class RealisasiAnggaransTable
                     ->sortable(),
                 TextColumn::make('realisasi_anggaran_sum_total')
                     ->default(0)
-                    ->label('Jumlah Total Realisasi Anggaran')
+                    ->label('Jumlah Total Realisasi Budget')
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
                 TextColumn::make('created_at')

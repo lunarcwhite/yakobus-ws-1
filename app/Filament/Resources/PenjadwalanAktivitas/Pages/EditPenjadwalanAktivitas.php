@@ -140,7 +140,7 @@ class EditPenjadwalanAktivitas extends EditRecord
         return [
             Action::make('programKerjaSee')
                 ->icon('heroicon-m-link')
-                ->label('Lihat Program Kerja')
+                ->label('Lihat Project')
                 ->visible(function (PenjadwalanAktivitas $record) {
                     return $record->id_program_kerja != null;
                 })

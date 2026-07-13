@@ -249,7 +249,7 @@
         </tr>
     </table>
 
-    <div class="section-banner">REALISASI ANGGARAN</div>
+    <div class="section-banner">REALISASI BUDGET</div>
 
     <table class="budget-table">
         <thead>

@@ -145,7 +145,7 @@ class MonitoringDuplikatBudget extends Page implements HasTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('itemAnggaran.nama_item_anggaran')
-                    ->label('Item Anggaran')
+                    ->label('Item Budget')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('duplicate_count')

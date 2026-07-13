@@ -134,7 +134,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->label('Budget item'),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Keterangan kebutuhan anggaran'),
+                    ->label('Keterangan kebutuhan budget'),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()

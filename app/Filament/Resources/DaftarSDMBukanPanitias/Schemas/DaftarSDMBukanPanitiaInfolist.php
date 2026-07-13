@@ -14,8 +14,8 @@ class DaftarSDMBukanPanitiaInfolist
     {
         return $schema
             ->schema([
-                Section::make('Informasi Program Kerja')->schema([
-                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Program Kerja'),
+                Section::make('Informasi Project')->schema([
+                    TextEntry::make('programKerja.nama_program_kerja')->label('Nama Project'),
                 ])->columnSpanFull(),
                 Section::make('Daftar SDM Non Panitia')
                     ->schema([

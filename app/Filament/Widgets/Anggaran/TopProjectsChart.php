@@ -25,7 +25,7 @@ class TopProjectsChart extends ApexChartWidget
 
     protected static ?string $heading = 'Top 5 Project dengan Anggaran Terbesar';
 
-    protected static ?string $subheading = 'Daftar program kerja dengan alokasi anggaran terbesar';
+    protected static ?string $subheading = 'Daftar project dengan alokasi anggaran terbesar';
 
     protected string|int|array $columnSpan = 'full';
 

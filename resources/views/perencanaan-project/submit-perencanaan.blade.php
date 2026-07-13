@@ -95,7 +95,7 @@
                     <td class="data-col">{{ $event->employee->nama ?? 'Belum ada PIC' }}</td>
                 </tr>
                 <tr>
-                    <td class="header-col">Anggaran</td>
+                    <td class="header-col">Budget</td>
                     <td class="data-col">Rp {{ number_format($totalAnggaran, 0, ',', '.') }}</td>
                 </tr>
             </tbody>

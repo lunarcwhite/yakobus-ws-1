@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cetak Rekap Program Kerja</title>
+    <title>Cetak Rekap Project</title>
     <style>
         * {
             margin: 0;
@@ -261,7 +261,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📊 Cetak Rekap Program Kerja</h1>
+            <h1>📊 Cetak Rekap Project</h1>
             <p>Yayasan Santo Yakobus</p>
         </div>
 

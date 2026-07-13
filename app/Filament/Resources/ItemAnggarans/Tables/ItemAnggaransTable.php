@@ -24,7 +24,7 @@ class ItemAnggaransTable
             ->defaultGroup('kategoriItemAnggaran.nama_kategori_item_anggaran')
             ->columns([
                 TextColumn::make('nama_item_anggaran')
-                    ->label('Nama item anggaran')
+                    ->label('Nama item budget')
                     ->searchable(),
                 TextColumn::make('satuan_item_anggaran'),
                 TextColumn::make('durasi'),

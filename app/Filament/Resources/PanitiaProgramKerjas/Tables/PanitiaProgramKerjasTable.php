@@ -27,7 +27,7 @@ class PanitiaProgramKerjasTable
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('created_at')

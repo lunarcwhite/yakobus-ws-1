@@ -54,7 +54,7 @@ class PengajuanPencairanAnggaranInfolist
                 RepeatableEntry::make('rincianItemPencairanAnggaran')
                     ->schema([
                         TextEntry::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->formatStateUsing(function ($record) {
                                 $apk = $record->anggaranProgramKerja;
                                 if (!$apk)

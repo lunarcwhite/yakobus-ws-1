@@ -118,7 +118,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     })
                     ->schema([
                         Select::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->live()
                             ->options(function ($record, Get $get) {
                                 $currentParentId = $record?->id ?? null;
@@ -275,7 +275,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 RepeatableEntry::make('rincianItemPencairanAnggaran')
                     ->schema([
                         TextEntry::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->formatStateUsing(function ($record) {
                                 $apk = $record->anggaranProgramKerja;
                                 if (!$apk)
@@ -405,7 +405,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Kebutuhan anggaran')
+                    ->label('Kebutuhan budget')
                     ->searchable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->alignCenter()

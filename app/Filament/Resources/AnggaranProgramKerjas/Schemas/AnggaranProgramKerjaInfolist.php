@@ -85,7 +85,7 @@ class AnggaranProgramKerjaInfolist
                                                 ])
                                                 ->schema([
                                                     TextEntry::make('nama_item_anggaran')
-                                                        ->label('Item Anggaran')
+                                                        ->label('Item Budget')
                                                         ->placeholder('-'),
                                                     TextEntry::make('harga_satuan')
                                                         ->label('Rate')

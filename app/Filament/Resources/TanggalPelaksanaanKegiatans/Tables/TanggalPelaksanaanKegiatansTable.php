@@ -326,7 +326,7 @@ class TanggalPelaksanaanKegiatansTable
                             ]),
 
                         Select::make('frekuensi')
-                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                            ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui project')
                             ->label('Frekuensi pelaksanaan event')
                             ->options(fn() => StatusFrekuensi::getOptions())
                             ->required()

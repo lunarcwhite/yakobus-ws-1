@@ -146,7 +146,7 @@ class TopDemandProjectWidget extends TableWidget
 
                 Tables\Columns\TextColumn::make('programKerja.nama_program_kerja')
                     ->wrap()
-                    ->label('Program Kerja'),
+                    ->label('Project'),
 
                 Tables\Columns\TextColumn::make('programKerja.organization.nama_organization')
                     ->label('Unit / Divisi'),

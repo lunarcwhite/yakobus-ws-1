@@ -479,7 +479,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ->defaultGroup('itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
             ->columns([
                 TextColumn::make('itemAnggaran.nama_item_anggaran')
-                    ->label('Item Anggaran')
+                    ->label('Item Budget')
                     ->searchable()
                     ->sortable()
                     ->description(fn(Model $record): string => $record->keterangan ?? ''),
@@ -695,10 +695,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('view_design_budget_details_header')
-                    ->label('Detail Anggaran Desain')
+                    ->label('Detail Budget Desain')
                     ->icon('heroicon-m-eye')
                     ->color('info')
-                    ->modalHeading('Detail Anggaran Awal (Desain) Event')
+                    ->modalHeading('Detail Budget Awal (Desain) Event')
                     ->modalWidth('7xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')

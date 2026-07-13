@@ -318,18 +318,18 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         $schema = [];
 
                         if ($sisa_budget > 0) {
-                            $schema[] = Section::make('Sisa Anggaran LPJ')
-                                ->description('Ditemukan sisa anggaran dari realisasi LPJ.')
+                            $schema[] = Section::make('Sisa Budget LPJ')
+                                ->description('Ditemukan sisa budget dari realisasi LPJ.')
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('sisa_budget_info')
-                                        ->label('Informasi Anggaran')
+                                        ->label('Informasi Budget')
                                         ->content(new HtmlString(
                                             "Total Budget: <strong>Rp " . number_format($budget_cair, 0, ',', '.') . "</strong><br>" .
                                                 "Total Realisasi LPJ: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
                                                 "Sisa Budget: <strong>Rp " . number_format($sisa_budget, 0, ',', '.') . "</strong>"
                                         )),
                                     \Filament\Forms\Components\Toggle::make('input_sisa_lpj_ke_cash_in')
-                                        ->label('Masukkan sisa anggaran LPJ ke Cash In')
+                                        ->label('Masukkan sisa budget LPJ ke Cash In')
                                         ->default(true)
                                         ->live(),
                                     \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_lpj')

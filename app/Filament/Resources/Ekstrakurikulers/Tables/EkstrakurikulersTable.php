@@ -74,7 +74,7 @@ class EkstrakurikulersTable
                     ->boolean(),
 
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),

@@ -66,7 +66,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                     ->downloadable()
                     ->columnSpanFull(),
                 Select::make('kategoriItemAnggaran')
-                    ->label('Kategori Item Anggaran Terkait')
+                    ->label('Kategori Item Budget Terkait')
                     ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran')
                     ->multiple()
                     ->preload()

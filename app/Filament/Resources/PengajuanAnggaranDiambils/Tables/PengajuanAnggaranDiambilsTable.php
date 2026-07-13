@@ -67,7 +67,7 @@ class PengajuanAnggaranDiambilsTable
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('pengajuanPencairanAnggaran.total_pencairan')
-                    ->label('Anggaran')
+                    ->label('Budget')
                     ->money('IDR')
                     ->numeric()
                     ->sortable(),

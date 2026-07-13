@@ -26,7 +26,7 @@ class ApprovalLpjsTable
             )
             ->columns([
                 TextColumn::make('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalFrekuensi.tanggal_mulai')

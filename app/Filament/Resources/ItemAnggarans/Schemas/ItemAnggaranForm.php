@@ -16,7 +16,7 @@ class ItemAnggaranForm
         return $schema
             ->components([
                 Section::make()->schema([
-                    Select::make('kategori_item_anggaran_id')->label('Kategori Item Anggaran')
+                    Select::make('kategori_item_anggaran_id')->label('Kategori Item Budget')
                         ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran'),
                     Group::make()->schema([
                         TextInput::make('nama_item_anggaran')->label('Nama')
@@ -39,7 +39,7 @@ class ItemAnggaranForm
                             ->numeric()
                             ->placeholder('Contoh: 100000'),
                         Select::make('isEditable')
-                            ->label('Budget item anggaran dapat diubah?')
+                            ->label('Budget item dapat diubah?')
                             ->options([
                                 1 => 'Yes',
                                 0 => 'No',

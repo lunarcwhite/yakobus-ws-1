@@ -66,7 +66,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->default(now()->month),
 
                         Select::make('id_anggaran_program_kerja')
-                            ->label('Pilih Anggaran')
+                            ->label('Pilih Budget')
                             ->options(function () {
                                 return $this->ownerRecord
                                     ->anggaranProgramKerja()

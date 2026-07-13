@@ -28,7 +28,7 @@ class PengajuanAnggaranDiterimasTable
             ->columns([
                 TextColumn::make('pengajuanPencairanAnggaran.keterangan_kebutuhan_anggaran')
                     ->searchable()
-                    ->label('Keterangan Kebutuhan Anggaran')
+                    ->label('Keterangan Kebutuhan Budget')
                     ->sortable(),
                 TextColumn::make('pengajuanPencairanAnggaran.tanggal_dibutuhkan')
                     ->searchable()
@@ -95,7 +95,7 @@ class PengajuanAnggaranDiterimasTable
                     ->default('BCA'),
                 IconColumn::make('print')->boolean(),
                 TextColumn::make('total_anggaran_proker') // Nama virtual
-                    ->label('Anggaran')
+                    ->label('Budget')
                     ->money('IDR')
                     ->state(0),
 

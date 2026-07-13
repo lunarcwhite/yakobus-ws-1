@@ -16,7 +16,7 @@ class ListKategoriItemAnggarans extends ListRecords
     {
         return [
             CreateAction::make()
-                ->label('Tambah Kategori Item Anggaran'),
+                ->label('Tambah Kategori Item Budget'),
         ];
     }
 }

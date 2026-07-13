@@ -29,7 +29,7 @@ class DaftarSDMBukanPanitiaResource extends Resource
 
     protected static ?string $pluralLabel = 'Daftar SDM Non Panitia';
 
-    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Program Kerja';
+    protected static string | UnitEnum | null $navigationGroup = 'Pengelolaan Project';
 
     protected static bool $shouldRegisterNavigation = false;
 
