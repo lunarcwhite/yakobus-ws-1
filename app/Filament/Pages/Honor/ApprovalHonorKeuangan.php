@@ -27,14 +27,9 @@ use Illuminate\Support\Facades\Storage;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Columns\CheckboxColumn;
 use UnitEnum;
-use Filament\Forms\Components\DatePicker;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\DB;
-use App\Models\Ekstrakurikuler;
-use App\Models\Employee;
 use App\Models\HonorEkskur;
 use App\Services\Ekskur\EkskurHonorImporter;
-use Filament\Schemas\Components\Grid;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 
@@ -43,7 +38,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     use HasPageShield;
     use InteractsWithTable;
 
-    public ?string $activeTab = 'Menunggu Persetujuan';
+    public ?string $activeTab = 'Pending';
 
     protected string $view = 'filament.pages.honor.approval-honor-keuangan';
 
@@ -82,14 +77,14 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     public function getTabs(): array
     {
         return [
-            'Menunggu Persetujuan' => Tab::make()
+            'Pending' => Tab::make()
                 ->icon('heroicon-m-clock')
                 ->badge(
                     PengajuanHonor::query()
                         ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                         ->count()
                 ),
-            'Disetujui' => Tab::make()
+            'Approved' => Tab::make()
                 ->icon('heroicon-m-check-circle')
                 ->badgeColor('success')
                 ->badge(
@@ -107,7 +102,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->whereNull('rekap_honor_per_orang_id')
                         ->count()
                 ),
-            'Ditolak' => Tab::make()
+            'Rejected' => Tab::make()
                 ->icon('heroicon-m-x-circle')
                 ->badgeColor('danger')
                 ->badge(
@@ -123,10 +118,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         $query = PengajuanHonor::query();
 
         match ($this->activeTab) {
-            'Menunggu Persetujuan' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
-            'Disetujui' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
+            'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+            'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
             'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
-            'Ditolak' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+            'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
             default => null,
         };
 
@@ -255,7 +250,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->requiresConfirmation()
                     ->modalHeading('Approve Laporan Honor')
                     ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
-                    ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
+                    ->visible(fn($record) => $this->activeTab === 'Pending')
                     ->action(function (PengajuanHonor $record) {
                         if ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) {
                             $monitoringId = $record->honorable->monitoring_id;
@@ -345,7 +340,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Reject Laporan Honor')
-                    ->visible(fn($record) => $this->activeTab === 'Menunggu Persetujuan')
+                    ->visible(fn($record) => $this->activeTab === 'Pending')
                     ->form([
                         Textarea::make('catatan')
                             ->label('Alasan Penolakan')
@@ -454,7 +449,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 ->success()
                                 ->send();
                         }),
-                ])->visible(fn() => $this->activeTab === 'Menunggu Persetujuan'),
+                ])->visible(fn() => $this->activeTab === 'Pending'),
             ])
             ->defaultSort('bulan', 'asc');
     }
@@ -500,8 +495,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
                             <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
                              1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 13).<br>
-                             2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah disetujui (Approved Finance) atau ditolak (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
-                             3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya ditolak oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Menunggu Persetujuan".
+                             2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah Approved (Approved Finance) atau Rejected (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
+                             3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya Rejected oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Pending".
                         </div>')),
                     Select::make('academic_year_id')
                         ->label('Tahun Ajaran')
