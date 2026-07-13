@@ -412,7 +412,7 @@
                         <tr>
                             <th style="width: 50px;" class="text-center">No</th>
                             <th>Unit / Divisi</th>
-                            <th>Nama Kegiatan / Event</th>
+                            <th>Nama Event</th>
                             <th style="width: 120px;" class="text-center">Tanggal</th>
                             <th style="width: 80px;" class="text-center">Jml Orang</th>
                             <th>Penerima Honor</th>

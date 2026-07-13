@@ -96,7 +96,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             }),
 
                         Textarea::make('kegiatan')
-                            ->label('Kegiatan')
+                            ->label('Event')
                             ->required()
                             ->columnSpanFull(),
                         Fieldset::make('Nama Aktor')
@@ -212,7 +212,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->label('Bulan')
                             ->formatStateUsing(fn($state) => BulanFormatter::format($state)),
                         TextEntry::make('kegiatan')
-                            ->label('Kegiatan'),
+                            ->label('Event'),
                         TextEntry::make('nama_employee')
                             ->label('Nama'),
                         TextEntry::make('pengajuanHonor.status_approval')
@@ -331,7 +331,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('kegiatan')
-                    ->label('Kegiatan')
+                    ->label('Event')
                     ->searchable(),
                 TextColumn::make('nama_employee')
                     ->label('Nama Employee')

@@ -37,7 +37,7 @@ class ExcludeProjectFromCalculateJpResource extends Resource
         return $schema
             ->components([
                 Select::make('id_tanggal_pelaksanaan_kegiatan')
-                    ->label('Event / Tanggal Pelaksanaan')
+                    ->label('Event')
                     ->searchable()
                     ->preload()
                     ->relationship('tanggalPelaksanaanKegiatan', 'nama_kegiatan')

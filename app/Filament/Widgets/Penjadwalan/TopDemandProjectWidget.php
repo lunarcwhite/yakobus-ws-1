@@ -141,7 +141,7 @@ class TopDemandProjectWidget extends TableWidget
                 Tables\Columns\TextColumn::make('nama_kegiatan')
                     ->searchable()
                     ->wrap()
-                    ->label('Nama Kegiatan')
+                    ->label('Nama Event')
                     ->weight('bold'),
 
                 Tables\Columns\TextColumn::make('programKerja.nama_program_kerja')

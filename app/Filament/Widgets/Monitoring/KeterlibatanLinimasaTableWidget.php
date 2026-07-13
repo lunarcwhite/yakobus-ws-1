@@ -147,7 +147,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     })
                     ->placeholder('-'),
                 TextColumn::make('kegiatan')
-                    ->label('Kegiatan')
+                    ->label('Event')
                     ->wrap()
                     ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {

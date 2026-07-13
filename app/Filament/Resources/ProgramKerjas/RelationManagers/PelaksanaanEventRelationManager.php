@@ -189,7 +189,7 @@ class PelaksanaanEventRelationManager extends RelationManager
             ->defaultGroup('id_tanggal_pelaksanaan_kegiatan')
             ->groups([
                 Group::make('id_tanggal_pelaksanaan_kegiatan')
-                    ->label('Nama Kegiatan')
+                    ->label('Nama Event')
                     ->collapsible()
                     ->getTitleFromRecordUsing(fn($record) => $record->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-'),
             ]);

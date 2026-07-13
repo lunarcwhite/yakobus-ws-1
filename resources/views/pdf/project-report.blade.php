@@ -180,7 +180,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th>Nama Kegiatan</th>
+                <th>Nama Event</th>
                 <th>Frekuensi</th>
                 <th>Planned Date</th>
                 <th>Actual Date</th>

@@ -259,7 +259,7 @@
                 <tr>
                     <th class="col-no">No</th>
                     <th class="col-unit">Unit / Divisi</th>
-                    <th>Nama Kegiatan / Event</th>
+                    <th>Nama Event</th>
                     <th class="col-date">Tanggal</th>
                     <th class="col-qty">Jml Orang</th>
                     <th>Penerima Honor</th>
