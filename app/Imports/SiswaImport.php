@@ -45,9 +45,12 @@ class SiswaImport implements ToCollection, WithHeadingRow
 
             // Find or Create Student (Siswa) - avoid duplication using NIS
             Siswa::updateOrCreate(
-                ['nis' => $row['nis']],
                 [
+                    'nis' => $row['nis'],
                     'nama_lengkap' => $row['nama_lengkap'],
+
+                ],
+                [
                     'jenis_kelamin' => $row['jenis_kelamin'],
                     'nama_rombongan_belajar' => $row['kelas'], // e.g., X-1
                     'id_organization' => $unit->id,
