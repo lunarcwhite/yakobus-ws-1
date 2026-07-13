@@ -120,7 +120,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             ],
             'series' => [
                 [
-                    'name' => 'Fase Desain',
+                    'name' => 'Fase Design',
                     'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
                 ],
                 [

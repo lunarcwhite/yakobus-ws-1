@@ -26,7 +26,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
 
-    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Desain, Perencanaan, dan Persiapan per Unit/Divisi';
+    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Design, Perencanaan, dan Persiapan per Unit/Divisi';
 
     protected string|int|array $columnSpan = 'full';
 
@@ -155,7 +155,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             ],
             'series' => [
                 [
-                    'name' => 'Fase Desain',
+                    'name' => 'Fase Design',
                     'data' => $desainData,
                 ],
                 [

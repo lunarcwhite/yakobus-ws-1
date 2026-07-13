@@ -56,7 +56,7 @@ class BudgetStatsOverview extends BaseWidget
         $sisa = max(0.0, $totalRencana - $totalRealisasi);
 
         return [
-            Stat::make('Total Pengajuan Awal (Desain)', FormatAngkaJadiMataUang::rupiah($totalDesain))
+            Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
                 ->description('Total budget awal yang diajukan')
                 ->color('info'),
 

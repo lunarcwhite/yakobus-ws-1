@@ -119,7 +119,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
             ],
             'series' => [
                 [
-                    'name' => 'Fase Desain',
+                    'name' => 'Fase Design',
                     'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
                 ],
                 [

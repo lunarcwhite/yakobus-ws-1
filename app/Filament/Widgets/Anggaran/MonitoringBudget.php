@@ -222,7 +222,7 @@ class MonitoringBudget extends TableWidget
             ])
             ->filters([
                 Filter::make('selisih_budget')
-                    ->label('Selisih Desain vs Perencanaan')
+                    ->label('Selisih Design vs Perencanaan')
                     ->query(function ($query) {
                         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
                         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
