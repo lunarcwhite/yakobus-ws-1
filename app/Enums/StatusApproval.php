@@ -19,12 +19,12 @@ enum StatusApproval: int implements HasColor, HasLabel
     {
         return match ($this) {
             self::PENDING => 'Pending',
-            self::DIAPPROVE_KEPALA_UNIT => 'Approved oleh Kepala Unit',
-            self::DIREJECT_KEPALA_UNIT => 'Direject oleh Kepala Unit',
-            self::DIAJUKAN => 'Diajukan',
-            self::DIAJUKAN_KE_PLH => 'Diajukan ke Pelaksana Harian (ED)',
-            self::DIREJECT_PLH => 'Direject oleh Pelaksana Harian (ED)',
-            self::DIAPPROVE_PLH => 'Approved oleh Pelaksana Harian (ED)',
+            self::DIAPPROVE_KEPALA_UNIT => 'Approved By Head Unit/Division',
+            self::DIREJECT_KEPALA_UNIT => 'Rejected By Head Unit/Division',
+            self::DIAJUKAN => 'Submitted',
+            self::DIAJUKAN_KE_PLH => 'Submitted to Executive Director',
+            self::DIREJECT_PLH => 'Rejected By Executive Director',
+            self::DIAPPROVE_PLH => 'Approved By Executive Director',
         };
     }
 

@@ -25,18 +25,18 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::DIAJUKAN => 'Diajukan',
-            self::DIAJUKAN_KE_FINANCE => 'Diajukan ke Finance',
-            self::DIAPPROVE_FINANCE => 'Diapprove Finance',
-            self::DIAPPROVE_KEPALA_UNIT => 'Diapprove Kepala Unit',
-            self::DIAPPROVE_UNIT => 'Diapprove Unit',
-            self::DIREJECT_KEPALA_UNIT => 'Direject Kepala Unit',
-            self::DIREJECT_FINANCE => 'Direject Finance',
-            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Diajukan oleh Unit',
-            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'Diajukan ke Pelaksana Harian (ED)',
-            self::DIREJECT_EXECUTIVE_DIRECTOR => 'Direject Pelaksana Harian (ED)',
-            self::DIAJUKAN_KE_YAYASAN => 'Diajukan ke Yayasan',
-            self::DIREJECT_YAYASAN => 'Direject Yayasan',
+            self::DIAJUKAN => 'Submitted',
+            self::DIAJUKAN_KE_FINANCE => 'Submitted to Finance',
+            self::DIAPPROVE_FINANCE => 'Approved by Finance',
+            self::DIAPPROVE_KEPALA_UNIT => 'Approved by Head of Unit',
+            self::DIAPPROVE_UNIT => 'Approved by Unit',
+            self::DIREJECT_KEPALA_UNIT => 'Rejected by Head of Unit',
+            self::DIREJECT_FINANCE => 'Rejected by Finance',
+            self::DIAJUKAN_KE_FINANCE_OLEH_UNIT => 'Submitted by Unit',
+            self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'Submitted to Executive Director',
+            self::DIREJECT_EXECUTIVE_DIRECTOR => 'Rejected by Executive Director',
+            self::DIAJUKAN_KE_YAYASAN => 'Submitted to Foundation',
+            self::DIREJECT_YAYASAN => 'Rejected by Foundation',
         };
     }
 
