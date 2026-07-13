@@ -15,7 +15,6 @@ class SyncEkstrakurikulerFromWs2Api
     public function execute($academicYearId = '0de3accd-5fa5-4bbb-b06d-b1ccc4f2d668', $bulan = 3, $tahun = 2026)
     {
         $response = Ws2Client::get('/laporan-kehadiran-pelatih', [
-            'academic_year_id' => $academicYearId,
             'bulan' => $bulan,
             'tahun' => $tahun,
         ]);

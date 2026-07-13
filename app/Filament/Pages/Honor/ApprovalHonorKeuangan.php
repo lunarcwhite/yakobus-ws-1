@@ -498,12 +498,6 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                              2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah Approved (Approved Finance) atau Rejected (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
                              3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya Rejected oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Pending".
                         </div>')),
-                    Select::make('academic_year_id')
-                        ->label('Tahun Ajaran')
-                        ->options($this->getAcademicYearOptions())
-                        ->searchable()
-                        ->required()
-                        ->placeholder('Pilih Tahun Ajaran'),
                     Toggle::make('hanya_resubmitted')
                         ->label('Hanya Pengajuan Ulang (Resubmitted)')
                         ->default(false),
@@ -577,16 +571,6 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     {
         return cache()->remember('ws2_has_resubmitted_data', 600, function () {
             try {
-                $academicYears = $this->getAcademicYearOptions();
-                if (empty($academicYears)) {
-                    return false;
-                }
-
-                $academicYearId = array_key_last($academicYears) ?? array_key_first($academicYears);
-                if (!$academicYearId) {
-                    return false;
-                }
-
                 $now = now();
                 $activeDate = Bulan::getActiveDateFor($now);
                 $bulan = (int) $activeDate->month;
@@ -599,7 +583,6 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         'X-API-Key' => config('app.ws2_api_key'),
                     ])
                     ->get($apiUrl, [
-                        'academic_year_id' => $academicYearId,
                         'bulan' => $bulan,
                         'tahun' => $tahun,
                     ]);
