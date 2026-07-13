@@ -376,7 +376,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
                             $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
                         } else {
-                            $notifBody = 'Proposal direject oleh Keuangan (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Finance (PIC & Kepala Unit dinotifikasi).';
                         }
 
                         $record->update([
@@ -386,6 +386,29 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         Notification::make()
                             ->title('Berhasil!')
                             ->body($notifBody)
+                            ->warning()
+                            ->send();
+                    }),
+                Action::make('cancel_approval')
+                    ->label('Batalkan approval')
+                    ->color('danger')
+                    ->button()
+                    ->icon('heroicon-o-x-circle')
+                    ->tooltip('Batalkan Approval')
+                    ->requiresConfirmation()
+                    ->modalDescription('Apakah Anda yakin ingin membatalkan status approval proposal ini? Status akan diubah menjadi DIREJECT_FINANCE.')
+                    ->visible(
+                        fn($record) => auth()->user()->hasRole('SUPER_ADMIN') &&
+                            $record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
+                    )
+                    ->action(function ($record) {
+                        $record->update([
+                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                        ]);
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Status approval berhasil dibatalkan dan diubah menjadi DIREJECT_FINANCE.')
                             ->warning()
                             ->send();
                     }),
