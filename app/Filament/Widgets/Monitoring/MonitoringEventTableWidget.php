@@ -358,7 +358,7 @@ class MonitoringEventTableWidget extends TableWidget
                 Action::make('lihat')
                     ->label(
                         fn(TanggalFrekuensiPelaksanaanProject $record): string =>
-                        in_array($this->getFaseBerjalan($record), ['Desain', 'Perencanaan']) ? 'Lihat Perencanaan' : 'Lihat Persiapan'
+                        in_array($this->getFaseBerjalan($record), ['Desain', 'Perencanaan']) ? 'Lihat Planning' : 'Lihat Persiapan'
                     )
                     ->icon('heroicon-m-eye')
                     ->color('primary')

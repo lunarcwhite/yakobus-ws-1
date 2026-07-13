@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Preview Perencanaan Project</title>
+    <title>Preview Planning Project</title>
     <style>
         /* Base Print-Friendly Styles */
         body {
@@ -78,7 +78,7 @@
 <body>
 
     <div class="preview-container">
-        <h2>Perencanaan Project & Event</h2>
+        <h2>Planning Project & Event</h2>
 
         <table>
             <tbody>

@@ -3,7 +3,7 @@
     <div class="relative">
         <x-filament::dropdown placement="bottom-end" width="3xl">
             <x-slot name="trigger">
-                <button title="Perencanaan Perlu Revisi" style="position: relative; padding: 8px; color: #ef4444; transition: color 0.2s;">
+                <button title="Planning Perlu Revisi" style="position: relative; padding: 8px; color: #ef4444; transition: color 0.2s;">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 24px; height: 24px;">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                     </svg>
@@ -17,7 +17,7 @@
 
             <div style="padding: 20px; max-height: 80vh; overflow-y: auto;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h3 style="font-weight: 700; font-size: 18px; color: #060800;">Perencanaan Perlu Revisi</h3>
+                    <h3 style="font-weight: 700; font-size: 18px; color: #060800;">Planning Perlu Revisi</h3>
                     <button x-on:click="close" style="color: #9ca3af; cursor: pointer;">✕</button>
                 </div>
 
@@ -45,13 +45,13 @@
 
                     <div style="display: flex; justify-content: flex-end;">
                         <button wire:click="lihat({{ $item->id }})" style="padding: 6px 20px; background-color: #ef4444; color: white; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer;">
-                            Perbaiki Perencanaan
+                            Perbaiki Planning
                         </button>
                     </div>
                 </div>
                 @empty
                 <div style="text-align: center; color: #9ca3af; padding: 30px;">
-                    Tidak ada perencanaan yang perlu direvisi.
+                    Tidak ada planning yang perlu direvisi.
                 </div>
                 @endforelse
             </div>

@@ -37,11 +37,11 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Planning Project';
 
     protected static ?int $navigationSort = 99;
 
-    protected static ?string $navigationLabel = 'Perencanaan Project';
+    protected static ?string $navigationLabel = 'Planning Project';
 
     public function table(Table $table): Table
     {

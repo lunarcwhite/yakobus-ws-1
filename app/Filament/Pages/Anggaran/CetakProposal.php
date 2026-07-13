@@ -30,7 +30,7 @@ class CetakProposal extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Printer;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Perencanaan';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Planning';
 
     protected static ?string $navigationLabel = 'Cetak Proposal';
 

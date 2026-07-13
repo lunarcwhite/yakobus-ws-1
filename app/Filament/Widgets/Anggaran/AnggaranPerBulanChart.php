@@ -123,7 +123,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
                     'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
                 ],
                 [
-                    'name' => 'Fase Perencanaan',
+                    'name' => 'Fase Planning',
                     'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
                 ],
                 [
@@ -217,7 +217,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #f59e0b;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Perencanaan</span>
+                                     <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Planning</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(pr)}</span>
                             </div>

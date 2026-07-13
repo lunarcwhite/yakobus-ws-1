@@ -59,7 +59,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
     protected string $view = 'filament.pages.event.approval-event';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Perencanaan';
+    protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal Planning';
 
     protected static ?string $navigationLabel = 'Event Approval';
 

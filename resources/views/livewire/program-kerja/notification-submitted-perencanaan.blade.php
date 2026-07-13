@@ -3,7 +3,7 @@
     <div class="relative">
         <x-filament::dropdown placement="bottom-end" width="3xl">
             <x-slot name="trigger">
-                <button title="Perencanaan Diajukan" style="position: relative; padding: 8px; color: #f97316; transition: color 0.2s;">
+                <button title="Planning Diajukan" style="position: relative; padding: 8px; color: #f97316; transition: color 0.2s;">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 24px; height: 24px;">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />
                     </svg>
@@ -17,7 +17,7 @@
 
             <div style="padding: 20px; max-height: 80vh; overflow-y: auto;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h3 style="font-weight: 700; font-size: 18px; color: #060800;">Perencanaan Diajukan</h3>
+                    <h3 style="font-weight: 700; font-size: 18px; color: #060800;">Planning Diajukan</h3>
                     <button x-on:click="close" style="color: #9ca3af; cursor: pointer;">✕</button>
                 </div>
 
@@ -37,13 +37,13 @@
 
                     <div style="display: flex; justify-content: flex-end;">
                         <button wire:click="lihat({{ $item->id }})" style="padding: 6px 20px; background-color: #f97316; color: white; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer;">
-                            Lihat Perencanaan
+                            Lihat Planning
                         </button>
                     </div>
                 </div>
                 @empty
                 <div style="text-align: center; color: #9ca3af; padding: 30px;">
-                    Tidak ada perencanaan yang diajukan.
+                    Tidak ada planning yang diajukan.
                 </div>
                 @endforelse
             </div>

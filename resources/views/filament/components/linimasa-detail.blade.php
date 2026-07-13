@@ -203,7 +203,7 @@
                             <span class="linimasa-badge badge-fase">
                                 {{ match($item->input_phase) {
                                     'Design' => 'Design',
-                                    'Planning' => 'Perencanaan',
+                                    'Planning' => 'Planning',
                                     'Preparation' => 'Persiapan',
                                     'Implementation and Monitoring' => 'Pelaksanaan',
                                     'Reporting and Evaluation' => 'Evaluasi',

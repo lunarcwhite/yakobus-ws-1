@@ -60,7 +60,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total budget awal yang diajukan')
                 ->color('info'),
 
-            Stat::make('Total Rencana Budget (Perencanaan)', FormatAngkaJadiMataUang::rupiah($totalRencana))
+            Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
                 ->color('primary'),
 
@@ -77,7 +77,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->color('success'),
 
             Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Sisa dana perencanaan belum direalisasikan')
+                ->description('Sisa dana planning belum direalisasikan')
                 ->color($sisa > 0 ? 'warning' : 'danger'),
         ];
     }

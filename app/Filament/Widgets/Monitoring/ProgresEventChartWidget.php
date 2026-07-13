@@ -38,7 +38,7 @@ class ProgresEventChartWidget extends ApexChartWidget
 
     protected static ?string $heading = 'Progres vs. Event';
 
-    protected static ?string $subheading = 'Status progres pelaksanaan dari setiap event berdasarkan fase (Design, Perencanaan, Persiapan)';
+    protected static ?string $subheading = 'Status progres pelaksanaan dari setiap event berdasarkan fase (Design, Planning, Persiapan)';
 
     protected static ?int $sort = 2;
 
@@ -300,7 +300,7 @@ class ProgresEventChartWidget extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: ${bgPr};'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Perencanaan</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Planning</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${pr}% <span style='color: #94a3b8; font-weight: 400;'>/ 20%</span></span>
                             </div>

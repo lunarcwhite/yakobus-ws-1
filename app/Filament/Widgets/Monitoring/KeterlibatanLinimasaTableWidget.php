@@ -141,7 +141,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                         default => 'gray',
                     })
                     ->formatStateUsing(fn(string $state): string => match ($state) {
-                        'Planning' => 'Perencanaan',
+                        'Planning' => 'Planning',
                         'Preparation' => 'Persiapan',
                         default => $state,
                     })
