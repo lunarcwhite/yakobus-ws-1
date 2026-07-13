@@ -64,7 +64,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total alokasi budget dikunci')
                 ->color('primary'),
 
-            Stat::make('Total Dana Dicairkan (Persiapan)', FormatAngkaJadiMataUang::rupiah($totalDicairkan))
+            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalDicairkan))
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 

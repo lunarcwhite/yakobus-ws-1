@@ -36,13 +36,13 @@ class TanggalPelaksanaanKegiatanResource extends Resource
     protected static ?string $recordTitleAttribute = 'nama_kegiatan';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Planning Project';
+    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
     protected static ?int $navigationSort = 99;
 
-    protected static ?string $navigationLabel = 'Planning Event';
+    protected static ?string $navigationLabel = 'Perencanaan Event';
 
-    protected static ?string $pluralModelLabel = 'Planning Event';
+    protected static ?string $pluralModelLabel = 'Perencanaan Event';
 
     public static function shouldRegisterNavigation(): bool
     {

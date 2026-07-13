@@ -128,7 +128,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
                     'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
                 ],
                 [
-                    'name' => 'Fase Persiapan',
+                    'name' => 'Fase Preparation',
                     'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
                 ],
                 [
@@ -225,7 +225,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #10b981;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Persiapan</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Preparation</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ps)}</span>
                             </div>

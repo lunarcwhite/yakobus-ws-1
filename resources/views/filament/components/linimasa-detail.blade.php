@@ -204,7 +204,7 @@
                                 {{ match($item->input_phase) {
                                     'Design' => 'Design',
                                     'Planning' => 'Planning',
-                                    'Preparation' => 'Persiapan',
+                                    'Preparation' => 'Preparation',
                                     'Implementation and Monitoring' => 'Pelaksanaan',
                                     'Reporting and Evaluation' => 'Evaluasi',
                                     default => $item->input_phase

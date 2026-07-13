@@ -142,7 +142,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     })
                     ->formatStateUsing(fn(string $state): string => match ($state) {
                         'Planning' => 'Planning',
-                        'Preparation' => 'Persiapan',
+                        'Preparation' => 'Preparation',
                         default => $state,
                     })
                     ->placeholder('-'),
