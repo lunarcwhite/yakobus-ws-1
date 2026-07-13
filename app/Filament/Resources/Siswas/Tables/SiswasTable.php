@@ -33,7 +33,7 @@ class SiswasTable
                 TextColumn::make('kelas.nama_kelas')
                     ->label('Tingkat')
                     ->sortable(),
-                TextColumn::make('employee.nama')
+                TextColumn::make('branchKelas.employee.nama')
                     ->label('Wali Kelas'),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Pelajaran'),
