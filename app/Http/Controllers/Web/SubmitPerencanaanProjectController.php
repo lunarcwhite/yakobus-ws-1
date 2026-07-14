@@ -115,8 +115,9 @@ class SubmitPerencanaanProjectController extends Controller
             }
         }
 
+        $filename = preg_replace('/[\\\\\/]/', '-', $event->nama_kegiatan ?? $eventId);
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'))
             ->setPaper('a4', 'landscape')
-            ->stream('Budget-' . str_replace(' ', '-', $event->nama_kegiatan ?? $eventId) . '.pdf');
+            ->stream('Budget-' . str_replace(' ', '-', $filename) . '.pdf');
     }
 }
