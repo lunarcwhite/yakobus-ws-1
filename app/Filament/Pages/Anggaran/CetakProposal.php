@@ -72,6 +72,7 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->searchable(),
 
                 TextColumn::make('programKerja.nama_program_kerja')
+                    ->wrap()
                     ->label('Project')
                     ->sortable()
                     ->searchable(),
@@ -89,6 +90,7 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->bulleted(),
 
                 TextColumn::make('employee.nama')
+                    ->wrap()
                     ->label('PIC')
                     ->sortable()
                     ->searchable(),

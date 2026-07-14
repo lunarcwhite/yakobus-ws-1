@@ -139,468 +139,514 @@ class PanduanOrangTuaWordExporter
         }
  
         // 2. PENGANTAR KEPALA SEKOLAH
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('pengantar', $config, 'A. Pengantar Kepala Sekolah'), 1);
-        $pengantar = $config['pengantar'] ?? '';
-        $paragraphs = explode("\n", $pengantar);
-        foreach ($paragraphs as $para) {
-            if (trim($para)) {
-                $section->addText(trim($para), null, 'Justified');
-            } else {
-                $section->addTextBreak(1);
+        if (!self::isSectionHidden('pengantar', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('pengantar', $config, 'A. Pengantar Kepala Sekolah'), 1);
+            $pengantar = $config['pengantar'] ?? '';
+            $paragraphs = explode("\n", $pengantar);
+            foreach ($paragraphs as $para) {
+                if (trim($para)) {
+                    $section->addText(trim($para), null, 'Justified');
+                } else {
+                    $section->addTextBreak(1);
+                }
             }
         }
 
         // 3. BAB I. Visi Misi & Spiritualitas
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('visi_misi', $config, 'BAB I: Visi Misi dan Spiritualitas Sekolah'), 1);
-        
-        $section->addTitle('I.A. Visi Sekolah', 2);
-        $visi = $config['visiMisi']['visi'] ?? '';
-        $section->addText($visi, ['italic' => true, 'size' => 12], 'Justified');
+        if (!self::isSectionHidden('visi_misi', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('visi_misi', $config, 'BAB I: Visi Misi dan Spiritualitas Sekolah'), 1);
 
-        $section->addTitle('I.B. Misi Sekolah', 2);
-        $misi = $config['visiMisi']['misi'] ?? [];
-        if (is_array($misi)) {
-            foreach ($misi as $idx => $m) {
-                $section->addListItem($m, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
-            }
-        } else {
-            $section->addText($misi, null, 'Justified');
-        }
+            $section->addTitle('I.A. Visi Sekolah', 2);
+            $visi = $config['visiMisi']['visi'] ?? '';
+            $section->addText($visi, ['italic' => true, 'size' => 12], 'Justified');
 
-        $section->addTitle('I.C. Spiritualitas Sekolah', 2);
-        $spiritualitas = $config['spiritualitas'] ?? '';
-        $section->addText($spiritualitas, null, 'Justified');
-
-        // 4. BAB II. Kalender Akademik & Formasi Staff
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
-
-        $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
-        $section->addText('Berikut adalah ringkasan kategori kegiatan tahun pelajaran ' . $academicYear . ':', null, 'Justified');
-
-        // Render summary table for categories
-        $events = $config['events'] ?? [];
-        $kategoriEnabled = $config['kategoriEnabled'] ?? [];
-        $enabledCats = [];
-        
-        // Simple mock of categories master mapping (using "dan" instead of raw ampersand)
-        $categoriesMaster = [
-            ['id' => 'mpls', 'label' => 'MPLS dan Awal Tahun Pelajaran'],
-            ['id' => 'ph', 'label' => 'Pekan Penilaian Harian (PH)'],
-            ['id' => 'pas', 'label' => 'Penilaian Akhir Semester (PAS)'],
-            ['id' => 'us', 'label' => 'Ujian Sekolah Kelas XII (US)'],
-            ['id' => 'p5', 'label' => 'Pekan Projek Penguatan Profil Pelajar Pancasila (P5)'],
-            ['id' => 'retret_guru', 'label' => 'Retret Guru'],
-            ['id' => 'retret_siswa', 'label' => 'Retret dan Rekoleksi Peserta Didik'],
-            ['id' => 'humaniora', 'label' => 'Live-In, Camping Character dan Ekskursi'],
-            ['id' => 'ppdb', 'label' => 'Tes PPDB'],
-            ['id' => 'libur', 'label' => 'Libur Nasional dan Keagamaan'],
-            ['id' => 'religi', 'label' => 'Perayaan dan Ibadah Religi'],
-            ['id' => 'nasional', 'label' => 'Peringatan Hari Nasional'],
-            ['id' => 'class_meeting', 'label' => 'Class Meeting dan SENDRATASIK'],
-            ['id' => 'raport', 'label' => 'Penerimaan Raport'],
-            ['id' => 'ekskul', 'label' => 'Ekstrakurikuler'],
-            ['id' => 'osis', 'label' => 'OSIS (Seleksi, LDK, Pemilihan Ketua)'],
-            ['id' => 'parenting', 'label' => 'Parenting dan Sosialisasi Orang Tua'],
-            ['id' => 'rapat_guru', 'label' => 'Rapat Guru dan Temu Refleksi'],
-        ];
-
-        $table = $section->addTable($tableStyle);
-        $table->addRow();
-        $table->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $table->addCell(5000, $headerStyle)->addText('Kategori Kegiatan', $headerTextStyle);
-        $table->addCell(3000, $headerStyle)->addText('Status', $headerTextStyle, 'Center');
-
-        $no = 1;
-        foreach ($categoriesMaster as $cat) {
-            $catId = $cat['id'];
-            $isEnabled = $kategoriEnabled[$catId] ?? true;
-            $statusStr = $isEnabled ? 'Aktif' : 'Nonaktif';
-
-            $table->addRow();
-            $table->addCell(1000)->addText($no++, $cellTextStyle, 'Center');
-            $table->addCell(5000)->addText($cat['label'], $cellTextStyle);
-            $table->addCell(3000)->addText($statusStr, $cellTextStyle, 'Center');
-        }
-
-
-        // II.B. Formasi Tim Pengajar
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('tim_pengajar', $config, 'II.B. Formasi Tim Pengajar'), 2);
-        
-        $emps = $config['employeeList'] ?? [];
-        $empTable = $section->addTable($tableStyle);
-        $empTable->addRow();
-        $empTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $empTable->addCell(4000, $headerStyle)->addText('Employee Name', $headerTextStyle);
-        $empTable->addCell(2500, $headerStyle)->addText('Job Position', $headerTextStyle);
-        $empTable->addCell(2500, $headerStyle)->addText('Structural Jobs', $headerTextStyle);
-
-        if (empty($emps)) {
-            $empTable->addRow();
-            $empTable->addCell(9800, ['gridSpan' => 4])->addText('Tidak ada data guru untuk unit ini.', $cellTextStyle, 'Center');
-        } else {
-            $eNo = 1;
-            foreach ($emps as $emp) {
-                $empTable->addRow();
-                $empTable->addCell(800)->addText($eNo++, $cellTextStyle, 'Center');
-                $empTable->addCell(4000)->addText($emp['nama'] ?? '-', $boldCellTextStyle);
-                $empTable->addCell(2500)->addText($emp['job_position'] ?? '-', $cellTextStyle);
-                $empTable->addCell(2500)->addText($emp['job_level'] ?? '-', $cellTextStyle);
-            }
-        }
-        
-        if (!empty($config['timPengajarExtra'])) {
-            $section->addTextBreak(1);
-            self::addHtmlSafe($section, $config['timPengajarExtra']);
-        }
- 
-        // II.C. Formasi Wali Kelas
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('wali_kelas', $config, 'II.C. Formasi Wali Kelas'), 2);
-
-        $wali = $config['waliKelas'] ?? [];
-        $waliTable = $section->addTable($tableStyle);
-        $waliTable->addRow();
-        $waliTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $waliTable->addCell(1500, $headerStyle)->addText('Kelas', $headerTextStyle, 'Center');
-        $waliTable->addCell(800, $headerStyle)->addText('L', $headerTextStyle, 'Center');
-        $waliTable->addCell(800, $headerStyle)->addText('P', $headerTextStyle, 'Center');
-        $waliTable->addCell(1000, $headerStyle)->addText('Jml', $headerTextStyle, 'Center');
-        $waliTable->addCell(4500, $headerStyle)->addText('Wali Kelas', $headerTextStyle);
-
-        if (empty($wali)) {
-            $waliTable->addRow();
-            $waliTable->addCell(9400, ['gridSpan' => 6])->addText('Tidak ada data wali kelas.', $cellTextStyle, 'Center');
-        } else {
-            $wNo = 1;
-            foreach ($wali as $row) {
-                $waliTable->addRow();
-                $waliTable->addCell(800)->addText($wNo++, $cellTextStyle, 'Center');
-                $waliTable->addCell(1500)->addText($row['kelas'] ?? '-', $boldCellTextStyle, 'Center');
-                $waliTable->addCell(800)->addText($row['l'] ?? 0, $cellTextStyle, 'Center');
-                $waliTable->addCell(800)->addText($row['p'] ?? 0, $cellTextStyle, 'Center');
-                $waliTable->addCell(1000)->addText($row['jml'] ?? 0, $boldCellTextStyle, 'Center');
-                $waliTable->addCell(4500)->addText($row['wali'] ?? '-', $cellTextStyle);
-            }
-        }
-        
-        if (!empty($config['waliKelasExtra'])) {
-            $section->addTextBreak(1);
-            self::addHtmlSafe($section, $config['waliKelasExtra']);
-        }
- 
-        // 5. BAB III. Program Kurikulum
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('bab_iii_header', $config, 'BAB III: Program Kurikulum'), 1);
-
-        $alokasi = $config['alokasiWaktu'] ?? [];
-        if (!empty($alokasi)) {
-            $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Gasal', 2);
-            $gasalTable = $section->addTable($tableStyle);
-            $gasalTable->addRow();
-            $gasalTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
-            $gasalTable->addCell(1000, $headerStyle)->addText('Minggu', $headerTextStyle, 'Center');
-            $gasalTable->addCell(1000, $headerStyle)->addText('TE', $headerTextStyle, 'Center');
-            $gasalTable->addCell(1000, $headerStyle)->addText('Efektif', $headerTextStyle, 'Center');
-            $gasalTable->addCell(2500, $headerStyle)->addText('Kegiatan', $headerTextStyle);
-            $gasalTable->addCell(2500, $headerStyle)->addText('Waktu', $headerTextStyle);
-
-            foreach (($alokasi['gasal'] ?? []) as $r) {
-                $gasalTable->addRow();
-                $gasalTable->addCell(1500)->addText($r['bulan'] ?? '', $boldCellTextStyle);
-                $gasalTable->addCell(1000)->addText($r['minggu'] ?? '', $cellTextStyle, 'Center');
-                $gasalTable->addCell(1000)->addText($r['te'] ?? '', $cellTextStyle, 'Center');
-                $gasalTable->addCell(1000)->addText($r['efektif'] ?? '', $boldCellTextStyle, 'Center');
-                $gasalTable->addCell(2500)->addText($r['kegiatan'] ?? '', $cellTextStyle);
-                $gasalTable->addCell(2500)->addText($r['waktu'] ?? '', $cellTextStyle);
-            }
-
-            $section->addTextBreak(1);
-            $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Genap', 2);
-            $genapTable = $section->addTable($tableStyle);
-            $genapTable->addRow();
-            $genapTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
-            $genapTable->addCell(1000, $headerStyle)->addText('Minggu', $headerTextStyle, 'Center');
-            $genapTable->addCell(1000, $headerStyle)->addText('TE', $headerTextStyle, 'Center');
-            $genapTable->addCell(1000, $headerStyle)->addText('Efektif', $headerTextStyle, 'Center');
-            $genapTable->addCell(2500, $headerStyle)->addText('Kegiatan', $headerTextStyle);
-            $genapTable->addCell(2500, $headerStyle)->addText('Waktu', $headerTextStyle);
-
-            foreach (($alokasi['genap'] ?? []) as $r) {
-                $genapTable->addRow();
-                $genapTable->addCell(1500)->addText($r['bulan'] ?? '', $boldCellTextStyle);
-                $genapTable->addCell(1000)->addText($r['minggu'] ?? '', $cellTextStyle, 'Center');
-                $genapTable->addCell(1000)->addText($r['te'] ?? '', $cellTextStyle, 'Center');
-                $genapTable->addCell(1000)->addText($r['efektif'] ?? '', $boldCellTextStyle, 'Center');
-                $genapTable->addCell(2500)->addText($r['kegiatan'] ?? '', $cellTextStyle);
-                $genapTable->addCell(2500)->addText($r['waktu'] ?? '', $cellTextStyle);
-            }
-        }
-
-        // Struktur Kurikulum
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Struktur Kurikulum', 2);
-        
-        $classes = $config['classes'] ?? [];
-        $kurikulumRows = $config['strukturKurikulum'] ?? [];
-
-        if (is_array($kurikulumRows)) {
-            $stTable = $section->addTable($tableStyle);
-            $stTable->addRow();
-            $stTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-            $stTable->addCell(4000, $headerStyle)->addText('Mata Pelajaran', $headerTextStyle);
-            foreach ($classes as $c) {
-                $stTable->addCell(1200, $headerStyle)->addText($c['nama_kelas'] ?? '', $headerTextStyle, 'Center');
-            }
-
-            $stNo = 1;
-            foreach ($kurikulumRows as $row) {
-                $stTable->addRow();
-                $stTable->addCell(800)->addText($stNo++, $cellTextStyle, 'Center');
-                $stTable->addCell(4000)->addText($row['mapel'] ?? '', $boldCellTextStyle);
-                foreach ($classes as $c) {
-                    $checked = in_array($c['id'], ($row['classes'] ?? [])) ? '✔' : '—';
-                    $stTable->addCell(1200)->addText($checked, $cellTextStyle, 'Center');
-                }
-            }
-        }
-        
-        if (!empty($config['kurikulumStrukturExtra'])) {
-            $section->addTextBreak(1);
-            self::addHtmlSafe($section, $config['kurikulumStrukturExtra']);
-        }
- 
-        // III.B. Jam Pembelajaran Sekolah
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('jam_belajar', $config, 'III.B. Jam Pembelajaran Sekolah'), 2);
-
-        $jamBelajarRows = $config['jamBelajar']['rows'] ?? [];
-        $catatanJam = $config['jamBelajar']['catatan'] ?? '';
-
-        $groupedJam = [];
-        foreach ($jamBelajarRows as $r) {
-            $cls = $r['kelas'] ?? 'Umum';
-            $groupedJam[$cls][] = $r;
-        }
-
-        foreach ($groupedJam as $cls => $rows) {
-            $section->addTitle("Jadwal Kelas: $cls", 3);
-            $jamTable = $section->addTable($tableStyle);
-            $jamTable->addRow();
-            $jamTable->addCell(1500, $headerStyle)->addText('Hari', $headerTextStyle);
-            $jamTable->addCell(1500, $headerStyle)->addText('Jam Masuk', $headerTextStyle, 'Center');
-            $jamTable->addCell(1500, $headerStyle)->addText('Jam Pulang', $headerTextStyle, 'Center');
-            $jamTable->addCell(3000, $headerStyle)->addText('Efektif Pembelajaran', $headerTextStyle, 'Center');
-            $jamTable->addCell(2000, $headerStyle)->addText('Jam Istirahat', $headerTextStyle);
-
-            foreach ($rows as $r) {
-                $jamTable->addRow();
-                $jamTable->addCell(1500)->addText($r['hari'] ?? '', $boldCellTextStyle);
-                $jamTable->addCell(1500)->addText($r['masuk'] ?? '-', $cellTextStyle, 'Center');
-                $jamTable->addCell(1500)->addText($r['pulang'] ?? '-', $cellTextStyle, 'Center');
-                $jamTable->addCell(3000)->addText(($r['efektif_mulai'] ?? '-') . ' - ' . ($r['efektif_selesai'] ?? '-'), $cellTextStyle, 'Center');
-                $jamTable->addCell(2000)->addText($r['istirahat'] ?? '-', $cellTextStyle);
-            }
-        }
-
-        if ($catatanJam) {
-            $section->addTextBreak(1);
-            $section->addText('Catatan: ' . $catatanJam, ['italic' => true, 'color' => $mutedColor]);
-        }
-
-        // III.C, D, E Prose sections
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('kurikulum_fase', $config, 'III.C. Fase Pembelajaran dan Syarat Kelanjutan Fase'), 2);
-        $section->addText($config['kurikulumFase'] ?? '', null, 'Justified');
-
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('sistem_penilaian', $config, 'III.D. Sistem Penilaian'), 2);
-        $section->addText($config['sistemPenilaian'] ?? '', null, 'Justified');
-
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('kurikulum_lain', $config, 'III.E. Lain-lain'), 2);
-        $section->addText($config['kurikulumLain'] ?? '', null, 'Justified');
-
-        // 6. BAB IV. Program Kesiswaan
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('bab_iv_header', $config, 'BAB IV: Program Kesiswaan'), 1);
-        
-        $section->addTitle(self::getSectionTitle('kesiswaan_sipp', $config, 'IV.A. PROGRAM PENGEMBANGAN KARAKTER'), 2);
-        $section->addText($config['kesiswaanSipp'] ?? '', null, 'Justified');
- 
-        // Kesiswaan SIPP Table (if program kerja mapping is configured)
-        $sippTable = $config['kesiswaanSippTable'] ?? [];
-        if (!empty($sippTable)) {
-            $section->addTextBreak(1);
-            $sTable = $section->addTable($tableStyle);
-            $sTable->addRow();
-            $sTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-            $sTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
-            $sTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
- 
-            $sNo = 1;
-            foreach ($sippTable as $row) {
-                // Program Kerja name lookup
-                $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
-                $sTable->addRow();
-                $sTable->addCell(1000)->addText($sNo++, $cellTextStyle, 'Center');
-                $sTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
-                $sTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
-            }
-        }
- 
-        // IV.B. Program Ekstrakurikuler
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('ekstrakurikuler', $config, 'IV.B. PROGRAM EKSTRAKURIKULER'), 2);
- 
-        $ekskul = $config['ekstrakurikuler'] ?? [];
-        $ekskulTable = $section->addTable($tableStyle);
-        $ekskulTable->addRow();
-        $ekskulTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-        $ekskulTable->addCell(4000, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
-        $ekskulTable->addCell(2500, $headerStyle)->addText('Pembina / Pelatih', $headerTextStyle);
-        $ekskulTable->addCell(2500, $headerStyle)->addText('Jabatan / Peran', $headerTextStyle);
- 
-        $ekNo = 1;
-        foreach ($ekskul as $e) {
-            $name = $e['extracurricular_name'] ?? $e['nama_ekskul'] ?? $e['nama'] ?? '-';
-            $tutor = $e['employee_name'] ?? '-';
-            $pos = $e['position'] ?? '-';
- 
-            $ekskulTable->addRow();
-            $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
-            $ekskulTable->addCell(4000)->addText($name, $boldCellTextStyle);
-            $ekskulTable->addCell(2500)->addText($tutor, $cellTextStyle);
-            $ekskulTable->addCell(2500)->addText($pos, $cellTextStyle);
-        }
-        
-        if (!empty($config['ekstrakurikulerExtra'])) {
-            $section->addTextBreak(1);
-            self::addHtmlSafe($section, $config['ekstrakurikulerExtra']);
-        }
- 
-        // IV.C. Program Kokurikuler
-        $kokurikulerTable = $config['kokurikulerTable'] ?? [];
-        if (!empty($kokurikulerTable)) {
-            $section->addTextBreak(1);
-            $section->addTitle(self::getSectionTitle('kokurikuler', $config, 'IV.C. PROGRAM KOKURIKULER'), 2);
-            
-            $kTable = $section->addTable($tableStyle);
-            $kTable->addRow();
-            $kTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-            $kTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
-            $kTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
- 
-            $kNo = 1;
-            foreach ($kokurikulerTable as $row) {
-                $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
-                $kTable->addRow();
-                $kTable->addCell(1000)->addText($kNo++, $cellTextStyle, 'Center');
-                $kTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
-                $kTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
-            }
-        }
-        
-        if (!empty($config['kokurikulerExtra'])) {
-            $section->addTextBreak(1);
-            self::addHtmlSafe($section, $config['kokurikulerExtra']);
-        }
- 
-        // 7. BAB V. Budaya Sekolah
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('budaya_sekolah', $config, 'BAB V: Budaya Sekolah: GREAT YAKOBIAN'), 1);
- 
-        $great = $config['greatYakobian'] ?? [];
-        foreach ($great as $g) {
-            $section->addTitle(($g['key'] ?? '') . ': ' . ($g['title'] ?? ''), 2);
-            $section->addText($g['desc'] ?? '', null, 'Justified');
-        }
- 
-        $section->addTextBreak(1);
-        $section->addTitle('Pembiasaan Budaya Sekolah', 2);
-        $budaya = $config['budayaSekolah'] ?? [];
-        foreach ($budaya as $b) {
-            $section->addTitle(($b['nama'] ?? '') . ' - ' . ($b['full'] ?? ''), 3);
-            $section->addText($b['desc'] ?? '', null, 'Justified');
-        }
- 
-        // 8. BAB VI. Peraturan Sekolah
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('bab_vi_header', $config, 'BAB VI: Peraturan Sekolah'), 1);
- 
-        $section->addTitle(self::getSectionTitle('peraturan_umum', $config, 'VI.A. Peraturan dan Tata Tertib Sekolah'), 2);
-        
-        $section->addTitle('Kewajiban Orang Tua dan Siswa', 3);
-        $kewajiban = $config['tataTertib']['kewajiban'] ?? [];
-        if (is_array($kewajiban)) {
-            foreach ($kewajiban as $item) {
-                $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
-            }
-        } else {
-            $section->addText($kewajiban, null, 'Justified');
-        }
- 
-        $section->addTitle('Hak Orang Tua dan Siswa', 3);
-        $hak = $config['tataTertib']['hak'] ?? [];
-        if (is_array($hak)) {
-            foreach ($hak as $item) {
-                $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
-            }
-        } else {
-            $section->addText($hak, null, 'Justified');
-        }
- 
-        $section->addTitle('Larangan', 3);
-        $larangan = $config['tataTertib']['larangan'] ?? [];
-        if (is_array($larangan)) {
-            foreach ($larangan as $item) {
-                $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
-            }
-        } else {
-            $section->addText($larangan, null, 'Justified');
-        }
- 
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('pelanggaran_sanksi', $config, 'VI.B. Pelanggaran dan Sanksi'), 2);
-        $section->addText($config['pelanggaranSanksi'] ?? '', null, 'Justified');
- 
-        $sanksi = $config['tataTertib']['sanksi'] ?? [];
-        if (!empty($sanksi)) {
-            $section->addTitle('Sanksi Kategori', 3);
-            if (is_array($sanksi)) {
-                foreach ($sanksi as $item) {
-                    $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
+            $section->addTitle('I.B. Misi Sekolah', 2);
+            $misi = $config['visiMisi']['misi'] ?? [];
+            if (is_array($misi)) {
+                foreach ($misi as $idx => $m) {
+                    $section->addListItem($m, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                 }
             } else {
-                $section->addText($sanksi, null, 'Justified');
+                $section->addText($misi, null, 'Justified');
+            }
+
+            $section->addTitle('I.C. Spiritualitas Sekolah', 2);
+            $spiritualitas = $config['spiritualitas'] ?? '';
+            $section->addText($spiritualitas, null, 'Justified');
+        }
+
+        // 4. BAB II. Kalender Akademik & Formasi Staff
+        if (!self::isSectionHidden('bab_ii_header', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
+
+            if (!self::isSectionHidden('kaldik', $config)) {
+                $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
+                $section->addText('Berikut adalah ringkasan kategori kegiatan tahun pelajaran ' . $academicYear . ':', null, 'Justified');
+
+                // Render summary table for categories
+                $events = $config['events'] ?? [];
+                $kategoriEnabled = $config['kategoriEnabled'] ?? [];
+                $enabledCats = [];
+
+                // Simple mock of categories master mapping (using "dan" instead of raw ampersand)
+                $categoriesMaster = [
+                    ['id' => 'mpls', 'label' => 'MPLS dan Awal Tahun Pelajaran'],
+                    ['id' => 'ph', 'label' => 'Pekan Penilaian Harian (PH)'],
+                    ['id' => 'pas', 'label' => 'Penilaian Akhir Semester (PAS)'],
+                    ['id' => 'us', 'label' => 'Ujian Sekolah Kelas XII (US)'],
+                    ['id' => 'p5', 'label' => 'Pekan Projek Penguatan Profil Pelajar Pancasila (P5)'],
+                    ['id' => 'retret_guru', 'label' => 'Retret Guru'],
+                    ['id' => 'retret_siswa', 'label' => 'Retret dan Rekoleksi Peserta Didik'],
+                    ['id' => 'humaniora', 'label' => 'Live-In, Camping Character dan Ekskursi'],
+                    ['id' => 'ppdb', 'label' => 'Tes PPDB'],
+                    ['id' => 'libur', 'label' => 'Libur Nasional dan Keagamaan'],
+                    ['id' => 'religi', 'label' => 'Perayaan dan Ibadah Religi'],
+                    ['id' => 'nasional', 'label' => 'Peringatan Hari Nasional'],
+                    ['id' => 'class_meeting', 'label' => 'Class Meeting dan SENDRATASIK'],
+                    ['id' => 'raport', 'label' => 'Penerimaan Raport'],
+                    ['id' => 'ekskul', 'label' => 'Ekstrakurikuler'],
+                    ['id' => 'osis', 'label' => 'OSIS (Seleksi, LDK, Pemilihan Ketua)'],
+                    ['id' => 'parenting', 'label' => 'Parenting dan Sosialisasi Orang Tua'],
+                    ['id' => 'rapat_guru', 'label' => 'Rapat Guru dan Temu Refleksi'],
+                ];
+
+                $table = $section->addTable($tableStyle);
+                $table->addRow();
+                $table->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $table->addCell(5000, $headerStyle)->addText('Kategori Kegiatan', $headerTextStyle);
+                $table->addCell(3000, $headerStyle)->addText('Status', $headerTextStyle, 'Center');
+
+                $no = 1;
+                foreach ($categoriesMaster as $cat) {
+                    $catId = $cat['id'];
+                    $isEnabled = $kategoriEnabled[$catId] ?? true;
+                    $statusStr = $isEnabled ? 'Aktif' : 'Nonaktif';
+
+                    $table->addRow();
+                    $table->addCell(1000)->addText($no++, $cellTextStyle, 'Center');
+                    $table->addCell(5000)->addText($cat['label'], $cellTextStyle);
+                    $table->addCell(3000)->addText($statusStr, $cellTextStyle, 'Center');
+                }
+            }
+
+            // II.B. Formasi Tim Pengajar
+            if (!self::isSectionHidden('tim_pengajar', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('tim_pengajar', $config, 'II.B. Formasi Tim Pengajar'), 2);
+
+                $emps = $config['employeeList'] ?? [];
+                $empTable = $section->addTable($tableStyle);
+                $empTable->addRow();
+                $empTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $empTable->addCell(4000, $headerStyle)->addText('Employee Name', $headerTextStyle);
+                $empTable->addCell(2500, $headerStyle)->addText('Job Position', $headerTextStyle);
+                $empTable->addCell(2500, $headerStyle)->addText('Structural Jobs', $headerTextStyle);
+
+                if (empty($emps)) {
+                    $empTable->addRow();
+                    $empTable->addCell(9800, ['gridSpan' => 4])->addText('Tidak ada data guru untuk unit ini.', $cellTextStyle, 'Center');
+                } else {
+                    $eNo = 1;
+                    foreach ($emps as $emp) {
+                        $empTable->addRow();
+                        $empTable->addCell(800)->addText($eNo++, $cellTextStyle, 'Center');
+                        $empTable->addCell(4000)->addText($emp['nama'] ?? '-', $boldCellTextStyle);
+                        $empTable->addCell(2500)->addText($emp['job_position'] ?? '-', $cellTextStyle);
+                        $empTable->addCell(2500)->addText($emp['job_level'] ?? '-', $cellTextStyle);
+                    }
+                }
+
+                if (!empty($config['timPengajarExtra'])) {
+                    $section->addTextBreak(1);
+                    self::addHtmlSafe($section, $config['timPengajarExtra']);
+                }
+            }
+
+            // II.C. Formasi Wali Kelas
+            if (!self::isSectionHidden('wali_kelas', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('wali_kelas', $config, 'II.C. Formasi Wali Kelas'), 2);
+
+                $wali = $config['waliKelas'] ?? [];
+                $waliTable = $section->addTable($tableStyle);
+                $waliTable->addRow();
+                $waliTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $waliTable->addCell(1500, $headerStyle)->addText('Kelas', $headerTextStyle, 'Center');
+                $waliTable->addCell(800, $headerStyle)->addText('L', $headerTextStyle, 'Center');
+                $waliTable->addCell(800, $headerStyle)->addText('P', $headerTextStyle, 'Center');
+                $waliTable->addCell(1000, $headerStyle)->addText('Jml', $headerTextStyle, 'Center');
+                $waliTable->addCell(4500, $headerStyle)->addText('Wali Kelas', $headerTextStyle);
+
+                if (empty($wali)) {
+                    $waliTable->addRow();
+                    $waliTable->addCell(9400, ['gridSpan' => 6])->addText('Tidak ada data wali kelas.', $cellTextStyle, 'Center');
+                } else {
+                    $wNo = 1;
+                    foreach ($wali as $row) {
+                        $waliTable->addRow();
+                        $waliTable->addCell(800)->addText($wNo++, $cellTextStyle, 'Center');
+                        $waliTable->addCell(1500)->addText($row['kelas'] ?? '-', $boldCellTextStyle, 'Center');
+                        $waliTable->addCell(800)->addText($row['l'] ?? 0, $cellTextStyle, 'Center');
+                        $waliTable->addCell(800)->addText($row['p'] ?? 0, $cellTextStyle, 'Center');
+                        $waliTable->addCell(1000)->addText($row['jml'] ?? 0, $boldCellTextStyle, 'Center');
+                        $waliTable->addCell(4500)->addText($row['wali'] ?? '-', $cellTextStyle);
+                    }
+                }
+
+                if (!empty($config['waliKelasExtra'])) {
+                    $section->addTextBreak(1);
+                    self::addHtmlSafe($section, $config['waliKelasExtra']);
+                }
             }
         }
- 
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('poin_prestasi', $config, 'VI.C. Poin Prestasi'), 2);
-        $section->addText($config['poinPrestasi'] ?? '', null, 'Justified');
- 
-        $section->addTextBreak(1);
-        $section->addTitle(self::getSectionTitle('apresiasi_lomba', $config, 'VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar'), 2);
-        $section->addText($config['apresiasiLomba'] ?? '', null, 'Justified');
- 
-        // 9. BAB VII. Penghargaan Siswa (Parsing HTML)
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('penghargaan_siswa', $config, 'BAB VII: Penetapan Penghargaan Siswa Berprestasi'), 1);
-        $penghargaan = $config['penghargaanSiswa'] ?? '';
-        if ($penghargaan) {
-            self::addHtmlSafe($section, $penghargaan);
+
+        // 5. BAB III. Program Kurikulum
+        if (!self::isSectionHidden('bab_iii_header', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('bab_iii_header', $config, 'BAB III: Program Kurikulum'), 1);
+
+            if (!self::isSectionHidden('kurikulum_struktur', $config)) {
+                $alokasi = $config['alokasiWaktu'] ?? [];
+                if (!empty($alokasi)) {
+                    $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Gasal', 2);
+                    $gasalTable = $section->addTable($tableStyle);
+                    $gasalTable->addRow();
+                    $gasalTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
+                    $gasalTable->addCell(1000, $headerStyle)->addText('Minggu', $headerTextStyle, 'Center');
+                    $gasalTable->addCell(1000, $headerStyle)->addText('TE', $headerTextStyle, 'Center');
+                    $gasalTable->addCell(1000, $headerStyle)->addText('Efektif', $headerTextStyle, 'Center');
+                    $gasalTable->addCell(2500, $headerStyle)->addText('Kegiatan', $headerTextStyle);
+                    $gasalTable->addCell(2500, $headerStyle)->addText('Waktu', $headerTextStyle);
+
+                    foreach (($alokasi['gasal'] ?? []) as $r) {
+                        $gasalTable->addRow();
+                        $gasalTable->addCell(1500)->addText($r['bulan'] ?? '', $boldCellTextStyle);
+                        $gasalTable->addCell(1000)->addText($r['minggu'] ?? '', $cellTextStyle, 'Center');
+                        $gasalTable->addCell(1000)->addText($r['te'] ?? '', $cellTextStyle, 'Center');
+                        $gasalTable->addCell(1000)->addText($r['efektif'] ?? '', $boldCellTextStyle, 'Center');
+                        $gasalTable->addCell(2500)->addText($r['kegiatan'] ?? '', $cellTextStyle);
+                        $gasalTable->addCell(2500)->addText($r['waktu'] ?? '', $cellTextStyle);
+                    }
+
+                    $section->addTextBreak(1);
+                    $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Semester Genap', 2);
+                    $genapTable = $section->addTable($tableStyle);
+                    $genapTable->addRow();
+                    $genapTable->addCell(1500, $headerStyle)->addText('Bulan', $headerTextStyle);
+                    $genapTable->addCell(1000, $headerStyle)->addText('Minggu', $headerTextStyle, 'Center');
+                    $genapTable->addCell(1000, $headerStyle)->addText('TE', $headerTextStyle, 'Center');
+                    $genapTable->addCell(1000, $headerStyle)->addText('Efektif', $headerTextStyle, 'Center');
+                    $genapTable->addCell(2500, $headerStyle)->addText('Kegiatan', $headerTextStyle);
+                    $genapTable->addCell(2500, $headerStyle)->addText('Waktu', $headerTextStyle);
+
+                    foreach (($alokasi['genap'] ?? []) as $r) {
+                        $genapTable->addRow();
+                        $genapTable->addCell(1500)->addText($r['bulan'] ?? '', $boldCellTextStyle);
+                        $genapTable->addCell(1000)->addText($r['minggu'] ?? '', $cellTextStyle, 'Center');
+                        $genapTable->addCell(1000)->addText($r['te'] ?? '', $cellTextStyle, 'Center');
+                        $genapTable->addCell(1000)->addText($r['efektif'] ?? '', $boldCellTextStyle, 'Center');
+                        $genapTable->addCell(2500)->addText($r['kegiatan'] ?? '', $cellTextStyle);
+                        $genapTable->addCell(2500)->addText($r['waktu'] ?? '', $cellTextStyle);
+                    }
+                }
+
+                // Struktur Kurikulum
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('kurikulum_struktur', $config, 'III.A. Struktur Pembelajaran') . ' — Struktur Kurikulum', 2);
+
+                $classes = $config['classes'] ?? [];
+                $kurikulumRows = $config['strukturKurikulum'] ?? [];
+
+                if (is_array($kurikulumRows)) {
+                    $stTable = $section->addTable($tableStyle);
+                    $stTable->addRow();
+                    $stTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    $stTable->addCell(4000, $headerStyle)->addText('Mata Pelajaran', $headerTextStyle);
+                    foreach ($classes as $c) {
+                        $stTable->addCell(1200, $headerStyle)->addText($c['nama_kelas'] ?? '', $headerTextStyle, 'Center');
+                    }
+
+                    $stNo = 1;
+                    foreach ($kurikulumRows as $row) {
+                        $stTable->addRow();
+                        $stTable->addCell(800)->addText($stNo++, $cellTextStyle, 'Center');
+                        $stTable->addCell(4000)->addText($row['mapel'] ?? '', $boldCellTextStyle);
+                        foreach ($classes as $c) {
+                            $checked = in_array($c['id'], ($row['classes'] ?? [])) ? '✔' : '—';
+                            $stTable->addCell(1200)->addText($checked, $cellTextStyle, 'Center');
+                        }
+                    }
+                }
+
+                if (!empty($config['kurikulumStrukturExtra'])) {
+                    $section->addTextBreak(1);
+                    self::addHtmlSafe($section, $config['kurikulumStrukturExtra']);
+                }
+            }
+
+            // III.B. Jam Pembelajaran Sekolah
+            if (!self::isSectionHidden('jam_belajar', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('jam_belajar', $config, 'III.B. Jam Pembelajaran Sekolah'), 2);
+
+                $jamBelajarRows = $config['jamBelajar']['rows'] ?? [];
+                $catatanJam = $config['jamBelajar']['catatan'] ?? '';
+
+                $groupedJam = [];
+                foreach ($jamBelajarRows as $r) {
+                    $cls = $r['kelas'] ?? 'Umum';
+                    $groupedJam[$cls][] = $r;
+                }
+
+                foreach ($groupedJam as $cls => $rows) {
+                    $section->addTitle("Jadwal Kelas: $cls", 3);
+                    $jamTable = $section->addTable($tableStyle);
+                    $jamTable->addRow();
+                    $jamTable->addCell(1500, $headerStyle)->addText('Hari', $headerTextStyle);
+                    $jamTable->addCell(1500, $headerStyle)->addText('Jam Masuk', $headerTextStyle, 'Center');
+                    $jamTable->addCell(1500, $headerStyle)->addText('Jam Pulang', $headerTextStyle, 'Center');
+                    $jamTable->addCell(3000, $headerStyle)->addText('Efektif Pembelajaran', $headerTextStyle, 'Center');
+                    $jamTable->addCell(2000, $headerStyle)->addText('Jam Istirahat', $headerTextStyle);
+
+                    foreach ($rows as $r) {
+                        $jamTable->addRow();
+                        $jamTable->addCell(1500)->addText($r['hari'] ?? '', $boldCellTextStyle);
+                        $jamTable->addCell(1500)->addText($r['masuk'] ?? '-', $cellTextStyle, 'Center');
+                        $jamTable->addCell(1500)->addText($r['pulang'] ?? '-', $cellTextStyle, 'Center');
+                        $jamTable->addCell(3000)->addText(($r['efektif_mulai'] ?? '-') . ' - ' . ($r['efektif_selesai'] ?? '-'), $cellTextStyle, 'Center');
+                        $jamTable->addCell(2000)->addText($r['istirahat'] ?? '-', $cellTextStyle);
+                    }
+                }
+
+                if ($catatanJam) {
+                    $section->addTextBreak(1);
+                    $section->addText('Catatan: ' . $catatanJam, ['italic' => true, 'color' => $mutedColor]);
+                }
+            }
+
+            // III.C, D, E Prose sections
+            if (!self::isSectionHidden('kurikulum_fase', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('kurikulum_fase', $config, 'III.C. Fase Pembelajaran dan Syarat Kelanjutan Fase'), 2);
+                $section->addText($config['kurikulumFase'] ?? '', null, 'Justified');
+            }
+
+            if (!self::isSectionHidden('sistem_penilaian', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('sistem_penilaian', $config, 'III.D. Sistem Penilaian'), 2);
+                $section->addText($config['sistemPenilaian'] ?? '', null, 'Justified');
+            }
+
+            if (!self::isSectionHidden('kurikulum_lain', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('kurikulum_lain', $config, 'III.E. Lain-lain'), 2);
+                $section->addText($config['kurikulumLain'] ?? '', null, 'Justified');
+            }
         }
- 
+
+        // 6. BAB IV. Program Kesiswaan
+        if (!self::isSectionHidden('bab_iv_header', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('bab_iv_header', $config, 'BAB IV: Program Kesiswaan'), 1);
+
+            if (!self::isSectionHidden('kesiswaan_sipp', $config)) {
+                $section->addTitle(self::getSectionTitle('kesiswaan_sipp', $config, 'IV.A. PROGRAM PENGEMBANGAN KARAKTER'), 2);
+                $section->addText($config['kesiswaanSipp'] ?? '', null, 'Justified');
+
+                // Kesiswaan SIPP Table (if program kerja mapping is configured)
+                $sippTable = $config['kesiswaanSippTable'] ?? [];
+                if (!empty($sippTable)) {
+                    $section->addTextBreak(1);
+                    $sTable = $section->addTable($tableStyle);
+                    $sTable->addRow();
+                    $sTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    $sTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
+                    $sTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
+
+                    $sNo = 1;
+                    foreach ($sippTable as $row) {
+                        $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
+                        $sTable->addRow();
+                        $sTable->addCell(1000)->addText($sNo++, $cellTextStyle, 'Center');
+                        $sTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
+                        $sTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
+                    }
+                }
+            }
+
+            // IV.B. Program Ekstrakurikuler
+            if (!self::isSectionHidden('ekstrakurikuler', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('ekstrakurikuler', $config, 'IV.B. PROGRAM EKSTRAKURIKULER'), 2);
+
+                $ekskul = $config['ekstrakurikuler'] ?? [];
+                $ekskulTable = $section->addTable($tableStyle);
+                $ekskulTable->addRow();
+                $ekskulTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $ekskulTable->addCell(4000, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
+                $ekskulTable->addCell(2500, $headerStyle)->addText('Pembina / Pelatih', $headerTextStyle);
+                $ekskulTable->addCell(2500, $headerStyle)->addText('Jabatan / Peran', $headerTextStyle);
+
+                $ekNo = 1;
+                foreach ($ekskul as $e) {
+                    $name = $e['extracurricular_name'] ?? $e['nama_ekskul'] ?? $e['nama'] ?? '-';
+                    $tutor = $e['employee_name'] ?? '-';
+                    $pos = $e['position'] ?? '-';
+
+                    $ekskulTable->addRow();
+                    $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
+                    $ekskulTable->addCell(4000)->addText($name, $boldCellTextStyle);
+                    $ekskulTable->addCell(2500)->addText($tutor, $cellTextStyle);
+                    $ekskulTable->addCell(2500)->addText($pos, $cellTextStyle);
+                }
+
+                if (!empty($config['ekstrakurikulerExtra'])) {
+                    $section->addTextBreak(1);
+                    self::addHtmlSafe($section, $config['ekstrakurikulerExtra']);
+                }
+            }
+
+            // IV.C. Program Kokurikuler
+            if (!self::isSectionHidden('kokurikuler', $config)) {
+                $kokurikulerTable = $config['kokurikulerTable'] ?? [];
+                if (!empty($kokurikulerTable)) {
+                    $section->addTextBreak(1);
+                    $section->addTitle(self::getSectionTitle('kokurikuler', $config, 'IV.C. PROGRAM KOKURIKULER'), 2);
+
+                    $kTable = $section->addTable($tableStyle);
+                    $kTable->addRow();
+                    $kTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    $kTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
+                    $kTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
+
+                    $kNo = 1;
+                    foreach ($kokurikulerTable as $row) {
+                        $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
+                        $kTable->addRow();
+                        $kTable->addCell(1000)->addText($kNo++, $cellTextStyle, 'Center');
+                        $kTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
+                        $kTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
+                    }
+                }
+
+                if (!empty($config['kokurikulerExtra'])) {
+                    $section->addTextBreak(1);
+                    self::addHtmlSafe($section, $config['kokurikulerExtra']);
+                }
+            }
+        }
+
+        // 7. BAB V. Budaya Sekolah
+        if (!self::isSectionHidden('budaya_sekolah', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('budaya_sekolah', $config, 'BAB V: Budaya Sekolah: GREAT YAKOBIAN'), 1);
+
+            $great = $config['greatYakobian'] ?? [];
+            foreach ($great as $g) {
+                $section->addTitle(($g['key'] ?? '') . ': ' . ($g['title'] ?? ''), 2);
+                $section->addText($g['desc'] ?? '', null, 'Justified');
+            }
+
+            $section->addTextBreak(1);
+            $section->addTitle('Pembiasaan Budaya Sekolah', 2);
+            $budaya = $config['budayaSekolah'] ?? [];
+            foreach ($budaya as $b) {
+                $section->addTitle(($b['nama'] ?? '') . ' - ' . ($b['full'] ?? ''), 3);
+                $section->addText($b['desc'] ?? '', null, 'Justified');
+            }
+        }
+
+        // 8. BAB VI. Peraturan Sekolah
+        if (!self::isSectionHidden('bab_vi_header', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('bab_vi_header', $config, 'BAB VI: Peraturan Sekolah'), 1);
+
+            if (!self::isSectionHidden('peraturan_umum', $config)) {
+                $section->addTitle(self::getSectionTitle('peraturan_umum', $config, 'VI.A. Peraturan dan Tata Tertib Sekolah'), 2);
+
+                $section->addTitle('Kewajiban Orang Tua dan Siswa', 3);
+                $kewajiban = $config['tataTertib']['kewajiban'] ?? [];
+                if (is_array($kewajiban)) {
+                    foreach ($kewajiban as $item) {
+                        $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
+                    }
+                } else {
+                    $section->addText($kewajiban, null, 'Justified');
+                }
+
+                $section->addTitle('Hak Orang Tua dan Siswa', 3);
+                $hak = $config['tataTertib']['hak'] ?? [];
+                if (is_array($hak)) {
+                    foreach ($hak as $item) {
+                        $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
+                    }
+                } else {
+                    $section->addText($hak, null, 'Justified');
+                }
+
+                $section->addTitle('Larangan', 3);
+                $larangan = $config['tataTertib']['larangan'] ?? [];
+                if (is_array($larangan)) {
+                    foreach ($larangan as $item) {
+                        $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
+                    }
+                } else {
+                    $section->addText($larangan, null, 'Justified');
+                }
+            }
+
+            if (!self::isSectionHidden('pelanggaran_sanksi', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('pelanggaran_sanksi', $config, 'VI.B. Pelanggaran dan Sanksi'), 2);
+                $section->addText($config['pelanggaranSanksi'] ?? '', null, 'Justified');
+
+                $sanksi = $config['tataTertib']['sanksi'] ?? [];
+                if (!empty($sanksi)) {
+                    $section->addTitle('Sanksi Kategori', 3);
+                    if (is_array($sanksi)) {
+                        foreach ($sanksi as $item) {
+                            $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
+                        }
+                    } else {
+                        $section->addText($sanksi, null, 'Justified');
+                    }
+                }
+            }
+
+            if (!self::isSectionHidden('poin_prestasi', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('poin_prestasi', $config, 'VI.C. Poin Prestasi'), 2);
+                $section->addText($config['poinPrestasi'] ?? '', null, 'Justified');
+            }
+
+            if (!self::isSectionHidden('apresiasi_lomba', $config)) {
+                $section->addTextBreak(1);
+                $section->addTitle(self::getSectionTitle('apresiasi_lomba', $config, 'VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar'), 2);
+                $section->addText($config['apresiasiLomba'] ?? '', null, 'Justified');
+            }
+        }
+
+        // 9. BAB VII. Penghargaan Siswa (Parsing HTML)
+        if (!self::isSectionHidden('penghargaan_siswa', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('penghargaan_siswa', $config, 'BAB VII: Penetapan Penghargaan Siswa Berprestasi'), 1);
+            $penghargaan = $config['penghargaanSiswa'] ?? '';
+            if ($penghargaan) {
+                self::addHtmlSafe($section, $penghargaan);
+            }
+        }
+
         // 10. BAB VIII. Perpustakaan (Parsing HTML)
-        $section = $addSection();
-        $section->addTitle(self::getSectionTitle('perpustakaan', $config, 'BAB VIII: Perpustakaan'), 1);
-        $perpus = $config['perpustakaan'] ?? '';
-        if ($perpus) {
-            self::addHtmlSafe($section, $perpus);
+        if (!self::isSectionHidden('perpustakaan', $config)) {
+            $section = $addSection();
+            $section->addTitle(self::getSectionTitle('perpustakaan', $config, 'BAB VIII: Perpustakaan'), 1);
+            $perpus = $config['perpustakaan'] ?? '';
+            if ($perpus) {
+                self::addHtmlSafe($section, $perpus);
+            }
         }
  
         return $phpWord;
@@ -612,6 +658,26 @@ class PanduanOrangTuaWordExporter
             return $config['customSectionTitles'][$id];
         }
         return $default;
+    }
+
+    private static function isSectionHidden($id, $config)
+    {
+        $hiddenSections = $config['hiddenSections'] ?? [];
+        if (in_array($id, $hiddenSections)) {
+            return true;
+        }
+        $parentMap = [
+            'kaldik' => 'bab_ii_header', 'tim_pengajar' => 'bab_ii_header', 'wali_kelas' => 'bab_ii_header',
+            'kurikulum_struktur' => 'bab_iii_header', 'jam_belajar' => 'bab_iii_header',
+            'kurikulum_fase' => 'bab_iii_header', 'sistem_penilaian' => 'bab_iii_header', 'kurikulum_lain' => 'bab_iii_header',
+            'kesiswaan_sipp' => 'bab_iv_header', 'ekstrakurikuler' => 'bab_iv_header', 'kokurikuler' => 'bab_iv_header',
+            'peraturan_umum' => 'bab_vi_header', 'pelanggaran_sanksi' => 'bab_vi_header',
+            'poin_prestasi' => 'bab_vi_header', 'apresiasi_lomba' => 'bab_vi_header',
+        ];
+        if (isset($parentMap[$id]) && in_array($parentMap[$id], $hiddenSections)) {
+            return true;
+        }
+        return false;
     }
  
     private static function addHtmlSafe($section, $html)
