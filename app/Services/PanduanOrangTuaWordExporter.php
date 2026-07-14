@@ -184,52 +184,6 @@ class PanduanOrangTuaWordExporter
 
             if (!self::isSectionHidden('kaldik', $config)) {
                 $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
-                $section->addText('Berikut adalah ringkasan kategori kegiatan tahun pelajaran ' . $academicYear . ':', null, 'Justified');
-
-                // Render summary table for categories
-                $events = $config['events'] ?? [];
-                $kategoriEnabled = $config['kategoriEnabled'] ?? [];
-                $enabledCats = [];
-
-                // Simple mock of categories master mapping (using "dan" instead of raw ampersand)
-                $categoriesMaster = [
-                    ['id' => 'mpls', 'label' => 'MPLS dan Awal Tahun Pelajaran'],
-                    ['id' => 'ph', 'label' => 'Pekan Penilaian Harian (PH)'],
-                    ['id' => 'pas', 'label' => 'Penilaian Akhir Semester (PAS)'],
-                    ['id' => 'us', 'label' => 'Ujian Sekolah Kelas XII (US)'],
-                    ['id' => 'p5', 'label' => 'Pekan Projek Penguatan Profil Pelajar Pancasila (P5)'],
-                    ['id' => 'retret_guru', 'label' => 'Retret Guru'],
-                    ['id' => 'retret_siswa', 'label' => 'Retret dan Rekoleksi Peserta Didik'],
-                    ['id' => 'humaniora', 'label' => 'Live-In, Camping Character dan Ekskursi'],
-                    ['id' => 'ppdb', 'label' => 'Tes PPDB'],
-                    ['id' => 'libur', 'label' => 'Libur Nasional dan Keagamaan'],
-                    ['id' => 'religi', 'label' => 'Perayaan dan Ibadah Religi'],
-                    ['id' => 'nasional', 'label' => 'Peringatan Hari Nasional'],
-                    ['id' => 'class_meeting', 'label' => 'Class Meeting dan SENDRATASIK'],
-                    ['id' => 'raport', 'label' => 'Penerimaan Raport'],
-                    ['id' => 'ekskul', 'label' => 'Ekstrakurikuler'],
-                    ['id' => 'osis', 'label' => 'OSIS (Seleksi, LDK, Pemilihan Ketua)'],
-                    ['id' => 'parenting', 'label' => 'Parenting dan Sosialisasi Orang Tua'],
-                    ['id' => 'rapat_guru', 'label' => 'Rapat Guru dan Temu Refleksi'],
-                ];
-
-                $table = $section->addTable($tableStyle);
-                $table->addRow();
-                $table->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                $table->addCell(5000, $headerStyle)->addText('Kategori Kegiatan', $headerTextStyle);
-                $table->addCell(3000, $headerStyle)->addText('Status', $headerTextStyle, 'Center');
-
-                $no = 1;
-                foreach ($categoriesMaster as $cat) {
-                    $catId = $cat['id'];
-                    $isEnabled = $kategoriEnabled[$catId] ?? true;
-                    $statusStr = $isEnabled ? 'Aktif' : 'Nonaktif';
-
-                    $table->addRow();
-                    $table->addCell(1000)->addText($no++, $cellTextStyle, 'Center');
-                    $table->addCell(5000)->addText($cat['label'], $cellTextStyle);
-                    $table->addCell(3000)->addText($statusStr, $cellTextStyle, 'Center');
-                }
             }
 
             // II.B. Formasi Tim Pengajar

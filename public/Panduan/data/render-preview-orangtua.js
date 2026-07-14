@@ -433,22 +433,6 @@ function buildPreviewHtml(d) {
 
   // 4. BAB II. Kalender Akademik dan Tim Pengajar
   // II.A. Kalender Akademik
-  const activeEvents = (d.events || []).filter(e => d.kategoriEnabled?.[e.kategori] !== false);
-  const enabledCats = KATEGORI_MASTER.filter(c => d.kategoriEnabled?.[c.id] !== false);
-  const grouped = aggregateByKategori(activeEvents);
-
-  const kategoriRows = enabledCats.map((c, i) => {
-    const bucket = grouped.get(c.id) || [];
-    return `
-      <tr>
-        <td class="c">${i + 1}</td>
-        <td><b>${escapeHtml(c.label)}</b></td>
-        <td class="muted">${escapeHtml(rangeLabel(bucket))}</td>
-        <td class="c"><span class="badge">${bucket.length} event</span></td>
-      </tr>`;
-  }).join('');
-
-
   // Detail per bulan grid
   const detailEvents = (d.detailEvents || []).filter(e => d.kategoriEnabled?.[e.kategori] !== false);
   const byBulan = new Map();
@@ -538,25 +522,9 @@ function buildPreviewHtml(d) {
     </div>
   `;
 
-  const periodeStr = bulanList.length ? shortBulan(bulanList[0]) + " — " + shortBulan(bulanList[bulanList.length - 1]) : "—";
-
   const kaldik = `
     <section class="page">
       ${subTitle(getSectionTitle('kaldik', d))}
-      <p class="muted" style="font-size:11px;margin:0 0 12px 0;">
-        Ringkasan kategori kegiatan tahun pelajaran <b>${escapeHtml(d.schoolInfo.academic_year || '')}</b>.
-      </p>
- 
-      <div class="kal-stats">
-        <div class="kal-stat-box"><div class="kal-stat-num">${enabledCats.length}</div><div class="kal-stat-lbl">Kategori Aktif</div></div>
-        <div class="kal-stat-box"><div class="kal-stat-num">${activeEvents.length}</div><div class="kal-stat-lbl">Total Event</div></div>
-        <div class="kal-stat-box"><div class="kal-stat-num" style="font-size:13px;line-height:1.2;">${escapeHtml(periodeStr)}</div><div class="kal-stat-lbl">Periode</div></div>
-      </div>
- 
-      <table class="data compact">
-        <thead><tr><th style="width:5%;" class="c">No</th><th>Kategori</th><th style="width:35%;">Rentang Waktu</th><th style="width:15%;" class="c">Jumlah</th></tr></thead>
-        <tbody>${kategoriRows}</tbody>
-      </table>
     </section>
     
     ${detailMonthsPages}
