@@ -200,7 +200,7 @@ function buildPreviewHtml(d) {
   const renderRootDynamicSections = () => {
     if (!d.dynamicSections) return '';
     return d.dynamicSections
-      .filter(ds => !ds.parentId || ds.parentId === 'none')
+      .filter(ds => !ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover')
       .map(ds => `
         <section class="page">
           <h2 class="sec">${escapeHtml(ds.title)}</h2>

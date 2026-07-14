@@ -700,7 +700,7 @@ function renderNav() {
   });
 
   // Render dynamic sections with no parent
-  const rootDynamic = CONFIG.dynamicSections.filter(ds => !ds.parentId || ds.parentId === 'none');
+  const rootDynamic = CONFIG.dynamicSections.filter(ds => !ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover');
   if (rootDynamic.length > 0) {
     html += `<div class="text-[10px] font-bold text-gray-400 px-2 mt-4 mb-2 tracking-wider">MENU TAMBAHAN</div>`;
     rootDynamic.forEach(sm => {
@@ -1744,7 +1744,7 @@ function addDynamicSectionPrompt() {
   const id = 'dynamic_' + Math.random().toString(36).slice(2, 9);
 
   let defaultParent = 'none';
-  if (SECTIONS.some(s => s.id === activeSection)) {
+  if (activeSection !== 'cover' && SECTIONS.some(s => s.id === activeSection)) {
     defaultParent = activeSection;
   }
 
