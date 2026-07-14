@@ -261,6 +261,10 @@ function syncDbCalendarToConfig() {
 
   rebuildEvents();
   computeConflicts();
+
+  if (!Array.isArray(CONFIG.hiddenSections)) {
+    CONFIG.hiddenSections = [];
+  }
 }
 
 // =================== HELPERS ===================
@@ -626,6 +630,14 @@ function getSectionTitle(id) {
   return '';
 }
 
+function isSectionHidden(id) {
+  if (!CONFIG.hiddenSections || CONFIG.hiddenSections.length === 0) return false;
+  if (CONFIG.hiddenSections.includes(id)) return true;
+  const s = SECTIONS.find(sec => sec.id === id);
+  if (s && s.parent && CONFIG.hiddenSections.includes(s.parent)) return true;
+  return false;
+}
+
 function renderTitleEditor(sectionId) {
   if (!CONFIG.customSectionTitles) {
     CONFIG.customSectionTitles = {};
@@ -656,6 +668,7 @@ function renderNav() {
   let html = '';
 
   SECTIONS.forEach((s) => {
+    if (isSectionHidden(s.id)) return;
     const sTitle = getSectionTitle(s.id);
     if (s.isHeader) {
       html += `
@@ -700,6 +713,21 @@ function renderNav() {
     });
   }
 
+  // Show hidden sections with restore option
+  if (CONFIG.hiddenSections && CONFIG.hiddenSections.length > 0) {
+    html += `<div class="text-[10px] font-bold text-gray-400 px-2 mt-4 mb-2 tracking-wider">MENU DISEMBUNYIKAN</div>`;
+    CONFIG.hiddenSections.forEach(hid => {
+      const s = SECTIONS.find(sec => sec.id === hid);
+      if (s) {
+        html += `<div class="nav-item !text-gray-400" style="opacity:0.6;font-size:12px">
+          <span style="width:18px;text-align:center">${s.icon}</span>
+          <span style="flex:1;text-decoration:line-through">${escAttr(getSectionTitle(s.id))}</span>
+          <button onclick="event.stopPropagation();restoreSection('${s.id}')" class="text-green-600 hover:text-green-800 font-bold" title="Pulihkan">↩</button>
+        </div>`;
+      }
+    });
+  }
+
   nav.innerHTML = html;
 }
 
@@ -708,6 +736,35 @@ function setSection(id) {
   renderNav();
   renderSection();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hideSection(id) {
+  const s = SECTIONS.find(sec => sec.id === id);
+  if (!s) return;
+  let idsToHide = [id];
+  if (s.isHeader) {
+    SECTIONS.filter(sec => sec.parent === id).forEach(c => idsToHide.push(c.id));
+  }
+  const label = getSectionTitle(id);
+  const cascadeMsg = idsToHide.length > 1 ? '\nSub-menu di bawahnya juga akan disembunyikan.' : '';
+  if (!confirm('Sembunyikan menu "' + label + '"?' + cascadeMsg + '\n\nMenu dapat dipulihkan kembali.')) return;
+  if (!CONFIG.hiddenSections) CONFIG.hiddenSections = [];
+  idsToHide.forEach(function(hid) {
+    if (!CONFIG.hiddenSections.includes(hid)) CONFIG.hiddenSections.push(hid);
+  });
+  activeSection = 'cover';
+  refresh();
+}
+
+function restoreSection(id) {
+  CONFIG.hiddenSections = (CONFIG.hiddenSections || []).filter(function(hid) { return hid !== id; });
+  const s = SECTIONS.find(sec => sec.id === id);
+  if (s && s.isHeader) {
+    SECTIONS.filter(sec => sec.parent === id).forEach(function(c) {
+      CONFIG.hiddenSections = CONFIG.hiddenSections.filter(function(hid) { return hid !== c.id; });
+    });
+  }
+  refresh();
 }
 
 // =================== TABLE EDITOR ===================
@@ -1537,6 +1594,20 @@ function renderSection() {
     titleCardHtml = renderTitleEditor(activeSection);
   }
 
+  let deleteHtml = '';
+  if (activeSection && !activeSection.startsWith('dynamic_') && !(CONFIG.hiddenSections || []).includes(activeSection)) {
+    const sec = SECTIONS.find(function(s) { return s.id === activeSection; });
+    if (sec) {
+      const cascadeNote = sec.isHeader ? '<br><small>(Semua sub-menu di bawahnya juga akan disembunyikan)</small>' : '';
+      deleteHtml = '<div class="card mb-4 !pb-3 !pt-3 bg-red-50/30 border-red-200">' +
+        '<div class="flex items-center justify-between">' +
+          '<span class="text-xs text-red-700 font-semibold">🗑️ Sembunyikan menu ini dari dokumen' + cascadeNote + '</span>' +
+          '<button onclick="hideSection(\'' + activeSection + '\')" class="btn btn-danger !py-1 !px-3 text-xs">Sembunyikan</button>' +
+        '</div>' +
+      '</div>';
+    }
+  }
+
   if (fn) {
     contentHtml = fn();
   } else {
@@ -1573,7 +1644,7 @@ function renderSection() {
     }
   }
 
-  document.getElementById('section-content').innerHTML = titleCardHtml + contentHtml;
+  document.getElementById('section-content').innerHTML = titleCardHtml + deleteHtml + contentHtml;
 
   const richEditors = document.querySelectorAll('.rich-text-editor');
   richEditors.forEach(el => {

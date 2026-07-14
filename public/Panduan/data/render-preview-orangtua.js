@@ -173,6 +173,18 @@ function generateMiniCalendarHtml(monthNameWithYear, monthEvents) {
 }
 
 function buildPreviewHtml(d) {
+  const isHidden = (id) => {
+    if (!d.hiddenSections || d.hiddenSections.length === 0) return false;
+    if (d.hiddenSections.includes(id)) return true;
+    if (typeof SECTIONS !== 'undefined') {
+      const s = SECTIONS.find(sec => sec.id === id);
+      if (s && s.parent && d.hiddenSections.includes(s.parent)) return true;
+    }
+    return false;
+  };
+
+  const pageIfVisible = (id, html) => isHidden(id) ? '' : html;
+
   const renderDynamicSubsections = (parentId) => {
     if (!d.dynamicSections) return '';
     return d.dynamicSections
@@ -231,6 +243,7 @@ function buildPreviewHtml(d) {
     pageMap['toc'] = pageNum;
     
     const mapSection = (id, pageSpan = 1) => {
+      if (isHidden(id)) return;
       pageNum++;
       pageMap[id] = pageNum;
       const subMenus = (d.dynamicSections || []).filter(ds => ds.parentId === id);
@@ -239,38 +252,38 @@ function buildPreviewHtml(d) {
       });
       pageNum += pageSpan - 1 + subMenus.length;
     };
-    
+
     mapSection('pengantar');
     mapSection('visi_misi');
-    
+
     // kaldik has 2 pages, and we also map bab_ii_header to same page as kaldik
     mapSection('kaldik', 2);
-    pageMap['bab_ii_header'] = pageMap['kaldik'];
-    
+    pageMap['bab_ii_header'] = pageMap['kaldik'] || pageNum;
+
     mapSection('tim_pengajar');
     mapSection('wali_kelas');
-    
+
     // kurikulum_struktur maps bab_iii_header to same page
     mapSection('kurikulum_struktur');
-    pageMap['bab_iii_header'] = pageMap['kurikulum_struktur'];
-    
+    pageMap['bab_iii_header'] = pageMap['kurikulum_struktur'] || pageNum;
+
     mapSection('jam_belajar');
     mapSection('kurikulum_fase');
     mapSection('sistem_penilaian');
     mapSection('kurikulum_lain');
-    
+
     // kesiswaan_sipp maps bab_iv_header to same page
     mapSection('kesiswaan_sipp');
-    pageMap['bab_iv_header'] = pageMap['kesiswaan_sipp'];
-    
+    pageMap['bab_iv_header'] = pageMap['kesiswaan_sipp'] || pageNum;
+
     mapSection('ekstrakurikuler');
     mapSection('kokurikuler');
     mapSection('budaya_sekolah');
-    
+
     // peraturan_umum maps bab_vi_header to same page
     mapSection('peraturan_umum');
-    pageMap['bab_vi_header'] = pageMap['peraturan_umum'];
-    
+    pageMap['bab_vi_header'] = pageMap['peraturan_umum'] || pageNum;
+
     mapSection('pelanggaran_sanksi');
     mapSection('poin_prestasi');
     mapSection('apresiasi_lomba');
@@ -286,6 +299,7 @@ function buildPreviewHtml(d) {
 
     let tocEntries = '';
     SECTIONS.forEach((s) => {
+      if (isHidden(s.id)) return;
       const sTitle = getSectionTitle(s.id, d);
       const isHeader = s.isHeader || !s.parent;
       if (isHeader) {
@@ -1024,80 +1038,80 @@ function buildPreviewHtml(d) {
     ${tocHtml}
     
     <!-- Pengantar -->
-    <section class="page">
+    ${!isHidden('pengantar') ? `<section class="page">
       ${toSubPage(pengantar)}
       ${renderDynamicSubsections('pengantar')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB I -->
-    <section class="page">
+    ${!isHidden('visi_misi') ? `<section class="page">
       ${toSubPage(visiMisi)}
       ${renderDynamicSubsections('visi_misi')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB II -->
-    <section class="page">
-      ${toSubPage(kaldik)}
-      ${toSubPage(timPengajar)}
-      ${toSubPage(waliKelas)}
+    ${!isHidden('bab_ii_header') ? `<section class="page">
+      ${pageIfVisible('kaldik', toSubPage(kaldik))}
+      ${pageIfVisible('tim_pengajar', toSubPage(timPengajar))}
+      ${pageIfVisible('wali_kelas', toSubPage(waliKelas))}
       ${renderDynamicSubsections('kaldik')}
       ${renderDynamicSubsections('tim_pengajar')}
       ${renderDynamicSubsections('wali_kelas')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB III -->
-    <section class="page">
-      ${toSubPage(kurikulumStruktur)}
-      ${toSubPage(jamBelajar)}
-      ${toSubPage(kurikulumFase)}
-      ${toSubPage(sistemPenilaian)}
-      ${toSubPage(kurikulumLain)}
+    ${!isHidden('bab_iii_header') ? `<section class="page">
+      ${pageIfVisible('kurikulum_struktur', toSubPage(kurikulumStruktur))}
+      ${pageIfVisible('jam_belajar', toSubPage(jamBelajar))}
+      ${pageIfVisible('kurikulum_fase', toSubPage(kurikulumFase))}
+      ${pageIfVisible('sistem_penilaian', toSubPage(sistemPenilaian))}
+      ${pageIfVisible('kurikulum_lain', toSubPage(kurikulumLain))}
       ${renderDynamicSubsections('kurikulum_struktur')}
       ${renderDynamicSubsections('jam_belajar')}
       ${renderDynamicSubsections('kurikulum_fase')}
       ${renderDynamicSubsections('sistem_penilaian')}
       ${renderDynamicSubsections('kurikulum_lain')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB IV -->
-    <section class="page">
-      ${toSubPage(kesiswaanSipp)}
-      ${toSubPage(ekstrakurikuler)}
-      ${toSubPage(kokurikuler)}
+    ${!isHidden('bab_iv_header') ? `<section class="page">
+      ${pageIfVisible('kesiswaan_sipp', toSubPage(kesiswaanSipp))}
+      ${pageIfVisible('ekstrakurikuler', toSubPage(ekstrakurikuler))}
+      ${pageIfVisible('kokurikuler', toSubPage(kokurikuler))}
       ${renderDynamicSubsections('kesiswaan_sipp')}
       ${renderDynamicSubsections('ekstrakurikuler')}
       ${renderDynamicSubsections('kokurikuler')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB V -->
-    <section class="page">
+    ${!isHidden('budaya_sekolah') ? `<section class="page">
       ${toSubPage(budayaSekolah)}
       ${renderDynamicSubsections('budaya_sekolah')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB VI -->
-    <section class="page">
-      ${toSubPage(peraturanUmum)}
-      ${toSubPage(pelanggaranSanksi)}
-      ${toSubPage(poinPrestasi)}
-      ${toSubPage(apresiasiLomba)}
+    ${!isHidden('bab_vi_header') ? `<section class="page">
+      ${pageIfVisible('peraturan_umum', toSubPage(peraturanUmum))}
+      ${pageIfVisible('pelanggaran_sanksi', toSubPage(pelanggaranSanksi))}
+      ${pageIfVisible('poin_prestasi', toSubPage(poinPrestasi))}
+      ${pageIfVisible('apresiasi_lomba', toSubPage(apresiasiLomba))}
       ${renderDynamicSubsections('peraturan_umum')}
       ${renderDynamicSubsections('pelanggaran_sanksi')}
       ${renderDynamicSubsections('poin_prestasi')}
       ${renderDynamicSubsections('apresiasi_lomba')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB VII -->
-    <section class="page">
+    ${!isHidden('penghargaan_siswa') ? `<section class="page">
       ${toSubPage(penghargaanSiswa)}
       ${renderDynamicSubsections('penghargaan_siswa')}
-    </section>
+    </section>` : ''}
 
     <!-- BAB VIII -->
-    <section class="page">
+    ${!isHidden('perpustakaan') ? `<section class="page">
       ${toSubPage(perpustakaan)}
       ${renderDynamicSubsections('perpustakaan')}
-    </section>
+    </section>` : ''}
 
     ${renderRootDynamicSections()}
   </div>
