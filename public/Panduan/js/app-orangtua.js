@@ -638,6 +638,17 @@ function isSectionHidden(id) {
   return false;
 }
 
+function isAncestorOf(ancestorId, descendantId) {
+  let current = descendantId;
+  while (current) {
+    const ds = (CONFIG.dynamicSections || []).find(d => d.id === current);
+    if (!ds) return false;
+    if (ds.parentId === ancestorId) return true;
+    current = ds.parentId;
+  }
+  return false;
+}
+
 function renderTitleEditor(sectionId) {
   if (!CONFIG.customSectionTitles) {
     CONFIG.customSectionTitles = {};
@@ -665,51 +676,80 @@ function renderNav() {
     CONFIG.dynamicSections = [];
   }
 
-  let html = '';
+  const allSectionIds = new Set(SECTIONS.map(s => s.id));
+  CONFIG.dynamicSections.forEach(ds => { if (ds.id) allSectionIds.add(ds.id); });
 
-  SECTIONS.forEach((s) => {
-    if (isSectionHidden(s.id)) return;
-    const sTitle = getSectionTitle(s.id);
-    if (s.isHeader) {
-      html += `
-        <div class="nav-item ${s.id === activeSection ? 'active' : ''} !text-[11.5px] font-bold mt-4 mb-1.5 px-2 tracking-wider uppercase flex items-center gap-1.5 cursor-pointer" onclick="setSection('${s.id}')" style="padding-top: 4px; padding-bottom: 4px;">
-          <span style="width:18px;text-align:center">${s.icon}</span>
-          <span style="flex:1">${escAttr(sTitle)}</span>
-        </div>
-      `;
-    } else {
-      const isSub = !!s.parent;
-      html += `
-        <div class="nav-item ${s.id === activeSection ? 'active' : ''}" onclick="setSection('${s.id}')" ${isSub ? 'style="padding-left: 24px;"' : ''}>
-          <span style="width:18px;text-align:center">${s.icon}</span>
-          <span style="flex:1; ${isSub ? 'font-size:12.5px;' : ''}">${escAttr(sTitle)}</span>
+  const renderNavItem = (item, depth = 0) => {
+    const isCore = SECTIONS.some(s => s.id === item.id);
+    const isHeader = item.isHeader;
+    let paddingLeft = 0;
+    let fontSize = '';
+    if (depth === 1) {
+      paddingLeft = 24;
+      fontSize = 'font-size:12.5px;';
+    } else if (depth >= 2) {
+      paddingLeft = 36;
+      fontSize = 'font-size:12px;';
+    }
+
+    if (isCore && isHeader) {
+      return `
+        <div class="nav-item ${item.id === activeSection ? 'active' : ''} !text-[11.5px] font-bold mt-4 mb-1.5 px-2 tracking-wider uppercase flex items-center gap-1.5 cursor-pointer" onclick="setSection('${item.id}')" style="padding-top: 4px; padding-bottom: 4px;">
+          <span style="width:18px;text-align:center">${item.icon}</span>
+          <span style="flex:1">${escAttr(getSectionTitle(item.id))}</span>
         </div>
       `;
     }
 
-    // Render dynamic sub-sections that have this core section as parent
-    const subMenus = CONFIG.dynamicSections.filter(ds => ds.parentId === s.id);
-    subMenus.forEach(sm => {
-      html += `
-        <div class="nav-item ${sm.id === activeSection ? 'active' : ''}" onclick="setSection('${sm.id}')" style="padding-left: 36px;">
-          <span style="width:18px;text-align:center">${sm.icon || '📄'}</span>
-          <span style="flex:1; font-size:12px;">${escAttr(sm.label || sm.title)}</span>
-        </div>
-      `;
+    return `
+      <div class="nav-item ${item.id === activeSection ? 'active' : ''}" onclick="setSection('${item.id}')" style="padding-left: ${paddingLeft}px;">
+        <span style="width:18px;text-align:center">${item.icon || '📄'}</span>
+        <span style="flex:1; ${fontSize}">${escAttr(getSectionTitle(item.id) || item.label || item.title)}</span>
+      </div>
+    `;
+  };
+
+  const renderSectionTree = (items, depth = 0) => {
+    let treeHtml = '';
+    items.forEach(item => {
+      treeHtml += renderNavItem(item, depth);
+
+      const children = CONFIG.dynamicSections.filter(ds => ds.parentId === item.id);
+      if (children.length > 0) {
+        treeHtml += renderSectionTree(children, depth + 1);
+      }
     });
+    return treeHtml;
+  };
+
+  let html = '';
+
+  // Render built-in sections top-level; dynamic children attach recursively
+  SECTIONS.forEach((s) => {
+    if (isSectionHidden(s.id)) return;
+    const depth = s.parent ? 1 : 0;
+    html += renderNavItem(s, depth);
+
+    const children = CONFIG.dynamicSections.filter(ds => ds.parentId === s.id);
+    if (children.length > 0) {
+      html += renderSectionTree(children, depth + 1);
+    }
   });
 
-  // Render dynamic sections with no parent
-  const rootDynamic = CONFIG.dynamicSections.filter(ds => !ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover');
+  // Render dynamic sections with no valid parent
+  const rootDynamic = CONFIG.dynamicSections.filter(ds => {
+    if (!ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover') return true;
+    return !allSectionIds.has(ds.parentId);
+  });
+
   if (rootDynamic.length > 0) {
     html += `<div class="text-[10px] font-bold text-gray-400 px-2 mt-4 mb-2 tracking-wider">MENU TAMBAHAN</div>`;
     rootDynamic.forEach(sm => {
-      html += `
-        <div class="nav-item ${sm.id === activeSection ? 'active' : ''}" onclick="setSection('${sm.id}')">
-          <span style="width:18px;text-align:center">${sm.icon || '📄'}</span>
-          <span style="flex:1">${escAttr(sm.label || sm.title)}</span>
-        </div>
-      `;
+      html += renderNavItem(sm, 0);
+      const children = CONFIG.dynamicSections.filter(ds => ds.parentId === sm.id);
+      if (children.length > 0) {
+        html += renderSectionTree(children, 1);
+      }
     });
   }
 
@@ -1631,6 +1671,7 @@ function renderSection() {
               <select class="field-input" onchange="updateDynamicSectionParent('${ds.id}', this.value)">
                 <option value="none">-- Tanpa Parent (Menu Utama) --</option>
                 ${SECTIONS.map(s => `<option value="${s.id}" ${ds.parentId === s.id ? 'selected' : ''}>${escAttr(s.label)}</option>`).join('')}
+                ${(CONFIG.dynamicSections || []).filter(other => other.id !== ds.id && !isAncestorOf(other.id, ds.id)).map(other => `<option value="${other.id}" ${ds.parentId === other.id ? 'selected' : ''}>${escAttr(other.title)} (sub menu)</option>`).join('')}
               </select>
             </div>
           </div>
@@ -1744,8 +1785,15 @@ function addDynamicSectionPrompt() {
   const id = 'dynamic_' + Math.random().toString(36).slice(2, 9);
 
   let defaultParent = 'none';
-  if (activeSection !== 'cover' && SECTIONS.some(s => s.id === activeSection)) {
-    defaultParent = activeSection;
+  if (activeSection && activeSection !== 'cover' && activeSection !== 'none') {
+    if (SECTIONS.some(s => s.id === activeSection)) {
+      defaultParent = activeSection;
+    } else {
+      const activeDynamic = (CONFIG.dynamicSections || []).find(ds => ds.id === activeSection);
+      if (activeDynamic) {
+        defaultParent = activeDynamic.id;
+      }
+    }
   }
 
   CONFIG.dynamicSections.push({
@@ -1772,10 +1820,15 @@ function updateDynamicSectionTitle(id, newTitle) {
 
 function updateDynamicSectionParent(id, parentId) {
   const ds = (CONFIG.dynamicSections || []).find(s => s.id === id);
-  if (ds) {
-    ds.parentId = parentId === 'none' ? null : parentId;
-    renderNav();
+  if (!ds) return;
+  const targetId = parentId === 'none' ? null : parentId;
+  if (targetId && isAncestorOf(id, targetId)) {
+    alert('Tidak dapat memilih anak menu ini sebagai parent-nya.');
+    renderSection();
+    return;
   }
+  ds.parentId = targetId;
+  renderNav();
 }
 
 function deleteDynamicSection(id) {

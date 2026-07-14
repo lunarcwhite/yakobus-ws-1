@@ -185,28 +185,42 @@ function buildPreviewHtml(d) {
 
   const pageIfVisible = (id, html) => isHidden(id) ? '' : html;
 
+  const isDescendantVisible = (sectionId) => {
+    if (!d.dynamicSections) return false;
+    return d.dynamicSections.some(ds => ds.parentId === sectionId);
+  };
+
   const renderDynamicSubsections = (parentId) => {
     if (!d.dynamicSections) return '';
-    return d.dynamicSections
-      .filter(ds => ds.parentId === parentId)
-      .map(ds => `
-        <div class="sub-page">
-          <h2 class="sec">${escapeHtml(ds.title)}</h2>
-          <div class="prose">${ds.content || ''}</div>
-        </div>
-      `).join('');
+    const children = d.dynamicSections.filter(ds => ds.parentId === parentId);
+    if (children.length === 0) return '';
+    return children.map(ds => `
+      <div class="sub-page">
+        <h2 class="sec">${escapeHtml(ds.title)}</h2>
+        <div class="prose">${ds.content || ''}</div>
+        ${renderDynamicSubsections(ds.id)}
+      </div>
+    `).join('');
   };
 
   const renderRootDynamicSections = () => {
     if (!d.dynamicSections) return '';
-    return d.dynamicSections
-      .filter(ds => !ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover')
-      .map(ds => `
-        <section class="page">
-          <h2 class="sec">${escapeHtml(ds.title)}</h2>
-          <div class="prose">${ds.content || ''}</div>
-        </section>
-      `).join('');
+    const rootItems = d.dynamicSections.filter(ds => {
+      if (!ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover') return true;
+      if (typeof SECTIONS === 'undefined') return true;
+      const parent = SECTIONS.find(s => s.id === ds.parentId);
+      if (!parent) return true;
+      // Exclude BAB header children — they're rendered inside their BAB block
+      if (parent.isHeader) return false;
+      return false;
+    });
+    return rootItems.map(ds => `
+      <section class="page">
+        <h2 class="sec">${escapeHtml(ds.title)}</h2>
+        <div class="prose">${ds.content || ''}</div>
+      </section>
+      ${renderDynamicSubsections(ds.id)}
+    `).join('');
   };
 
 
@@ -246,17 +260,23 @@ function buildPreviewHtml(d) {
       if (isHidden(id)) return;
       pageNum++;
       pageMap[id] = pageNum;
-      const subMenus = (d.dynamicSections || []).filter(ds => ds.parentId === id);
-      subMenus.forEach((sm, idx) => {
-        pageMap[sm.id] = pageMap[id] + idx + 1;
-      });
-      pageNum += pageSpan - 1 + subMenus.length;
+      const children = (d.dynamicSections || []).filter(ds => ds.parentId === id);
+      children.forEach(mapDynamic);
+      pageNum += pageSpan - 1 + children.length;
+    };
+
+    const mapDynamic = (ds) => {
+      pageNum++;
+      pageMap[ds.id] = pageNum;
+      (d.dynamicSections || []).filter(child => child.parentId === ds.id).forEach(mapDynamic);
     };
 
     mapSection('pengantar');
     mapSection('visi_misi');
 
     // kaldik has 2 pages, and we also map bab_ii_header to same page as kaldik
+    // Map dynamic children of bab_ii_header first so they get page numbers right after the header
+    (d.dynamicSections || []).filter(ds => ds.parentId === 'bab_ii_header').forEach(mapDynamic);
     mapSection('kaldik', 2);
     pageMap['bab_ii_header'] = pageMap['kaldik'] || pageNum;
 
@@ -264,6 +284,7 @@ function buildPreviewHtml(d) {
     mapSection('wali_kelas');
 
     // kurikulum_struktur maps bab_iii_header to same page
+    (d.dynamicSections || []).filter(ds => ds.parentId === 'bab_iii_header').forEach(mapDynamic);
     mapSection('kurikulum_struktur');
     pageMap['bab_iii_header'] = pageMap['kurikulum_struktur'] || pageNum;
 
@@ -273,6 +294,7 @@ function buildPreviewHtml(d) {
     mapSection('kurikulum_lain');
 
     // kesiswaan_sipp maps bab_iv_header to same page
+    (d.dynamicSections || []).filter(ds => ds.parentId === 'bab_iv_header').forEach(mapDynamic);
     mapSection('kesiswaan_sipp');
     pageMap['bab_iv_header'] = pageMap['kesiswaan_sipp'] || pageNum;
 
@@ -281,6 +303,7 @@ function buildPreviewHtml(d) {
     mapSection('budaya_sekolah');
 
     // peraturan_umum maps bab_vi_header to same page
+    (d.dynamicSections || []).filter(ds => ds.parentId === 'bab_vi_header').forEach(mapDynamic);
     mapSection('peraturan_umum');
     pageMap['bab_vi_header'] = pageMap['peraturan_umum'] || pageNum;
 
@@ -290,14 +313,38 @@ function buildPreviewHtml(d) {
     mapSection('penghargaan_siswa');
     mapSection('perpustakaan');
     
-    // dynamic root menus
-    const rootDynamic = (d.dynamicSections || []).filter(ds => !ds.parentId || ds.parentId === 'none');
-    rootDynamic.forEach((sm, idx) => {
+    // dynamic root menus — page mapping (excludes dynamic whose parent is a bab_X_header; those are mapped inside their BAB block)
+    (d.dynamicSections || []).filter(ds => {
+      if (!ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover') return true;
+      if (typeof SECTIONS === 'undefined') return true;
+      const parent = SECTIONS.find(s => s.id === ds.parentId);
+      if (!parent) return true; // orphan = root
+      return false;
+    }).forEach((sm) => {
       pageNum++;
       pageMap[sm.id] = pageNum;
+      // also map nested children recursively
+      const mapNested = (ds) => {
+        (d.dynamicSections || []).filter(child => child.parentId === ds.id).forEach(mapDynamic);
+      };
+      mapNested(sm);
     });
 
     let tocEntries = '';
+    const renderTocDynamicTree = (parentId, depth = 0) => {
+      const children = (d.dynamicSections || []).filter(ds => ds.parentId === parentId);
+      if (children.length === 0) return '';
+      const paddingClass = depth === 0 ? 'toc-sub' : 'toc-sub-sub';
+      return children.map(sm => `
+        <div class="toc-item ${paddingClass}">
+          <span class="toc-title">${escapeHtml(sm.title)}</span>
+          <span class="toc-dots"></span>
+          <span class="toc-num">${pageMap[sm.id] || ''}</span>
+        </div>
+        ${renderTocDynamicTree(sm.id, depth + 1)}
+      `).join('');
+    };
+
     SECTIONS.forEach((s) => {
       if (isHidden(s.id)) return;
       const sTitle = getSectionTitle(s.id, d);
@@ -315,25 +362,25 @@ function buildPreviewHtml(d) {
           <span class="toc-num">${pageMap[s.id] || ''}</span>
         </div>`;
       }
-      
-      // Dynamic sub-menus
-      const subMenus = (d.dynamicSections || []).filter(ds => ds.parentId === s.id);
-      subMenus.forEach(sm => {
-        tocEntries += `<div class="toc-item toc-sub-sub">
-          <span class="toc-title">${escapeHtml(sm.title)}</span>
-          <span class="toc-dots"></span>
-          <span class="toc-num">${pageMap[sm.id] || ''}</span>
-        </div>`;
-      });
+
+      tocEntries += renderTocDynamicTree(s.id, 1);
     });
-    
-    // Dynamic root menus
+
+    // Dynamic root menus (excludes BAB header children — those render under their parent SECTIONS entry)
+    const rootDynamic = (d.dynamicSections || []).filter(ds => {
+      if (!ds.parentId || ds.parentId === 'none' || ds.parentId === 'cover') return true;
+      if (typeof SECTIONS === 'undefined') return true;
+      const parent = SECTIONS.find(s => s.id === ds.parentId);
+      if (!parent) return true;
+      return false;
+    });
     rootDynamic.forEach(sm => {
       tocEntries += `<div class="toc-item">
         <span class="toc-title">${escapeHtml(sm.title)}</span>
         <span class="toc-dots"></span>
         <span class="toc-num">${pageMap[sm.id] || ''}</span>
       </div>`;
+      tocEntries += renderTocDynamicTree(sm.id, 1);
     });
 
     tocHtml = `
@@ -495,7 +542,6 @@ function buildPreviewHtml(d) {
 
   const kaldik = `
     <section class="page">
-      ${renderSmartSectionTitle('bab_ii_header', d, 'BAB II')}
       ${subTitle(getSectionTitle('kaldik', d))}
       <p class="muted" style="font-size:11px;margin:0 0 12px 0;">
         Ringkasan kategori kegiatan tahun pelajaran <b>${escapeHtml(d.schoolInfo.academic_year || '')}</b>.
@@ -562,7 +608,6 @@ function buildPreviewHtml(d) {
  
   const kurikulumStruktur = `
     <section class="page">
-      ${renderSmartSectionTitle('bab_iii_header', d, 'BAB III')}
       ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Semester Gasal')}
       <table class="data compact">
         <thead><tr><th>Bulan</th><th>Minggu</th><th>TE</th><th>Efektif</th><th>Kegiatan</th><th>Waktu</th></tr></thead>
@@ -716,7 +761,6 @@ function buildPreviewHtml(d) {
  
   const kesiswaanSipp = `
     <section class="page">
-      ${renderSmartSectionTitle('bab_iv_header', d, 'BAB IV')}
       ${subTitle(getSectionTitle('kesiswaan_sipp', d))}
       <div class="prose">${d.kesiswaanSipp || ''}</div>
       ${sippTableHtml}
@@ -793,7 +837,6 @@ function buildPreviewHtml(d) {
   // VI.A. Peraturan dan Tata Tertib Sekolah
   const peraturanUmum = `
     <section class="page">
-      ${renderSmartSectionTitle('bab_vi_header', d, 'BAB VI')}
       ${subTitle(getSectionTitle('peraturan_umum', d))}
       
       ${subTitle('Kewajiban Orang Tua dan Siswa')}
@@ -864,7 +907,7 @@ function buildPreviewHtml(d) {
     .toolbar button:hover { background: #0c1c8a; }
     .toolbar button.sec-btn { background: #6b7280; }
     
-    .page { background: white; padding: 56px 56px; margin: 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.08); page-break-after: always; }
+    .page { background: white; padding: 56px 56px 44px 56px; margin: 24px auto; max-width: 210mm; min-height: 297mm; box-shadow: 0 4px 16px rgba(0,0,0,0.08); page-break-after: always; box-sizing: border-box; }
     
     .cover { height: 297mm; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #050F54, #C10800); color: white; padding: 0; border-top: 15px solid #FFD100; }
     .cover-frame { text-align: center; padding: 40px; border: 4px double rgba(255,255,255,0.4); border-radius: 16px; width: 80%; }
@@ -965,18 +1008,16 @@ function buildPreviewHtml(d) {
     .sub-page { margin-top: 40px; padding-top: 24px; border-top: 2px dashed #e5e7eb; }
     .page > .sub-page:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
 
-    /* Page Numbering positions using CSS counters */
+    /* Page Number — CSS counter on inline DOM element injected via JS after load */
     body { counter-reset: page-counter; }
-    .page { position: relative; counter-increment: page-counter; }
-    .page.cover::after { display: none !important; }
-    
-    .page-num-top-left .page::after { top: 20px; left: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-top-center .page::after { top: 20px; left: 50%; transform: translateX(-50%); content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-top-right .page::after { top: 20px; right: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-bottom-left .page::after { bottom: 20px; left: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-bottom-center .page::after { bottom: 20px; left: 50%; transform: translateX(-50%); content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-bottom-right .page::after { bottom: 20px; right: 56px; content: counter(page-counter); position: absolute; font-size: 10px; color: #6b7280; }
-    .page-num-none .page::after { display: none !important; }
+    .page { position: relative; }
+    .page:not(.cover) { counter-increment: page-counter; }
+    .page .page-num { position: absolute; bottom: 14px; right: 56px; font-family: 'Calibri', 'Inter', sans-serif; font-size: 10px; color: #6b7280; z-index: 5; }
+    .page .page-num::before { content: counter(page-counter); }
+    .page .page-num.center { right: auto; left: 50%; transform: translateX(-50%); }
+    .page .page-num.left { right: auto; left: 56px; }
+    .page .page-num.top { bottom: auto; top: 14px; }
+    .page.cover .page-num { display: none; }
     
     @media print {
       @page {
@@ -992,8 +1033,11 @@ function buildPreviewHtml(d) {
       .page {
         box-shadow: none;
         margin: 0;
-        padding: 0;
+        padding: 15mm 18mm;
         width: 100%;
+        min-height: calc(297mm - 40mm);
+        box-sizing: border-box;
+        position: relative;
         page-break-after: always;
       }
       .page.cover {
@@ -1001,6 +1045,19 @@ function buildPreviewHtml(d) {
         width: 100%;
         height: 297mm;
         min-height: 297mm;
+      }
+      .page::after {
+        font-size: 9pt;
+      }
+      .page-num-bottom-left .page::after,
+      .page-num-bottom-center .page::after,
+      .page-num-bottom-right .page::after {
+        bottom: 10mm;
+      }
+      .page-num-top-left .page::after,
+      .page-num-top-center .page::after,
+      .page-num-top-right .page::after {
+        top: 10mm;
       }
       .sub-page {
         margin-top: 30px;
@@ -1016,7 +1073,30 @@ function buildPreviewHtml(d) {
     }
   `;
 
-  const toSubPage = (html) => html.replace(/<section class="page">/g, '<div class="sub-page">').replace(/<\/section>/g, '</div>');
+  const toSubPage = (html) => {
+    // Convert outer <section class="page">...</section> wrapper to <div class="sub-page">
+    // Only the first occurrence — inner sections belong to nested content
+    const openMatch = html.match(/<section class="page">/);
+    if (!openMatch) return html;
+    const openIdx = html.indexOf('<section class="page">');
+    const closeIdx = html.indexOf('</section>', openIdx);
+    if (closeIdx === -1) return html;
+    return html.substring(0, openIdx) +
+           '<div class="sub-page">' +
+           html.substring(openIdx + '<section class="page">'.length, closeIdx) +
+           '</div>' +
+           html.substring(closeIdx + '</section>'.length);
+  };
+
+  const pageNumClass = (() => {
+    const pos = d.pageNumberPosition || 'bottom-right';
+    let cls = 'page-num';
+    if (pos.includes('center')) cls += ' center';
+    if (pos.includes('left')) cls += ' left';
+    if (pos.includes('top')) cls += ' top';
+    return cls;
+  })();
+  const pageNumHtml = `<div class="${pageNumClass}"></div>`;
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -1050,38 +1130,74 @@ function buildPreviewHtml(d) {
     </section>` : ''}
 
     <!-- BAB II -->
-    ${!isHidden('bab_ii_header') ? `<section class="page">
-      ${pageIfVisible('kaldik', toSubPage(kaldik))}
-      ${pageIfVisible('tim_pengajar', toSubPage(timPengajar))}
-      ${pageIfVisible('wali_kelas', toSubPage(waliKelas))}
-      ${renderDynamicSubsections('kaldik')}
-      ${renderDynamicSubsections('tim_pengajar')}
-      ${renderDynamicSubsections('wali_kelas')}
-    </section>` : ''}
+    ${(() => {
+      const headerId = 'bab_ii_header';
+      const childrenIds = ['kaldik', 'tim_pengajar', 'wali_kelas'];
+      const childrenVisible = childrenIds.some(id => !isHidden(id));
+      const hasDynamicChildren = [headerId, ...childrenIds].some(id =>
+        (d.dynamicSections || []).some(ds => ds.parentId === id)
+      );
+      if (!childrenVisible && !hasDynamicChildren) return '';
+      return `<section class="page">
+        ${renderSmartSectionTitle(headerId, d, 'BAB II')}
+        ${renderDynamicSubsections(headerId)}
+        ${pageIfVisible('kaldik', toSubPage(kaldik))}
+        ${renderDynamicSubsections('kaldik')}
+        ${pageIfVisible('tim_pengajar', toSubPage(timPengajar))}
+        ${renderDynamicSubsections('tim_pengajar')}
+        ${pageIfVisible('wali_kelas', toSubPage(waliKelas))}
+        ${renderDynamicSubsections('wali_kelas')}
+      </section>`;
+    })()}
 
     <!-- BAB III -->
-    ${!isHidden('bab_iii_header') ? `<section class="page">
-      ${pageIfVisible('kurikulum_struktur', toSubPage(kurikulumStruktur))}
-      ${pageIfVisible('jam_belajar', toSubPage(jamBelajar))}
-      ${pageIfVisible('kurikulum_fase', toSubPage(kurikulumFase))}
-      ${pageIfVisible('sistem_penilaian', toSubPage(sistemPenilaian))}
-      ${pageIfVisible('kurikulum_lain', toSubPage(kurikulumLain))}
-      ${renderDynamicSubsections('kurikulum_struktur')}
-      ${renderDynamicSubsections('jam_belajar')}
-      ${renderDynamicSubsections('kurikulum_fase')}
-      ${renderDynamicSubsections('sistem_penilaian')}
-      ${renderDynamicSubsections('kurikulum_lain')}
-    </section>` : ''}
+    ${(() => {
+      const headerId = 'bab_iii_header';
+      const childrenIds = ['kurikulum_struktur', 'jam_belajar', 'kurikulum_fase', 'sistem_penilaian', 'kurikulum_lain'];
+      const childrenVisible = childrenIds.some(id => !isHidden(id));
+      const hasDynamicChildren = [headerId, ...childrenIds].some(id =>
+        (d.dynamicSections || []).some(ds => ds.parentId === id)
+      );
+      if (!childrenVisible && !hasDynamicChildren) return '';
+      return `<section class="page">
+        ${renderSmartSectionTitle(headerId, d, 'BAB III')}
+        ${renderDynamicSubsections(headerId)}
+        ${pageIfVisible('kurikulum_struktur', toSubPage(kurikulumStruktur))}
+        ${renderDynamicSubsections('kurikulum_struktur')}
+        ${pageIfVisible('jam_belajar', toSubPage(jamBelajar))}
+        ${renderDynamicSubsections('jam_belajar')}
+        ${pageIfVisible('kurikulum_fase', toSubPage(kurikulumFase))}
+        ${renderDynamicSubsections('kurikulum_fase')}
+        ${pageIfVisible('sistem_penilaian', toSubPage(sistemPenilaian))}
+        ${renderDynamicSubsections('sistem_penilaian')}
+        ${pageIfVisible('kurikulum_lain', toSubPage(kurikulumLain))}
+        ${renderDynamicSubsections('kurikulum_lain')}
+        ${renderDynamicSubsections('kurikulum_fase')}
+        ${renderDynamicSubsections('sistem_penilaian')}
+        ${renderDynamicSubsections('kurikulum_lain')}
+      </section>`;
+    })()}
 
     <!-- BAB IV -->
-    ${!isHidden('bab_iv_header') ? `<section class="page">
-      ${pageIfVisible('kesiswaan_sipp', toSubPage(kesiswaanSipp))}
-      ${pageIfVisible('ekstrakurikuler', toSubPage(ekstrakurikuler))}
-      ${pageIfVisible('kokurikuler', toSubPage(kokurikuler))}
-      ${renderDynamicSubsections('kesiswaan_sipp')}
-      ${renderDynamicSubsections('ekstrakurikuler')}
-      ${renderDynamicSubsections('kokurikuler')}
-    </section>` : ''}
+    ${(() => {
+      const headerId = 'bab_iv_header';
+      const childrenIds = ['kesiswaan_sipp', 'ekstrakurikuler', 'kokurikuler'];
+      const childrenVisible = childrenIds.some(id => !isHidden(id));
+      const hasDynamicChildren = [headerId, ...childrenIds].some(id =>
+        (d.dynamicSections || []).some(ds => ds.parentId === id)
+      );
+      if (!childrenVisible && !hasDynamicChildren) return '';
+      return `<section class="page">
+        ${renderSmartSectionTitle(headerId, d, 'BAB IV')}
+        ${renderDynamicSubsections(headerId)}
+        ${pageIfVisible('kesiswaan_sipp', toSubPage(kesiswaanSipp))}
+        ${renderDynamicSubsections('kesiswaan_sipp')}
+        ${pageIfVisible('ekstrakurikuler', toSubPage(ekstrakurikuler))}
+        ${renderDynamicSubsections('ekstrakurikuler')}
+        ${pageIfVisible('kokurikuler', toSubPage(kokurikuler))}
+        ${renderDynamicSubsections('kokurikuler')}
+      </section>`;
+    })()}
 
     <!-- BAB V -->
     ${!isHidden('budaya_sekolah') ? `<section class="page">
@@ -1090,16 +1206,27 @@ function buildPreviewHtml(d) {
     </section>` : ''}
 
     <!-- BAB VI -->
-    ${!isHidden('bab_vi_header') ? `<section class="page">
-      ${pageIfVisible('peraturan_umum', toSubPage(peraturanUmum))}
-      ${pageIfVisible('pelanggaran_sanksi', toSubPage(pelanggaranSanksi))}
-      ${pageIfVisible('poin_prestasi', toSubPage(poinPrestasi))}
-      ${pageIfVisible('apresiasi_lomba', toSubPage(apresiasiLomba))}
-      ${renderDynamicSubsections('peraturan_umum')}
-      ${renderDynamicSubsections('pelanggaran_sanksi')}
-      ${renderDynamicSubsections('poin_prestasi')}
-      ${renderDynamicSubsections('apresiasi_lomba')}
-    </section>` : ''}
+    ${(() => {
+      const headerId = 'bab_vi_header';
+      const childrenIds = ['peraturan_umum', 'pelanggaran_sanksi', 'poin_prestasi', 'apresiasi_lomba'];
+      const childrenVisible = childrenIds.some(id => !isHidden(id));
+      const hasDynamicChildren = [headerId, ...childrenIds].some(id =>
+        (d.dynamicSections || []).some(ds => ds.parentId === id)
+      );
+      if (!childrenVisible && !hasDynamicChildren) return '';
+      return `<section class="page">
+        ${renderSmartSectionTitle(headerId, d, 'BAB VI')}
+        ${renderDynamicSubsections(headerId)}
+        ${pageIfVisible('peraturan_umum', toSubPage(peraturanUmum))}
+        ${renderDynamicSubsections('peraturan_umum')}
+        ${pageIfVisible('pelanggaran_sanksi', toSubPage(pelanggaranSanksi))}
+        ${renderDynamicSubsections('pelanggaran_sanksi')}
+        ${pageIfVisible('poin_prestasi', toSubPage(poinPrestasi))}
+        ${renderDynamicSubsections('poin_prestasi')}
+        ${pageIfVisible('apresiasi_lomba', toSubPage(apresiasiLomba))}
+        ${renderDynamicSubsections('apresiasi_lomba')}
+      </section>`;
+    })()}
 
     <!-- BAB VII -->
     ${!isHidden('penghargaan_siswa') ? `<section class="page">
@@ -1115,6 +1242,21 @@ function buildPreviewHtml(d) {
 
     ${renderRootDynamicSections()}
   </div>
+  <script>
+    (function() {
+      var pos = '${d.pageNumberPosition || "bottom-right"}';
+      var cls = 'page-num';
+      if (pos.indexOf('center') >= 0) cls += ' center';
+      if (pos.indexOf('left') >= 0) cls += ' left';
+      if (pos.indexOf('top') >= 0) cls += ' top';
+      var pages = document.querySelectorAll('.page');
+      for (var i = 0; i < pages.length; i++) {
+        var div = document.createElement('div');
+        div.className = cls;
+        pages[i].appendChild(div);
+      }
+    })();
+  </script>
 </body>
 </html>`;
 }
