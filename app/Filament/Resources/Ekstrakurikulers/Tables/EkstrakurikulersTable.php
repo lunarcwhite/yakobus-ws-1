@@ -79,6 +79,16 @@ class EkstrakurikulersTable
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
 
+                TextColumn::make('programKerja.anggaran')
+                    ->label('Anggaran Project')
+                    ->getStateUsing(function ($record) {
+                        if ($record->id_program_kerja) {
+                            return \App\Utils\Budget\DisplayBudgetProjectHelper::make($record->id_program_kerja);
+                        }
+                        return '-';
+                    })
+                    ->placeholder('-'),
+
                 TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime()

@@ -13,6 +13,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class EkstrakurikulerResource extends Resource
@@ -51,5 +52,17 @@ class EkstrakurikulerResource extends Resource
             'create' => CreateEkstrakurikuler::route('/create'),
             'edit' => EditEkstrakurikuler::route('/{record}/edit'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $user = auth()->user();
+        $query = parent::getEloquentQuery();
+
+        if ($user && $user->hasRole('KEPALA_UNIT') && !$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+            $query->where('id_organization', $user->id_organization);
+        }
+
+        return $query;
     }
 }
