@@ -276,6 +276,16 @@ class PenjadwalanProjectApiController extends Controller
                 }
             }
 
+            if ($request->has('bukan_peserta_didik') && $request->input('bukan_peserta_didik') !== null && $request->input('bukan_peserta_didik') !== '') {
+                $bukanPesertaDidik = filter_var($request->input('bukan_peserta_didik'), FILTER_VALIDATE_BOOLEAN);
+                if ($bukanPesertaDidik) {
+                    $kelasJenjangIds = \App\Models\Kelas::whereNotNull('id_jenjang')->pluck('id_jenjang')->unique()->toArray();
+                    $q->whereDoesntHave('sasaranPeserta', function ($sq) use ($kelasJenjangIds) {
+                        $sq->whereIn('id_jenjang', $kelasJenjangIds);
+                    });
+                }
+            }
+
             if ($request->has('kategori') && $request->kategori) {
                 $q->whereHas('programKerja.kategoriOutcome', function ($sq) use ($request) {
                     $sq->where('id_pj_categories', $request->kategori);
@@ -296,17 +306,17 @@ class PenjadwalanProjectApiController extends Controller
 
             if (!$bypassAccessControl) {
                 QueryUtils::applyAccessControl($q, 'programKerja', withColaboration: true);
-                
+
 
                 if ($request->has('id_unit') && $request->id_unit) {
-                
+
                     $q->whereHas('programKerja', function ($sq) use ($request) {
                         $sq->where('id_organization', $request->id_unit);
                         FacadesLog::debug($request->id_unit);
                     });
                 }
             }
-            
+
             if ($request->has('status_approval') && $request->filled('status_approval')) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
                     $sq->where('status_approval', $request->status_approval);
@@ -319,9 +329,9 @@ class PenjadwalanProjectApiController extends Controller
             FacadesLog::info('good');
 
             $query->where('is_active', 1)
-                  ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
-                      $q->where('is_active', 1);
-                  });
+                ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
+                    $q->where('is_active', 1);
+                });
         }
 
         // Date Filter applied directly to occurrence table!
