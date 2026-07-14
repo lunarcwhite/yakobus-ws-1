@@ -34,7 +34,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
 {
     protected static string $relationship = 'realisasiAnggaran';
 
-    protected static ?string $title = 'Realisasi Anggaran';
+    protected static ?string $title = 'Realisasi Budget';
 
     protected $listeners = [
         'lpjSubmitted' => 'refreshRelation',
@@ -78,7 +78,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
-        return Tab::make('Realisasi Anggaran')
+        return Tab::make('Realisasi Budget')
             ->icon('heroicon-o-banknotes');
     }
 

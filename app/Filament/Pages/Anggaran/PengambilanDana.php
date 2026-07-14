@@ -105,13 +105,13 @@ class PengambilanDana extends Page implements HasTable
                     ->searchable()
                     ->alignCenter()
                     ->sortable(),
-                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Nama Project / Event')
                     ->searchable()
                     ->description(function ($record) {
-                        $event = $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '';
-                        $subEvent = $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
-                        return $subEvent ? "Event: {$event} ({$subEvent})" : ($event ? "Event: {$event}" : null);
+                        $project = $record->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '';
+                        $event = $record->tanggalPelaksanaanKegiatan->nama_sub_kegiatan ?? null;
+                        return $event ? "Project : {$project} ({$event})" : ($project ? "Project : {$project}" : null);
                     })
                     ->sortable(),
                 TextColumn::make('rincianItemPencairanAnggaran')

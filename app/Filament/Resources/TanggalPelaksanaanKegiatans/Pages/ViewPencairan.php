@@ -96,6 +96,65 @@ class ViewPencairan extends ViewRecord
                     ->columnSpanFull()
                     ->columns(5),
 
+                Fieldset::make('Pengajuan Budget Event')
+                    ->schema([
+                         TextEntry::make('realisasi_cash')
+                            ->label('Total Budget Diambil (Cash)')
+                            ->color('success')
+                            ->state(function ($record) {
+                                return \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($record) {
+                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id);
+                                })->sum('jumlah_anggaran_yang_diambil');
+                            })
+                            ->money('IDR', locale: 'id'),
+                        TextEntry::make('belum_diambil_cash')
+                            ->label('Belum Diambil (Cash)')
+                            ->color('warning')
+                            ->state(function ($record) {
+                                $approvedCash = $record->pengajuanPencairanAnggaran()
+                                    ->where('jenis_pencairan_anggaran', 'Cash')
+                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->sum('total_pencairan');
+
+                                $takenCash = \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($record) {
+                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id);
+                                })->sum('jumlah_anggaran_yang_diambil');
+
+                                return max(0, $approvedCash - $takenCash);
+                            })
+                            ->money('IDR', locale: 'id'),
+                        TextEntry::make('realisasi_transfer')
+                            ->label('Total Budget Ditransfer')
+                            ->color('success')
+                            ->state(function ($record) {
+                                return \App\Models\PengajuanPencairanAnggaran::where('id_tanggal_pelaksanaan_kegiatan', $record->id)
+                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                                    ->whereHas('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer')
+                                    ->sum('total_pencairan');
+                            })
+                            ->money('IDR', locale: 'id'),
+                        TextEntry::make('belum_ditransfer')
+                            ->label('Belum Ditransfer')
+                            ->color('warning')
+                            ->state(function ($record) {
+                                $approvedTransfer = $record->pengajuanPencairanAnggaran()
+                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->sum('total_pencairan');
+
+                                $transferred = $record->pengajuanPencairanAnggaran()
+                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->whereHas('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer')
+                                    ->sum('total_pencairan');
+
+                                return max(0, $approvedTransfer - $transferred);
+                            })
+                            ->money('IDR', locale: 'id'),
+                    ])
+                    ->columnSpanFull()
+                    ->columns(4),
+
                 Fieldset::make('Pencairan Honor via Menu Laporan Honor')
                     ->schema([
                         TextEntry::make('honor_total')

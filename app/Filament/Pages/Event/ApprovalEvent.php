@@ -489,12 +489,14 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             return false;
                         }
                         foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
-                            if ($freq->status_perencanaan !== null ||
+                            if (
+                                $freq->status_perencanaan !== null ||
                                 $freq->panitiaEventPersiapan()->exists() ||
                                 $freq->daftarMateriPersiapan()->exists() ||
                                 $freq->kebutuhanEventPersiapan()->exists() ||
                                 $freq->rundownPersiapan()->exists() ||
-                                $freq->linimasaProgramKerja()->exists()) {
+                                $freq->linimasaProgramKerja()->exists()
+                            ) {
                                 return true;
                             }
                         }
@@ -553,6 +555,6 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         }
                     }),
             ])
-            ->defaultSort('stamp_diapprove_kepala_unit', 'desc');
+            ->defaultSort('stamp_diapprove_kepala_unit', 'asc');
     }
 }
