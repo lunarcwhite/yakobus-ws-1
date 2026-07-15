@@ -11,6 +11,7 @@ const PANDUAN_DATA = {
     academic_year: '2024/2025',
     kepala_sekolah: 'Ign. Eko Hadi Purnomo, S.S.',
     coverImage: '',
+    pageMargins: { top: 20, bottom: 20, left: 20, right: 20 },
   },
 
   pengantar: `SALAM GREAT YAKOBIAN!
