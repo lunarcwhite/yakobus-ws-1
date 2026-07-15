@@ -350,14 +350,14 @@ function buildPreviewHtml(d) {
 
   // 2. Pengantar
   const pengantar = `
-    <div class="chapter" id="section-pengantar">
+    <div class="section-block" id="section-pengantar">
       ${renderSmartSectionTitle('pengantar', d, 'A.')}
       <div class="prose">${d.pengantar || ''}</div>
     </div>`;
 
   // 3. BAB I. Visi Misi dan Spiritualitas Sekolah
   const visiMisi = `
-    <div class="chapter" id="section-visi_misi">
+    <div class="section-block" id="section-visi_misi">
       ${renderSmartSectionTitle('visi_misi', d, 'BAB I')}
       ${subTitle('I.A. Visi Sekolah')}
       <div class="lead">${d.visiMisi.visi || ''}</div>
@@ -461,7 +461,7 @@ function buildPreviewHtml(d) {
   `;
 
   const kaldik = `
-    <div class="chapter" id="section-kaldik">
+    <div class="section-block" id="section-kaldik">
       ${subTitle(getSectionTitle('kaldik', d))}
     </div>
     
@@ -471,7 +471,7 @@ function buildPreviewHtml(d) {
   // II.B. Formasi Tim Pengajar
   const emps = d.employeeList || [];
   const timPengajar = `
-    <div class="chapter" id="section-tim_pengajar">
+    <div class="section-block" id="section-tim_pengajar">
       ${renderSmartSectionTitle('tim_pengajar', d, 'II.B.')}
       <table class="data">
         <thead>
@@ -496,7 +496,7 @@ function buildPreviewHtml(d) {
  
   // II.C. Formasi Wali Kelas
   const waliKelas = `
-    <div class="chapter" id="section-wali_kelas">
+    <div class="section-block" id="section-wali_kelas">
       ${renderSmartSectionTitle('wali_kelas', d, 'II.C.')}
       <table class="data">
         <thead><tr><th>No</th><th>Kelas</th><th>L</th><th>P</th><th>Jml</th><th>Wali Kelas</th></tr></thead>
@@ -513,7 +513,7 @@ function buildPreviewHtml(d) {
   const rows = Array.isArray(d.strukturKurikulum) ? d.strukturKurikulum : [];
  
   const kurikulumStruktur = `
-    <div class="chapter" id="section-kurikulum_struktur">
+    <div class="section-block" id="section-kurikulum_struktur">
       ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Semester Gasal')}
       <table class="data compact">
         <thead><tr><th>Bulan</th><th>Minggu</th><th>TE</th><th>Efektif</th><th>Kegiatan</th><th>Waktu</th></tr></thead>
@@ -590,7 +590,7 @@ function buildPreviewHtml(d) {
   }
  
   const jamBelajar = `
-    <div class="chapter" id="section-jam_belajar">
+    <div class="section-block" id="section-jam_belajar">
       ${renderSmartSectionTitle('jam_belajar', d, 'III.B.')}
       ${jamTablesHtml}
       ${d.jamBelajar.catatan ? `<div class="note">${d.jamBelajar.catatan}</div>` : ''}
@@ -598,21 +598,21 @@ function buildPreviewHtml(d) {
  
   // III.C. Fase pembelajaran dan Syarat Kelanjutan Fase
   const kurikulumFase = `
-    <div class="chapter" id="section-kurikulum_fase">
+    <div class="section-block" id="section-kurikulum_fase">
       ${renderSmartSectionTitle('kurikulum_fase', d, 'III.C.')}
       <div class="prose">${d.kurikulumFase || ''}</div>
     </div>`;
 
   // III.D. Sistem Penilaian
   const sistemPenilaian = `
-    <div class="chapter" id="section-sistem_penilaian">
+    <div class="section-block" id="section-sistem_penilaian">
       ${renderSmartSectionTitle('sistem_penilaian', d, 'III.D.')}
       <div class="prose">${d.sistemPenilaian || ''}</div>
     </div>`;
  
   // III.E. Lain-lain
   const kurikulumLain = `
-    <div class="chapter" id="section-kurikulum_lain">
+    <div class="section-block" id="section-kurikulum_lain">
       ${renderSmartSectionTitle('kurikulum_lain', d, 'III.E.')}
       <div class="prose">${d.kurikulumLain || ''}</div>
     </div>`;
@@ -666,7 +666,7 @@ function buildPreviewHtml(d) {
   ` : '';
  
   const kesiswaanSipp = `
-    <div class="chapter" id="section-kesiswaan_sipp">
+    <div class="section-block" id="section-kesiswaan_sipp">
       ${subTitle(getSectionTitle('kesiswaan_sipp', d))}
       <div class="prose">${d.kesiswaanSipp || ''}</div>
       ${sippTableHtml}
@@ -674,7 +674,7 @@ function buildPreviewHtml(d) {
  
   // IV.B. Program Ekstrakurikuler
   const ekstrakurikuler = `
-    <div class="chapter" id="section-ekstrakurikuler">
+    <div class="section-block" id="section-ekstrakurikuler">
       ${renderSmartSectionTitle('ekstrakurikuler', d, 'IV.B.')}
       <table class="data compact">
         <thead>
@@ -704,7 +704,7 @@ function buildPreviewHtml(d) {
 
   // IV.C. Program Kokurikuler
   const kokurikuler = `
-    <div class="chapter" id="section-kokurikuler">
+    <div class="section-block" id="section-kokurikuler">
       ${renderSmartSectionTitle('kokurikuler', d, 'IV.C.')}
       ${kokurikulerTableHtml}
       ${d.kokurikulerExtra ? `<div class="prose" style="margin-top: 16px;">${d.kokurikulerExtra}</div>` : ''}
@@ -712,7 +712,7 @@ function buildPreviewHtml(d) {
  
   // 7. BAB V. Budaya Sekolah: GREAT YAKOBIAN
   const budayaSekolah = `
-    <div class="chapter" id="section-budaya_sekolah">
+    <div class="section-block" id="section-budaya_sekolah">
       ${renderSmartSectionTitle('budaya_sekolah', d, 'BAB V')}
       
       <div class="great-grid" style="margin-bottom: 24px;">
@@ -742,7 +742,7 @@ function buildPreviewHtml(d) {
   // 8. BAB VI. Peraturan Sekolah
   // VI.A. Peraturan dan Tata Tertib Sekolah
   const peraturanUmum = `
-    <div class="chapter" id="section-peraturan_umum">
+    <div class="section-block" id="section-peraturan_umum">
       ${subTitle(getSectionTitle('peraturan_umum', d))}
       
       ${subTitle('Kewajiban Orang Tua dan Siswa')}
@@ -763,7 +763,7 @@ function buildPreviewHtml(d) {
  
   // VI.B. Pelanggaran dan Sanksi
   const pelanggaranSanksi = `
-    <div class="chapter" id="section-pelanggaran_sanksi">
+    <div class="section-block" id="section-pelanggaran_sanksi">
       ${renderSmartSectionTitle('pelanggaran_sanksi', d, 'VI.B.')}
       <div class="prose">${d.pelanggaranSanksi || ''}</div>
       ${d.tataTertib.sanksi && d.tataTertib.sanksi.length ? `
@@ -776,28 +776,28 @@ function buildPreviewHtml(d) {
  
   // VI.C. Poin Prestasi
   const poinPrestasi = `
-    <div class="chapter" id="section-poin_prestasi">
+    <div class="section-block" id="section-poin_prestasi">
       ${renderSmartSectionTitle('poin_prestasi', d, 'VI.C.')}
       <div class="prose">${d.poinPrestasi || ''}</div>
     </div>`;
  
   // VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar
   const apresiasiLomba = `
-    <div class="chapter" id="section-apresiasi_lomba">
+    <div class="section-block" id="section-apresiasi_lomba">
       ${renderSmartSectionTitle('apresiasi_lomba', d, 'VI.D.')}
       <div class="prose">${d.apresiasiLomba || ''}</div>
     </div>`;
  
   // 9. BAB VII. Penetapan Penghargaan Siswa Berprestasi
   const penghargaanSiswa = `
-    <div class="chapter" id="section-penghargaan_siswa">
+    <div class="section-block" id="section-penghargaan_siswa">
       ${renderSmartSectionTitle('penghargaan_siswa', d, 'BAB VII')}
       <div class="prose">${d.penghargaanSiswa || ''}</div>
     </div>`;
  
   // 10. BAB VIII. Perpustakaan
   const perpustakaan = `
-    <div class="chapter" id="section-perpustakaan">
+    <div class="section-block" id="section-perpustakaan">
       ${renderSmartSectionTitle('perpustakaan', d, 'BAB VIII')}
       <div class="prose">${d.perpustakaan || ''}</div>
     </div>`;
@@ -811,7 +811,37 @@ function buildPreviewHtml(d) {
       size: A4;
       margin: 20mm;
       @bottom-right {
-        content: counter(page);
+        content: ${d.pageNumberPosition === 'none' || (d.pageNumberPosition || '').startsWith('top-') ? 'none' : "counter(page)"};
+        font-family: 'Calibri', 'Inter', sans-serif;
+        font-size: 10px;
+        color: #6b7280;
+      }
+      @bottom-center {
+        content: ${d.pageNumberPosition === 'bottom-center' ? "counter(page)" : 'none'};
+        font-family: 'Calibri', 'Inter', sans-serif;
+        font-size: 10px;
+        color: #6b7280;
+      }
+      @bottom-left {
+        content: ${d.pageNumberPosition === 'bottom-left' ? "counter(page)" : 'none'};
+        font-family: 'Calibri', 'Inter', sans-serif;
+        font-size: 10px;
+        color: #6b7280;
+      }
+      @top-right {
+        content: ${d.pageNumberPosition === 'top-right' ? "counter(page)" : 'none'};
+        font-family: 'Calibri', 'Inter', sans-serif;
+        font-size: 10px;
+        color: #6b7280;
+      }
+      @top-center {
+        content: ${d.pageNumberPosition === 'top-center' ? "counter(page)" : 'none'};
+        font-family: 'Calibri', 'Inter', sans-serif;
+        font-size: 10px;
+        color: #6b7280;
+      }
+      @top-left {
+        content: ${d.pageNumberPosition === 'top-left' ? "counter(page)" : 'none'};
         font-family: 'Calibri', 'Inter', sans-serif;
         font-size: 10px;
         color: #6b7280;
@@ -820,6 +850,11 @@ function buildPreviewHtml(d) {
     @page :first {
       margin: 0;
       @bottom-right { content: none; }
+      @bottom-center { content: none; }
+      @bottom-left { content: none; }
+      @top-right { content: none; }
+      @top-center { content: none; }
+      @top-left { content: none; }
     }
 
     .wrap { max-width: 880px; margin: 0 auto; padding: 24px 0; }
@@ -833,16 +868,30 @@ function buildPreviewHtml(d) {
     .pagedjs_page { margin-bottom: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); background: white; }
     
     /* Document Flow Formatting */
-    .chapter { 
+    .chapter {
       break-before: page;
       padding-top: 10px;
     }
-    .sub-page { 
-      margin-top: 30px; 
-      padding-top: 20px; 
-      border-top: 2px dashed #e5e7eb; 
-      break-inside: avoid;
+    .section-block {
+      margin-top: 24px;
+      break-inside: auto;
     }
+    .chapter > .section-block:first-of-type {
+      margin-top: 0;
+    }
+    .sub-page {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 2px dashed #e5e7eb;
+      break-inside: auto;
+    }
+    /* Long tables may continue on the next page; individual rows stay intact. */
+    table.data, table.kal-table, .prose table { break-inside: auto; page-break-inside: auto; }
+    table.data thead, table.kal-table thead, .prose table thead { display: table-header-group; }
+    table.data tr, table.kal-table tr, .prose table tr { break-inside: avoid; page-break-inside: avoid; }
+    /* Prevent headings from being the last thing on a page. */
+    .sec, .sub, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+    .prose p, .lead, .ord li, .bul li { orphans: 3; widows: 3; }
     .chapter > .sub-page:first-of-type { 
       margin-top: 0; 
       padding-top: 0; 
@@ -875,15 +924,15 @@ function buildPreviewHtml(d) {
     .sec { font-size: 22px; color: #050F54; border-bottom: 3px solid #FFD100; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
     .sec-no { background: #050F54; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
     .sub { font-size: 17px; color: #050F54; margin: 24px 0 12px 0; font-weight: 700; border-left: 4px solid #C10800; padding-left: 10px; break-after: avoid; }
-    .prose { text-align: justify; font-size: 13.5px; }
-    .prose p { margin: 0 0 8px 0; line-height: 1.6; }
+    .prose { text-align: left; font-size: 13.5px; }
+    .prose p { margin: 0 0 8px 0; line-height: 1.6; text-align: left; }
     .prose p:last-child { margin-bottom: 0; }
     .lead { font-size: 16px; font-style: italic; color: #4b5563; padding-left: 16px; border-left: 4px solid #FFD100; }
     .ord, .bul { margin: 8px 0 8px 24px; padding: 0; font-size: 13.5px; }
     .ord li, .bul li { margin: 4px 0; }
     .ord.small li, .ord.small { font-size: 11.5px; }
     
-    table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; break-inside: avoid; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; break-inside: auto; page-break-inside: auto; }
     table.data.compact { font-size: 11.5px; }
     table.data th { background: #050F54; color: white; padding: 8px 10px; text-align: left; font-weight: 600; border-bottom: 2px solid #FFD100; }
     table.data td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
@@ -896,7 +945,7 @@ function buildPreviewHtml(d) {
     .great-card { display: flex; gap: 16px; padding: 16px; background: #f8fafc; border-left: 6px solid #C10800; border-radius: 6px; break-inside: avoid; }
     .great-letter { font-size: 48px; font-weight: 800; color: #050F54; line-height: 1; flex-shrink: 0; width: 48px; text-align: center; }
     .great-title { font-weight: 700; color: #050F54; margin-bottom: 6px; }
-    .great-card p { margin: 0; font-size: 13px; text-align: justify; }
+    .great-card p { margin: 0; font-size: 13px; text-align: left; }
     
     .kal-month { break-inside: avoid; margin-bottom: 24px; }
     .kal-head { background: #050F54; color: white; padding: 6px 12px; font-weight: 700; border-radius: 6px 6px 0 0; }
@@ -906,10 +955,10 @@ function buildPreviewHtml(d) {
     .bud-head { border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px; margin-bottom: 8px; }
     .bud-name { font-weight: 800; color: #C10800; font-size: 16px; letter-spacing: 1px; }
     .bud-full { font-size: 11px; color: #64748b; font-style: italic; }
-    .bud-card p { font-size: 12.5px; margin: 0; text-align: justify; }
+    .bud-card p { font-size: 12.5px; margin: 0; text-align: left; }
     
     .prose img { max-width: 100% !important; height: auto !important; }
-    .prose table { width: 100% !important; border-collapse: collapse !important; margin: 16px 0 !important; font-size: 13px; font-style: normal !important; break-inside: avoid; }
+    .prose table { width: 100% !important; border-collapse: collapse !important; margin: 16px 0 !important; font-size: 13px; font-style: normal !important; break-inside: auto; page-break-inside: auto; }
     .prose table th, .prose table td { border: 1px solid #d1d5db !important; padding: 8px 12px !important; text-align: left !important; font-style: normal !important; }
     .prose table th { background-color: #f3f4f6 !important; font-weight: bold !important; }
     .prose table em, .prose table i { font-style: normal !important; }
@@ -934,6 +983,13 @@ function buildPreviewHtml(d) {
       body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .pagedjs_pages { padding-top: 0 !important; }
       .pagedjs_page { margin-bottom: 0 !important; box-shadow: none !important; }
+      .wrap { padding: 0; max-width: none; }
+      /* Ensure tables don't overflow page width */
+      table.data, table.data.compact { max-width: 100%; word-break: break-word; }
+      table.data td, table.data th { padding: 4px 6px; }
+      /* Keep visual brand elements */
+      .cover, .chapter { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .sec, .sec-no { color-adjust: exact; -webkit-print-color-adjust: exact; }
     }
 `;
 
@@ -974,7 +1030,8 @@ function buildPreviewHtml(d) {
 <body class="page-num-${d.pageNumberPosition || 'bottom-right'}">
   <div class="toolbar">
     <h1>📘 Panduan Orang Tua ${escapeHtml(d.schoolInfo.name)} T.A. ${escapeHtml(d.schoolInfo.academic_year)}</h1>
-    <button onclick="window.print()">🖨️ Print / Save PDF</button>
+    <span id="paged-status" style="font-size: 12px; color: #f59e0b; margin-right: 8px;">⏳ Memproses halaman...</span>
+    <button onclick="doPrint()">🖨️ Print / Save PDF</button>
     <button class="sec-btn" onclick="window.close()">✖ Tutup</button>
   </div>
   <div class="wrap">
@@ -1108,12 +1165,33 @@ function buildPreviewHtml(d) {
   </div>
   <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <script>
+    var pagedReady = false;
     class PrintButtonHandler extends Paged.Handler {
       afterRendered(pages) {
-        // Ready
+        pagedReady = true;
+        var statusEl = document.getElementById('paged-status');
+        if (statusEl) {
+          statusEl.textContent = '✔ ' + pages.length + ' halaman siap';
+          statusEl.style.color = '#059669';
+        }
       }
     }
     Paged.registerHandlers(PrintButtonHandler);
+    function doPrint() {
+      if (pagedReady) {
+        window.print();
+      } else {
+        var statusEl = document.getElementById('paged-status');
+        if (statusEl) {
+          statusEl.textContent = '⏳ Menunggu layout selesai...';
+          statusEl.style.color = '#d97706';
+        }
+        setTimeout(function() {
+          if (pagedReady) window.print();
+          else alert('Dokumen masih diproses. Tunggu sebentar lalu coba lagi.');
+        }, 2000);
+      }
+    }
   </script>
 
 </body>

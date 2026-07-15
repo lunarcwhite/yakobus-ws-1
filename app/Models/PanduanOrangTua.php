@@ -30,4 +30,9 @@ class PanduanOrangTua extends Model
     {
         return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');
     }
+
+    public function snapshots()
+    {
+        return $this->hasMany(PanduanOrangTuaSnapshot::class);
+    }
 }

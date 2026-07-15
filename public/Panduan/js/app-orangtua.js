@@ -8,6 +8,12 @@ let savedAt = null;
 let selectedDraftId = null;
 let draftsList = [];
 
+const LOCAL_SAVE_DELAY = 2000;
+let localSaveTimer = null;
+let lastObservedConfig = '';
+let lastDatabaseConfig = '';
+let isApplyingStoredConfig = false;
+
 let DB_CALENDAR = null;
 const KATEGORI_MASTER = [];
 
@@ -43,8 +49,111 @@ function loadDbCalendar() {
   }
 }
 
-function getStorageKey() {
-  return `${STORAGE_KEY_BASE}-${currentUnit}`;
+function getStorageKey(draftId = selectedDraftId) {
+  return `${STORAGE_KEY_BASE}-${currentUnit}-${draftId || 'unsaved'}`;
+}
+
+function serializeConfig() {
+  try {
+    return JSON.stringify(CONFIG);
+  } catch (error) {
+    console.warn('Failed to serialize CONFIG', error);
+    return '';
+  }
+}
+
+function readLocalDraft() {
+  try {
+    const raw = localStorage.getItem(getStorageKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.config ? parsed : null;
+  } catch (error) {
+    console.warn('Failed to read local draft', error);
+    return null;
+  }
+}
+
+function persistLocalDraft() {
+  clearTimeout(localSaveTimer);
+  localSaveTimer = null;
+  const serialized = serializeConfig();
+  if (!serialized || serialized === lastObservedConfig) return;
+
+  const savedLocallyAt = new Date().toISOString();
+  localStorage.setItem(getStorageKey(), JSON.stringify({
+    config: CONFIG,
+    savedAt: savedLocallyAt,
+    draftId: selectedDraftId,
+    unit: currentUnit,
+  }));
+  lastObservedConfig = serialized;
+  updateSaveStatus();
+}
+
+function scheduleLocalSave() {
+  if (isApplyingStoredConfig || localSaveTimer) return;
+  localSaveTimer = setTimeout(persistLocalDraft, LOCAL_SAVE_DELAY);
+  updateSaveStatus(true);
+}
+
+function clearLocalDraft() {
+  localStorage.removeItem(getStorageKey());
+  lastObservedConfig = serializeConfig();
+  updateSaveStatus();
+}
+
+function hasDatabaseChanges() {
+  return serializeConfig() !== lastDatabaseConfig;
+}
+
+function updateSaveStatus(isPending = false) {
+  const el = document.getElementById('save-status');
+  if (!el) return;
+
+  if (isPending || serializeConfig() !== lastObservedConfig) {
+    el.textContent = '● Menyimpan lokal...';
+    el.className = 'text-amber-600';
+  } else if (hasDatabaseChanges()) {
+    el.textContent = '✔ Aman di browser · belum ke database';
+    el.className = 'text-amber-600';
+  } else {
+    el.textContent = '✔ Tersimpan ke database';
+    el.className = 'text-emerald-600';
+  }
+}
+
+function initializeSaveTracking() {
+  lastDatabaseConfig = serializeConfig();
+  lastObservedConfig = lastDatabaseConfig;
+  updateSaveStatus();
+  maybeRestoreLocalDraft();
+}
+
+function maybeRestoreLocalDraft() {
+  const localDraft = readLocalDraft();
+  if (!localDraft || String(localDraft.draftId) !== String(selectedDraftId)) return;
+
+  const localTime = new Date(localDraft.savedAt || 0);
+  const databaseTime = savedAt ? new Date(savedAt) : null;
+  if (databaseTime && localTime <= databaseTime) {
+    localStorage.removeItem(getStorageKey());
+    return;
+  }
+
+  if (!confirm(`Ditemukan perubahan lokal dari ${localTime.toLocaleString('id-ID')} yang belum tersimpan ke database. Pulihkan?`)) {
+    localStorage.removeItem(getStorageKey());
+    return;
+  }
+
+  isApplyingStoredConfig = true;
+  CONFIG = { ...getUnitDefaultData(currentUnit), ...(localDraft.config || {}) };
+  syncDbCalendarToConfig();
+  lastObservedConfig = serializeConfig();
+  isApplyingStoredConfig = false;
+  refresh();
+  updateSaveStatus();
+  showToast('💻 Perubahan lokal berhasil dipulihkan. Klik Simpan untuk menyimpan ke database.');
 }
 
 function getUnitDefaultData(unit) {
@@ -68,6 +177,7 @@ function getUnitDefaultData(unit) {
 }
 
 async function changeUnit(unit) {
+  persistLocalDraft();
   currentUnit = unit;
   const selectEl = document.getElementById('unit-select');
   if (selectEl) selectEl.value = unit;
@@ -84,6 +194,7 @@ async function changeUnit(unit) {
         setSavedAt(res.savedAt);
         updateDraftSelect();
         refresh();
+        initializeSaveTracking();
         showToast(`⚡ Beralih ke unit ${unit}`);
       }
     } catch (e) {
@@ -99,6 +210,7 @@ async function changeUnit(unit) {
 
 async function changeDraft(draftId) {
   if (!draftId) return;
+  persistLocalDraft();
   if (window.dbActions) {
     try {
       showToast(`⏳ Memuat versi draf...`, 'info');
@@ -111,6 +223,7 @@ async function changeDraft(draftId) {
         setSavedAt(res.savedAt);
         updateDraftSelect();
         refresh();
+        initializeSaveTracking();
         showToast(`⚡ Versi draf berhasil dimuat`);
       } else {
         showToast(`❌ ${res.message || 'Gagal memuat versi draf'}`, 'error');
@@ -269,7 +382,11 @@ function syncDbCalendarToConfig() {
 
 // =================== HELPERS ===================
 function escAttr(s) {
-  return String(s ?? '').replace(/"/g, '&quot;').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
 function showToast(text, type = 'success') {
@@ -300,6 +417,106 @@ function setSavedAt(ts) {
   }
 }
 
+function showModal(title, bodyHtml) {
+  closeModal();
+  const modal = document.createElement('div');
+  modal.id = 'history-modal';
+  modal.innerHTML = `
+    <div class="history-modal-backdrop" onclick="closeModal()"></div>
+    <div class="history-modal-panel" role="dialog" aria-modal="true" aria-label="${escAttr(title)}">
+      <div class="history-modal-header">
+        <h3>${escHtml(title)}</h3>
+        <button type="button" onclick="closeModal()" aria-label="Tutup">✕</button>
+      </div>
+      <div class="history-modal-body">${bodyHtml}</div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+
+function closeModal() {
+  document.getElementById('history-modal')?.remove();
+}
+
+async function openHistory() {
+  if (!window.dbActions || !selectedDraftId) {
+    showToast('Riwayat hanya tersedia untuk draf database.', 'error');
+    return;
+  }
+
+  showToast('⏳ Memuat riwayat...', 'info');
+  try {
+    const res = await window.dbActions.getSnapshots(selectedDraftId);
+    const snapshots = res?.snapshots || [];
+    const localDraft = readLocalDraft();
+    let bodyHtml = '';
+
+    if (localDraft) {
+      bodyHtml += `
+        <div class="history-item history-item-local">
+          <div><strong>Perubahan lokal browser</strong><small>${new Date(localDraft.savedAt).toLocaleString('id-ID')}</small></div>
+          <button type="button" class="btn btn-secondary" onclick="restoreLocalDraft()">Pulihkan</button>
+        </div>`;
+    }
+
+    bodyHtml += snapshots.map(snapshot => `
+      <div class="history-item">
+        <div><strong>${escHtml(snapshot.label)}</strong><small>${new Date(snapshot.createdAt).toLocaleString('id-ID')}</small></div>
+        <button type="button" class="btn btn-secondary" onclick="restoreSnapshot(${Number(snapshot.id)})">Pulihkan</button>
+      </div>`).join('');
+
+    if (!bodyHtml) {
+      bodyHtml = '<p class="history-empty">Belum ada riwayat tersimpan. Riwayat dibuat setiap tombol Simpan ditekan.</p>';
+    }
+
+    showModal('Riwayat Versi (maksimal 15)', bodyHtml);
+  } catch (error) {
+    console.error(error);
+    showToast('❌ Gagal memuat riwayat.', 'error');
+  }
+}
+
+async function restoreSnapshot(snapshotId) {
+  if (!confirm('Pulihkan versi ini? Kondisi database saat ini akan diamankan sebagai snapshot terlebih dahulu.')) return;
+
+  try {
+    const res = await window.dbActions.restoreSnapshot(selectedDraftId, snapshotId);
+    if (!res?.success) {
+      showToast(`❌ ${res?.message || 'Gagal memulihkan versi.'}`, 'error');
+      return;
+    }
+
+    isApplyingStoredConfig = true;
+    CONFIG = { ...getUnitDefaultData(currentUnit), ...(res.config || {}) };
+    syncDbCalendarToConfig();
+    setSavedAt(res.savedAt);
+    lastDatabaseConfig = serializeConfig();
+    lastObservedConfig = lastDatabaseConfig;
+    isApplyingStoredConfig = false;
+    clearLocalDraft();
+    closeModal();
+    refresh();
+    showToast(`✅ ${res.message}`);
+  } catch (error) {
+    console.error(error);
+    showToast('❌ Gagal memulihkan versi.', 'error');
+  }
+}
+
+function restoreLocalDraft() {
+  const localDraft = readLocalDraft();
+  if (!localDraft || !confirm('Pulihkan perubahan lokal browser ini?')) return;
+
+  isApplyingStoredConfig = true;
+  CONFIG = { ...getUnitDefaultData(currentUnit), ...(localDraft.config || {}) };
+  syncDbCalendarToConfig();
+  lastObservedConfig = serializeConfig();
+  isApplyingStoredConfig = false;
+  closeModal();
+  refresh();
+  updateSaveStatus();
+  showToast('💻 Perubahan lokal dipulihkan. Klik Simpan untuk menyimpan ke database.');
+}
+
 // =================== ACTIONS ===================
 async function saveDraft() {
   if (window.dbActions && selectedDraftId) {
@@ -308,6 +525,8 @@ async function saveDraft() {
       const res = await window.dbActions.saveDraft(selectedDraftId, CONFIG);
       if (res && res.success) {
         setSavedAt(res.savedAt);
+        lastDatabaseConfig = serializeConfig();
+        clearLocalDraft();
         showToast(`💾 ${res.message || 'Tersimpan ke database'}`);
         renderSection();
       } else {
@@ -318,8 +537,8 @@ async function saveDraft() {
       showToast(`❌ Gagal menyimpan ke database`, 'error');
     }
   } else {
+    persistLocalDraft();
     const ts = new Date().toISOString();
-    localStorage.setItem(getStorageKey(), JSON.stringify({ config: CONFIG, savedAt: ts }));
     setSavedAt(ts);
     showToast(`💾 Konfigurasi unit ${currentUnit} tersimpan (Lokal)`);
   }
@@ -339,6 +558,7 @@ async function createNewVersion() {
         setSavedAt(res.savedAt);
         updateDraftSelect();
         refresh();
+        initializeSaveTracking();
         showToast(`✨ ${res.message}`);
       } else {
         showToast(`❌ ${res.message || 'Gagal membuat versi baru'}`, 'error');
@@ -2094,7 +2314,18 @@ function deleteDynamicSection(id) {
 }
 
 // ================== INIT ===================
+window.addEventListener('beforeunload', () => {
+  persistLocalDraft();
+});
+
 (function init() {
   loadUnitData();
   refresh();
+  initializeSaveTracking();
+
+  // Detect all nested CONFIG mutations, including rich-text and table editors.
+  setInterval(() => {
+    const serialized = serializeConfig();
+    if (serialized && serialized !== lastObservedConfig) scheduleLocalSave();
+  }, 1000);
 })();

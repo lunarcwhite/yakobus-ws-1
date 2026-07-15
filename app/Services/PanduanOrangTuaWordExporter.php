@@ -18,7 +18,14 @@ class PanduanOrangTuaWordExporter
         
         $pageNumberPosition = $config['pageNumberPosition'] ?? 'bottom-right';
         $addSection = function ($args = []) use ($phpWord, $pageNumberPosition) {
-            $sec = $phpWord->addSection($args);
+            // Default margins: 1440 twips = 1 inch = 2.54 cm on all sides
+            $defaultArgs = [
+                'marginTop' => 1440,
+                'marginBottom' => 1440,
+                'marginLeft' => 1440,
+                'marginRight' => 1440,
+            ];
+            $sec = $phpWord->addSection(array_merge($defaultArgs, $args));
             if ($pageNumberPosition !== 'none') {
                 $isTop = str_starts_with($pageNumberPosition, 'top');
                 $align = 'right';
@@ -56,16 +63,22 @@ class PanduanOrangTuaWordExporter
         $mutedColor = '555555';
         $lightGray = 'F3F4F6';
 
-        // Title Style
-        $phpWord->addTitleStyle(1, ['size' => 18, 'bold' => true, 'color' => $primaryColor], ['spaceBefore' => 240, 'spaceAfter' => 120]);
-        $phpWord->addTitleStyle(2, ['size' => 14, 'bold' => true, 'color' => $accentColor], ['spaceBefore' => 180, 'spaceAfter' => 60]);
-        $phpWord->addTitleStyle(3, ['size' => 12, 'bold' => true, 'color' => $primaryColor], ['spaceBefore' => 120, 'spaceAfter' => 60]);
+        // Keep headings with the first content block and prevent split heading lines.
+        $titleParagraphStyle = [
+            'keepNext' => true,
+            'keepLines' => true,
+            'widowControl' => true,
+        ];
+        $phpWord->addTitleStyle(1, ['size' => 18, 'bold' => true, 'color' => $primaryColor], array_merge($titleParagraphStyle, ['spaceBefore' => 240, 'spaceAfter' => 120]));
+        $phpWord->addTitleStyle(2, ['size' => 14, 'bold' => true, 'color' => $accentColor], array_merge($titleParagraphStyle, ['spaceBefore' => 180, 'spaceAfter' => 60]));
+        $phpWord->addTitleStyle(3, ['size' => 12, 'bold' => true, 'color' => $primaryColor], array_merge($titleParagraphStyle, ['spaceBefore' => 120, 'spaceAfter' => 60]));
 
         // Paragraph styles
-        $phpWord->addParagraphStyle('Justified', [
-            'alignment' => Jc::JUSTIFY,
+        $phpWord->addParagraphStyle('BodyText', [
+            'alignment' => Jc::START,
             'spaceAfter' => 120,
             'lineHeight' => 1.25,
+            'widowControl' => true,
         ]);
         $phpWord->addParagraphStyle('Center', [
             'alignment' => Jc::CENTER,
@@ -73,12 +86,23 @@ class PanduanOrangTuaWordExporter
         ]);
 
         // Table formatting styles
+        // A4 usable width ≈ 9360 twips (210mm - 2 × 25.4mm margins = 159.2mm, 1mm ≈ 56.7 twips)
+        // We use ~9500 as max table width to leave breathing room
         $tableStyle = [
             'borderColor' => 'D1D5DB',
             'borderSize' => 6,
-            'cellMargin' => 80,
+            'cellMargin' => 100,
             'alignment' => JcTable::CENTER,
+            'spaceBefore' => 120,
+            'spaceAfter' => 120,
         ];
+
+        // Paragraph style to keep headings with their following content
+        $phpWord->addParagraphStyle('KeepWithNext', [
+            'keepNext' => true,
+            'spaceBefore' => 120,
+            'spaceAfter' => 60,
+        ]);
         $headerStyle = [
             'bgColor' => $primaryColor,
         ];
@@ -182,15 +206,7 @@ class PanduanOrangTuaWordExporter
         if (!self::isSectionHidden('pengantar', $config)) {
             $section = $addSection();
             $section->addTitle(self::getSectionTitle('pengantar', $config, 'A. Pengantar Kepala Sekolah'), 1);
-            $pengantar = $config['pengantar'] ?? '';
-            $paragraphs = explode("\n", $pengantar);
-            foreach ($paragraphs as $para) {
-                if (trim($para)) {
-                    $section->addText(trim($para), null, 'Justified');
-                } else {
-                    $section->addTextBreak(1);
-                }
-            }
+            self::addRichText($section, $config['pengantar'] ?? '');
         }
 
         // 3. BAB I. Visi Misi & Spiritualitas
@@ -200,7 +216,7 @@ class PanduanOrangTuaWordExporter
 
             $section->addTitle('I.A. Visi Sekolah', 2);
             $visi = $config['visiMisi']['visi'] ?? '';
-            $section->addText($visi, ['italic' => true, 'size' => 12], 'Justified');
+            self::addRichText($section, $visi, ['italic' => true, 'size' => 12]);
 
             $section->addTitle('I.B. Misi Sekolah', 2);
             $misi = $config['visiMisi']['misi'] ?? [];
@@ -209,12 +225,12 @@ class PanduanOrangTuaWordExporter
                     $section->addListItem($m, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                 }
             } else {
-                $section->addText($misi, null, 'Justified');
+                self::addRichText($section, $misi);
             }
 
             $section->addTitle('I.C. Spiritualitas Sekolah', 2);
             $spiritualitas = $config['spiritualitas'] ?? '';
-            $section->addText($spiritualitas, null, 'Justified');
+            self::addRichText($section, $spiritualitas);
         }
 
         // 4. BAB II. Kalender Akademik & Formasi Staff
@@ -222,9 +238,8 @@ class PanduanOrangTuaWordExporter
             $section = $addSection();
             $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
 
-            if (!self::isSectionHidden('kaldik', $config)) {
-                $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
-            }
+            // The Word exporter currently has no calendar body renderer. Do not emit an
+            // empty II.A heading because it can leave BAB II alone on an otherwise blank page.
 
             // II.B. Formasi Tim Pengajar
             if (!self::isSectionHidden('tim_pengajar', $config)) {
@@ -358,19 +373,24 @@ class PanduanOrangTuaWordExporter
                     $stTable = $section->addTable($tableStyle);
                     $stTable->addRow();
                     $stTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                    $stTable->addCell(4000, $headerStyle)->addText('Mata Pelajaran', $headerTextStyle);
+                    // Dynamic column widths: total available = 9500, fixed = 800 (No)
+                    // remaining 8700 → mapel gets ~50%, classes split the rest evenly
+                    $numClasses = count($classes);
+                    $mapelWidth = $numClasses > 0 ? 4400 : 8700;
+                    $classColWidth = $numClasses > 0 ? max(900, (int)(4300 / $numClasses)) : 0;
+                    $stTable->addCell($mapelWidth, $headerStyle)->addText('Mata Pelajaran', $headerTextStyle);
                     foreach ($classes as $c) {
-                        $stTable->addCell(1200, $headerStyle)->addText($c['nama_kelas'] ?? '', $headerTextStyle, 'Center');
+                        $stTable->addCell($classColWidth, $headerStyle)->addText($c['nama_kelas'] ?? '', $headerTextStyle, 'Center');
                     }
 
                     $stNo = 1;
                     foreach ($kurikulumRows as $row) {
                         $stTable->addRow();
                         $stTable->addCell(800)->addText($stNo++, $cellTextStyle, 'Center');
-                        $stTable->addCell(4000)->addText($row['mapel'] ?? '', $boldCellTextStyle);
+                        $stTable->addCell($mapelWidth)->addText($row['mapel'] ?? '', $boldCellTextStyle);
                         foreach ($classes as $c) {
                             $checked = in_array($c['id'], ($row['classes'] ?? [])) ? '✔' : '—';
-                            $stTable->addCell(1200)->addText($checked, $cellTextStyle, 'Center');
+                            $stTable->addCell($classColWidth)->addText($checked, $cellTextStyle, 'Center');
                         }
                     }
                 }
@@ -417,7 +437,8 @@ class PanduanOrangTuaWordExporter
 
                 if ($catatanJam) {
                     $section->addTextBreak(1);
-                    $section->addText('Catatan: ' . $catatanJam, ['italic' => true, 'color' => $mutedColor]);
+                    $section->addText('Catatan:', ['italic' => true, 'bold' => true, 'color' => $mutedColor], 'BodyText');
+                    self::addRichText($section, $catatanJam, ['italic' => true, 'color' => $mutedColor]);
                 }
             }
 
@@ -425,19 +446,19 @@ class PanduanOrangTuaWordExporter
             if (!self::isSectionHidden('kurikulum_fase', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('kurikulum_fase', $config, 'III.C. Fase Pembelajaran dan Syarat Kelanjutan Fase'), 2);
-                $section->addText($config['kurikulumFase'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['kurikulumFase'] ?? '');
             }
 
             if (!self::isSectionHidden('sistem_penilaian', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('sistem_penilaian', $config, 'III.D. Sistem Penilaian'), 2);
-                $section->addText($config['sistemPenilaian'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['sistemPenilaian'] ?? '');
             }
 
             if (!self::isSectionHidden('kurikulum_lain', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('kurikulum_lain', $config, 'III.E. Lain-lain'), 2);
-                $section->addText($config['kurikulumLain'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['kurikulumLain'] ?? '');
             }
         }
 
@@ -448,7 +469,7 @@ class PanduanOrangTuaWordExporter
 
             if (!self::isSectionHidden('kesiswaan_sipp', $config)) {
                 $section->addTitle(self::getSectionTitle('kesiswaan_sipp', $config, 'IV.A. PROGRAM PENGEMBANGAN KARAKTER'), 2);
-                $section->addText($config['kesiswaanSipp'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['kesiswaanSipp'] ?? '');
 
                 // Kesiswaan SIPP Table (if program kerja mapping is configured)
                 $sippTable = $config['kesiswaanSippTable'] ?? [];
@@ -541,7 +562,7 @@ class PanduanOrangTuaWordExporter
             $great = $config['greatYakobian'] ?? [];
             foreach ($great as $g) {
                 $section->addTitle(($g['key'] ?? '') . ': ' . ($g['title'] ?? ''), 2);
-                $section->addText($g['desc'] ?? '', null, 'Justified');
+                $section->addText($g['desc'] ?? '', null, 'BodyText');
             }
 
             $section->addTextBreak(1);
@@ -549,7 +570,7 @@ class PanduanOrangTuaWordExporter
             $budaya = $config['budayaSekolah'] ?? [];
             foreach ($budaya as $b) {
                 $section->addTitle(($b['nama'] ?? '') . ' - ' . ($b['full'] ?? ''), 3);
-                $section->addText($b['desc'] ?? '', null, 'Justified');
+                $section->addText($b['desc'] ?? '', null, 'BodyText');
             }
         }
 
@@ -568,7 +589,7 @@ class PanduanOrangTuaWordExporter
                         $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                     }
                 } else {
-                    $section->addText($kewajiban, null, 'Justified');
+                    self::addRichText($section, $kewajiban);
                 }
 
                 $section->addTitle('Hak Orang Tua dan Siswa', 3);
@@ -578,7 +599,7 @@ class PanduanOrangTuaWordExporter
                         $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                     }
                 } else {
-                    $section->addText($hak, null, 'Justified');
+                    self::addRichText($section, $hak);
                 }
 
                 $section->addTitle('Larangan', 3);
@@ -588,14 +609,14 @@ class PanduanOrangTuaWordExporter
                         $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                     }
                 } else {
-                    $section->addText($larangan, null, 'Justified');
+                    self::addRichText($section, $larangan);
                 }
             }
 
             if (!self::isSectionHidden('pelanggaran_sanksi', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('pelanggaran_sanksi', $config, 'VI.B. Pelanggaran dan Sanksi'), 2);
-                $section->addText($config['pelanggaranSanksi'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['pelanggaranSanksi'] ?? '');
 
                 $sanksi = $config['tataTertib']['sanksi'] ?? [];
                 if (!empty($sanksi)) {
@@ -605,7 +626,7 @@ class PanduanOrangTuaWordExporter
                             $section->addListItem($item, 0, null, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                         }
                     } else {
-                        $section->addText($sanksi, null, 'Justified');
+                        self::addRichText($section, $sanksi);
                     }
                 }
             }
@@ -613,13 +634,13 @@ class PanduanOrangTuaWordExporter
             if (!self::isSectionHidden('poin_prestasi', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('poin_prestasi', $config, 'VI.C. Poin Prestasi'), 2);
-                $section->addText($config['poinPrestasi'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['poinPrestasi'] ?? '');
             }
 
             if (!self::isSectionHidden('apresiasi_lomba', $config)) {
                 $section->addTextBreak(1);
                 $section->addTitle(self::getSectionTitle('apresiasi_lomba', $config, 'VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar'), 2);
-                $section->addText($config['apresiasiLomba'] ?? '', null, 'Justified');
+                self::addRichText($section, $config['apresiasiLomba'] ?? '');
             }
         }
 
@@ -674,23 +695,46 @@ class PanduanOrangTuaWordExporter
         return false;
     }
  
-    private static function addHtmlSafe($section, $html)
+    private static function addRichText($section, $content, array $fontStyle = []): void
     {
-        if (!$html) {
+        if (!is_string($content) || trim($content) === '') {
             return;
         }
- 
-        // Strip images to avoid local/remote file loading issues in PHPWord
+
+        if ($content !== strip_tags($content)) {
+            self::addHtmlSafe($section, $content, $fontStyle);
+            return;
+        }
+
+        foreach (preg_split('/\R/u', $content) as $paragraph) {
+            if (trim($paragraph) === '') {
+                $section->addTextBreak(1);
+                continue;
+            }
+
+            $section->addText(trim($paragraph), $fontStyle ?: null, 'BodyText');
+        }
+    }
+
+    private static function addHtmlSafe($section, $html, array $fontStyle = []): void
+    {
+        if (!is_string($html) || trim($html) === '') {
+            return;
+        }
+
+        // Remote images and executable tags are intentionally excluded from Word output.
+        $html = preg_replace('/<(script|style)[^>]*>.*?<\/\1>/is', '', $html);
         $html = preg_replace('/<img[^>]*>/i', '', $html);
         $html = str_replace(["\r", "\n"], '', $html);
- 
+
         $dom = new \DOMDocument();
-        libxml_use_internal_errors(true);
+        $previousLibxmlState = libxml_use_internal_errors(true);
         $loaded = $dom->loadHTML('<?xml encoding="utf-8" ?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
- 
+        libxml_use_internal_errors($previousLibxmlState);
+
         if ($loaded && $dom->documentElement) {
-            self::parseNode($section, $dom->documentElement);
+            self::parseNode($section, $dom->documentElement, $fontStyle);
         }
     }
  
@@ -698,8 +742,10 @@ class PanduanOrangTuaWordExporter
     {
         foreach ($node->childNodes as $child) {
             if ($child->nodeType === XML_TEXT_NODE) {
-                $text = trim($child->textContent);
-                if ($text !== '') {
+                // Keep one whitespace around inline tags so "Halo <strong>Bapak</strong>"
+                // does not become "HaloBapak" in the generated document.
+                $text = preg_replace('/\s+/u', ' ', $child->textContent);
+                if ($text !== '' && (trim($text) !== '' || !method_exists($context, 'addTextRun'))) {
                     $context->addText($text, $style);
                 }
             } elseif ($child->nodeType === XML_ELEMENT_NODE) {
@@ -718,53 +764,45 @@ class PanduanOrangTuaWordExporter
                         self::parseNode($context, $child, $newStyle);
                         break;
                     case 'p':
-                        // If current context is a Section, create a TextRun, otherwise parse inline
-                        if (method_exists($context, 'addTextRun')) {
-                            $textRun = $context->addTextRun(['spaceAfter' => 120]);
+                        if (self::supportsBlockElements($context)) {
+                            $textRun = $context->addTextRun(['spaceAfter' => 120, 'alignment' => Jc::START]);
                             self::parseNode($textRun, $child, $style);
                         } else {
                             self::parseNode($context, $child, $style);
                         }
                         break;
                     case 'h1':
-                        if (method_exists($context, 'addTitle')) {
-                            $context->addTitle($child->textContent, 1);
-                        } else {
-                            $context->addText($child->textContent, array_merge($style, ['size' => 18, 'bold' => true]));
-                        }
+                        self::addHtmlHeading($context, $child->textContent, 1, $style);
                         break;
                     case 'h2':
-                        if (method_exists($context, 'addTitle')) {
-                            $context->addTitle($child->textContent, 2);
-                        } else {
-                            $context->addText($child->textContent, array_merge($style, ['size' => 14, 'bold' => true]));
-                        }
+                        self::addHtmlHeading($context, $child->textContent, 2, $style);
                         break;
                     case 'h3':
-                        if (method_exists($context, 'addTitle')) {
-                            $context->addTitle($child->textContent, 3);
+                        self::addHtmlHeading($context, $child->textContent, 3, $style);
+                        break;
+                    case 'table':
+                        if (self::supportsBlockElements($context)) {
+                            self::parseTable($context, $child);
                         } else {
-                            $context->addText($child->textContent, array_merge($style, ['size' => 12, 'bold' => true]));
+                            self::parseNode($context, $child, $style);
                         }
                         break;
                     case 'ul':
-                        if (method_exists($context, 'addListItemRun')) {
+                        if (self::supportsBlockElements($context)) {
                             self::parseList($context, $child, \PhpOffice\PhpWord\Style\ListItem::TYPE_BULLET_FILLED);
                         } else {
                             self::parseNode($context, $child, $style);
                         }
                         break;
                     case 'ol':
-                        if (method_exists($context, 'addListItemRun')) {
+                        if (self::supportsBlockElements($context)) {
                             self::parseList($context, $child, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER);
                         } else {
                             self::parseNode($context, $child, $style);
                         }
                         break;
                     case 'br':
-                        if (method_exists($context, 'addTextBreak')) {
-                            $context->addTextBreak(1);
-                        }
+                        $context->addTextBreak(1);
                         break;
                     default:
                         self::parseNode($context, $child, $style);
@@ -774,12 +812,177 @@ class PanduanOrangTuaWordExporter
         }
     }
  
-    private static function parseList($section, $listNode, $type)
+    private static function supportsBlockElements($context): bool
+    {
+        return $context instanceof \PhpOffice\PhpWord\Element\Section
+            || $context instanceof \PhpOffice\PhpWord\Element\Header
+            || $context instanceof \PhpOffice\PhpWord\Element\Footer
+            || $context instanceof \PhpOffice\PhpWord\Element\Cell
+            || $context instanceof \PhpOffice\PhpWord\Element\TextBox;
+    }
+
+    private static function addHtmlHeading($context, string $text, int $depth, array $style): void
+    {
+        if (self::supportsBlockElements($context)) {
+            $context->addTitle(trim($text), $depth);
+            return;
+        }
+
+        $sizes = [1 => 18, 2 => 14, 3 => 12];
+        $context->addText(trim($text), array_merge($style, [
+            'size' => $sizes[$depth] ?? 12,
+            'bold' => true,
+        ]));
+    }
+
+    private static function parseTable($section, $tableNode): void
+    {
+        $rows = self::getTableRows($tableNode);
+        if (empty($rows)) {
+            return;
+        }
+
+        $columnCount = max(array_map(function ($row) {
+            $count = 0;
+            foreach ($row->childNodes as $cell) {
+                if ($cell->nodeType === XML_ELEMENT_NODE && in_array(strtolower($cell->nodeName), ['td', 'th'], true)) {
+                    $count += max(1, (int) $cell->getAttribute('colspan'));
+                }
+            }
+            return $count;
+        }, $rows));
+
+        if ($columnCount < 1) {
+            return;
+        }
+
+        $table = $section->addTable([
+            'borderColor' => 'BFBFBF',
+            'borderSize' => 6,
+            'cellMargin' => 100,
+            'alignment' => JcTable::CENTER,
+        ]);
+        $columnWidth = max(600, (int) floor(9500 / $columnCount));
+        $activeRowSpans = [];
+
+        foreach ($rows as $rowNode) {
+            $isHeaderRow = strtolower($rowNode->parentNode?->nodeName ?? '') === 'thead';
+            $row = $table->addRow(null, ['tblHeader' => $isHeaderRow, 'cantSplit' => true]);
+            $cells = [];
+            foreach ($rowNode->childNodes as $cellNode) {
+                if ($cellNode->nodeType === XML_ELEMENT_NODE && in_array(strtolower($cellNode->nodeName), ['td', 'th'], true)) {
+                    $cells[] = $cellNode;
+                }
+            }
+
+            $column = 0;
+            foreach ($cells as $cellNode) {
+                while (isset($activeRowSpans[$column])) {
+                    self::addContinuedMergeCell($row, $activeRowSpans, $column, $columnWidth);
+                }
+
+                $colspan = max(1, (int) $cellNode->getAttribute('colspan'));
+                $rowspan = max(1, (int) $cellNode->getAttribute('rowspan'));
+                $isHeaderCell = $isHeaderRow || strtolower($cellNode->nodeName) === 'th';
+                $cellStyle = [
+                    'valign' => 'center',
+                    'bgColor' => $isHeaderCell ? '050F54' : 'FFFFFF',
+                ];
+                if ($colspan > 1) {
+                    $cellStyle['gridSpan'] = $colspan;
+                }
+                if ($rowspan > 1) {
+                    $cellStyle['vMerge'] = 'restart';
+                    $activeRowSpans[$column] = ['remaining' => $rowspan - 1, 'colspan' => $colspan];
+                }
+
+                $cell = $row->addCell($columnWidth * $colspan, $cellStyle);
+                $fontStyle = $isHeaderCell ? ['bold' => true, 'color' => 'FFFFFF', 'size' => 10] : ['size' => 10];
+                self::parseNode($cell, $cellNode, $fontStyle);
+                $column += $colspan;
+            }
+
+            while ($column < $columnCount) {
+                if (isset($activeRowSpans[$column])) {
+                    self::addContinuedMergeCell($row, $activeRowSpans, $column, $columnWidth);
+                } else {
+                    $row->addCell($columnWidth)->addText('');
+                    $column++;
+                }
+            }
+        }
+
+        $section->addTextBreak(1);
+    }
+
+    private static function addContinuedMergeCell($row, array &$activeRowSpans, int &$column, int $columnWidth): void
+    {
+        $merge = $activeRowSpans[$column];
+        $colspan = $merge['colspan'];
+        $style = ['vMerge' => 'continue', 'valign' => 'center'];
+        if ($colspan > 1) {
+            $style['gridSpan'] = $colspan;
+        }
+        $row->addCell($columnWidth * $colspan, $style)->addText('');
+
+        $activeRowSpans[$column]['remaining']--;
+        if ($activeRowSpans[$column]['remaining'] <= 0) {
+            unset($activeRowSpans[$column]);
+        }
+        $column += $colspan;
+    }
+
+    private static function getTableRows($tableNode): array
+    {
+        $rows = [];
+        foreach ($tableNode->childNodes as $child) {
+            if ($child->nodeType !== XML_ELEMENT_NODE) {
+                continue;
+            }
+
+            $tagName = strtolower($child->nodeName);
+            if ($tagName === 'tr') {
+                $rows[] = $child;
+            } elseif (in_array($tagName, ['thead', 'tbody', 'tfoot'], true)) {
+                foreach ($child->childNodes as $row) {
+                    if ($row->nodeType === XML_ELEMENT_NODE && strtolower($row->nodeName) === 'tr') {
+                        $rows[] = $row;
+                    }
+                }
+            }
+        }
+        return $rows;
+    }
+
+    private static function parseList($section, $listNode, $type, int $depth = 0): void
     {
         foreach ($listNode->childNodes as $li) {
-            if ($li->nodeType === XML_ELEMENT_NODE && strtolower($li->nodeName) === 'li') {
-                $textRun = $section->addListItemRun(0, $type);
-                self::parseNode($textRun, $li);
+            if ($li->nodeType !== XML_ELEMENT_NODE || strtolower($li->nodeName) !== 'li') {
+                continue;
+            }
+
+            $textRun = $section->addListItemRun($depth, $type);
+            foreach ($li->childNodes as $child) {
+                $tagName = $child->nodeType === XML_ELEMENT_NODE ? strtolower($child->nodeName) : null;
+                if (in_array($tagName, ['ul', 'ol'], true)) {
+                    continue;
+                }
+                $wrapper = new \DOMDocument();
+                $imported = $wrapper->importNode($child, true);
+                $wrapper->appendChild($imported);
+                self::parseNode($textRun, $wrapper);
+            }
+
+            foreach ($li->childNodes as $child) {
+                if ($child->nodeType !== XML_ELEMENT_NODE) {
+                    continue;
+                }
+                $tagName = strtolower($child->nodeName);
+                if ($tagName === 'ul') {
+                    self::parseList($section, $child, \PhpOffice\PhpWord\Style\ListItem::TYPE_BULLET_FILLED, $depth + 1);
+                } elseif ($tagName === 'ol') {
+                    self::parseList($section, $child, \PhpOffice\PhpWord\Style\ListItem::TYPE_NUMBER, $depth + 1);
+                }
             }
         }
     }
