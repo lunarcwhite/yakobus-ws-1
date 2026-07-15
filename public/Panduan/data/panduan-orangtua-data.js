@@ -10,6 +10,7 @@ const PANDUAN_DATA = {
     brand: 'GREAT Yakobian',
     academic_year: '2024/2025',
     kepala_sekolah: 'Ign. Eko Hadi Purnomo, S.S.',
+    coverImage: '',
   },
 
   pengantar: `SALAM GREAT YAKOBIAN!

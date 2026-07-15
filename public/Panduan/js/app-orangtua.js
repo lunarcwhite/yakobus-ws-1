@@ -309,6 +309,7 @@ async function saveDraft() {
       if (res && res.success) {
         setSavedAt(res.savedAt);
         showToast(`💾 ${res.message || 'Tersimpan ke database'}`);
+        renderSection();
       } else {
         showToast(`❌ ${res.message || 'Gagal menyimpan'}`, 'error');
       }
@@ -434,6 +435,54 @@ function openPreview() {
   win.document.open();
   win.document.write(html);
   win.document.close();
+}
+
+// =================== COVER IMAGE ===================
+async function uploadCoverImage() {
+  const input = document.getElementById('cover-image-input');
+  if (!input || !input.files || !input.files[0]) return;
+
+  const file = input.files[0];
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Ukuran gambar maksimal 10MB', 'error');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const csrfToken = document.querySelector('input[name="_token"]')?.value
+    || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+    || (window.Livewire ? window.Livewire.components?.components()?.[0]?.csrfToken : null);
+
+  showToast('⏳ Mengunggah gambar cover...', 'info');
+
+  try {
+    const response = await fetch('/upload-panduan-image', {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-CSRF-TOKEN': csrfToken || '' }
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const result = await response.json();
+
+    if (result && result.location) {
+      CONFIG.schoolInfo.coverImage = result.location;
+      renderSection(); // re-render cover editor to show preview + remove button
+      showToast('✅ Gambar cover berhasil diupload!');
+    } else {
+      showToast('❌ Gagal mengunggah gambar', 'error');
+    }
+  } catch (e) {
+    console.error(e);
+    showToast('❌ Gagal mengunggah gambar: ' + e.message, 'error');
+  }
+}
+
+function removeCoverImage() {
+  CONFIG.schoolInfo.coverImage = '';
+  renderSection();
+  showToast('🗑 Gambar cover dihapus, akan menggunakan cover default');
 }
 
 // =================== CALENDAR REBUILDER ===================
@@ -622,6 +671,9 @@ function computeConflicts() {
 }
 
 function getSectionTitle(id) {
+  if (!CONFIG.customSectionTitles || Array.isArray(CONFIG.customSectionTitles)) {
+    CONFIG.customSectionTitles = {};
+  }
   if (CONFIG.customSectionTitles && CONFIG.customSectionTitles[id]) {
     return CONFIG.customSectionTitles[id];
   }
@@ -650,7 +702,7 @@ function isAncestorOf(ancestorId, descendantId) {
 }
 
 function renderTitleEditor(sectionId) {
-  if (!CONFIG.customSectionTitles) {
+  if (!CONFIG.customSectionTitles || Array.isArray(CONFIG.customSectionTitles)) {
     CONFIG.customSectionTitles = {};
   }
   const isDynamic = sectionId.startsWith('dynamic_');
@@ -999,6 +1051,18 @@ const sectionRenderers = {
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-title">🖼️ Gambar Cover Kustom</div>
+        <p class="text-xs text-gray-500 mb-3">Upload gambar sendiri untuk mengganti tampilan cover default. Kosongkan untuk menggunakan cover bawaan.</p>
+        <div class="flex items-center gap-3 mb-3">
+          <input type="file" id="cover-image-input" accept="image/*" class="field-input" style="flex:1;" onchange="uploadCoverImage()">
+          ${c.coverImage ? `<button type="button" class="btn btn-danger" onclick="removeCoverImage()">🗑 Hapus Gambar Cover</button>` : ''}
+        </div>
+        <div id="cover-image-preview" class="mt-3">
+          ${c.coverImage ? `<img src="${escAttr(c.coverImage)}" alt="Cover Image" style="max-width: 300px; border-radius: 6px; border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">` : '<div class="text-xs text-gray-400 italic">Belum ada gambar cover kustom</div>'}
+        </div>
+      </div>
+
       <div class="card bg-gray-50 border-gray-200">
         <div class="text-sm font-semibold text-gray-900 mb-2">📋 Preview Cover</div>
         <div class="rounded-lg p-8 text-white text-center" style="background: linear-gradient(135deg, #050F54, #C10800); border-top: 6px solid #FFD100;">
@@ -1104,7 +1168,10 @@ const sectionRenderers = {
   tim_pengajar: () => {
     return `
       <div class="card">
-        <div class="card-title">📚 II.B. Formasi Tim Pengajar & Tugas Tambahan</div>
+        <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+          <span style="font-weight:700;">📚 II.B. Formasi Tim Pengajar & Tugas Tambahan</span>
+          <button onclick="exportSectionAsImage('tim_pengajar')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+        </div>
         
         <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
           <strong>💡 Sumber Data Sistem:</strong> Daftar guru otomatis diambil dari data <strong>MPP Teacher Assignment</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan atau menambah data guru jika diperlukan.
@@ -1123,7 +1190,10 @@ const sectionRenderers = {
 
   wali_kelas: () => `
     <div class="card">
-      <div class="card-title">👥 II.C. Formasi Wali Kelas</div>
+      <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+        <span style="font-weight:700;">👥 II.C. Formasi Wali Kelas</span>
+        <button onclick="exportSectionAsImage('wali_kelas')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+      </div>
       
       <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
         <strong>💡 Sumber Data Sistem:</strong> Data wali kelas, kapasitas siswa L/P, dan nama kelas otomatis diambil dari data <strong>Pembagian Kelas (Branch Kelas)</strong>. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
@@ -1287,7 +1357,10 @@ const sectionRenderers = {
 
     let html = `
       <div class="card">
-        <div class="card-title">⏰ III. Jam Pembelajaran Sekolah</div>
+        <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+          <span style="font-weight:700;">⏰ III. Jam Pembelajaran Sekolah</span>
+          <button onclick="exportSectionAsImage('jam_belajar')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+        </div>
         
         <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
           <strong>💡 Sumber Data Sistem:</strong> Jam sekolah, jam efektif, dan jam istirahat otomatis diambil dari menu <strong>Penjadwalan Kelas</strong> berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan jika diperlukan.
@@ -1399,7 +1472,10 @@ const sectionRenderers = {
 
     return `
       <div class="card">
-        <div class="card-title">🌱 IV.A. Program Pengembangan Karakter</div>
+        <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+          <span style="font-weight:700;">🌱 IV.A. Program Pengembangan Karakter</span>
+          <button onclick="exportSectionAsImage('kesiswaan_sipp')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+        </div>
 
         <label class="field-label">Deskripsi Program Pengembangan Karakter</label>
         <div class="rich-text-editor" data-field="kesiswaanSipp" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
@@ -1424,7 +1500,10 @@ const sectionRenderers = {
 
   ekstrakurikuler: () => `
     <div class="card">
-      <div class="card-title">⚽ IV.B. Program Ekstrakurikuler</div>
+      <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+        <span style="font-weight:700;">⚽ IV.B. Program Ekstrakurikuler</span>
+        <button onclick="exportSectionAsImage('ekstrakurikuler')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+      </div>
       
       <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
         <strong>💡 Sumber Data Sistem:</strong> Daftar ekstrakurikuler otomatis ditarik dari data <strong>Ekstrakurikuler WS4</strong> dan difilter berdasarkan unit sekolah yang dipilih. Anda tinggal menyesuaikan data di bawah ini jika diperlukan.
@@ -1466,7 +1545,10 @@ const sectionRenderers = {
 
     return `
       <div class="card">
-        <div class="card-title">🎒 IV.C. Program Kokurikuler</div>
+        <div class="flex items-center justify-between card-title" style="padding-bottom:12px;border-bottom:1px solid #f3f4f6;margin-bottom:16px;">
+          <span style="font-weight:700;">🎒 IV.C. Program Kokurikuler</span>
+          <button onclick="exportSectionAsImage('kokurikuler')" class="btn btn-secondary !py-1 !px-3 text-xs">📷 Export Gambar</button>
+        </div>
         
         <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
           <strong>💡 Sumber Data Sistem:</strong> Pilihan Program Kerja di bawah ini ditarik otomatis dari data <strong>Program Kerja</strong> berdasarkan unit sekolah yang dipilih.
@@ -1616,6 +1698,174 @@ function setPathValue(obj, path, val) {
   target[last] = val;
 }
 
+// ================== EXPORT SECTION AS IMAGE ==================
+function resolveProkerName(id) {
+  if (!id) return '-';
+  const prokerList = DB_CALENDAR?.unitsData?.[currentUnit]?.programKerjaOptions || [];
+  for (const pk of prokerList) {
+    const dates = pk.tanggal_pelaksanaan_kegiatan || [];
+    for (const tgl of dates) {
+      if (String(tgl.id) === String(id)) {
+        return `${pk.nama_program_kerja} - ${tgl.nama_kegiatan || 'Kegiatan Utama'}`;
+      }
+    }
+    if (String(pk.id) === String(id)) {
+      return pk.nama_program_kerja || '-';
+    }
+  }
+  return '-';
+}
+
+function buildExportTableHtml(title, headers, rows) {
+  const tableCellStyle = 'padding:8px 12px;border:1px solid #d1d5db;font-size:13px;';
+  const headerCellStyle = tableCellStyle + 'background:#050F54;color:white;font-weight:700;text-align:left;';
+  const headerCellsHtml = headers.map(h => `<th style="${headerCellStyle}${h.center ? 'text-align:center;' : ''}">${h.label}</th>`).join('');
+  const rowsHtml = rows.map(row =>
+    '<tr>' + row.map((cell, ci) =>
+      `<td style="${tableCellStyle}${headers[ci]?.center ? 'text-align:center;' : ''}${ci === 0 ? 'font-weight:600;' : ''}">${cell}</td>`
+    ).join('') + '</tr>'
+  ).join('');
+
+  return `
+    <div style="font-family:Inter,Helvetica,Arial,sans-serif;padding:32px;background:#fff;width:900px;">
+      <div style="font-size:18px;font-weight:800;color:#050F54;margin-bottom:4px;padding-bottom:8px;border-bottom:3px solid #FFD100;">${title}</div>
+      <div style="font-size:11px;color:#6b7280;margin-bottom:16px;">${CONFIG.schoolInfo?.name || 'SMA Santo Yakobus'} — ${CONFIG.schoolInfo?.academic_year || ''}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead><tr>${headerCellsHtml}</tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function exportSectionAsImage(sectionId) {
+  let title = '';
+  let headers = [];
+  let rows = [];
+
+  switch (sectionId) {
+    case 'tim_pengajar': {
+      const emps = CONFIG.employeeList || [];
+      title = 'II.B. Formasi Tim Pengajar';
+      headers = [
+        { label: 'No', center: true },
+        { label: 'Employee Name' },
+        { label: 'Job Position' },
+        { label: 'Structural Jobs' }
+      ];
+      rows = emps.map((e, i) => [i + 1, e.nama || '-', e.job_position || '-', e.job_level || '-']);
+      break;
+    }
+    case 'wali_kelas': {
+      const wali = CONFIG.waliKelas || [];
+      title = 'II.C. Formasi Wali Kelas';
+      headers = [
+        { label: 'No', center: true },
+        { label: 'Kelas', center: true },
+        { label: 'L', center: true },
+        { label: 'P', center: true },
+        { label: 'Jml', center: true },
+        { label: 'Wali Kelas' }
+      ];
+      rows = wali.map((r, i) => [i + 1, r.kelas || '-', r.l || 0, r.p || 0, r.jml || 0, r.wali || '-']);
+      break;
+    }
+    case 'jam_belajar': {
+      const jamRows = CONFIG.jamBelajar?.rows || [];
+      title = 'III.B. Jam Pembelajaran Sekolah';
+      headers = [
+        { label: 'Hari' },
+        { label: 'Kelas' },
+        { label: 'Jam Masuk', center: true },
+        { label: 'Jam Pulang', center: true },
+        { label: 'Efektif Pembelajaran', center: true },
+        { label: 'Jam Istirahat' }
+      ];
+      rows = jamRows.map(r => [
+        r.hari || '-',
+        r.kelas || '-',
+        r.masuk || '-',
+        r.pulang || '-',
+        (r.efektif_mulai || '-') + ' — ' + (r.efektif_selesai || '-'),
+        r.istirahat || '-'
+      ]);
+      break;
+    }
+    case 'ekstrakurikuler': {
+      const ekskul = CONFIG.ekstrakurikuler || [];
+      title = 'IV.B. Program Ekstrakurikuler';
+      headers = [
+        { label: 'No', center: true },
+        { label: 'Ekstrakurikuler' },
+        { label: 'Pembina / Pelatih' },
+        { label: 'Jabatan / Peran' }
+      ];
+      rows = ekskul.map((e, i) => [
+        i + 1,
+        e.extracurricular_name || e.nama_ekskul || e.nama || '-',
+        e.employee_name || '-',
+        e.position || '-'
+      ]);
+      break;
+    }
+    case 'kesiswaan_sipp': {
+      const sippTable = CONFIG.kesiswaanSippTable || [];
+      title = 'IV.A. Program Pengembangan Karakter';
+      headers = [
+        { label: 'No', center: true },
+        { label: 'Program Kerja' },
+        { label: 'Catatan' }
+      ];
+      rows = sippTable.map((r, i) => [i + 1, resolveProkerName(r.id_program_kerja), r.catatan || '-']);
+      break;
+    }
+    case 'kokurikuler': {
+      const kokTable = CONFIG.kokurikulerTable || [];
+      title = 'IV.C. Program Kokurikuler';
+      headers = [
+        { label: 'No', center: true },
+        { label: 'Program Kerja' },
+        { label: 'Catatan' }
+      ];
+      rows = kokTable.map((r, i) => [i + 1, resolveProkerName(r.id_program_kerja), r.catatan || '-']);
+      break;
+    }
+    default:
+      showToast('Section tidak mendukung export gambar.', 'error');
+      return;
+  }
+
+  if (rows.length === 0) {
+    showToast('Tidak ada data untuk di-export.', 'error');
+    return;
+  }
+
+  showToast('⏳ Memproses gambar...', 'info');
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;';
+  const inner = document.createElement('div');
+  inner.style.cssText = 'background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden;';
+  inner.innerHTML = buildExportTableHtml(title, headers, rows);
+  overlay.appendChild(inner);
+  document.body.appendChild(overlay);
+
+  // Wait one frame for DOM to render, then capture
+  requestAnimationFrame(() => {
+    htmlToImage.toPng(inner, { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true }).then(dataUrl => {
+      const link = document.createElement('a');
+      link.download = `${title.replace(/[^a-zA-Z0-9]/g, '_')}_${currentUnit}.png`;
+      link.href = dataUrl;
+      link.click();
+      document.body.removeChild(overlay);
+      showToast('✅ Gambar berhasil di-download!');
+    }).catch(err => {
+      console.error(err);
+      document.body.removeChild(overlay);
+      showToast('❌ Gagal membuat gambar.', 'error');
+    });
+  });
+}
+
 function renderSection() {
   if (window.activeEditors) {
     window.activeEditors.forEach(editor => {
@@ -1719,8 +1969,12 @@ function renderSection() {
       menubar: false,
       skin: document.documentElement.classList.contains('dark') ? 'oxide-dark' : 'oxide',
       content_css: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
-      plugins: 'table lists image code link autoresize',
-      toolbar: 'undo redo | blocks | bold italic underline | numlist bullist | table image | code',
+      plugins: 'table lists advlist image code link autoresize fontsize align fontfamily forecolor backcolor',
+      toolbar: 'undo redo | blocks | fontfamily fontsize forecolor backcolor | bold italic underline | alignleft aligncenter alignright alignjustify | numlist bullist | table image | code',
+      table_toolbar: 'tableprops tablerowprops tablecellprops | tableinsertrowbefore tableinsertrowafter tabledeleterow | tableinsertcolbefore tableinsertcolafter tabledeletecol | tablecellbackgroundcolor tablecellborderstyle tablecellbordercolor',
+      font_family_formats: 'Arial=arial,helvetica,sans-serif;Calibri=calibri,sans-serif;Comic Sans MS=comic sans ms,sans-serif;Courier New=courier new,courier;Georgia=georgia,palatino;Helvetica=helvetica;Impact=impact,chicago;Inter=inter,sans-serif;Lucida Console=lucida console,monospace;Segoe UI=segoe ui,sans-serif;Tahoma=tahoma,arial;Times New Roman=times new roman,times;Trebuchet MS=trebuchet ms,geneva;Verdana=verdana,geneva',
+      fontsize_formats: '8px 10px 12px 14px 16px 18px 20px 24px 28px 32px 36px 48px',
+      advlist_number_styles: 'lower-alpha lower-roman upper-alpha upper-roman',
       paste_data_images: true,
       toolbar_sticky: true,
       toolbar_sticky_offset: 70,

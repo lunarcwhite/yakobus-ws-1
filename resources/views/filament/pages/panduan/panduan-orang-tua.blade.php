@@ -593,6 +593,7 @@
   </script>
 
   <!-- JS Files -->
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
   <script src="{{ asset('Panduan/data/panduan-orangtua-data.js') }}?v={{ time() }}"></script>
   <script src="{{ asset('Panduan/data/render-preview-orangtua.js') }}?v={{ time() }}"></script>
   <script src="{{ asset('Panduan/js/app-orangtua.js') }}?v={{ time() }}"></script>
