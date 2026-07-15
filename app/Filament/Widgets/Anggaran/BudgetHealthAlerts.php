@@ -39,7 +39,7 @@ class BudgetHealthAlerts extends TableWidget
 
     protected string|int|array $columnSpan = 'full';
     protected string $view = 'filament.widgets.custom-table-widget';
-    protected static ?string $heading = 'Peringatan Kesehatan Anggaran (Penyerapan Tinggi >= 90%)';
+    protected static ?string $heading = 'Peringatan Kesehatan Budget (Penyerapan Tinggi >= 90%)';
 
     public function table(Table $table): Table
     {
@@ -104,7 +104,7 @@ class BudgetHealthAlerts extends TableWidget
                     ->label('Unit/Divisi')
                     ->wrap(),
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->wrap(),
                 TextColumn::make('nama_kegiatan')
                     ->label('Nama Event')

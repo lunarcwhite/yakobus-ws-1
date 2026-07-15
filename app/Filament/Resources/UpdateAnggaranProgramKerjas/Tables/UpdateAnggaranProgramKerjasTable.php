@@ -54,18 +54,18 @@ class UpdateAnggaranProgramKerjasTable
                         default => 'heroicon-m-eye',
                     }),
                 TextColumn::make('nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
 
                     ->sortable(),
                 TextColumn::make('anggaran_program_kerja_sum_total')
                     ->default(0)
-                    ->label('Jumlah Total Anggaran RKT')
+                    ->label('Jumlah Total Budget RKT')
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
                 TextColumn::make('update_anggaran_program_kerja_sum_total')
                     ->default(0)
-                    ->label('Jumlah Total Anggaran RKB')
+                    ->label('Jumlah Total Budget RKB')
                     ->money('IDR', true) // optional formatting
                     ->sortable(),
 
@@ -97,7 +97,7 @@ class UpdateAnggaranProgramKerjasTable
                     )),
 
                 EditAction::make('editUpdateAnggaran')
-                    ->label('Ubah Anggaran')
+                    ->label('Ubah Budget')
                     ->icon('heroicon-m-chart-bar')
                     ->url(function ($record) {
                         $existingId = UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');

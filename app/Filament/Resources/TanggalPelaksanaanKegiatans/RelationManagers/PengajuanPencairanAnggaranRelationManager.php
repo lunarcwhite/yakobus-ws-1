@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusFrekuensi;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -64,12 +65,11 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 }
                             )
                             ->preload()
-                            ->required(fn() => $this->ownerRecord->frekuensi?->isMultiTanggal())
-                            ->hidden(fn() => $this->ownerRecord->frekuensi?->isSingleTanggal())
+                            ->required()
                             ->dehydrated()
                             ->default(function () {
                                 if ($this->ownerRecord->id) {
-                                    if ($this->ownerRecord->frekuensi?->isSingleTanggal()) {
+                                    if (StatusFrekuensi::isSingleTanggalValue($this->ownerRecord->frekuensi)) {
                                         return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
                                             ->first()
                                             ?->id;
@@ -118,7 +118,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     })
                     ->schema([
                         Select::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->live()
                             ->options(function ($record, Get $get) {
                                 $currentParentId = $record?->id ?? null;
@@ -275,7 +275,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 RepeatableEntry::make('rincianItemPencairanAnggaran')
                     ->schema([
                         TextEntry::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->formatStateUsing(function ($record) {
                                 $apk = $record->anggaranProgramKerja;
                                 if (!$apk)
@@ -363,7 +363,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
             ->modifyQueryUsing(function ($query) {
                 return $query->with([
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran',
-                    'ifJenisPengajuanPencairanAnggaranIsTransfer'
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
+                    'pengajuanAnggaranDiambil'
                 ]);
             })
             ->headerActions([
@@ -405,7 +406,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Kebutuhan anggaran')
+                    ->label('Kebutuhan budget')
                     ->searchable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->alignCenter()
@@ -427,6 +428,20 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->money('IDR', locale: 'id')
                     ->label('Total pencairan')
                     ->alignRight(),
+                TextColumn::make('total_realisasi')
+                    ->label('Total sudah diambil / sudah di transfer')
+                    ->wrapHeader()
+                    ->money('IDR', locale: 'id')
+                    ->alignRight()
+                    ->getStateUsing(function ($record) {
+                        if ($record->jenis_pencairan_anggaran === 'Cash') {
+                            return $record->pengajuanAnggaranDiambil->sum('jumlah_anggaran_yang_diambil') ?? 0;
+                        }
+
+                        // Untuk transfer (Transfer Langsung / Transfer PIC)
+                        $hasTransferred = $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer;
+                        return $hasTransferred ? $record->total_pencairan : 0;
+                    }),
             ])
             ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([

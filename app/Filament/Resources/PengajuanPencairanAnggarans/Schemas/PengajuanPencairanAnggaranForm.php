@@ -89,7 +89,7 @@ class PengajuanPencairanAnggaranForm
                     })
                     ->schema([
                         Select::make('id_anggaran')
-                            ->label('Item Anggaran')
+                            ->label('Item Budget')
                             ->live()
                             ->options(function () use ($idEvent) {
                                 return AnggaranProgramKerja::query()

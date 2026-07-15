@@ -44,7 +44,7 @@ class HonorEkskurForm
                             ->native(false)
                             ->required(),
                         Select::make('id_program_kerja')
-                            ->label('Program Kerja')
+                            ->label('Project')
                             ->relationship(
                                 name: 'programKerja',
                                 titleAttribute: 'nama_program_kerja',

@@ -200,6 +200,46 @@ class CacheStd
         Cache::put('cache_version_kelas_schedules', (string) Str::uuid());
     }
 
+    public static function getPenjadwalanGlobalCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_penjadwalan_global', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementPenjadwalanGlobalCacheVersion(): void
+    {
+        Cache::put('cache_version_penjadwalan_global', (string) Str::uuid());
+    }
+
+    public static function getEkskurRatesCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_ekskur_rates', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementEkskurRatesCacheVersion(): void
+    {
+        Cache::put('cache_version_ekskur_rates', (string) Str::uuid());
+    }
+
+    public static function getTransportFeeCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_transport_fee', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementTransportFeeCacheVersion(): void
+    {
+        Cache::put('cache_version_transport_fee', (string) Str::uuid());
+    }
+
+    public static function getEkskurHonorCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_ekskur_honor', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementEkskurHonorCacheVersion(): void
+    {
+        Cache::put('cache_version_ekskur_honor', (string) Str::uuid());
+    }
+
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
         // Increment the cache versions to instantly invalidate versioned caches

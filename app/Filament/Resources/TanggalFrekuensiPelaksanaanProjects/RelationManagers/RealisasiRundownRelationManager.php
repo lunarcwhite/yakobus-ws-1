@@ -2,31 +2,20 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
-use App\Models\RundownTanggalFrekuensiPersiapan;
-use App\Models\RundownEventFrekuensiPersiapan;
 use App\Models\DaftarMateriEventFrekuensiPersiapan;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Checkbox;
-use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
-use Filament\Tables\Columns\Layout\Panel;
-use Filament\Tables\Columns\Layout\Split;
-use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Grouping\Group;
@@ -98,8 +87,17 @@ class RealisasiRundownRelationManager extends RelationManager
                     ]),
                 TextInput::make('lokasi')
                     ->disabled(),
-                Grid::make(2)
+                Grid::make(3)
                     ->schema([
+                        DatePicker::make('aktual_tanggal')
+                            ->label('Aktual Tanggal')
+                            ->native(false)
+                            ->placeholder(fn($record) => $record?->rundownTanggalPersiapan?->tanggal ? \Carbon\Carbon::parse($record->rundownTanggalPersiapan->tanggal)->format('Y-m-d') : null)
+                            ->afterStateHydrated(function ($state, $record, Forms\Components\DatePicker $component) {
+                                if (!$state && $record?->rundownTanggalPersiapan?->tanggal) {
+                                    $component->state(\Carbon\Carbon::parse($record->rundownTanggalPersiapan->tanggal)->format('Y-m-d'));
+                                }
+                            }),
                         TimePicker::make('aktual_mulai')
                             ->label('Aktual Mulai')
                             ->seconds(false)
@@ -162,6 +160,15 @@ class RealisasiRundownRelationManager extends RelationManager
                 TextColumn::make('lokasi')
                     ->label('Lokasi')
                     ->placeholder('-'),
+                TextInputColumn::make('aktual_tanggal')
+                    ->alignCenter()
+                    ->label('Aktual Tanggal')
+                    ->type('date')
+                    ->getStateUsing(fn ($record) => $record->aktual_tanggal ?? $record->tanggal_rundown)
+                    ->disabled(fn() => $this->isReadOnly())
+                    ->afterStateUpdated(function () {
+                        $this->updateLinimasa();
+                    }),
                 TextInputColumn::make('aktual_mulai')
                     ->alignCenter()
                     ->label('Aktual Mulai')

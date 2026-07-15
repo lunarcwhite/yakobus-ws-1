@@ -40,9 +40,9 @@ class UpdateAnggaranProgramKerjaResource extends Resource
 
     protected static bool $shouldRegisterNavigation = false;
 
-    protected static ?string $pluralModelLabel = 'Update Anggaran Program Kerja';
+    protected static ?string $pluralModelLabel = 'Update Anggaran Project';
 
-    protected static ?string $pluralLabel = 'Update Anggaran Program Kerja';
+    protected static ?string $pluralLabel = 'Update Anggaran Project';
 
     public static function form(Schema $schema): Schema
     {

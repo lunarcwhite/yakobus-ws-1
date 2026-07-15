@@ -9,6 +9,12 @@ class PenjadwalanKategori extends Model
 {
     protected $primaryKey = "id";
 
+    protected static function booted()
+    {
+        static::saved(fn() => \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion());
+        static::deleted(fn() => \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion());
+    }
+
     public $incrementing = false;
 
     protected $keyType = "string";

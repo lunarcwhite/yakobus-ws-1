@@ -72,7 +72,7 @@ class RealisasiAnggaranReportRelationManager extends RelationManager
                     ->placeholder('-'),
 
                 TextColumn::make('itemAnggaran.nama_item_anggaran')
-                    ->label('Item Anggaran')
+                    ->label('Item Budget')
                     ->placeholder('-'),
 
                 TextColumn::make('keterangan')

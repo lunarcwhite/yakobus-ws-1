@@ -288,7 +288,7 @@
                 $valBos = $programKerja->custom_val_bos;
             } else {
                 $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
-                $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                $valSpp = $itemsAnggaran->filter(fn($item) => $item->id_sumber_dana == $idSpp || is_null($item->id_sumber_dana))->sum('total_budget_line');
                 $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
             }
             $totalBudget += $subTotalBaris;
@@ -400,6 +400,26 @@
                 </tr>
             </tbody>
         </table>
+    <div style="margin-top: 30px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; font-size: 7.5pt; color: #475569; page-break-inside: avoid;">
+        <strong style="display: block; font-size: 8pt; margin-bottom: 6px; text-transform: uppercase; color: #1e293b;">Keterangan Sumber & Pengecualian Anggaran:</strong>
+        <ul style="list-style-type: disc; margin-left: 15px; line-height: 1.4;">
+            <li><strong>Sumber Anggaran (Fase: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}):</strong> 
+                @if(($filterBudgetPhase ?? 'all') === 'all')
+                    Anggaran diambil dari data aktif saat ini (tabel <code>anggaran_program_kerja</code>).
+                @elseif($filterBudgetPhase === 'design')
+                    Anggaran diambil dari data backup awal fase desain (tabel <code>update_anggaran_program_kerja</code>) atau otomatis menggunakan data aktif jika backup kosong.
+                @elseif($filterBudgetPhase === 'planning')
+                    Anggaran diambil dari perencanaan aktif (tabel <code>anggaran_program_kerja</code>).
+                @elseif($filterBudgetPhase === 'execution')
+                    Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel <code>penggunaan_anggaran</code>).
+                @elseif($filterBudgetPhase === 'realisasi')
+                    Anggaran dihitung berdasarkan laporan realisasi akhir (tabel <code>realisasi_anggaran</code>).
+                @endif
+            </li>
+            <li><strong>SPP / Uang Kegiatan:</strong> Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</li>
+            <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
+            <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung. Hanya menampilkan project kategori investasi.</li>
+        </ul>
     </div>
 
 </body>

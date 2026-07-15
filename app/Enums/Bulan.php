@@ -109,14 +109,42 @@ enum Bulan: int implements HasLabel
         ])->toArray();
     }
 
+    public static function getCutoffDayForMonthAndYear(int $month, int $year): int
+    {
+        $date = \Carbon\Carbon::create($year, $month, 13);
+        
+        // Sunday -> Friday 11th
+        if ($date->isSunday()) {
+            return 11;
+        }
+        // Saturday -> Friday 12th
+        if ($date->isSaturday()) {
+            return 12;
+        }
+        
+        return 13;
+    }
+
+    public static function getActiveDateFor(\Carbon\Carbon $date): \Carbon\Carbon
+    {
+        $cutoff = self::getCutoffDayForMonthAndYear($date->month, $date->year);
+        return $date->day <= $cutoff ? $date->copy()->subMonth() : $date;
+    }
+
     public static function getDefaultDateRangeForMonth(int $month, int $year): array
     {
-        $start = \Carbon\Carbon::create($year, $month, 10)->startOfDay();
+        // Start date: Day after the cutoff of the previous month
+        $prevMonth = $month === 1 ? 12 : $month - 1;
+        $prevYear = $month === 1 ? $year - 1 : $year;
         
+        $prevCutoffDay = self::getCutoffDayForMonthAndYear($prevMonth, $prevYear);
+        $start = \Carbon\Carbon::create($prevYear, $prevMonth, $prevCutoffDay)->addDay()->startOfDay();
+        
+        // End date: Cutoff day of the target month (in the next month)
         $nextMonth = $month === 12 ? 1 : $month + 1;
         $nextYear = $month === 12 ? $year + 1 : $year;
-        
-        $end = \Carbon\Carbon::create($nextYear, $nextMonth, 15)->endOfDay();
+        $cutoffDay = self::getCutoffDayForMonthAndYear($nextMonth, $nextYear);
+        $end = \Carbon\Carbon::create($nextYear, $nextMonth, $cutoffDay)->endOfDay();
         
         return [
             'start_date' => $start->toDateString(),
@@ -126,7 +154,8 @@ enum Bulan: int implements HasLabel
 
     public static function getTargetMonthForDate(\Carbon\Carbon $date): int
     {
-        if ($date->day <= 15) {
+        $cutoffDay = self::getCutoffDayForMonthAndYear($date->month, $date->year);
+        if ($date->day <= $cutoffDay) {
             return $date->copy()->subMonth()->month;
         }
         return $date->month;
@@ -134,7 +163,8 @@ enum Bulan: int implements HasLabel
 
     public static function getTargetYearForDate(\Carbon\Carbon $date): int
     {
-        if ($date->day <= 15) {
+        $cutoffDay = self::getCutoffDayForMonthAndYear($date->month, $date->year);
+        if ($date->day <= $cutoffDay) {
             return $date->copy()->subMonth()->year;
         }
         return $date->year;

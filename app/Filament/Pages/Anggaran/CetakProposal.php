@@ -78,8 +78,7 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->searchable(),
 
                 TextColumn::make('nama_kegiatan')
-                    ->wrap()
-                    ->label('Nama Event/Kegiatan')
+                    ->label('Nama Event')
                     ->sortable()
                     ->searchable(),
 

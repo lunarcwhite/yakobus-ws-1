@@ -45,7 +45,7 @@
         } else {
             $itemsAnggaran = $programKerja->anggaranProgramKerja;
             $subTotalBaris = $itemsAnggaran->sum('total_budget_line');
-            $valSpp = $itemsAnggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+            $valSpp = $itemsAnggaran->filter(fn($item) => $item->id_sumber_dana == $idSpp || is_null($item->id_sumber_dana))->sum('total_budget_line');
             $valBos = $itemsAnggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
         }
         $totalBudget += $subTotalBaris;
@@ -70,6 +70,37 @@
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalSpp }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalBos }}</td>
             <td colspan="3" style="border: 1px solid #000000;"></td>
+        </tr>
+        <tr></tr>
+        <tr>
+            <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber & Pengecualian Anggaran:</td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt;">- Fase Budget: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}</td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt; font-style: italic; color: #555555;">
+                @if(($filterBudgetPhase ?? 'all') === 'all')
+                    * Anggaran diambil dari data aktif saat ini (tabel anggaran_program_kerja)
+                @elseif($filterBudgetPhase === 'design')
+                    * Anggaran diambil dari data backup awal fase desain (tabel update_anggaran_program_kerja) atau otomatis menggunakan data aktif jika backup kosong.
+                @elseif($filterBudgetPhase === 'planning')
+                    * Anggaran diambil dari perencanaan aktif (tabel anggaran_program_kerja).
+                @elseif($filterBudgetPhase === 'execution')
+                    * Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel penggunaan_anggaran).
+                @elseif($filterBudgetPhase === 'realisasi')
+                    * Anggaran dihitung berdasarkan laporan realisasi akhir (tabel realisasi_anggaran).
+                @endif
+            </td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt;">- SPP / Uang Kegiatan: Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt;">- Dana BOS: Menghitung baris anggaran bersumber dana dengan slug 'bos'.</td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt;">- Pengecualian: Project yang telah dihapus (deleted) tidak dihitung. @if(($filterInvestasi ?? 'all') === 'non-investasi') Project kategori investasi dikecualikan dari rekap ini. @endif</td>
         </tr>
     </tbody>
 </table>

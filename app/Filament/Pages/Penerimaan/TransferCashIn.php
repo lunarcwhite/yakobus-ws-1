@@ -37,7 +37,7 @@ class TransferCashIn extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::PaperAirplane;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Penerimaan Anggaran';
+    protected static string|UnitEnum|null $navigationGroup = 'Penerimaan Budget';
 
     protected static ?int $navigationSort = 5;
 

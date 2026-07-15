@@ -31,13 +31,13 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
 
     protected static string|UnitEnum|null $navigationGroup = 'Persiapan Project';
 
-    protected static ?string $navigationLabel = 'Pengajuan Anggaran Event';
+    protected static ?string $navigationLabel = 'Pengajuan Budget Event';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $pluralModelLabel = 'Pengajuan Anggaran Event';
+    protected static ?string $pluralModelLabel = 'Pengajuan Budget Event';
 
-    protected static ?string $pluralLabel = 'Pengajuan Anggaran Event';
+    protected static ?string $pluralLabel = 'Pengajuan Budget Event';
 
     public function table(Table $table): Table
     {

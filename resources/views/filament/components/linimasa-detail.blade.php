@@ -202,10 +202,10 @@
                         <td>
                             <span class="linimasa-badge badge-fase">
                                 {{ match($item->input_phase) {
-                                    'Design' => 'Desain',
-                                    'Planning' => 'Perencanaan',
-                                    'Preparation' => 'Persiapan',
-                                    'Implementation and Monitoring' => 'Pelaksanaan',
+                                    'Design' => 'Design',
+                                    'Planning' => 'Planning',
+                                    'Preparation' => 'Preparation',
+                                    'Implementation and Monitoring' => 'Implementation',
                                     'Reporting and Evaluation' => 'Evaluasi',
                                     default => $item->input_phase
                                 } }}

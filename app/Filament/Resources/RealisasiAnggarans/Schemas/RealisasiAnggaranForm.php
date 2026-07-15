@@ -17,9 +17,9 @@ class RealisasiAnggaranForm
     {
         return $schema
             ->components([
-                Section::make('Program Kerja')->schema([
+                Section::make('Project')->schema([
                     Select::make('id_program_kerja')
-                        ->label('Program Kerja')
+                        ->label('Project')
                         ->searchable()
                         ->options(function () {
                             $user = auth()->user();
@@ -56,13 +56,13 @@ class RealisasiAnggaranForm
                         ->native(false)
                         ->required(),
                 ])->columns(2)->columnSpanFull(),
-                Section::make('Realisasi Anggaran Program Kerja')->schema([
+                Section::make('Realisasi Budget Project')->schema([
                     Repeater::make('items')
                         ->hiddenLabel()
-                        ->createItemButtonLabel('Tambah Item Realisasi Anggaran')
+                        ->addActionLabel('Tambah Item Realisasi Budget')
                         ->schema([
                             Select::make('id_item_anggaran')
-                                ->label('Item Anggaran')
+                                ->label('Item Budget')
                                 ->searchable()
                                 ->preload()
                                 ->relationship('itemAnggaran', 'nama_item_anggaran')
@@ -76,11 +76,13 @@ class RealisasiAnggaranForm
 
                                     ->live(debounce: 400)
 
-                                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
-                                        ($get('q1_kuantitas') ?? 0)
-                                        * ($get('q2_frekuensi') ?? 0)
-                                        * ($get('q3_volume') ?? 0)
-                                    )
+                                    ->afterStateUpdated(
+                                        fn($state, callable $set, callable $get) => $set(
+                                            'jumlah_q1_q2_q3',
+                                            ($get('q1_kuantitas') ?? 0)
+                                                * ($get('q2_frekuensi') ?? 0)
+                                                * ($get('q3_volume') ?? 0)
+                                        )
                                     )
                                     ->numeric(),
                                 Select::make('id_satuan_kuantitas')
@@ -88,7 +90,7 @@ class RealisasiAnggaranForm
                                     ->label('Satuan Kuantitas')
                                     ->createOptionModalHeading('Tambah Satuan Kuantitas')
                                     ->createOptionForm([
-                                TextInput::make('satuan_kuantitas')->required()->label('Satuan Kuantitas'),
+                                        TextInput::make('satuan_kuantitas')->required()->label('Satuan Kuantitas'),
                                     ])
                                     ->searchable()
                                     ->preload()
@@ -100,11 +102,13 @@ class RealisasiAnggaranForm
                                     ->label('Q2 Frekuensi')
                                     ->live(debounce: 400)
 
-                                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
-                                        ($get('q1_kuantitas') ?? 0)
-                                        * ($get('q2_frekuensi') ?? 0)
-                                        * ($get('q3_volume') ?? 0)
-                                    )
+                                    ->afterStateUpdated(
+                                        fn($state, callable $set, callable $get) => $set(
+                                            'jumlah_q1_q2_q3',
+                                            ($get('q1_kuantitas') ?? 0)
+                                                * ($get('q2_frekuensi') ?? 0)
+                                                * ($get('q3_volume') ?? 0)
+                                        )
                                     )
                                     ->numeric(),
                                 Select::make('id_satuan_frekuensi')
@@ -112,7 +116,7 @@ class RealisasiAnggaranForm
                                     ->label('Satuan Frekuensi')
                                     ->createOptionModalHeading('Tambah Satuan Frekuensi')
                                     ->createOptionForm([
-                                TextInput::make('satuan_frekuensi')->required()->label('Satuan Frekuensi'),
+                                        TextInput::make('satuan_frekuensi')->required()->label('Satuan Frekuensi'),
                                     ])
                                     ->searchable()
                                     ->preload()
@@ -124,11 +128,13 @@ class RealisasiAnggaranForm
                                     ->label('Q3 Volume')
                                     ->live(debounce: 400)
 
-                                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => $set('jumlah_q1_q2_q3',
-                                        ($get('q1_kuantitas') ?? 0)
-                                        * ($get('q2_frekuensi') ?? 0)
-                                        * ($get('q3_volume') ?? 0)
-                                    )
+                                    ->afterStateUpdated(
+                                        fn($state, callable $set, callable $get) => $set(
+                                            'jumlah_q1_q2_q3',
+                                            ($get('q1_kuantitas') ?? 0)
+                                                * ($get('q2_frekuensi') ?? 0)
+                                                * ($get('q3_volume') ?? 0)
+                                        )
                                     )
                                     ->numeric(),
                                 Select::make('id_satuan_volume')
@@ -136,7 +142,7 @@ class RealisasiAnggaranForm
                                     ->label('Satuan Volume')
                                     ->createOptionModalHeading('Tambah Satuan Volume')
                                     ->createOptionForm([
-                                TextInput::make('satuan_volume')->required()->label('Satuan Volume'),
+                                        TextInput::make('satuan_volume')->required()->label('Satuan Volume'),
                                     ])
                                     ->searchable()
                                     ->preload()
@@ -162,7 +168,7 @@ class RealisasiAnggaranForm
                                         self::calculateTotalHarga($set, $get);
 
                                         $items = $get('../../items');
-                                        $grand = collect($items)->sum(fn ($item) => (float) ($item['total'] ?? 0));
+                                        $grand = collect($items)->sum(fn($item) => (float) ($item['total'] ?? 0));
                                         $set('../../total_seluruh_anggaran', $grand);
                                     }),
                             ])->columns(2),
@@ -173,13 +179,13 @@ class RealisasiAnggaranForm
                                 ->numeric(),
                         ]),
                 ])->columnSpanFull(),
-                Section::make('Total Realisasi Anggaran')
+                Section::make('Total Realisasi Budget')
                     ->schema([
                         TextInput::make('total_seluruh_anggaran')
                             ->readOnly()
                             ->hiddenLabel()
                             ->prefix('Rp ')
-                            ->label('Total Realisasi Anggaran')
+                            ->label('Total Realisasi Budget')
                             ->default(0)
                             ->reactive(),
                     ]),

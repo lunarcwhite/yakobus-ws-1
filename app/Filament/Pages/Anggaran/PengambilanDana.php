@@ -3,18 +3,12 @@
 namespace App\Filament\Pages\Anggaran;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
-use App\Models\AktorPanitiaProgramKerja;
 use App\Models\PengajuanPencairanAnggaran;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use Filament\Pages\Page;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -111,13 +105,13 @@ class PengambilanDana extends Page implements HasTable
                     ->searchable()
                     ->alignCenter()
                     ->sortable(),
-                TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
+                TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Nama Project / Event')
                     ->searchable()
                     ->description(function ($record) {
-                        $event = $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '';
-                        $subEvent = $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
-                        return $subEvent ? "Event: {$event} ({$subEvent})" : ($event ? "Event: {$event}" : null);
+                        $project = $record->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '';
+                        $event = $record->tanggalPelaksanaanKegiatan->nama_sub_kegiatan ?? null;
+                        return $event ? "Project : {$project} ({$event})" : ($project ? "Project : {$project}" : null);
                     })
                     ->sortable(),
                 TextColumn::make('rincianItemPencairanAnggaran')
@@ -171,7 +165,7 @@ class PengambilanDana extends Page implements HasTable
                         return 'Lunas / Selesai';
                     })
                     ->badge()
-                    ->color(fn ($state) => match ($state) {
+                    ->color(fn($state) => match ($state) {
                         'Belum Diambil' => 'danger',
                         'Diambil Sebagian' => 'warning',
                         'Lunas / Selesai' => 'success',

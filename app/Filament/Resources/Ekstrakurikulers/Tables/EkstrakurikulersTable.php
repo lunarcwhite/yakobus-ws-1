@@ -32,7 +32,9 @@ class EkstrakurikulersTable
 
                 TextColumn::make('kategori')
                     ->label('Kategori')
-                    ->searchable()
+                    ->searchable(query: function ($query, string $search) {
+                        $query->where('ekstrakurikulers.kategori', 'like', "%{$search}%");
+                    })
                     ->placeholder('-'),
 
                 TextColumn::make('tempat_pelaksanaan')
@@ -72,10 +74,20 @@ class EkstrakurikulersTable
                     ->boolean(),
 
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('programKerja.anggaran')
+                    ->label('Anggaran Project')
+                    ->getStateUsing(function ($record) {
+                        if ($record->id_program_kerja) {
+                            return \App\Utils\Budget\DisplayBudgetProjectHelper::make($record->id_program_kerja);
+                        }
+                        return '-';
+                    })
+                    ->placeholder('-'),
 
                 TextColumn::make('created_at')
                     ->label('Dibuat')

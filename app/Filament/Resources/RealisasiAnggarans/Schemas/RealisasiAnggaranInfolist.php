@@ -15,11 +15,11 @@ class RealisasiAnggaranInfolist
     {
         return $schema
             ->components([
-                Section::make('Program Kerja')
+                Section::make('Project')
                     ->schema([
                         Group::make()->schema([
                             TextEntry::make('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
-                                ->label('Nama Program Kerja')
+                                ->label('Nama Project')
                                 ->placeholder('-'),
                             TextEntry::make('bulan')
                                 ->label('Bulan Pelaporan')
@@ -27,7 +27,7 @@ class RealisasiAnggaranInfolist
                         ]),
 
                         TextEntry::make('total_seluruh_anggaran')
-                            ->label('Total Realisasi Anggaran')
+                            ->label('Total Realisasi Budget')
                             ->money('IDR', locale: 'id')
 
                             ->default(0),
@@ -36,16 +36,16 @@ class RealisasiAnggaranInfolist
                     ->columns(2)
                     ->columnSpanFull()
                     ->collapsible(),
-                Section::make('Rincian Anggaran')
+                Section::make('Rincian Budget')
                     ->schema([
                         RepeatableEntry::make('items')
                             ->grid(2)
                             ->columns(2)
-                            ->label('Daftar Anggaran')
+                            ->label('Daftar Budget')
                             ->schema([
 
                                 TextEntry::make('itemAnggaran.nama_item_anggaran')
-                                    ->label('Item Anggaran')
+                                    ->label('Item Budget')
                                     ->placeholder('-')
                                     ->columnSpanFull(),
 

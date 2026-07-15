@@ -349,13 +349,13 @@ class ProgramKerjasTable
                             ->send();
                     }),
                 Action::make('syncAnggaranOrganization')
-                    ->label('Sync Anggaran Organisasi')
+                    ->label('Sync Budget Organisasi')
                     ->icon('heroicon-o-arrow-path')
                     ->color('success')
                     ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
                     ->requiresConfirmation()
-                    ->modalHeading('Sync Anggaran Organisasi?')
-                    ->modalDescription('Aksi ini akan menyinkronkan anggaran_organization pada setiap unit/organization berdasarkan total Anggaran Program Kerja yang dibuat sebelum atau sama dengan tanggal kunci design phase. Lanjutkan?')
+                    ->modalHeading('Sync Budget Organisasi?')
+                    ->modalDescription('Aksi ini akan menyinkronkan anggaran_organization pada setiap unit/organization berdasarkan total Budget Project yang dibuat sebelum atau sama dengan tanggal kunci design phase. Lanjutkan?')
                     ->action(function () {
                         $organizations = Organization::all();
                         $totalUpdated = 0;

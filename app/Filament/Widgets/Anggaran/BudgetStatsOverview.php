@@ -56,28 +56,28 @@ class BudgetStatsOverview extends BaseWidget
         $sisa = max(0.0, $totalRencana - $totalRealisasi);
 
         return [
-            Stat::make('Total Pengajuan Awal (Desain)', FormatAngkaJadiMataUang::rupiah($totalDesain))
-                ->description('Total anggaran awal yang diajukan')
+            Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
+                ->description('Total budget awal yang diajukan')
                 ->color('info'),
 
-            Stat::make('Total Rencana Anggaran (Perencanaan)', FormatAngkaJadiMataUang::rupiah($totalRencana))
+            Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
                 ->color('primary'),
 
-            Stat::make('Total Dana Dicairkan (Persiapan)', FormatAngkaJadiMataUang::rupiah($totalDicairkan))
+            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalDicairkan))
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 
-            Stat::make('Total Penggunaan Anggaran (Pelaksanaan)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
-                ->description('Total penggunaan anggaran')
+            Stat::make('Total Penggunaan Budget (Implementation)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
+                ->description('Total penggunaan budget')
                 ->color('info'),
 
-            Stat::make('Total Honor dan Realisasi Anggaran (Pelaporan)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
-                ->description('Total honor dan realisasi anggaran')
+            Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
+                ->description('Total honor dan realisasi budget')
                 ->color('success'),
 
-            Stat::make('Sisa Anggaran', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Sisa dana perencanaan belum direalisasikan')
+            Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
+                ->description('Sisa dana planning belum direalisasikan')
                 ->color($sisa > 0 ? 'warning' : 'danger'),
         ];
     }

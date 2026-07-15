@@ -13,7 +13,7 @@ class ListItemAnggarans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tambah Item Anggaran'),
+            CreateAction::make()->label('Tambah Item Budget'),
         ];
     }
 }

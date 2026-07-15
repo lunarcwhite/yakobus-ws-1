@@ -24,6 +24,8 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
+use App\Models\Employee;
+use Filament\Forms\Components\Select;
 
 class MonitoringEvent extends Page implements HasTable
 {
@@ -160,12 +162,12 @@ class MonitoringEvent extends Page implements HasTable
                     ->trueLabel('Hanya Data Duplikat')
                     ->falseLabel('Hanya Data Normal')
                     ->queries(
-                        true: fn ($query) => $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
+                        true: fn($query) => $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
                             $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                                 ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                                 ->havingRaw('COUNT(*) > 1');
                         }),
-                        false: fn ($query) => $query->whereDoesntHave('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
+                        false: fn($query) => $query->whereDoesntHave('tanggalFrekuensiPelaksanaanProject', function ($subQuery) {
                             $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                                 ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                                 ->havingRaw('COUNT(*) > 1');
@@ -193,6 +195,29 @@ class MonitoringEvent extends Page implements HasTable
                     ->button()
                     ->successNotificationTitle('Berhasil mengubah status')
                     ->failureNotificationTitle('Gagal mengubah status'),
+                Action::make('ubah_pic')
+                    ->label('Ubah PIC')
+                    ->color('warning')
+                    ->icon('heroicon-o-user')
+                    ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
+                    ->schema([
+                        Select::make('id_employee')
+                            ->label('PIC')
+                            ->options(Employee::query()->pluck('nama', 'id'))
+                            ->searchable()
+                            ->required(),
+                    ])
+                    ->fillForm(fn(Model $record): array => [
+                        'id_employee' => $record->id_employee,
+                    ])
+                    ->action(function (Model $record, array $data) {
+                        $record->update([
+                            'id_employee' => $data['id_employee'],
+                        ]);
+                    })
+                    ->button()
+                    ->successNotificationTitle('Berhasil mengubah PIC')
+                    ->failureNotificationTitle('Gagal mengubah PIC'),
                 Action::make('lihat_persiapan')
                     ->label('Lihat Tanggal Pelaksanaan')
                     ->icon('heroicon-o-list-bullet')

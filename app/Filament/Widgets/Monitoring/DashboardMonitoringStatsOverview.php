@@ -56,7 +56,7 @@ class DashboardMonitoringStatsOverview extends BaseWidget
 
         return [
             Group::make([
-                Stat::make('Total Project / Program Kerja', $totalProjects)
+                Stat::make('Total Project', $totalProjects)
                     ->color('primary')
                     ->description('Project yang terdaftar & ter-filter hak akses')
                     ->descriptionIcon('heroicon-m-briefcase')

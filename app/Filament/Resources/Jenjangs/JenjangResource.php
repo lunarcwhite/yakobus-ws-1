@@ -89,7 +89,7 @@ class JenjangResource extends Resource
                     ])
                     ->schema([
                         TextEntry::make('nama_program_kerja')
-                            ->label('Nama Program Kerja')
+                            ->label('Nama Project')
                             ->url(fn($record) => ProgramKerjaResource::getUrl('edit', ['record' => $record->id]))
                             ->openUrlInNewTab()
                             ->color('primary'),

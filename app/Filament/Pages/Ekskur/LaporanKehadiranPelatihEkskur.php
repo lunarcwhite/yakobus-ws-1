@@ -63,7 +63,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
     public function mount(): void
     {
         $now = now();
-        $activeDate = $now->day <= 15 ? $now->copy()->subMonth() : $now;
+        $activeDate = Bulan::getActiveDateFor($now);
         $this->bulan = (int) $activeDate->month;
         $this->tahun = (int) $activeDate->year;
 
@@ -147,7 +147,6 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                     'X-API-Key' => config('app.ws2_api_key'),
                 ])
                 ->get($apiUrl, array_filter([
-                    'academic_year_id' => $this->academic_year_id,
                     'bulan' => $this->bulan,
                     'tahun' => $this->tahun,
                     'unit_id' => $this->unit_id,

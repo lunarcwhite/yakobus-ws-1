@@ -169,11 +169,11 @@ class ProgramKerjaForm
                                     ->label('Kriteria Sasaran Peserta')
                                     ->hintIcon('heroicon-m-information-circle', tooltip: 'Syarat atau karakteristik tertentu yang harus dimiliki peserta agar sesuai dengan tujuan program, misalnya pernah mengikuti lomba sains, belum memiliki catatan perilaku berat, dst'),
                                 Select::make('id_kategori_program_kerja')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui project')
                                     ->label('Kategori / Kelompok Project')
                                     ->relationship('kategoriProgramKerja', 'kategori_program_kerja'),
                                 Select::make('id_tujuan_strategis')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui project')
                                     ->label('Strategic Objectives Terkait')
                                     ->relationship('tujuanStrategis', 'tujuan_strategis'),
                                 Select::make('id_kategori_outcome')
@@ -274,7 +274,7 @@ class ProgramKerjaForm
                             Group::make()->schema([
                                 DatePicker::make('tanggal_mulai_rentang_program')
                                     ->label('Project start date')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode project mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->afterStateUpdated(function (Get $get, Set $set, $state) {
                                         if (empty($get('tanggal_selesai_rentang_program'))) {
                                             $set('tanggal_selesai_rentang_program', $state);
@@ -284,7 +284,7 @@ class ProgramKerjaForm
                                     ->native(false)
                                     ->live(true),
                                 DatePicker::make('tanggal_selesai_rentang_program')
-                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode program kerja mulai dari fase Perencanaan - Pelaporan (LPJ)')
+                                    ->hintIcon('heroicon-m-information-circle', tooltip: 'Prediksi periode project mulai dari fase Perencanaan - Pelaporan (LPJ)')
                                     ->label('Project end date')
                                     ->displayFormat('d M Y')
                                     ->native(false)
@@ -294,7 +294,7 @@ class ProgramKerjaForm
                                 ->addActionLabel('Tambah tanggal pelaksanaan event')
                                 ->label('Tanggal pelaksanaan event')
                                 ->relationship('tanggalPelaksanaanKegiatan')
-                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Tanggal Hari H pelaksanaan Kegiatan Program Kerja. Bisa diisi lebih dari 1x untuk program kerja yang Pelaksanaan kegiatannya nya lebih dari 1x')
+                                ->hintIcon('heroicon-m-information-circle', tooltip: 'Tanggal Hari H pelaksanaan Kegiatan Project. Bisa diisi lebih dari 1x untuk project yang Pelaksanaan kegiatannya nya lebih dari 1x')
                                 ->schema([
                                     TextInput::make('nama_kegiatan')
                                         ->label('Nama event')
@@ -380,7 +380,7 @@ class ProgramKerjaForm
                                                 ]),
                                         ])->columns(2),
                                     Select::make('frekuensi')
-                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui program kerja')
+                                        ->hintIcon('heroicon-m-information-circle', tooltip: 'Pilihan Tujuan Strategis Yayasan yang akan didukung pencapaiannya melalui project')
                                         ->label('Frekuensi pelaksanaan event')
                                         ->options(function () {
                                             return StatusFrekuensi::getOptions();

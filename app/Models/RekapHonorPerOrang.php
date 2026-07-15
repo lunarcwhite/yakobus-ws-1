@@ -71,5 +71,13 @@ class RekapHonorPerOrang extends Model
                 $model->total_honor = (float) $model->pengajuanHonor()->sum('total_amount');
             }
         });
+
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+        });
     }
 }

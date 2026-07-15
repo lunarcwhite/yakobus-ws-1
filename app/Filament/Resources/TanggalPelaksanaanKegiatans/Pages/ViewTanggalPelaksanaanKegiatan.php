@@ -1060,7 +1060,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                     ]),
                                             ]),
                                         Tab::make('Desain_Asli')
-                                            ->label('Desain')
+                                            ->label('Design')
                                             ->visible(function ($record) {
                                                 return !empty($record->tanggalPelaksanaanKegiatanDesain);
                                             })

@@ -14,7 +14,7 @@ class EkskurHonorImporter
 {
     public static function import(array $data): int
     {
-        $academicYearId = $data['academic_year_id'];
+        $academicYearId = $data['academic_year_id'] ?? null;
         $bulan = isset($data['bulan']) && !empty($data['bulan']) ? (int) $data['bulan'] : null;
         $tahun = isset($data['tahun']) && !empty($data['tahun']) ? (int) $data['tahun'] : null;
         $startDate = $data['start_date'] ?? null;
@@ -28,7 +28,6 @@ class EkskurHonorImporter
                 'X-API-Key' => config('app.ws2_api_key'),
             ])
             ->get($apiUrl, array_filter([
-                'academic_year_id' => $academicYearId,
                 'bulan' => $bulan,
                 'tahun' => $tahun,
             ]));

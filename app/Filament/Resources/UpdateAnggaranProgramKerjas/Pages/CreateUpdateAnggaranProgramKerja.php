@@ -29,7 +29,7 @@ class CreateUpdateAnggaranProgramKerja extends CreateRecord
 
     public $tanggalPelaksanaanKegiatan;
 
-    protected static ?string $title = 'Update Anggaran Program Kerja';
+    protected static ?string $title = 'Update Anggaran Project';
 
     protected static ?string $breadcrumb = 'Update';
 

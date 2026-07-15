@@ -106,10 +106,10 @@ enum StatusFrekuensi: int implements HasLabel
         }
 
         if (is_null($value)) {
-            return false;
+            return true;
         }
 
         $enum = self::tryFrom((int) $value);
-        return $enum ? $enum->isSingleTanggal() : false;
+        return $enum ? $enum->isSingleTanggal() : true;
     }
 }

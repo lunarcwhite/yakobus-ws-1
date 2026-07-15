@@ -46,7 +46,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         } elseif ($user?->hasRole('YAYASAN')) {
             $this->activeTab = 'Eskalasi Yayasan';
         } else {
-            $this->activeTab = 'Submited';
+            $this->activeTab = 'Submitted';
         }
     }
 
@@ -129,7 +129,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         }
 
         return [
-            'Submited' => Tab::make()
+            'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(ApprovalProposal::query()->whereIn('status_approved', StatusApprovalProposal::pendingFinance())->count()),
             'Approved' => Tab::make()
@@ -169,7 +169,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         } else {
             // Keuangan (default)
             match ($this->activeTab) {
-                'Submited' => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
+                'Submitted' => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
                 default => $query->whereIn('status_approved', StatusApprovalProposal::pendingFinance()),
@@ -489,12 +489,14 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             return false;
                         }
                         foreach ($event->tanggalFrekuensiPelaksanaanProject as $freq) {
-                            if ($freq->status_perencanaan !== null ||
+                            if (
+                                $freq->status_perencanaan !== null ||
                                 $freq->panitiaEventPersiapan()->exists() ||
                                 $freq->daftarMateriPersiapan()->exists() ||
                                 $freq->kebutuhanEventPersiapan()->exists() ||
                                 $freq->rundownPersiapan()->exists() ||
-                                $freq->linimasaProgramKerja()->exists()) {
+                                $freq->linimasaProgramKerja()->exists()
+                            ) {
                                 return true;
                             }
                         }
@@ -553,6 +555,6 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                         }
                     }),
             ])
-            ->defaultSort('stamp_diapprove_kepala_unit', 'desc');
+            ->defaultSort('stamp_diapprove_kepala_unit', 'asc');
     }
 }

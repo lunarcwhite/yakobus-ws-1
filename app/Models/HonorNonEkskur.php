@@ -17,16 +17,16 @@ class HonorNonEkskur extends Model
         'id_anggaran_program_kerja',
         'id_employee',
         'nama_employee',
-        'tanggal_mulai',
-        'tanggal_selesai',
+        'tanggal',
+        'jam_mulai',
+        'jam_selesai',
         'jumlah_honor',
         'keterangan',
         'bukti',
     ];
 
     protected $casts = [
-        'tanggal_mulai' => 'date',
-        'tanggal_selesai' => 'date',
+        'tanggal' => 'date',
         'jumlah_honor' => 'float',
     ];
 
@@ -36,9 +36,11 @@ class HonorNonEkskur extends Model
             $orgId = $model->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
             $unitName = $model->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization;
 
-            $tanggal = $model->tanggal_mulai ? $model->tanggal_mulai->format('d M Y') : null;
-            if ($model->tanggal_selesai && $model->tanggal_selesai->ne($model->tanggal_mulai)) {
-                $tanggal .= ' - ' . $model->tanggal_selesai->format('d M Y');
+            $tanggal = $model->tanggal ? $model->tanggal->format('d M Y') : null;
+            if ($model->jam_mulai && $model->jam_selesai) {
+                $jamMulai = \Carbon\Carbon::parse($model->jam_mulai)->format('H:i');
+                $jamSelesai = \Carbon\Carbon::parse($model->jam_selesai)->format('H:i');
+                $tanggal .= " ({$jamMulai} - {$jamSelesai})";
             }
 
             $model->pengajuanHonor()->updateOrCreate([], [

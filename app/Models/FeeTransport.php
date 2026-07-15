@@ -17,4 +17,15 @@ class FeeTransport extends Model
     protected $casts = [
         'jumlah' => 'float',
     ];
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementTransportFeeCacheVersion();
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementTransportFeeCacheVersion();
+        });
+    }
 }

@@ -49,4 +49,15 @@ class Ekstrakurikuler extends Model
     {
         return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
+
+    protected static function booted()
+    {
+        static::saved(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementEkskurRatesCacheVersion();
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Cache\CacheStd::incrementEkskurRatesCacheVersion();
+        });
+    }
 }

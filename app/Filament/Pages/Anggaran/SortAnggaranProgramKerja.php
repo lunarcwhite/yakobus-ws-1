@@ -35,7 +35,7 @@ class SortAnggaranProgramKerja extends Page implements HasActions, HasTable
                 TextColumn::make('No')
                     ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
-                TextColumn::make('id')->label('Id anggaran')
+                TextColumn::make('id')->label('Id budget')
                     ->searchable()
                     ->sortable()
                     ->wrap(),

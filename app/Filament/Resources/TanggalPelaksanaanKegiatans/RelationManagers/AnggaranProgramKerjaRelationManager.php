@@ -479,7 +479,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ->defaultGroup('itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
             ->columns([
                 TextColumn::make('itemAnggaran.nama_item_anggaran')
-                    ->label('Item Anggaran')
+                    ->label('Item Budget')
                     ->searchable()
                     ->sortable()
                     ->description(fn(Model $record): string => $record->keterangan ?? ''),
@@ -695,10 +695,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('view_design_budget_details_header')
-                    ->label('Detail Anggaran Desain')
+                    ->label('Detail Budget Design')
                     ->icon('heroicon-m-eye')
                     ->color('info')
-                    ->modalHeading('Detail Anggaran Awal (Desain) Event')
+                    ->modalHeading('Detail Budget Awal (Design) Event')
                     ->modalWidth('7xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
@@ -737,7 +737,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->modalWidth('3xl')
                     ->schema([
                         Section::make('Rincian budget item')
-                            ->description('Data budget saat ini beserta perbandingannya dengan desain awal.')
+                            ->description('Data budget saat ini beserta perbandingannya dengan design awal.')
                             ->icon('heroicon-m-document-magnifying-glass')
                             ->collapsible()
                             ->compact()
@@ -944,7 +944,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ])
                     ->schema([
                         Section::make('Rincian budget item')
-                            ->description('Data budget saat ini beserta perbandingannya dengan desain awal.')
+                            ->description('Data budget saat ini beserta perbandingannya dengan design awal.')
                             ->icon('heroicon-m-document-magnifying-glass')
                             ->collapsible()
                             ->compact()

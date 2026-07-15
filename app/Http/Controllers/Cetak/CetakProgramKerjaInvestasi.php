@@ -29,7 +29,8 @@ class CetakProgramKerjaInvestasi extends Controller
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');
-        // $filterTahunAjaran = $request->input('tahun_ajaran', 'all');
+        $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
+        $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', 'all');
         $filterBudgetPhase = $request->input('budget_phase', 'all');
 
@@ -54,6 +55,11 @@ class CetakProgramKerjaInvestasi extends Controller
         // Apply filter organization jika ada
         if ($filterOrganization && $filterOrganization != 'all') {
             $query->where('id_organization', $filterOrganization);
+        }
+
+        // Apply filter tahun ajaran jika ada
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $query->where('id_tahun_pelajaran', $filterTahunAjaran);
         }
 
         // Apply filter status jika ada
@@ -102,7 +108,17 @@ class CetakProgramKerjaInvestasi extends Controller
             }
         }
 
-        $selectedTahunAjaran = '2026/2027'; // default
+        $selectedTahunAjaran = 'Semua Tahun Ajaran';
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
+            if ($tahunPelajaranObj) {
+                $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
+            }
+        } else {
+            if ($latestTahunPelajaran) {
+                $selectedTahunAjaran = $latestTahunPelajaran->tahun_pelajaran;
+            }
+        }
 
         // Jika parameter cetak=pdf, generate PDF
         if ($request->has('cetak') && $request->cetak == 'pdf') {
@@ -112,6 +128,7 @@ class CetakProgramKerjaInvestasi extends Controller
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterBudgetPhase' => $filterBudgetPhase,
+                'filterTahunAjaran' => $filterTahunAjaran,
             ];
 
             $pdf = Pdf::loadView('pdf.program-kerja-investasi', $data)
@@ -132,6 +149,7 @@ class CetakProgramKerjaInvestasi extends Controller
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterBudgetPhase' => $filterBudgetPhase,
+                'filterTahunAjaran' => $filterTahunAjaran,
             ];
 
             return Excel::download(new RekapProgramKerjaInvestasiExport($data), 'Rekap_Program_Kerja_Investasi_' . date('Y-m-d') . '.xlsx');
@@ -143,6 +161,7 @@ class CetakProgramKerjaInvestasi extends Controller
             'organizations' => $organizations,
             'programKerjas' => $programKerjas,
             'filterOrganization' => $filterOrganization,
+            'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
             'statusApproval' => $statusApproval,
             'filterBudgetPhase' => $filterBudgetPhase,

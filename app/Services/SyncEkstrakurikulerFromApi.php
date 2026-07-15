@@ -54,6 +54,11 @@ class SyncEkstrakurikulerFromApi
                     $organization = $unitName ? \App\Models\Organization::where('nama_organization', $unitName)->first() : null;
                     $idOrganization = $organization ? $organization->id : null;
 
+                    $prokerIsEkskur = \App\Models\ProkerIsEkskur::whereHas('programKerja', function ($q) use ($idOrganization) {
+                        $q->where('id_organization', $idOrganization);
+                    })->first();
+                    $idProgramKerja = $prokerIsEkskur ? $prokerIsEkskur->id_program_kerja : null;
+
                     // Identifikasi unik berdasarkan UUID dari API
                     Ekstrakurikuler::updateOrCreate(
                         ['ekskur_api_id' => $item['id']],
@@ -69,6 +74,7 @@ class SyncEkstrakurikulerFromApi
                             'deskripsi' => $item['deskripsi'] ?? null,
                             'is_active' => $item['is_active'] ?? null,
                             'id_organization' => $idOrganization,
+                            'id_program_kerja' => $idProgramKerja,
                         ]
                     );
 

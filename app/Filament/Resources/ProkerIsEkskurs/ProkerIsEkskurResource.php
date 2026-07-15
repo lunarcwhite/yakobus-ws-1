@@ -61,7 +61,7 @@ class ProkerIsEkskurResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('Program Kerja Ekstrakurikuler')
+            ->recordTitleAttribute('Project Ekstrakurikuler')
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')

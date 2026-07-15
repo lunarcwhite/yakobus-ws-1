@@ -79,7 +79,7 @@ class ListFrekuensiPenggunaanAnggaran extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Nama Kegiatan / Event')
+                    ->label('Nama Event')
                     ->description(fn($record) => $record->nama_sub_kegiatan ?? null)
                     ->searchable()
                     ->sortable(),
@@ -135,7 +135,7 @@ class ListFrekuensiPenggunaanAnggaran extends Page implements HasTable
                     ->visible(
                         fn($record) => $record->status_perencanaan == \App\Enums\StatusPerencanaan::APPROVED
                     )
-                    ->label('Lihat Penggunaan Anggaran')
+                    ->label('Lihat Penggunaan Budget')
                     ->url(fn($record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-penggunaan-anggaran', ['record' => $record->id])),
                 ViewAction::make()
                     ->hidden(

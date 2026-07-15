@@ -66,12 +66,12 @@ class ViewLpj extends ViewRecord
     {
         return [
             Action::make('import_penggunaan_anggaran')
-                ->label('Import dari Penggunaan Anggaran')
+                ->label('Import dari Penggunaan Budget')
                 ->color('warning')
                 ->icon('heroicon-o-arrow-down-on-square-stack')
                 ->requiresConfirmation()
-                ->modalHeading('Import Data Penggunaan Anggaran')
-                ->modalDescription('Apakah Anda yakin ingin mengimport data dari Nota Penggunaan Anggaran dan Penggunaan Anggaran? Data baru akan ditambahkan tanpa menghapus data realisasi yang sudah ada.')
+                ->modalHeading('Import Data Penggunaan Budget')
+                ->modalDescription('Apakah Anda yakin ingin mengimport data dari Nota Penggunaan Budget dan Penggunaan Budget? Data baru akan ditambahkan tanpa menghapus data realisasi yang sudah ada.')
                 ->action(function (Model $record) {
                     DB::transaction(function () use ($record) {
                         // 1. Map of old nota ID => new nota model

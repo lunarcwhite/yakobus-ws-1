@@ -74,7 +74,7 @@ class DashboardAnggaran extends Page
                     Grid::make(4)
                         ->schema([
                             Select::make('budget_filter')
-                                ->label('Filter Kategori/Tipe Anggaran')
+                                ->label('Filter Kategori/Tipe Budget')
                                 ->options([
                                     'exclude_all' => 'Hanya SPP',
                                     'exclude_bos' => 'Kecualikan dana BOS',
@@ -91,8 +91,8 @@ class DashboardAnggaran extends Page
                                 ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
                                 ->default(false),
                             Toggle::make('only_budgeted')
-                                ->label('Hanya Event Beranggaran')
-                                ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki anggaran.')
+                                ->label('Hanya Event Berbudget')
+                                ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki budget.')
                                 ->default(true),
                         ])
                 ])->columnSpanFull()

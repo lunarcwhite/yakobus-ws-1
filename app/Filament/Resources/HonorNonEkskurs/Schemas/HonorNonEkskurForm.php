@@ -10,6 +10,8 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
@@ -64,27 +66,72 @@ class HonorNonEkskurForm
 
                 Fieldset::make('Periode & Nominal')
                     ->schema([
-                        DatePicker::make('tanggal_mulai')
-                            ->label('Tanggal Mulai')
-                            ->displayFormat('d M Y')
-                            ->native(false)
-                            ->live(true)
-                            ->afterStateUpdated(function (Get $get, Set $set, $state) {
-                                if (empty($get('tanggal_selesai'))) {
-                                    $set('tanggal_selesai', $state);
-                                }
+                        Repeater::make('detail_pertemuan')
+                            ->label('Tanggal Kegiatan')
+                            ->schema([
+                                DatePicker::make('tanggal')
+                                    ->label('Tanggal Kegiatan')
+                                    ->displayFormat('d M Y')
+                                    ->native(false)
+                                    ->required(),
+                                TimePicker::make('jam_mulai')
+                                    ->label('Jam Mulai')
+                                    ->native(false)
+                                    ->required(),
+                                TimePicker::make('jam_selesai')
+                                    ->label('Jam Selesai')
+                                    ->native(false)
+                                    ->required(),
+                            ])
+                            ->columns(3)
+                            ->addActionLabel('Tambah Tanggal Kegiatan')
+                            ->visible(fn($context) => $context === 'create')
+                            ->live()
+                            ->afterStateUpdated(function (Get $get, Set $set) {
+                                $pertemuan = $get('detail_pertemuan') ?? [];
+                                $count = count($pertemuan);
+                                $anggaran = (float) preg_replace('/[^0-9.]/', '', (string) ($get('anggaran_per_pertemuan') ?? 0));
+                                $set('jumlah_honor', $count * $anggaran);
                             })
-                            ->required(),
+                            ->columnSpanFull(),
 
-                        DatePicker::make('tanggal_selesai')
-                            ->label('Tanggal Selesai')
+                        TextInput::make('anggaran_per_pertemuan')
+                            ->label('Anggaran per pertemuan')
+                            ->moneyInput()
+                            ->required()
+                            ->visible(fn($context) => $context === 'create')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                $pertemuan = $get('detail_pertemuan') ?? [];
+                                $count = count($pertemuan);
+                                $anggaran = (float) preg_replace('/[^0-9.]/', '', (string) $state);
+                                $set('jumlah_honor', $count * $anggaran);
+                            }),
+
+                        DatePicker::make('tanggal')
+                            ->label('Tanggal Kegiatan')
                             ->displayFormat('d M Y')
                             ->native(false)
-                            ->required(),
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
+
+                        TimePicker::make('jam_mulai')
+                            ->label('Jam Mulai')
+                            ->native(false)
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
+
+                        TimePicker::make('jam_selesai')
+                            ->label('Jam Selesai')
+                            ->native(false)
+                            ->required()
+                            ->visible(fn($context) => $context !== 'create'),
 
                         TextInput::make('jumlah_honor')
-                            ->label('Jumlah Honor')
+                            ->label(fn($context) => $context === 'create' ? 'Total Anggaran (Otomatis)' : 'Jumlah Honor')
                             ->moneyInput()
+                            ->disabled(fn($context) => $context === 'create')
+                            ->dehydrated()
                             ->live(onBlur: true)
                             ->required()
                             ->rules([

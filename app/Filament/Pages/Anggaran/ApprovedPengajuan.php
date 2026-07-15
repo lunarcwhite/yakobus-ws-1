@@ -152,7 +152,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->label('Budget item'),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
-                    ->label('Keterangan kebutuhan anggaran')
+                    ->label('Keterangan kebutuhan budget')
                     ->searchable(),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')

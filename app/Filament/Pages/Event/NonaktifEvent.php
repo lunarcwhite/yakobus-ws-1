@@ -25,7 +25,7 @@ use UnitEnum;
 class NonaktifEvent extends Page implements HasActions, HasTable
 {
     use InteractsWithTable;
-    // use HasPageShield;
+    use HasPageShield;
 
     protected string $view = 'filament.pages.event.nonaktif-event';
 
@@ -39,11 +39,11 @@ class NonaktifEvent extends Page implements HasActions, HasTable
 
     protected static ?int $navigationSort = 10;
 
-    public static function canAccess(): bool
-    {
-        $user = auth()->user();
-        return $user && $user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT']);
-    }
+    // public static function canAccess(): bool
+    // {
+    //     $user = auth()->user();
+    //     return $user && $user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT']);
+    // }
 
     public function table(Table $table): Table
     {

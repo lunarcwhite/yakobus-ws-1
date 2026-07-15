@@ -136,7 +136,6 @@ class ArchiveLaporanKehadiranPelatihEkskur extends Page implements HasForms
                     'X-API-Key' => config('app.ws2_api_key'),
                 ])
                 ->get($apiUrl, array_filter([
-                    'academic_year_id' => $this->academic_year_id,
                     'bulan' => $this->bulan,
                     'tahun' => $this->tahun,
                     'unit_id' => $this->unit_id,

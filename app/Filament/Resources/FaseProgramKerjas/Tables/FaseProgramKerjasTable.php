@@ -16,10 +16,10 @@ class FaseProgramKerjasTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => QueryUtils::forOrganization($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query, 'programKerja'))
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('faseAktifitas.fase')
@@ -71,7 +71,7 @@ class FaseProgramKerjasTable
             ->filters([
                 SelectFilter::make('programKerja')
                     ->relationship('programKerja', 'nama_program_kerja')
-                    ->label('Program Kerja')
+                    ->label('Project')
                     ->searchable()
                     ->preload(),
 

@@ -141,13 +141,13 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                         default => 'gray',
                     })
                     ->formatStateUsing(fn(string $state): string => match ($state) {
-                        'Planning' => 'Perencanaan',
-                        'Preparation' => 'Persiapan',
+                        'Planning' => 'Planning',
+                        'Preparation' => 'Preparation',
                         default => $state,
                     })
                     ->placeholder('-'),
                 TextColumn::make('kegiatan')
-                    ->label('Kegiatan')
+                    ->label('Event')
                     ->wrap()
                     ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {

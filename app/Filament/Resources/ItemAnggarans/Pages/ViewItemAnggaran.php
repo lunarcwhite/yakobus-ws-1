@@ -38,7 +38,7 @@ class ViewItemAnggaran extends ViewRecord
                     ->schema([
                         TextEntry::make('id'),
                         TextEntry::make('programKerja.nama_program_kerja')
-                            ->label('Nama Program Kerja')
+                            ->label('Nama Project')
                             ->url(function (Get $get) {
                                 $idAnggaran = $get('id');
                                 return AnggaranProgramKerjaResource::getUrl('edit', ['record' => $idAnggaran]);

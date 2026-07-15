@@ -36,7 +36,7 @@ class TanggalPelaksanaanKegiatanRelationManager extends RelationManager
             ->recordTitleAttribute('nama_kegiatan')
             ->columns([
                 TextColumn::make('nama_kegiatan')
-                    ->label('Nama Kegiatan')
+                    ->label('Nama Event')
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('frekuensi')

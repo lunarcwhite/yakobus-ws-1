@@ -18,6 +18,7 @@ class RundownEventFrekuensiPersiapan extends Model
         'lokasi',
         'aktual_mulai',
         'aktual_selesai',
+        'aktual_tanggal',
         'materi_tersampaikan',
     ];
 

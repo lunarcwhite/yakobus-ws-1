@@ -22,7 +22,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
 {
     protected static string $relationship = 'notaRealisasiAnggaran';
 
-    protected static ?string $title = 'Nota Realisasi Anggaran';
+    protected static ?string $title = 'Nota Realisasi Budget';
 
     protected $listeners = [
         'refreshRelation' => 'refreshRelation',
@@ -43,7 +43,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
 
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
-        return Tab::make('Nota Realisasi Anggaran')
+        return Tab::make('Nota Realisasi Budget')
             ->icon('heroicon-o-document-text');
     }
 
@@ -66,7 +66,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                     ->downloadable()
                     ->columnSpanFull(),
                 Select::make('kategoriItemAnggaran')
-                    ->label('Kategori Item Anggaran Terkait')
+                    ->label('Kategori Item Budget Terkait')
                     ->relationship('kategoriItemAnggaran', 'nama_kategori_item_anggaran')
                     ->multiple()
                     ->preload()

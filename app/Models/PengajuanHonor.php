@@ -70,7 +70,7 @@ class PengajuanHonor extends Model
                 if ($model->submitted_at) {
                     $fallbackYear = $model->submitted_at->year;
                 } elseif ($model->honorable) {
-                    $meetingDate = $model->honorable->tanggal_mulai ?? $model->honorable->tanggal_pertemuan ?? null;
+                    $meetingDate = $model->honorable->tanggal ?? $model->honorable->tanggal_mulai ?? $model->honorable->tanggal_pertemuan ?? null;
                     if ($meetingDate) {
                         $fallbackYear = \Carbon\Carbon::parse($meetingDate)->year;
                     }
@@ -96,7 +96,15 @@ class PengajuanHonor extends Model
                 }
             }
 
+            // Sync bulan to honorable model if they differ
+            if ($model->wasChanged('bulan') && $model->honorable) {
+                if ($model->honorable->bulan != $model->bulan) {
+                    $model->honorable()->update(['bulan' => $model->bulan]);
+                }
+            }
+
             $model->clearBudgetCache();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
 
         static::deleted(function ($model) {
@@ -107,6 +115,7 @@ class PengajuanHonor extends Model
             }
 
             $model->clearBudgetCache();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
     }
 

@@ -13,8 +13,8 @@ enum StatusCatatan: int implements HasLabel, HasColor
     public function getLabel(): ?string
     {
         return match ($this) {
-            self::AKTIF => 'Aktiv',
-            self::TIDAK_AKTIF => 'Tidak aktiv',
+            self::AKTIF => 'Active',
+            self::TIDAK_AKTIF => 'Non Active',
         };
     }
 

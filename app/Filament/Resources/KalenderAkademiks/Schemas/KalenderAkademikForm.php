@@ -41,7 +41,7 @@ class KalenderAkademikForm
                         ->relationship('programKerja', 'nama_program_kerja', fn (Builder $query) => $query->where('id_organization', auth()->user()->id_organization))
                         ->multiple()
                         ->preload()
-                        ->label('Pilih Program Kerja yang akan ditampilkan'),
+                        ->label('Pilih Project yang akan ditampilkan'),
                 ]),
 
                 Section::make('Potensi Bentrok Jadwal')->schema([

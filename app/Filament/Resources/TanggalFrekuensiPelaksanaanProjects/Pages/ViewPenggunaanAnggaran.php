@@ -69,14 +69,14 @@ class ViewPenggunaanAnggaran extends ViewRecord
                             })
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('total_penggunaan')
-                            ->label('Total Penggunaan Anggaran')
+                            ->label('Total Penggunaan Budget')
                             ->color('primary')
                             ->state(function ($record) {
                                 return $record->penggunaanAnggaran()->sum('jumlah');
                             })
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('sisa_anggaran')
-                            ->label('Sisa Anggaran')
+                            ->label('Sisa Budget')
                             ->color(function ($record) {
                                 $totalPengajuan = $record->pengajuanPencairanAnggaran()
                                     ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)

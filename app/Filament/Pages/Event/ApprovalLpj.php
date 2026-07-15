@@ -5,8 +5,6 @@ namespace App\Filament\Pages\Event;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\ApprovalLpj as ApprovalLpjModel;
-use App\Models\TanggalFrekuensiPelaksanaanProject;
-use App\Models\RealisasiAnggaran;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
@@ -18,13 +16,11 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 class ApprovalLpj extends Page implements HasActions, HasTable
@@ -38,9 +34,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     {
         $user = auth()->user();
         if ($user?->hasRole('KEUANGAN')) {
-            $this->activeTab = 'Submited Keuangan';
+            $this->activeTab = 'Submitted to Finance';
         } else {
-            $this->activeTab = 'Submited';
+            $this->activeTab = 'Submitted';
         }
     }
 
@@ -97,7 +93,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user->hasRole('KEUANGAN')) {
             return [
-                'Submited Keuangan' => Tab::make()
+                'Submitted to Finance' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
                     ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count()),
                 'Approved' => Tab::make()
@@ -112,7 +108,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         // Default: Kepala Unit
         $orgId = $user?->id_organization;
         return [
-            'Submited' => Tab::make()
+            'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     ApprovalLpjModel::query()
@@ -150,7 +146,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
         if ($user?->hasRole('KEUANGAN')) {
             match ($this->activeTab) {
-                'Submited Keuangan' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                'Submitted to Finance' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
@@ -161,7 +157,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
             $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
 
             match ($this->activeTab) {
-                'Submited' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+                'Submitted' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
                 'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_FINANCE]),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
@@ -318,18 +314,18 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         $schema = [];
 
                         if ($sisa_budget > 0) {
-                            $schema[] = Section::make('Sisa Anggaran LPJ')
-                                ->description('Ditemukan sisa anggaran dari realisasi LPJ.')
+                            $schema[] = Section::make('Sisa Budget LPJ')
+                                ->description('Ditemukan sisa budget dari realisasi LPJ.')
                                 ->schema([
                                     \Filament\Forms\Components\Placeholder::make('sisa_budget_info')
-                                        ->label('Informasi Anggaran')
+                                        ->label('Informasi Budget')
                                         ->content(new HtmlString(
                                             "Total Budget: <strong>Rp " . number_format($budget_cair, 0, ',', '.') . "</strong><br>" .
                                                 "Total Realisasi LPJ: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
                                                 "Sisa Budget: <strong>Rp " . number_format($sisa_budget, 0, ',', '.') . "</strong>"
                                         )),
                                     \Filament\Forms\Components\Toggle::make('input_sisa_lpj_ke_cash_in')
-                                        ->label('Masukkan sisa anggaran LPJ ke Cash In')
+                                        ->label('Masukkan sisa budget LPJ ke Cash In')
                                         ->default(true)
                                         ->live(),
                                     \Filament\Forms\Components\Select::make('jenis_pengembalian_sisa_lpj')

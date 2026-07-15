@@ -95,7 +95,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->columnSpanFull(),
 
                 Select::make('preset_pencairan')
-                    ->label('Salin data dari Pencairan Anggaran')
+                    ->label('Salin data dari Pencairan Budget')
                     ->options(function ($livewire) {
                         return $livewire->getOwnerRecord()->pengajuanPencairanAnggaran()
                             ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
@@ -138,7 +138,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ])
                     ->required(),
                 Select::make('id_nota_penggunaan_anggaran')
-                    ->label('Nota Penggunaan Anggaran')
+                    ->label('Nota Penggunaan Budget')
                     ->options(fn($livewire) => \App\Models\NotaPenggunaanAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $livewire->getOwnerRecord()->id)->pluck('nama_nota', 'id')->toArray())
                     ->searchable()
                     ->preload(),

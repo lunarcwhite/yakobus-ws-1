@@ -48,10 +48,13 @@ class HonorEkskur extends Model
                 'source' => 'Ekskur',
                 'tanggal' => $tanggal,
             ]);
+
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
 
         static::deleted(function ($model) {
             $model->pengajuanHonor()?->delete();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });
     }
 

@@ -79,7 +79,7 @@ class ListFrekuensiPelaksanaan extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
-                    ->label('Nama Kegiatan / Event')
+                    ->label('Nama Event')
                     ->description(fn($record) => $record->nama_sub_kegiatan ?? null)
                     ->searchable()
                     ->sortable(),

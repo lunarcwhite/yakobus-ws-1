@@ -73,11 +73,11 @@ class EkstrakurikulerForm
                 Section::make('Relasi Project')
                     ->schema([
                         Select::make('id_program_kerja')
-                            ->label('Program Kerja')
+                            ->label('Project')
                             ->relationship(
                                 name: 'programKerja',
                                 titleAttribute: 'nama_program_kerja',
-                                modifyQueryUsing: fn($query) => $query->with('organization'),
+                                modifyQueryUsing: fn($query) => $query->whereHas('prokerIsEkskur')->with('organization'),
                             )
                             ->getOptionLabelFromRecordUsing(
                                 fn($record) => "{$record->nama_program_kerja} ({$record->organization?->nama_organization})"

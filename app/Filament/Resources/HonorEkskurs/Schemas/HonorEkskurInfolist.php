@@ -46,7 +46,7 @@ class HonorEkskurInfolist
                                 ->label('Unit/Divisi')
                                 ->icon('heroicon-m-building-office'),
                             TextEntry::make('nama_program_api')
-                                ->label('Program Kerja')
+                                ->label('Project')
                                 ->icon('heroicon-m-briefcase')
                                 ->formatStateUsing(
                                     fn($state, HonorEkskur $record) => $record->programKerja?->nama_program_kerja

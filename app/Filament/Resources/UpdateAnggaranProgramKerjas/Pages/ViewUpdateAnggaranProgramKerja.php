@@ -68,10 +68,10 @@ class ViewUpdateAnggaranProgramKerja extends ViewRecord
             }),
 
             Action::make('cetak_anggaran')
-                ->label('Cetak Anggaran')
+                ->label('Cetak Budget')
                 ->icon('heroicon-o-printer')
                 ->color('info')
-                ->modalHeading('Preview Anggaran')
+                ->modalHeading('Preview Budget')
                 ->modalWidth('7xl')
                 ->modalContent(fn ($record) => view('pdf.anggaran-program-preview', ['record' => $programKerja]))
                 ->modalSubmitAction(false)

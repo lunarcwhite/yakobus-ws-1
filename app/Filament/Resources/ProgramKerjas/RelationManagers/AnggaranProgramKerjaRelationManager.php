@@ -49,7 +49,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ]))
             ->columns([
                 TextColumn::make('itemAnggaran.nama_item_anggaran')
-                    ->label('Item Anggaran')
+                    ->label('Item Budget')
                     ->searchable()
                     ->sortable()
                     ->description(fn(Model $record): string => $record->keterangan ?? ''),

@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Siswas\Tables;
 
+use App\Models\Organization;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Table;
-
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 
@@ -33,7 +33,7 @@ class SiswasTable
                 TextColumn::make('kelas.nama_kelas')
                     ->label('Tingkat')
                     ->sortable(),
-                TextColumn::make('employee.nama')
+                TextColumn::make('branchKelas.employee.nama')
                     ->label('Wali Kelas'),
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Pelajaran'),
@@ -41,7 +41,10 @@ class SiswasTable
             ->filters([
                 SelectFilter::make('id_organization')
                     ->label('Unit')
-                    ->relationship('organization', 'nama_organization'),
+                    ->options(function () {
+
+                        return Organization::pendidikan()->pluck('nama_organization', 'id');
+                    }),
                 SelectFilter::make('id_kelas')
                     ->label('Tingkat')
                     ->relationship('kelas', 'nama_kelas'),

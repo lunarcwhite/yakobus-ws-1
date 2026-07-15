@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cetak Program Kerja Investasi</title>
+    <title>Cetak Project Investasi</title>
     <style>
         * {
             margin: 0;
@@ -261,7 +261,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📊 Cetak Program Kerja Investasi</h1>
+            <h1>📊 Cetak Project Investasi</h1>
             <p>Yayasan Santo Yakobus</p>
         </div>
 
@@ -290,6 +290,18 @@
                             </option>
                             @endforeach
                             @endif
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tahun_ajaran">Tahun Ajaran</label>
+                        <select name="tahun_ajaran" id="tahun_ajaran">
+                            <option value="all" {{ $filterTahunAjaran == 'all' ? 'selected' : '' }}>Semua Tahun Ajaran</option>
+                            @foreach ($tahunAjarans as $tahun)
+                            <option value="{{ $tahun->id }}" {{ $filterTahunAjaran == $tahun->id ? 'selected' : '' }}>
+                                {{ $tahun->tahun_pelajaran }}
+                            </option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -390,7 +402,7 @@
                                 $valBos = $programKerja->custom_val_bos;
                             } else {
                                 $totalAnggaranBaris = $anggaran->sum('total_budget_line');
-                                $valSpp = $anggaran->where('id_sumber_dana', $idSpp)->sum('total_budget_line');
+                                $valSpp = $anggaran->filter(fn($item) => $item->id_sumber_dana == $idSpp || is_null($item->id_sumber_dana))->sum('total_budget_line');
                                 $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
                             }
 

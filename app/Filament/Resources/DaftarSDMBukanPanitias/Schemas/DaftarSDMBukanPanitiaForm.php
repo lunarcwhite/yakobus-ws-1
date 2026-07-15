@@ -15,7 +15,7 @@ class DaftarSDMBukanPanitiaForm
     {
         return $schema
             ->components([
-                Section::make('Program Kerja')->schema([
+                Section::make('Project')->schema([
                     Select::make('id_program_kerja')
                         ->hiddenLabel()
                         ->searchable()

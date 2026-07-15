@@ -626,30 +626,42 @@ class PenjadwalanPublicApiController extends Controller
 
     public function getCategories()
     {
-        $categories = PenjadwalanKategori::orderBy('priority', 'asc')->get();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:categories:{$cacheVersion}";
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Get categories successfully',
-            'data' => $categories->map(function ($cat) {
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            $categories = PenjadwalanKategori::orderBy('priority', 'asc')->get();
+            return $categories->map(function ($cat) {
                 return [
                     'id' => $cat->id,
                     'name' => $cat->name,
                     'color' => $cat->color,
                     'priority' => $cat->priority,
                 ];
-            }),
+            });
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get categories successfully',
+            'data' => $data,
         ], 200);
     }
 
     public function getKelas(Request $request)
     {
         try {
-            $kelas = Kelas::with(['organization', 'jenjang'])
-                ->when($request->has('id_organization'), function ($query) use ($request) {
-                    $query->where('id_organization', $request->input('id_organization'));
-                })
-                ->get();
+            $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+            $queryParams = md5(json_encode($request->all()));
+            $cacheKey = "penjadwalan_global:kelas:{$cacheVersion}:q_{$queryParams}";
+
+            $kelas = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
+                return Kelas::with(['organization', 'jenjang'])
+                    ->when($request->has('id_organization'), function ($query) use ($request) {
+                        $query->where('id_organization', $request->input('id_organization'));
+                    })
+                    ->get();
+            });
 
             return response()->json([
                 'success' => true,
@@ -667,165 +679,195 @@ class PenjadwalanPublicApiController extends Controller
 
     public function getConflictedCount(Request $request)
     {
-        $isSuperUser = in_array($request->input('role'), ['SUPER_ADMIN', 'PLH']);
-        $userOrgId = $request->input('id_organization');
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion() . '_' 
+            . \App\Utils\Cache\CacheStd::getProjectsCacheVersion() . '_' 
+            . \App\Utils\Cache\CacheStd::getActivitiesCacheVersion();
+        $queryParams = md5(json_encode($request->all()));
+        $cacheKey = "penjadwalan_global:conflicted_count:{$cacheVersion}:q_{$queryParams}";
 
-        $year = $request->year;
-        $startDate = $request->start_date;
-        $endDate = $request->end_date;
-        $kategori = $request->kategori;
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
+            $isSuperUser = in_array($request->input('role'), ['SUPER_ADMIN', 'PLH']);
+            $userOrgId = $request->input('id_organization');
 
-        $units = Organization::yangDitampilkan()->get();
-        $engine = app(ConflictMatrixEngine::class);
+            $year = $request->year;
+            $startDate = $request->start_date;
+            $endDate = $request->end_date;
+            $kategori = $request->kategori;
 
-        $engine->eventQueryModifier = function ($query) use (
-            $year,
-            $startDate,
-            $endDate,
-            $kategori
-        ) {
-            if ($year) {
-                $query->where(function ($q) use ($year) {
-                    $q->whereYear('tanggal_mulai_kegiatan', '<=', $year)
-                        ->whereYear('tanggal_selesai_kegiatan', '>=', $year);
-                });
-            }
+            $units = Organization::yangDitampilkan()->get();
+            $engine = app(ConflictMatrixEngine::class);
 
-            if ($startDate && $endDate) {
-                $query->where(function ($q) use ($startDate, $endDate) {
-                    $q->whereBetween('tanggal_mulai_kegiatan', [$startDate, $endDate])
-                        ->orWhereBetween('tanggal_selesai_kegiatan', [$startDate, $endDate])
-                        ->orWhere(function ($q2) use ($startDate, $endDate) {
-                            $q2->where('tanggal_mulai_kegiatan', '<=', $startDate)
-                                ->where('tanggal_selesai_kegiatan', '>=', $endDate);
-                        });
-                });
-            } else {
-                if ($startDate) {
-                    $query->where('tanggal_selesai_kegiatan', '>=', $startDate);
-                }
-                if ($endDate) {
-                    $query->where('tanggal_mulai_kegiatan', '<=', $endDate);
-                }
-            }
-
-            if ($kategori) {
-                $query->whereHas('programKerja', function ($q) use ($kategori) {
-                    $q->where('kategori', $kategori);
-                });
-            }
-        };
-
-        $conflictedActivityIds = [];
-        $conflictedFoundationIds = [];
-        $totalConflicts = 0;
-
-        foreach ($units as $unitA) {
-            foreach ($units as $unitB) {
-                if ($unitA->id >= $unitB->id) {
-                    continue;
+            $engine->eventQueryModifier = function ($query) use (
+                $year,
+                $startDate,
+                $endDate,
+                $kategori
+            ) {
+                if ($year) {
+                    $query->where(function ($q) use ($year) {
+                        $q->whereYear('tanggal_mulai_kegiatan', '<=', $year)
+                            ->whereYear('tanggal_selesai_kegiatan', '>=', $year);
+                    });
                 }
 
-                if (!$isSuperUser) {
-                    if ($unitA->id != $userOrgId && $unitB->id != $userOrgId) {
-                        continue;
+                if ($startDate && $endDate) {
+                    $query->where(function ($q) use ($startDate, $endDate) {
+                        $q->whereBetween('tanggal_mulai_kegiatan', [$startDate, $endDate])
+                            ->orWhereBetween('tanggal_selesai_kegiatan', [$startDate, $endDate])
+                            ->orWhere(function ($q2) use ($startDate, $endDate) {
+                                $q2->where('tanggal_mulai_kegiatan', '<=', $startDate)
+                                    ->where('tanggal_selesai_kegiatan', '>=', $endDate);
+                            });
+                    });
+                } else {
+                    if ($startDate) {
+                        $query->where('tanggal_selesai_kegiatan', '>=', $startDate);
+                    }
+                    if ($endDate) {
+                        $query->where('tanggal_mulai_kegiatan', '<=', $endDate);
                     }
                 }
 
-                $rows = $engine->buildConflictsBetween($unitA->id, $unitB->id);
-                $totalConflicts += count($rows);
-            }
-        }
+                if ($kategori) {
+                    $query->whereHas('programKerja', function ($q) use ($kategori) {
+                        $q->where('kategori', $kategori);
+                    });
+                }
+            };
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Conflicted entities count retrieved successfully',
-            'data' => [
+            $conflictedActivityIds = [];
+            $conflictedFoundationIds = [];
+            $totalConflicts = 0;
+
+            foreach ($units as $unitA) {
+                foreach ($units as $unitB) {
+                    if ($unitA->id >= $unitB->id) {
+                        continue;
+                    }
+
+                    if (!$isSuperUser) {
+                        if ($unitA->id != $userOrgId && $unitB->id != $userOrgId) {
+                            continue;
+                        }
+                    }
+
+                    $rows = $engine->buildConflictsBetween($unitA->id, $unitB->id);
+                    $totalConflicts += count($rows);
+                }
+            }
+
+            return [
                 'year' => $year ?? 'all',
                 'total_conflicts' => $totalConflicts,
                 'breakdown' => [
                     'activities' => $totalConflicts,
                     'foundation_days' => 0,
                 ],
-            ],
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Conflicted entities count retrieved successfully',
+            'data' => $data,
         ], 200);
     }
 
     public function getHolidays()
     {
-        $holidays = PenjadwalanHariLibur::orderBy('start_date', 'asc')->get();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:holidays:{$cacheVersion}";
 
-        $mapped = $holidays->map(function ($holiday) {
-            return [
-                'id' => (string) $holiday->id,
-                'name' => $holiday->name,
-                'startDate' => $holiday->start_date,
-                'endDate' => $holiday->end_date,
-                'description' => $holiday->description,
-            ];
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            $holidays = PenjadwalanHariLibur::orderBy('start_date', 'asc')->get();
+
+            return $holidays->map(function ($holiday) {
+                return [
+                    'id' => (string) $holiday->id,
+                    'name' => $holiday->name,
+                    'startDate' => $holiday->start_date,
+                    'endDate' => $holiday->end_date,
+                    'description' => $holiday->description,
+                ];
+            });
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Get holidays successfully',
-            'data' => $mapped,
+            'data' => $data,
         ], 200);
     }
 
     public function getFoundationDays()
     {
-        $foundationDays = PenjadwalanHariPondasi::orderBy('start_date', 'asc')->get();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:foundation_days:{$cacheVersion}";
 
-        $mapped = $foundationDays->map(function ($item) {
-            return [
-                'id' => (string) $item->id,
-                'name' => $item->name,
-                'startDate' => $item->start_date,
-                'endDate' => $item->end_date,
-                'description' => $item->description,
-            ];
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            $foundationDays = PenjadwalanHariPondasi::orderBy('start_date', 'asc')->get();
+
+            return $foundationDays->map(function ($item) {
+                return [
+                    'id' => (string) $item->id,
+                    'name' => $item->name,
+                    'startDate' => $item->start_date,
+                    'endDate' => $item->end_date,
+                    'description' => $item->description,
+                ];
+            });
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Get foundation days successfully',
-            'data' => $mapped,
+            'data' => $data,
         ], 200);
     }
 
     public function getUnits()
     {
-        $units = Organization::yangPerluDitampilkan()->get();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:units:{$cacheVersion}";
 
-        $mapped = $units->map(function ($unit) {
-            return [
-                'id' => $unit->id,
-                'name' => $unit->nama_organization,
-            ];
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            $units = Organization::yangPerluDitampilkan()->get();
+
+            return $units->map(function ($unit) {
+                return [
+                    'id' => $unit->id,
+                    'name' => $unit->nama_organization,
+                ];
+            });
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Get units successfully',
-            'data' => $mapped,
+            'data' => $data,
         ], 200);
     }
 
     public function getStatusApprovals()
     {
-        $statuses = StatusApproval::cases();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:status_approvals:{$cacheVersion}";
 
-        $mapped = collect($statuses)->map(function ($status) {
-            return [
-                'id' => $status->value,
-                'name' => $status->getLabel(),
-            ];
+        $data = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            $statuses = StatusApproval::cases();
+
+            return collect($statuses)->map(function ($status) {
+                return [
+                    'id' => $status->value,
+                    'name' => $status->getLabel(),
+                ];
+            });
         });
 
         return response()->json([
             'success' => true,
             'message' => 'Get status approvals successfully',
-            'data' => $mapped,
+            'data' => $data,
         ], 200);
     }
 
