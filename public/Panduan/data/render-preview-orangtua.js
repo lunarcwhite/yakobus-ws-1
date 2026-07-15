@@ -962,15 +962,20 @@ function buildPreviewHtml(d) {
       border-collapse: collapse !important;
       margin: 16px 0 !important;
       font-size: 13px;
+      font-style: normal !important;
     }
     .prose table th, .prose table td {
       border: 1px solid #d1d5db !important;
       padding: 8px 12px !important;
       text-align: left !important;
+      font-style: normal !important;
     }
     .prose table th {
       background-color: #f3f4f6 !important;
       font-weight: bold !important;
+    }
+    .prose table em, .prose table i {
+      font-style: italic;
     }
     .prose ol, .prose ul {
       padding-left: 2.5rem !important;
