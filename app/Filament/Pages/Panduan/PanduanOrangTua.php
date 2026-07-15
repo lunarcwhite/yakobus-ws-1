@@ -303,6 +303,7 @@ class PanduanOrangTua extends Page
 
     public function saveDraftAction($draftId, $config)
     {
+        file_put_contents(storage_path('logs/livewire_config_debug.json'), json_encode($config, JSON_PRETTY_PRINT));
         $draft = ModelsPanduanOrangTua::find($draftId);
         if ($draft) {
             // Defensive: Livewire may pass the config as a JSON string; decode to array
@@ -454,16 +455,21 @@ class PanduanOrangTua extends Page
         if (is_string($config)) {
             $decoded = json_decode($config, true);
             if (is_array($decoded)) {
-                return $decoded;
+                $config = $decoded;
+            } else {
+                $config = [];
             }
-            return [];
+        } elseif (is_object($config)) {
+            $config = json_decode(json_encode($config), true) ?: [];
+        } elseif (!is_array($config)) {
+            $config = [];
         }
-        if (is_array($config)) {
-            return $config;
+
+        // Ensure customSectionTitles is always serialized as an object {} instead of an array []
+        if (!isset($config['customSectionTitles']) || (is_array($config['customSectionTitles']) && empty($config['customSectionTitles']))) {
+            $config['customSectionTitles'] = new \stdClass();
         }
-        if (is_object($config)) {
-            return json_decode(json_encode($config), true) ?: [];
-        }
-        return [];
+
+        return $config;
     }
 }
