@@ -8,6 +8,7 @@ use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use App\Models\Employee;
 use App\Models\PanduanOrangTua as ModelsPanduanOrangTua;
+use App\Models\PanduanOrangTuaSnapshot;
 use App\Models\BranchKelas as ModelsBranchKelas;
 use App\Models\PenjadwalanKelas as ModelsPenjadwalanKelas;
 use App\Services\PanduanOrangTuaWordExporter;
@@ -17,6 +18,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Renderless;
 use UnitEnum;
 
 class PanduanOrangTua extends Page
@@ -301,29 +303,85 @@ class PanduanOrangTua extends Page
         return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
     }
 
+    #[Renderless]
     public function saveDraftAction($draftId, $config)
     {
-        file_put_contents(storage_path('logs/livewire_config_debug.json'), json_encode($config, JSON_PRETTY_PRINT));
         $draft = ModelsPanduanOrangTua::find($draftId);
-        if ($draft) {
-            // Defensive: Livewire may pass the config as a JSON string; decode to array
-            // so the 'array' cast on konten_json stores it as a proper JSON object
-            // and properties like customSectionTitles (bab/sub-bab names) persist correctly.
-            $config = $this->normalizeConfig($config);
-
-            $draft->update([
-                'konten_json' => $config,
-            ]);
-            // Sync Livewire properties so re-render uses fresh data
-            $this->initialConfig = $config;
-            $this->savedAt = $draft->updated_at->toISOString();
-            return [
-                'success' => true,
-                'message' => 'Draf berhasil disimpan ke database!',
-                'savedAt' => $this->savedAt,
-            ];
+        if (!$draft) {
+            return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
         }
-        return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+
+        $config = $this->normalizeConfig($config);
+        $draft->update(['konten_json' => $config]);
+        $this->createSnapshot($draft, $config, 'Simpan manual ' . now()->format('d/m/Y H:i'), 'manual');
+
+        $this->initialConfig = $config;
+        $this->savedAt = $draft->updated_at->toISOString();
+
+        return [
+            'success' => true,
+            'message' => 'Draf berhasil disimpan ke database!',
+            'savedAt' => $this->savedAt,
+        ];
+    }
+
+    #[Renderless]
+    public function getSnapshotsAction($draftId)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if (!$draft) {
+            return ['success' => false, 'message' => 'Draf tidak ditemukan.', 'snapshots' => []];
+        }
+
+        $snapshots = $draft->snapshots()
+            ->latest()
+            ->limit(15)
+            ->get(['id', 'label', 'tipe', 'created_at'])
+            ->map(fn ($snapshot) => [
+                'id' => $snapshot->id,
+                'label' => $snapshot->label,
+                'tipe' => $snapshot->tipe,
+                'createdAt' => $snapshot->created_at->toISOString(),
+            ])
+            ->values()
+            ->toArray();
+
+        return ['success' => true, 'snapshots' => $snapshots];
+    }
+
+    #[Renderless]
+    public function restoreSnapshotAction($draftId, $snapshotId)
+    {
+        $draft = ModelsPanduanOrangTua::find($draftId);
+        if (!$draft) {
+            return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
+        }
+
+        $snapshot = $draft->snapshots()->find($snapshotId);
+        if (!$snapshot) {
+            return ['success' => false, 'message' => 'Riwayat versi tidak ditemukan.'];
+        }
+
+        $currentConfig = $this->normalizeConfig($draft->konten_json ?? []);
+        $this->createSnapshot(
+            $draft,
+            $currentConfig,
+            'Sebelum pemulihan ' . now()->format('d/m/Y H:i'),
+            'restore_backup'
+        );
+
+        $restoredConfig = $this->normalizeConfig($snapshot->konten_json);
+        $draft->update(['konten_json' => $restoredConfig]);
+
+        $this->initialConfig = $restoredConfig;
+        $this->savedAt = $draft->updated_at->toISOString();
+
+        return [
+            'success' => true,
+            'message' => 'Draf berhasil dipulihkan ke ' . $snapshot->label . '.',
+            'config' => $restoredConfig,
+            'savedAt' => $this->savedAt,
+        ];
     }
 
     public function createNewVersionAction($unitCode, $name, $config)
@@ -440,6 +498,25 @@ class PanduanOrangTua extends Page
             'filename' => $filename,
             'url' => asset("Panduan/{$filename}") . '?t=' . time(),
         ];
+    }
+
+    private function createSnapshot(ModelsPanduanOrangTua $draft, array $config, string $label, string $type): void
+    {
+        PanduanOrangTuaSnapshot::create([
+            'panduan_orang_tua_id' => $draft->id,
+            'konten_json' => $config,
+            'label' => $label,
+            'tipe' => $type,
+        ]);
+
+        $snapshotIdsToDelete = $draft->snapshots()
+            ->latest()
+            ->pluck('id')
+            ->slice(15);
+
+        if ($snapshotIdsToDelete->isNotEmpty()) {
+            PanduanOrangTuaSnapshot::whereIn('id', $snapshotIdsToDelete)->delete();
+        }
     }
 
     /**
