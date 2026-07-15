@@ -394,17 +394,27 @@ function buildPreviewHtml(d) {
   }
 
   // 1. Cover
-  const cover = `
+  const coverImage = d.schoolInfo.coverImage || '';
+  const cover = coverImage
+    ? `<section class="page cover page-cover-image"><img class="cover-full-image" src="${escapeHtml(coverImage)}" alt="Cover" /></section>`
+    : `
     <section class="page cover">
-      <div class="cover-frame">
+      <div class="cover-bg-pattern"></div>
+      <div class="cover-top-accent"></div>
+      <div class="cover-logo-wrap">
+        <img class="cover-logo" src="/Panduan/Logo-St-Yakobus.png" alt="Logo St. Yakobus" />
+      </div>
+      <div class="cover-body">
         <div class="cover-stamp">${escapeHtml(d.schoolInfo.brand)}</div>
-        <h1 class="cover-title">PANDUAN PERSEKOLAHAN</h1>
+        <div class="cover-ornament"><span></span><span class="orn-dot"></span><span></span></div>
+        <h1 class="cover-title">PANDUAN<br>PERSEKOLAHAN</h1>
         <div class="cover-for">UNTUK ORANG TUA SISWA</div>
+        <div class="cover-divider"></div>
         <div class="cover-sub">${escapeHtml(d.schoolInfo.name)}</div>
         <div class="cover-year">TAHUN AJARAN ${escapeHtml(d.schoolInfo.academic_year)}</div>
         <div class="cover-motto">${escapeHtml(d.schoolInfo.motto)}</div>
         <div class="cover-foot">
-          <p>${escapeHtml(d.schoolInfo.yayasan)}</p>
+          <p class="cover-foot-yayasan">${escapeHtml(d.schoolInfo.yayasan)}</p>
           <p>Kepala Sekolah: ${escapeHtml(d.schoolInfo.kepala_sekolah)}</p>
         </div>
       </div>
@@ -877,16 +887,28 @@ function buildPreviewHtml(d) {
     
     .page { background: white; padding: 56px 56px 44px 56px; margin: 24px auto; max-width: 210mm; min-height: 297mm; box-shadow: 0 4px 16px rgba(0,0,0,0.08); page-break-after: always; box-sizing: border-box; }
     
-    .cover { height: 297mm; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #050F54, #C10800); color: white; padding: 0; border-top: 15px solid #FFD100; }
-    .cover-frame { text-align: center; padding: 40px; border: 4px double rgba(255,255,255,0.4); border-radius: 16px; width: 80%; }
-    .cover-stamp { display: inline-block; padding: 4px 16px; border: 2px solid #FFD100; color: #FFD100; border-radius: 999px; font-weight: 700; letter-spacing: 4px; margin-bottom: 32px; font-size: 14px; text-transform: uppercase; }
-    .cover-title { font-size: 42px; font-weight: 800; letter-spacing: 4px; margin: 0 0 4px 0; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
-    .cover-for { font-size: 20px; font-weight: 600; letter-spacing: 2px; color: #FFD100; margin-bottom: 32px; }
-    .cover-sub { font-size: 26px; font-weight: 600; margin-bottom: 8px; color: white; }
-    .cover-year { font-size: 20px; opacity: 0.9; margin-bottom: 48px; letter-spacing: 2px; color: white; }
-    .cover-motto { font-style: italic; opacity: 0.9; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.4); border-bottom: 1px solid rgba(255,255,255,0.4); padding: 16px 0; margin-bottom: 40px; color: #FFD100; }
-    .cover-foot { font-size: 13px; opacity: 0.9; }
+    .cover { height: 297mm; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(160deg, #030b3a 0%, #071760 30%, #0a1f7a 60%, #050F54 100%); color: white; padding: 0; position: relative; overflow: hidden; border-top: 12px solid #FFD100; }
+    .page-cover-image { background: white; border-top: none; }
+    .cover-full-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .cover-bg-pattern { position: absolute; inset: 0; background: radial-gradient(circle at 20% 80%, rgba(193,8,0,0.18) 0%, transparent 50%), radial-gradient(circle at 85% 15%, rgba(255,209,0,0.08) 0%, transparent 40%), radial-gradient(circle at 60% 60%, rgba(255,255,255,0.03) 0%, transparent 30%); pointer-events: none; }
+    .cover-top-accent { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: linear-gradient(90deg, #FFD100 0%, #FFD100 30%, #C10800 70%, #C10800 100%); pointer-events: none; }
+    .cover-logo-wrap { position: absolute; top: 32px; right: 44px; z-index: 2; background: rgba(255,255,255,0.12); backdrop-filter: blur(6px); border-radius: 14px; padding: 14px 18px; border: 1px solid rgba(255,255,255,0.2); }
+    .cover-logo { display: block; width: 95px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3)); }
+    .cover-body { text-align: center; padding: 40px 48px; position: relative; z-index: 1; max-width: 85%; }
+    .cover-stamp { display: inline-block; padding: 6px 22px; border: 2px solid rgba(255,209,0,0.7); color: #FFD100; border-radius: 999px; font-weight: 700; letter-spacing: 5px; margin-bottom: 28px; font-size: 13px; text-transform: uppercase; background: rgba(255,209,0,0.08); }
+    .cover-ornament { display: flex; align-items: center; gap: 12px; justify-content: center; margin-bottom: 28px; }
+    .cover-ornament span:first-child,
+    .cover-ornament span:last-child { display: block; width: 50px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,209,0,0.6), transparent); }
+    .cover-ornament .orn-dot { display: block; width: 7px; height: 7px; background: #FFD100; border-radius: 50%; flex-shrink: 0; }
+    .cover-title { font-size: 46px; font-weight: 900; letter-spacing: 6px; margin: 0 0 16px 0; color: white; line-height: 1.15; text-shadow: 0 3px 12px rgba(0,0,0,0.25); }
+    .cover-for { font-size: 17px; font-weight: 600; letter-spacing: 4px; color: #FFD100; margin-bottom: 28px; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+    .cover-divider { width: 80px; height: 3px; background: #C10800; margin: 0 auto 28px auto; border-radius: 2px; }
+    .cover-sub { font-size: 24px; font-weight: 700; margin-bottom: 14px; color: white; letter-spacing: 1px; }
+    .cover-year { font-size: 17px; opacity: 0.9; margin-bottom: 36px; letter-spacing: 3px; color: rgba(255,255,255,0.85); font-weight: 500; }
+    .cover-motto { font-style: italic; opacity: 0.9; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.3); border-bottom: 1px solid rgba(255,255,255,0.3); padding: 16px 24px; margin-bottom: 36px; color: rgba(255,255,255,0.8); line-height: 1.6; }
+    .cover-foot { font-size: 13px; opacity: 0.85; }
     .cover-foot p { margin: 4px 0; }
+    .cover-foot-yayasan { font-weight: 700; letter-spacing: 2px; color: #FFD100; font-size: 14px; margin-bottom: 6px !important; }
     
     .sec { font-size: 22px; color: #050F54; border-bottom: 3px solid #FFD100; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
     .sec-no { background: #050F54; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
@@ -1014,6 +1036,7 @@ function buildPreviewHtml(d) {
         height: 297mm;
         min-height: 297mm;
       }
+      .page-cover-image { border-top: none !important; background: white !important; }
       .page::after {
         font-size: 9pt;
       }

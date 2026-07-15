@@ -437,6 +437,54 @@ function openPreview() {
   win.document.close();
 }
 
+// =================== COVER IMAGE ===================
+async function uploadCoverImage() {
+  const input = document.getElementById('cover-image-input');
+  if (!input || !input.files || !input.files[0]) return;
+
+  const file = input.files[0];
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Ukuran gambar maksimal 10MB', 'error');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const csrfToken = document.querySelector('input[name="_token"]')?.value
+    || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+    || (window.Livewire ? window.Livewire.components?.components()?.[0]?.csrfToken : null);
+
+  showToast('⏳ Mengunggah gambar cover...', 'info');
+
+  try {
+    const response = await fetch('/upload-panduan-image', {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-CSRF-TOKEN': csrfToken || '' }
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const result = await response.json();
+
+    if (result && result.location) {
+      CONFIG.schoolInfo.coverImage = result.location;
+      renderSection(); // re-render cover editor to show preview + remove button
+      showToast('✅ Gambar cover berhasil diupload!');
+    } else {
+      showToast('❌ Gagal mengunggah gambar', 'error');
+    }
+  } catch (e) {
+    console.error(e);
+    showToast('❌ Gagal mengunggah gambar: ' + e.message, 'error');
+  }
+}
+
+function removeCoverImage() {
+  CONFIG.schoolInfo.coverImage = '';
+  renderSection();
+  showToast('🗑 Gambar cover dihapus, akan menggunakan cover default');
+}
+
 // =================== CALENDAR REBUILDER ===================
 function formatShortDate(str) {
   if (!str) return '';
@@ -1000,6 +1048,18 @@ const sectionRenderers = {
               <option value="none" ${CONFIG.pageNumberPosition === 'none' ? 'selected' : ''}>Sembunyikan Nomor Halaman</option>
             </select>
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🖼️ Gambar Cover Kustom</div>
+        <p class="text-xs text-gray-500 mb-3">Upload gambar sendiri untuk mengganti tampilan cover default. Kosongkan untuk menggunakan cover bawaan.</p>
+        <div class="flex items-center gap-3 mb-3">
+          <input type="file" id="cover-image-input" accept="image/*" class="field-input" style="flex:1;" onchange="uploadCoverImage()">
+          ${c.coverImage ? `<button type="button" class="btn btn-danger" onclick="removeCoverImage()">🗑 Hapus Gambar Cover</button>` : ''}
+        </div>
+        <div id="cover-image-preview" class="mt-3">
+          ${c.coverImage ? `<img src="${escAttr(c.coverImage)}" alt="Cover Image" style="max-width: 300px; border-radius: 6px; border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">` : '<div class="text-xs text-gray-400 italic">Belum ada gambar cover kustom</div>'}
         </div>
       </div>
 
