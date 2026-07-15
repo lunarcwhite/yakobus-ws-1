@@ -1269,6 +1269,25 @@ const sectionRenderers = {
             </select>
           </div>
         </div>
+
+        <div class="grid grid-cols-4 gap-3 mb-4">
+          <div>
+            <label class="field-label">Margin Atas (mm)</label>
+            <input type="number" class="field-input" value="${CONFIG.pageMargins?.top ?? 20}" min="0" max="60" step="1" oninput="CONFIG.pageMargins = CONFIG.pageMargins || {}; CONFIG.pageMargins.top = parseInt(this.value) || 20; renderSection();">
+          </div>
+          <div>
+            <label class="field-label">Margin Bawah (mm)</label>
+            <input type="number" class="field-input" value="${CONFIG.pageMargins?.bottom ?? 20}" min="0" max="60" step="1" oninput="CONFIG.pageMargins = CONFIG.pageMargins || {}; CONFIG.pageMargins.bottom = parseInt(this.value) || 20; renderSection();">
+          </div>
+          <div>
+            <label class="field-label">Margin Kiri (mm)</label>
+            <input type="number" class="field-input" value="${CONFIG.pageMargins?.left ?? 20}" min="0" max="60" step="1" oninput="CONFIG.pageMargins = CONFIG.pageMargins || {}; CONFIG.pageMargins.left = parseInt(this.value) || 20; renderSection();">
+          </div>
+          <div>
+            <label class="field-label">Margin Kanan (mm)</label>
+            <input type="number" class="field-input" value="${CONFIG.pageMargins?.right ?? 20}" min="0" max="60" step="1" oninput="CONFIG.pageMargins = CONFIG.pageMargins || {}; CONFIG.pageMargins.right = parseInt(this.value) || 20; renderSection();">
+          </div>
+        </div>
       </div>
 
       <div class="card">

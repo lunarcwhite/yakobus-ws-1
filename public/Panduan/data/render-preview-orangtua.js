@@ -476,10 +476,10 @@ function buildPreviewHtml(d) {
       <table class="data">
         <thead>
           <tr>
-            <th class="c" style="width: 50px;">No.</th>
-            <th>Employee Name</th>
-            <th>Job Position</th>
-            <th>Structural Jobs</th>
+            <th class="c" style="width: 55px;">No.</th>
+            <th style="width: 35%;">Employee Name</th>
+            <th style="width: 25%;">Job Position</th>
+            <th style="width: auto;">Structural Jobs</th>
           </tr>
         </thead>
         <tbody>${emps.length === 0 ? `<tr><td colspan="4" class="c">Tidak ada data guru untuk unit ini.</td></tr>` : emps.map((emp, i) => `
@@ -803,13 +803,18 @@ function buildPreviewHtml(d) {
     </div>`;
 
   let cssUrl = "/Kalender/css/preview.css";
+  const pg = d.pageMargins || {};
+  const pageMarginTop = (pg.top ?? 20) + 'mm';
+  const pageMarginRight = (pg.right ?? 20) + 'mm';
+  const pageMarginBottom = (pg.bottom ?? 20) + 'mm';
+  const pageMarginLeft = (pg.left ?? 20) + 'mm';
   const STYLE = `
     * { box-sizing: border-box; }
     body { font-family: 'Inter', 'Calibri', sans-serif; color: #1f2937; line-height: 1.6; margin: 0; background: #f3f4f6; }
-    
+
     @page {
       size: A4;
-      margin: 20mm;
+      margin: ${pageMarginTop} ${pageMarginRight} ${pageMarginBottom} ${pageMarginLeft};
       @bottom-right {
         content: ${d.pageNumberPosition === 'none' || (d.pageNumberPosition || '').startsWith('top-') ? 'none' : "counter(page)"};
         font-family: 'Calibri', 'Inter', sans-serif;
@@ -887,9 +892,18 @@ function buildPreviewHtml(d) {
     }
     /* System tables keep rows intact. Rich-text tables are allowed to flow naturally;
        copied inline page-break/height styles must not force one row per page. */
-    table.data, table.kal-table, .prose table { break-inside: auto; page-break-inside: auto; }
-    table.data thead, table.kal-table thead, .prose table thead { display: table-header-group; }
+    .wrap table { break-inside: auto; page-break-inside: auto; }
+    .wrap table thead { display: table-header-group; }
     table.data tr, table.kal-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .wrap table.paged-columns-locked { width: 100% !important; table-layout: fixed !important; }
+    .wrap table.paged-columns-locked colgroup { display: table-column-group; }
+    .wrap table.paged-columns-locked col { min-width: 0 !important; }
+    .wrap table.paged-columns-locked td,
+    .wrap table.paged-columns-locked th {
+      width: auto !important;
+      min-width: 0 !important;
+      overflow-wrap: anywhere;
+    }
     .prose table tr {
       height: auto !important;
       min-height: 0 !important;
@@ -948,6 +962,8 @@ function buildPreviewHtml(d) {
     table.data.compact { font-size: 11.5px; }
     table.data th { background: #050F54; color: white; padding: 8px 10px; text-align: left; font-weight: 600; border-bottom: 2px solid #FFD100; }
     table.data td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    table.data th.c, table.data td.c, table.kal-table .c { text-align: center; }
+    .wrap table .number-column { white-space: nowrap; text-align: center; }
     table.data tr:nth-child(even) td { background: #f8fafc; }
     
     .c { text-align: center; }
@@ -969,18 +985,30 @@ function buildPreviewHtml(d) {
     .bud-full { font-size: 11px; color: #64748b; font-style: italic; }
     .bud-card p { font-size: 12.5px; margin: 0; text-align: left; }
     
-    .prose img { max-width: 100% !important; height: auto !important; }
+    .prose img {
+      max-width: 100% !important;
+      width: auto !important;
+      height: auto !important;
+      display: block !important;
+      margin: 12px auto !important;
+      object-fit: contain !important;
+    }
+    .prose img[width], .prose img[height] {
+      width: auto !important;
+      height: auto !important;
+    }
     .prose table {
       display: table !important;
       width: 100% !important;
       max-width: 100% !important;
       height: auto !important;
       min-height: 0 !important;
-      table-layout: auto !important;
+      table-layout: fixed !important;
       border-collapse: collapse !important;
       margin: 16px 0 !important;
       font-size: 13px;
       font-style: normal !important;
+      overflow: visible !important;
       break-before: auto !important;
       break-after: auto !important;
       break-inside: auto !important;
@@ -988,6 +1016,12 @@ function buildPreviewHtml(d) {
       page-break-after: auto !important;
       page-break-inside: auto !important;
     }
+    .prose table[width] { width: 100% !important; }
+    .prose table colgroup { display: table-column-group; }
+    .prose table col { min-width: 0 !important; }
+    .prose table td[width], .prose table th[width] { min-width: 0 !important; }
+    .prose table.paged-columns-locked td,
+    .prose table.paged-columns-locked th { width: auto !important; }
     .prose table tbody, .prose table tfoot {
       break-before: auto !important;
       break-after: auto !important;
@@ -1050,6 +1084,7 @@ function buildPreviewHtml(d) {
         page-break-inside: auto !important;
       }
       .prose table td, .prose table th { word-break: normal !important; overflow-wrap: anywhere; }
+      .prose img { max-width: 100% !important; width: auto !important; height: auto !important; }
       /* Keep visual brand elements */
       .cover, .chapter { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .sec, .sec-no { color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -1229,8 +1264,163 @@ function buildPreviewHtml(d) {
   <script src="https://unpkg.com/pagedjs/dist/paged.polyfill.js"></script>
   <script>
     var pagedReady = false;
+
+    var tableColumnSpecs = {};
+    var tableSequence = 0;
+
+    function parseTableWidth(value) {
+      if (!value) return 0;
+      var match = String(value).match(/[0-9.]+/);
+      return match ? parseFloat(match[0]) : 0;
+    }
+
+    function applyTableColumnSpec(table, spec) {
+      if (!table || !spec) return;
+
+      table.classList.add('paged-columns-locked');
+      table.style.setProperty('width', '100%', 'important');
+      table.style.setProperty('table-layout', 'fixed', 'important');
+      table.querySelectorAll(':scope > colgroup').forEach(function(group) { group.remove(); });
+
+      var colgroup = document.createElement('colgroup');
+      spec.percentages.forEach(function(percent) {
+        var col = document.createElement('col');
+        col.style.setProperty('width', percent.toFixed(4) + '%', 'important');
+        colgroup.appendChild(col);
+      });
+      table.insertBefore(colgroup, table.firstChild);
+
+      if (spec.numberColumnIndex >= 0) {
+        Array.from(table.querySelectorAll('tr')).forEach(function(row) {
+          var cursor = 0;
+          Array.from(row.children).filter(function(cell) { return cell.matches('th, td'); }).some(function(cell) {
+            var span = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10));
+            if (cursor === spec.numberColumnIndex && span === 1) {
+              cell.classList.add('number-column');
+              return true;
+            }
+            cursor += span;
+            return false;
+          });
+        });
+      }
+    }
+
+    function syncFragmentedTables(root) {
+      root.querySelectorAll('table[data-paged-table-id]').forEach(function(table) {
+        applyTableColumnSpec(table, tableColumnSpecs[table.dataset.pagedTableId]);
+      });
+    }
+
+    function lockDocumentTableColumns(root) {
+      root.querySelectorAll('.wrap table').forEach(function(table) {
+        if (table.classList.contains('paged-columns-locked')) return;
+
+        var rows = Array.from(table.querySelectorAll('tr'));
+        if (!rows.length) return;
+        var sourceRow = rows.reduce(function(bestRow, row) {
+          var rowCells = Array.from(row.children).filter(function(cell) { return cell.matches('th, td'); });
+          var bestCells = Array.from(bestRow.children).filter(function(cell) { return cell.matches('th, td'); });
+          return rowCells.length > bestCells.length ? row : bestRow;
+        }, rows[0]);
+        var sourceCells = Array.from(sourceRow.children).filter(function(cell) {
+          return cell.matches('th, td');
+        });
+        if (!sourceCells.length) return;
+
+        var columnCount = rows.reduce(function(maxColumns, row) {
+          var count = Array.from(row.children).filter(function(cell) { return cell.matches('th, td'); }).reduce(function(total, cell) {
+            return total + Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10));
+          }, 0);
+          return Math.max(maxColumns, count);
+        }, 0);
+        if (!columnCount) return;
+
+        var rawWidths = [];
+        sourceCells.forEach(function(cell) {
+          var span = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10));
+          var renderedWidth = cell.getBoundingClientRect().width;
+          var cellWidth = renderedWidth > 0
+            ? renderedWidth
+            : parseTableWidth(cell.style.width || cell.getAttribute('width'));
+          var perColumn = cellWidth > 0 ? cellWidth / span : 0;
+          for (var index = 0; index < span; index++) rawWidths.push(perColumn);
+        });
+        while (rawWidths.length < columnCount) rawWidths.push(0);
+
+        var knownTotal = rawWidths.reduce(function(total, width) { return total + width; }, 0);
+        var missingCount = rawWidths.filter(function(width) { return width <= 0; }).length;
+        var fallbackWidth = missingCount
+          ? (knownTotal > 0 ? knownTotal / Math.max(1, columnCount - missingCount) : 1)
+          : 1;
+        var normalized = rawWidths.map(function(width) { return width > 0 ? width : fallbackWidth; });
+
+        // Keep a No/No. column compact but large enough for three digits.
+        var headerRow = table.querySelector('thead tr') || rows[0];
+        var headerCells = Array.from(headerRow.children).filter(function(cell) { return cell.matches('th, td'); });
+        var headerColumn = 0;
+        var numberColumnIndex = -1;
+        headerCells.forEach(function(cell) {
+          var span = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10));
+          if (/^no\.?$/i.test(cell.textContent.trim()) && span === 1) {
+            numberColumnIndex = headerColumn;
+            cell.classList.add('number-column');
+            rows.forEach(function(row) {
+              var cells = Array.from(row.children).filter(function(item) { return item.matches('th, td'); });
+              var cursor = 0;
+              cells.some(function(item) {
+                var itemSpan = Math.max(1, parseInt(item.getAttribute('colspan') || '1', 10));
+                if (cursor === headerColumn && itemSpan === 1) {
+                  item.classList.add('number-column');
+                  return true;
+                }
+                cursor += itemSpan;
+                return false;
+              });
+            });
+          }
+          headerColumn += span;
+        });
+
+        var totalWidth = normalized.reduce(function(total, width) { return total + width; }, 0) || columnCount;
+        var percentages = normalized.slice(0, columnCount).map(function(width) {
+          return (width / totalWidth) * 100;
+        });
+
+        if (numberColumnIndex >= 0) {
+          var numberPercent = 6;
+          var remainingOriginal = 100 - percentages[numberColumnIndex];
+          percentages = percentages.map(function(percent, index) {
+            if (index === numberColumnIndex) return numberPercent;
+            return remainingOriginal > 0 ? (percent / remainingOriginal) * (100 - numberPercent) : (100 - numberPercent) / Math.max(1, columnCount - 1);
+          });
+        }
+
+        var tableId = table.dataset.pagedTableId || 'paged-table-' + (++tableSequence);
+        table.dataset.pagedTableId = tableId;
+        tableColumnSpecs[tableId] = {
+          percentages: percentages,
+          numberColumnIndex: numberColumnIndex,
+        };
+        applyTableColumnSpec(table, tableColumnSpecs[tableId]);
+      });
+    }
+
+    // Measure the actual visible document before Paged.js clones it. Measuring the
+    // detached beforeParsed clone returns zero widths and corrupts column ratios.
+    lockDocumentTableColumns(document);
+
     class PrintButtonHandler extends Paged.Handler {
+      beforeParsed(content) {
+        syncFragmentedTables(content);
+      }
+
+      afterPageLayout(pageElement) {
+        syncFragmentedTables(pageElement);
+      }
+
       afterRendered(pages) {
+        syncFragmentedTables(document);
         pagedReady = true;
         var statusEl = document.getElementById('paged-status');
         if (statusEl) {

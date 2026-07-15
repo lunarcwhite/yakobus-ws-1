@@ -17,13 +17,18 @@ class PanduanOrangTuaWordExporter
         $phpWord = new PhpWord();
         
         $pageNumberPosition = $config['pageNumberPosition'] ?? 'bottom-right';
-        $addSection = function ($args = []) use ($phpWord, $pageNumberPosition) {
-            // Default margins: 1440 twips = 1 inch = 2.54 cm on all sides
+        $pageMargins = $config['pageMargins'] ?? [];
+        // Convert mm to twips (1 mm ≈ 56.7 twips), default 20mm ≈ 1134 twips
+        $mt = (int) round(($pageMargins['top'] ?? 20) * 56.7);
+        $mb = (int) round(($pageMargins['bottom'] ?? 20) * 56.7);
+        $ml = (int) round(($pageMargins['left'] ?? 20) * 56.7);
+        $mr = (int) round(($pageMargins['right'] ?? 20) * 56.7);
+        $addSection = function ($args = []) use ($phpWord, $pageNumberPosition, $mt, $mb, $ml, $mr) {
             $defaultArgs = [
-                'marginTop' => 1440,
-                'marginBottom' => 1440,
-                'marginLeft' => 1440,
-                'marginRight' => 1440,
+                'marginTop' => $mt,
+                'marginBottom' => $mb,
+                'marginLeft' => $ml,
+                'marginRight' => $mr,
             ];
             $sec = $phpWord->addSection(array_merge($defaultArgs, $args));
             if ($pageNumberPosition !== 'none') {
@@ -156,12 +161,12 @@ class PanduanOrangTuaWordExporter
                 'height' => 842,  // A4 height in points (~29.7cm)
             ]);
         } else {
-            // Default text-based cover
+            // Default text-based cover — use user margins for consistency
             $section = $phpWord->addSection([
-                'marginTop' => 1440,
-                'marginBottom' => 1440,
-                'marginLeft' => 1440,
-                'marginRight' => 1440,
+                'marginTop' => $mt,
+                'marginBottom' => $mb,
+                'marginLeft' => $ml,
+                'marginRight' => $mr,
             ]);
 
         // Cover — Logo top-right
@@ -249,22 +254,22 @@ class PanduanOrangTuaWordExporter
                 $emps = $config['employeeList'] ?? [];
                 $empTable = $section->addTable($tableStyle);
                 $empTable->addRow();
-                $empTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                $empTable->addCell(4000, $headerStyle)->addText('Employee Name', $headerTextStyle);
-                $empTable->addCell(2500, $headerStyle)->addText('Job Position', $headerTextStyle);
-                $empTable->addCell(2500, $headerStyle)->addText('Structural Jobs', $headerTextStyle);
+                $empTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $empTable->addCell(4400, $headerStyle)->addText('Employee Name', $headerTextStyle);
+                $empTable->addCell(2400, $headerStyle)->addText('Job Position', $headerTextStyle);
+                $empTable->addCell(2400, $headerStyle)->addText('Structural Jobs', $headerTextStyle);
 
                 if (empty($emps)) {
                     $empTable->addRow();
-                    $empTable->addCell(9800, ['gridSpan' => 4])->addText('Tidak ada data guru untuk unit ini.', $cellTextStyle, 'Center');
+                    $empTable->addCell(9900, ['gridSpan' => 4])->addText('Tidak ada data guru untuk unit ini.', $cellTextStyle);
                 } else {
                     $eNo = 1;
                     foreach ($emps as $emp) {
                         $empTable->addRow();
-                        $empTable->addCell(800)->addText($eNo++, $cellTextStyle, 'Center');
-                        $empTable->addCell(4000)->addText($emp['nama'] ?? '-', $boldCellTextStyle);
-                        $empTable->addCell(2500)->addText($emp['job_position'] ?? '-', $cellTextStyle);
-                        $empTable->addCell(2500)->addText($emp['job_level'] ?? '-', $cellTextStyle);
+                        $empTable->addCell(700)->addText($eNo++, $cellTextStyle, 'Center');
+                        $empTable->addCell(4400)->addText($emp['nama'] ?? '-', $boldCellTextStyle);
+                        $empTable->addCell(2400)->addText($emp['job_position'] ?? '-', $cellTextStyle);
+                        $empTable->addCell(2400)->addText($emp['job_level'] ?? '-', $cellTextStyle);
                     }
                 }
 
@@ -282,8 +287,8 @@ class PanduanOrangTuaWordExporter
                 $wali = $config['waliKelas'] ?? [];
                 $waliTable = $section->addTable($tableStyle);
                 $waliTable->addRow();
-                $waliTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                $waliTable->addCell(1500, $headerStyle)->addText('Kelas', $headerTextStyle, 'Center');
+                $waliTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $waliTable->addCell(1600, $headerStyle)->addText('Kelas', $headerTextStyle, 'Center');
                 $waliTable->addCell(800, $headerStyle)->addText('L', $headerTextStyle, 'Center');
                 $waliTable->addCell(800, $headerStyle)->addText('P', $headerTextStyle, 'Center');
                 $waliTable->addCell(1000, $headerStyle)->addText('Jml', $headerTextStyle, 'Center');
@@ -291,13 +296,13 @@ class PanduanOrangTuaWordExporter
 
                 if (empty($wali)) {
                     $waliTable->addRow();
-                    $waliTable->addCell(9400, ['gridSpan' => 6])->addText('Tidak ada data wali kelas.', $cellTextStyle, 'Center');
+                    $waliTable->addCell(9400, ['gridSpan' => 6])->addText('Tidak ada data wali kelas.', $cellTextStyle);
                 } else {
                     $wNo = 1;
                     foreach ($wali as $row) {
                         $waliTable->addRow();
-                        $waliTable->addCell(800)->addText($wNo++, $cellTextStyle, 'Center');
-                        $waliTable->addCell(1500)->addText($row['kelas'] ?? '-', $boldCellTextStyle, 'Center');
+                        $waliTable->addCell(700)->addText($wNo++, $cellTextStyle, 'Center');
+                        $waliTable->addCell(1600)->addText($row['kelas'] ?? '-', $boldCellTextStyle, 'Center');
                         $waliTable->addCell(800)->addText($row['l'] ?? 0, $cellTextStyle, 'Center');
                         $waliTable->addCell(800)->addText($row['p'] ?? 0, $cellTextStyle, 'Center');
                         $waliTable->addCell(1000)->addText($row['jml'] ?? 0, $boldCellTextStyle, 'Center');
@@ -372,11 +377,10 @@ class PanduanOrangTuaWordExporter
                 if (is_array($kurikulumRows)) {
                     $stTable = $section->addTable($tableStyle);
                     $stTable->addRow();
-                    $stTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                    // Dynamic column widths: total available = 9500, fixed = 800 (No)
-                    // remaining 8700 → mapel gets ~50%, classes split the rest evenly
+                    $stTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    // Dynamic column widths: total available = 9500, fixed = 700 (No)
                     $numClasses = count($classes);
-                    $mapelWidth = $numClasses > 0 ? 4400 : 8700;
+                    $mapelWidth = $numClasses > 0 ? 4500 : 8800;
                     $classColWidth = $numClasses > 0 ? max(900, (int)(4300 / $numClasses)) : 0;
                     $stTable->addCell($mapelWidth, $headerStyle)->addText('Mata Pelajaran', $headerTextStyle);
                     foreach ($classes as $c) {
@@ -386,7 +390,7 @@ class PanduanOrangTuaWordExporter
                     $stNo = 1;
                     foreach ($kurikulumRows as $row) {
                         $stTable->addRow();
-                        $stTable->addCell(800)->addText($stNo++, $cellTextStyle, 'Center');
+                        $stTable->addCell(700)->addText($stNo++, $cellTextStyle, 'Center');
                         $stTable->addCell($mapelWidth)->addText($row['mapel'] ?? '', $boldCellTextStyle);
                         foreach ($classes as $c) {
                             $checked = in_array($c['id'], ($row['classes'] ?? [])) ? '✔' : '—';
@@ -477,16 +481,16 @@ class PanduanOrangTuaWordExporter
                     $section->addTextBreak(1);
                     $sTable = $section->addTable($tableStyle);
                     $sTable->addRow();
-                    $sTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                    $sTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
+                    $sTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    $sTable->addCell(5300, $headerStyle)->addText('Program Kerja', $headerTextStyle);
                     $sTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
 
                     $sNo = 1;
                     foreach ($sippTable as $row) {
                         $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
                         $sTable->addRow();
-                        $sTable->addCell(1000)->addText($sNo++, $cellTextStyle, 'Center');
-                        $sTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
+                        $sTable->addCell(700)->addText($sNo++, $cellTextStyle, 'Center');
+                        $sTable->addCell(5300)->addText($pkName, $boldCellTextStyle);
                         $sTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
                     }
                 }
@@ -500,8 +504,8 @@ class PanduanOrangTuaWordExporter
                 $ekskul = $config['ekstrakurikuler'] ?? [];
                 $ekskulTable = $section->addTable($tableStyle);
                 $ekskulTable->addRow();
-                $ekskulTable->addCell(800, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                $ekskulTable->addCell(4000, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
+                $ekskulTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                $ekskulTable->addCell(4100, $headerStyle)->addText('Ekstrakurikuler', $headerTextStyle);
                 $ekskulTable->addCell(2500, $headerStyle)->addText('Pembina / Pelatih', $headerTextStyle);
                 $ekskulTable->addCell(2500, $headerStyle)->addText('Jabatan / Peran', $headerTextStyle);
 
@@ -512,8 +516,8 @@ class PanduanOrangTuaWordExporter
                     $pos = $e['position'] ?? '-';
 
                     $ekskulTable->addRow();
-                    $ekskulTable->addCell(800)->addText($ekNo++, $cellTextStyle, 'Center');
-                    $ekskulTable->addCell(4000)->addText($name, $boldCellTextStyle);
+                    $ekskulTable->addCell(700)->addText($ekNo++, $cellTextStyle, 'Center');
+                    $ekskulTable->addCell(4100)->addText($name, $boldCellTextStyle);
                     $ekskulTable->addCell(2500)->addText($tutor, $cellTextStyle);
                     $ekskulTable->addCell(2500)->addText($pos, $cellTextStyle);
                 }
@@ -533,16 +537,16 @@ class PanduanOrangTuaWordExporter
 
                     $kTable = $section->addTable($tableStyle);
                     $kTable->addRow();
-                    $kTable->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                    $kTable->addCell(5000, $headerStyle)->addText('Program Kerja', $headerTextStyle);
+                    $kTable->addCell(700, $headerStyle)->addText('No', $headerTextStyle, 'Center');
+                    $kTable->addCell(5300, $headerStyle)->addText('Program Kerja', $headerTextStyle);
                     $kTable->addCell(3500, $headerStyle)->addText('Catatan', $headerTextStyle);
 
                     $kNo = 1;
                     foreach ($kokurikulerTable as $row) {
                         $pkName = self::getProgramKerjaName($row['id_program_kerja'] ?? null, $config);
                         $kTable->addRow();
-                        $kTable->addCell(1000)->addText($kNo++, $cellTextStyle, 'Center');
-                        $kTable->addCell(5000)->addText($pkName, $boldCellTextStyle);
+                        $kTable->addCell(700)->addText($kNo++, $cellTextStyle, 'Center');
+                        $kTable->addCell(5300)->addText($pkName, $boldCellTextStyle);
                         $kTable->addCell(3500)->addText($row['catatan'] ?? '-', $cellTextStyle);
                     }
                 }
