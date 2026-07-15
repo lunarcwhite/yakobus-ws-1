@@ -885,10 +885,22 @@ function buildPreviewHtml(d) {
       border-top: 2px dashed #e5e7eb;
       break-inside: auto;
     }
-    /* Long tables may continue on the next page; individual rows stay intact. */
+    /* System tables keep rows intact. Rich-text tables are allowed to flow naturally;
+       copied inline page-break/height styles must not force one row per page. */
     table.data, table.kal-table, .prose table { break-inside: auto; page-break-inside: auto; }
     table.data thead, table.kal-table thead, .prose table thead { display: table-header-group; }
-    table.data tr, table.kal-table tr, .prose table tr { break-inside: avoid; page-break-inside: avoid; }
+    table.data tr, table.kal-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .prose table tr {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      break-before: auto !important;
+      break-after: auto !important;
+      break-inside: auto !important;
+      page-break-before: auto !important;
+      page-break-after: auto !important;
+      page-break-inside: auto !important;
+    }
     /* Prevent headings from being the last thing on a page. */
     .sec, .sub, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
     .prose p, .lead, .ord li, .bul li { orphans: 3; widows: 3; }
@@ -958,10 +970,53 @@ function buildPreviewHtml(d) {
     .bud-card p { font-size: 12.5px; margin: 0; text-align: left; }
     
     .prose img { max-width: 100% !important; height: auto !important; }
-    .prose table { width: 100% !important; border-collapse: collapse !important; margin: 16px 0 !important; font-size: 13px; font-style: normal !important; break-inside: auto; page-break-inside: auto; }
-    .prose table th, .prose table td { border: 1px solid #d1d5db !important; padding: 8px 12px !important; text-align: left !important; font-style: normal !important; }
+    .prose table {
+      display: table !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      table-layout: auto !important;
+      border-collapse: collapse !important;
+      margin: 16px 0 !important;
+      font-size: 13px;
+      font-style: normal !important;
+      break-before: auto !important;
+      break-after: auto !important;
+      break-inside: auto !important;
+      page-break-before: auto !important;
+      page-break-after: auto !important;
+      page-break-inside: auto !important;
+    }
+    .prose table tbody, .prose table tfoot {
+      break-before: auto !important;
+      break-after: auto !important;
+      break-inside: auto !important;
+      page-break-before: auto !important;
+      page-break-after: auto !important;
+      page-break-inside: auto !important;
+    }
+    .prose table th, .prose table td {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      border: 1px solid #d1d5db !important;
+      padding: 6px 8px !important;
+      text-align: left !important;
+      vertical-align: top !important;
+      font-style: normal !important;
+      line-height: 1.35 !important;
+      overflow: visible !important;
+      break-before: auto !important;
+      break-after: auto !important;
+      break-inside: auto !important;
+      page-break-before: auto !important;
+      page-break-after: auto !important;
+      page-break-inside: auto !important;
+    }
     .prose table th { background-color: #f3f4f6 !important; font-weight: bold !important; }
-    .prose table em, .prose table i { font-style: normal !important; }
+    .prose table td > :first-child, .prose table th > :first-child { margin-top: 0 !important; }
+    .prose table td > :last-child, .prose table th > :last-child { margin-bottom: 0 !important; }
     .prose ol, .prose ul { padding-left: 2.5rem !important; margin: 1em 0 !important; }
     .prose ul { list-style-type: disc !important; }
     .prose ol { list-style-type: decimal !important; }
@@ -987,6 +1042,14 @@ function buildPreviewHtml(d) {
       /* Ensure tables don't overflow page width */
       table.data, table.data.compact { max-width: 100%; word-break: break-word; }
       table.data td, table.data th { padding: 4px 6px; }
+      .prose table, .prose table tr, .prose table th, .prose table td {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+      }
+      .prose table td, .prose table th { word-break: normal !important; overflow-wrap: anywhere; }
       /* Keep visual brand elements */
       .cover, .chapter { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .sec, .sec-no { color-adjust: exact; -webkit-print-color-adjust: exact; }
