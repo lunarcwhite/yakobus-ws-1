@@ -96,13 +96,6 @@ class PanduanOrangTuaWordExporter
         ];
 
         // 1. COVER PAGE
-        $section = $phpWord->addSection([
-            'marginTop' => 1440,
-            'marginBottom' => 1440,
-            'marginLeft' => 1440,
-            'marginRight' => 1440,
-        ]);
-
         $schoolInfo = $config['schoolInfo'] ?? [];
         $schoolName = $schoolInfo['name'] ?? "SMA Santo Yakobus";
         $brand = $schoolInfo['brand'] ?? "GREAT Yakobian";
@@ -110,6 +103,52 @@ class PanduanOrangTuaWordExporter
         $motto = $schoolInfo['motto'] ?? "";
         $yayasan = $schoolInfo['yayasan'] ?? "Yayasan Santo Yakobus";
         $kepalaSekolah = $schoolInfo['kepala_sekolah'] ?? "";
+        $coverImageUrl = $schoolInfo['coverImage'] ?? '';
+
+        // Resolve cover image path from URL if present
+        $coverImagePath = '';
+        if ($coverImageUrl) {
+            // Convert asset URL to filesystem path: /storage/uploads/xxx -> storage/app/public/uploads/xxx
+            $relativePath = preg_replace('#^' . preg_quote(asset(''), '#') . '#', '', $coverImageUrl);
+            if (str_starts_with($relativePath, 'storage/')) {
+                $coverImagePath = storage_path('app/public/' . substr($relativePath, 8));
+            } elseif (str_starts_with($relativePath, 'Panduan/')) {
+                $coverImagePath = public_path($relativePath);
+            } else {
+                $coverImagePath = public_path(ltrim($relativePath, '/'));
+            }
+        }
+
+        if ($coverImagePath && file_exists($coverImagePath)) {
+            // Custom cover image — full page
+            $section = $phpWord->addSection([
+                'marginTop' => 0,
+                'marginBottom' => 0,
+                'marginLeft' => 0,
+                'marginRight' => 0,
+            ]);
+            $section->addImage($coverImagePath, [
+                'width' => 595,   // A4 width in points (~21cm)
+                'height' => 842,  // A4 height in points (~29.7cm)
+            ]);
+        } else {
+            // Default text-based cover
+            $section = $phpWord->addSection([
+                'marginTop' => 1440,
+                'marginBottom' => 1440,
+                'marginLeft' => 1440,
+                'marginRight' => 1440,
+            ]);
+
+        // Cover — Logo top-right
+        $logoPath = public_path('Panduan/Logo-St-Yakobus.png');
+        if (file_exists($logoPath)) {
+            $section->addImage($logoPath, [
+                'width' => 80,
+                'alignment' => Jc::END,
+                'wrappingStyle' => 'inline',
+            ]);
+        }
 
         // Cover styling container
         $section->addText(strtoupper($brand), ['size' => 12, 'bold' => true, 'color' => $accentColor], 'Center');
@@ -130,6 +169,7 @@ class PanduanOrangTuaWordExporter
         if ($kepalaSekolah) {
             $section->addText("Kepala Sekolah: $kepalaSekolah", ['size' => 11, 'color' => $mutedColor], 'Center');
         }
+        } // end else (default cover)
 
         // 1.B. DAFTAR ISI
         if (($config['showToc'] ?? true) !== false) {
@@ -184,52 +224,6 @@ class PanduanOrangTuaWordExporter
 
             if (!self::isSectionHidden('kaldik', $config)) {
                 $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik (Tentatif)'), 2);
-                $section->addText('Berikut adalah ringkasan kategori kegiatan tahun pelajaran ' . $academicYear . ':', null, 'Justified');
-
-                // Render summary table for categories
-                $events = $config['events'] ?? [];
-                $kategoriEnabled = $config['kategoriEnabled'] ?? [];
-                $enabledCats = [];
-
-                // Simple mock of categories master mapping (using "dan" instead of raw ampersand)
-                $categoriesMaster = [
-                    ['id' => 'mpls', 'label' => 'MPLS dan Awal Tahun Pelajaran'],
-                    ['id' => 'ph', 'label' => 'Pekan Penilaian Harian (PH)'],
-                    ['id' => 'pas', 'label' => 'Penilaian Akhir Semester (PAS)'],
-                    ['id' => 'us', 'label' => 'Ujian Sekolah Kelas XII (US)'],
-                    ['id' => 'p5', 'label' => 'Pekan Projek Penguatan Profil Pelajar Pancasila (P5)'],
-                    ['id' => 'retret_guru', 'label' => 'Retret Guru'],
-                    ['id' => 'retret_siswa', 'label' => 'Retret dan Rekoleksi Peserta Didik'],
-                    ['id' => 'humaniora', 'label' => 'Live-In, Camping Character dan Ekskursi'],
-                    ['id' => 'ppdb', 'label' => 'Tes PPDB'],
-                    ['id' => 'libur', 'label' => 'Libur Nasional dan Keagamaan'],
-                    ['id' => 'religi', 'label' => 'Perayaan dan Ibadah Religi'],
-                    ['id' => 'nasional', 'label' => 'Peringatan Hari Nasional'],
-                    ['id' => 'class_meeting', 'label' => 'Class Meeting dan SENDRATASIK'],
-                    ['id' => 'raport', 'label' => 'Penerimaan Raport'],
-                    ['id' => 'ekskul', 'label' => 'Ekstrakurikuler'],
-                    ['id' => 'osis', 'label' => 'OSIS (Seleksi, LDK, Pemilihan Ketua)'],
-                    ['id' => 'parenting', 'label' => 'Parenting dan Sosialisasi Orang Tua'],
-                    ['id' => 'rapat_guru', 'label' => 'Rapat Guru dan Temu Refleksi'],
-                ];
-
-                $table = $section->addTable($tableStyle);
-                $table->addRow();
-                $table->addCell(1000, $headerStyle)->addText('No', $headerTextStyle, 'Center');
-                $table->addCell(5000, $headerStyle)->addText('Kategori Kegiatan', $headerTextStyle);
-                $table->addCell(3000, $headerStyle)->addText('Status', $headerTextStyle, 'Center');
-
-                $no = 1;
-                foreach ($categoriesMaster as $cat) {
-                    $catId = $cat['id'];
-                    $isEnabled = $kategoriEnabled[$catId] ?? true;
-                    $statusStr = $isEnabled ? 'Aktif' : 'Nonaktif';
-
-                    $table->addRow();
-                    $table->addCell(1000)->addText($no++, $cellTextStyle, 'Center');
-                    $table->addCell(5000)->addText($cat['label'], $cellTextStyle);
-                    $table->addCell(3000)->addText($statusStr, $cellTextStyle, 'Center');
-                }
             }
 
             // II.B. Formasi Tim Pengajar

@@ -303,15 +303,24 @@ class PanduanOrangTua extends Page
 
     public function saveDraftAction($draftId, $config)
     {
+        file_put_contents(storage_path('logs/livewire_config_debug.json'), json_encode($config, JSON_PRETTY_PRINT));
         $draft = ModelsPanduanOrangTua::find($draftId);
         if ($draft) {
+            // Defensive: Livewire may pass the config as a JSON string; decode to array
+            // so the 'array' cast on konten_json stores it as a proper JSON object
+            // and properties like customSectionTitles (bab/sub-bab names) persist correctly.
+            $config = $this->normalizeConfig($config);
+
             $draft->update([
                 'konten_json' => $config,
             ]);
+            // Sync Livewire properties so re-render uses fresh data
+            $this->initialConfig = $config;
+            $this->savedAt = $draft->updated_at->toISOString();
             return [
                 'success' => true,
                 'message' => 'Draf berhasil disimpan ke database!',
-                'savedAt' => $draft->updated_at->toISOString(),
+                'savedAt' => $this->savedAt,
             ];
         }
         return ['success' => false, 'message' => 'Draf tidak ditemukan.'];
@@ -326,6 +335,10 @@ class PanduanOrangTua extends Page
 
         $orgMap = ['TK' => 1, 'SD' => 2, 'SMP' => 3, 'SMA' => 4];
         $orgId = $orgMap[$unitCode] ?? 4;
+
+        // Defensive: ensure $config is an array before passing to the model
+        // so the 'array' cast stores it as a proper JSON object.
+        $config = $this->normalizeConfig($config);
 
         ModelsPanduanOrangTua::where('id_organization', $orgId)
             ->where('id_tahun_pelajaran', $latestTp->id)
@@ -427,5 +440,36 @@ class PanduanOrangTua extends Page
             'filename' => $filename,
             'url' => asset("Panduan/{$filename}") . '?t=' . time(),
         ];
+    }
+
+    /**
+     Ensure the config payload is always a PHP array before persisting via the
+     'array' cast. Livewire can hand method parameters to us as a JSON string
+     (when the JS side passes a plain object via @this.<method>(...)). If we
+     forward a string to Eloquent's array cast, json_encode wraps it in quotes
+     and corrupts the JSON column — which is why edits to bab/sub-bab names
+     (customSectionTitles) coming from the system template were not being saved.
+     */
+    private function normalizeConfig($config)
+    {
+        if (is_string($config)) {
+            $decoded = json_decode($config, true);
+            if (is_array($decoded)) {
+                $config = $decoded;
+            } else {
+                $config = [];
+            }
+        } elseif (is_object($config)) {
+            $config = json_decode(json_encode($config), true) ?: [];
+        } elseif (!is_array($config)) {
+            $config = [];
+        }
+
+        // Ensure customSectionTitles is always serialized as an object {} instead of an array []
+        if (!isset($config['customSectionTitles']) || (is_array($config['customSectionTitles']) && empty($config['customSectionTitles']))) {
+            $config['customSectionTitles'] = new \stdClass();
+        }
+
+        return $config;
     }
 }
