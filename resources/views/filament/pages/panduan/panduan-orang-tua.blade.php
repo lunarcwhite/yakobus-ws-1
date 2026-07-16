@@ -266,6 +266,52 @@
       font-weight: 600;
     }
 
+    .history-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .history-modal-panel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      z-index: 9999;
+      width: min(620px, calc(100vw - 32px));
+      max-height: 80vh;
+      overflow: hidden;
+      transform: translate(-50%, -50%);
+      border-radius: 12px;
+      background: white;
+      color: #111827;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+    }
+
+    .history-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .history-modal-header h3 { margin: 0; font-size: 17px; font-weight: 700; }
+    .history-modal-header button { border: 0; background: transparent; cursor: pointer; font-size: 18px; }
+    .history-modal-body { max-height: calc(80vh - 64px); overflow-y: auto; padding: 8px 20px 20px; }
+    .history-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+    .history-item > div { min-width: 0; }
+    .history-item strong, .history-item small { display: block; }
+    .history-item strong { font-size: 13px; }
+    .history-item small { margin-top: 3px; color: #6b7280; font-size: 11px; }
+    .history-item-local { margin: 8px 0; padding: 12px; border: 1px solid #fde68a; border-radius: 8px; background: #fffbeb; }
+    .history-empty { padding: 24px 0; color: #6b7280; text-align: center; }
+
+    .dark .history-modal-panel { background: #18181b; color: #f3f4f6; }
+    .dark .history-modal-header, .dark .history-item { border-color: #374151; }
+    .dark .history-modal-header button { color: #f3f4f6; }
+    .dark .history-item-local { border-color: #92400e; background: rgba(120, 53, 15, 0.25); }
+
     details>summary {
       cursor: pointer;
     }
@@ -473,13 +519,14 @@
           </button>
           <button type="button" class="btn btn-danger" onclick="resetConfig()">↺ Reset</button>
           <button type="button" class="btn btn-success" onclick="saveDraft()">💾 Simpan</button>
-          <a class="btn btn-secondary" href="{{ asset('Panduan/panduan-orangtua-master.pdf') }}" download>
+          <button type="button" class="btn btn-secondary" onclick="openHistory()">🕐 Riwayat</button>
+          <button type="button" class="btn btn-secondary" onclick="openPreview()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            Download PDF
-          </a>
+            Cetak PDF
+          </button>
           <button type="button" class="btn btn-secondary" onclick="downloadWord()">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -515,6 +562,8 @@
         <button type="button" class="btn btn-danger !py-0.5 !px-2 text-[10px]" onclick="deleteCurrentVersion()" title="Hapus Versi Draf Ini">Hapus</button>
         <span>•</span>
         <span id="last-saved">Belum disimpan</span>
+        <span>•</span>
+        <span id="save-status" class="text-gray-500">Memuat status...</span>
         <span>•</span>
         <span class="text-blue-600">✔ Terhubung Database CRUD</span>
       </div>
@@ -565,6 +614,12 @@
       },
       deleteVersion: async function(unitCode, draftId) {
         return await @this.deleteVersionAction(unitCode, draftId);
+      },
+      getSnapshots: async function(draftId) {
+        return await @this.getSnapshotsAction(draftId);
+      },
+      restoreSnapshot: async function(draftId, snapshotId) {
+        return await @this.restoreSnapshotAction(draftId, snapshotId);
       },
       generateWordDocx: async function(draftId) {
         return await @this.generateWordDocx(draftId);
