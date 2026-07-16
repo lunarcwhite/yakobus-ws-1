@@ -28,7 +28,7 @@ class SebaranFaseEventChartWidget extends ApexChartWidget
 
     public static function canView(): bool
     {
-        return Auth::user()->hasRole('KEPALA_UNIT');
+        return !Auth::user()->hasRole(['PIC', 'PIC_EVENT']);
     }
 
     protected static ?string $chartId = 'sebaranFaseEventChartWidget';

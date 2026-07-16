@@ -236,6 +236,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-check-circle')
                     ->color('info')
                     ->requiresConfirmation()
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->mountUsing(function ($form, PengajuanPencairanAnggaran $record) {
                         $record->refresh();
                         $existingData = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->pengajuanAnggaranTransfer;

@@ -16,6 +16,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use Override;
 use UnitEnum;
 
 class ApprovalProposalResource extends Resource
@@ -33,6 +35,12 @@ class ApprovalProposalResource extends Resource
     protected static ?string $pluralModelLabel = 'Event approval & pengajuan';
 
     protected static ?string $pluralLabel = 'Event approval & pengajuan';
+
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        return Auth::user()->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']);
+    }
 
     public static function getNavigationBadge(): ?string
     {
