@@ -80,6 +80,7 @@ class MonitoringTanggalPelaksanaan extends Page implements HasTable
                                     'kebutuhanEvent',
                                     'rundownTanggal',
                                     'sasaranPeserta',
+                                    'pengajuanPencairanAnggaran',
                                 ])
                                 ->get();
 
@@ -89,7 +90,8 @@ class MonitoringTanggalPelaksanaan extends Page implements HasTable
                                                 ($record->daftar_sdm_non_panitia_count > 0) ||
                                                 ($record->kebutuhan_event_count > 0) ||
                                                 ($record->rundown_tanggal_count > 0) ||
-                                                ($record->sasaran_peserta_count > 0);
+                                                ($record->sasaran_peserta_count > 0) ||
+                                                ($record->pengajuan_pencairan_anggaran_count > 0);
 
                                 if (!$hasRelations) {
                                     $record->delete();
