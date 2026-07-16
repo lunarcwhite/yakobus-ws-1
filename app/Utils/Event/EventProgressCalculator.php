@@ -4,6 +4,7 @@ namespace App\Utils\Event;
 
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\LinimasaProgramKerja;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
@@ -29,6 +30,18 @@ class EventProgressCalculator
             }
         }
         return $desainScore;
+    }
+
+    /**
+     * Check if the event has completed its data synchronization.
+     * This means AktivitasKunci records have been pulled into
+     * LinimasaProgramKerja via the "Tarik data linimasa event" action.
+     */
+    public static function isDataSyncComplete(TanggalPelaksanaanKegiatan $event): bool
+    {
+        return LinimasaProgramKerja::whereNotNull('id_aktivitas_kunci')
+            ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
+            ->exists();
     }
 
     /**
@@ -77,7 +90,17 @@ class EventProgressCalculator
 
         if ($desainScore < 10) {
             return 'Desain';
-        } elseif ($perencanaanScore < 20) {
+        }
+
+        // Guard: Even if desain score is complete, check data sync.
+        // The event must have AktivitasKunci records synced into LinimasaProgramKerja
+        // before progressing to Perencanaan.
+        $event = $freq->tanggalPelaksanaanKegiatan;
+        if ($event && !self::isDataSyncComplete($event)) {
+            return 'Desain';
+        }
+
+        if ($perencanaanScore < 20) {
             return 'Perencanaan';
         } elseif ($persiapanScore < 20) {
             return 'Persiapan';
@@ -165,6 +188,11 @@ class EventProgressCalculator
 
         // Determine current phase
         if ($desainScore < 10) {
+            $currentPhase = 'Desain';
+        } elseif (!self::isDataSyncComplete($event)) {
+            // Guard: Even if desain score is complete, check data sync.
+            // The event must have AktivitasKunci records synced into LinimasaProgramKerja
+            // before progressing to Perencanaan.
             $currentPhase = 'Desain';
         } elseif ($perencanaanScore < 20) {
             $currentPhase = 'Perencanaan';

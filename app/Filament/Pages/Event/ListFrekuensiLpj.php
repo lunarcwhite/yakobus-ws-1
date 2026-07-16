@@ -54,7 +54,7 @@ class ListFrekuensiLpj extends Page implements HasTable
             ->query(
                 TanggalFrekuensiPelaksanaanProject::query()
                     ->whereNotNull('pelaksanaan_submitted_at')
-                    // ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
+                    ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
                     ->when($this->record, function (Builder $query) {
                         return $query->where('id_tanggal_pelaksanaan_kegiatan', $this->record);
                     })

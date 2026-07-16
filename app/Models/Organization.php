@@ -98,6 +98,24 @@ class Organization extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Scope untuk filter/dropdown — menampilkan semua unit yang aktif.
+     * Untuk SUPER_ADMIN/PLH/YAYASAN: semua unit aktif.
+     * Untuk role lain: hanya unit tempat user memiliki event/program kerja.
+     */
+    public function scopeTampilDiFilter($query, ?int $idEmployee = null)
+    {
+        $query->where('is_active', true);
+
+        if ($idEmployee !== null) {
+            $query->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($q) use ($idEmployee) {
+                $q->where('id_employee', $idEmployee);
+            });
+        }
+
+        return $query->orderBy('nama_organization');
+    }
+
     public function bidang()
     {
         return $this->hasMany(Bidang::class, 'id_unit', 'id');
