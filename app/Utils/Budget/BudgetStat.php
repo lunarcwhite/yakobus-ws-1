@@ -18,34 +18,22 @@ class BudgetStat
      */
     public static function getBudgetStats(array $filters = []): Builder
     {
-        $excludeBos = isset($filters['exclude_bos']) ? (bool) $filters['exclude_bos'] : session('dashboard_exclude_bos', true);
-        $excludeInvestasi = isset($filters['exclude_investasi']) ? (bool) $filters['exclude_investasi'] : session('dashboard_exclude_investasi', true);
-        $onlyBos = isset($filters['only_bos']) ? (bool) $filters['only_bos'] : session('dashboard_only_bos', false);
-        $onlyInvestasi = isset($filters['only_investasi']) ? (bool) $filters['only_investasi'] : session('dashboard_only_investasi', false);
+        $excludeBos = (bool) ($filters['exclude_bos'] ?? true);
+        $excludeInvestasi = (bool) ($filters['exclude_investasi'] ?? true);
+        $onlyBos = (bool) ($filters['only_bos'] ?? false);
+        $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
         $query = AnggaranProgramKerja::query()
             ->whereHas('tanggalPelaksanaanKegiatan');
 
-        if ($onlyBos) {
-            $query->whereHas('sumberDana', function ($query) {
-                $query->where('slug', 'bos');
-            });
-        } elseif ($excludeBos) {
-            $query->whereDoesntHave('sumberDana', function ($query) {
-                $query->where('slug', 'bos');
-            });
-        }
+        BudgetPhaseCalculator::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         QueryUtils::applyAccessControl($query, 'programKerja', false);
 
         $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
 
-            if ($onlyInvestasi) {
-                $q->has('programKerjaInvestasi');
-            } elseif ($excludeInvestasi) {
-                $q->doesntHave('programKerjaInvestasi');
-            }
+            BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
             // ---------------------------
             if (!empty($filters['organization_id'])) {
                 $q->where('id_organization', $filters['organization_id']);
@@ -156,17 +144,15 @@ class BudgetStat
     public static function getBudgetStatsOwnerUnit(array $filters = []): Builder
     {
         $query = AnggaranProgramKerja::query()
-            ->whereNotNull('id_tanggal_pelaksanaan_kegiatan')
-            ->whereDoesntHave('sumberDana', function ($query) {
-                $query->where('slug', 'bos');
-            });
+            ->whereNotNull('id_tanggal_pelaksanaan_kegiatan');
+        BudgetPhaseCalculator::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', true, false);
 
         QueryUtils::applyAccessControl($query, 'programKerja', false);
 
         $query->whereHas('programKerja', function ($q) use ($filters) {
             $q->whereNull('deleted_at');
             // Mengecualikan program kerja yang memiliki relasi investasi
-            $q->doesntHave('programKerjaInvestasi');
+            BudgetPhaseCalculator::applyInvestasiFilter($q, true, false, null);
             // ---------------------------
             // wajib orgId (owner)
             if (! empty($filters['organization_id'])) {
@@ -189,10 +175,10 @@ class BudgetStat
 
     public static function getDeletedBackupLines(array $filters = []): Builder
     {
-        $excludeBos = isset($filters['exclude_bos']) ? (bool) $filters['exclude_bos'] : session('dashboard_exclude_bos', true);
-        $excludeInvestasi = isset($filters['exclude_investasi']) ? (bool) $filters['exclude_investasi'] : session('dashboard_exclude_investasi', true);
-        $onlyBos = isset($filters['only_bos']) ? (bool) $filters['only_bos'] : session('dashboard_only_bos', false);
-        $onlyInvestasi = isset($filters['only_investasi']) ? (bool) $filters['only_investasi'] : session('dashboard_only_investasi', false);
+        $excludeBos = (bool) ($filters['exclude_bos'] ?? true);
+        $excludeInvestasi = (bool) ($filters['exclude_investasi'] ?? true);
+        $onlyBos = (bool) ($filters['only_bos'] ?? false);
+        $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
         $query = \App\Models\UpdateAnggaranProgramKerja::query()
             ->whereHas('tanggalPelaksanaanKegiatan')
@@ -205,26 +191,14 @@ class BudgetStat
                   });
             });
 
-        if ($onlyBos) {
-            $query->whereHas('sumberDana', function ($query) {
-                $query->where('slug', 'bos');
-            });
-        } elseif ($excludeBos) {
-            $query->whereDoesntHave('sumberDana', function ($query) {
-                $query->where('slug', 'bos');
-            });
-        }
+        BudgetPhaseCalculator::applyBosFilter($query, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         QueryUtils::applyAccessControl($query, 'programKerja', false);
 
         $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
 
-            if ($onlyInvestasi) {
-                $q->has('programKerjaInvestasi');
-            } elseif ($excludeInvestasi) {
-                $q->doesntHave('programKerjaInvestasi');
-            }
+            BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
             if (!empty($filters['organization_id'])) {
                 $q->where('id_organization', $filters['organization_id']);
             }
@@ -253,19 +227,40 @@ class BudgetStat
 
     public static function getBudgetPhases(array $filters = []): Collection
     {
+        $strictPlanning = $filters['strict_planning'] ?? false;
+        $excludeBos = (bool) ($filters['exclude_bos'] ?? true);
+        $onlyBos = (bool) ($filters['only_bos'] ?? false);
+
+        $persiapanSubquery = BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos);
+
+        $pelaksanaanSubquery = BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos);
+
+        $realisasiSubquery = BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos);
+
+        // Query basis: AnggaranProgramKerja dengan join ke tabel-tabel yang diperlukan
+        // Join tanggal_pelaksanaan_kegiatan TANPA alias agar subquery (yang refer ke 'tanggal_pelaksanaan_kegiatan.id') tetap valid
         $lines = self::getBudgetStats($filters)
+            ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
+            ->leftJoin('update_anggaran_program_kerja as uapk', function ($join) {
+                $join->on('anggaran_program_kerja.id', '=', 'uapk.id_anggaran_program_kerja');
+            })
+            ->select(
+                'anggaran_program_kerja.*',
+                'tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan',
+                'uapk.total_budget_line as backup_total',
+            )
+            ->addSelect([
+                'budget_persiapan' => $persiapanSubquery,
+                'budget_pelaksanaan' => $pelaksanaanSubquery,
+                'budget_realisasi' => $realisasiSubquery,
+            ])
             ->with([
-                'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.penggunaanAnggaran',
-                'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.realisasiAnggaran',
-                'updateAnggaranProgramKerja',
                 'itemAnggaran.kategoriItemAnggaran',
                 'honorNonEkskurs.pengajuanHonor',
-                'rincianItemPencairanAnggarans.pengajuanPencairanAnggaran',
             ])
             ->get();
 
-        $strictPlanning = $filters['strict_planning'] ?? false;
-
+        // Event IDs yang punya backup (untuk logika desain/planning)
         $eventIdsWithBackup = [];
         $eventIds = $lines->pluck('id_tanggal_pelaksanaan_kegiatan')->filter()->unique()->toArray();
         if (!empty($eventIds)) {
@@ -279,52 +274,35 @@ class BudgetStat
         $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup) {
             $eventHasBackup = isset($eventIdsWithBackup[$line->id_tanggal_pelaksanaan_kegiatan]);
 
-            $design = 0.0;
-            if ($eventHasBackup) {
-                $design = $line->updateAnggaranProgramKerja ? (float) $line->updateAnggaranProgramKerja->total_budget_line : 0.0;
-            } else {
-                $design = (float) $line->total_budget_line;
-            }
+            // Desain: dari SQL backup_total + logika eventHasBackup
+            $design = $eventHasBackup
+                ? (float) ($line->backup_total ?? 0)
+                : (float) $line->total_budget_line;
 
+            // Perencanaan: dari SQL total_budget_line + logika strictPlanning
             $planning = $strictPlanning
                 ? ($eventHasBackup ? (float) $line->total_budget_line : 0.0)
                 : (float) $line->total_budget_line;
 
-            $approvedPencairan = $line->rincianItemPencairanAnggarans
-                ->filter(fn($r) => $r->pengajuanPencairanAnggaran?->status_approval === \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                ->sum('jumlah_pengajuan');
+            // Persiapan, Pelaksanaan, Realisasi — dari SQL subquery (sudah terhitung di database)
+            $persiapanSql = (float) ($line->budget_persiapan ?? 0);
+            $pelaksanaanSql = (float) ($line->budget_pelaksanaan ?? 0);
+            $realisasiSql = (float) ($line->budget_realisasi ?? 0);
 
-            $pelaksanaan = 0.0;
-            if ($line->tanggalPelaksanaanKegiatan) {
-                foreach ($line->tanggalPelaksanaanKegiatan->tanggalFrekuensiPelaksanaanProject as $freq) {
-                    $pelaksanaan += $freq->penggunaanAnggaran
-                        ->where('id_item_anggaran', $line->id_item_anggaran)
-                        ->sum('jumlah');
-                }
-            }
-
-            $realisasi = 0.0;
-            if ($line->tanggalPelaksanaanKegiatan) {
-                foreach ($line->tanggalPelaksanaanKegiatan->tanggalFrekuensiPelaksanaanProject as $freq) {
-                    $realisasi += $freq->realisasiAnggaran
-                        ->where('id_item_anggaran', $line->id_item_anggaran)
-                        ->sum('total');
-                }
-            }
-
+            // Category & Month dari join/eager load
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
-            $date = $line->tanggalPelaksanaanKegiatan?->tanggal_mulai_kegiatan;
+            $date = $line->tanggal_mulai_kegiatan;
             $eventMonthName = $date ? Carbon::parse($date)->translatedFormat('F') : 'Tidak Diketahui';
             $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
 
-            // Group approved honors by their administrative month
+            // Group approved honors by their administrative month (PHP — kompleksitas yang tidak bisa dihindari)
             $honorsByMonth = $line->honorNonEkskurs
                 ->filter(fn($h) => $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
                 ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
 
             $results = [];
 
-            // 1. The base event month record (holds desain, perencanaan, approvedPencairan, and any honor in the same month)
+            // 1. Base event month record
             $eventMonthApprovedHonor = 0.0;
             if ($honorsByMonth->has($eventMonthNum)) {
                 $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventMonthNum)->sum('jumlah_honor');
@@ -337,9 +315,9 @@ class BudgetStat
                 'month_num' => $eventMonthNum,
                 'desain' => $design,
                 'perencanaan' => $planning,
-                'persiapan' => (float) $approvedPencairan + $eventMonthApprovedHonor,
-                'pelaksanaan' => (float) $pelaksanaan,
-                'pelaporan' => $eventMonthApprovedHonor + (float) $realisasi,
+                'persiapan' => $persiapanSql + $eventMonthApprovedHonor,
+                'pelaksanaan' => $pelaksanaanSql,
+                'pelaporan' => $eventMonthApprovedHonor + $realisasiSql,
             ];
 
             // 2. Extra records for other months that have approved honors

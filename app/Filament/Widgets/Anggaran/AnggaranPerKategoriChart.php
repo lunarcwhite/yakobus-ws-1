@@ -19,6 +19,8 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     use HasPageShield;
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     public function __get($property): mixed
     {
         if ($property === 'filters') {
@@ -80,10 +82,12 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     protected function getOptions(): array
     {
         $orgId = $this->filters['organization_id'] ?? null;
+        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
         $exclusions = $this->getExclusions();
 
         $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'strict_planning' => $strictPlanning,
             'exclude_bos' => $exclusions['exclude_bos'],
             'exclude_investasi' => $exclusions['exclude_investasi'],
             'only_bos' => $exclusions['only_bos'] ?? false,

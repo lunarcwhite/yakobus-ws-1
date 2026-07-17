@@ -12,6 +12,8 @@ class SumberDanaDonutChart extends ApexChartWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     public function __get($property): mixed
     {
         if ($property === 'filters') {

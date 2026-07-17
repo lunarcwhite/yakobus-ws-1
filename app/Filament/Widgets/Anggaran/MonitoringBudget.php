@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Event\EventBudgetDetailsHelper;
@@ -19,9 +18,45 @@ class MonitoringBudget extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    protected static ?string $pollingInterval = null;
+
     protected string|int|array $columnSpan = 'full';
 
     protected string $view = 'filament.widgets.custom-table-widget';
+
+    public function mount(): void
+    {
+        $this->mountInteractsWithTable();
+
+        $this->tableFilters = [
+            'selisih_budget' => [
+                'isActive' => false,
+            ],
+        ];
+        $this->tableDeferredFilters = [
+            'selisih_budget' => [
+                'isActive' => false,
+            ],
+        ];
+    }
+
+    public function rendering($view, $data): void
+    {
+        if (empty($this->tableFilters)) {
+            $this->tableFilters = [
+                'selisih_budget' => [
+                    'isActive' => false,
+                ],
+            ];
+        }
+        if (empty($this->tableDeferredFilters)) {
+            $this->tableDeferredFilters = [
+                'selisih_budget' => [
+                    'isActive' => false,
+                ],
+            ];
+        }
+    }
 
     public function getTable(): Table
     {
@@ -56,13 +91,6 @@ class MonitoringBudget extends TableWidget
                 $onlyBos = $exclusions['only_bos'] ?? false;
                 $onlyInvestasi = $exclusions['only_investasi'] ?? false;
                 $orgId = $this->filters['organization_id'] ?? null;
-
-                // Sync with session for widget consumption
-                session(['dashboard_exclude_bos' => $excludeBos]);
-                session(['dashboard_exclude_investasi' => $excludeInvestasi]);
-                session(['dashboard_only_bos' => $onlyBos]);
-                session(['dashboard_only_investasi' => $onlyInvestasi]);
-                session(['dashboard_filter_organization' => $orgId]);
 
                 $query = TanggalPelaksanaanKegiatan::query()
                     ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -119,28 +147,8 @@ class MonitoringBudget extends TableWidget
                         'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
-                    ])
-                    ->withSum([
-                        'pengajuanPencairanAnggaran as budget_pencairan_persiapan' => function ($query) use ($excludeBos, $onlyBos) {
-                            $query->where(
-                                'status_approval',
-                                StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
-                            );
-                            if ($onlyBos) {
-                                $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                                    $q->whereHas('sumberDana', function ($sq) {
-                                        $sq->where('slug', 'bos');
-                                    });
-                                });
-                            } elseif ($excludeBos) {
-                                $query->whereHas('rincianItemPencairanAnggaran.anggaranProgramKerja', function ($q) {
-                                    $q->whereDoesntHave('sumberDana', function ($sq) {
-                                        $sq->where('slug', 'bos');
-                                    });
-                                });
-                            }
-                        }
-                    ], 'total_pencairan');
+                        'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
+                    ]);
             })
             ->groups([
                 Group::make('project_name')
@@ -237,6 +245,7 @@ class MonitoringBudget extends TableWidget
                     })
                     ->toggle()
             ])
+            ->deferFilters(false)
             ->striped();
     }
 }
