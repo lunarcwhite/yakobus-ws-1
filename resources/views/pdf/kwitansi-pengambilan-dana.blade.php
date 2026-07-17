@@ -25,23 +25,26 @@
         .rangkap {
             width: 100%;
             position: relative;
-            height: 105mm;
+            height: 133mm;
+            box-sizing: border-box;
             overflow: hidden;
+        }
+
+        .rangkap--top {
+            border-bottom: 1px dashed #000;
+        }
+
+        .rangkap--bottom {
+            padding-top: 30px;
         }
 
         .rangkap-label {
             position: absolute;
-            bottom: 0;
+            bottom: 10px;
             right: 0;
             font-size: 10px;
             font-style: italic;
             color: #555;
-        }
-
-        .rangkap-divider {
-            border-top: 1px dashed #000;
-            margin: 15px 0 40px 0;
-            width: 100%;
         }
 
         /* Kwitansi body styles */
@@ -55,10 +58,10 @@
         .separator-col { width: 18px; text-align: center; font-weight: bold; }
         .value-col { font-size: 12px; font-style: italic; border-bottom: 1px dotted #000; padding-left: 5px; word-break: break-all; }
         .amount-text-box { font-weight: bold; }
-        .footer-table { width: 100%; margin-top: 30px; border-collapse: collapse; }
+        .footer-table { width: 100%; margin-top: 18px; border-collapse: collapse; }
         .amount-box { border: 2px solid #000; background-color: #f2f2f2; padding: 5px 10px; font-weight: bold; font-size: 13px; display: inline-block; }
         .signature-area { text-align: center; width: 300px; float: right; }
-        .signature-date { margin: 0 0 55px 0; font-size: 11px; }
+        .signature-date { margin: 12px 0 48px 0; font-size: 11px; }
         .signature-line { font-weight: bold; font-size: 12px; text-transform: uppercase; white-space: nowrap; }
 
 
@@ -79,7 +82,11 @@
         <div class="page-break"></div>
     @endif
 
-    <div class="rangkap">
+    @php
+        $isTop = ($i == 0 || $i == 2);
+    @endphp
+
+    <div class="rangkap {{ $isTop ? 'rangkap--top' : 'rangkap--bottom' }}">
         <div class="rangkap-label">{{ $label }}</div>
 
         <table class="header-table">
@@ -142,11 +149,7 @@
         </table>
     </div>
 
-    @if ($i == 0)
-        <div class="rangkap-divider"></div>
-    @elseif ($i == 2)
-        <div class="rangkap-divider"></div>
-    @endif
+
 @endforeach
 
 </body>
