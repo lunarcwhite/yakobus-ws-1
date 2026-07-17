@@ -12,6 +12,8 @@ class TopProjectsChart extends ApexChartWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     public function __get($property): mixed
     {
         if ($property === 'filters') {
@@ -60,8 +62,11 @@ class TopProjectsChart extends ApexChartWidget
                 $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
             });
         } elseif ($excludeBos) {
-            $query->whereNotIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {
-                $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+            $query->where(function ($w) {
+                $w->whereNull('anggaran_program_kerja.id_sumber_dana')
+                  ->orWhereNotIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {
+                      $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+                  });
             });
         }
         if ($onlyInvestasi) {

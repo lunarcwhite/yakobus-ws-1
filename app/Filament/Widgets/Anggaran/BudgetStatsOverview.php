@@ -13,6 +13,8 @@ class BudgetStatsOverview extends BaseWidget
 {
     use InteractsWithPageFilters;
 
+    protected ?string $pollingInterval = null;
+
     public function __get($property): mixed
     {
         if ($property === 'filters') {
@@ -26,13 +28,6 @@ class BudgetStatsOverview extends BaseWidget
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
-
-        session([
-            'dashboard_exclude_bos' => $exclusions['exclude_bos'],
-            'dashboard_exclude_investasi' => $exclusions['exclude_investasi'],
-            'dashboard_only_bos' => $exclusions['only_bos'] ?? false,
-            'dashboard_only_investasi' => $exclusions['only_investasi'] ?? false,
-        ]);
 
         $orgId = $this->filters['organization_id'] ?? null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
@@ -48,12 +43,11 @@ class BudgetStatsOverview extends BaseWidget
 
         $totalDesain = (float) $phases->sum('desain');
         $totalRencana = (float) $phases->sum('perencanaan');
-        $totalRealisasi = (float) $phases->sum('persiapan');
+        $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaksanaan = (float) $phases->sum('pelaksanaan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        $totalDicairkan = max(0.0, $totalRealisasi - $totalPelaporan);
-        $sisa = max(0.0, $totalRencana - $totalRealisasi);
+        $sisa = max(0.0, $totalRencana - $totalPersiapan);
 
         return [
             Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
@@ -64,7 +58,7 @@ class BudgetStatsOverview extends BaseWidget
                 ->description('Total alokasi budget dikunci')
                 ->color('primary'),
 
-            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalDicairkan))
+            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
 

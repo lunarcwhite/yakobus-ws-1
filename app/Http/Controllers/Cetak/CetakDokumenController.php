@@ -142,7 +142,7 @@ class CetakDokumenController extends Controller
         $namaYangMengambil = $record->nama_yang_mengambil ?? '-';
         $noKwitansi = $record->no_kwitansi ?? '-';
 
-        $pdf = Pdf::loadView('pdf.kwitansi', [
+        $pdf = Pdf::loadView('pdf.kwitansi-pengambilan-dana', [
             'noKwitansi' => $noKwitansi,
             'namaYangMengambil' => $namaYangMengambil,
             'amountText' => $amountText,
@@ -151,11 +151,11 @@ class CetakDokumenController extends Controller
             'amountNumber' => $amount,
         ]);
 
-        $pdf->setPaper('a5', 'landscape');
+        $pdf->setPaper('a4', 'portrait');
 
         $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
         $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
-        $filename = 'Kwitansi-' . $safeNo . '.pdf';
+        $filename = 'Kwitansi-PengambilanDana-' . $safeNo . '.pdf';
 
         $pdf->getDomPDF()->setHttpContext(
             stream_context_create([
