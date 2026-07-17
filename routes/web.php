@@ -53,6 +53,76 @@ Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::cl
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
+
+    Route::get('/export/sebaran-fase-event', function () {
+        $orgId = request()->query('id_organization');
+
+        $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
+            ->with(['programKerja.organization', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
+
+        \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+        if ($orgId) {
+            $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
+                $q->where('id_organization', $orgId);
+            });
+        }
+        $events = $eventQuery->get();
+
+        // Inisialisasi
+        $faseUrut = ['Desain', 'Perencanaan', 'Persiapan', 'Pelaksanaan', 'Evaluasi'];
+        $phasesCount = array_fill_keys($faseUrut, 0);
+        $perOrgSummary = []; // ['nama_org' => ['Desain' => N, ...]]
+
+        $eventRows = [];
+        foreach ($events as $event) {
+            $scores = \App\Utils\Event\EventProgressCalculator::calculateEventScores($event);
+            $currentPhase = $scores['fase_berjalan'];
+
+            $unitName = $event->programKerja?->organization?->nama_organization ?? '-';
+
+            // Hitung total per fase (keseluruhan)
+            $phasesCount[$currentPhase]++;
+
+            // Hitung per organization
+            if (!isset($perOrgSummary[$unitName])) {
+                $perOrgSummary[$unitName] = array_fill_keys($faseUrut, 0);
+            }
+            $perOrgSummary[$unitName][$currentPhase]++;
+
+            $eventRows[] = [
+                'unit' => $unitName,
+                'nama_event' => $event->nama_event_dengan_tanggal ?? '-',
+                'fase' => $currentPhase,
+                'skor_desain' => $scores['desain'],
+                'skor_perencanaan' => $scores['perencanaan'],
+                'skor_persiapan' => $scores['persiapan'],
+            ];
+        }
+
+        // Ubah perOrgSummary jadi array terurut untuk view
+        ksort($perOrgSummary);
+        $perOrgSummaryRows = [];
+        foreach ($perOrgSummary as $orgName => $counts) {
+            $perOrgSummaryRows[] = array_merge(['unit' => $orgName], $counts);
+        }
+
+        $unitFilterName = 'Semua Unit/Divisi';
+        if ($orgId) {
+            $org = \App\Models\Organization::find($orgId);
+            $unitFilterName = $org ? $org->nama_organization : 'Semua Unit/Divisi';
+        }
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\SebaranFaseEventExport([
+                'events' => $eventRows,
+                'counts' => $phasesCount,
+                'orgName' => $unitFilterName,
+                'faseUrut' => $faseUrut,
+                'perOrgSummaryRows' => $perOrgSummaryRows,
+            ]),
+            'sebaran-fase-event.xlsx'
+        );
+    })->name('export.sebaran-fase-event');
         
     Route::get('/kalender-akademik/{record}/preview', [\App\Http\Controllers\Web\KalenderAkademikController::class, 'preview'])
         ->name('kalender-akademik.preview');

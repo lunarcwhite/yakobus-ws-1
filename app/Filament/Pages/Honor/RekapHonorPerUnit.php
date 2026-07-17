@@ -39,7 +39,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'PLH', 'SUPER_ADMIN']) ?? false;
     }
 
     public function table(Table $table): Table

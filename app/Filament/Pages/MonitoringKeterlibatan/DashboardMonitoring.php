@@ -5,6 +5,7 @@ namespace App\Filament\Pages\MonitoringKeterlibatan;
 use App\Utils\Cache\CacheStd;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -30,14 +31,23 @@ class DashboardMonitoring extends Page
 
     public function filtersForm(Schema $form): Schema
     {
-        $currentUserId = auth()->id();
+        $user = auth()->user();
+        $currentUserId = $user->id;
         $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
 
         $orgOptions = [];
-        if ($currentEmployee) {
+        if ($user->hasRole(['SUPER_ADMIN', 'PLH', 'YAYASAN'])) {
+            $orgOptions = CacheStd::remember(
+                CacheStd::key('monitoring_org_options', 'admin', auth()->id()),
+                fn() => \App\Models\Organization::yangDitampilkan()
+                    ->orderBy('nama_organization')
+                    ->pluck('nama_organization', 'id')
+                    ->toArray()
+            );
+        } elseif ($currentEmployee) {
             $orgOptions = CacheStd::remember(
                 CacheStd::key('monitoring_org_options', $currentEmployee->id),
-                fn() => \App\Models\Organization::query()
+                fn() => \App\Models\Organization::yangDitampilkan()
                     ->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($q) use ($currentEmployee) {
                         $q->where('id_employee', $currentEmployee->id);
                     })
@@ -84,7 +94,7 @@ class DashboardMonitoring extends Page
                                 ->label('Bulan')
                                 ->options(
                                     ['' => 'Semua Bulan'] +
-                                    collect(\App\Enums\Bulan::casesTahunAjaran())
+                                        collect(\App\Enums\Bulan::casesTahunAjaran())
                                         ->mapWithKeys(fn($bulan) => [$bulan->value => $bulan->getLabel()])
                                         ->toArray()
                                 )
@@ -98,11 +108,26 @@ class DashboardMonitoring extends Page
     {
         return [
             \App\Filament\Widgets\Monitoring\DashboardMonitoringStatsOverview::class,
+            \App\Filament\Widgets\Monitoring\ProgresIndikatorStatsOverview::class,
+            \App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class,
             \App\Filament\Widgets\Monitoring\ProgresEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\SebaranFaseEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class,
             \App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class,
             \App\Filament\Widgets\Monitoring\KeterlibatanLinimasaTableWidget::class,
+        ];
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export_sebaran_fase')
+                ->label('Export Sebaran Fase')
+                ->icon(Heroicon::ArrowDownTray)
+                ->url(fn() => route('export.sebaran-fase-event', [
+                    'id_organization' => $this->filters['id_organization'] ?? '',
+                ]))
+                ->openUrlInNewTab(),
         ];
     }
 }

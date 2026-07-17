@@ -71,7 +71,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']) ?? false;
     }
 
     public function getTabs(): array
@@ -179,6 +179,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->alignRight()
                     ->sortable(),
                 CheckboxColumn::make('transport')
+                    ->disabled(!auth()->user()->hasRole('KEUANGAN'))
                     ->label('Transport')
                     ->alignCenter(),
                 TextColumn::make('total_amount')
@@ -251,6 +252,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->modalHeading('Approve Laporan Honor')
                     ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
                     ->visible(fn($record) => $this->activeTab === 'Pending')
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+
                     ->action(function (PengajuanHonor $record) {
                         if ($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) {
                             $monitoringId = $record->honorable->monitoring_id;
@@ -306,6 +309,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->label('Hubungkan ke Rekap')
                     ->icon('heroicon-o-link')
                     ->color('warning')
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+
                     ->visible(fn($record) => $this->activeTab === 'Belum Ter-Rekap')
                     ->schema([
                         Select::make('rekap_honor_per_orang_id')
@@ -340,8 +345,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Reject Laporan Honor')
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->visible(fn($record) => $this->activeTab === 'Pending')
-                    ->form([
+                    ->schema([
                         Textarea::make('catatan')
                             ->label('Alasan Penolakan')
                             ->required()
@@ -449,7 +455,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 ->success()
                                 ->send();
                         }),
-                ])->visible(fn() => $this->activeTab === 'Pending'),
+                ])
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->visible(fn() => $this->activeTab === 'Pending'),
             ])
             ->defaultSort('bulan', 'asc');
     }
@@ -488,6 +496,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->icon('heroicon-o-arrow-path')
                 ->color('success')
                 ->modalHeading('Tarik Data Kehadiran Pelatih Ekskur')
+                ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                 ->modalDescription('Proses ini akan mengambil data pengajuan honor pelatih ekskur langsung dari sistem WS-2 untuk diproses pembayarannya di Keuangan.')
                 ->schema([
                     TextEntry::make('info_tarik')
