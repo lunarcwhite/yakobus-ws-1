@@ -25,26 +25,22 @@
         .rangkap {
             width: 100%;
             position: relative;
-            height: 133mm;
+            height: 131mm;
             box-sizing: border-box;
             overflow: hidden;
         }
 
-        .rangkap--top {
-            border-bottom: 1px dashed #000;
-        }
-
         .rangkap--bottom {
-            padding-top: 30px;
+            padding-top: 70px;
         }
 
         .rangkap-label {
             position: absolute;
-            bottom: 10px;
+            bottom: 8px;
             right: 0;
-            font-size: 10px;
-            font-style: italic;
-            color: #555;
+            font-size: 11px;
+            font-weight: bold;
+            color: #000;
         }
 
         /* Kwitansi body styles */
@@ -90,6 +86,7 @@
         <div class="rangkap-label">{{ $label }}</div>
 
         <table class="header-table">
+
             <tr>
                 <td style="vertical-align: top; text-align: left;">
                     <div class="title">YAYASAN SANTO YAKOBUS</div>
