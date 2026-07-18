@@ -2,16 +2,22 @@
 
 namespace App\Filament\Pages\Event;
 
+use App\Exports\JadwalPelaksanaanEventExport;
+use App\Filament\Pages\Event\MonitoringDuplikatBudget;
+use App\Jobs\ExportJadwalPelaksanaanJob;
+use App\Models\Export;
+use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
 use App\Utils\Event\GenerateOccuranceDatesProject;
-use App\Filament\Pages\Event\MonitoringDuplikatBudget;
+use AnourValar\EloquentSerialize\Facades\EloquentSerializeFacade;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -43,6 +49,12 @@ class MonitoringEvent extends Page implements HasTable
 
     protected static ?string $title = 'Monitoring Event';
 
+    /**
+     * ID record export yang sedang berjalan di background.
+     * Di-poll via wire:poll untuk trigger auto-download saat selesai.
+     */
+    public ?int $pendingExportId = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -52,7 +64,101 @@ class MonitoringEvent extends Page implements HasTable
                 ->icon('heroicon-o-exclamation-triangle')
                 ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
                 ->url(fn(): string => MonitoringDuplikatBudget::getUrl()),
+            Action::make('export_jadwal')
+                ->label('Export Jadwal Pelaksanaan')
+                ->color('success')
+                ->icon('heroicon-o-document-arrow-down')
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                ->schema([
+                    Select::make('id_organization')
+                        ->label('Unit / Divisi')
+                        ->options(fn() => Organization::yangDitampilkan()->pluck('nama_organization', 'id'))
+                        ->placeholder('Semua Unit (multi-sheet per unit)')
+                        ->searchable(),
+                ])
+                ->action(function (array $data) {
+                    $query = $this->getFilteredTableQuery();
+
+                    if (! $query) {
+                        Notification::make()
+                            ->title('Tidak ada data')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
+
+                    $query->with([
+                        'programKerja.organization',
+                        'employee',
+                        'biWeeklyDates',
+                        'tanggalFrekuensiPelaksanaanProject' => fn($q) => $q->orderBy('tanggal_mulai'),
+                        'tanggalFrekuensiPelaksanaanProject.employee',
+                    ]);
+
+                    $orgId = $data['id_organization'] ?? null;
+                    if (filled($orgId)) {
+                        $query->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+                    }
+
+                    // Serialize query (membawa filter + ACL + eager-load) agar bisa
+                    // diproses di queue job tanpa akses state Livewire.
+                    $serialized = EloquentSerializeFacade::serialize($query);
+
+                    $export = Export::create([
+                        'id_user' => auth()->id(),
+                        'type' => 'jadwal_pelaksanaan',
+                        'file_name' => 'Jadwal_Pelaksanaan_Event_' . now()->format('Y_m_d') . '.xlsx',
+                        'serialized_query' => $serialized,
+                        'status' => 'pending',
+                    ]);
+
+                    ExportJadwalPelaksanaanJob::dispatch($export->id);
+
+                    // Simpan ke property agar wire:poll bisa memantau statusnya
+                    $this->pendingExportId = $export->id;
+
+                    Notification::make()
+                        ->title('Export sedang diproses di background')
+                        ->body('File akan otomatis terdownload setelah selesai. Tutup halaman ini hanya jika sudah selesai.')
+                        ->success()
+                        ->send();
+                }),
         ];
+    }
+
+    /**
+     * Dipanggil oleh wire:poll. Cek status export yang sedang pending.
+     * Saat completed → dispatch event browser agar JS trigger download.
+     * Saat failed → tampilkan notifikasi error.
+     */
+    public function checkExportStatus(): void
+    {
+        if (! $this->pendingExportId) {
+            return;
+        }
+
+        $export = Export::find($this->pendingExportId);
+
+        if (! $export) {
+            $this->pendingExportId = null;
+            return;
+        }
+
+        if ($export->isCompleted()) {
+            $this->pendingExportId = null;
+
+            // Trigger download di browser via event
+            $this->dispatch('export-ready', url: route('export.jadwal.download', $export));
+        } elseif ($export->isFailed()) {
+            $this->pendingExportId = null;
+
+            Notification::make()
+                ->title('Export gagal')
+                ->body($export->error ?? 'Terjadi kesalahan saat memproses export.')
+                ->danger()
+                ->send();
+        }
+        // Jika masih pending → tidak melakukan apa-apa, poll lanjut
     }
 
     public static function table(Table $table): Table
