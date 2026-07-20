@@ -1045,6 +1045,9 @@ function buildPreviewHtml(d) {
     .prose table.paged-columns-locked td,
     .prose table.paged-columns-locked th { width: auto !important; }
     .prose table tbody, .prose table tfoot {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
       break-before: auto !important;
       break-after: auto !important;
       break-inside: auto !important;
@@ -1073,6 +1076,24 @@ function buildPreviewHtml(d) {
     .prose table th { background-color: #f3f4f6 !important; font-weight: bold !important; }
     .prose table td > :first-child, .prose table th > :first-child { margin-top: 0 !important; }
     .prose table td > :last-child, .prose table th > :last-child { margin-bottom: 0 !important; }
+    /* Ensure ALL content inside prose table cells is fully splittable by Paged.js.
+       Without these, Paged.js treats <ul>/<ol>/<p> as atomic blocks and pushes
+       the entire row to the next page when the list doesn't fit. */
+    .prose table td ul, .prose table td ol,
+    .prose table td div, .prose table td p,
+    .prose table th ul, .prose table th ol {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+      orphans: 1 !important;
+      widows: 1 !important;
+      margin: 4px 0 !important;
+    }
+    .prose table td li, .prose table th li {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+      break-before: auto !important;
+      break-after: auto !important;
+    }
     .prose ol, .prose ul { padding-left: 2.5rem !important; margin: 1em 0 !important; }
     .prose ul { list-style-type: disc !important; }
     .prose ol { list-style-type: decimal !important; }
@@ -1104,6 +1125,20 @@ function buildPreviewHtml(d) {
         max-height: none !important;
         break-inside: auto !important;
         page-break-inside: auto !important;
+      }
+      .prose table tbody {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+      }
+      .prose table td ul, .prose table td ol,
+      .prose table td div, .prose table td p {
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+        orphans: 1 !important;
+        widows: 1 !important;
       }
       .prose table td, .prose table th { word-break: normal !important; overflow-wrap: anywhere; }
       .prose img { max-width: 100% !important; height: auto !important; }
@@ -1334,6 +1369,7 @@ function buildPreviewHtml(d) {
     function lockDocumentTableColumns(root) {
       root.querySelectorAll('.wrap table').forEach(function(table) {
         if (table.classList.contains('paged-columns-locked')) return;
+
 
         var rows = Array.from(table.querySelectorAll('tr'));
         if (!rows.length) return;

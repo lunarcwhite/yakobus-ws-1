@@ -92,7 +92,7 @@ class MonitoringEvent extends Page implements HasTable
                 ->label('Export Jadwal Pelaksanaan')
                 ->color('success')
                 ->icon('heroicon-o-document-arrow-down')
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                // ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
                 ->schema([
                     Select::make('id_organization')
                         ->label('Unit / Divisi')

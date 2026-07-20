@@ -27,6 +27,8 @@ class SyncEmployeeFromApi
                     ];
                 }
 
+                dd($apiResponse);
+
                 $employees = $apiResponse['data'];
                 $syncedCount = 0;
                 $errorCount = 0;
