@@ -82,7 +82,7 @@ class MonitoringEvent extends Page implements HasTable
                         }
                     }
 
-                    \Filament\Notifications\Notification::make()
+                    Notification::make()
                         ->title('Cleansing Selesai')
                         ->body("Berhasil membersihkan frekuensi untuk {$cleanedCount} event.")
                         ->success()
