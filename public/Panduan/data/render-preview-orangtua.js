@@ -217,9 +217,11 @@ function buildPreviewHtml(d) {
     return rootItems.map(ds => `
       <div class="chapter" id="section-${ds.id}">
         <h2 class="sec">${escapeHtml(ds.title)}</h2>
-        <div class="prose">${ds.content || ''}</div>
+        <div class="section-block">
+          <div class="prose">${ds.content || ''}</div>
+        </div>
+        ${renderDynamicSubsections(ds.id)}
       </div>
-      ${renderDynamicSubsections(ds.id)}
     `).join('');
   };
 
@@ -463,9 +465,11 @@ function buildPreviewHtml(d) {
   const kaldik = `
     <div class="section-block" id="section-kaldik">
       ${subTitle(getSectionTitle('kaldik', d))}
+      <p class="muted" style="font-size:11px;margin:0 0 12px 0;">Menampilkan event dari kategori yang diaktifkan.</p>
+      <div class="kal-grid">
+        ${detailMonths}
+      </div>
     </div>
-    
-    ${detailMonthsPages}
     `;
  
   // II.B. Formasi Tim Pengajar
@@ -890,6 +894,20 @@ function buildPreviewHtml(d) {
       border-top: 2px dashed #e5e7eb;
       break-inside: auto;
     }
+
+    /* Page-break for sub-sections: every section-block or sub-page that follows
+       another section-block or sub-page within a chapter gets a page break.
+       The FIRST sub-section in each chapter flows directly after the BAB title. */
+    .chapter > .section-block ~ .section-block,
+    .chapter > .section-block ~ .sub-page,
+    .chapter > .sub-page ~ .section-block,
+    .chapter > .sub-page ~ .sub-page {
+      break-before: page;
+      margin-top: 0;
+      padding-top: 10px;
+      border-top: none;
+    }
+
     /* System tables keep rows intact. Rich-text tables are allowed to flow naturally;
        copied inline page-break/height styles must not force one row per page. */
     .wrap table { break-inside: auto; page-break-inside: auto; }
@@ -1190,9 +1208,6 @@ function buildPreviewHtml(d) {
         ${pageIfVisible('sistem_penilaian', sistemPenilaian)}
         ${renderDynamicSubsections('sistem_penilaian')}
         ${pageIfVisible('kurikulum_lain', kurikulumLain)}
-        ${renderDynamicSubsections('kurikulum_lain')}
-        ${renderDynamicSubsections('kurikulum_fase')}
-        ${renderDynamicSubsections('sistem_penilaian')}
         ${renderDynamicSubsections('kurikulum_lain')}
       </div>`;
     })()}
