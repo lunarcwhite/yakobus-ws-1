@@ -53,7 +53,9 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
             ->schema([
                 TextInput::make('nama_nota')
                     ->required()
-                    ->maxLength(255),
+                    ->helperText('Rekomendasi Format Penamaan: NOTA (nomor nota) - (NAMA VENDOR/TOKO). Contoh : Nota 1 - Toko Angkasa')
+                    ->maxLength(255)
+                    ->columnSpanFull(),
                 Textarea::make('deskripsi')
                     ->maxLength(65535)
                     ->columnSpanFull(),

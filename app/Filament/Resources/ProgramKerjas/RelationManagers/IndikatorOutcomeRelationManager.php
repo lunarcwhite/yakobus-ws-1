@@ -62,13 +62,18 @@ class IndikatorOutcomeRelationManager extends RelationManager
     {
         return $schema
             ->components([
-                TextInput::make('indikator_outcome')
+                TextArea::make('indikator_outcome')
                     ->required()
-                    ->maxLength(65535)
+                    ->rows(4)
+                    ->columnSpanFull()
                     ->disabled(), // Disable editing of the plan text
                 Textarea::make('aktual')
                     ->label('Aktual')
-                    ->rows(3),
+                    ->formatStateUsing(function ($state, $record) {
+                        return $state ?? $record?->indikator_outcome;
+                    })
+                    ->columnSpanFull()
+                    ->rows(4),
                 FileUpload::make('attachment')
                     ->label('Attachment')
                     ->directory('indikator-outcome-attachments')
@@ -95,6 +100,7 @@ class IndikatorOutcomeRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('aktual')
                     ->label('Aktual')
+                    ->placeholder('-')
                     ->multiLineFormat()
                     ->wrap(),
                 TextColumn::make('attachment')
