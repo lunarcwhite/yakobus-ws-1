@@ -54,6 +54,20 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
 
+    Route::get('/export/jadwal/download/{export}', function (\App\Models\Export $export) {
+        $user = auth()->user();
+
+        if (! $user || $export->id_user !== $user->id || ! $export->isCompleted() || ! $export->file_path) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        if (! \Illuminate\Support\Facades\Storage::disk('local')->exists($export->file_path)) {
+            abort(404, 'File tidak ditemukan atau sudah kedaluwarsa.');
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($export->file_path, $export->file_name);
+    })->name('export.jadwal.download');
+
     Route::get('/export/sebaran-fase-event', function () {
         $orgId = request()->query('id_organization');
 

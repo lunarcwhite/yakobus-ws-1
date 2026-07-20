@@ -217,9 +217,11 @@ function buildPreviewHtml(d) {
     return rootItems.map(ds => `
       <div class="chapter" id="section-${ds.id}">
         <h2 class="sec">${escapeHtml(ds.title)}</h2>
-        <div class="prose">${ds.content || ''}</div>
+        <div class="section-block">
+          <div class="prose">${ds.content || ''}</div>
+        </div>
+        ${renderDynamicSubsections(ds.id)}
       </div>
-      ${renderDynamicSubsections(ds.id)}
     `).join('');
   };
 
@@ -463,9 +465,11 @@ function buildPreviewHtml(d) {
   const kaldik = `
     <div class="section-block" id="section-kaldik">
       ${subTitle(getSectionTitle('kaldik', d))}
+      <p class="muted" style="font-size:11px;margin:0 0 12px 0;">Menampilkan event dari kategori yang diaktifkan.</p>
+      <div class="kal-grid">
+        ${detailMonths}
+      </div>
     </div>
-    
-    ${detailMonthsPages}
     `;
  
   // II.B. Formasi Tim Pengajar
@@ -862,7 +866,7 @@ function buildPreviewHtml(d) {
       @top-left { content: none; }
     }
 
-    .wrap { max-width: 880px; margin: 0 auto; padding: 24px 0; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 0; }
     .toolbar { position: fixed; top: 0; width: 100%; background: white; border-bottom: 2px solid #e5e7eb; padding: 12px 24px; display: flex; gap: 12px; align-items: center; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .toolbar h1 { font-size: 15px; margin: 0; flex: 1; color: #111827; }
     .toolbar button { background: #050F54; color: white; border: 0; padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; }
@@ -877,9 +881,16 @@ function buildPreviewHtml(d) {
       break-before: page;
       padding-top: 10px;
     }
+    .chapter.cover {
+      padding-top: 0 !important;
+    }
     .section-block {
       margin-top: 24px;
       break-inside: auto;
+    }
+    #section-tim_pengajar, #section-wali_kelas {
+      break-before: page;
+      margin-top: 0;
     }
     .chapter > .section-block:first-of-type {
       margin-top: 0;
@@ -890,6 +901,20 @@ function buildPreviewHtml(d) {
       border-top: 2px dashed #e5e7eb;
       break-inside: auto;
     }
+
+    /* Page-break for sub-sections: every section-block or sub-page that follows
+       another section-block or sub-page within a chapter gets a page break.
+       The FIRST sub-section in each chapter flows directly after the BAB title. */
+    .chapter > .section-block ~ .section-block,
+    .chapter > .section-block ~ .sub-page,
+    .chapter > .sub-page ~ .section-block,
+    .chapter > .sub-page ~ .sub-page {
+      break-before: page;
+      margin-top: 0;
+      padding-top: 10px;
+      border-top: none;
+    }
+
     /* System tables keep rows intact. Rich-text tables are allowed to flow naturally;
        copied inline page-break/height styles must not force one row per page. */
     .wrap table { break-inside: auto; page-break-inside: auto; }
@@ -950,12 +975,14 @@ function buildPreviewHtml(d) {
     .sec { font-size: 22px; color: #050F54; border-bottom: 3px solid #FFD100; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
     .sec-no { background: #050F54; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
     .sub { font-size: 17px; color: #050F54; margin: 24px 0 12px 0; font-weight: 700; border-left: 4px solid #C10800; padding-left: 10px; break-after: avoid; }
-    .prose { text-align: left; font-size: 13.5px; }
-    .prose p { margin: 0 0 8px 0; line-height: 1.6; text-align: left; }
+    .prose { font-size: 13.5px; }
+    .prose p { margin: 0 0 8px 0; line-height: 1.6; text-align: justify; text-align-last: left !important; }
     .prose p:last-child { margin-bottom: 0; }
+    .prose ul, .prose ol, .prose li, .prose div { text-align-last: left !important; }
+    .prose li { break-inside: avoid; page-break-inside: avoid; }
     .lead { font-size: 16px; font-style: italic; color: #4b5563; padding-left: 16px; border-left: 4px solid #FFD100; }
     .ord, .bul { margin: 8px 0 8px 24px; padding: 0; font-size: 13.5px; }
-    .ord li, .bul li { margin: 4px 0; }
+    .ord li, .bul li { margin: 4px 0; break-inside: avoid; page-break-inside: avoid; text-align-last: left !important; }
     .ord.small li, .ord.small { font-size: 11.5px; }
     
     table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; break-inside: auto; page-break-inside: auto; }
@@ -987,15 +1014,10 @@ function buildPreviewHtml(d) {
     
     .prose img {
       max-width: 100% !important;
-      width: auto !important;
       height: auto !important;
       display: block !important;
       margin: 12px auto !important;
       object-fit: contain !important;
-    }
-    .prose img[width], .prose img[height] {
-      width: auto !important;
-      height: auto !important;
     }
     .prose table {
       display: table !important;
@@ -1023,6 +1045,9 @@ function buildPreviewHtml(d) {
     .prose table.paged-columns-locked td,
     .prose table.paged-columns-locked th { width: auto !important; }
     .prose table tbody, .prose table tfoot {
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
       break-before: auto !important;
       break-after: auto !important;
       break-inside: auto !important;
@@ -1051,6 +1076,24 @@ function buildPreviewHtml(d) {
     .prose table th { background-color: #f3f4f6 !important; font-weight: bold !important; }
     .prose table td > :first-child, .prose table th > :first-child { margin-top: 0 !important; }
     .prose table td > :last-child, .prose table th > :last-child { margin-bottom: 0 !important; }
+    /* Ensure ALL content inside prose table cells is fully splittable by Paged.js.
+       Without these, Paged.js treats <ul>/<ol>/<p> as atomic blocks and pushes
+       the entire row to the next page when the list doesn't fit. */
+    .prose table td ul, .prose table td ol,
+    .prose table td div, .prose table td p,
+    .prose table th ul, .prose table th ol {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+      orphans: 1 !important;
+      widows: 1 !important;
+      margin: 4px 0 !important;
+    }
+    .prose table td li, .prose table th li {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+      break-before: auto !important;
+      break-after: auto !important;
+    }
     .prose ol, .prose ul { padding-left: 2.5rem !important; margin: 1em 0 !important; }
     .prose ul { list-style-type: disc !important; }
     .prose ol { list-style-type: decimal !important; }
@@ -1083,8 +1126,22 @@ function buildPreviewHtml(d) {
         break-inside: auto !important;
         page-break-inside: auto !important;
       }
+      .prose table tbody {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+      }
+      .prose table td ul, .prose table td ol,
+      .prose table td div, .prose table td p {
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+        orphans: 1 !important;
+        widows: 1 !important;
+      }
       .prose table td, .prose table th { word-break: normal !important; overflow-wrap: anywhere; }
-      .prose img { max-width: 100% !important; width: auto !important; height: auto !important; }
+      .prose img { max-width: 100% !important; height: auto !important; }
       /* Keep visual brand elements */
       .cover, .chapter { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .sec, .sec-no { color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -1190,9 +1247,6 @@ function buildPreviewHtml(d) {
         ${pageIfVisible('sistem_penilaian', sistemPenilaian)}
         ${renderDynamicSubsections('sistem_penilaian')}
         ${pageIfVisible('kurikulum_lain', kurikulumLain)}
-        ${renderDynamicSubsections('kurikulum_lain')}
-        ${renderDynamicSubsections('kurikulum_fase')}
-        ${renderDynamicSubsections('sistem_penilaian')}
         ${renderDynamicSubsections('kurikulum_lain')}
       </div>`;
     })()}
@@ -1315,6 +1369,7 @@ function buildPreviewHtml(d) {
     function lockDocumentTableColumns(root) {
       root.querySelectorAll('.wrap table').forEach(function(table) {
         if (table.classList.contains('paged-columns-locked')) return;
+
 
         var rows = Array.from(table.querySelectorAll('tr'));
         if (!rows.length) return;

@@ -14,3 +14,6 @@ Schedule::command('sync:ekstrakurikuler')
 
 Schedule::command('backup:clean')->dailyAt('01:30');
 Schedule::command('backup:run')->dailyAt('02:00');
+
+// Cleanup file export background yang berumur > 24 jam
+Schedule::command('exports:cleanup')->dailyAt('02:30');

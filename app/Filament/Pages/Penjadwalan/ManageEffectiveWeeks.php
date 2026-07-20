@@ -3,14 +3,18 @@
 namespace App\Filament\Pages\Penjadwalan;
 
 use App\Jobs\ProcessClassSchedules;
+use App\Jobs\ExportJadwalKelasJob;
+use App\Models\Export;
 use App\Models\JamIstirahatEfektifKelas;
 use App\Models\JamPelajaranEfektifKelas;
 use App\Models\Kelas;
+use App\Models\Organization;
 use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
 use App\Models\PenjadwalanKategori;
 use App\Models\PenjadwalanKelas;
 use App\Utils\Penjadwalan\GenerateStudyScheduleUtils;
+use AnourValar\EloquentSerialize\Facades\EloquentSerializeFacade;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
@@ -70,6 +74,12 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
     protected string $view = 'filament.pages.penjadwalan.manage-effective-weeks';
 
     protected ?string $pollingInterval = '7s';
+
+    /**
+     * ID record export yang sedang berjalan di background.
+     * Di-poll via wire:poll untuk trigger auto-download saat selesai.
+     */
+    public ?int $pendingExportId = null;
 
     public function table(Table $table): Table
     {
@@ -134,6 +144,115 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             ])
             ->defaultPaginationPageOption(25)
             ->headerActions([
+                Action::make('export_jadwal_kelas')
+                    ->label('Export Jadwal Kelas')
+                    ->color('success')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->schema(function () {
+                        $user = Auth::user();
+                        $isPrivileged = $user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT']);
+
+                        $schema = [];
+
+                        // Filter Unit hanya untuk role privileged (SUPER_ADMIN dll).
+                        // Non-privileged otomatis di-scope ke unit sendiri di handler.
+                        if ($isPrivileged) {
+                            $schema[] = Select::make('id_organization')
+                                ->label('Unit / Divisi')
+                                ->options(
+                                    Organization::pendidikan()
+                                        ->orderBy('nama_organization')
+                                        ->pluck('nama_organization', 'id')
+                                        ->toArray()
+                                )
+                                ->placeholder('Semua Unit (multi-sheet per kelas)')
+                                ->searchable()
+                                ->preload()
+                                ->live();
+                        }
+
+                        $schema[] = Select::make('id_kelas')
+                            ->label('Kelas')
+                            ->options(function (Get $get) use ($user, $isPrivileged) {
+                                $orgId = $get('id_organization');
+
+                                // Privileged tanpa pilih unit → semua kelas lintas unit.
+                                // Privileged pilih unit → kelas unit itu.
+                                // Non-privileged → selalu unit sendiri (ignore input).
+                                if ($isPrivileged) {
+                                    $query = Kelas::query()->orderBy('nama_kelas');
+                                    if (filled($orgId)) {
+                                        $query->where('id_organization', $orgId);
+                                    }
+                                } else {
+                                    $query = Kelas::where('id_organization', $user->id_organization)
+                                        ->orderBy('nama_kelas');
+                                }
+
+                                return $query->pluck('nama_kelas', 'id');
+                            })
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->placeholder('Semua Kelas (multi-sheet per kelas)');
+
+                        return $schema;
+                    })
+                    ->action(function (array $data) {
+                        $user = Auth::user();
+                        $isPrivileged = $user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT']);
+                        $orgId = $data['id_organization'] ?? null;
+
+                        $query = Kelas::query()
+                            ->with([
+                                'jenjang',
+                                'organization',
+                                'penjadwalanKelas.jamPelajaran',
+                                'penjadwalanKelas.jamIstirahat',
+                                'penjadwalanEfektif.penjadwalanEfektifKelas.jamPelajaranEfektifKelas',
+                                'penjadwalanEfektif.penjadwalanEfektifKelas.jamIstirahatEfektifKelas',
+                                'penjadwalanEfektif.penjadwalanEfektifKelas.penjadwalanKelas',
+                            ])
+                            ->orderBy('nama_kelas');
+
+                        // Scope: privileged → unit terpilih atau semua unit;
+                        // non-privileged → unit sendiri saja.
+                        if ($isPrivileged) {
+                            if (filled($orgId)) {
+                                $query->where('id_organization', $orgId);
+                            }
+                        } else {
+                            $query->where('id_organization', $user->id_organization);
+                        }
+
+                        $kelasIds = $data['id_kelas'] ?? [];
+                        if (! empty($kelasIds)) {
+                            $query->whereIn('id', $kelasIds);
+                        }
+
+                        // Serialize query (membawa filter + ACL + eager-load) agar bisa
+                        // diproses di queue job tanpa akses state Livewire.
+                        $serialized = EloquentSerializeFacade::serialize($query);
+
+                        $export = Export::create([
+                            'id_user' => $user->id,
+                            'type' => 'jadwal_kelas',
+                            'file_name' => 'Jadwal_Kelas_' . now()->format('Y_m_d') . '.xlsx',
+                            'serialized_query' => $serialized,
+                            'status' => 'pending',
+                        ]);
+
+                        ExportJadwalKelasJob::dispatch($export->id);
+
+                        // Simpan ke property agar wire:poll bisa memantau statusnya
+                        $this->pendingExportId = $export->id;
+
+                        Notification::make()
+                            ->title('Export sedang diproses di background')
+                            ->body('File akan otomatis terdownload setelah selesai. Tutup halaman ini hanya jika sudah selesai.')
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('manage_weeks')
                     ->label('Atur Minggu Efektif')
                     ->icon('heroicon-o-plus-circle')
@@ -386,6 +505,41 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                         }
                     }),
             ]);
+    }
+
+    /**
+     * Dipanggil oleh wire:poll. Cek status export yang sedang pending.
+     * Saat completed → dispatch event browser agar JS trigger download.
+     * Saat failed → tampilkan notifikasi error.
+     */
+    public function checkExportStatus(): void
+    {
+        if (! $this->pendingExportId) {
+            return;
+        }
+
+        $export = Export::find($this->pendingExportId);
+
+        if (! $export) {
+            $this->pendingExportId = null;
+            return;
+        }
+
+        if ($export->isCompleted()) {
+            $this->pendingExportId = null;
+
+            // Trigger download di browser via event
+            $this->dispatch('export-ready', url: route('export.jadwal.download', $export));
+        } elseif ($export->isFailed()) {
+            $this->pendingExportId = null;
+
+            Notification::make()
+                ->title('Export gagal')
+                ->body($export->error ?? 'Terjadi kesalahan saat memproses export.')
+                ->danger()
+                ->send();
+        }
+        // Jika masih pending → tidak melakukan apa-apa, poll lanjut
     }
 
     private function editSchema(): array
