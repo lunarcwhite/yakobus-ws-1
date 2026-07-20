@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\ProgramKerja;
 use App\Models\ProkerIsPembinaanPengembanganHR;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use App\Utils\Database\QueryUtils;
@@ -11,6 +12,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -63,6 +65,34 @@ class PengembanganProject extends Page implements HasActions, HasTable
                 ProkerIsPembinaanPengembanganHR::with(['programKerja', 'programKerja.organization'])->latest()
             )
             ->headerActions([
+                Action::make('create')
+                    ->label('Tambah Project')
+                    ->icon('heroicon-o-plus')
+                    ->color('primary')
+                    ->schema([
+                        Select::make('id_program_kerja')
+                            ->label('Program Kerja')
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->options(function () {
+                                return ProgramKerja::whereDoesntHave('prokerPengembanganPembinaanHR')
+                                    ->pluck('nama_program_kerja', 'id');
+                            })
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        foreach ($data['id_program_kerja'] as $id) {
+                            ProkerIsPembinaanPengembanganHR::create([
+                                'id_program_kerja' => $id,
+                            ]);
+                        }
+                    })
+                    ->visible(function () {
+                        $userOrg = Auth::user()->organization?->nama_organization;
+                        return auth()->user()->hasRole('SUPER_ADMIN') ||
+                            $userOrg === 'HR';
+                    }),
                 ExportAction::make('export_excel')
                     ->label('Export Excel')
                     ->icon('heroicon-o-arrow-down-tray')
