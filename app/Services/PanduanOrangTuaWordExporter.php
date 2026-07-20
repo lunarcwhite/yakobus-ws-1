@@ -248,7 +248,7 @@ class PanduanOrangTuaWordExporter
 
             // II.B. Formasi Tim Pengajar
             if (!self::isSectionHidden('tim_pengajar', $config)) {
-                $section->addTextBreak(1);
+                $section->addPageBreak();
                 $section->addTitle(self::getSectionTitle('tim_pengajar', $config, 'II.B. Formasi Tim Pengajar'), 2);
 
                 $emps = $config['employeeList'] ?? [];
@@ -281,7 +281,7 @@ class PanduanOrangTuaWordExporter
 
             // II.C. Formasi Wali Kelas
             if (!self::isSectionHidden('wali_kelas', $config)) {
-                $section->addTextBreak(1);
+                $section->addPageBreak();
                 $section->addTitle(self::getSectionTitle('wali_kelas', $config, 'II.C. Formasi Wali Kelas'), 2);
 
                 $wali = $config['waliKelas'] ?? [];
