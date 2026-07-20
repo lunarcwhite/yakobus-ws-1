@@ -29,6 +29,7 @@ use App\Models\GroupCek;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\Storage;
 use App\Services\WhatsAppUrlGenerator;
+use Illuminate\Support\HtmlString;
 
 class PengajuanPencairanAnggaransTable
 {
@@ -57,6 +58,7 @@ class PengajuanPencairanAnggaransTable
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Nama event')
+                    ->wrap()
                     ->description(function ($record) {
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
@@ -73,27 +75,30 @@ class PengajuanPencairanAnggaransTable
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
+                    ->label('Jenis pencairan budget')
                     ->alignCenter()
-
+                    ->wrapHeader()
                     ->badge(),
-                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Informasi Transfer')
-                    ->description(function ($record) {
-                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
-                        if (!$transfer)
-                            return null;
-                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
-                    })
-                    ->default('Cash'),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->alignStart()
                     ->listWithLineBreaks()
+                    ->limitList(2)
+                    ->expandableLimitedList()
                     ->bulleted()
                     ->label('Budget item'),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
                     ->label('Keterangan kebutuhan budget')
                     ->searchable(),
+                TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
+                    ->label('Informasi Transfer')
+                    ->description(function ($record) {
+                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if (!$transfer)
+                            return null;
+                        return new HtmlString("{$transfer->no_rekening} <br/> {$transfer->atas_nama} ");
+                    })
+                    ->default('Cash'),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
@@ -464,7 +469,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn ($record) => auth()->user()?->hasRole('SUPER_ADMIN') && in_array($record->status_approval, [
+                    ->visible(fn($record) => auth()->user()?->hasRole('SUPER_ADMIN') && in_array($record->status_approval, [
                         StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
                         StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
                     ]))
@@ -486,7 +491,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn () => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
                     ->action(function ($record) {
                         $record->delete();
 

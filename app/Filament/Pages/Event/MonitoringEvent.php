@@ -64,6 +64,30 @@ class MonitoringEvent extends Page implements HasTable
                 ->icon('heroicon-o-exclamation-triangle')
                 ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
                 ->url(fn(): string => MonitoringDuplikatBudget::getUrl()),
+            Action::make('cleansing_frekuensi')
+                ->label('Cleansing Frekuensi & Pencairan')
+                ->color('danger')
+                ->icon('heroicon-o-trash')
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                ->requiresConfirmation()
+                ->action(function () {
+                    $events = TanggalPelaksanaanKegiatan::all();
+
+                    $cleanedCount = 0;
+                    foreach ($events as $event) {
+                        // Only update single-tanggal recurring frequencies (Harian, Mingguan, BiWeekly, DuaMingguan)
+                        if ($event->frekuensi !== \App\Enums\StatusFrekuensi::Sekali && $event->frekuensi->isSingleTanggal()) {
+                            \App\Jobs\OccuranceDatesProjectJob::dispatch($event);
+                            $cleanedCount++;
+                        }
+                    }
+
+                    \Filament\Notifications\Notification::make()
+                        ->title('Cleansing Selesai')
+                        ->body("Berhasil membersihkan frekuensi untuk {$cleanedCount} event.")
+                        ->success()
+                        ->send();
+                }),
             Action::make('export_jadwal')
                 ->label('Export Jadwal Pelaksanaan')
                 ->color('success')
@@ -289,7 +313,7 @@ class MonitoringEvent extends Page implements HasTable
                     ->icon('heroicon-o-arrow-path')
                     ->visible(fn($record) => $record->tanggal_mulai_kegiatan && !$record->tanggalFrekuensiPelaksanaanProject()->exists())
                     ->action(function ($record) {
-                        App(GenerateOccuranceDatesProject::class)->execute($record);
+                        \App\Jobs\OccuranceDatesProjectJob::dispatch($record);
                     })
                     ->successNotificationTitle('Berhasil membuat tanggal frekuensi event')
                     ->failureNotificationTitle('Gagal membuat tanggal frekuensi event'),
