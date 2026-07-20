@@ -10,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -54,6 +55,17 @@ class ViewPencairan extends ViewRecord
     {
         return $schema
             ->components([
+                Section::make('Informasi Batas Waktu Pengajuan')
+                    ->icon('heroicon-o-information-circle')
+                    ->iconColor('info')
+                    ->schema([
+                        TextEntry::make('info_batas')
+                            ->hiddenLabel()
+                            ->state('Perhatian: Saat melakukan submit pengajuan dari tab Draft, pastikan "Tanggal Dibutuhkan" memenuhi syarat berikut: Pencairan Cash minimal 3 hari kerja dari hari ini, dan Transfer minimal 1 hari kerja dari hari ini.')
+                            ->color('warning')
+                    ])
+                    ->columnSpanFull(),
+
                 Fieldset::make('Budget')
                     ->schema([
                         TextEntry::make('budget_plan')
@@ -98,7 +110,7 @@ class ViewPencairan extends ViewRecord
 
                 Fieldset::make('Pengajuan Budget Event')
                     ->schema([
-                         TextEntry::make('realisasi_cash')
+                        TextEntry::make('realisasi_cash')
                             ->label('Total Budget Diambil (Cash)')
                             ->color('success')
                             ->state(function ($record) {
