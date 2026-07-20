@@ -3,12 +3,13 @@
 namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
-use App\Models\ProgramKerja;
+use App\Models\ProkerIsPembinaanPengembanganHR;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -59,7 +60,7 @@ class PengembanganProject extends Page implements HasActions, HasTable
     {
         return $table
             ->query(
-                ProgramKerja::whereHas('prokerPengembanganPembinaanHR')->latest()
+                ProkerIsPembinaanPengembanganHR::with(['programKerja', 'programKerja.organization'])->latest()
             )
             ->headerActions([
                 ExportAction::make('export_excel')
@@ -72,9 +73,9 @@ class PengembanganProject extends Page implements HasActions, HasTable
                             ->withWriterType(Excel::XLSX)
 
                             ->modifyQueryUsing(function (Builder $query) {
-                                $baseQuery = $query->whereHas('prokerPengembanganPembinaanHR')->latest();
+                                $baseQuery = $query->latest();
 
-                                return QueryUtils::applyAccessControl($baseQuery);
+                                return QueryUtils::applyAccessControl($baseQuery, 'programKerja');
                             })
                             ->withColumns([
                                 Column::make('id')
@@ -85,12 +86,12 @@ class PengembanganProject extends Page implements HasActions, HasTable
 
                                         return $rowNumber;
                                     }),
-                                Column::make('nama_program_kerja')->heading('Nama Project'),
-                                Column::make('organization.nama_organization')->heading('Unit'),
+                                Column::make('programKerja.nama_program_kerja')->heading('Nama Project'),
+                                Column::make('programKerja.organization.nama_organization')->heading('Unit'),
                                 Column::make('pic')
                                     ->heading('PIC')
                                     ->getStateUsing(function ($record) {
-                                        return ProgramKerjaPicPicker::get($record);
+                                        return ProgramKerjaPicPicker::get($record->programKerja);
                                     }),
                             ]),
                     ]),
@@ -105,20 +106,20 @@ class PengembanganProject extends Page implements HasActions, HasTable
                 TextColumn::make('No')
                     ->getStateUsing(fn($rowLoop): string => $rowLoop->iteration),
 
-                TextColumn::make('nama_program_kerja')->label('Nama Project')
+                TextColumn::make('programKerja.nama_program_kerja')->label('Nama Project')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
 
-                TextColumn::make('organization.nama_organization')
+                TextColumn::make('programKerja.organization.nama_organization')
                     ->label('Unit')
                     ->searchable()
                     ->sortable()
                     ->wrap(),
 
                 TextColumn::make('pic')
-                    ->getStateUsing(function (ProgramKerja $record) {
-                        return ProgramKerjaPicPicker::get($record) ?? 'Belum menentukan PIC';
+                    ->getStateUsing(function (ProkerIsPembinaanPengembanganHR $record) {
+                        return ProgramKerjaPicPicker::get($record->programKerja) ?? 'Belum menentukan PIC';
                     })
                     ->label('PIC'),
 
@@ -127,7 +128,13 @@ class PengembanganProject extends Page implements HasActions, HasTable
                     ->button()
                     ->icon('heroicon-m-eye')
                     ->url(function ($record) {
-                        return ProgramKerjaResource::getUrl('view', ['record' => $record]);
+                        return ProgramKerjaResource::getUrl('view', ['record' => $record->programKerja]);
+                    }),
+                DeleteAction::make()
+                    ->visible(function () {
+                        $userOrg = Auth::user()->organization?->nama_organization;
+                        return auth()->user()->hasRole('SUPER_ADMIN') ||
+                            $userOrg === 'HR';
                     }),
             ]);
     }
