@@ -118,18 +118,19 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         }
 
         $record = $this->getRecord();
+        $formState = $this->form->getRawState();
+        $recordFrekuensiVal = $record->frekuensi instanceof StatusFrekuensi ? $record->frekuensi->value : $record->frekuensi;
+        $formFrekuensiVal = isset($formState['frekuensi']) ? (int) $formState['frekuensi'] : null;
 
-        $this->datesChanged = $record->isDirty([
-            'tanggal_mulai_kegiatan',
-            'tanggal_selesai_kegiatan',
-            'frekuensi',
-            'pelaksanaan_termasuk_hari_weekend',
-        ]);
+        $this->datesChanged =
+            ($record->tanggal_mulai_kegiatan != ($formState['tanggal_mulai_kegiatan'] ?? null)) ||
+            ($record->tanggal_selesai_kegiatan != ($formState['tanggal_selesai_kegiatan'] ?? null)) ||
+            ($recordFrekuensiVal != $formFrekuensiVal) ||
+            ((bool)$record->pelaksanaan_termasuk_hari_weekend != (bool)($formState['pelaksanaan_termasuk_hari_weekend'] ?? false));
 
-        $this->timesChanged = $record->isDirty([
-            'jam_mulai',
-            'jam_selesai',
-        ]);
+        $this->timesChanged =
+            ($record->jam_mulai != ($formState['jam_mulai'] ?? null)) ||
+            ($record->jam_selesai != ($formState['jam_selesai'] ?? null));
 
         $idTglEvent = $record->id;
 
@@ -236,7 +237,6 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             $hasFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->exists();
 
             if ($this->datesChanged || !$hasFrekuensi) {
-                $record->tanggalFrekuensiPelaksanaanProject()->delete();
                 OccuranceDatesProjectJob::dispatch($record);
             } elseif ($this->timesChanged) {
                 $record->tanggalFrekuensiPelaksanaanProject()->update([

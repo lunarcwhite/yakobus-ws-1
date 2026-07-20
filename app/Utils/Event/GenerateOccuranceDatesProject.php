@@ -32,7 +32,7 @@ class GenerateOccuranceDatesProject
  
         $dates = $this->generateDates($kegiatan, $start, $end, $includeWeekend);
  
-        $this->insertTanggalFrekuensi($kegiatan, $dates);
+        $this->updateOrCreateFrequencies($kegiatan, $dates);
     }
  
     private function generateDates($kegiatan, Carbon $start, Carbon $end, bool $includeWeekend): array
@@ -151,24 +151,57 @@ class GenerateOccuranceDatesProject
         return $candidate;
     }
  
-    private function insertTanggalFrekuensi($kegiatan, array $dates): void
+    private function updateOrCreateFrequencies(TanggalPelaksanaanKegiatan $kegiatan, array $dates): void
     {
         if (empty($dates)) {
             return;
         }
- 
-        $now = now();
- 
-        $insertData = collect($dates)->map(fn($date) => [
-            'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
-            'tanggal_mulai' => $date->format('Y-m-d'),
-            'tanggal_selesai' => $date->format('Y-m-d'),
-            'jam_mulai' => $kegiatan->jam_mulai,
-            'jam_selesai' => $kegiatan->jam_selesai,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ])->toArray();
- 
-        TanggalFrekuensiPelaksanaanProject::insert($insertData);
+
+        $existing = $kegiatan->tanggalFrekuensiPelaksanaanProject()
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $validFrequencies = [];
+
+        // 1. Update existing in-place or create new ones
+        foreach ($dates as $index => $date) {
+            $formattedDate = $date->format('Y-m-d');
+            
+            if (isset($existing[$index])) {
+                $freq = $existing[$index];
+                $freq->update([
+                    'tanggal_mulai' => $formattedDate,
+                    'tanggal_selesai' => $formattedDate,
+                    'jam_mulai' => $kegiatan->jam_mulai,
+                    'jam_selesai' => $kegiatan->jam_selesai,
+                ]);
+                $validFrequencies[] = $freq;
+            } else {
+                $newFreq = TanggalFrekuensiPelaksanaanProject::create([
+                    'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+                    'tanggal_mulai' => $formattedDate,
+                    'tanggal_selesai' => $formattedDate,
+                    'jam_mulai' => $kegiatan->jam_mulai,
+                    'jam_selesai' => $kegiatan->jam_selesai,
+                ]);
+                $validFrequencies[] = $newFreq;
+            }
+        }
+
+        // 2. Handle excess frequencies
+        if ($existing->count() > count($dates)) {
+            $firstValidId = $validFrequencies[0]->id;
+            
+            for ($i = count($dates); $i < $existing->count(); $i++) {
+                $excess = $existing[$i];
+                
+                // Re-map any associated budget requests to the first valid frequency
+                \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $excess->id)
+                    ->update(['id_tgl_frekuensi' => $firstValidId]);
+                
+                // Now safe to delete
+                $excess->delete();
+            }
+        }
     }
 }
