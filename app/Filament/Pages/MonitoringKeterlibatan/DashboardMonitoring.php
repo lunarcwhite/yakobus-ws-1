@@ -122,7 +122,7 @@ class DashboardMonitoring extends Page
     {
         return [
             Action::make('export_sebaran_fase')
-                ->label('Export Sebaran Fase')
+                ->label('Export Sebaran Fase Event')
                 ->icon(Heroicon::ArrowDownTray)
                 ->url(fn() => route('export.sebaran-fase-event', [
                     'id_organization' => $this->filters['id_organization'] ?? '',

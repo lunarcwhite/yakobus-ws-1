@@ -88,6 +88,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
                             ->native(false)
+                            ->helperText('Perhatian: Tanggal kebutuhan Cash minimal 3 hari kerja, dan Transfer minimal 1 hari kerja dari hari ini saat disubmit.')
                             ->required(),
                         Textarea::make('keterangan_kebutuhan_anggaran')
                             ->label('Keterangan')
@@ -504,11 +505,13 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
-                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3;
+                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
+                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < $batasHari;
                     })
                     ->tooltip(function ($record) {
-                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < 3) {
-                            return 'Pengajuan minimal dilakukan 3 hari kerja sebelum tanggal dibutuhkan';
+                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
+                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < $batasHari) {
+                            return "Tanggal kebutuhan paling cepat {$batasHari} hari kerja dari hari ini";
                         }
                         return null;
                     })

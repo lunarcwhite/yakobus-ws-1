@@ -62,6 +62,14 @@ class SyncLinimasa
         ];
 
         foreach ($additionalTasks as $task) {
+            $existingTask = LinimasaProgramKerja::where('kegiatan', $task['kegiatan'])
+                ->where('id_tanggal_pelaksanaan_kegiatan', $tanggalId)
+                ->first();
+
+            if ($existingTask && ($existingTask->aktual_selesai || $existingTask->status)) {
+                continue;
+            }
+
             $minTanggal = null;
             $maxTanggal = null;
 
@@ -226,6 +234,7 @@ class SyncLinimasa
         if ($record->updateAnggaranProgramKerja()->exists()) {
             $record->linimasaProgramKerja()
                 ->where('kegiatan', "Sinkronisasi budget event")
+                ->whereNull('aktual_selesai')
                 ->update([
                     'aktual_selesai' => now(),
                     'status' => 1

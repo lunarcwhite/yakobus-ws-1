@@ -46,9 +46,9 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
     {
         return $schema
             ->schema([
-                TextInput::make('target')
-                    ->label('Target')
-                    ->maxLength(255),
+                Textarea::make('target')
+                    ->rows(3)
+                    ->label('Target'),
                 Textarea::make('output_kunci')
                     ->label('Output Kunci')
                     ->rows(3),
@@ -107,11 +107,10 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('target')
                     ->label('Target')
-                    ->limit(50),
+                    ->multiLineFormat(),
                 TextColumn::make('output_kunci')
                     ->multiLineFormat()
-                    ->label('Output Kunci')
-                    ->limit(50),
+                    ->label('Output Kunci'),
                 TextColumn::make('attachment')
                     ->label('Attachment')
                     ->formatStateUsing(function ($state) {
@@ -122,7 +121,7 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                     }),
                 TextColumn::make('aktual')
                     ->label('Aktual')
-                    ->limit(50)
+                    ->multiLineFormat()
                     ->placeholder('-'),
             ])
             ->filters([

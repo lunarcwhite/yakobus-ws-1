@@ -62,4 +62,12 @@ enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
         //penggunaan di query
         //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))
     }
+
+    public static function getBatasWaktuSubmit(?string $jenisPencairan): int
+    {
+        return match ($jenisPencairan) {
+            'Transfer Langsung', 'Transfer PIC' => 1,
+            default => 3, // Cash
+        };
+    }
 }
