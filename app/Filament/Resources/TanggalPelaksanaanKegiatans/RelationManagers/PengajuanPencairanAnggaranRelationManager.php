@@ -35,6 +35,7 @@ use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Grouping\Group;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
 
 class PengajuanPencairanAnggaranRelationManager extends RelationManager
@@ -418,9 +419,9 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer)
                             return null;
-                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                        return new HtmlString("{$transfer->no_rekening} <br/> {$transfer->atas_nama} ");
                     })
-                    ->placeholder('-'),
+                    ->default('Cash'),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran')
                     ->listWithLineBreaks()
                     ->bulleted()

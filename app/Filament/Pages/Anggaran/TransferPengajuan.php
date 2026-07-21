@@ -22,6 +22,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class TransferPengajuan extends Page implements HasActions, HasTable
@@ -111,13 +112,12 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->label('Informasi Transfer')
                     ->alignCenter()
                     ->description(function ($record) {
-
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer)
                             return null;
-                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                        return new HtmlString("{$transfer->no_rekening} <br/> {$transfer->atas_nama} ");
                     })
-                    ->placeholder('-'),
+                    ->default('Cash'),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer.bank_sumber')
                     ->alignCenter()
                     ->label('Bank sumber')
