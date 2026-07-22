@@ -9,7 +9,11 @@ class BudgetCalculation
      */
     public static function calculateLine(array $line): float
     {
-        $harga = (float)($line['harga_satuan'] ?? 0);
+        $hargaVal = $line['harga_satuan'] ?? 0;
+        if (is_string($hargaVal)) {
+            $hargaVal = str_replace(',', '', $hargaVal);
+        }
+        $harga = (float)$hargaVal;
         $q1 = (float)($line['q1_kuantitas'] ?? 0);
         $q2 = (float)($line['q2_frekuensi'] ?? 1);
         $q3 = (float)($line['q3_volume'] ?? 1);
@@ -60,14 +64,18 @@ class BudgetCalculation
     }
 
     /**
-     * Hitung grand total dari semua event.
+     * Hitung grand total dari semua event atau kategori.
      */
     public static function calculateGrandTotal(array $events): float
     {
         $total = 0;
 
         foreach ($events as $event) {
-            $total += self::calculateEvent($event);
+            if (isset($event['budgetCategory'])) {
+                $total += self::calculateEvent($event);
+            } elseif (isset($event['items'])) {
+                $total += self::calculateCategory($event);
+            }
         }
 
         return $total;

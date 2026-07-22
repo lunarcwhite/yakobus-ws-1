@@ -44,10 +44,24 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->hasRole('PIC_EVENT') && $this->ownerRecord->id_employee == auth()->user()->employee->id) {
-            return false;
+        $user = auth()->user();
+        $employee = $user?->employee;
+        $employeeId = $employee?->id;
+        $userOrgId = $user?->id_organization;
+
+        $isPic = $user->hasRole(['PIC', 'PIC_EVENT']);
+        $isPicForThisEvent = $this->ownerRecord->id_employee && $employeeId && ((int) $this->ownerRecord->id_employee === (int) $employeeId);
+
+        $isManajemen = $user->hasRole('MANAJEMEN');
+        $prokerOrgId = $this->ownerRecord->programKerja?->id_organization;
+        $isSameOrganization = $prokerOrgId && $userOrgId && ((int) $prokerOrgId === (int) $userOrgId);
+
+        $canEdit = ($isPic && $isPicForThisEvent) || ($isManajemen && $isSameOrganization);
+
+        if (!$canEdit) {
+            return true;
         }
-        return true;
+        return false;
     }
 
     public function form(Schema $schema): Schema

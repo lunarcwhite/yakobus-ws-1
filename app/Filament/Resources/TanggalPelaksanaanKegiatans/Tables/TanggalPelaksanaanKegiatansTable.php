@@ -28,6 +28,8 @@ use App\Enums\StatusFrekuensi;
 use Filament\Forms\Components\Select;
 use App\Enums\Hari;
 use Filament\Forms\Components\Checkbox;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use Filament\Actions\DeleteAction;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Enums\RecordActionsPosition;
 
@@ -61,6 +63,15 @@ class TanggalPelaksanaanKegiatansTable
     {
 
         return $table
+            ->recordUrl(function (Model $record): ?string {
+                if (!$record->tanggalFrekuensiPelaksanaanProject()->exists()) {
+                    return null;
+                }
+                if (auth()->user()?->hasRole('MANAJEMEN')) {
+                    return TanggalPelaksanaanKegiatanResource::getUrl('view-project-manajemen', ['record' => $record]);
+                }
+                return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record]);
+            })
             ->modifyQueryUsing(function (Builder $query) {
                 $data = $query
                     ->with([
@@ -240,7 +251,15 @@ class TanggalPelaksanaanKegiatansTable
                 //     ->label('Status approval'),
             ])
             ->recordActions([
+                DeleteAction::make()
+                    ->visible(auth()->user()->hasRole('SUPER_ADMIN')),
                 ViewAction::make()
+                    ->url(function (Model $record): string {
+                        if (auth()->user()?->hasRole('MANAJEMEN')) {
+                            return TanggalPelaksanaanKegiatanResource::getUrl('view-project-manajemen', ['record' => $record]);
+                        }
+                        return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record]);
+                    })
                     ->visible(fn($record) => $record->tanggalFrekuensiPelaksanaanProject()->exists()),
                 Action::make('sinkronisasi_tanggal')
                     ->label('Sinkronisasi tanggal pelaksanaan')

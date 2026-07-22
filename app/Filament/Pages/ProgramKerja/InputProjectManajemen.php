@@ -6,7 +6,6 @@ use App\Enums\StatusActiveEvent;
 use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
 use App\Enums\StatusInputProject;
-use App\Models\Aktor;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Darci;
 use App\Models\Employee;
@@ -27,45 +26,69 @@ use App\Models\SatuanPeserta;
 use App\Models\SatuanVolume;
 use App\Models\SumberDana;
 use App\Models\TahunPelajaran;
+use App\Models\KategoriItemAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\TujuanStrategis;
+use App\Enums\StatusApprovalProposal;
+use App\Models\ApprovalProposal;
 use App\Services\CreateUserForEmployee;
 use App\Services\SyncLinimasa;
+use App\Utils\Budget\BudgetCalculation;
+use App\Utils\Budget\DisplayBudgetWithJustifyContentHelper;
 use App\Utils\Event\GenerateOccuranceDatesProject;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use UnitEnum;
+use App\Traits\drafting;
 
 class InputProjectManajemen extends Page implements HasForms
 {
     use InteractsWithForms;
+    use drafting;
+
+    public static function getResource(): string
+    {
+        return \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::class;
+    }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::PlusCircle;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';
 
-    protected static ?string $navigationLabel = 'Input Project Manajemen';
+    protected static ?string $navigationLabel = 'Input Project';
 
-    protected static ?string $title = 'Input Project Manajemen';
+    protected static ?string $title = 'Input Project';
 
     protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.pages.program-kerja.input-project-manajemen';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 
     public static function canAccess(): bool
     {
@@ -77,28 +100,8 @@ class InputProjectManajemen extends Page implements HasForms
     }
 
     // Form states
-    public ?string $nama_program_kerja = null;
-    public ?int $id_tahun_pelajaran = null;
-    public ?int $id_tujuan_strategis = null;
-    public ?int $id_kategori_outcome = null;
-    public ?int $id_kategori_program_kerja = null;
-    public bool $proker_investasi = false;
-    public bool $proker_pembinaan = false;
-
-    // Event states
-    public ?string $nama_kegiatan = null;
-    public ?string $nama_sub_kegiatan = null;
-    public ?string $tanggal_mulai_kegiatan = null;
-    public ?string $tanggal_selesai_kegiatan = null;
-    public ?string $jam_mulai = null;
-    public ?string $jam_selesai = null;
-    public ?int $frekuensi = 0;
-    public bool $pelaksanaan_termasuk_hari_weekend = false;
-    public ?string $lokasi_kegiatan = null;
-
-    // Targets
-    // public array $sasaran_peserta = [];
-    public array $anggaran = [];
+    public ?array $data = [];
+    public bool $isSubmitting = false;
 
     public function mount(): void
     {
@@ -108,14 +111,19 @@ class InputProjectManajemen extends Page implements HasForms
             'id_kategori_outcome' => KategoriOutcome::value('id'),
             'frekuensi' => 0, // Sekali
             // 'sasaran_peserta' => [],
-            'anggaran' => [],
+            'budgetCategory' => [],
         ]);
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema
+            ->statePath('data')
             ->components([
+                Placeholder::make('draft_manager')
+                    ->view('filament.components.draft-manager-v1')
+                    ->columnSpanFull()
+                    ->hiddenLabel(),
                 Section::make('Informasi Utama Project')
                     ->schema([
                         TextInput::make('nama_program_kerja')
@@ -152,6 +160,13 @@ class InputProjectManajemen extends Page implements HasForms
                             ->required(),
                         TextInput::make('nama_sub_kegiatan')
                             ->label('Nama Sub Kegiatan'),
+                        Select::make('id_employee')
+                            ->required()
+                            ->columnSpanFull()
+                            ->searchable()
+                            ->preload()
+                            ->label('PIC')
+                            ->options(Employee::pluck('nama', 'id')),
                         DatePicker::make('tanggal_mulai_kegiatan')
                             ->label('Tanggal Mulai')
                             ->required()
@@ -173,10 +188,10 @@ class InputProjectManajemen extends Page implements HasForms
                             ->label('Frekuensi Pelaksanaan')
                             ->options(StatusFrekuensi::getOptions())
                             ->required(),
-                        Checkbox::make('pelaksanaan_termasuk_hari_weekend')
-                            ->label('Termasuk Weekend'),
                         TextInput::make('lokasi_kegiatan')
                             ->label('Lokasi Kegiatan'),
+                        Checkbox::make('pelaksanaan_termasuk_hari_weekend')
+                            ->label('Termasuk Weekend'),
                     ])->columns(2),
 
                 // Section::make('Target Peserta Event')
@@ -199,68 +214,352 @@ class InputProjectManajemen extends Page implements HasForms
                 //             ])->columns(3)->defaultItems(1)->addActionLabel('Tambah Target Peserta'),
                 //     ]),
 
-                Section::make('Anggaran Program Kerja')
+                Section::make('Project budget')
                     ->schema([
-                        Repeater::make('anggaran')
-                            ->label('Daftar Anggaran')
+                        Repeater::make('budgetCategory')
+                            ->hiddenLabel(true)
+                            ->reorderable(false)
+                            ->collapsible()
+                            ->live(onBlur: true)
+                            ->addActionLabel('🟠 Tambah Category')
+                            ->itemLabel(function (array $state): ?string {
+                                $kategoriName = null;
+                                if (! empty($state['id_kategori_item_anggaran'])) {
+                                    $kategori = KategoriItemAnggaran::find($state['id_kategori_item_anggaran']);
+                                    $kategoriName = $kategori?->nama_kategori_item_anggaran;
+                                }
+
+                                $total = BudgetCalculation::calculateCategory($state);
+
+                                $labelName = $kategoriName ?? 'Kategori';
+                                $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
+
+                                return "🟠 Total budget {$labelName} : {$formattedTotal}";
+                            })
                             ->schema([
-                                Select::make('id_item_anggaran')
-                                    ->label('Item Anggaran')
-                                    ->options(ItemAnggaran::orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id'))
-                                    ->required()
-                                    ->searchable()
-                                    ->preload(),
-                                Select::make('id_sumber_dana')
-                                    ->label('Sumber Dana')
-                                    ->options(SumberDana::pluck('sumber_dana', 'id'))
+                                Select::make('id_kategori_item_anggaran')
+                                    ->label('Budget category')
+                                    ->options(function () {
+                                        return KategoriItemAnggaran::orderBy('nama_kategori_item_anggaran')->pluck('nama_kategori_item_anggaran', 'id');
+                                    })
+                                    ->live(onBlur: true)
                                     ->required(),
-                                TextInput::make('harga_satuan')
-                                    ->label('Harga Satuan')
-                                    ->numeric()
-                                    ->prefix('Rp')
-                                    ->required(),
-                                TextInput::make('q1_kuantitas')
-                                    ->label('Quantity (Q1)')
-                                    ->numeric()
-                                    ->default(1)
-                                    ->required(),
-                                Select::make('id_satuan_kuantitas')
-                                    ->label('Satuan Q1')
-                                    ->options(SatuanKuantitas::pluck('satuan_kuantitas', 'id'))
-                                    ->required(),
-                                TextInput::make('q2_frekuensi')
-                                    ->label('Frekuensi (Q2)')
-                                    ->numeric()
-                                    ->default(1)
-                                    ->required(),
-                                Select::make('id_satuan_frekuensi')
-                                    ->label('Satuan Q2')
-                                    ->options(SatuanFrekuensi::pluck('satuan_frekuensi', 'id'))
-                                    ->required(),
-                                TextInput::make('q3_volume')
-                                    ->label('Volume (Q3)')
-                                    ->numeric()
-                                    ->default(1)
-                                    ->required(),
-                                Select::make('id_satuan_volume')
-                                    ->label('Satuan Q3')
-                                    ->options(SatuanVolume::pluck('satuan_volume', 'id'))
-                                    ->required(),
-                                TextInput::make('keterangan')
-                                    ->label('Keterangan'),
-                            ])->columns(2)->defaultItems(1)->addActionLabel('Tambah Item Anggaran')
+                                Repeater::make('items')
+                                    ->hiddenLabel(true)
+                                    ->reorderable(false)
+                                    ->live(onBlur: true)
+                                    ->itemLabel(function (array $state): ?string {
+                                        $itemName = null;
+                                        if (! empty($state['id_item_anggaran'])) {
+                                            $item = ItemAnggaran::where('id', $state['id_item_anggaran'])->first();
+                                            $itemName = $item?->nama_item_anggaran;
+                                        }
+
+                                        $total = BudgetCalculation::calculateItem($state);
+                                        $labelName = $itemName ?? 'Item';
+                                        $formattedTotal = 'Rp ' . number_format($total, 0, ',', '.');
+
+                                        return "🟢 Total budget {$labelName} : {$formattedTotal}";
+                                    })
+                                    ->defaultItems(1)
+                                    ->collapsible()
+                                    ->addActionLabel('🟢 Tambah budget item')
+                                    ->schema([
+                                        Group::make()->schema([
+                                            Select::make('id_item_anggaran')
+                                                ->label('Budget item')
+                                                ->options(function (Get $get) {
+                                                    $idKategori = $get('../../id_kategori_item_anggaran');
+                                                    if (! $idKategori) {
+                                                        return [];
+                                                    }
+
+                                                    return ItemAnggaran::where('kategori_item_anggaran_id', $idKategori)->orderBy('nama_item_anggaran')->pluck('nama_item_anggaran', 'id');
+                                                })
+                                                ->required()
+                                                ->live(onBlur: true)
+                                                ->afterStateUpdated(function ($state, Set $set) {
+                                                    $item = ItemAnggaran::find($state);
+                                                    if ($item) {
+                                                        $defaultKuantitas = $item->kategoriItemAnggaran->id_satuan_kuantitas ?? null;
+                                                        $defaultFrekuensi = $item->kategoriItemAnggaran->id_satuan_frekuensi ?? null;
+                                                        $defaultVolume = $item->kategoriItemAnggaran->id_satuan_volume ?? null;
+
+                                                        $harga = $item?->budget_item_anggaran ?? 0;
+
+                                                        $set('budgetLine', [[
+                                                            'harga_satuan' => $harga,
+                                                            'q1_kuantitas' => 1,
+                                                            'id_satuan_kuantitas' => $defaultKuantitas,
+                                                            'q2_frekuensi' => 1,
+                                                            'id_satuan_frekuensi' => $defaultFrekuensi,
+                                                            'q3_volume' => 1,
+                                                            'id_satuan_volume' => $defaultVolume,
+                                                        ]]);
+                                                    }
+                                                }),
+                                            Select::make('id_sumber_dana')
+                                                ->label('Sumber Dana')
+                                                ->options(function () {
+                                                    return SumberDana::pluck('sumber_dana', 'id');
+                                                })
+                                                ->required(),
+                                        ])->columns(2),
+                                        Repeater::make('budgetLine')
+                                            ->hiddenLabel(true)
+                                            ->reorderable(false)
+                                            ->addActionLabel('🔴 Tambah budget line')
+                                            ->live(onBlur: true)
+                                            ->table([
+                                                TableColumn::make('🔴 Rate')->width('150px'),
+                                                TableColumn::make('Notes'),
+                                                TableColumn::make('Qty')->width('65px'),
+                                                TableColumn::make('Sat. Qty'),
+                                                TableColumn::make('Freq')->width('65px'),
+                                                TableColumn::make('Sat. Freq'),
+                                                TableColumn::make('Vol')->width('65px'),
+                                                TableColumn::make('Sat. Vol'),
+                                                TableColumn::make('🔴 Total'),
+                                            ])
+                                            ->compact()
+                                            ->schema([
+                                                TextInput::make('harga_satuan')
+                                                    ->label('Harga Satuan')
+                                                    ->moneyInput()
+                                                    ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if (! $itemId) {
+                                                            return;
+                                                        }
+
+                                                        $item = ItemAnggaran::find($itemId);
+                                                        if (! $item || $item->budget_item_anggaran == 0) {
+                                                            return;
+                                                        }
+
+                                                        $maxPerubahan = $item->kategoriItemAnggaran->max_perubahan_persen ?? 0;
+
+                                                        $originalPrice = (float) $item->budget_item_anggaran;
+
+                                                        $maxAllowed = $originalPrice * (1 + ($maxPerubahan / 100));
+
+                                                        $cleanState = is_string($state) ? str_replace(',', '', $state) : $state;
+                                                        $currentInput = (float) $cleanState;
+
+                                                        if ($currentInput > $maxAllowed) {
+                                                            $set('harga_satuan', $maxAllowed);
+
+                                                            Notification::make()
+                                                                ->title('Batas Perubahan Terlampaui')
+                                                                ->body(
+                                                                    'Budget rate tidak boleh melebihi ' . $maxPerubahan . '% dari Standar Rate. '
+                                                                        . 'Budget rate otomatis disesuaikan ke Rp ' . number_format($maxAllowed, 0, ',', '.')
+                                                                )
+                                                                ->warning()
+                                                                ->persistent()
+                                                                ->send();
+                                                        }
+                                                    })
+                                                    ->belowContent(function (Get $get) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if (! $itemId) {
+                                                            return null;
+                                                        }
+
+                                                        $item = ItemAnggaran::find($itemId);
+                                                        if ($item) {
+                                                            $satuan = $item->satuan_item_anggaran;
+
+                                                            return " 💡rate per {$satuan}";
+                                                        }
+
+                                                        return null;
+                                                    })
+                                                    ->required()
+                                                    ->default(function (callable $get) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if ($itemId) {
+                                                            return ItemAnggaran::find($itemId)?->budget_item_anggaran;
+                                                        }
+
+                                                        return 0;
+                                                    })
+                                                    ->live(onBlur: true)
+                                                    ->disabled(function (Get $get) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if (! $itemId) {
+                                                            return false;
+                                                        }
+
+                                                        $item = ItemAnggaran::find($itemId);
+
+                                                        return $item ? ! $item->isEditable->value : false;
+                                                    })
+                                                    ->hint(function (Get $get) {
+                                                        $itemId = $get('../../id_item_anggaran');
+                                                        if (! $itemId) {
+                                                            return null;
+                                                        }
+
+                                                        $item = ItemAnggaran::find($itemId);
+                                                        if ($item && $item->isEditable->value) {
+                                                            $hargaRaw = $get('harga_satuan');
+                                                            $cleanState = is_string($hargaRaw) ? str_replace(',', '', $hargaRaw) : $hargaRaw;
+                                                            $currentValue = (float) $cleanState;
+                                                            $originalValue = (float) $item->budget_item_anggaran;
+
+                                                            if ($currentValue != $originalValue) {
+                                                                $original = number_format($originalValue, 0, ',', '.');
+
+                                                                return "Customized rate. Standard rate: Rp. {$original}";
+                                                            }
+                                                        }
+
+                                                        return null;
+                                                    })
+                                                    ->dehydrated(true),
+                                                Textarea::make('keterangan')
+                                                    ->label('Keterangan')
+                                                    ->placeholder('Perlu diisi jika budget line lebih dari 1.')
+                                                    ->rows(2)
+                                                    ->live(onBlur: true),
+
+                                                TextInput::make('q1_kuantitas')
+                                                    ->label('Qty')
+                                                    ->default(1)
+                                                    ->numeric()
+                                                    ->live(onBlur: true)
+                                                    ->required(),
+
+                                                Select::make('id_satuan_kuantitas')
+                                                    ->label('Sat. Q1')
+                                                    ->options(SatuanKuantitas::pluck('satuan_kuantitas', 'id'))
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->live(onBlur: true)
+                                                    ->required(),
+
+                                                TextInput::make('q2_frekuensi')
+                                                    ->label('Fre')
+                                                    ->default(1)
+                                                    ->numeric()
+                                                    ->live(onBlur: true)
+                                                    ->required(),
+
+                                                Select::make('id_satuan_frekuensi')
+                                                    ->label('Sat. Q2')
+                                                    ->options(SatuanFrekuensi::pluck('satuan_frekuensi', 'id'))
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->required(),
+
+                                                TextInput::make('q3_volume')
+                                                    ->label('Vol')
+                                                    ->default(1)
+                                                    ->numeric()
+                                                    ->live(onBlur: true)
+                                                    ->required(),
+
+                                                Select::make('id_satuan_volume')
+                                                    ->label('Sat. Q3')
+                                                    ->options(SatuanVolume::pluck('satuan_volume', 'id'))
+                                                    ->searchable()
+                                                    ->preload()
+                                                    ->required(),
+                                                Placeholder::make('total_line')
+                                                    ->content(function (Get $get) {
+                                                        $hargaRaw = $get('harga_satuan');
+                                                        $harga = (float) (is_string($hargaRaw) ? str_replace(',', '', $hargaRaw) : $hargaRaw);
+                                                        $total = $harga * (float) $get('q1_kuantitas') * (float) ($get('q2_frekuensi') ?: 1) * (float) ($get('q3_volume') ?: 1);
+                                                        return 'Rp ' . number_format($total, 0, ',', '.');
+                                                    }),
+                                            ])
+                                            ->cloneable()
+                                            ->columnSpanFull(),
+                                        Placeholder::make('total_item')
+                                            ->hiddenLabel()
+                                            ->content(function (Get $get) {
+                                                $itemId = $get('id_item_anggaran');
+                                                $itemName = '';
+                                                if ($itemId) {
+                                                    $item = ItemAnggaran::find($itemId);
+                                                    $itemName = $item?->nama_item_anggaran ?? '';
+                                                }
+
+                                                $total = BudgetCalculation::calculateItem($get());
+
+                                                $display = "Total budget {$itemName} : Rp " . number_format($total, 0, ',', '.');
+
+                                                return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
+                                            }),
+                                    ])
+                                    ->columnSpanFull(),
+                                Placeholder::make('total_kategori')
+                                    ->hiddenLabel()
+                                    ->extraAttributes(['class' => 'text-amber-600'])
+                                    ->content(function (Get $get) {
+                                        $kategoriId = $get('id_kategori_item_anggaran');
+
+                                        $kategoriName = '';
+                                        if ($kategoriId) {
+                                            $kategori = KategoriItemAnggaran::find($kategoriId);
+                                            $kategoriName = $kategori?->nama_kategori_item_anggaran ?? '';
+                                        }
+
+                                        $total = BudgetCalculation::calculateCategory($get());
+
+                                        $display = "Total budget {$kategoriName} : Rp " . number_format($total, 0, ',', '.');
+
+                                        return DisplayBudgetWithJustifyContentHelper::render($display, 'end');
+                                    }),
+                            ])
+                            ->cloneable()
+                            ->columnSpanFull(),
+                        Section::make('Total project budget')
+                            ->schema([
+                                Placeholder::make('grand_total_display')
+                                    ->live()
+                                    ->hiddenLabel()
+                                    ->content(function (Get $get) {
+                                        $categories = $get('budgetCategory') ?? $get('../budgetCategory') ?? [];
+                                        $total = BudgetCalculation::calculateGrandTotal($categories);
+                                        return 'Rp ' . number_format($total, 0, ',', '.');
+                                    }),
+                            ])->columnSpanFull(),
                     ])
             ]);
     }
 
+    public function submitAction(): \Filament\Actions\Action
+    {
+        return \Filament\Actions\Action::make('submitAction')
+            ->label('Simpan & Langsung ke Perencanaan')
+            ->color('primary')
+            ->requiresConfirmation()
+            ->modalHeading('Peringatan: Pembuatan Proposal')
+            ->modalDescription('Proposal event ini akan langsung dibuat dan langsung diajukan ke Finance sehingga event akan di kunci dan tidak bisa diperbarui. Apakah anda yakin ingin melanjutkan?')
+            ->modalSubmitActionLabel('Ya, Simpan')
+            ->modalCancelActionLabel('Batal')
+            ->action(fn() => $this->submit());
+    }
+
     public function submit()
     {
+        if ($this->isSubmitting) {
+            return;
+        }
+
+        $this->isSubmitting = true;
+
         $data = $this->form->getState();
 
         $user = Auth::user();
         $idOrganization = $user?->id_organization;
 
+        $employeeId = $data['id_employee'] ?? null;
+
         if (!$idOrganization) {
+            $this->isSubmitting = false;
             Notification::make()
                 ->title('Gagal')
                 ->body('Pengguna tidak memiliki organisasi / unit yang terasosiasi.')
@@ -321,6 +620,7 @@ class InputProjectManajemen extends Page implements HasForms
             // 2. Create TanggalPelaksanaanKegiatan (Event)
             $event = TanggalPelaksanaanKegiatan::create([
                 'id_program_kerja' => $programKerja->id,
+                'id_employee' => $employeeId,
                 'nama_kegiatan' => $data['nama_kegiatan'],
                 'tanggal_mulai_kegiatan' => $data['tanggal_mulai_kegiatan'],
                 'tanggal_selesai_kegiatan' => $data['tanggal_selesai_kegiatan'],
@@ -331,6 +631,16 @@ class InputProjectManajemen extends Page implements HasForms
                 'lokasi_kegiatan' => $data['lokasi_kegiatan'] ?? null,
                 'nama_sub_kegiatan' => $data['nama_sub_kegiatan'] ?? null,
                 'is_active' => StatusActiveEvent::ACTIVE,
+            ]);
+
+            // Create ApprovalProposal
+            ApprovalProposal::create([
+                'id_program_kerja' => $programKerja->id,
+                'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+                // 'stamp_waktu_approved' => now(),
+                'stamp_diajukan_ke_kepala_unit' => now(),
+                'stamp_diapprove_kepala_unit' => now(),
             ]);
 
             // // Create target/sasaran peserta
@@ -349,23 +659,36 @@ class InputProjectManajemen extends Page implements HasForms
             app(GenerateOccuranceDatesProject::class)->execute($event);
 
             // 3. Create AnggaranProgramKerja (Budget)
-            if (!empty($data['anggaran'])) {
-                foreach ($data['anggaran'] as $anggaranData) {
-                    AnggaranProgramKerja::create([
-                        'id_program_kerja' => $programKerja->id,
-                        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
-                        'id_item_anggaran' => $anggaranData['id_item_anggaran'],
-                        'id_sumber_dana' => $anggaranData['id_sumber_dana'],
-                        'harga_satuan' => $anggaranData['harga_satuan'],
-                        'q1_kuantitas' => $anggaranData['q1_kuantitas'] ?? 1,
-                        'id_satuan_kuantitas' => $anggaranData['id_satuan_kuantitas'],
-                        'q2_frekuensi' => $anggaranData['q2_frekuensi'] ?? 1,
-                        'id_satuan_frekuensi' => $anggaranData['id_satuan_frekuensi'],
-                        'q3_volume' => $anggaranData['q3_volume'] ?? 1,
-                        'id_satuan_volume' => $anggaranData['id_satuan_volume'],
-                        'keterangan' => $anggaranData['keterangan'] ?? null,
-                        'input_phase' => 'Planning',
-                    ]);
+            if (!empty($data['budgetCategory'])) {
+                foreach ($data['budgetCategory'] as $categoryData) {
+                    if (empty($categoryData['items'])) {
+                        continue;
+                    }
+                    foreach ($categoryData['items'] as $itemData) {
+                        if (empty($itemData['budgetLine'])) {
+                            continue;
+                        }
+                        foreach ($itemData['budgetLine'] as $lineData) {
+                            $rawHarga = $lineData['harga_satuan'] ?? 0;
+                            $cleanHarga = is_string($rawHarga) ? (float) str_replace(',', '', $rawHarga) : (float) $rawHarga;
+
+                            AnggaranProgramKerja::create([
+                                'id_program_kerja' => $programKerja->id,
+                                'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                                'id_item_anggaran' => $itemData['id_item_anggaran'],
+                                'id_sumber_dana' => $itemData['id_sumber_dana'],
+                                'harga_satuan' => $cleanHarga,
+                                'q1_kuantitas' => $lineData['q1_kuantitas'] ?? 1,
+                                'id_satuan_kuantitas' => $lineData['id_satuan_kuantitas'],
+                                'q2_frekuensi' => $lineData['q2_frekuensi'] ?? 1,
+                                'id_satuan_frekuensi' => $lineData['id_satuan_frekuensi'],
+                                'q3_volume' => $lineData['q3_volume'] ?? 1,
+                                'id_satuan_volume' => $lineData['id_satuan_volume'],
+                                'keterangan' => $lineData['keterangan'] ?? null,
+                                'input_phase' => 'Planning',
+                            ]);
+                        }
+                    }
                 }
             }
 
@@ -408,9 +731,8 @@ class InputProjectManajemen extends Page implements HasForms
             }
 
             // Create RACI / Aktor
-            $employeeId = $user->employee?->id;
             if (!$employeeId) {
-                $employeeId = Employee::value('id');
+                $employeeId = $user->employee?->id;
             }
 
             if ($employeeId) {
@@ -442,16 +764,78 @@ class InputProjectManajemen extends Page implements HasForms
                 app(SyncLinimasa::class)->execute($event, $employeeId);
             }
 
+            // Sync budget to UpdateAnggaranProgramKerja (matching AnggaranProgramKerjaRelationManager sync mechanism)
+            $anggarans = $event->anggaranProgramKerja;
+            if (count($anggarans) > 0) {
+                foreach ($anggarans as $anggaran) {
+                    $dataToInsert = $anggaran->toArray();
+                    $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
+                    $dataToInsert['id_tgl_event'] = $event->id;
+
+                    unset($dataToInsert['total_budget_line']);
+                    unset($dataToInsert['id']);
+
+                    $event->updateAnggaranProgramKerja()
+                        ->where('id_anggaran_program_kerja', $anggaran->id)
+                        ->delete();
+
+                    $event->updateAnggaranProgramKerja()->create($dataToInsert);
+                }
+
+                $event->linimasaProgramKerja()->firstOrCreate(
+                    ['kegiatan' => 'Sinkronisasi budget event'],
+                    [
+                        'id_employee' => $employeeId ?? auth()->user()?->employee?->id,
+                        'rencana_mulai' => now(),
+                        'rencana_selesai' => now(),
+                        'output' => 'Budget event tersinkronisasi',
+                        'status' => 0,
+                        'input_phase' => 'Planning',
+                        'slug' => "{$event->id}?relation=budget"
+                    ]
+                );
+
+                $event->linimasaProgramKerja()
+                    ->where('kegiatan', 'Sinkronisasi budget event')
+                    ->update([
+                        'status' => 1,
+                        'aktual_selesai' => now()
+                    ]);
+            } else {
+                $event->linimasaProgramKerja()->firstOrCreate(
+                    ['kegiatan' => 'Sinkronisasi budget event'],
+                    [
+                        'id_employee' => $employeeId ?? auth()->user()?->employee?->id,
+                        'rencana_mulai' => now(),
+                        'rencana_selesai' => now(),
+                        'output' => 'Budget event tersinkronisasi',
+                        'status' => 0,
+                        'input_phase' => 'Planning',
+                        'slug' => "{$event->id}?relation=budget"
+                    ]
+                );
+
+                $event->linimasaProgramKerja()
+                    ->where('kegiatan', 'Sinkronisasi budget event')
+                    ->update([
+                        'status' => 1,
+                        'aktual_selesai' => now()
+                    ]);
+            }
+
             DB::commit();
+
+            $this->clearDraftScript();
 
             Notification::make()
                 ->title('Berhasil')
-                ->body('Project Manajemen berhasil diinput dan langsung menuju Fase Perencanaan.')
+                ->body('Project berhasil diinput dan langsung menuju Fase Perencanaan.')
                 ->success()
                 ->send();
 
-            return redirect(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]));
+            return redirect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view-project-manajemen', ['record' => $event->id]));
         } catch (\Exception $e) {
+            $this->isSubmitting = false;
             DB::rollBack();
 
             Notification::make()

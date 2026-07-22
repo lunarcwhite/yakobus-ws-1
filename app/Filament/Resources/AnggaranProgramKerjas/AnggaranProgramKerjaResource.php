@@ -30,8 +30,14 @@ class AnggaranProgramKerjaResource extends Resource
     protected static ?string $pluralModelLabel = 'Budget Project';
 
     protected static ?string $pluralLabel = 'Budget Project';
+    public static function shouldRegisterNavigation(): bool
+    {
+        if (auth()->user()->hasRole('MANAJEMEN')) {
+            return false;
+        }
 
-    // protected static bool $shouldRegisterNavigation = false; //biar tidak muncul di sidebar
+        return true;
+    }
 
     public static function form(Schema $schema): Schema
     {

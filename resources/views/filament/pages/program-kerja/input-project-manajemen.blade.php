@@ -1,11 +1,11 @@
 <x-filament-panels::page>
-    <form wire:submit="submit">
+    <form wire:submit.prevent="">
         {{ $this->form }}
 
-        <div class="mt-6 flex justify-end">
-            <x-filament::button type="submit" size="lg">
-                Simpan & Langsung ke Perencanaan
-            </x-filament::button>
+        <div style="margin-top: 1.5rem; display: flex; justify-content: center; width:100%;">
+            {{ $this->submitAction }}
         </div>
     </form>
+
+    <x-filament-actions::modals />
 </x-filament-panels::page>

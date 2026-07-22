@@ -20,10 +20,12 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
     case DIAJUKAN_KE_YAYASAN = 10;
     case DIREJECT_YAYASAN = 11;
 
-
-
     public function getLabel(): ?string
     {
+        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole('MANAJEMEN')) {
+            return 'Submitted to Finance';
+        }
+
         return match ($this) {
             self::DIAJUKAN => 'Submitted',
             self::DIAJUKAN_KE_FINANCE => 'Submitted to Finance',
@@ -42,6 +44,10 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
 
     public function getColor(): string|array|null
     {
+        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole('MANAJEMEN')) {
+            return 'info';
+        }
+
         return match ($this) {
             self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE, self::DIAJUKAN_KE_FINANCE_OLEH_UNIT, self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, self::DIAJUKAN_KE_YAYASAN => 'info',
             self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_UNIT => 'success',
