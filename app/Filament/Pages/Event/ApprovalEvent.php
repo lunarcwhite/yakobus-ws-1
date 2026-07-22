@@ -146,7 +146,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
         $query = ApprovalProposal::with([
             'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
             'tanggalPelaksanaanKegiatan.employee',
-            'tanggalPelaksanaanKegiatan.programKerja',
+            'tanggalPelaksanaanKegiatan.programKerja.organization',
             'programKerja.organization'
         ]);
 
@@ -188,6 +188,10 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Event')
                     ->url(function ($record) {
+                        $organization = $record->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization;
+                        if (in_array($organization, ['YAYASAN', 'GA'])) {
+                            return TanggalPelaksanaanKegiatanResource::getUrl('view-project-manajemen', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                        }
                         return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
                     })
                     ->description('Lihat event')
@@ -196,6 +200,10 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')
                     ->url(function ($record) {
+                        $organization = $record->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization;
+                        if (in_array($organization, ['YAYASAN', 'GA'])) {
+                            return TanggalPelaksanaanKegiatanResource::getUrl('view-project-manajemen', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                        }
                         return ProgramKerjaResource::getUrl('view', ['record' => $record->tanggalPelaksanaanKegiatan->id_program_kerja]);
                     })
                     ->description('Lihat project')

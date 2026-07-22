@@ -41,6 +41,8 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
 
     public function table(Table $table): Table
     {
+        $user = auth()->user();
+
         $query = TanggalPelaksanaanKegiatan::with([
             'anggaranProgramKerja',
             'employee',
@@ -49,9 +51,15 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
         ])
             ->whereHas('approvalProposal', function ($q) {
                 $q->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE);
-            })
-            ->where('id_employee', auth()->user()->employee->id)
-            ->withSum('anggaranProgramKerja as total_budget', 'total_budget_line')
+            });
+
+        if ($user?->hasRole('MANAJEMEN')) {
+            QueryUtils::applyAccessControl($query, 'programKerja');
+        } else {
+            $query->where('id_employee', $user?->employee?->id);
+        }
+
+        $query->withSum('anggaranProgramKerja as total_budget', 'total_budget_line')
             ->withMin('tanggalFrekuensiPelaksanaanProject as tanggal_mulai', 'tanggal_mulai')
             ->withMax('tanggalFrekuensiPelaksanaanProject as tanggal_selesai', 'tanggal_selesai');
 

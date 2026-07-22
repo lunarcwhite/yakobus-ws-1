@@ -17,6 +17,7 @@ use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksan
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditPesertaEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\EditRundownEvent;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewProjectManajemen;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Schemas\TanggalPelaksanaanKegiatanForm;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -44,7 +45,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()->hasRole(['PIC']);
+        return auth()->user()->hasRole(['PIC', 'MANAJEMEN', 'SUPER_ADMIN', 'PIC_EVENT']);
     }
 
     public static function form(Schema $schema): Schema
@@ -81,7 +82,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'editDaftarKebutuhan' => EditDaftarKebutuhan::route('/{record}/edit/kebutuhan'),
             'editRundown' => EditRundownEvent::route('/{record}/edit/rundown'),
             'view-pencairan' => ViewPencairan::route('/{record}/pencairan'),
-            'view-honor' => ViewHonor::route('/{record}/honor')
+            'view-honor' => ViewHonor::route('/{record}/honor'),
+            'view-project-manajemen' => ViewProjectManajemen::route('/{record}/project-manajemen'),
         ];
     }
 }

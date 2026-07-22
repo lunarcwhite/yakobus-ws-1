@@ -402,10 +402,10 @@ class ProgramKerjasTable
                     // Logic: You can only edit if you OWN it
                     ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole(['PIC', 'SUPER_ADMIN']))
                     ->hidden(
-                        fn($record) => in_array(
+                        fn($record) => ! $user->hasRole('SUPER_ADMIN') && (in_array(
                             $record->status_approval,
                             StatusApproval::hiddenForEditable()
-                        ) || $user->hasRole(['KEPALA_UNIT', 'PLH'])
+                        ) || $user->hasRole(['KEPALA_UNIT', 'PLH']))
                     ),
                 Action::make('duplicate_project')
                     ->label('Duplikasi')
