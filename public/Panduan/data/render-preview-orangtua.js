@@ -530,7 +530,9 @@ function buildPreviewHtml(d) {
         <tbody>${d.alokasiWaktu.genap.map((r) => `<tr><td><b>${escapeHtml(r.bulan)}</b></td><td class="c">${escapeHtml(r.minggu)}</td><td class="c">${escapeHtml(r.te)}</td><td class="c"><b>${escapeHtml(r.efektif)}</b></td><td>${escapeHtml(r.kegiatan)}</td><td class="muted">${escapeHtml(r.waktu)}</td></tr>`).join('')}</tbody>
       </table>
  
-      ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Struktur Kurikulum')}
+      <div style="break-before: page; page-break-before: always; margin-top: 24px;">
+        ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Struktur Kurikulum')}
+      </div>
       <table class="data compact">
         <thead>
           <tr>
@@ -567,7 +569,7 @@ function buildPreviewHtml(d) {
   for (const cls in groupedJam) {
     const rows = groupedJam[cls];
     jamTablesHtml += `
-      <div style="margin-bottom: 24px;">
+      <div style="margin-bottom: 24px; break-inside: avoid; page-break-inside: avoid;">
         <h4 class="sub" style="margin-top: 16px; margin-bottom: 8px;">Jadwal Kelas: ${escapeHtml(cls)}</h4>
         <table class="data compact">
           <thead>
@@ -770,12 +772,18 @@ function buildPreviewHtml(d) {
     <div class="section-block" id="section-pelanggaran_sanksi">
       ${renderSmartSectionTitle('pelanggaran_sanksi', d, 'VI.B.')}
       <div class="prose">${d.pelanggaranSanksi || ''}</div>
-      ${d.tataTertib.sanksi && d.tataTertib.sanksi.length ? `
-        <h4 class="sub" style="margin-top: 15px">Sanksi Kategori</h4>
-        ${Array.isArray(d.tataTertib.sanksi)
-        ? `<ol class="ord">${d.tataTertib.sanksi.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
-        : `<div class="prose">${d.tataTertib.sanksi}</div>`}
-      ` : ''}
+      ${(() => {
+        const s = d.tataTertib?.sanksi;
+        if (!s) return '';
+        if (Array.isArray(s)) {
+          const filtered = s.filter(x => String(x || '').trim().length > 0);
+          if (!filtered.length) return '';
+          return `<h4 class="sub" style="margin-top: 15px">Sanksi Kategori</h4><ol class="ord">${filtered.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`;
+        }
+        const textStr = String(s).trim();
+        if (!textStr || textStr === '<p></p>' || textStr === '<p><br></p>') return '';
+        return `<h4 class="sub" style="margin-top: 15px">Sanksi Kategori</h4><div class="prose">${s}</div>`;
+      })()}
     </div>`;
  
   // VI.C. Poin Prestasi
@@ -1002,7 +1010,8 @@ function buildPreviewHtml(d) {
     .great-title { font-weight: 700; color: #050F54; margin-bottom: 6px; }
     .great-card p { margin: 0; font-size: 13px; text-align: left; }
     
-    .kal-month { break-inside: avoid; margin-bottom: 24px; }
+    .kal-grid { break-inside: avoid; page-break-inside: avoid; }
+    .kal-month { break-inside: avoid; page-break-inside: avoid; margin-bottom: 24px; }
     .kal-head { background: #050F54; color: white; padding: 6px 12px; font-weight: 700; border-radius: 6px 6px 0 0; }
     
     .bud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

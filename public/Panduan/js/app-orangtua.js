@@ -1836,7 +1836,10 @@ const sectionRenderers = {
         <div class="rich-text-editor" data-field="tataTertib.hak" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
 
         <label class="field-label mt-4">Larangan</label>
-        <div class="rich-text-editor" data-field="tataTertib.larangan" style="height: 150px; background: white; margin-top: 8px;"></div>
+        <div class="rich-text-editor" data-field="tataTertib.larangan" style="height: 150px; background: white; margin-top: 8px; margin-bottom: 16px;"></div>
+
+        <label class="field-label mt-4">Sanksi Kategori</label>
+        <div class="rich-text-editor" data-field="tataTertib.sanksi" style="height: 150px; background: white; margin-top: 8px;"></div>
       </div>
     `;
   },

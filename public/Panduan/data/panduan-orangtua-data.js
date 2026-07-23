@@ -242,9 +242,7 @@ Kepala Sekolah`,
     larangan: [
       'Tindakan intimidasi atau intervensi negatif terhadap proses pendidikan di sekolah.',
     ],
-    sanksi: [
-      'Koordinasi dan pemanggilan orang tua untuk diskusi kekeluargaan.',
-    ],
+    sanksi: [],
   },
 
   pelanggaranSanksi: `Tingkat pelanggaran tata tertib diklasifikasikan menjadi tiga kategori: ringan, sedang, dan berat. Setiap tindakan pelanggaran akan dikenakan akumulasi poin negatif. Sanksi yang diberikan berkisar dari teguran lisan, surat peringatan tertulis, pembinaan khusus bersama orang tua, hingga pengembalian kepada orang tua jika melewati ambang batas poin kumulatif maksimal.`,
@@ -538,13 +536,13 @@ const SECTIONS = [
   { id: 'cover', label: 'Halaman Cover', icon: '📕' },
   { id: 'pengantar', label: 'Pengantar Kepala Sekolah', icon: '✍️' },
   { id: 'visi_misi', label: 'BAB I. Visi Misi dan Spiritualitas Sekolah', icon: '🎯' },
-  
+
   // BAB II Header
   { id: 'bab_ii_header', label: 'BAB II. Kalender Akademik dan Tim Pengajar', icon: '📅', isHeader: true },
   { id: 'kaldik', label: 'II.A. Kalender Akademik', icon: '📅', parent: 'bab_ii_header' },
   { id: 'tim_pengajar', label: 'II.B. Formasi Tim Pengajar', icon: '📚', parent: 'bab_ii_header' },
   { id: 'wali_kelas', label: 'II.C. Formasi Wali Kelas', icon: '👥', parent: 'bab_ii_header' },
-  
+
   // BAB III Header
   { id: 'bab_iii_header', label: 'BAB III. Program Kurikulum', icon: '📖', isHeader: true },
   { id: 'kurikulum_struktur', label: 'III.A. Struktur Pembelajaran', icon: '📖', parent: 'bab_iii_header' },
@@ -552,22 +550,22 @@ const SECTIONS = [
   { id: 'kurikulum_fase', label: 'III.C. Fase pembelajaran dan Syarat Kelanjutan Fase', icon: '📈', parent: 'bab_iii_header' },
   { id: 'sistem_penilaian', label: 'III.D. Sistem Penilaian', icon: '📝', parent: 'bab_iii_header' },
   { id: 'kurikulum_lain', label: 'III.E. Lain-lain', icon: '📎', parent: 'bab_iii_header' },
-  
+
   // BAB IV Header
   { id: 'bab_iv_header', label: 'BAB IV. Program Kesiswaan', icon: '🌱', isHeader: true },
   { id: 'kesiswaan_sipp', label: 'IV.A. PROGRAM PENGEMBANGAN KARAKTER', icon: '🌱', parent: 'bab_iv_header' },
   { id: 'ekstrakurikuler', label: 'IV.B. PROGRAM EKSTRAKURIKULER', icon: '⚽', parent: 'bab_iv_header' },
   { id: 'kokurikuler', label: 'IV.C. PROGRAM KOKURIKULER', icon: '🎒', parent: 'bab_iv_header' },
-  
+
   { id: 'budaya_sekolah', label: 'BAB V. Budaya Sekolah: GREAT YAKOBIAN', icon: '🏆' },
-  
+
   // BAB VI Header
   { id: 'bab_vi_header', label: 'BAB VI. Peraturan Sekolah', icon: '📋', isHeader: true },
   { id: 'peraturan_umum', label: 'VI.A. Peraturan dan Tata Tertib Sekolah', icon: '📋', parent: 'bab_vi_header' },
   { id: 'pelanggaran_sanksi', label: 'VI.B. Pelanggaran dan Sanksi', icon: '⚠️', parent: 'bab_vi_header' },
   { id: 'poin_prestasi', label: 'VI.C. Poin Prestasi', icon: '⭐', parent: 'bab_vi_header' },
   { id: 'apresiasi_lomba', label: 'VI.D. Peraturan Sistem Apresiasi Lomba dan Seminar', icon: '🎓', parent: 'bab_vi_header' },
-  
+
   { id: 'penghargaan_siswa', label: 'BAB VII. Penetapan Penghargaan Siswa Berprestasi', icon: '🏅' },
   { id: 'perpustakaan', label: 'BAB VIII. Perpustakaan', icon: '📚' }
 ];
