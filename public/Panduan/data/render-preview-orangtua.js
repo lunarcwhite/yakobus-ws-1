@@ -397,7 +397,7 @@ function buildPreviewHtml(d) {
         <td class="kal-tgl">${escapeHtml(ev.tanggal)}</td>
         <td>
           <div style="display: flex; align-items: center;">
-            <span style="font-size: 12px; margin-right: 8px; flex-shrink: 0; vertical-align: middle;">•</span>
+            <span style="font-size: 10px; margin-right: 5px; flex-shrink: 0; vertical-align: middle;">•</span>
             <span>${escapeHtml(ev.deskripsi)}</span>
           </div>
         </td>
@@ -406,10 +406,11 @@ function buildPreviewHtml(d) {
 
     let miniCalHtml = generateMiniCalendarHtml(bln, monthEvents);
 
+    let legendsHtml = '';
     if (liburEvents.length > 0 || pondasiEvents.length > 0) {
-      miniCalHtml += `<div class="mini-cal-legends">`;
+      legendsHtml += `<div class="mini-cal-legends">`;
       liburEvents.forEach((h) => {
-        miniCalHtml += `
+        legendsHtml += `
           <div class="mini-cal-legend-item">
             <div class="mini-cal-legend-icon holiday"></div>
             <div class="mini-cal-legend-text">
@@ -419,7 +420,7 @@ function buildPreviewHtml(d) {
           </div>`;
       });
       pondasiEvents.forEach((f) => {
-        miniCalHtml += `
+        legendsHtml += `
           <div class="mini-cal-legend-item">
             <div class="mini-cal-legend-icon foundation"></div>
             <div class="mini-cal-legend-text">
@@ -428,7 +429,7 @@ function buildPreviewHtml(d) {
             </div>
           </div>`;
       });
-      miniCalHtml += `</div>`;
+      legendsHtml += `</div>`;
     }
 
     return `
@@ -438,6 +439,7 @@ function buildPreviewHtml(d) {
           <div class="kal-mini-calendar">
             <div>
               ${miniCalHtml}
+              ${legendsHtml}
               <div class="mini-cal-tips">
                  <div class="mini-cal-tip-item"><div class="mini-cal-tip-color holiday"></div> Libur</div>
                  <div class="mini-cal-tip-item"><div class="mini-cal-tip-color foundation"></div> Tanggal Penting</div>
@@ -529,32 +531,32 @@ function buildPreviewHtml(d) {
         <thead><tr><th>Bulan</th><th>Minggu</th><th>TE</th><th>Efektif</th><th>Kegiatan</th><th>Waktu</th></tr></thead>
         <tbody>${d.alokasiWaktu.genap.map((r) => `<tr><td><b>${escapeHtml(r.bulan)}</b></td><td class="c">${escapeHtml(r.minggu)}</td><td class="c">${escapeHtml(r.te)}</td><td class="c"><b>${escapeHtml(r.efektif)}</b></td><td>${escapeHtml(r.kegiatan)}</td><td class="muted">${escapeHtml(r.waktu)}</td></tr>`).join('')}</tbody>
       </table>
- 
-      <div style="break-before: page; page-break-before: always; margin-top: 24px;">
+    </div>
+
+    <div class="section-block" style="break-before: page; page-break-before: always; margin-top: 0; padding-top: 10px;">
         ${subTitle(getSectionTitle('kurikulum_struktur', d) + ' — Struktur Kurikulum')}
-      </div>
-      <table class="data compact">
-        <thead>
-          <tr>
-            <th style="width: 50px;" class="c">No.</th>
-            <th>Mata Pelajaran</th>
-            ${classes.map(c => `<th class="c">${escapeHtml(c.nama_kelas)}</th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map((row, i) => `
+        <table class="data compact">
+          <thead>
             <tr>
-              <td class="c">${i + 1}</td>
-              <td><b>${escapeHtml(row.mapel)}</b></td>
-              ${classes.map(c => {
-    const checked = (row.classes || []).includes(c.id) ? '✔' : '—';
-    return `<td class="c">${checked}</td>`;
-  }).join('')}
+              <th style="width: 50px;" class="c">No.</th>
+              <th>Mata Pelajaran</th>
+              ${classes.map(c => `<th class="c">${escapeHtml(c.nama_kelas)}</th>`).join('')}
             </tr>
-          `).join('')}
-        </tbody>
-      </table>
-      ${d.kurikulumStrukturExtra ? `<div class="prose" style="margin-top: 16px;">${d.kurikulumStrukturExtra}</div>` : ''}
+          </thead>
+          <tbody>
+            ${rows.map((row, i) => `
+              <tr>
+                <td class="c">${i + 1}</td>
+                <td><b>${escapeHtml(row.mapel)}</b></td>
+                ${classes.map(c => {
+      const checked = (row.classes || []).includes(c.id) ? '✔' : '—';
+      return `<td class="c">${checked}</td>`;
+    }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        ${d.kurikulumStrukturExtra ? `<div class="prose" style="margin-top: 16px;">${d.kurikulumStrukturExtra}</div>` : ''}
     </div>`;
  
   // III.B. Jam Pembelajaran Sekolah
@@ -1010,9 +1012,28 @@ function buildPreviewHtml(d) {
     .great-title { font-weight: 700; color: #050F54; margin-bottom: 6px; }
     .great-card p { margin: 0; font-size: 13px; text-align: left; }
     
-    .kal-grid { break-inside: avoid; page-break-inside: avoid; }
-    .kal-month { break-inside: avoid; page-break-inside: avoid; margin-bottom: 24px; }
-    .kal-head { background: #050F54; color: white; padding: 6px 12px; font-weight: 700; border-radius: 6px 6px 0 0; }
+    .kal-grid { break-inside: auto; page-break-inside: auto; }
+    .kal-month { break-inside: auto; page-break-inside: auto; margin-bottom: 12px; border: 1px solid #c7d2fe; border-radius: 5px; overflow: hidden; }
+    .kal-head { background: #050F54; color: white; padding: 4px 10px; font-weight: 700; font-size: 12px; border-radius: 5px 5px 0 0; }
+    .kal-month-content { display: flex; flex-direction: column; background: #f0f4ff; width: 100%; }
+    .kal-mini-calendar { width: 100%; padding: 8px 10px; border-right: none; border-bottom: 1px solid #c7d2fe; background: white; display: flex; flex-direction: column; }
+    .kal-mini-calendar > div { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: flex-start; }
+    .kal-mini-calendar > div > .mini-cal-container { flex: 0 0 auto; width: 220px; }
+    .kal-mini-calendar > div > .mini-cal-legends { flex: 1 1 180px; margin-top: 0; border-top: none; padding-top: 0; }
+    .kal-mini-calendar > div > .mini-cal-tips { flex-basis: 100%; }
+    .kal-events-list { width: 100%; padding: 4px 10px 6px; background: #f0f4ff; }
+    .mini-cal-container { border-color: #050F54; border-width: 1px; }
+    .mini-cal-cell { font-size: 10px; height: 20px; border-right-color: #a5b4fc; border-bottom-color: #a5b4fc; }
+    .mini-cal-cell.header { background: #050F54; border-color: #050F54; border-right-color: rgba(255,255,255,0.2); font-size: 10px; height: 18px; }
+    .mini-cal-cell:nth-child(7n) { border-right: none; }
+    .mini-cal-legends { margin-top: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 8px; border-top: 1px dashed #cbd5e1; padding-top: 5px; width: 100%; }
+    .mini-cal-legend-item { font-size: 10px; display: flex; align-items: flex-start; gap: 4px; line-height: 1.25; }
+    .mini-cal-legend-icon { width: 8px; height: 8px; margin-top: 2px; }
+    .mini-cal-tips { font-size: 10px; margin-top: 6px; gap: 8px; }
+    .mini-cal-tip-color { width: 10px; height: 10px; }
+    .kal-table { font-size: 10px; }
+    .kal-table td { padding: 3px 6px; border-bottom-color: #c7d2fe; }
+    .kal-tgl { color: #050F54; width: auto; font-size: 10px; line-height: 1.2; white-space: nowrap; }
     
     .bud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .bud-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; border-left: 4px solid #050F54; break-inside: avoid; }
