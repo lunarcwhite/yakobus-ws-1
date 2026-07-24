@@ -896,7 +896,8 @@ function buildPreviewHtml(d) {
     }
     .section-block {
       margin-top: 24px;
-      break-inside: auto;
+      break-inside: auto !important;
+      page-break-inside: auto !important;
     }
     #section-tim_pengajar, #section-wali_kelas {
       break-before: page;
@@ -914,6 +915,7 @@ function buildPreviewHtml(d) {
 
     /* Page-break for sub-sections: every section-block or sub-page that follows
        another section-block or sub-page within a chapter gets a page break.
+       The FIRST sub-section in each chapter flows directly after the BAB title.
        The FIRST sub-section in each chapter flows directly after the BAB title. */
     .chapter > .section-block ~ .section-block,
     .chapter > .section-block ~ .sub-page,
@@ -952,7 +954,7 @@ function buildPreviewHtml(d) {
     }
     /* Prevent headings from being the last thing on a page. */
     .sec, .sub, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
-    .prose p, .lead, .ord li, .bul li { orphans: 3; widows: 3; }
+    .lead, .ord li, .bul li { orphans: 1; widows: 1; }
     .chapter > .sub-page:first-of-type { 
       margin-top: 0; 
       padding-top: 0; 
@@ -985,14 +987,23 @@ function buildPreviewHtml(d) {
     .sec { font-size: 22px; color: #050F54; border-bottom: 3px solid #FFD100; padding-bottom: 8px; margin: 0 0 24px 0; display: flex; align-items: baseline; gap: 12px; }
     .sec-no { background: #050F54; color: white; padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
     .sub { font-size: 17px; color: #050F54; margin: 24px 0 12px 0; font-weight: 700; border-left: 4px solid #C10800; padding-left: 10px; break-after: avoid; }
-    .prose { font-size: 13.5px; }
     .prose p { margin: 0 0 8px 0; line-height: 1.6; text-align: justify; text-align-last: left !important; }
     .prose p:last-child { margin-bottom: 0; }
     .prose ul, .prose ol, .prose li, .prose div { text-align-last: left !important; }
-    .prose li { break-inside: avoid; page-break-inside: avoid; }
+    .prose { font-size: 13.5px; break-inside: auto !important; page-break-inside: auto !important; }
+    .prose *, .prose > * { 
+      break-inside: auto !important; 
+      page-break-inside: auto !important; 
+      break-before: auto !important;
+      page-break-before: auto !important;
+      break-after: auto !important;
+      page-break-after: auto !important;
+      orphans: 1 !important; 
+      widows: 1 !important; 
+    }
     .lead { font-size: 16px; font-style: italic; color: #4b5563; padding-left: 16px; border-left: 4px solid #FFD100; }
     .ord, .bul { margin: 8px 0 8px 24px; padding: 0; font-size: 13.5px; }
-    .ord li, .bul li { margin: 4px 0; break-inside: avoid; page-break-inside: avoid; text-align-last: left !important; }
+    .ord li, .bul li { margin: 4px 0; break-inside: auto; page-break-inside: auto; text-align-last: left !important; }
     .ord.small li, .ord.small { font-size: 11.5px; }
     
     table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; break-inside: auto; page-break-inside: auto; }
@@ -1124,9 +1135,9 @@ function buildPreviewHtml(d) {
       break-before: auto !important;
       break-after: auto !important;
     }
-    .prose ol, .prose ul { padding-left: 2.5rem !important; margin: 1em 0 !important; }
-    .prose ul { list-style-type: disc !important; }
-    .prose ol { list-style-type: decimal !important; }
+    .prose ol, .prose ul { padding-left: 1.5rem !important; margin: 4px 0 !important; }
+    .prose ul { list-style-type: disc; }
+    .prose ol { list-style-type: decimal; }
     
     /* Table of Contents Styling */
     .toc-list { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
@@ -1491,12 +1502,45 @@ function buildPreviewHtml(d) {
       });
     }
 
+    // Strip problematic inline styles from TinyMCE rich-text content so that
+    // Paged.js can split elements across page boundaries without leaving gaps.
+    function normalizeProseForPaging(root) {
+      root.querySelectorAll('.prose').forEach(function(prose) {
+        prose.querySelectorAll('*').forEach(function(el) {
+          var tag = el.tagName.toLowerCase();
+          // Remove height constraints that TinyMCE / paste-from-Word may inject
+          el.style.removeProperty('height');
+          el.style.removeProperty('min-height');
+          el.style.removeProperty('max-height');
+          // Remove explicit break rules that might block page flow
+          el.style.removeProperty('page-break-before');
+          el.style.removeProperty('page-break-after');
+          el.style.removeProperty('page-break-inside');
+          el.style.removeProperty('break-before');
+          el.style.removeProperty('break-after');
+          el.style.removeProperty('break-inside');
+          // Remove the HTML height attribute on tables/cells
+          if (tag === 'table' || tag === 'td' || tag === 'th' || tag === 'tr' || tag === 'tbody' || tag === 'div') {
+            el.removeAttribute('height');
+          }
+          // Ensure "Keterangan" sticks to the list below it
+          if (tag === 'p' && el.textContent.trim().toLowerCase().startsWith('keterangan')) {
+            el.style.setProperty('break-after', 'avoid', 'important');
+            el.style.setProperty('page-break-after', 'avoid', 'important');
+          }
+        });
+      });
+    }
+
+    normalizeProseForPaging(document);
+
     // Measure the actual visible document before Paged.js clones it. Measuring the
     // detached beforeParsed clone returns zero widths and corrupts column ratios.
     lockDocumentTableColumns(document);
 
     class PrintButtonHandler extends Paged.Handler {
       beforeParsed(content) {
+        normalizeProseForPaging(content);
         syncFragmentedTables(content);
       }
 
