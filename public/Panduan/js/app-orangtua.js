@@ -770,68 +770,6 @@ function rebuildEvents() {
     });
   }
 
-  for (const pk of CONFIG.programKerjaOptions || []) {
-    if (selected.has(String(pk.id))) {
-      const dates = pk.tanggal_pelaksanaan_kegiatan || [];
-      const katId = pk.id_kategori_program_kerja ? pk.id_kategori_program_kerja.toString() : 'none';
-      const customName = CONFIG.eventConfig?.[pk.id]?.custom_name;
-      const hiddenEvents = CONFIG.eventConfig?.[pk.id]?.hidden_events || [];
-      const customChildNames = CONFIG.eventConfig?.[pk.id]?.custom_child_names || {};
-
-      for (const tgl of dates) {
-        if (hiddenEvents.includes(String(tgl.id))) continue;
-
-        const freq = parseInt(tgl.frekuensi);
-        const isMulti = !isNaN(freq) && MULTI_FREQ.includes(freq);
-        let baseDesc = customName || pk.nama_program_kerja;
-        let eventDesc = customChildNames[tgl.id] !== undefined ? customChildNames[tgl.id] : (tgl.nama_kegiatan || baseDesc);
-
-        if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
-          for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
-            let desc = (tf.nama_sub_kegiatan || eventDesc);
-            pushEvent(CONFIG.events, tf.tanggal_mulai, tf.tanggal_selesai, desc + ` (${FREQ_MAP[freq]})`, katId);
-          }
-        } else {
-          let desc = eventDesc;
-          if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
-          pushEvent(CONFIG.events, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
-        }
-
-        const hasFreqDates = !isNaN(freq) && freq > 0 && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0;
-        if (hasFreqDates) {
-          const byMonth = {};
-          for (const tf of tgl.tanggal_frekuensi_pelaksanaan_project) {
-            const dObj = new Date(tf.tanggal_mulai);
-            if (isNaN(dObj.getTime())) continue;
-            const blnStr = dObj.getFullYear() + '-' + dObj.getMonth();
-            if (!byMonth[blnStr]) byMonth[blnStr] = [];
-            byMonth[blnStr].push(tf);
-          }
-
-          for (const key in byMonth) {
-            const tfs = byMonth[key];
-            tfs.sort((a, b) => new Date(a.tanggal_mulai).getTime() - new Date(b.tanggal_mulai).getTime());
-
-            const firstTf = tfs[0];
-            let lastTf = tfs[tfs.length - 1];
-            let maxEndTf = tfs.reduce((max, cur) => {
-              const maxEnd = new Date(max.tanggal_selesai || max.tanggal_mulai).getTime();
-              const curEnd = new Date(cur.tanggal_selesai || cur.tanggal_mulai).getTime();
-              return curEnd > maxEnd ? cur : max;
-            }, firstTf);
-
-            let desc = (firstTf.nama_sub_kegiatan || eventDesc);
-            const endDateToUse = maxEndTf.tanggal_selesai || maxEndTf.tanggal_mulai;
-            pushEvent(CONFIG.detailEvents, firstTf.tanggal_mulai, endDateToUse, desc, katId);
-          }
-        } else {
-          let desc = eventDesc;
-          pushEvent(CONFIG.detailEvents, tgl.tanggal_mulai_kegiatan, tgl.tanggal_selesai_kegiatan, desc, katId);
-        }
-      }
-    }
-  }
-
   for (const lb of CONFIG.liburOptions || []) {
     pushEvent(CONFIG.events, lb.start_date, lb.end_date, lb.name, 'libur');
     pushEvent(CONFIG.detailEvents, lb.start_date, lb.end_date, lb.name, 'libur');
@@ -840,6 +778,12 @@ function rebuildEvents() {
   for (const pd of CONFIG.pondasiOptions || []) {
     pushEvent(CONFIG.events, pd.start_date, pd.end_date, pd.name, 'pondasi');
     pushEvent(CONFIG.detailEvents, pd.start_date, pd.end_date, pd.name, 'pondasi');
+  }
+
+  // Include custom calendar events
+  for (const cev of CONFIG.customCalendarEvents || []) {
+    pushEvent(CONFIG.events, cev.tanggal_mulai, cev.tanggal_selesai, cev.nama_kegiatan, cev.kategori);
+    pushEvent(CONFIG.detailEvents, cev.tanggal_mulai, cev.tanggal_selesai, cev.nama_kegiatan, cev.kategori);
   }
 }
 
@@ -1096,7 +1040,7 @@ function tableEditor(rows, cols, onChange, opts = {}) {
         }).join('');
         return `<td><select class="field-input !py-1 !px-2 text-xs" onchange="updCell('${tableId}', ${idx}, '${c.key}', this.value, 'text')"><option value="">-- Pilih --</option>${optHtml}</select></td>`;
       }
-      const inputType = c.type === 'number' ? 'number' : 'text';
+      const inputType = (c.type === 'number' || c.type === 'date') ? c.type : 'text';
       const readonlyAttr = c.readonly || c.key === 'jml' ? 'readonly style="background:#f3f4f6;cursor:not-allowed;"' : '';
       return `<td><input type="${inputType}" ${readonlyAttr} value="${escAttr(val)}" onchange="updCell('${tableId}', ${idx}, '${c.key}', this.value, '${c.type || 'text'}')" /></td>`;
     }).join('');
@@ -1373,14 +1317,10 @@ const sectionRenderers = {
         <div class="card-title">📅 II.A. Kalender Akademik</div>
         
         <div class="bg-blue-50/80 border-l-4 border-blue-500 p-3 mb-4 rounded-r-lg text-xs text-blue-800">
-          <strong>💡 Sumber Data Sistem:</strong> Bagian ini otomatis mengambil data dari yang sudah dipilih/dikonfigurasi di menu <strong>Kalender Akademik</strong>. Anda hanya tinggal menyesuaikan pilihan kategori event di bawah ini.
+          <strong>💡 Sumber Data Sistem:</strong> Bagian ini otomatis mengambil data dari yang sudah dipilih/dikonfigurasi di menu <strong>Kalender Akademik</strong>.
         </div>
 
-        <div class="grid grid-cols-3 gap-3 mb-4">
-          <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
-            <div class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Kategori Aktif</div>
-            <div class="text-2xl font-bold text-blue-900 mt-1" id="stat-cats">${enabledCount} <span class="text-sm text-blue-700 font-normal">/ ${cats.length}</span></div>
-          </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
           <div class="bg-blue-50/50 border border-blue-200 rounded-lg px-4 py-3">
             <div class="text-xs text-blue-700 font-semibold uppercase tracking-wider">Total Event</div>
             <div class="text-2xl font-bold text-blue-900 mt-1" id="stat-events">${totalEvents}</div>
@@ -1390,16 +1330,23 @@ const sectionRenderers = {
             <div class="text-sm font-bold text-blue-900 mt-2">Juli 2024 — Juni 2025</div>
           </div>
         </div>
-
-        <div class="border border-gray-200 rounded-lg overflow-hidden bg-white">
-          <div class="bg-gray-50 px-3 py-2 flex items-center gap-2 border-b border-gray-200">
-            <span class="text-xs font-bold text-gray-600 uppercase tracking-wider flex-1">Kategori Event</span>
-            <button onclick="KATEGORI_MASTER.forEach(k => CONFIG.kategoriEnabled[k.id]=true); rebuildEvents(); computeConflicts(); renderSection();" class="text-xs text-blue-700 hover:text-blue-900 font-semibold">Pilih Semua</button>
-            <span class="text-gray-300">·</span>
-            <button onclick="KATEGORI_MASTER.forEach(k => CONFIG.kategoriEnabled[k.id]=false); rebuildEvents(); computeConflicts(); renderSection();" class="text-xs text-gray-600 hover:text-gray-900 font-semibold">Kosongkan</button>
-          </div>
-          ${rows}
+      </div>
+      
+      <div class="card mt-4">
+        <div class="card-title">📝 Manajemen Kalender Mandiri</div>
+        <p class="text-xs text-gray-500 mb-3">Kelola kegiatan tambahan khusus untuk Panduan Orang Tua. Anda bisa menambahkan kegiatan secara manual, import dari master Program Kerja, atau upload file Excel.</p>
+        
+        <div class="flex gap-2 mb-4">
+          <button class="btn btn-secondary text-xs" onclick="openImportProgramKerjaModal()">+ Import dari Program Kerja</button>
+          <button class="btn btn-secondary text-xs" onclick="document.getElementById('excel-calendar-input').click()">📄 Import dari Excel (.xlsx)</button>
+          <input type="file" id="excel-calendar-input" accept=".xlsx, .xls" style="display:none" onchange="importExcelCalendar(this)">
         </div>
+
+        ${tableEditor(CONFIG.customCalendarEvents || [], [
+          { key: 'nama_kegiatan', label: 'Nama Kegiatan' },
+          { key: 'tanggal_mulai', label: 'Tanggal Mulai', type: 'date' },
+          { key: 'tanggal_selesai', label: 'Tanggal Selesai', type: 'date' }
+        ], (rows) => { CONFIG.customCalendarEvents = rows; rebuildEvents(); computeConflicts(); renderSection(); }, { addLabel: 'Tambah Manual' })}
       </div>
     `;
   },
@@ -2330,9 +2277,172 @@ function updateDynamicSectionParent(id, parentId) {
 function deleteDynamicSection(id) {
   if (!confirm("Apakah Anda yakin ingin menghapus menu ini beserta seluruh isinya?")) return;
 
-  CONFIG.dynamicSections = (CONFIG.dynamicSections || []).filter(s => s.id !== id);
-  activeSection = 'cover';
-  refresh();
+  CONFIG.dynamicSections = (CONFIG.dynamicSections || []).filter(ds => !toDelete.has(ds.id));
+  
+  renderNav();
+  if (toDelete.has(activeSection)) {
+    setSection('cover');
+  } else {
+    renderSection();
+  }
+}
+
+// =================== CUSTOM CALENDAR MANAGEMENT ===================
+function openImportProgramKerjaModal() {
+  if (!DB_CALENDAR || !DB_CALENDAR.unitsData || !DB_CALENDAR.unitsData[currentUnit]) {
+    showToast('Data master Program Kerja belum dimuat.', 'error');
+    return;
+  }
+  const programKerja = DB_CALENDAR.unitsData[currentUnit].programKerjaOptions || [];
+  if (programKerja.length === 0) {
+    showToast('Tidak ada kegiatan Program Kerja di unit ini.', 'info');
+    return;
+  }
+
+  let html = '<div class="space-y-4 max-h-[50vh] overflow-y-auto pr-2 pb-2">';
+  programKerja.forEach(pk => {
+    html += `
+      <div class="border border-gray-200 rounded p-3">
+        <div class="font-bold text-sm text-gray-800 mb-2">${escHtml(pk.nama_program_kerja)}</div>
+        <div class="space-y-2 pl-2">
+    `;
+    (pk.tanggal_pelaksanaan_kegiatan || []).forEach(tgl => {
+      const tglStr = tgl.tanggal_mulai_kegiatan ? tgl.tanggal_mulai_kegiatan.split(' ')[0] : '';
+      const tglEndStr = tgl.tanggal_selesai_kegiatan ? tgl.tanggal_selesai_kegiatan.split(' ')[0] : tglStr;
+      
+      const freq = parseInt(tgl.frekuensi);
+      let freqTag = '';
+      if (!isNaN(freq) && freq > 0 && FREQ_MAP[freq]) {
+        freqTag = ` <span class="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] uppercase">${FREQ_MAP[freq]}</span>`;
+      }
+      
+      html += `
+        <label class="flex items-start gap-2 cursor-pointer hover:bg-gray-50 p-1 rounded">
+          <input type="checkbox" class="import-pk-cb mt-0.5 rounded text-blue-600" 
+            data-pk-id="${pk.id}" 
+            data-tgl-id="${tgl.id}">
+          <div class="text-sm text-gray-700 leading-tight">
+            ${escHtml(tgl.nama_kegiatan || pk.nama_program_kerja)}${freqTag}<br>
+            <span class="text-xs text-gray-500">${tglStr} ${tglStr !== tglEndStr ? 's/d ' + tglEndStr : ''}</span>
+          </div>
+        </label>
+      `;
+    });
+    html += `</div></div>`;
+  });
+  html += `
+    </div>
+    <div class="flex justify-between items-center mt-4 pt-4 border-t border-gray-100 bg-white">
+      <div class="text-xs text-gray-500 font-medium tracking-wide">Pilih kegiatan untuk ditambahkan</div>
+      <div class="flex gap-2">
+        <button class="btn border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded font-semibold text-sm" onclick="closeModal()">Batal</button>
+        <button class="btn btn-primary" onclick="doImportProgramKerja()">Simpan Terpilih</button>
+      </div>
+    </div>
+  `;
+  showModal('Import Kegiatan dari Program Kerja', html);
+}
+
+function doImportProgramKerja() {
+  const cbs = document.querySelectorAll('.import-pk-cb:checked');
+  if (!cbs.length) {
+    closeModal();
+    return;
+  }
+  if (!CONFIG.customCalendarEvents) CONFIG.customCalendarEvents = [];
+  
+  const programKerja = DB_CALENDAR.unitsData[currentUnit].programKerjaOptions || [];
+  let addedCount = 0;
+  
+  cbs.forEach(cb => {
+    const pkId = cb.getAttribute('data-pk-id');
+    const tglId = cb.getAttribute('data-tgl-id');
+    
+    const pk = programKerja.find(p => String(p.id) === pkId);
+    if (!pk) return;
+    
+    const tgl = (pk.tanggal_pelaksanaan_kegiatan || []).find(t => String(t.id) === tglId);
+    if (!tgl) return;
+    
+    const freq = parseInt(tgl.frekuensi);
+    const isMulti = !isNaN(freq) && MULTI_FREQ.includes(freq);
+    let baseDesc = tgl.nama_kegiatan || pk.nama_program_kerja;
+    
+    if (isMulti && tgl.tanggal_frekuensi_pelaksanaan_project && tgl.tanggal_frekuensi_pelaksanaan_project.length > 0) {
+      tgl.tanggal_frekuensi_pelaksanaan_project.forEach(tf => {
+        let desc = tf.nama_sub_kegiatan || baseDesc;
+        if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
+        CONFIG.customCalendarEvents.push({
+          nama_kegiatan: desc,
+          tanggal_mulai: tf.tanggal_mulai ? tf.tanggal_mulai.split(' ')[0] : '',
+          tanggal_selesai: tf.tanggal_selesai ? tf.tanggal_selesai.split(' ')[0] : (tf.tanggal_mulai ? tf.tanggal_mulai.split(' ')[0] : '')
+        });
+        addedCount++;
+      });
+    } else {
+      let desc = baseDesc;
+      if (freq > 0 && FREQ_MAP[freq]) desc += ` (${FREQ_MAP[freq]})`;
+      CONFIG.customCalendarEvents.push({
+        nama_kegiatan: desc,
+        tanggal_mulai: tgl.tanggal_mulai_kegiatan ? tgl.tanggal_mulai_kegiatan.split(' ')[0] : '',
+        tanggal_selesai: tgl.tanggal_selesai_kegiatan ? tgl.tanggal_selesai_kegiatan.split(' ')[0] : (tgl.tanggal_mulai_kegiatan ? tgl.tanggal_mulai_kegiatan.split(' ')[0] : '')
+      });
+      addedCount++;
+    }
+  });
+  
+  closeModal();
+  rebuildEvents();
+  computeConflicts();
+  renderSection();
+  showToast('✅ Berhasil mengimpor ' + addedCount + ' kegiatan.');
+}
+
+async function importExcelCalendar(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+  if (file.size > 2 * 1024 * 1024) {
+    showToast('Ukuran file maksimal 2MB', 'error');
+    input.value = '';
+    return;
+  }
+
+  showToast('⏳ Memproses file Excel...', 'info');
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const base64 = e.target.result;
+    try {
+      if (!window.dbActions || !window.dbActions.parseExcel) {
+        showToast('Fungsi backend belum siap.', 'error');
+        return;
+      }
+      const res = await window.dbActions.parseExcel(base64);
+      if (res && res.success) {
+        if (!CONFIG.customCalendarEvents) CONFIG.customCalendarEvents = [];
+        res.events.forEach(ev => {
+          CONFIG.customCalendarEvents.push({
+            nama_kegiatan: ev.nama_kegiatan,
+            tanggal_mulai: ev.tanggal_mulai,
+            tanggal_selesai: ev.tanggal_selesai,
+            kategori: ev.kategori
+          });
+        });
+        input.value = '';
+        rebuildEvents();
+        computeConflicts();
+        renderSection();
+        showToast(res.message, 'success');
+      } else {
+        showToast('❌ ' + (res.message || 'Gagal memproses excel'), 'error');
+        input.value = '';
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('❌ Gagal mengunggah file excel', 'error');
+      input.value = '';
+    }
+  };
+  reader.readAsDataURL(file);
 }
 
 // ================== INIT ===================

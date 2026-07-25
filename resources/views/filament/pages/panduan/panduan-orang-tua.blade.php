@@ -623,6 +623,9 @@
       },
       generateWordDocx: async function(draftId) {
         return await @this.generateWordDocx(draftId);
+      },
+      parseExcel: async function(base64Data) {
+        return await @this.parseExcelAction(base64Data);
       }
     };
 

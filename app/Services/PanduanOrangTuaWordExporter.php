@@ -243,8 +243,56 @@ class PanduanOrangTuaWordExporter
             $section = $addSection();
             $section->addTitle(self::getSectionTitle('bab_ii_header', $config, 'BAB II: Kalender Akademik dan Tim Pengajar'), 1);
 
-            // The Word exporter currently has no calendar body renderer. Do not emit an
-            // empty II.A heading because it can leave BAB II alone on an otherwise blank page.
+            if (!self::isSectionHidden('kaldik', $config)) {
+                $section->addTitle(self::getSectionTitle('kaldik', $config, 'II.A. Kalender Akademik'), 2);
+
+                $detailEvents = $config['detailEvents'] ?? [];
+                
+                if (!empty($detailEvents)) {
+                    $byBulan = [];
+                    foreach ($detailEvents as $ev) {
+                        $kategori = $ev['kategori'] ?? 'none';
+                        if ($kategori !== 'libur' && $kategori !== 'pondasi') {
+                            $bulan = $ev['bulan'] ?? 'Unknown';
+                            $byBulan[$bulan][] = $ev;
+                        }
+                    }
+
+                    $bulanOrder = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    
+                    uksort($byBulan, function($a, $b) use ($bulanOrder) {
+                        $partsA = explode(' ', $a);
+                        $partsB = explode(' ', $b);
+                        $mA = array_search($partsA[0], $bulanOrder);
+                        $mB = array_search($partsB[0], $bulanOrder);
+                        $yA = intval($partsA[1] ?? 0);
+                        $yB = intval($partsB[1] ?? 0);
+
+                        if ($yA === $yB) {
+                            return $mA <=> $mB;
+                        }
+                        return $yA <=> $yB;
+                    });
+
+                    foreach ($byBulan as $bulanName => $events) {
+                        $section->addTitle($bulanName, 3);
+                        $kaldikTable = $section->addTable($tableStyle);
+                        $kaldikTable->addRow();
+                        $kaldikTable->addCell(2000, $headerStyle)->addText('Tanggal', $headerTextStyle, 'Center');
+                        $kaldikTable->addCell(7500, $headerStyle)->addText('Kegiatan', $headerTextStyle);
+
+                        foreach ($events as $ev) {
+                            $kaldikTable->addRow();
+                            $kaldikTable->addCell(2000)->addText(html_entity_decode(strip_tags($ev['tanggal'] ?? '')), $boldCellTextStyle, 'Center');
+                            $kaldikTable->addCell(7500)->addText(html_entity_decode(strip_tags($ev['deskripsi'] ?? '')), $cellTextStyle);
+                        }
+                        $section->addTextBreak(1);
+                    }
+                } else {
+                    $section->addText('Belum ada kegiatan akademik.', null, 'BodyText');
+                    $section->addTextBreak(1);
+                }
+            }
 
             // II.B. Formasi Tim Pengajar
             if (!self::isSectionHidden('tim_pengajar', $config)) {
