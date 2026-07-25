@@ -13,6 +13,9 @@ use App\Models\BranchKelas as ModelsBranchKelas;
 use App\Models\PenjadwalanKelas as ModelsPenjadwalanKelas;
 use App\Services\PanduanOrangTuaWordExporter;
 use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpSpreadsheet\IOFactory as ExcelIOFactory;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
@@ -548,5 +551,90 @@ class PanduanOrangTua extends Page
         }
 
         return $config;
+    }
+
+    #[Renderless]
+    public function parseExcelAction($base64Data)
+    {
+        try {
+            // Remove the data URI scheme prefix if present
+            if (str_contains($base64Data, ',')) {
+                $base64Data = explode(',', $base64Data)[1];
+            }
+            
+            $fileData = base64_decode($base64Data);
+            if ($fileData === false) {
+                return ['success' => false, 'message' => 'Format file tidak valid (Base64 decode gagal).'];
+            }
+
+            $tempFileName = 'temp_excel_' . Str::random(10) . '.xlsx';
+            Storage::disk('local')->put($tempFileName, $fileData);
+            $filePath = Storage::disk('local')->path($tempFileName);
+
+            $spreadsheet = ExcelIOFactory::load($filePath);
+            $worksheet = $spreadsheet->getActiveSheet();
+            $rows = $worksheet->toArray();
+
+            Storage::disk('local')->delete($tempFileName);
+
+            if (empty($rows) || count($rows) < 2) {
+                return ['success' => false, 'message' => 'File Excel kosong atau tidak memiliki baris data.'];
+            }
+
+            $header = array_map('strtolower', array_map('trim', $rows[0]));
+            
+            $colMulai = array_search('tanggal_mulai', $header);
+            $colSelesai = array_search('tanggal_selesai', $header);
+            $colNama = array_search('nama_kegiatan', $header);
+
+            if ($colMulai === false || $colNama === false) {
+                return ['success' => false, 'message' => 'Kolom tanggal_mulai dan nama_kegiatan wajib ada.'];
+            }
+
+            $events = [];
+            for ($i = 1; $i < count($rows); $i++) {
+                $row = $rows[$i];
+                // Skip completely empty rows
+                if (empty(array_filter($row))) {
+                    continue;
+                }
+
+                $tglMulaiRaw = $row[$colMulai] ?? null;
+                $tglSelesaiRaw = $colSelesai !== false ? ($row[$colSelesai] ?? null) : null;
+                $namaKegiatan = $row[$colNama] ?? null;
+
+                if (empty($tglMulaiRaw) || empty($namaKegiatan)) {
+                    continue; // Skip invalid rows
+                }
+
+                // Try to parse excel date if it's numeric (Excel serialized date)
+                $parseDate = function ($value) {
+                    if (is_numeric($value)) {
+                        return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value)->format('Y-m-d');
+                    }
+                    // Try to format standard string date
+                    $time = strtotime($value);
+                    if ($time !== false) {
+                        return date('Y-m-d', $time);
+                    }
+                    return $value; // Fallback
+                };
+
+                $events[] = [
+                    'id' => 'excel_' . Str::random(8),
+                    'tanggal_mulai' => $parseDate($tglMulaiRaw),
+                    'tanggal_selesai' => !empty($tglSelesaiRaw) ? $parseDate($tglSelesaiRaw) : $parseDate($tglMulaiRaw),
+                    'nama_kegiatan' => trim($namaKegiatan),
+                    'kategori' => 'none'
+                ];
+            }
+
+            return ['success' => true, 'events' => $events, 'message' => 'Berhasil memproses ' . count($events) . ' kegiatan.'];
+        } catch (\Exception $e) {
+            if (isset($tempFileName)) {
+                Storage::disk('local')->delete($tempFileName);
+            }
+            return ['success' => false, 'message' => 'Terjadi kesalahan saat membaca Excel: ' . $e->getMessage()];
+        }
     }
 }
