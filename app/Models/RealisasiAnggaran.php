@@ -9,6 +9,7 @@ class RealisasiAnggaran extends Model
     protected $fillable = [
         'id_item_anggaran',
         'id_tgl_frekuensi',
+        'id_pencairan_anggaran',
         'id_nota_realisasi_anggaran',
         'keterangan',
         'q1_kuantitas',
@@ -49,6 +50,11 @@ class RealisasiAnggaran extends Model
     public function tanggalFrekuensi()
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi', 'id');
+    }
+
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
 
     public function notaRealisasiAnggaran()

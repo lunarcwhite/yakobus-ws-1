@@ -44,6 +44,7 @@ class RincianItemPencairanAnggaran extends Model
         if ($this->pengajuanPencairanAnggaran) {
             $total = $this->pengajuanPencairanAnggaran->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan');
             $this->pengajuanPencairanAnggaran->update(['total_pencairan' => $total]);
+            \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($this->pengajuanPencairanAnggaran);
         }
     }
 

@@ -479,6 +479,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
                     $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
                     $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+                    $syncBadge = $item->id_pencairan_anggaran ? "<span style='background-color: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; margin-left: 6px;'>Auto-Sync Transfer</span>" : "";
                     $keterangan = $item->keterangan ? "<div style='font-size: 0.75rem; color: #6b7280; margin-top: 2px;'>{$item->keterangan}</div>" : "";
 
                     $q1 = "{$item->q1_kuantitas} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
@@ -494,7 +495,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         <tr style='border-bottom: 1px solid #e5e7eb;'>
                             <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
                             <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>
-                                <div>{$namaItem}</div>
+                                <div>{$namaItem} {$syncBadge}</div>
                                 {$keterangan}
                             </td>
                             <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1}</td>

@@ -158,8 +158,14 @@ class RealisasiAnggaranRelationManager extends RelationManager
                         TextColumn::make('itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                             ->label('Kategori')
                             ->placeholder('-'),
+                        TextColumn::make('id_pencairan_anggaran')
+                            ->label('Sumber')
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state ? 'Auto Sync Transfer' : 'Manual')
+                            ->color(fn($state) => $state ? 'info' : 'gray')
+                            ->tooltip(fn($state) => $state ? 'Di-sync otomatis dari Pengajuan Pencairan Transfer yang telah disetujui Finance.' : 'Diinput manual oleh pengguna'),
                         TextInputColumn::make('keterangan')
-                            ->disabled(fn() => $this->isReadOnly())
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
                             ->label('Keterangan'),
                     ]),
@@ -167,44 +173,44 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->columns([
                         TextInputColumn::make('q1_kuantitas')
                             ->label('Q1')
-                            ->disabled(fn() => $this->isReadOnly())
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
                             ->rules(['numeric']),
                         SelectColumn::make('id_satuan_kuantitas')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanKuantitas::pluck('satuan_kuantitas', 'id')->toArray())
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->disabled(fn() => $this->isReadOnly()),
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null)),
                     ]),
                 ColumnGroup::make('FREKUENSI')
                     ->columns([
                         TextInputColumn::make('q2_frekuensi')
                             ->label('Q2')
-                            ->disabled(fn() => $this->isReadOnly())
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
                             ->rules(['numeric']),
                         SelectColumn::make('id_satuan_frekuensi')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanFrekuensi::pluck('satuan_frekuensi', 'id')->toArray())
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->disabled(fn() => $this->isReadOnly()),
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null)),
                     ]),
                 ColumnGroup::make('VOLUME')
                     ->columns([
                         TextInputColumn::make('q3_volume')
                             ->label('Q3')
-                            ->disabled(fn() => $this->isReadOnly())
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
                             ->rules(['numeric']),
                         SelectColumn::make('id_satuan_volume')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanVolume::pluck('satuan_volume', 'id')->toArray())
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->disabled(fn() => $this->isReadOnly()),
+                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null)),
                     ]),
                 TextInputColumn::make('harga_satuan')
                     ->label('H_SATUAN')
-                    ->disabled(fn() => $this->isReadOnly())
+                    ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
                     ->afterStateUpdated(fn() => $this->updateLinimasa())
                     ->moneyInput(),
                 TextColumn::make('total')
@@ -234,7 +240,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
                                 return new HtmlString("
                                     <div style='display: grid; grid-template-columns: auto 1fr; gap: 8px; text-align: left; font-size: 0.875rem; line-height: 1.5; padding: 4px 0;'>
-                                        <div style='font-weight: 600; min-width: 150px;'>ANGGARAN</div>
+                                        <div style='font-weight: 600; min-width: 150px;'>BUDGET</div>
                                         <div style='text-align: right;'>{$formatAnggaran}</div>
                                         
                                         <div style='font-weight: 600; min-width: 150px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>REALISASI</div>
@@ -565,9 +571,13 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->visible(fn($record) => $record->notaRealisasiAnggaran?->attachment !== null),
                 EditAction::make()
                     ->visible(fn() => !$this->isReadOnly())
+                    ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
+                    ->tooltip(fn($record) => $record->id_pencairan_anggaran !== null ? 'Item ini di-sync otomatis dari Pengajuan Transfer Approved' : null)
                     ->after(fn() => $this->updateLinimasa()),
                 DeleteAction::make()
                     ->visible(fn() => !$this->isReadOnly())
+                    ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
+                    ->tooltip(fn($record) => $record->id_pencairan_anggaran !== null ? 'Item ini di-sync otomatis dari Pengajuan Transfer Approved' : null)
                     ->after(fn() => $this->updateLinimasa()),
             ]);
     }

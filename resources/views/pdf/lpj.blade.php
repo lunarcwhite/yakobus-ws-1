@@ -239,10 +239,12 @@
             <td class="info-label">KEHADIRAN PANITIA</td>
             <td class="info-value">{{ $kehadiranPanitia }}</td>
         </tr>
+        @if($hasRundown ?? false)
         <tr>
-            <td class="info-label">KESESUAIAN PELAKSANAAN</td>
-            <td class="info-value">{{ $kesesuaianPelaksanaan }}</td>
+            <td class="info-label">KESESUAIAN RUNDOWN</td>
+            <td class="info-value">{{ $kesesuaianRundown }}</td>
         </tr>
+        @endif
         <tr>
             <td class="info-label">PENYAMPAIAN MATERI</td>
             <td class="info-value">{{ $penyampaianMateri }}</td>
@@ -276,7 +278,12 @@
             @forelse($record->realisasiAnggaran as $item)
             <tr>
                 <td style="width: 12%;">{{ $item->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '-' }}</td>
-                <td style="width: 15%;">{{ $item->keterangan ?? '-' }}</td>
+                <td style="width: 15%;">
+                    {{ $item->keterangan ?? '-' }}
+                    @if($item->id_pencairan_anggaran)
+                        <br><span style="font-size: 7.5px; color: #0284c7; font-weight: bold;">[Auto-Sync Transfer]</span>
+                    @endif
+                </td>
                 <td style="width: 10%;">{{ $item->notaRealisasiAnggaran->nama_nota ?? '-' }}</td>
                 <td class="text-center">{{ $item->q1_kuantitas ?? 0 }}</td>
                 <td class="text-center">{{ $item->satuanKuantitas->satuan_kuantitas ?? '-' }}</td>
@@ -302,7 +309,7 @@
     <div class="summary-wrapper">
         <table class="summary-table">
             <tr>
-                <td class="summary-label">ANGGARAN</td>
+                <td class="summary-label">BUDGET</td>
                 <td class="summary-value">Rp {{ number_format($totalAnggaran, 0, ',', '.') }}</td>
             </tr>
             <tr>
