@@ -18,6 +18,8 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    protected static bool $isLazy = true;
+
     protected string|int|array $columnSpan = 'full';
 
     protected string $view = 'filament.widgets.custom-table-widget';

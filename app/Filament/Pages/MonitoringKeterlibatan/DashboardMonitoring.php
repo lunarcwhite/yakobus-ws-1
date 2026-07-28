@@ -113,18 +113,29 @@ class DashboardMonitoring extends Page
         return [
             \App\Filament\Widgets\Monitoring\DashboardMonitoringStatsOverview::class,
             \App\Filament\Widgets\Monitoring\ProgresIndikatorStatsOverview::class,
-            \App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class,
             \App\Filament\Widgets\Monitoring\ProgresEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\SebaranFaseEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class,
             \App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class,
             \App\Filament\Widgets\Monitoring\KeterlibatanLinimasaTableWidget::class,
+            \App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class,
         ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('cetak_kalender_keterlibatan')
+                ->label('Cetak / Export Kalender Keterlibatan')
+                ->icon(Heroicon::Calendar)
+                ->color('success')
+                ->url(fn() => route('monitoring.cetak-kalender-keterlibatan', [
+                    'id_organization' => $this->filters['id_organization'] ?? '',
+                    'month_filter' => $this->filters['month_filter'] ?? '',
+                    'event_filter' => $this->filters['event_filter'] ?? 'recent_10',
+                    'fase_filter' => $this->filters['fase_filter'] ?? '',
+                ]))
+                ->openUrlInNewTab(),
             Action::make('export_sebaran_fase')
                 ->label('Export Sebaran Fase Event')
                 ->icon(Heroicon::ArrowDownTray)

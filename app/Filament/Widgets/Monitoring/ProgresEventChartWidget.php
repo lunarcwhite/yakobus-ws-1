@@ -20,6 +20,8 @@ class ProgresEventChartWidget extends ApexChartWidget
     use HasPageShield;
     use InteractsWithPageFilters;
 
+    protected static bool $isLazy = true;
+
     public function __get($property): mixed
     {
         if ($property === 'filters') {

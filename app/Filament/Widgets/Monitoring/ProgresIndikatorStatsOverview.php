@@ -24,7 +24,9 @@ class ProgresIndikatorStatsOverview extends BaseWidget
     use HasPageShield;
     use InteractsWithPageFilters;
 
-    protected ?string $pollingInterval = '30s';
+    protected static bool $isLazy = true;
+
+    protected ?string $pollingInterval = null;
 
     public function __get($property): mixed
     {
