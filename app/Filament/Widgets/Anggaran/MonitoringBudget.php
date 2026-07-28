@@ -186,19 +186,25 @@ class MonitoringBudget extends TableWidget
                     ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(false),
+                    ->sortable(false)
+                    ->tooltip('Klik untuk melihat rincian budget persiapan')
+                    ->action(EventBudgetDetailsHelper::getPreparationBudgetDetailsAction()),
                 TextColumn::make('budget_pelaksanaan')
                     ->label('Execution Budget')
                     ->state(fn($record) => (float) ($record->budget_pelaksanaan ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget pelaksanaan')
+                    ->action(EventBudgetDetailsHelper::getExecutionBudgetDetailsAction()),
                 TextColumn::make('budget_pelaporan')
                     ->label('Reporting Budget')
                     ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(false),
+                    ->sortable(false)
+                    ->tooltip('Klik untuk melihat rincian budget pelaporan')
+                    ->action(EventBudgetDetailsHelper::getReportingBudgetDetailsAction()),
             ])
             ->filters([])
             ->striped();

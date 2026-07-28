@@ -190,20 +190,37 @@ class BudgetPhaseCalculator
 
     /**
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
+     * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
     public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
             ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', DB::raw('tanggal_pelaksanaan_kegiatan.id'));
+            ->where(function ($w) {
+                $w->whereColumn('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                  ->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', function ($sq) {
+                      $sq->select('id')
+                          ->from('tanggal_frekuensi_pelaksanaan_projects')
+                          ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+                  });
+            });
 
         $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
             $sq->select('id')->from('anggaran_program_kerja');
             self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
         });
 
-        return $query->selectRaw('COALESCE(SUM(jumlah_pengajuan), 0)');
+        return $query->selectRaw("COALESCE(SUM(
+            CASE 
+                WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
+                THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
+                    COALESCE((SELECT SUM(jumlah_anggaran_yang_diambil) FROM pengajuan_anggaran_diambil WHERE id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id), 0) 
+                    / NULLIF(pengajuan_pencairan_anggarans.total_pencairan, 0)
+                )
+                ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
+            END
+        ), 0)");
     }
 
     /**
