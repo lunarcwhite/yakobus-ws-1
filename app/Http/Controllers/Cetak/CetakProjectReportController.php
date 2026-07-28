@@ -27,6 +27,7 @@ class CetakProjectReportController extends Controller
             'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
             'tanggalFrekuensiPelaksanaanProject.aktorPanitia',
             'tanggalFrekuensiPelaksanaanProject.rundownEventPersiapan',
+            'feedbackRefleksiProgramKerja.creator',
         ])->findOrFail($id);
 
         $realisasiAnggaran = \App\Models\RealisasiAnggaran::whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan', function ($q) use ($id) {

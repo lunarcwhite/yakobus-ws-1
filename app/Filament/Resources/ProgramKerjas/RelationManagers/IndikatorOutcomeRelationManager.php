@@ -69,9 +69,7 @@ class IndikatorOutcomeRelationManager extends RelationManager
                     ->disabled(), // Disable editing of the plan text
                 Textarea::make('aktual')
                     ->label('Aktual')
-                    ->formatStateUsing(function ($state, $record) {
-                        return $state ?? $record?->indikator_outcome;
-                    })
+                    ->placeholder('Isi persentase atau angka realisasi (contoh: 100% atau 80)')
                     ->columnSpanFull()
                     ->rows(4),
                 FileUpload::make('attachment')
@@ -110,6 +108,16 @@ class IndikatorOutcomeRelationManager extends RelationManager
                     ->openUrlInNewTab()
                     ->color(fn($state) => $state ? 'primary' : 'gray')
                     ->icon(fn($state) => $state ? 'heroicon-o-document-arrow-down' : null),
+                TextColumn::make('capaian_score')
+                    ->label('% Capaian')
+                    ->formatStateUsing(fn($state) => (int)$state . '%')
+                    ->badge()
+                    ->color(fn($state) => match ((int)$state) {
+                        100 => 'success',
+                        50 => 'warning',
+                        default => 'gray',
+                    })
+                    ->alignCenter(),
             ])
             ->defaultGroup('id_outcome')
             ->groups([

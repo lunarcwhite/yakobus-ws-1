@@ -143,8 +143,24 @@ class PelaksanaanEventRelationManager extends RelationManager
                         return "{$hadirPanitia}/{$totalPanitia} Panitia";
                     })
                     ->wrap(),
-                TextColumn::make('kesesuaian_pelaksanaan')
-                    ->label('Kesesuaian Pelaksanaan')
+                TextColumn::make('kesesuaian_rundown')
+                    ->label('Kesesuaian Rundown')
+                    ->visible(function ($livewire) {
+                        $owner = $livewire->getOwnerRecord();
+                        if (!$owner) return false;
+                        $frekuensiIds = $owner->tanggalFrekuensiPelaksanaanProject()->pluck('id');
+                        if ($frekuensiIds->isEmpty()) return false;
+
+                        $hasLinimasa = \App\Models\LinimasaEventFrekuensi::whereIn('id_tgl_frekuensi', $frekuensiIds)
+                            ->whereIn('kegiatan', ['Validasi daftar rundown', 'Membuat daftar rundown'])
+                            ->exists();
+
+                        if (!$hasLinimasa) return false;
+
+                        return \App\Models\RundownEventFrekuensiPersiapan::whereHas('rundownTanggalPersiapan', function ($q) use ($frekuensiIds) {
+                            $q->whereIn('id_tgl_frekuensi', $frekuensiIds);
+                        })->exists();
+                    })
                     ->getStateUsing(function ($record) {
                         $totalRundown = $record->rundownEventPersiapan->count();
                         $terlaksana = 0;
@@ -153,7 +169,7 @@ class PelaksanaanEventRelationManager extends RelationManager
                                 $terlaksana++;
                             }
                         }
-                        return "{$terlaksana}/{$totalRundown} Rundown";
+                        return "{$terlaksana}/{$totalRundown} Agenda";
                     })
                     ->wrap(),
                 TextColumn::make('penyampaian_materi')

@@ -56,9 +56,6 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                     ->helperText('Rekomendasi Format Penamaan: NOTA (nomor nota) - (NAMA VENDOR/TOKO). Contoh : Nota 1 - Toko Angkasa')
                     ->maxLength(255)
                     ->columnSpanFull(),
-                Textarea::make('deskripsi')
-                    ->maxLength(65535)
-                    ->columnSpanFull(),
                 FileUpload::make('attachment')
                     ->label('Lampiran Nota')
                     ->disk('public')
@@ -86,10 +83,6 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                     ->label('Nama Nota')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('deskripsi')
-                    ->label('Deskripsi')
-                    ->multiLineFormat()
-                    ->searchable(),
                 TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->label('Kategori Item Terkait')
                     ->badge()

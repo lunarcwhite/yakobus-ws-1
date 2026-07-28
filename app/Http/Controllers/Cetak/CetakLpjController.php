@@ -88,15 +88,23 @@ class CetakLpjController extends Controller
         $hadirPanitia = $record->aktorPanitia->where('kehadiran', 1)->count();
         $kehadiranPanitia = "{$hadirPanitia}/{$totalPanitia} Panitia hadir";
 
-        // Calculate Kesesuaian Pelaksanaan
+        // Calculate Kesesuaian Rundown
+        $hasLinimasaRundown = $record->linimasaProgramKerja()
+            ->whereIn('kegiatan', ['Validasi daftar rundown', 'Membuat daftar rundown'])
+            ->exists();
         $totalRundown = $record->rundownEventPersiapan->count();
-        $terlaksana = 0;
-        foreach ($record->rundownEventPersiapan as $item) {
-            if ($item->aktual_mulai && $item->aktual_selesai) {
-                $terlaksana++;
+        $hasRundown = $hasLinimasaRundown && ($totalRundown > 0);
+
+        $kesesuaianRundown = null;
+        if ($hasRundown) {
+            $terlaksana = 0;
+            foreach ($record->rundownEventPersiapan as $item) {
+                if ($item->aktual_mulai && $item->aktual_selesai) {
+                    $terlaksana++;
+                }
             }
+            $kesesuaianRundown = "{$terlaksana}/{$totalRundown} Agenda terlaksana";
         }
-        $kesesuaianPelaksanaan = "{$terlaksana}/{$totalRundown} Aktivitas terlaksana";
 
         // Calculate Penyampaian Materi
         $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
@@ -115,7 +123,8 @@ class CetakLpjController extends Controller
             'ketercapaianTujuan' => $ketercapaianTujuan,
             'kehadiranPeserta' => $kehadiranPeserta,
             'kehadiranPanitia' => $kehadiranPanitia,
-            'kesesuaianPelaksanaan' => $kesesuaianPelaksanaan,
+            'hasRundown' => $hasRundown,
+            'kesesuaianRundown' => $kesesuaianRundown,
             'penyampaianMateri' => $penyampaianMateri,
             'totalRealisasi' => $totalRealisasi,
             'totalAnggaran' => $totalAnggaran,

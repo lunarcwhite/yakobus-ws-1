@@ -226,13 +226,8 @@ class ProgresIndikatorEventTableWidget extends TableWidget
                         if (!$programKerja) {
                             return '-';
                         }
-                        $indikators = $programKerja->indikatorOutcome;
-                        $total = $indikators->count();
-                        if ($total === 0) {
-                            return '-';
-                        }
-                        $filled = $indikators->filter(fn($i) => !is_null($i->aktual) && $i->aktual !== '')->count();
-                        return round(($filled / $total) * 100, 1) . '%';
+                        $pct = $programKerja->capaian_outcome_pct;
+                        return is_null($pct) ? '-' : $pct . '%';
                     })
                     ->alignCenter()
                     ->color(fn($state) => $this->percentageColor($state)),

@@ -276,6 +276,19 @@
 
     <!-- 5. EVALUASI & LPJ EVENT -->
     <div class="section-title">5. Pelaksanaan Event</div>
+    @php
+    $hasAnyRundown = false;
+    foreach ($record->tanggalFrekuensiPelaksanaanProject as $freqCheck) {
+        $hasLinimasaRundown = $freqCheck->linimasaProgramKerja()
+            ->whereIn('kegiatan', ['Validasi daftar rundown', 'Membuat daftar rundown'])
+            ->exists();
+        if ($hasLinimasaRundown && $freqCheck->rundownEventPersiapan->count() > 0) {
+            $hasAnyRundown = true;
+            break;
+        }
+    }
+    $colSpanVal = $hasAnyRundown ? 8 : 7;
+    @endphp
     <table class="data-table">
         <thead>
             <tr>
@@ -284,7 +297,9 @@
                 <th>Ketercapaian Tujuan</th>
                 <th>Kehadiran Peserta</th>
                 <th>Kehadiran Panitia</th>
-                <th>Kesesuaian Pelaksanaan</th>
+                @if($hasAnyRundown)
+                <th>Kesesuaian Rundown</th>
+                @endif
                 <th>Penyampaian Materi</th>
                 <th>Ketepatan Waktu Linimasa</th>
             </tr>
@@ -296,7 +311,7 @@
             @if($groupedLpj->isNotEmpty())
             @foreach($groupedLpj as $eventGroup => $frekuensis)
             <tr class="group-header">
-                <td colspan="8">Kegiatan: {{ $eventGroup }}</td>
+                <td colspan="{{ $colSpanVal }}">Kegiatan: {{ $eventGroup }}</td>
             </tr>
             @foreach($frekuensis as $freq)
             @php
@@ -342,14 +357,21 @@
             $panitiaStr = "{$hadirPanitia}/{$totalPanitia} Panitia";
 
             // Rundown
+            $hasFreqLinimasaRundown = $freq->linimasaProgramKerja()
+                ->whereIn('kegiatan', ['Validasi daftar rundown', 'Membuat daftar rundown'])
+                ->exists();
             $totalRundown = $freq->rundownEventPersiapan->count();
             $terlaksana = 0;
-            foreach ($freq->rundownEventPersiapan as $item) {
-            if ($item->aktual_mulai && $item->aktual_selesai) {
-            $terlaksana++;
+            if ($hasFreqLinimasaRundown && $totalRundown > 0) {
+                foreach ($freq->rundownEventPersiapan as $item) {
+                    if ($item->aktual_mulai && $item->aktual_selesai) {
+                        $terlaksana++;
+                    }
+                }
+                $rundownStr = "{$terlaksana}/{$totalRundown} Agenda";
+            } else {
+                $rundownStr = '-';
             }
-            }
-            $rundownStr = "{$terlaksana}/{$totalRundown} Rundown";
 
             // Materi
             $totalMateri = $freq->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
@@ -377,7 +399,9 @@
                 <td>{{ $tujuanStr }}</td>
                 <td class="text-center">{{ $pesertaStr }}</td>
                 <td class="text-center">{{ $panitiaStr }}</td>
+                @if($hasAnyRundown)
                 <td class="text-center">{{ $rundownStr }}</td>
+                @endif
                 <td class="text-center">{{ $materiStr }}</td>
                 <td class="text-center">{{ $linimasaStr }}</td>
             </tr>
@@ -385,7 +409,7 @@
             @endforeach
             @else
             <tr>
-                <td colspan="8" class="text-center">Tidak ada data LPJ</td>
+                <td colspan="{{ $colSpanVal }}" class="text-center">Tidak ada data LPJ</td>
             </tr>
             @endif
         </tbody>
@@ -468,6 +492,35 @@
             <tr>
                 <td colspan="12" class="text-center">Tidak ada data realisasi anggaran</td>
             </tr>
+            @endif
+        </tbody>
+    </table>
+
+    <!-- 7. Feedback & Refleksi Program Kerja -->
+    <div class="section-title">7. Feedback & Refleksi Program Kerja</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 5%;">No</th>
+                <th style="width: 65%;">Feedback</th>
+                <th style="width: 15%;">Dibuat Oleh</th>
+                <th style="width: 15%;">Tanggal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if($record->feedbackRefleksiProgramKerja && $record->feedbackRefleksiProgramKerja->isNotEmpty())
+                @foreach($record->feedbackRefleksiProgramKerja as $index => $item)
+                <tr>
+                    <td class="text-center">{{ $index + 1 }}</td>
+                    <td>{!! nl2br(e($item->feedback)) !!}</td>
+                    <td>{{ $item->creator?->name ?? '-' }}</td>
+                    <td class="text-center">{{ $item->created_at ? \Carbon\Carbon::parse($item->created_at)->format('d M Y H:i') : '-' }}</td>
+                </tr>
+                @endforeach
+            @else
+                <tr>
+                    <td colspan="4" class="text-center">Belum ada feedback / refleksi</td>
+                </tr>
             @endif
         </tbody>
     </table>

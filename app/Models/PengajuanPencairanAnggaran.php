@@ -75,14 +75,21 @@ class PengajuanPencairanAnggaran extends Model
         return $this->hasMany(CatatanPengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
     }
 
+    public function realisasiAnggaran()
+    {
+        return $this->hasMany(RealisasiAnggaran::class, 'id_pencairan_anggaran', 'id');
+    }
+
     protected static function booted()
     {
         static::saved(function ($model) {
             $model->clearBudgetCache();
+            \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
         });
 
         static::deleted(function ($model) {
             $model->clearBudgetCache();
+            \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
         });
     }
 

@@ -155,13 +155,7 @@ class ScorecardCalculator
         $pkQuery = $query->get();
 
         $outcomePersentase = $pkQuery
-            ->map(function ($pk) {
-                $indikators = $pk->indikatorOutcome;
-                $total = $indikators->count();
-                if ($total === 0) return null;
-                $filled = $indikators->filter(fn($i) => !is_null($i->aktual) && $i->aktual !== '')->count();
-                return ($filled / $total) * 100;
-            })
+            ->map(fn($pk) => $pk->capaian_outcome_pct)
             ->filter(fn($v) => !is_null($v))
             ->values();
 

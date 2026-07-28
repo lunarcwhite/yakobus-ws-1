@@ -84,4 +84,98 @@ class LpjBudgetHelper
 
         return max(0.0, $sisa_pencairan - $total_returned);
     }
+
+    /**
+     * Sinkronisasi pengajuan pencairan anggaran jenis Transfer yang sudah DIAPPROVE_FINANCE ke RealisasiAnggaran (LPJ).
+     */
+    public static function syncTransferToRealisasi(PengajuanPencairanAnggaran $pengajuan): void
+    {
+        $isTransfer = in_array($pengajuan->jenis_pencairan_anggaran, self::JENIS_TRANSFER);
+        $isApproved = $pengajuan->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE;
+
+        // Jika bukan transfer atau tidak approved, hapus data realisasi yang pernah di-sync dari pengajuan ini
+        if (!$isTransfer || !$isApproved) {
+            RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)->delete();
+            return;
+        }
+
+        // Tentukan id_tgl_frekuensi sasaran
+        $tglFrekuensiId = $pengajuan->id_tgl_frekuensi;
+        if (!$tglFrekuensiId && $pengajuan->id_tanggal_pelaksanaan_kegiatan) {
+            $tglFrekuensiId = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $pengajuan->id_tanggal_pelaksanaan_kegiatan)
+                ->value('id');
+        }
+
+        if (!$tglFrekuensiId) {
+            return;
+        }
+
+        $rincianItems = $pengajuan->rincianItemPencairanAnggaran()->with('anggaranProgramKerja')->get();
+
+        if ($rincianItems->isEmpty()) {
+            RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)->delete();
+            return;
+        }
+
+        $processedRealisasiIds = [];
+
+        foreach ($rincianItems as $rincian) {
+            $apk = $rincian->anggaranProgramKerja;
+            if (!$apk || !$apk->id_item_anggaran) {
+                continue;
+            }
+
+            $q1 = $apk->q1_kuantitas ?? 1;
+            $q2 = $apk->q2_frekuensi ?? 1;
+            $q3 = $apk->q3_volume ?? 1;
+            $totalQty = ($q1 * $q2 * $q3) > 0 ? ($q1 * $q2 * $q3) : 1;
+
+            $totalAmount = (float) $rincian->jumlah_pengajuan;
+            $hargaSatuan = $totalAmount / $totalQty;
+            $keterangan = $rincian->keterangan ?: ($apk->keterangan ?: $pengajuan->keterangan_kebutuhan_anggaran);
+
+            // Cari atau buat RealisasiAnggaran untuk item & pencairan ini
+            $realisasi = RealisasiAnggaran::firstOrNew([
+                'id_pencairan_anggaran' => $pengajuan->id,
+                'id_item_anggaran' => $apk->id_item_anggaran,
+            ]);
+
+            $realisasi->fill([
+                'id_tgl_frekuensi' => $tglFrekuensiId,
+                'keterangan' => $keterangan,
+                'q1_kuantitas' => $q1,
+                'id_satuan_kuantitas' => $apk->id_satuan_kuantitas,
+                'q2_frekuensi' => $q2,
+                'id_satuan_frekuensi' => $apk->id_satuan_frekuensi,
+                'q3_volume' => $q3,
+                'id_satuan_volume' => $apk->id_satuan_volume,
+                'harga_satuan' => $hargaSatuan,
+                'total' => $totalAmount,
+            ]);
+
+            $realisasi->save();
+            $processedRealisasiIds[] = $realisasi->id;
+        }
+
+        // Hapus data realisasi dari pengajuan ini yang sudah tidak ada di rincian items
+        RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)
+            ->whereNotIn('id', $processedRealisasiIds)
+            ->delete();
+    }
+
+    /**
+     * Sinkronisasi ulang seluruh pengajuan transfer yang sudah diapprove sebelumnya ke LPJ.
+     */
+    public static function syncAllExistingApprovedTransfers(): int
+    {
+        $approvedTransfers = PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('jenis_pencairan_anggaran', self::JENIS_TRANSFER)
+            ->get();
+
+        foreach ($approvedTransfers as $pencairan) {
+            self::syncTransferToRealisasi($pencairan);
+        }
+
+        return $approvedTransfers->count();
+    }
 }
