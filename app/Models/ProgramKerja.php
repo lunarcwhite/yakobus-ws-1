@@ -414,6 +414,18 @@ class ProgramKerja extends Model
         return $this->hasManyThrough(IndikatorOutcome::class, Outcome::class, 'id_program_kerja', 'id_outcome');
     }
 
+    public function getCapaianOutcomePctAttribute(): ?float
+    {
+        $indikators = $this->indikatorOutcome;
+        $total = $indikators->count();
+        if ($total === 0) {
+            return null;
+        }
+
+        $totalScore = $indikators->sum(fn($i) => $i->capaian_score);
+        return round($totalScore / $total, 1);
+    }
+
     public function faseProgramKerja()
     {
         return $this->hasMany(FaseProgramKerja::class, 'id_program_kerja');

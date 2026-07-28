@@ -65,4 +65,20 @@ class IndikatorOutcome extends Model
     {
         return $this->belongsTo(Outcome::class, 'id_outcome', 'id');
     }
+
+    /**
+     * Get outcome achievement score (100% with attachment, 50% without attachment, 0% if empty)
+     */
+    public function getCapaianScoreAttribute(): float
+    {
+        $hasAktual = !is_null($this->aktual) && trim((string)$this->aktual) !== '';
+        $hasAttachment = !is_null($this->attachment) && trim((string)$this->attachment) !== '';
+
+        if ($hasAktual && $hasAttachment) {
+            return 100.0;
+        } elseif ($hasAktual) {
+            return 50.0;
+        }
+        return 0.0;
+    }
 }
