@@ -23,6 +23,16 @@ class SumberDanaDonutChart extends ApexChartWidget
         return parent::__get($property);
     }
 
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
+
     protected static ?string $chartId = 'sumberDanaDonutChart';
 
     protected static ?string $heading = 'Distribusi Sumber Dana';

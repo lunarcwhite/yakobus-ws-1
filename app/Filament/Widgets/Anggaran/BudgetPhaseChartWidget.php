@@ -24,6 +24,16 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         return parent::__get($property);
     }
 
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
+
     protected static ?string $chartId = 'budgetPhaseChartWidget';
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';

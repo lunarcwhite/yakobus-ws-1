@@ -23,6 +23,16 @@ class TopProjectsChart extends ApexChartWidget
         return parent::__get($property);
     }
 
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
+
     protected static ?string $chartId = 'topProjectsChart';
 
     protected static ?string $heading = 'Top 5 Project dengan Anggaran Terbesar';

@@ -29,6 +29,16 @@ class ProgresEventChartWidget extends ApexChartWidget
         return parent::__get($property);
     }
 
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
+
     public static function canView(): bool
     {
         return Auth::user()->hasRole(['PIC', 'PIC_EVENT']);

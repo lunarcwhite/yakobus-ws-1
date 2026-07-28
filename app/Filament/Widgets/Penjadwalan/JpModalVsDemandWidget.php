@@ -31,6 +31,16 @@ class JpModalVsDemandWidget extends ApexChartWidget
  
         return parent::__get($property);
     }
+
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
  
     protected function getOptions(): array
     {
