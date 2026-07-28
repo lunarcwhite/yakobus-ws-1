@@ -141,6 +141,9 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/kalender-akademik/{record}/preview', [\App\Http\Controllers\Web\KalenderAkademikController::class, 'preview'])
         ->name('kalender-akademik.preview');
 
+    Route::get('/monitoring-keterlibatan/cetak-kalender-keterlibatan', [\App\Http\Controllers\Cetak\CetakKalenderKeterlibatanController::class, 'cetak'])
+        ->name('monitoring.cetak-kalender-keterlibatan');
+
     Route::post('/upload-panduan-image', [\App\Http\Controllers\UploadPanduanImageController::class, 'upload'])
         ->name('upload.panduan.image');
 });

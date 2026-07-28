@@ -29,6 +29,16 @@ class AnggaranPerBulanChart extends ApexChartWidget
         return parent::__get($property);
     }
 
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
+
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
+    }
+
     protected static ?string $chartId = 'anggaranPerBulanChart';
     protected static ?string $heading = 'Budget Perbulan Overview';
     protected static ?int $sort = 3;

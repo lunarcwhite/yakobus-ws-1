@@ -49,6 +49,26 @@ class BudgetStatsOverview extends BaseWidget
 
         $sisa = max(0.0, $totalRencana - $totalPersiapan);
 
+        // Calculate CashIn for filtered events
+        $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
+            ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
+            ->whereNull('program_kerja.deleted_at');
+
+        if ($orgId) {
+            $eventQuery->where('program_kerja.id_organization', $orgId);
+        }
+
+        \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');
+        $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
+        BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false);
+
+        $eventIds = $eventQuery->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
+        $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($eventIds);
+
+        $totalCashIn = $cashInStats['total'];
+        $cashText = FormatAngkaJadiMataUang::rupiah($cashInStats['cash']);
+        $transferText = FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']);
+
         return [
             Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
                 ->description('Total budget awal yang diajukan')
@@ -68,6 +88,10 @@ class BudgetStatsOverview extends BaseWidget
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')
+                ->color('success'),
+
+            Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
+                ->description("Cash: {$cashText} | Transfer: {$transferText}")
                 ->color('success'),
 
             Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))

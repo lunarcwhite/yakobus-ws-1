@@ -6,8 +6,6 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Event\EventBudgetDetailsHelper;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -23,40 +21,6 @@ class MonitoringBudget extends TableWidget
     protected string|int|array $columnSpan = 'full';
 
     protected string $view = 'filament.widgets.custom-table-widget';
-
-    public function mount(): void
-    {
-        $this->mountInteractsWithTable();
-
-        $this->tableFilters = [
-            'selisih_budget' => [
-                'isActive' => false,
-            ],
-        ];
-        $this->tableDeferredFilters = [
-            'selisih_budget' => [
-                'isActive' => false,
-            ],
-        ];
-    }
-
-    public function rendering($view, $data): void
-    {
-        if (empty($this->tableFilters)) {
-            $this->tableFilters = [
-                'selisih_budget' => [
-                    'isActive' => false,
-                ],
-            ];
-        }
-        if (empty($this->tableDeferredFilters)) {
-            $this->tableDeferredFilters = [
-                'selisih_budget' => [
-                    'isActive' => false,
-                ],
-            ];
-        }
-    }
 
     public function getTable(): Table
     {
@@ -109,6 +73,14 @@ class MonitoringBudget extends TableWidget
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
                 BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
+                $selisihBudget = (bool) ($this->filters['selisih_budget'] ?? false);
+                if ($selisihBudget) {
+                    $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
+                    $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
+
+                    $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})");
+                }
+
                 $faseFilter = $this->filters['fase_berjalan'] ?? null;
                 if ($faseFilter) {
                     $matchingIdsQuery = TanggalPelaksanaanKegiatan::query()
@@ -148,6 +120,7 @@ class MonitoringBudget extends TableWidget
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
                     ]);
             })
             ->groups([
@@ -214,38 +187,27 @@ class MonitoringBudget extends TableWidget
                     ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(false),
+                    ->sortable(false)
+                    ->tooltip('Klik untuk melihat rincian budget persiapan')
+                    ->action(EventBudgetDetailsHelper::getPreparationBudgetDetailsAction()),
                 TextColumn::make('budget_pelaksanaan')
                     ->label('Execution Budget')
                     ->state(fn($record) => (float) ($record->budget_pelaksanaan ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(),
+                    ->sortable()
+                    ->tooltip('Klik untuk melihat rincian budget pelaksanaan')
+                    ->action(EventBudgetDetailsHelper::getExecutionBudgetDetailsAction()),
                 TextColumn::make('budget_pelaporan')
                     ->label('Reporting Budget')
                     ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->sortable(false),
+                    ->sortable(false)
+                    ->tooltip('Klik untuk melihat rincian budget pelaporan')
+                    ->action(EventBudgetDetailsHelper::getReportingBudgetDetailsAction()),
             ])
-            ->filters([
-                Filter::make('selisih_budget')
-                    ->label('Selisih Design vs Perencanaan')
-                    ->query(function ($query) {
-                        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
-                        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
-                        $excludeBos = $exclusions['exclude_bos'];
-                        $onlyBos = $exclusions['only_bos'] ?? false;
-                        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
-
-                        $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
-                        $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
-
-                        return $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})");
-                    })
-                    ->toggle()
-            ])
-            ->deferFilters(false)
+            ->filters([])
             ->striped();
     }
 }

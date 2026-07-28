@@ -2,6 +2,13 @@
 
 namespace App\Utils\Event;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
+use App\Models\HonorNonEkskur;
+use App\Models\PenggunaanAnggaran;
+use App\Models\RealisasiAnggaran;
+use App\Models\RincianItemPencairanAnggaran;
+use App\Utils\Budget\BudgetPhaseCalculator;
 use Filament\Actions\Action;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
@@ -535,6 +542,799 @@ class EventBudgetDetailsHelper
             \Filament\Forms\Components\Placeholder::make('budget_table')
                 ->hiddenLabel()
                 ->content(new HtmlString($tableHtml)),
+        ];
+    }
+
+    /**
+     * Get the Filament action configuration to view detailed preparation budget in a modal.
+     */
+    public static function getPreparationBudgetDetailsAction(): Action
+    {
+        return Action::make('view_preparation_budget_details')
+            ->modalHeading('Detail Anggaran Persiapan Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->schema(fn(?Model $record = null) => self::getPreparationBudgetDetailsSchema($record));
+    }
+
+    /**
+     * Get the schema components array for preparation budget details.
+     */
+    public static function getPreparationBudgetDetailsSchema(?Model $record = null): array
+    {
+        if (!$record) {
+            return [];
+        }
+        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+            ? $record
+            : $record->tanggalPelaksanaanKegiatan;
+
+        $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+
+        $pencairanItems = RincianItemPencairanAnggaran::query()
+            ->whereHas('pengajuanPencairanAnggaran', function ($q) use ($event, $frekuensiIds) {
+                $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                  ->where(function ($w) use ($event, $frekuensiIds) {
+                      $w->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
+                      if (!empty($frekuensiIds)) {
+                          $w->orWhereIn('id_tgl_frekuensi', $frekuensiIds);
+                      }
+                  });
+            })
+            ->with([
+                'pengajuanPencairanAnggaran.pengajuanAnggaranDiambil',
+                'anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
+                'anggaranProgramKerja.sumberDana',
+            ])
+            ->get();
+
+        $honorItems = HonorNonEkskur::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+            })
+            ->with([
+                'pengajuanHonor',
+                'employee',
+                'anggaranProgramKerja.sumberDana',
+                'itemAnggaran.kategoriItemAnggaran',
+            ])
+            ->get();
+
+        $cashInItems = collect();
+        if (!empty($frekuensiIds)) {
+            $cashInItems = \App\Models\CashIn::query()
+                ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->with(['tanggalFrekuensiPelaksanaanProject', 'buktiPenerimaan'])
+                ->orderBy('tanggal_pengembalian', 'desc')
+                ->get();
+        }
+
+        $htmlSections = '';
+        $grandTotalPencairan = 0;
+        $grandTotalHonor = 0;
+        $grandTotalCashIn = 0;
+        $hasPencairanRows = false;
+
+        if ($pencairanItems->isNotEmpty()) {
+            $rowsPencairan = '';
+            foreach ($pencairanItems as $item) {
+                $jenis = $item->pengajuanPencairanAnggaran?->jenis_pencairan_anggaran ?? '-';
+                $jumlahPengajuan = (float) $item->jumlah_pengajuan;
+                $effectiveJumlah = $jumlahPengajuan;
+                $cashBadgeNote = '';
+
+                if ($jenis === 'Cash') {
+                    $totalDiambil = (float) ($item->pengajuanPencairanAnggaran?->pengajuanAnggaranDiambil?->sum('jumlah_anggaran_yang_diambil') ?? 0);
+                    $totalPencairan = (float) ($item->pengajuanPencairanAnggaran?->total_pencairan ?? 0);
+
+                    if ($totalDiambil <= 0) {
+                        // Untuk Cash yang belum diambil sama sekali, abaikan dari budget persiapan
+                        continue;
+                    }
+
+                    if ($totalPencairan > 0) {
+                        $ratio = $totalDiambil / $totalPencairan;
+                        $effectiveJumlah = $jumlahPengajuan * $ratio;
+                    } else {
+                        $effectiveJumlah = 0;
+                    }
+
+                    if ($effectiveJumlah <= 0) {
+                        continue;
+                    }
+
+                    $diambilFormatted = 'Rp ' . number_format($totalDiambil, 0, ',', '.');
+                    $totalPencairanFormatted = 'Rp ' . number_format($totalPencairan, 0, ',', '.');
+                    $cashBadgeNote = "<div style='font-size: 0.75rem; color: #059669; margin-top: 2px;'>Diambil: {$diambilFormatted} / {$totalPencairanFormatted}</div>";
+                }
+
+                $grandTotalPencairan += $effectiveJumlah;
+
+                $kategori = $item->anggaranProgramKerja?->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
+                $namaItem = $item->anggaranProgramKerja?->itemAnggaran?->nama_item_anggaran ?? '-';
+                $keterangan = $item->keterangan ?: ($item->pengajuanPencairanAnggaran?->keterangan_kebutuhan_anggaran ?? '-');
+                $sumber = $item->anggaranProgramKerja?->sumberDana?->sumber_dana ?? '-';
+                $totalFormatted = 'Rp ' . number_format($effectiveJumlah, 0, ',', '.');
+
+                $badgeStyle = $jenis === 'Cash'
+                    ? 'background-color: #d1fae5; color: #065f46;'
+                    : 'background-color: #e0e7ff; color: #3730a3;';
+
+                $rowsPencairan .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$namaItem}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$keterangan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='{$badgeStyle} padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenis}</span>
+                            {$cashBadgeNote}
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$totalFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            if ($rowsPencairan !== '') {
+                $hasPencairanRows = true;
+                $subtotalPencairanFormatted = 'Rp ' . number_format($grandTotalPencairan, 0, ',', '.');
+
+                $htmlSections .= "
+                    <div style='margin-bottom: 24px;'>
+                        <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Pencairan Anggaran</h4>
+                        <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                            <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                                <thead>
+                                    <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Keterangan / Kebutuhan</th>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Jenis Pencairan</th>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                        <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Jumlah</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {$rowsPencairan}
+                                    <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                        <td colspan='5' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #374151; text-align: right;'>Subtotal Pencairan:</td>
+                                        <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #111827; text-align: right;'>{$subtotalPencairanFormatted}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                ";
+            }
+        }
+
+        if ($honorItems->isNotEmpty()) {
+            $rowsHonor = '';
+            foreach ($honorItems as $honor) {
+                $totalHonor = (float) ($honor->pengajuanHonor?->total_amount ?? $honor->jumlah_honor ?? 0);
+                $grandTotalHonor += $totalHonor;
+
+                $penerima = $honor->nama_employee ?: ($honor->employee?->full_name ?? '-');
+                $kegiatan = $honor->kegiatan ?? '-';
+                $tanggal = $honor->tanggal ? $honor->tanggal->format('d M Y') : ($honor->bulan ? 'Bulan ' . $honor->bulan : '-');
+                $sumber = $honor->anggaranProgramKerja?->sumberDana?->sumber_dana ?? '-';
+                $keterangan = $honor->keterangan ?? '-';
+                $totalFormatted = 'Rp ' . number_format($totalHonor, 0, ',', '.');
+
+                $rowsHonor .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$penerima}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kegiatan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tanggal}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$keterangan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$totalFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalHonorFormatted = 'Rp ' . number_format($grandTotalHonor, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Honor (Disetujui Finance)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Penerima Honor</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kegiatan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Tanggal / Bulan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Keterangan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total Honor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsHonor}
+                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                    <td colspan='5' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #374151; text-align: right;'>Subtotal Honor:</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #111827; text-align: right;'>{$subtotalHonorFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
+        if ($cashInItems->isNotEmpty()) {
+            $rowsCashIn = '';
+            foreach ($cashInItems as $cashIn) {
+                $jumlah = (float) $cashIn->jumlah_yang_dikembalikan;
+                $grandTotalCashIn += $jumlah;
+
+                $tgl = $cashIn->tanggal_pengembalian
+                    ? \Carbon\Carbon::parse($cashIn->tanggal_pengembalian)->translatedFormat('d M Y')
+                    : '-';
+                $jenisLabel = $cashIn->jenis_pengembalian?->getLabel() ?? '-';
+                $jenisBadge = $cashIn->jenis_pengembalian === \App\Enums\JenisPengembalian::CASH
+                    ? "<span style='background-color: #d1fae5; color: #065f46; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>"
+                    : "<span style='background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>";
+
+                $sumber = strtoupper($cashIn->sumber_pengembalian ?? '-');
+                $jumlahFormatted = 'Rp ' . number_format($jumlah, 0, ',', '.');
+
+                $buktiText = '-';
+                if ($cashIn->id_bukti_penerimaan) {
+                    $buktiText = "Bukti #" . $cashIn->id_bukti_penerimaan;
+                }
+
+                $rowsCashIn .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tgl}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$jenisBadge}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$buktiText}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$jumlahFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalCashInFormatted = 'Rp ' . number_format($grandTotalCashIn, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #047857; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Pengembalian Dana (CashIn)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #a7f3d0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #ecfdf5; border-bottom: 2px solid #a7f3d0;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Tanggal Pengembalian</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Jenis</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase;'>Bukti / Info</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: right;'>Jumlah Dikembalikan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsCashIn}
+                                <tr style='background-color: #ecfdf5; border-top: 2px solid #a7f3d0;'>
+                                    <td colspan='4' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #047857; text-align: right;'>Subtotal Pengembalian (CashIn):</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #065f46; text-align: right;'>{$subtotalCashInFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
+        if (!$hasPencairanRows && $honorItems->isEmpty() && $cashInItems->isEmpty()) {
+            return [
+                \Filament\Forms\Components\Placeholder::make('no_preparation_budget')
+                    ->hiddenLabel()
+                    ->content('Event ini tidak memiliki detail anggaran persiapan (pencairan / honor yang disetujui finance).'),
+            ];
+        }
+
+        $totalPersiapanKotor = $grandTotalPencairan + $grandTotalHonor;
+        $totalPersiapanBersih = max(0.0, $totalPersiapanKotor - $grandTotalCashIn);
+
+        $totalPersiapanKotorFormatted = 'Rp ' . number_format($totalPersiapanKotor, 0, ',', '.');
+        $totalPersiapanBersihFormatted = 'Rp ' . number_format($totalPersiapanBersih, 0, ',', '.');
+        $grandTotalCashInFormatted = 'Rp ' . number_format($grandTotalCashIn, 0, ',', '.');
+
+        $cashInNoteHtml = $grandTotalCashIn > 0
+            ? "<div style='font-size: 0.875rem; color: #047857; margin-bottom: 4px;'>Pengembalian (CashIn): <strong>- {$grandTotalCashInFormatted}</strong></div>"
+            : "";
+
+        $htmlGrandTotal = "
+            <div style='display: flex; justify-content: flex-end; align-items: center; background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 16px; border-radius: 8px;'>
+                <div style='font-size: 0.875rem; color: #4b5563; margin-right: 24px; text-align: right;'>
+                    <div style='margin-bottom: 4px;'>Total Dana Dicairkan: <strong>{$totalPersiapanKotorFormatted}</strong></div>
+                    {$cashInNoteHtml}
+                </div>
+                <div style='text-align: right;'>
+                    <div style='font-size: 0.75rem; text-transform: uppercase; color: #6b7280; font-weight: 700;'>Total Preparation (Bersih):</div>
+                    <div style='font-size: 1.25rem; font-weight: 800; color: #111827;'>{$totalPersiapanBersihFormatted}</div>
+                </div>
+            </div>
+        ";
+
+        return [
+            \Filament\Forms\Components\Placeholder::make('preparation_budget_table')
+                ->hiddenLabel()
+                ->content(new HtmlString($htmlSections . $htmlGrandTotal)),
+        ];
+    }
+
+    /**
+     * Get the Filament action configuration to view detailed execution budget in a modal.
+     */
+    public static function getExecutionBudgetDetailsAction(): Action
+    {
+        return Action::make('view_execution_budget_details')
+            ->modalHeading('Detail Anggaran Pelaksanaan Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->schema(fn(?Model $record = null) => self::getExecutionBudgetDetailsSchema($record));
+    }
+
+    /**
+     * Get the schema components array for execution budget details.
+     */
+    public static function getExecutionBudgetDetailsSchema(?Model $record = null): array
+    {
+        if (!$record) {
+            return [];
+        }
+        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+            ? $record
+            : $record->tanggalPelaksanaanKegiatan;
+
+        $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+
+        $penggunaanItems = collect();
+        if (!empty($frekuensiIds)) {
+            $penggunaanItems = PenggunaanAnggaran::query()
+                ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->with([
+                    'tanggalFrekuensiPelaksanaanProject',
+                    'itemAnggaran.kategoriItemAnggaran',
+                    'satuanKuantitas',
+                    'satuanFrekuensi',
+                    'satuanVolume',
+                    'notaPenggunaanAnggaran',
+                ])
+                ->get();
+        }
+
+        if ($penggunaanItems->isEmpty()) {
+            return [
+                \Filament\Forms\Components\Placeholder::make('no_execution_budget')
+                    ->hiddenLabel()
+                    ->content('Event ini tidak memiliki detail anggaran pelaksanaan (penggunaan anggaran).'),
+            ];
+        }
+
+        $rows = '';
+        $grandTotal = 0;
+
+        foreach ($penggunaanItems as $item) {
+            $total = (float) $item->jumlah;
+            $grandTotal += $total;
+
+            $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
+            $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+
+            $tglFrekuensi = $item->tanggalFrekuensiPelaksanaanProject?->tanggal_frekuensi
+                ? \Carbon\Carbon::parse($item->tanggalFrekuensiPelaksanaanProject->tanggal_frekuensi)->translatedFormat('d M Y')
+                : '-';
+
+            $q1 = "{$item->kuantitas} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
+            $q2 = "{$item->frekuensi} " . ($item->satuanFrekuensi?->satuan_frekuensi ?? '');
+            $q3 = "{$item->volume} " . ($item->satuanVolume?->satuan_volume ?? '');
+            $harga = 'Rp ' . number_format($item->harga_satuan ?? 0, 0, ',', '.');
+            $pembayaran = $item->jenis_pembayaran ?? '-';
+            $totalFormatted = 'Rp ' . number_format($total, 0, ',', '.');
+
+            $rows .= "
+                <tr style='border-bottom: 1px solid #e5e7eb;'>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$namaItem}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tglFrekuensi}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q2}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q3}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: right;'>{$harga}</td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                        <span style='background-color: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$pembayaran}</span>
+                    </td>
+                    <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$totalFormatted}</td>
+                </tr>
+            ";
+        }
+
+        $grandTotalFormatted = 'Rp ' . number_format($grandTotal, 0, ',', '.');
+
+        $tableHtml = "
+            <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                    <thead>
+                        <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Tanggal Frekuensi</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Pembayaran</th>
+                            <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {$rows}
+                        <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                            <td colspan='8' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Execution Budget:</td>
+                            <td style='padding: 16px 12px; font-size: 1.125rem; font-weight: 800; color: #111827; text-align: right;'>{$grandTotalFormatted}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        ";
+
+        return [
+            \Filament\Forms\Components\Placeholder::make('execution_budget_table')
+                ->hiddenLabel()
+                ->content(new HtmlString($tableHtml)),
+        ];
+    }
+
+    /**
+     * Get the Filament action configuration to view detailed reporting budget in a modal.
+     */
+    public static function getReportingBudgetDetailsAction(): Action
+    {
+        return Action::make('view_reporting_budget_details')
+            ->modalHeading('Detail Anggaran Pelaporan Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->schema(fn(?Model $record = null) => self::getReportingBudgetDetailsSchema($record));
+    }
+
+    /**
+     * Get the schema components array for reporting budget details.
+     */
+    public static function getReportingBudgetDetailsSchema(?Model $record = null): array
+    {
+        if (!$record) {
+            return [];
+        }
+        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+            ? $record
+            : $record->tanggalPelaksanaanKegiatan;
+
+        $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+
+        $realisasiItems = collect();
+        if (!empty($frekuensiIds)) {
+            $realisasiItems = RealisasiAnggaran::query()
+                ->whereIn('id_tgl_frekuensi', $frekuensiIds)
+                ->with([
+                    'tanggalFrekuensi',
+                    'itemAnggaran.kategoriItemAnggaran',
+                    'satuanKuantitas',
+                    'satuanFrekuensi',
+                    'satuanVolume',
+                    'notaRealisasiAnggaran',
+                ])
+                ->get();
+        }
+
+        $honorItems = HonorNonEkskur::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
+            ->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+            })
+            ->with([
+                'pengajuanHonor',
+                'employee',
+                'anggaranProgramKerja.sumberDana',
+                'itemAnggaran.kategoriItemAnggaran',
+            ])
+            ->get();
+
+        $cashInItems = collect();
+        if (!empty($frekuensiIds)) {
+            $cashInItems = \App\Models\CashIn::query()
+                ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->with(['tanggalFrekuensiPelaksanaanProject', 'buktiPenerimaan'])
+                ->orderBy('tanggal_pengembalian', 'desc')
+                ->get();
+        }
+
+        if ($realisasiItems->isEmpty() && $honorItems->isEmpty() && $cashInItems->isEmpty()) {
+            return [
+                \Filament\Forms\Components\Placeholder::make('no_reporting_budget')
+                    ->hiddenLabel()
+                    ->content('Event ini tidak memiliki detail anggaran pelaporan (realisasi LPJ / honor / pengembalian).'),
+            ];
+        }
+
+        $htmlSections = '';
+        $grandTotalRealisasi = 0;
+        $grandTotalHonor = 0;
+        $grandTotalCashIn = 0;
+
+        if ($realisasiItems->isNotEmpty()) {
+            $rowsRealisasi = '';
+            foreach ($realisasiItems as $item) {
+                $total = (float) $item->total;
+                $grandTotalRealisasi += $total;
+
+                $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
+                $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+                $keterangan = $item->keterangan ?: '-';
+
+                $notaHtml = '-';
+                if ($item->notaRealisasiAnggaran) {
+                    $namaNota = e($item->notaRealisasiAnggaran->nama_nota);
+                    if ($item->notaRealisasiAnggaran->attachment) {
+                        $attachmentUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($item->notaRealisasiAnggaran->attachment);
+                        $notaHtml = "
+                            <a href='{$attachmentUrl}' target='_blank' style='
+                                display: inline-flex;
+                                align-items: center;
+                                gap: 4px;
+                                background-color: #e0f2fe;
+                                color: #0369a1;
+                                border: 1px solid #bae6fd;
+                                padding: 2px 8px;
+                                border-radius: 6px;
+                                font-size: 0.75rem;
+                                font-weight: 600;
+                                text-decoration: none;
+                            ' title='Klik untuk membuka lampiran nota'>
+                                <svg style='width: 12px; height: 12px;' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'>
+                                    <path stroke-linecap='round' stroke-linejoin='round' d='M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13'></path>
+                                </svg>
+                                {$namaNota}
+                            </a>
+                        ";
+                    } else {
+                        $notaHtml = "<span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$namaNota}</span>";
+                    }
+                }
+
+                $sumberHtml = $item->id_pencairan_anggaran
+                    ? "<span style='background-color: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;' title='Di-sync otomatis dari Pengajuan Pencairan Transfer yang telah disetujui Finance'>Auto Sync Transfer</span>"
+                    : "<span style='background-color: #f3f4f6; color: #4b5563; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;' title='Diinput manual oleh pengguna'>Manual</span>";
+
+                $q1 = "{$item->q1_kuantitas} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
+                $q2 = "{$item->q2_frekuensi} " . ($item->satuanFrekuensi?->satuan_frekuensi ?? '');
+                $q3 = "{$item->q3_volume} " . ($item->satuanVolume?->satuan_volume ?? '');
+                $harga = 'Rp ' . number_format($item->harga_satuan ?? 0, 0, ',', '.');
+                $totalFormatted = 'Rp ' . number_format($total, 0, ',', '.');
+
+                $rowsRealisasi .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #374151; text-align: center;'>{$notaHtml}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$namaItem}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$sumberHtml}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$keterangan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q2}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q3}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: right;'>{$harga}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$totalFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalRealisasiFormatted = 'Rp ' . number_format($grandTotalRealisasi, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Realisasi Anggaran (LPJ)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Nota</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Keterangan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsRealisasi}
+                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                    <td colspan='9' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #374151; text-align: right;'>Subtotal Realisasi:</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #111827; text-align: right;'>{$subtotalRealisasiFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
+        if ($honorItems->isNotEmpty()) {
+            $rowsHonor = '';
+            foreach ($honorItems as $honor) {
+                $totalHonor = (float) ($honor->pengajuanHonor?->total_amount ?? $honor->jumlah_honor ?? 0);
+                $grandTotalHonor += $totalHonor;
+
+                $penerima = $honor->nama_employee ?: ($honor->employee?->full_name ?? '-');
+                $kegiatan = $honor->kegiatan ?? '-';
+                $tanggal = $honor->tanggal ? $honor->tanggal->format('d M Y') : ($honor->bulan ? 'Bulan ' . $honor->bulan : '-');
+                $sumber = $honor->anggaranProgramKerja?->sumberDana?->sumber_dana ?? '-';
+                $keterangan = $honor->keterangan ?? '-';
+                $totalFormatted = 'Rp ' . number_format($totalHonor, 0, ',', '.');
+
+                $rowsHonor .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$penerima}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kegiatan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tanggal}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$keterangan}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$totalFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalHonorFormatted = 'Rp ' . number_format($grandTotalHonor, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Honor (Disetujui Finance)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Penerima Honor</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kegiatan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Tanggal / Bulan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Keterangan</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total Honor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsHonor}
+                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
+                                    <td colspan='5' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #374151; text-align: right;'>Subtotal Honor:</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #111827; text-align: right;'>{$subtotalHonorFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
+        if ($cashInItems->isNotEmpty()) {
+            $rowsCashIn = '';
+            foreach ($cashInItems as $cashIn) {
+                $jumlah = (float) $cashIn->jumlah_yang_dikembalikan;
+                $grandTotalCashIn += $jumlah;
+
+                $tgl = $cashIn->tanggal_pengembalian
+                    ? \Carbon\Carbon::parse($cashIn->tanggal_pengembalian)->translatedFormat('d M Y')
+                    : '-';
+                $jenisLabel = $cashIn->jenis_pengembalian?->getLabel() ?? '-';
+                $jenisBadge = $cashIn->jenis_pengembalian === \App\Enums\JenisPengembalian::CASH
+                    ? "<span style='background-color: #d1fae5; color: #065f46; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>"
+                    : "<span style='background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>";
+
+                $sumber = strtoupper($cashIn->sumber_pengembalian ?? '-');
+                $jumlahFormatted = 'Rp ' . number_format($jumlah, 0, ',', '.');
+
+                $buktiText = '-';
+                if ($cashIn->id_bukti_penerimaan) {
+                    $buktiText = "Bukti #" . $cashIn->id_bukti_penerimaan;
+                }
+
+                $rowsCashIn .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tgl}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$jenisBadge}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$buktiText}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$jumlahFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalCashInFormatted = 'Rp ' . number_format($grandTotalCashIn, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #047857; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Pengembalian Dana (CashIn)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #a7f3d0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #ecfdf5; border-bottom: 2px solid #a7f3d0;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Tanggal Pengembalian</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Jenis</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase;'>Bukti / Info</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #047857; text-transform: uppercase; text-align: right;'>Jumlah Dikembalikan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsCashIn}
+                                <tr style='background-color: #ecfdf5; border-top: 2px solid #a7f3d0;'>
+                                    <td colspan='4' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #047857; text-align: right;'>Subtotal Pengembalian (CashIn):</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #065f46; text-align: right;'>{$subtotalCashInFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
+        $pencairanCair = BudgetPhaseCalculator::getPersiapanBudget($event);
+
+        $totalPreparationGross = $pencairanCair + $grandTotalHonor;
+        $totalPreparationNet = max(0.0, $totalPreparationGross - $grandTotalCashIn);
+        $totalPelaporan = $grandTotalRealisasi + $grandTotalHonor;
+        $diff = $totalPreparationNet - $totalPelaporan;
+
+        $formatPreparationGross = 'Rp ' . number_format($totalPreparationGross, 0, ',', '.');
+        $formatCashIn = 'Rp ' . number_format($grandTotalCashIn, 0, ',', '.');
+        $formatPelaporan = 'Rp ' . number_format($totalPelaporan, 0, ',', '.');
+        $formatDiff = 'Rp ' . number_format(abs($diff), 0, ',', '.');
+
+        $diffColor = $diff >= 0 ? '#16a34a' : '#dc2626';
+        $labelDiff = $diff >= 0 ? "Surplus {$formatDiff}" : "Defisit {$formatDiff}";
+
+        $cashInRowHtml = $grandTotalCashIn > 0 ? "
+            <div style='font-weight: 600; color: #047857;'>PENGEMBALIAN DANA (CASHIN)</div>
+            <div style='text-align: right; font-weight: 700; color: #047857;'>- {$formatCashIn}</div>
+        " : "";
+
+        $htmlGrandTotal = "
+            <div style='background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                <div style='display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 0.875rem; line-height: 1.6;'>
+                    <div style='font-weight: 600; color: #4b5563;'>BUDGET PERSIAPAN (DANA CAIR)</div>
+                    <div style='text-align: right; font-weight: 700; color: #1f2937;'>{$formatPreparationGross}</div>
+
+                    {$cashInRowHtml}
+
+                    <div style='font-weight: 600; color: #4b5563; border-top: 1px solid #e5e7eb; padding-top: 6px;'>TOTAL PELAPORAN (REALISASI + HONOR)</div>
+                    <div style='text-align: right; font-weight: 700; color: #1f2937; border-top: 1px solid #e5e7eb; padding-top: 6px;'>{$formatPelaporan}</div>
+
+                    <div style='font-weight: 700; color: #374151; border-top: 2px solid #e5e7eb; padding-top: 6px;'>SURPLUS / DEFISIT BERSIH</div>
+                    <div style='text-align: right; font-weight: 800; font-size: 1.125rem; color: {$diffColor}; border-top: 2px solid #e5e7eb; padding-top: 6px;'>{$labelDiff}</div>
+                </div>
+            </div>
+        ";
+
+        return [
+            \Filament\Forms\Components\Placeholder::make('reporting_budget_table')
+                ->hiddenLabel()
+                ->content(new HtmlString($htmlSections . $htmlGrandTotal)),
         ];
     }
 }

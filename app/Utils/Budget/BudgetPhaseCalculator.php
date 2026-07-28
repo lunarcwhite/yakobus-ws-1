@@ -190,20 +190,110 @@ class BudgetPhaseCalculator
 
     /**
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
+     * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
     public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
             ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', DB::raw('tanggal_pelaksanaan_kegiatan.id'));
+            ->where(function ($w) {
+                $w->whereColumn('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                  ->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', function ($sq) {
+                      $sq->select('id')
+                          ->from('tanggal_frekuensi_pelaksanaan_projects')
+                          ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+                  });
+            });
 
         $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
             $sq->select('id')->from('anggaran_program_kerja');
             self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
         });
 
-        return $query->selectRaw('COALESCE(SUM(jumlah_pengajuan), 0)');
+        return $query->selectRaw("COALESCE(SUM(
+            CASE 
+                WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
+                THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
+                    COALESCE((SELECT SUM(jumlah_anggaran_yang_diambil) FROM pengajuan_anggaran_diambil WHERE id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id), 0) 
+                    / NULLIF(pengajuan_pencairan_anggarans.total_pencairan, 0)
+                )
+                ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
+            END
+        ), 0)");
+    }
+
+    /**
+     * Menghitung total anggaran fase Persiapan (Pencairan Anggaran) untuk sebuah TanggalPelaksanaanKegiatan.
+     * Untuk pencairan jenis Cash, hanya menghitung proporsi yang sudah diambil (PengajuanAnggaranDiambil).
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
+     * @param bool $onlyBos
+     * @return float
+     */
+    public static function getPersiapanBudget($event, bool $excludeBos = false, bool $onlyBos = false): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->toArray();
+
+        $query = \App\Models\RincianItemPencairanAnggaran::query()
+            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
+            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->where(function ($w) use ($eventId, $frekuensiIds) {
+                $w->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', $eventId);
+                if (!empty($frekuensiIds)) {
+                    $w->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', $frekuensiIds);
+                }
+            });
+
+        if ($excludeBos || $onlyBos) {
+            $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
+                $sq->select('id')->from('anggaran_program_kerja');
+                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            });
+        }
+
+        return (float) $query->sum(\Illuminate\Support\Facades\DB::raw("
+            CASE 
+                WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
+                THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
+                    COALESCE((SELECT SUM(jumlah_anggaran_yang_diambil) FROM pengajuan_anggaran_diambil WHERE id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id), 0) 
+                    / NULLIF(pengajuan_pencairan_anggarans.total_pencairan, 0)
+                )
+                ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
+            END
+        "));
+    }
+
+    /**
+     * Menghitung total pengajuan honor disetujui Finance untuk sebuah TanggalPelaksanaanKegiatan.
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @param bool $excludeBos
+     * @param bool $onlyBos
+     * @return float
+     */
+    public static function getHonorBudget($event, bool $excludeBos = false, bool $onlyBos = false): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        $query = \App\Models\PengajuanHonor::query()
+            ->where('honorable_type', \App\Models\HonorNonEkskur::class)
+            ->whereIn('honorable_id', function ($q) use ($eventId) {
+                $q->select('id')->from('rincian_honor')->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+            })
+            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+
+        if ($excludeBos || $onlyBos) {
+            $query->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
+                $sq->select('id')->from('anggaran_program_kerja');
+                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            });
+        }
+
+        return (float) $query->sum('total_amount');
     }
 
     /**
@@ -254,6 +344,68 @@ class BudgetPhaseCalculator
         });
 
         return $query->selectRaw('COALESCE(SUM(total), 0)');
+    }
+
+    /**
+     * Menghitung total pengembalian (CashIn) untuk sebuah TanggalPelaksanaanKegiatan.
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @return float
+     */
+    public static function getCashInBudget($event): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        return (float) \App\Models\CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
+            $q->select('id')
+                ->from('tanggal_frekuensi_pelaksanaan_projects')
+                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        })->sum('jumlah_yang_dikembalikan');
+    }
+
+    /**
+     * Subquery untuk mendapatkan aggregate pengembalian budget (CashIn) secara efisien per event.
+     */
+    public static function getCashInBudgetSubquery()
+    {
+        return \App\Models\CashIn::query()
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+            })
+            ->selectRaw('COALESCE(SUM(jumlah_yang_dikembalikan), 0)');
+    }
+
+    /**
+     * Menghitung total CashIn beserta pecahan Cash & Transfer untuk daftar event ID.
+     */
+    public static function getTotalCashInForEvents(array $eventIds): array
+    {
+        if (empty($eventIds)) {
+            return [
+                'total' => 0.0,
+                'cash' => 0.0,
+                'transfer' => 0.0,
+            ];
+        }
+
+        $cashInQuery = \App\Models\CashIn::query()
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventIds) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
+            });
+
+        $total = (float) $cashInQuery->sum('jumlah_yang_dikembalikan');
+        $cash = (float) (clone $cashInQuery)->where('jenis_pengembalian', \App\Enums\JenisPengembalian::CASH)->sum('jumlah_yang_dikembalikan');
+        $transfer = (float) (clone $cashInQuery)->where('jenis_pengembalian', \App\Enums\JenisPengembalian::TRANSFER)->sum('jumlah_yang_dikembalikan');
+
+        return [
+            'total' => $total,
+            'cash' => $cash,
+            'transfer' => $transfer,
+        ];
     }
 
     /**

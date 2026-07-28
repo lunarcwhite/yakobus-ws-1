@@ -683,6 +683,98 @@ class JpCalculator
         });
     }
 
+    public function hitungHariEfektifDanJpBulananPerKelas(int $idKelas): array
+    {
+        $kelas = Kelas::find($idKelas);
+        $orgId = $kelas?->id_organization;
+        $version = CacheStd::getCacheVersion($orgId);
+        $key = CacheStd::key('hitung_hari_efektif_dan_jp_bulanan_kelas', $idKelas, $version);
+
+        return CacheStd::remember($key, function () use ($idKelas) {
+            $calendar = app(AcademicCalendar::class);
+            [$minDate, $maxDate] = $calendar->getYearRange($idKelas);
+
+            if (!$minDate || !$maxDate) {
+                return [];
+            }
+
+            $efektifSet = $calendar->buildEfektifDateSet($idKelas, $minDate, $maxDate);
+            $holidaySet = $calendar->buildHolidaySet($idKelas, $minDate, $maxDate);
+            $jpPerTanggal = $this->getJpPerTanggal($idKelas);
+
+            $monthlyData = [];
+
+            foreach ($efektifSet as $date => $val) {
+                if (isset($holidaySet[$date])) {
+                    continue;
+                }
+
+                $monthKey = Carbon::parse($date)->format('Y-m');
+
+                if (!isset($monthlyData[$monthKey])) {
+                    $monthlyData[$monthKey] = [
+                        'hari_efektif' => 0,
+                        'total_jp' => 0,
+                    ];
+                }
+
+                $monthlyData[$monthKey]['hari_efektif'] += 1;
+                $monthlyData[$monthKey]['total_jp'] += ($jpPerTanggal[$date] ?? 0);
+            }
+
+            ksort($monthlyData);
+
+            return $monthlyData;
+        });
+    }
+
+    public function hitungHariEfektifDanJpBulananPerOrganization(?int $idOrganization, ?int $idKelas = null): array
+    {
+        if ($idKelas) {
+            return $this->hitungHariEfektifDanJpBulananPerKelas($idKelas);
+        }
+
+        $query = Kelas::query();
+        if ($idOrganization !== null) {
+            $query->where('id_organization', $idOrganization);
+        }
+
+        $kelasList = $query->get(['id']);
+        if ($kelasList->isEmpty()) {
+            return [];
+        }
+
+        $monthlyAggregated = [];
+        foreach ($kelasList as $k) {
+            $classData = $this->hitungHariEfektifDanJpBulananPerKelas($k->id);
+            foreach ($classData as $monthKey => $vals) {
+                if (!isset($monthlyAggregated[$monthKey])) {
+                    $monthlyAggregated[$monthKey] = [
+                        'sum_hari_efektif' => 0,
+                        'sum_total_jp' => 0,
+                        'class_count' => 0,
+                    ];
+                }
+                $monthlyAggregated[$monthKey]['sum_hari_efektif'] += $vals['hari_efektif'];
+                $monthlyAggregated[$monthKey]['sum_total_jp'] += $vals['total_jp'];
+                $monthlyAggregated[$monthKey]['class_count'] += 1;
+            }
+        }
+
+        $result = [];
+        foreach ($monthlyAggregated as $monthKey => $agg) {
+            $cCount = max(1, $agg['class_count']);
+            $result[$monthKey] = [
+                'hari_efektif' => (int) round($agg['sum_hari_efektif'] / $cCount),
+                'total_jp' => (float) round($agg['sum_total_jp'] / $cCount, 1),
+            ];
+        }
+
+        ksort($result);
+
+        return $result;
+    }
+
     private function getJpPerTanggal(int $idKelas): array
     {
         return JamPelajaranEfektifKelas::query()

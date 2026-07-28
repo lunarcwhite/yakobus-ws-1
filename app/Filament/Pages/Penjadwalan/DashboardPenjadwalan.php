@@ -7,6 +7,7 @@ use App\Filament\Widgets\Penjadwalan\JpMingguanTableWidget;
 use App\Filament\Widgets\Penjadwalan\JpKelasStatusTableWidget;
 use App\Filament\Widgets\Penjadwalan\DistribusiPrioritasWidget;
 use App\Filament\Widgets\Penjadwalan\JpModalVsDemandWidget;
+use App\Filament\Widgets\Penjadwalan\TrenJpBulananWidget;
 use App\Filament\Widgets\Penjadwalan\TopDemandProjectWidget;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -82,6 +83,7 @@ class DashboardPenjadwalan extends Page
             JpKelasStatusTableWidget::class,
             DistribusiPrioritasWidget::class,
             JpModalVsDemandWidget::class,
+            TrenJpBulananWidget::class,
             TopDemandProjectWidget::class
         ];
     }

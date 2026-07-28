@@ -71,7 +71,7 @@ class DashboardAnggaran extends Page
         return $form->schema([
             Section::make('Filter Dashboard')
                 ->schema([
-                    Grid::make(4)
+                    Grid::make(5)
                         ->schema([
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Budget')
@@ -84,16 +84,24 @@ class DashboardAnggaran extends Page
                                     'only_investasi' => 'Hanya Project Investasi',
                                 ])
                                 ->default('exclude_all')
-                                ->selectablePlaceholder(false),
-                            $orgSelect,
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            $orgSelect->live(),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
                                 ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
-                                ->default(false),
+                                ->default(false)
+                                ->live(),
                             Toggle::make('only_budgeted')
                                 ->label('Hanya Event Berbudget')
                                 ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki budget.')
-                                ->default(true),
+                                ->default(true)
+                                ->live(),
+                            Toggle::make('selisih_budget')
+                                ->label('Selisih Design vs Perencanaan')
+                                ->helperText('Hanya event dengan selisih budget design & perencanaan.')
+                                ->default(false)
+                                ->live(),
                         ])
                 ])->columnSpanFull()
         ]);
