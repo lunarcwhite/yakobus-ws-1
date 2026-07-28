@@ -120,6 +120,7 @@ class MonitoringBudget extends TableWidget
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
                     ]);
             })
             ->groups([
