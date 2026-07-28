@@ -3,44 +3,48 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
-use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 use Filament\Widgets\ChartWidget\Concerns\HasFiltersSchema;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 
 class TrenJpBulananWidget extends ApexChartWidget
 {
     use HasPageShield;
-
     use HasFiltersSchema;
+    use InteractsWithPageFilters;
 
     protected static ?string $chartId = 'TrenJpBulananWidget';
 
-    protected static ?string $heading = 'Tren JP Bulanan (per Kelas)';
+    protected static ?string $heading = 'Tren Hari Efektif & Total JP Bulanan';
 
-    public function filtersSchema(Schema $schema): Schema
+    protected string|int|array $columnSpan = 'full';
+
+    protected static ?int $sort = 3;
+
+    public function __get($property): mixed
     {
-        $orgId = auth()->user()->id_organization;
+        if ($property === 'filters') {
+            $page = $this->pageFilters ?? [];
+            $widget = $this->filterForms['filtersForm']?->getState() ?? [];
+            return array_merge($page, $widget);
+        }
 
-        $kelasOptions = Kelas::query()
-            ->where('id_organization', $orgId)
-            ->orderBy('nama_kelas')
-            ->pluck('nama_kelas', 'id')
-            ->toArray();
+        return parent::__get($property);
+    }
 
-        $defaultKelasId = array_key_first($kelasOptions);
+    public function rendering(): void
+    {
+        $this->updateOptions();
+    }
 
-        return $schema->components([
-            Select::make('id_kelas')
-                ->label('Pilih Kelas')
-                ->options($kelasOptions)
-                ->default($defaultKelasId)
-                ->searchable()
-                ->native(false),
-        ]);
+    public function updatedPageFilters(): void
+    {
+        $this->updateOptions();
     }
 
     public function updatedInteractsWithSchemas(string $statePath): void
@@ -48,85 +52,129 @@ class TrenJpBulananWidget extends ApexChartWidget
         $this->updateOptions();
     }
 
+    public function filtersSchema(Schema $schema): Schema
+    {
+        $user = auth()->user();
+        $orgId = $this->filters['organization_id'] ?? $this->filters['id_organization'] ?? null;
+
+        if ($orgId === '') {
+            $orgId = null;
+        } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgId = $user->id_organization;
+        }
+
+        $query = Kelas::query()->orderBy('nama_kelas');
+        if ($orgId !== null) {
+            $query->where('id_organization', $orgId);
+        }
+
+        $kelasOptions = $query->pluck('nama_kelas', 'id')->toArray();
+
+        return $schema->components([
+            Select::make('id_kelas')
+                ->label('Pilih Kelas')
+                ->options(['' => 'Semua Kelas (Rata-rata)'] + $kelasOptions)
+                ->default('')
+                ->searchable()
+                ->native(false),
+        ]);
+    }
+
     protected function getOptions(): array
     {
-        $orgId = auth()->user()->id_organization;
+        $user = auth()->user();
+        $jpService = app(JpCalculator::class);
 
-        $idKelas = $this->filters['id_kelas'] ?? null;
-        if (!$idKelas) {
-            return [
-                'chart' => ['type' => 'line', 'height' => 360],
-                'series' => [],
-                'xaxis' => ['categories' => []],
-            ];
+        $orgId = $this->filters['organization_id'] ?? $this->filters['id_organization'] ?? null;
+
+        if ($orgId === '') {
+            $orgId = null;
+        } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
+            $orgId = $user->id_organization;
         }
 
-        $kelas = Kelas::with('jenjang')
-            ->where('id_organization', $orgId)
-            ->findOrFail($idKelas);
+        $idKelas = !empty($this->filters['id_kelas']) ? (int) $this->filters['id_kelas'] : null;
 
-        $durasiPerJp = (float) $kelas->durasi_per_jp;
-        $idJenjang = $kelas->jenjang->id;
+        $monthlyData = $jpService->hitungHariEfektifDanJpBulananPerOrganization($orgId, $idKelas);
 
-        $events = TanggalPelaksanaanKegiatan::query()
-            ->whereHas('sasaranPeserta', fn($q) => $q->where('id_jenjang', $idJenjang))
-            ->whereHas('programKerja.kategoriOutcome', fn($q) => $q->where('id_pj_categories', "cat-3"))
-            ->get(['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan', 'jam_mulai', 'jam_selesai']);
+        $categories = [];
+        $hariEfektifData = [];
+        $jpData = [];
 
-        $data = [];
-
-        foreach ($events as $event) {
-            $monthKey = Carbon::parse($event->tanggal_mulai_kegiatan)->format('Y-m');
-
-            $mulai = Carbon::parse($event->tanggal_mulai_kegiatan . ' ' . $event->jam_mulai);
-            $selesai = Carbon::parse($event->tanggal_selesai_kegiatan . ' ' . $event->jam_selesai);
-
-            if ($selesai->lessThanOrEqualTo($mulai)) {
-                continue;
-            }
-
-            $menit = $mulai->diffInMinutes($selesai);
-            $jp = $durasiPerJp > 0 ? ($menit / $durasiPerJp) : 0;
-
-            $data[$monthKey] = ($data[$monthKey] ?? 0) + $jp;
+        foreach ($monthlyData as $ym => $val) {
+            $categories[] = Carbon::createFromFormat('Y-m', $ym)->locale('id')->translatedFormat('M Y');
+            $hariEfektifData[] = $val['hari_efektif'];
+            $jpData[] = $val['total_jp'];
         }
-
-        ksort($data);
-
-        $categories = array_map(
-            fn($ym) => Carbon::createFromFormat('Y-m', $ym)->translatedFormat('M Y'),
-            array_keys($data)
-        );
 
         return [
             'chart' => [
                 'type' => 'line',
-                'height' => 360,
+                'height' => 380,
                 'toolbar' => ['show' => false],
+                'zoom' => ['enabled' => false],
             ],
             'series' => [
                 [
-                    'name' => 'Total JP',
-                    'data' => array_values($data),
+                    'name' => 'Total Hari Efektif',
+                    'type' => 'column',
+                    'data' => $hariEfektifData,
+                ],
+                [
+                    'name' => 'Jumlah JP',
+                    'type' => 'line',
+                    'data' => $jpData,
+                ],
+            ],
+            'colors' => ['#3b82f6', '#f59e0b'],
+            'stroke' => [
+                'width' => [0, 3],
+                'curve' => 'smooth',
+            ],
+            'plotOptions' => [
+                'bar' => [
+                    'columnWidth' => '45%',
+                    'borderRadius' => 4,
                 ],
             ],
             'xaxis' => [
                 'categories' => $categories,
+                'labels' => [
+                    'style' => [
+                        'fontWeight' => 600,
+                    ],
+                ],
             ],
-            'stroke' => [
-                'curve' => 'smooth',
-                'width' => 3,
+            'yaxis' => [
+                [
+                    'title' => [
+                        'text' => 'Hari Efektif (Hari)',
+                        'style' => ['color' => '#3b82f6', 'fontWeight' => 600],
+                    ],
+                    'labels' => [
+                        'style' => ['colors' => '#3b82f6'],
+                    ],
+                ],
+                [
+                    'opposite' => true,
+                    'title' => [
+                        'text' => 'Jumlah JP',
+                        'style' => ['color' => '#f59e0b', 'fontWeight' => 600],
+                    ],
+                    'labels' => [
+                        'style' => ['colors' => '#f59e0b'],
+                    ],
+                ],
             ],
             'dataLabels' => [
                 'enabled' => false,
             ],
-            'tooltip' => [
-                'y' => [
-                    'formatter' => "function (val) { return val.toFixed(1) + ' JP'; }",
-                ],
-            ],
             'legend' => [
                 'position' => 'bottom',
+            ],
+            'grid' => [
+                'borderColor' => '#e5e7eb',
+                'strokeDashArray' => 4,
             ],
         ];
     }
