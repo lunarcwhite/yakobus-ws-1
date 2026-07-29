@@ -248,12 +248,58 @@ class CetakDokumenController extends Controller
     {
         $record->load([
             'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            'tanggalFrekuensiPelaksanaanProject.employee',
             'transferCashIn',
             'buktiPenerimaan',
         ]);
 
-        $pdf = Pdf::loadView('cetak.cash-in-receipt', ['record' => $record])
-            ->setPaper('a4', 'landscape');
+        $amount = (float) ($record->jumlah_yang_dikembalikan ?? 0);
+        $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
+
+        $isCash = $record->jenis_pengembalian === \App\Enums\JenisPengembalian::CASH;
+
+        $frekuensi = $record->tanggalFrekuensiPelaksanaanProject;
+        $kegiatan = $frekuensi?->tanggalPelaksanaanKegiatan;
+        $employeeNama = $frekuensi?->employee?->nama ?? '';
+        $namaKegiatan = $kegiatan?->nama_kegiatan ?? '';
+        $namaProgramKerja = $kegiatan?->programKerja?->nama_program_kerja ?? '';
+        $unit = $kegiatan?->programKerja?->organization?->nama_organization ?? '';
+
+        // Sudah terima dari: Employee (PIC frekuensi) + Unit (nama_organization)
+        $diterimaDari = trim(implode(' - ', array_filter([$employeeNama, $unit], fn($v) => $v !== ''))) ?: '-';
+
+        // Untuk pembayaran: prefix "Pengembalian Dana" + keterangan kegiatan/program kerja/unit
+        $parts = array_filter([$namaKegiatan, $namaProgramKerja, $unit], fn($v) => $v !== '');
+        $detail = implode(' - ', $parts);
+        $description = $detail !== '' ? "Pengembalian Dana - {$detail}" : 'Pengembalian Dana';
+
+        $transferInfo = '';
+        if (!$isCash && $record->transferCashIn) {
+            $transferInfo = trim(sprintf(
+                '%s - %s (a.n. %s)',
+                $record->transferCashIn->nama_bank ?? '-',
+                $record->transferCashIn->rekening_tujuan ?? '-',
+                $record->transferCashIn->atas_nama ?? '-',
+            ));
+        }
+
+        $tanggalDiambil = $record->tanggal_pengembalian ?: ($record->created_at?->toDateString() ?? '-');
+        $noKwitansi = $record->no_lpj ?? '-';
+        $namaYangMengambil = 'Yayasan Santo Yakobus';
+
+        $pdf = Pdf::loadView('cetak.cash-in-receipt', [
+            'noKwitansi' => $noKwitansi,
+            'diterimaDari' => $diterimaDari,
+            'amountText' => $amountText,
+            'description' => $description,
+            'tanggalDiambil' => $tanggalDiambil,
+            'amountNumber' => $amount,
+            'transferInfo' => $transferInfo,
+            'namaYangMengambil' => $namaYangMengambil,
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+        $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
 
         $pdf->getDomPDF()->setHttpContext(
             stream_context_create([
@@ -265,6 +311,7 @@ class CetakDokumenController extends Controller
             ])
         );
 
-        return $pdf->stream('CashIn-Receipt-' . $record->id . '.pdf');
+        $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
+        return $pdf->stream('CashIn-Receipt-' . $safeNo . '.pdf');
     }
 }

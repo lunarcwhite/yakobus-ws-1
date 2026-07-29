@@ -15,6 +15,7 @@ class CashIn extends Model
         'tanggal_pengembalian',
         'id_bukti_penerimaan',
         'sumber_pengembalian',
+        'no_lpj',
     ];
 
     protected $casts = [
@@ -55,6 +56,11 @@ class CashIn extends Model
                     ]);
                     $model->id_bukti_penerimaan = $bukti->id;
                 }
+            }
+
+            // Auto generate No. LPJ (kwitansi receipt)
+            if (empty($model->no_lpj)) {
+                $model->no_lpj = \App\Utils\Kwitansi\KwitansiGenerator::generateForCashIn($model);
             }
         });
     }

@@ -1,291 +1,157 @@
 <!DOCTYPE html>
-<html lang="id">
-
+<html>
 <head>
     <meta charset="UTF-8">
-    <title>Bukti Pengembalian Cash In #{{ $record->id }}</title>
+    <title>Kwitansi Penerimaan Kas/Bank</title>
     <style>
+        * { box-sizing: border-box; }
+
         @page {
-            size: a4 landscape;
-            margin: 30px;
+            size: a4 portrait;
+            margin: 35px 25px 25px 25px;
         }
 
         body {
-            font-family: Courier, monospace;
-            font-size: 11px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
             color: #000;
             margin: 0;
             padding: 0;
             background-color: #fff;
-            line-height: 1.2;
         }
 
-        .header-title-container {
+        .page-break { page-break-after: always; }
+
+        .rangkap {
             width: 100%;
-            margin-bottom: 20px;
+            position: relative;
+            height: 131mm;
+            box-sizing: border-box;
+            overflow: hidden;
         }
 
-        .yayasan-name {
-            font-size: 12px;
+        .rangkap--bottom {
+            padding-top: 70px;
+        }
+
+        .rangkap-label {
+            position: absolute;
+            bottom: 8px;
+            right: 0;
+            font-size: 11px;
             font-weight: bold;
-            text-align: left;
-            margin-bottom: 10px;
+            color: #000;
         }
 
-        .main-title {
-            text-align: center;
-            font-size: 14px;
-            font-weight: bold;
-            text-decoration: underline;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 15px;
-        }
-
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 15px;
-        }
-
-        .meta-table td {
-            padding: 3px 0;
-            font-size: 11px;
-            vertical-align: top;
-        }
-
-        .meta-label {
-            width: 180px;
-            text-transform: uppercase;
-        }
-
-        .meta-separator {
-            width: 20px;
-            text-align: center;
-        }
-
-        .meta-value {
-            font-weight: normal;
-        }
-
-        .main-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 0px;
-        }
-
-        .main-table th {
-            border: 1px solid #000;
-            padding: 5px;
-            font-weight: bold;
-            text-align: center;
-            text-transform: uppercase;
-            font-size: 11px;
-        }
-
-        .main-table td {
-            border: 1px solid #000;
-            padding: 5px;
-            font-size: 11px;
-            vertical-align: middle;
-        }
-
-        .totals-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: -1px;
-            /* Overlap border to match double line */
-        }
-
-        .totals-table td {
-            border: 1px solid #000;
-            padding: 5px;
-            font-size: 11px;
-            vertical-align: middle;
-        }
-
-        .footer-section {
-            width: 100%;
-            margin-top: 25px;
-        }
-
-        .signature-table {
-            width: 60%;
-            border-collapse: collapse;
-            float: left;
-        }
-
-        .signature-table th {
-            border: 1px solid #000;
-            padding: 5px;
-            text-align: center;
-            font-weight: normal;
-            background-color: #fff;
-            width: 25%;
-        }
-
-        .signature-table td {
-            border: 1px solid #000;
-            height: 70px;
-        }
-
-        .right-signature-container {
-            width: 35%;
-            float: right;
-            text-align: right;
-            padding-top: 5px;
-        }
-
-        .right-signature-date {
-            margin-bottom: 10px;
-            font-size: 11px;
-        }
-
-        .right-signature-title {
-            margin-bottom: 60px;
-            font-size: 11px;
-            padding-right: 20px;
-        }
-
-        .right-signature-name {
-            font-size: 11px;
-            padding-right: 20px;
-        }
+        /* Kwitansi body styles */
+        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+        .title { font-weight: bold; font-size: 16px; text-transform: uppercase; margin-bottom: 3px; letter-spacing: 1px; }
+        .address { font-size: 10px; line-height: 1.3; color: #000; }
+        .divider { border-top: 2px solid #000; border-bottom: 1px solid #000; height: 4px; margin-bottom: 10px; width: 100%; }
+        .content-table { width: 100%; border-collapse: collapse; }
+        .content-table td { vertical-align: bottom; padding-bottom: 6px; padding-top: 4px; line-height: 1.3; }
+        .label-col { width: 150px; font-weight: bold; text-transform: uppercase; font-size: 11px; white-space: nowrap; }
+        .separator-col { width: 18px; text-align: center; font-weight: bold; }
+        .value-col { font-size: 12px; font-style: italic; border-bottom: 1px dotted #000; padding-left: 5px; word-break: break-all; }
+        .amount-text-box { font-weight: bold; }
+        .footer-table { width: 100%; margin-top: 18px; border-collapse: collapse; }
+        .amount-box { border: 2px solid #000; background-color: #f2f2f2; padding: 5px 10px; font-weight: bold; font-size: 13px; display: inline-block; }
+        .signature-area { text-align: center; width: 300px; float: right; }
+        .signature-date { margin: 12px 0 48px 0; font-size: 11px; }
+        .signature-line { font-weight: bold; font-size: 12px; text-transform: uppercase; white-space: nowrap; }
     </style>
 </head>
-
 <body>
 
-    <div class="header-title-container">
-        <div class="yayasan-name">YAYASAN SANTO YAKOBUS</div>
-        <div class="main-title">BUKTI PENERIMAAN KAS/BANK</div>
-    </div>
+@php
+    $isEmptyAmount = trim($amountText) == 'RUPIAH' || trim($amountText) == ' RUPIAH';
+    $renderedAmountText = $isEmptyAmount ? '-' : trim($amountText);
+    $renderedDate = $tanggalDiambil != '-'
+        ? \Carbon\Carbon::parse($tanggalDiambil)->translatedFormat('d F Y')
+        : '-';
+@endphp
+
+@foreach (['hal-1', 'hal-2', 'hal-3'] as $i => $label)
+    @if ($i == 2)
+        <div class="page-break"></div>
+    @endif
 
     @php
-    $isCash = $record->jenis_pengembalian === \App\Enums\JenisPengembalian::CASH;
-    $diterimaDari = $isCash ? 'TUNAI' : 'TRANSFER';
-
-    // Check if there is an associated BuktiPenerimaan
-    $noBukti = $record->buktiPenerimaan?->no_bukti ?? '-';
-
-    // Date of refund
-    $tanggalRefund = $record->tanggal_pengembalian ?: $record->created_at;
-    $tanggalFormatted = \Carbon\Carbon::parse($tanggalRefund)->translatedFormat('d F Y');
-    $tahunFormatted = \Carbon\Carbon::parse($tanggalRefund)->format('Y');
-
-    $project = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->nama_program_kerja ?? '-';
-    $event = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? '-';
-    $unit = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization ?? '-';
-    $rekening = $record->transferCashIn?->rekening_tujuan ?? '';
-    $amount = (float) $record->jumlah_yang_dikembalikan;
+        $isTop = ($i == 0 || $i == 2);
     @endphp
 
-    <table class="meta-table">
-        <tr>
-            <td class="meta-label">NO. BUKTI PENERIMAAN</td>
-            <td class="meta-separator">:</td>
-            <td class="meta-value">{{ $noBukti }}</td>
-        </tr>
-        <tr>
-            <td class="meta-label">TANGGAL</td>
-            <td class="meta-separator">:</td>
-            <td class="meta-value">{{ $tanggalFormatted }}</td>
-        </tr>
-        <tr>
-            <td class="meta-label">DITERIMA DARI</td>
-            <td class="meta-separator">:</td>
-            <td class="meta-value">{{ $diterimaDari }}</td>
-        </tr>
-        @if(!$isCash && $record->transferCashIn)
-        <tr>
-            <td class="meta-label">REKENING TUJUAN</td>
-            <td class="meta-separator">:</td>
-            <td class="meta-value">
-                {{ $record->transferCashIn->nama_bank ?? '-' }} - 
-                {{ $record->transferCashIn->rekening_tujuan ?? '-' }} 
-                (a.n. {{ $record->transferCashIn->atas_nama ?? '-' }})
-            </td>
-        </tr>
-        @endif
-    </table>
+    <div class="rangkap {{ $isTop ? 'rangkap--top' : 'rangkap--bottom' }}">
+        <div class="rangkap-label">{{ $label }}</div>
 
-    <table class="main-table">
-        <thead>
+        <table class="header-table">
+
             <tr>
-                <th style="width: 5%;">NO</th>
-                <th style="width: 45%; text-align: left;">PROJECT</th>
-                <th style="width: 30%; text-align: left;">EVENT</th>
-                <th style="width: 15%; text-align: right;">JUMLAH</th>
-                <th style="width: 5%; text-align: center;">UNIT</th>
+                <td style="vertical-align: top; text-align: left;">
+                    <div class="title">YAYASAN SANTO YAKOBUS</div>
+                    <div class="address">
+                        Jl. Pegangsaan Dua Km. 3,5<br>
+                        Kelapa Gading - Jakarta Utara<br>
+                        14250
+                    </div>
+                </td>
+                <td style="vertical-align: top; text-align: right; padding-right: 5px;">
+                    <img width="80px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="Logo">
+                </td>
             </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td style="text-align: center;">1</td>
-                <td style="text-align: left;">{{ $project }}</td>
-                <td style="text-align: left;">{{ $event }}</td>
-                <td style="text-align: right;">Rp{{ number_format($amount, 0, ',', '.') }}</td>
-                <td style="text-align: center;">{{ $unit }}</td>
-            </tr>
-
-            {{-- Filler Rows to match layout (11 blank rows to make it 12 total rows) --}}
-            @for($i = 1; $i < 12; $i++)
-                <tr>
-                <td style="text-align: center; height: 18px;">&nbsp;</td>
-                <td>&nbsp;</td>
-                <td>&nbsp;</td>
-                <td>&nbsp;</td>
-                <td>&nbsp;</td>
-                </tr>
-                @endfor
-        </tbody>
-    </table>
-
-    @php
-    $terbilangWords = strtoupper(\App\Utils\Formater\FormatTerbilang::make($amount)) . ' RUPIAH';
-    @endphp
-
-    <table class="totals-table">
-        <tr>
-            <td style="width: 80%; text-align: right; font-weight: bold; border-right: none; text-transform: uppercase;">TOTAL JUMLAH</td>
-            <td style="width: 15%; text-align: right; font-weight: bold; border-left: none;">Rp{{ number_format($amount, 0, ',', '.') }}</td>
-            <td style="width: 5%; border-left: none;">&nbsp;</td>
-        </tr>
-        <tr>
-            <td style="text-align: right; font-weight: bold; border-right: none; text-transform: uppercase; vertical-align: top;">TERBILANG RUPIAH</td>
-            <td colspan="2" style="border-left: none; text-align: left; font-weight: bold; font-style: italic;">
-                {{ $terbilangWords }}
-            </td>
-        </tr>
-    </table>
-
-    <div class="footer-section">
-        <table class="signature-table">
-            <thead>
-                <tr>
-                    <th>Direksi</th>
-                    <th>Posting</th>
-                    <th>Dibuat Oleh</th>
-                    <th>No Cek Penerimaan</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                </tr>
-            </tbody>
         </table>
 
-        <div class="right-signature-container">
-            <div class="right-signature-date">...... {{ $tahunFormatted }}</div>
-            <div class="right-signature-title">Yang Menerima,</div>
-            <div class="right-signature-name">....................</div>
-        </div>
+        <div class="divider"></div>
+
+        <table class="content-table">
+            <tr>
+                <td class="label-col">No. Kwitansi</td>
+                <td class="separator-col">:</td>
+                <td class="value-col">{{ trim($noKwitansi) }}</td>
+            </tr>
+            <tr>
+                <td class="label-col">Sudah terima dari</td>
+                <td class="separator-col">:</td>
+                <td class="value-col">{{ trim($diterimaDari) }}</td>
+            </tr>
+            <tr>
+                <td class="label-col">Banyaknya Uang</td>
+                <td class="separator-col">:</td>
+                <td class="value-col">
+                    <div class="amount-text-box">{{ $renderedAmountText }}</div>
+                </td>
+            </tr>
+            <tr>
+                <td class="label-col">Untuk pembayaran</td>
+                <td class="separator-col">:</td>
+                <td class="value-col">{{ trim($description) }}</td>
+            </tr>
+            @if (!empty($transferInfo))
+            <tr>
+                <td class="label-col">Via Transfer</td>
+                <td class="separator-col">:</td>
+                <td class="value-col">{{ trim($transferInfo) }}</td>
+            </tr>
+            @endif
+        </table>
+
+        <table class="footer-table">
+            <tr>
+                <td style="vertical-align: bottom;">
+                    <div class="amount-box">
+                        Rp{{ number_format($amountNumber, 0, ',', '.') }},00
+                    </div>
+                </td>
+                <td style="text-align: right; vertical-align: bottom;">
+                    <div class="signature-area">
+                        <p class="signature-date">Jakarta, {{ $renderedDate }}</p>
+                        <div class="signature-line">( {{ strtoupper(trim($namaYangMengambil)) }} )</div>
+                    </div>
+                </td>
+            </tr>
+        </table>
     </div>
 
-</body>
+@endforeach
 
+</body>
 </html>
