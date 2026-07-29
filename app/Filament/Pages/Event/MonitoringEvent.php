@@ -305,7 +305,8 @@ class MonitoringEvent extends Page implements HasTable
                     ),
             ])
             ->recordActions([
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->visible(auth()->user()->hasRole('SUPER_ADMIN')),
                 Action::make('sinkronisasi_tanggal')
                     ->label('Sinkronisasi tanggal pelaksanaan')
                     ->color('success')
@@ -329,7 +330,7 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('Ubah PIC')
                     ->color('warning')
                     ->icon('heroicon-o-user')
-                    ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
+                    // ->visible(fn() => auth()->user()->hasRole('SUPER_ADMIN'))
                     ->schema([
                         Select::make('id_employee')
                             ->label('PIC')
@@ -357,6 +358,7 @@ class MonitoringEvent extends Page implements HasTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->visible(auth()->user()->hasRole('SUPER_ADMIN')),
                 ]),
             ]);
     }
