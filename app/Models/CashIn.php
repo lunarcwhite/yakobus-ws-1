@@ -9,6 +9,7 @@ class CashIn extends Model
 {
     protected $fillable = [
         'id_tanggal_frekuensi_pelaksanaan_project',
+        'id_pengajuan_pencairan_anggaran',
         'jumlah_yang_dikembalikan',
         'jenis_pengembalian',
         'tanggal_pengembalian',
@@ -23,6 +24,11 @@ class CashIn extends Model
     public function tanggalFrekuensiPelaksanaanProject()
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tanggal_frekuensi_pelaksanaan_project');
+    }
+
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pengajuan_pencairan_anggaran');
     }
 
     public function buktiPenerimaan()
