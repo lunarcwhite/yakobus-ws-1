@@ -21,7 +21,8 @@ class ApprovalLpjsTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    ApprovalLpj::query(), 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja'
+                    ApprovalLpj::query(),
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja'
                 )
             )
             ->columns([
@@ -34,9 +35,18 @@ class ApprovalLpjsTable
                     ->formatStateUsing(function ($state) {
                         if (!$state) return '-';
                         $months = [
-                            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                            1 => 'Januari',
+                            2 => 'Februari',
+                            3 => 'Maret',
+                            4 => 'April',
+                            5 => 'Mei',
+                            6 => 'Juni',
+                            7 => 'Juli',
+                            8 => 'Agustus',
+                            9 => 'September',
+                            10 => 'Oktober',
+                            11 => 'November',
+                            12 => 'Desember'
                         ];
                         $monthNum = (int) date('n', strtotime($state));
                         return $months[$monthNum] ?? $state;
@@ -64,7 +74,7 @@ class ApprovalLpjsTable
                 CheckboxColumn::make('status_under_review')
                     ->label('Status Under Review')
                     ->sortable()
-                    ->disabled(fn ($record) => ! $record->status_lpj)
+                    ->disabled(fn($record) => ! $record->status_lpj)
                     ->afterStateUpdated(function ($record, $state) {
                         $record->stamp_waktu_under_review = $state ? now() : null;
                         $record->save();
@@ -76,7 +86,7 @@ class ApprovalLpjsTable
                 CheckboxColumn::make('status_approved')
                     ->label('Status Approved')
                     ->sortable()
-                    ->disabled(fn ($record) => ! $record->status_under_review)
+                    ->disabled(fn($record) => ! $record->status_under_review)
                     ->beforeStateUpdated(function ($record, $state) {
                         if (! $record->status_under_review) {
 
@@ -111,7 +121,7 @@ class ApprovalLpjsTable
                 //     ->preload(),
 
             ])
-            ->recordUrl(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', $record->tanggalFrekuensi->realisasiAnggaran->first()?->id))
+            ->recordUrl(fn($record) => route('filament.admin.resources.realisasi-anggarans.view', $record->tanggalFrekuensi->realisasiAnggaran->first()?->id))
             ->recordActions([
                 // ViewAction::make(),
                 // EditAction::make(),
@@ -121,6 +131,5 @@ class ApprovalLpjsTable
                 //     DeleteBulkAction::make(),
                 // ]),
             ]);
-
     }
 }
