@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput;
+use App\Enums\StatusApprovalProposal;
 use Illuminate\Support\Facades\DB;
 
 class ViewLpj extends ViewRecord
@@ -131,9 +132,12 @@ class ViewLpj extends ViewRecord
                 ->visible(false),
 
             Action::make('go_to_pelaksanaan')
-                ->label('Pelaksanaan Event')
-                ->color('success')
+                ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'Pelaksanaan Event' : 'Pelaksanaan Event ⚠️')
+                ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
                 ->icon('heroicon-m-arrow-left')
+                ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
+                    ? 'Kembali ke halaman pelaksanaan event'
+                    : 'Pelaksanaan event belum disubmit. Submit pelaksanaan agar bisa submit LPJ.')
                 ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
 
             Action::make('submit_lpj')
@@ -145,16 +149,21 @@ class ViewLpj extends ViewRecord
                 })
                 ->color('info')
                 ->icon('heroicon-o-check-circle')
-                ->disabled(function (Model $record) {
+                ->visible(function (Model $record) {
                     if ($record->lpj_submitted_at === null) {
-                        return false;
+                        return true;
                     }
                     if ($record->approvalLpj?->status_approved?->isRejected()) {
-                        return false;
+                        return true;
                     }
-                    return true;
+                    return false;
                 })
+                ->disabled(fn(Model $record) => $record->pelaksanaan_submitted_at === null)
                 ->tooltip(function (Model $record) {
+                    if ($record->pelaksanaan_submitted_at === null) {
+                        return 'Pelaksanaan event belum disubmit. Klik tombol "Pelaksanaan Event ⚠️" untuk submit pelaksanaan terlebih dahulu.';
+                    }
+
                     $prefix = '';
                     if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
                         $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
@@ -163,11 +172,8 @@ class ViewLpj extends ViewRecord
                         }
                     }
 
-                    if ($record->lpj_submitted_at !== null) {
-                        if ($record->approvalLpj?->status_approved?->isRejected()) {
-                            return $prefix . 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
-                        }
-                        return 'LPJ event sudah disubmit.';
+                    if ($record->lpj_submitted_at !== null && $record->approvalLpj?->status_approved?->isRejected()) {
+                        return $prefix . 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
                     }
 
                     return $prefix . 'Submit Laporan Pertanggungjawaban (LPJ) Event';
@@ -378,6 +384,29 @@ class ViewLpj extends ViewRecord
                     $this->record->refresh();
                 }),
 
+            Action::make('status_lpj_indicator')
+                ->label(function (Model $record) {
+                    $status = $record->approvalLpj?->status_approved;
+
+                    if ($status instanceof StatusApprovalProposal) {
+                        return $status->getLabel();
+                    }
+
+                    return 'Belum Disubmit';
+                })
+                ->color(function (Model $record) {
+                    $status = $record->approvalLpj?->status_approved;
+
+                    if ($status instanceof StatusApprovalProposal) {
+                        return $status->getColor();
+                    }
+
+                    return 'gray';
+                })
+                ->visible(fn(Model $record) => $record->lpj_submitted_at !== null
+                    && !$record->approvalLpj?->status_approved?->isRejected())
+                ->disabled(),
+
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')
@@ -504,6 +533,10 @@ class ViewLpj extends ViewRecord
                                     ->color('success')
                                     ->weight('bold')
                                     ->visible(fn($record) => $record->lpj_submitted_at !== null),
+                                TextEntry::make('approvalLpj.status_approved')
+                                    ->label('Status LPJ')
+                                    ->badge()
+                                    ->visible(fn($record) => $record->approvalLpj?->status_approved !== null),
                             ]),
                         Grid::make(2)
                             ->schema([

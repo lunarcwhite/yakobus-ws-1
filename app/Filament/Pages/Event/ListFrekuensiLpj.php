@@ -53,7 +53,7 @@ class ListFrekuensiLpj extends Page implements HasTable
         return $table
             ->query(
                 TanggalFrekuensiPelaksanaanProject::query()
-                    ->whereNotNull('pelaksanaan_submitted_at')
+                    // ->whereNotNull('pelaksanaan_submitted_at')
                     ->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED)
                     ->when($this->record, function (Builder $query) {
                         return $query->where('id_tanggal_pelaksanaan_kegiatan', $this->record);
@@ -115,6 +115,10 @@ class ListFrekuensiLpj extends Page implements HasTable
                 TextColumn::make('employee.nama')
                     ->label('PIC')
                     ->searchable(),
+                TextColumn::make('approvalLpj.status_approved')
+                    ->label('Status LPJ')
+                    ->badge()
+                    ->alignCenter(),
             ])
             ->recordActions([
                 ViewAction::make()
