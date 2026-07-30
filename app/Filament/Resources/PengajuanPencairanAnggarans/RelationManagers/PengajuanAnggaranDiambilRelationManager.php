@@ -83,7 +83,8 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                             ->default(function () {
                                 $parent = $this->getOwnerRecord();
                                 $alreadyTaken = $parent->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
-                                return $parent->total_pencairan - $alreadyTaken;
+                                $alreadyReturned = $parent->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+                                return max(0, $parent->total_pencairan - $alreadyTaken - $alreadyReturned);
                             })
                             ->live(onBlur: true)
                             ->moneyInput()
@@ -91,7 +92,9 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                                 fn($record) => function (string $attribute, $value, $fail) use ($record) {
                                     $value = (int) str_replace(',', '', $value);
                                     $parent = $this->getOwnerRecord();
-                                    $max = $parent->total_pencairan;
+                                    // Max yang bisa diambil = total_pencairan − sudah dikembalikan (CashIn pencairan).
+                                    // Cegah PIC ambil kembali cash yang sudah di-return ke kas (sisa negatif).
+                                    $max = $parent->total_pencairan - $parent->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
 
                                     $alreadyTaken = $parent->pengajuanAnggaranDiambil()
                                         ->when($record, fn($q) => $q->where('id', '!=', $record->id))
@@ -99,7 +102,7 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
 
                                     if (($alreadyTaken + $value) > $max) {
                                         $remaining = $max - $alreadyTaken;
-                                        $fail("Jumlah yang diambil melebihi sisa anggaran yang tersedia (Sisa: IDR " . number_format($remaining, 0, ',', '.') . ")");
+                                        $fail("Jumlah yang diambil melebihi sisa anggaran yang tersedia (Sisa: IDR " . number_format(max(0, $remaining), 0, ',', '.') . ")");
                                     }
                                 },
                             ])
@@ -146,9 +149,10 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                             return false;
                         }
 
-                        // 2. Belum diambil semua
+                        // 2. Masih ada sisa = total − diambil − dikembalikan (CashIn pencairan)
                         $totalTaken = $record->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
-                        return $totalTaken < $record->total_pencairan;
+                        $totalReturned = $record->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+                        return ($totalTaken + $totalReturned) < $record->total_pencairan;
                     }),
             ])
             ->recordActions([

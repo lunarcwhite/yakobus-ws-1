@@ -6,6 +6,7 @@ use App\Enums\StatusApproval;
 use App\Enums\StatusInputProject;
 use App\Filament\Actions\AjukanProgramKerjaAction;
 use App\Filament\Actions\ExecutiveDirectorNotesAction;
+use App\Filament\Actions\UpdateRaciAction;
 use App\Filament\Components\Fields\StatusKepemilikanText;
 use App\Utils\Budget\DisplayBudgetProjectHelper;
 use App\Utils\ProgramKerja\DisplayProjectHelper;
@@ -558,6 +559,7 @@ class ProgramKerjasTable
                         );
                     }),
                 AjukanProgramKerjaAction::make()->successRedirectUrl(ProgramKerjaResource::getUrl('index')),
+                UpdateRaciAction::make(),
             ])
             ->defaultSort('created_at', 'desc')
             ->toolbarActions([

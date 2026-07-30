@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput;
+use App\Enums\StatusApprovalProposal;
 use Illuminate\Support\Facades\DB;
 
 class ViewLpj extends ViewRecord
@@ -127,12 +128,16 @@ class ViewLpj extends ViewRecord
 
                     $this->dispatch('refreshRelation');
                 })
-                ->visible(fn(Model $record) => $record->lpj_submitted_at === null),
+                // ponytail: hidden — alur penggunaan budget sudah digantikan migrasi realisasi. Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
+                ->visible(false),
 
             Action::make('go_to_pelaksanaan')
-                ->label('Pelaksanaan Event')
-                ->color('success')
+                ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'Pelaksanaan Event' : 'Pelaksanaan Event ⚠️')
+                ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
                 ->icon('heroicon-m-arrow-left')
+                ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
+                    ? 'Kembali ke halaman pelaksanaan event'
+                    : 'Pelaksanaan event belum disubmit. Submit pelaksanaan agar bisa submit LPJ.')
                 ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
 
             Action::make('submit_lpj')
@@ -144,16 +149,21 @@ class ViewLpj extends ViewRecord
                 })
                 ->color('info')
                 ->icon('heroicon-o-check-circle')
-                ->disabled(function (Model $record) {
+                ->visible(function (Model $record) {
                     if ($record->lpj_submitted_at === null) {
-                        return false;
+                        return true;
                     }
                     if ($record->approvalLpj?->status_approved?->isRejected()) {
-                        return false;
+                        return true;
                     }
-                    return true;
+                    return false;
                 })
+                ->disabled(fn(Model $record) => $record->pelaksanaan_submitted_at === null)
                 ->tooltip(function (Model $record) {
+                    if ($record->pelaksanaan_submitted_at === null) {
+                        return 'Pelaksanaan event belum disubmit. Klik tombol "Pelaksanaan Event ⚠️" untuk submit pelaksanaan terlebih dahulu.';
+                    }
+
                     $prefix = '';
                     if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
                         $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
@@ -162,11 +172,8 @@ class ViewLpj extends ViewRecord
                         }
                     }
 
-                    if ($record->lpj_submitted_at !== null) {
-                        if ($record->approvalLpj?->status_approved?->isRejected()) {
-                            return $prefix . 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
-                        }
-                        return 'LPJ event sudah disubmit.';
+                    if ($record->lpj_submitted_at !== null && $record->approvalLpj?->status_approved?->isRejected()) {
+                        return $prefix . 'Submit ulang Laporan Pertanggungjawaban (LPJ) Event';
                     }
 
                     return $prefix . 'Submit Laporan Pertanggungjawaban (LPJ) Event';
@@ -187,33 +194,35 @@ class ViewLpj extends ViewRecord
                     $minTanggal = $tanggalSelesai ? \Illuminate\Support\Carbon::parse($tanggalSelesai)->addDay() : null;
                     $maxTanggal = $tanggalSelesai ? \Illuminate\Support\Carbon::parse($tanggalSelesai)->addWeeks(2) : null;
 
-                    $record->update([
-                        'lpj_submitted_at' => now(),
-                    ]);
-                    $this->record->refresh();
-                    $record->refresh();
+                    DB::transaction(function () use ($record, $employeeId, $minTanggal, $maxTanggal) {
+                        $record->update([
+                            'lpj_submitted_at' => now(),
+                        ]);
+                        $this->record->refresh();
+                        $record->refresh();
 
-                    \App\Models\ApprovalLpj::updateOrCreate(
-                        ['id_tgl_frekuensi' => $record->id],
-                        ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN]
-                    );
+                        \App\Models\ApprovalLpj::updateOrCreate(
+                            ['id_tgl_frekuensi' => $record->id],
+                            ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN]
+                        );
 
-                    \App\Models\LinimasaEventFrekuensi::updateOrCreate(
-                        [
-                            'id_tgl_frekuensi' => $record->id,
-                            'kegiatan' => 'Submit LPJ Event',
-                            'input_phase' => 'Reporting and Evaluation',
-                        ],
-                        [
-                            'id_employee' => $employeeId,
-                            'rencana_mulai' => $minTanggal,
-                            'rencana_selesai' => $maxTanggal,
-                            'output' => 'LPJ Event terupdate',
-                            'status' => 1,
-                            'aktual_selesai' => now(),
-                            'slug' => "{$record->id}/lpj",
-                        ]
-                    );
+                        \App\Models\LinimasaEventFrekuensi::updateOrCreate(
+                            [
+                                'id_tgl_frekuensi' => $record->id,
+                                'kegiatan' => 'Submit LPJ Event',
+                                'input_phase' => 'Reporting and Evaluation',
+                            ],
+                            [
+                                'id_employee' => $employeeId,
+                                'rencana_mulai' => $minTanggal,
+                                'rencana_selesai' => $maxTanggal,
+                                'output' => 'LPJ Event terupdate',
+                                'status' => 1,
+                                'aktual_selesai' => now(),
+                                'slug' => "{$record->id}/lpj",
+                            ]
+                        );
+                    });
 
                     Notification::make()
                         ->title('Berhasil!')
@@ -261,6 +270,7 @@ class ViewLpj extends ViewRecord
                 ->label('Approve LPJ')
                 ->color('success')
                 ->icon('heroicon-o-check-circle')
+                ->modalWidth('3xl')
                 ->requiresConfirmation()
                 ->visible(function (Model $record) {
                     $user = auth()->user();
@@ -274,9 +284,18 @@ class ViewLpj extends ViewRecord
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
+                    if ($user->hasRole('PLH') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                        return true;
+                    }
                     return false;
                 })
-                ->action(function (Model $record) {
+                ->schema(function (Model $record) {
+                    if (auth()->user()?->hasRole('PLH')) {
+                        return \App\Filament\Resources\ApprovalLpjs\Schemas\SisaCashInSchema::make($record);
+                    }
+                    return [];
+                })
+                ->action(function (Model $record, array $data) {
                     $user = auth()->user();
                     $approval = $record->approvalLpj;
                     if (!$approval) {
@@ -288,11 +307,20 @@ class ViewLpj extends ViewRecord
                             'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'stamp_waktu_under_review' => now(),
                         ]);
-                    } else {
+                    } elseif ($user->hasRole('KEUANGAN')) {
+                        // KEUANGAN approve -> eskalasi ke PLH (Executive Director). Bukan terminal.
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
                             'stamp_waktu_approved' => now(),
                         ]);
+                    } elseif ($user->hasRole('PLH')) {
+                        // PLH approve -> terminal. CashIn sisa budget & sisa pencairan dibuat di sini.
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                            'stamp_waktu_executive_director' => now(),
+                        ]);
+
+                        \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record, $data);
                     }
 
                     Notification::make()
@@ -321,6 +349,9 @@ class ViewLpj extends ViewRecord
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
+                    if ($user->hasRole('PLH') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                        return true;
+                    }
                     return false;
                 })
                 ->action(function (Model $record) {
@@ -334,9 +365,13 @@ class ViewLpj extends ViewRecord
                         $approval->update([
                             'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                         ]);
-                    } else {
+                    } elseif ($user->hasRole('KEUANGAN')) {
                         $approval->update([
                             'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE,
+                        ]);
+                    } elseif ($user->hasRole('PLH')) {
+                        $approval->update([
+                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
                         ]);
                     }
 
@@ -349,13 +384,36 @@ class ViewLpj extends ViewRecord
                     $this->record->refresh();
                 }),
 
+            Action::make('status_lpj_indicator')
+                ->label(function (Model $record) {
+                    $status = $record->approvalLpj?->status_approved;
+
+                    if ($status instanceof StatusApprovalProposal) {
+                        return $status->getLabel();
+                    }
+
+                    return 'Belum Disubmit';
+                })
+                ->color(function (Model $record) {
+                    $status = $record->approvalLpj?->status_approved;
+
+                    if ($status instanceof StatusApprovalProposal) {
+                        return $status->getColor();
+                    }
+
+                    return 'gray';
+                })
+                ->visible(fn(Model $record) => $record->lpj_submitted_at !== null
+                    && !$record->approvalLpj?->status_approved?->isRejected())
+                ->disabled(),
+
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')
                 ->icon('heroicon-m-arrow-left')
                 ->url(function (Model $record): string {
                     $user = auth()->user();
-                    if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN'))) {
+                    if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN') || $user->hasRole('PLH'))) {
                         return \App\Filament\Pages\Event\ApprovalLpj::getUrl();
                     }
                     return ListFrekuensiLpj::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
@@ -475,6 +533,10 @@ class ViewLpj extends ViewRecord
                                     ->color('success')
                                     ->weight('bold')
                                     ->visible(fn($record) => $record->lpj_submitted_at !== null),
+                                TextEntry::make('approvalLpj.status_approved')
+                                    ->label('Status LPJ')
+                                    ->badge()
+                                    ->visible(fn($record) => $record->approvalLpj?->status_approved !== null),
                             ]),
                         Grid::make(2)
                             ->schema([

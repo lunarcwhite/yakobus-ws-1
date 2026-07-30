@@ -281,7 +281,7 @@
                 <td style="width: 15%;">
                     {{ $item->keterangan ?? '-' }}
                     @if($item->id_pencairan_anggaran)
-                        <br><span style="font-size: 7.5px; color: #0284c7; font-weight: bold;">[Auto-Sync Transfer]</span>
+                    <br><span style="font-size: 7.5px; color: #0284c7; font-weight: bold;">[Auto-Sync Transfer]</span>
                     @endif
                 </td>
                 <td style="width: 10%;">{{ $item->notaRealisasiAnggaran->nama_nota ?? '-' }}</td>
@@ -329,7 +329,7 @@
         </table>
     </div>
 
-    <div class="date-section">
+    <!-- <div class="date-section">
         JAKARTA, {{ now()->translatedFormat('d F Y') }}
     </div>
 
@@ -355,10 +355,10 @@
                 <div>PELAKSANA HARIAN (ED)</div>
             </td>
         </tr>
-    </table>
+    </table> -->
 
     <div class="footer-note">
-        Dicetak otomatis pada: {{ now()->translatedFormat('d/m/Y H:i:s') }}
+        Dicetak pada: {{ now()->translatedFormat('d/m/Y H:i:s') }}
     </div>
 
 </body>

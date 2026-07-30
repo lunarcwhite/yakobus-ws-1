@@ -138,6 +138,7 @@ class BudgetPhaseCalculator
             ->selectRaw('COALESCE(SUM(total_amount), 0)');
     }
 
+    // ponytail: fase Pelaksanaan (Execution) sudah tidak ditampilkan di Dashboard Anggaran karena alur penggunaan anggaran digantikan Realisasi di LPJ. Method tetap dipertahankan untuk backward compatibility query internal (BudgetStat, dll). Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
     /**
      * Menghitung total anggaran fase Pelaksanaan (PenggunaanAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
      *
@@ -166,6 +167,7 @@ class BudgetPhaseCalculator
         return (float) $query->sum('jumlah');
     }
 
+    // ponytail: fase Pelaksanaan (Execution) sudah tidak ditampilkan di Dashboard Anggaran. Subquery tetap dipertahankan untuk BudgetStat::getBudgetPhases() aggregate internal. Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
     /**
      * Subquery untuk mendapatkan aggregate budget pelaksanaan (PenggunaanAnggaran) secara efisien.
      */

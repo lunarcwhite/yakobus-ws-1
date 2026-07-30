@@ -19,6 +19,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
     case DIREJECT_EXECUTIVE_DIRECTOR = 9;
     case DIAJUKAN_KE_YAYASAN = 10;
     case DIREJECT_YAYASAN = 11;
+    case DIAPPROVE_EXECUTIVE_DIRECTOR = 12;
 
     public function getLabel(): ?string
     {
@@ -39,6 +40,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
             self::DIREJECT_EXECUTIVE_DIRECTOR => 'Rejected by Executive Director',
             self::DIAJUKAN_KE_YAYASAN => 'Submitted to Foundation',
             self::DIREJECT_YAYASAN => 'Rejected by Foundation',
+            self::DIAPPROVE_EXECUTIVE_DIRECTOR => 'Approved by Executive Director',
         };
     }
 
@@ -50,7 +52,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
 
         return match ($this) {
             self::DIAJUKAN, self::DIAJUKAN_KE_FINANCE, self::DIAJUKAN_KE_FINANCE_OLEH_UNIT, self::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, self::DIAJUKAN_KE_YAYASAN => 'info',
-            self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_UNIT => 'success',
+            self::DIAPPROVE_FINANCE, self::DIAPPROVE_KEPALA_UNIT, self::DIAPPROVE_UNIT, self::DIAPPROVE_EXECUTIVE_DIRECTOR => 'success',
             self::DIREJECT_FINANCE, self::DIREJECT_KEPALA_UNIT, self::DIREJECT_EXECUTIVE_DIRECTOR, self::DIREJECT_YAYASAN => 'danger',
         };
     }

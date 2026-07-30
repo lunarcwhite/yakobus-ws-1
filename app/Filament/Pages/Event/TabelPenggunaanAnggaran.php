@@ -40,6 +40,9 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'Penggunaan Budget';
 
+    // ponytail: alur Penggunaan Budget sudah digantikan Realisasi Anggaran di LPJ. Page tetap ada (archive), hanya disembunyikan dari sidebar. Hapus class saat model benar-benar dipensiunkan.
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function table(Table $table): Table
     {
         $query = TanggalPelaksanaanKegiatan::with([

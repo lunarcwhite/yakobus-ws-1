@@ -44,7 +44,6 @@ class BudgetStatsOverview extends BaseWidget
         $totalDesain = (float) $phases->sum('desain');
         $totalRencana = (float) $phases->sum('perencanaan');
         $totalPersiapan = (float) $phases->sum('persiapan');
-        $totalPelaksanaan = (float) $phases->sum('pelaksanaan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
         $sisa = max(0.0, $totalRencana - $totalPersiapan);
@@ -81,10 +80,6 @@ class BudgetStatsOverview extends BaseWidget
             Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
                 ->description('Total pencairan dana disetujui')
                 ->color('warning'),
-
-            Stat::make('Total Penggunaan Budget (Implementation)', FormatAngkaJadiMataUang::rupiah($totalPelaksanaan))
-                ->description('Total penggunaan budget')
-                ->color('info'),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')

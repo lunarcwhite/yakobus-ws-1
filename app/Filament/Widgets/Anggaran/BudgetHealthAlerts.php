@@ -69,9 +69,10 @@ class BudgetHealthAlerts extends TableWidget
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
                 BudgetPhaseCalculator::applyFilters($innerQuery, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
+                $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
                 $innerQuery
                     ->addSelect([
-                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, false, $onlyBos),
+                        'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
                     ])

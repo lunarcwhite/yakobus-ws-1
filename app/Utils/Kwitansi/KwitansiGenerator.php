@@ -5,6 +5,7 @@ namespace App\Utils\Kwitansi;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PengajuanAnggaranDiterima;
 use App\Models\PengajuanAnggaranDiambil;
+use App\Models\CashIn;
 use Illuminate\Support\Carbon;
 
 class KwitansiGenerator
@@ -91,5 +92,37 @@ class KwitansiGenerator
         $seqNum = str_pad($nextNum, 3, '0', STR_PAD_LEFT);
 
         return "{$seqNum}/{$unitCode}/{$schoolYear}/{$monthRoman}/{$year}";
+    }
+
+    public static function generateForCashIn(CashIn $record)
+    {
+        $programKerja = $record->tanggalFrekuensiPelaksanaanProject
+            ?->tanggalPelaksanaanKegiatan
+            ?->programKerja;
+
+        $org = $programKerja?->organization;
+        $unitCode = $org ? $org->nama_organization : 'UNIT';
+
+        $tp = $programKerja?->tahunPelajaran;
+        $schoolYear = $tp ? self::formatTahunAjaran($tp->tahun_pelajaran) : '2627';
+
+        $dateStr = $record->tanggal_pengembalian ?: now();
+        $date = Carbon::parse($dateStr);
+        $monthRoman = self::toRoman($date->format('n'));
+        $year = $date->format('Y');
+
+        $lpjUnit = 'LPJ-' . $unitCode;
+        $prefix = "%/" . $lpjUnit . "/" . $schoolYear . "/%";
+        $existing = CashIn::where('no_lpj', 'like', $prefix)
+            ->pluck('no_lpj')
+            ->map(function ($no) {
+                $parts = explode('/', $no);
+                return is_numeric($parts[0]) ? (int)$parts[0] : 0;
+            });
+
+        $nextNum = $existing->max() + 1;
+        $seqNum = str_pad($nextNum, 3, '0', STR_PAD_LEFT);
+
+        return "{$seqNum}/{$lpjUnit}/{$schoolYear}/{$monthRoman}/{$year}";
     }
 }

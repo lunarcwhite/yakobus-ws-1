@@ -116,7 +116,6 @@ class MonitoringBudget extends TableWidget
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
-                        'budget_pelaksanaan' => BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos),
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
@@ -190,14 +189,6 @@ class MonitoringBudget extends TableWidget
                     ->sortable(false)
                     ->tooltip('Klik untuk melihat rincian budget persiapan')
                     ->action(EventBudgetDetailsHelper::getPreparationBudgetDetailsAction()),
-                TextColumn::make('budget_pelaksanaan')
-                    ->label('Execution Budget')
-                    ->state(fn($record) => (float) ($record->budget_pelaksanaan ?? 0))
-                    ->money('IDR', locale: 'id')
-                    ->alignEnd()
-                    ->sortable()
-                    ->tooltip('Klik untuk melihat rincian budget pelaksanaan')
-                    ->action(EventBudgetDetailsHelper::getExecutionBudgetDetailsAction()),
                 TextColumn::make('budget_pelaporan')
                     ->label('Reporting Budget')
                     ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))

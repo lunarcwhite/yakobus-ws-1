@@ -9,11 +9,13 @@ class CashIn extends Model
 {
     protected $fillable = [
         'id_tanggal_frekuensi_pelaksanaan_project',
+        'id_pengajuan_pencairan_anggaran',
         'jumlah_yang_dikembalikan',
         'jenis_pengembalian',
         'tanggal_pengembalian',
         'id_bukti_penerimaan',
         'sumber_pengembalian',
+        'no_lpj',
     ];
 
     protected $casts = [
@@ -23,6 +25,11 @@ class CashIn extends Model
     public function tanggalFrekuensiPelaksanaanProject()
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tanggal_frekuensi_pelaksanaan_project');
+    }
+
+    public function pengajuanPencairanAnggaran()
+    {
+        return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pengajuan_pencairan_anggaran');
     }
 
     public function buktiPenerimaan()
@@ -49,6 +56,11 @@ class CashIn extends Model
                     ]);
                     $model->id_bukti_penerimaan = $bukti->id;
                 }
+            }
+
+            // Auto generate No. LPJ (kwitansi receipt)
+            if (empty($model->no_lpj)) {
+                $model->no_lpj = \App\Utils\Kwitansi\KwitansiGenerator::generateForCashIn($model);
             }
         });
     }

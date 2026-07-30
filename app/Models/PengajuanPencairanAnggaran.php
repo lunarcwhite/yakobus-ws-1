@@ -70,6 +70,15 @@ class PengajuanPencairanAnggaran extends Model
         return $this->hasMany(PengajuanAnggaranDiambil::class, 'id_pengajuan_pencairan_anggaran', 'id');
     }
 
+    /**
+     * CashIn pengembalian sisa pencairan (sumber_pengembalian='pencairan') yang link ke pencairan ini.
+     */
+    public function pengembalianCashIns()
+    {
+        return $this->hasMany(CashIn::class, 'id_pengajuan_pencairan_anggaran', 'id')
+            ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN);
+    }
+
     public function catatanPengajuanPencairanAnggaran()
     {
         return $this->hasMany(CatatanPengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');

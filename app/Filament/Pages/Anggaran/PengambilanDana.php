@@ -2,13 +2,23 @@
 
 namespace App\Filament\Pages\Anggaran;
 
+use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\PengajuanPencairanAnggaran;
+use App\Models\TransferCashIn;
+use App\Utils\Budget\LpjBudgetHelper;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use Filament\Pages\Page;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -16,6 +26,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 use Filament\Schemas\Components\Tabs\Tab;
 
@@ -47,7 +59,10 @@ class PengambilanDana extends Page implements HasTable
 
     public function getTabs(): array
     {
-        $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+        // sisa = total_pencairan − Σ diambil PIC − Σ CashIn pengembalian pencairan
+        $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
+        $sisaSql = "total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         return [
             'Belum Diambil / Diambil Sebagian' => Tab::make()
@@ -56,7 +71,7 @@ class PengambilanDana extends Page implements HasTable
                     PengajuanPencairanAnggaran::query()
                         ->where('jenis_pencairan_anggaran', 'Cash')
                         ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                        ->whereRaw("total_pencairan > {$subquerySql}")
+                        ->whereRaw("{$sisaSql} > 0")
                         ->count()
                 ),
             'Diambil Semua' => Tab::make()
@@ -65,7 +80,7 @@ class PengambilanDana extends Page implements HasTable
                     PengajuanPencairanAnggaran::query()
                         ->where('jenis_pencairan_anggaran', 'Cash')
                         ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                        ->whereRaw("total_pencairan <= {$subquerySql}")
+                        ->whereRaw("{$sisaSql} <= 0")
                         ->count()
                 ),
         ];
@@ -77,11 +92,13 @@ class PengambilanDana extends Page implements HasTable
             ->where('jenis_pencairan_anggaran', 'Cash')
             ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
 
-        $subquerySql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+        $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
+        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
+        $sisaSql = "total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         match ($this->activeTab) {
-            'Belum Diambil / Diambil Sebagian' => $query->whereRaw("total_pencairan > {$subquerySql}"),
-            'Diambil Semua' => $query->whereRaw("total_pencairan <= {$subquerySql}"),
+            'Belum Diambil / Diambil Sebagian' => $query->whereRaw("{$sisaSql} > 0"),
+            'Diambil Semua' => $query->whereRaw("{$sisaSql} <= 0"),
             default => null,
         };
 
@@ -93,7 +110,8 @@ class PengambilanDana extends Page implements HasTable
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
-                ])->withSum('pengajuanAnggaranDiambil', 'jumlah_anggaran_yang_diambil');
+                ])->withSum('pengajuanAnggaranDiambil', 'jumlah_anggaran_yang_diambil')
+                    ->withSum('pengembalianCashIns', 'jumlah_yang_dikembalikan');
             })
             ->columns([
                 TextColumn::make('tanggal_dibutuhkan')
@@ -142,10 +160,18 @@ class PengambilanDana extends Page implements HasTable
                     ->alignEnd()
                     ->placeholder('Rp 0')
                     ->sortable(),
+                TextColumn::make('pengembalian_cash_ins_sum_jumlah_yang_dikembalikan')
+                    ->label('Dikembalikan')
+                    ->money('IDR', locale: 'id')
+                    ->alignEnd()
+                    ->placeholder('Rp 0')
+                    ->sortable(),
                 TextColumn::make('sisa_anggaran')
                     ->label('Sisa')
                     ->state(function ($record) {
-                        return $record->total_pencairan - ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
+                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
+                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
+                        return $record->total_pencairan - $taken - $returned;
                     })
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
@@ -155,8 +181,9 @@ class PengambilanDana extends Page implements HasTable
                     ->label('Status')
                     ->state(function ($record) {
                         $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
-                        $sisa = $record->total_pencairan - $taken;
-                        if ($taken == 0) {
+                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
+                        $sisa = $record->total_pencairan - $taken - $returned;
+                        if ($taken == 0 && $returned == 0) {
                             return 'Belum Diambil';
                         }
                         if ($sisa > 0) {
@@ -214,7 +241,116 @@ class PengambilanDana extends Page implements HasTable
                     ->icon('heroicon-o-banknotes')
                     ->color('info')
                     ->url(fn(PengajuanPencairanAnggaran $record) => PengajuanPencairanAnggaranResource::getUrl('view', ['record' => $record])),
+                Action::make('cashIn')
+                    ->label('Cash In')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('success')
+                    ->modalWidth('2xl')
+                    ->visible(function (PengajuanPencairanAnggaran $record) {
+                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
+                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
+                        return $record->total_pencairan - $taken - $returned > 0;
+                    })
+                    ->schema(function (PengajuanPencairanAnggaran $record) {
+                        $sisa = LpjBudgetHelper::calculateSisaPencairanBelumDiambilPerPencairan($record);
+
+                        return [
+                            Placeholder::make('sisa_info')
+                                ->label('Sisa yang bisa dikembalikan')
+                                ->content(new HtmlString(
+                                    "<strong>Rp " . number_format(max(0.0, $sisa), 0, ',', '.') . "</strong>"
+                                )),
+                            Select::make('jenis_pengembalian')
+                                ->label('Jenis Pengembalian')
+                                ->options(JenisPengembalian::class)
+                                ->default(JenisPengembalian::CASH)
+                                ->live()
+                                ->required(),
+                            DatePicker::make('tanggal_pengembalian')
+                                ->label('Tanggal Pengembalian')
+                                ->default(now())
+                                ->displayFormat('d M Y')
+                                ->native(false)
+                                ->required(),
+                            Select::make('nama_bank')
+                                ->label('Nama Bank')
+                                ->options(['BCA' => 'BCA', 'CIMB' => 'CIMB', 'Mandiri' => 'Mandiri', 'Permata' => 'Permata'])
+                                ->visible(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian')))
+                                ->required(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian'))),
+                            TextInput::make('atas_nama')
+                                ->label('Atas Nama')
+                                ->visible(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian')))
+                                ->required(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian'))),
+                            TextInput::make('rekening_tujuan')
+                                ->label('Rekening Tujuan')
+                                ->visible(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian')))
+                                ->required(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian'))),
+                            DatePicker::make('tanggal_transfer')
+                                ->label('Tanggal Transfer')
+                                ->default(now())
+                                ->displayFormat('d M Y')
+                                ->native(false)
+                                ->visible(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian')))
+                                ->required(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian'))),
+                            FileUpload::make('bukti_transfer')
+                                ->label('Bukti Transfer')
+                                ->disk('public')
+                                ->directory('bukti-transfer-cash-in')
+                                ->visible(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian')))
+                                ->required(fn(Get $get) => isTransferPengembalian($get('jenis_pengembalian'))),
+                        ];
+                    })
+                    ->action(function (PengajuanPencairanAnggaran $record, array $data) {
+                        $cashIn = DB::transaction(function () use ($record, $data) {
+                            $cashIn = LpjBudgetHelper::processPencairanCashIn($record, $data);
+
+                            if (!$cashIn) {
+                                return null;
+                            }
+
+                            if (isTransferPengembalian($data['jenis_pengembalian'])) {
+                                TransferCashIn::create([
+                                    'id_cash_in' => $cashIn->id,
+                                    'nama_bank' => $data['nama_bank'] ?? null,
+                                    'atas_nama' => $data['atas_nama'] ?? null,
+                                    'rekening_tujuan' => $data['rekening_tujuan'] ?? null,
+                                    'tanggal_transfer' => $data['tanggal_transfer'] ?? null,
+                                    'bukti_transfer' => $data['bukti_transfer'] ?? null,
+                                ]);
+                            }
+
+                            return $cashIn;
+                        });
+
+                        if (!$cashIn) {
+                            Notification::make()
+                                ->title('Tidak ada sisa')
+                                ->body('Sisa pencairan untuk pengajuan ini sudah 0 atau sudah dikembalikan.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Cash In pengembalian sisa pencairan berhasil dibuat.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->striped();
     }
+}
+
+/**
+ * Cek apakah state jenis_pengembalian (bisa enum, int, atau string) = TRANSFER.
+ * Filament Select::options(Enum::class) mengembalikan instance enum, bukan scalar,
+ * jadi (int) cast langsung lempar ErrorException. Normalisasi via ->value bila enum.
+ */
+function isTransferPengembalian(mixed $state): bool
+{
+    if ($state instanceof JenisPengembalian) {
+        return $state === JenisPengembalian::TRANSFER;
+    }
+    return (int) $state === JenisPengembalian::TRANSFER->value;
 }

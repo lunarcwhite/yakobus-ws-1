@@ -20,7 +20,7 @@ class NotificationLpjApproval extends Component
     private function checkUserRole()
     {
         $user = Auth::user();
-        if (!$user || !$user->hasRole(['KEPALA_UNIT', 'KEUANGAN'])) {
+        if (!$user || !$user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH'])) {
             return false;
         }
         return true;
@@ -52,6 +52,15 @@ class NotificationLpjApproval extends Component
 
         if ($user->hasRole('KEUANGAN')) {
             return ApprovalLpj::where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                ->with([
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalFrekuensi.employee'
+                ])
+                ->get();
+        }
+
+        if ($user->hasRole('PLH')) {
+            return ApprovalLpj::where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR)
                 ->with([
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensi.employee'

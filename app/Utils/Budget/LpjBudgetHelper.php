@@ -3,10 +3,12 @@
 namespace App\Utils\Budget;
 
 use App\Models\AnggaranProgramKerja;
+use App\Models\CashIn;
 use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PengajuanAnggaranDiambil;
+use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
 
 class LpjBudgetHelper
@@ -83,6 +85,97 @@ class LpjBudgetHelper
         $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_PENCAIRAN)->sum('jumlah_yang_dikembalikan');
 
         return max(0.0, $sisa_pencairan - $total_returned);
+    }
+
+    /**
+     * Hitung sisa pencairan tunai (Cash) yang belum diambil, per pengajuan pencairan tunggal.
+     * Returnable = total_pencairan − Σ diambil PIC − Σ CashIn pengembalian pencairan untuk pencairan ini.
+     *
+     * Dipakai page PengambilanDana untuk cash in sisa pencairan lebih awal (tanpa tunggu LPJ approved).
+     */
+    public static function calculateSisaPencairanBelumDiambilPerPencairan(PengajuanPencairanAnggaran $pencairan): float
+    {
+        $diambil = (float) $pencairan->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
+        $returned = (float) $pencairan->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+
+        return max(0.0, (float) $pencairan->total_pencairan - $diambil - $returned);
+    }
+
+    /**
+     * Buat CashIn pengembalian sisa pencairan (sumber_pengembalian='pencairan') untuk satu pencairan.
+     * Dipanggil dari action "Cash In" di page PengambilanDana.
+     *
+     * $data: jenis_pengembalian (int|JenisPengembalian), tanggal_pengembalian (date|string).
+     * Return CashIn instance (supaya caller bisa buat TransferCashIn child bila transfer), atau null jika tidak ada sisa.
+     */
+    public static function processPencairanCashIn(PengajuanPencairanAnggaran $pencairan, array $data): ?CashIn
+    {
+        $sisa = self::calculateSisaPencairanBelumDiambilPerPencairan($pencairan);
+
+        if ($sisa <= 0) {
+            return null;
+        }
+
+        // Resolve id_tanggal_frekuensi_pelaksanaan_project (mirror syncTransferToRealisasi).
+        $frekuensiId = $pencairan->id_tgl_frekuensi;
+        if (!$frekuensiId && $pencairan->id_tanggal_pelaksanaan_kegiatan) {
+            $frekuensiId = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $pencairan->id_tanggal_pelaksanaan_kegiatan)
+                ->value('id');
+        }
+
+        if (!$frekuensiId) {
+            return null;
+        }
+
+        return CashIn::create([
+            'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensiId,
+            'id_pengajuan_pencairan_anggaran' => $pencairan->id,
+            'jumlah_yang_dikembalikan' => $sisa,
+            'jenis_pengembalian' => $data['jenis_pengembalian'] ?? JenisPengembalian::CASH->value,
+            'tanggal_pengembalian' => $data['tanggal_pengembalian'] ?? null,
+            'sumber_pengembalian' => self::SUMBER_PENCAIRAN,
+        ]);
+    }
+
+    /**
+     * Proses pembuatan CashIn untuk sisa budget LPJ & sisa pencairan belum diambil
+     * saat LPJ diapprove final (oleh PLH / Executive Director).
+     *
+     * $data berasal dari form modal SisaCashInSchema:
+     * - input_sisa_lpj_ke_cash_in (bool)
+     * - jenis_pengembalian_sisa_lpj (int|JenisPengembalian)
+     * - input_sisa_pencairan_ke_cash_in (bool)
+     * - jenis_pengembalian_sisa_pencairan (int|JenisPengembalian)
+     */
+    public static function processSisaCashInOnApprove(TanggalFrekuensiPelaksanaanProject $frekuensi, array $data): void
+    {
+        // Sisa budget LPJ -> CashIn (sumber_pengembalian = lpj)
+        if (!empty($data['input_sisa_lpj_ke_cash_in'])) {
+            $sisa_budget = self::calculateSisaBudgetLPJ($frekuensi);
+
+            if ($sisa_budget > 0) {
+                CashIn::create([
+                    'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+                    'jumlah_yang_dikembalikan' => $sisa_budget,
+                    'jenis_pengembalian' => $data['jenis_pengembalian_sisa_lpj'] ?? JenisPengembalian::CASH->value,
+                    'sumber_pengembalian' => self::SUMBER_LPJ,
+                ]);
+            }
+        }
+
+        // Sisa pencairan belum diambil -> CashIn (sumber_pengembalian = pencairan)
+        if (!empty($data['input_sisa_pencairan_ke_cash_in'])) {
+            $sisa_pencairan = self::calculateSisaPencairanBelumDiambil($frekuensi);
+
+            if ($sisa_pencairan > 0) {
+                CashIn::create([
+                    'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+                    'jumlah_yang_dikembalikan' => $sisa_pencairan,
+                    'jenis_pengembalian' => $data['jenis_pengembalian_sisa_pencairan'] ?? JenisPengembalian::CASH->value,
+                    'sumber_pengembalian' => self::SUMBER_PENCAIRAN,
+                ]);
+            }
+        }
     }
 
     /**

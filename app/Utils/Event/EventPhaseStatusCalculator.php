@@ -229,14 +229,14 @@ class EventPhaseStatusCalculator
             }
 
             if ($approvalLpj) {
-                $val = $approvalLpj->status_approved instanceof \UnitEnum 
-                    ? $approvalLpj->status_approved->name 
+                $val = $approvalLpj->status_approved instanceof \UnitEnum
+                    ? $approvalLpj->status_approved->name
                     : (string) $approvalLpj->status_approved;
 
                 return match ($val) {
-                    'DIAPPROVE_PLH' => 'success',
-                    'DIAPPROVE_KEPALA_UNIT' => 'info',
-                    'DIAJUKAN', 'DIAJUKAN_KE_PLH' => 'warning',
+                    'DIAPPROVE_EXECUTIVE_DIRECTOR' => 'success',
+                    'DIAPPROVE_FINANCE', 'DIAPPROVE_KEPALA_UNIT' => 'info',
+                    'DIAJUKAN', 'DIAJUKAN_KE_EXECUTIVE_DIRECTOR' => 'warning',
                     default => 'gray',
                 };
             }

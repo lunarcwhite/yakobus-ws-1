@@ -53,7 +53,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
             ->schema([
                 TextInput::make('nama_nota')
                     ->required()
-                    ->helperText('Rekomendasi Format Penamaan: NOTA (nomor nota) - (NAMA VENDOR/TOKO). Contoh : Nota 1 - Toko Angkasa')
+                    ->helperText('Rekomendasi Format Penamaan: NOTA/KWITANSI (nomor nota/kwitansi) - (NAMA VENDOR/TOKO). Contoh : Nota 1 - Toko Angkasa')
                     ->maxLength(255)
                     ->columnSpanFull(),
                 FileUpload::make('attachment')
@@ -80,7 +80,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
             ->recordTitleAttribute('nama_nota')
             ->columns([
                 TextColumn::make('nama_nota')
-                    ->label('Nama Nota')
+                    ->label('Nama Nota/Kwitansi')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('kategoriItemAnggaran.nama_kategori_item_anggaran')

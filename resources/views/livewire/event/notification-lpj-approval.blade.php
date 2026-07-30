@@ -62,7 +62,18 @@
 
                         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
                             {{-- Status Badge --}}
-                            <span style="background-color: #ffedd5; color: #000000; border: 1px solid #fdba74; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px;">
+                            @php
+                                $statusColor = $proposal->status_approved->getColor() ?? 'warning';
+                                [$bgColor, $borderColor, $textColor] = match ($statusColor) {
+                                    'success' => ['#dcfce7', '#22c55e', '#166534'],
+                                    'info' => ['#e0f2fe', '#38bdf8', '#075985'],
+                                    'warning' => ['#fef3c7', '#f59e0b', '#92400e'],
+                                    'danger' => ['#fee2e2', '#ef4444', '#991b1b'],
+                                    'gray' => ['#f3f4f6', '#9ca3af', '#374151'],
+                                    default => ['#ffedd5', '#fdba74', '#000000'],
+                                };
+                            @endphp
+                            <span style="background-color: {{ $bgColor }}; color: {{ $textColor }}; border: 1px solid {{ $borderColor }}; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; max-width: 300px;">
                                 {{ $proposal->status_approved->getLabel() }}
                             </span>
                         </div>

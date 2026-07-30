@@ -15,6 +15,7 @@ class ApprovalLpj extends Model
         'stamp_waktu_under_review',
         'status_approved',
         'stamp_waktu_approved',
+        'stamp_waktu_executive_director',
     ];
 
     protected $casts = [

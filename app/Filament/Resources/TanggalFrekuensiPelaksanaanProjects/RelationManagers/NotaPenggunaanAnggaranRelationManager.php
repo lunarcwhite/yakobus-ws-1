@@ -43,6 +43,7 @@ class NotaPenggunaanAnggaranRelationManager extends RelationManager
         return $schema
             ->schema([
                 TextInput::make('nama_nota')
+                    ->helperText('Rekomendasi Format Penamaan: NOTA/KWITANSI (nomor nota/kwitansi) - (NAMA VENDOR/TOKO). Contoh : Nota 1 - Toko Angkasa')
                     ->required()
                     ->maxLength(255),
                 Textarea::make('deskripsi')
@@ -72,7 +73,7 @@ class NotaPenggunaanAnggaranRelationManager extends RelationManager
             ->recordTitleAttribute('nama_nota')
             ->columns([
                 TextColumn::make('nama_nota')
-                    ->label('Nama Nota')
+                    ->label('Nama Nota/Kwitansi')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('deskripsi')
