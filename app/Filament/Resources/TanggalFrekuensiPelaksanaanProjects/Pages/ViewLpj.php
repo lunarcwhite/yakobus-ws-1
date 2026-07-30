@@ -127,7 +127,8 @@ class ViewLpj extends ViewRecord
 
                     $this->dispatch('refreshRelation');
                 })
-                ->visible(fn(Model $record) => $record->lpj_submitted_at === null),
+                // ponytail: hidden — alur penggunaan budget sudah digantikan migrasi realisasi. Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
+                ->visible(false),
 
             Action::make('go_to_pelaksanaan')
                 ->label('Pelaksanaan Event')
