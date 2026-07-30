@@ -239,10 +239,23 @@ class BudgetStat
 
         // Query basis: AnggaranProgramKerja dengan join ke tabel-tabel yang diperlukan
         // Join tanggal_pelaksanaan_kegiatan TANPA alias agar subquery (yang refer ke 'tanggal_pelaksanaan_kegiatan.id') tetap valid
+        // uapk LEFT JOIN dengan BOS filter — menyamakan logika dengan subquery chart (mis. getDesignBudgetSubquery)
         $lines = self::getBudgetStats($filters)
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
-            ->leftJoin('update_anggaran_program_kerja as uapk', function ($join) {
+            ->leftJoin('update_anggaran_program_kerja as uapk', function ($join) use ($excludeBos, $onlyBos) {
                 $join->on('anggaran_program_kerja.id', '=', 'uapk.id_anggaran_program_kerja');
+                if ($onlyBos) {
+                    $join->whereIn('uapk.id_sumber_dana', function ($q) {
+                        $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+                    });
+                } elseif ($excludeBos) {
+                    $join->where(function ($w) {
+                        $w->whereNull('uapk.id_sumber_dana')
+                          ->orWhereNotIn('uapk.id_sumber_dana', function ($q) {
+                              $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+                          });
+                    });
+                }
             })
             ->select(
                 'anggaran_program_kerja.*',
@@ -260,19 +273,40 @@ class BudgetStat
             ])
             ->get();
 
-        // Event IDs yang punya backup (untuk logika desain/planning)
+        // Pre-compute per-event SQL subquery totals untuk menghindari duplikasi.
+        // Subquery (budget_persiapan/budget_pelaksanaan/budget_realisasi) scope-nya
+        // ke tanggal_pelaksanaan_kegiatan.id — jadi nilainya per-event, bukan per-line.
+        // Karena query basis adalah AnggaranProgramKerja (budget line), nilai yang sama
+        // muncul di setiap baris milik event yang sama → harus didistribusikan proporsional.
+        $eventSubqueryTotals = [];
+        foreach ($lines->groupBy('id_tanggal_pelaksanaan_kegiatan') as $eventId => $group) {
+            $totalPl = $group->sum('total_budget_line');
+            $eventSubqueryTotals[$eventId] = [
+                'persiapan' => (float) ($group->first()->budget_persiapan ?? 0),
+                'pelaksanaan' => (float) ($group->first()->budget_pelaksanaan ?? 0),
+                'realisasi' => (float) ($group->first()->budget_realisasi ?? 0),
+                'total_planning' => $totalPl,
+                'line_count' => $group->count(),
+            ];
+        }
+
+        // Event IDs yang punya backup (untuk logika desain/planning), dengan BOS filter
         $eventIdsWithBackup = [];
         $eventIds = $lines->pluck('id_tanggal_pelaksanaan_kegiatan')->filter()->unique()->toArray();
         if (!empty($eventIds)) {
-            $eventIdsWithBackup = \App\Models\UpdateAnggaranProgramKerja::whereIn('id_tgl_event', $eventIds)
+            $backupQuery = \App\Models\UpdateAnggaranProgramKerja::whereIn('id_tgl_event', $eventIds);
+            BudgetPhaseCalculator::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            $eventIdsWithBackup = $backupQuery
                 ->pluck('id_tgl_event')
                 ->unique()
                 ->flip()
                 ->toArray();
         }
 
-        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup) {
-            $eventHasBackup = isset($eventIdsWithBackup[$line->id_tanggal_pelaksanaan_kegiatan]);
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals) {
+            $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
+            $eventSub = $eventSubqueryTotals[$eventId] ?? null;
+            $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
 
             // Desain: dari SQL backup_total + logika eventHasBackup
             $design = $eventHasBackup
@@ -284,10 +318,18 @@ class BudgetStat
                 ? ($eventHasBackup ? (float) $line->total_budget_line : 0.0)
                 : (float) $line->total_budget_line;
 
-            // Persiapan, Pelaksanaan, Realisasi — dari SQL subquery (sudah terhitung di database)
-            $persiapanSql = (float) ($line->budget_persiapan ?? 0);
-            $pelaksanaanSql = (float) ($line->budget_pelaksanaan ?? 0);
-            $realisasiSql = (float) ($line->budget_realisasi ?? 0);
+            // Distribusi proporsional nilai subquery per-event ke setiap budget line
+            if ($eventSub && $eventSub['total_planning'] > 0) {
+                $porsi = (float) $line->total_budget_line / $eventSub['total_planning'];
+            } elseif ($eventSub && $eventSub['line_count'] > 0) {
+                $porsi = 1.0 / $eventSub['line_count'];
+            } else {
+                $porsi = 1.0;
+            }
+
+            $persiapanSql = ($eventSub['persiapan'] ?? 0) * $porsi;
+            $pelaksanaanSql = ($eventSub['pelaksanaan'] ?? 0) * $porsi;
+            $realisasiSql = ($eventSub['realisasi'] ?? 0) * $porsi;
 
             // Category & Month dari join/eager load
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
