@@ -59,7 +59,7 @@ class CetakPurchasingController extends Controller
             'tanggalPelaksanaanKegiatan',
         ]);
 
-        $query = QueryUtils::applyPurchasingAccessControl($query);
+        $query = QueryUtils::applyAccessControl($query);
 
         $programKerjas = $query
             ->leftJoin('organization', 'program_kerja.id_organization', '=', 'organization.id')

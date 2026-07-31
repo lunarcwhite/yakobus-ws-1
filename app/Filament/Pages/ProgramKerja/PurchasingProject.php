@@ -55,7 +55,7 @@ class PurchasingProject extends Page implements HasActions, HasTable
         return $table
             ->query(
                 function () use ($query) {
-                    return QueryUtils::applyPurchasingAccessControl($query);
+                    return QueryUtils::applyAccessControl($query);
                 }
             )
             ->columns([

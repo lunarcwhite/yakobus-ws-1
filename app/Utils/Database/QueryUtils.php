@@ -65,7 +65,31 @@ class QueryUtils
                 }
             }
 
-            // 3. Default Organization Access (if no special roles)
+            // 3. Purchasing Access
+            if ($user->hasRole('PURCHASING')) {
+                $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
+                    ->pluck('id');
+
+                $purchasingCondition = function ($q) use ($relationToProgram, $orgIds) {
+                    if ($relationToProgram) {
+                        $q->whereHas($relationToProgram, function ($sq) use ($orgIds) {
+                            $sq->whereIn('id_organization', $orgIds);
+                        })->orWhereHas("{$relationToProgram}.programKerjaInvestasi");
+                    } else {
+                        $q->whereIn('id_organization', $orgIds)
+                            ->orWhereHas('programKerjaInvestasi');
+                    }
+                };
+
+                if ($hasSpecialRole) {
+                    $group->orWhere($purchasingCondition);
+                } else {
+                    $group->where($purchasingCondition);
+                    $hasSpecialRole = true;
+                }
+            }
+
+            // 4. Default Organization Access (if no special roles)
             if (!$hasSpecialRole) {
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
@@ -84,25 +108,4 @@ class QueryUtils
         return $query;
     }
 
-    /**
-     * Filter ProgramKerja untuk role PURCHASING.
-     * Menampilkan data dari organisasi GA1, GA2, Yayasan
-     * ATAU program kerja yang merupakan program kerja investasi.
-     */
-    public static function applyPurchasingAccessControl($query)
-    {
-        $user = Auth::user();
-
-        if (!$user || !$user->hasRole('PURCHASING')) {
-            return $query;
-        }
-
-        $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
-            ->pluck('id');
-
-        return $query->where(function ($q) use ($orgIds) {
-            $q->whereIn('id_organization', $orgIds)
-                ->orWhereHas('programKerjaInvestasi');
-        });
-    }
 }
