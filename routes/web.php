@@ -6,6 +6,7 @@ use App\Http\Controllers\Cetak\CetakProgramKerjaController;
 use App\Http\Controllers\Cetak\CetakProgramKerjaInvestasi;
 use App\Http\Controllers\Cetak\CetakHonorController;
 use App\Http\Controllers\Cetak\CetakDokumenController;
+use App\Http\Controllers\Cetak\CetakPurchasingController;
 use App\Http\Controllers\Web\SubmitPerencanaanProjectController;
 use App\Http\Controllers\Web\UtilityController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +46,14 @@ Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class,
 
 Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
     ->name('program-kerja.cetak-pengembangan-project')
+    ->middleware(['auth']);
+
+Route::get('/purchasing/cetak-satu/{id}', [CetakPurchasingController::class, 'cetakSatu'])
+    ->name('purchasing.cetak-satu')
+    ->middleware(['auth']);
+
+Route::get('/purchasing/cetak-semua', [CetakPurchasingController::class, 'cetakSemua'])
+    ->name('purchasing.cetak-semua')
     ->middleware(['auth']);
 
 Route::get('/submit/perencanaan', [SubmitPerencanaanProjectController::class, 'submitPerencanaan'])->name('submit.perencanaan');

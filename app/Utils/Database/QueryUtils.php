@@ -4,6 +4,7 @@ namespace App\Utils\Database;
 
 use Illuminate\Support\Facades\Auth;
 use App\Slug\PicProject;
+use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
 
 class QueryUtils
@@ -81,5 +82,27 @@ class QueryUtils
         });
 
         return $query;
+    }
+
+    /**
+     * Filter ProgramKerja untuk role PURCHASING.
+     * Menampilkan data dari organisasi GA1, GA2, Yayasan
+     * ATAU program kerja yang merupakan program kerja investasi.
+     */
+    public static function applyPurchasingAccessControl($query)
+    {
+        $user = Auth::user();
+
+        if (!$user || !$user->hasRole('PURCHASING')) {
+            return $query;
+        }
+
+        $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
+            ->pluck('id');
+
+        return $query->where(function ($q) use ($orgIds) {
+            $q->whereIn('id_organization', $orgIds)
+                ->orWhereHas('programKerjaInvestasi');
+        });
     }
 }
