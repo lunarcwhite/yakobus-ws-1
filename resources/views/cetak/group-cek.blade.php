@@ -13,7 +13,7 @@
         body {
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
             font-size: 11px;
-            color: #1e293b;
+            color: #000;
             margin: 0;
             padding: 0;
             background-color: #fff;
@@ -22,7 +22,7 @@
         .header {
             font-weight: bold;
             font-size: 13px;
-            color: #0f172a;
+            color: #000;
             margin-bottom: 5px;
             letter-spacing: 0.5px;
         }
@@ -33,9 +33,9 @@
             text-transform: uppercase;
             font-size: 15px;
             letter-spacing: 1px;
-            color: #0f172a;
+            color: #000;
             margin-bottom: 20px;
-            border-bottom: 2px solid #0f172a;
+            border-bottom: 2px solid #000;
             padding-bottom: 5px;
             display: inline-block;
             width: 100%;
@@ -58,7 +58,7 @@
         .info-label {
             font-weight: bold;
             width: 130px;
-            color: #475569;
+            color: #000;
         }
 
         .info-separator {
@@ -67,7 +67,7 @@
         }
 
         .info-value {
-            color: #0f172a;
+            color: #000;
             font-weight: bold;
         }
 
@@ -76,28 +76,24 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000;
         }
 
         .main-table th {
-            background-color: #1e293b;
-            color: #ffffff;
+            background-color: #fff;
+            color: #000;
             font-weight: bold;
             text-transform: uppercase;
             font-size: 10px;
             letter-spacing: 0.5px;
-            border: 1px solid #334155;
+            border: 1px solid #000;
             padding: 8px 6px;
         }
 
         .main-table td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000;
             padding: 7px 6px;
             font-size: 11px;
-        }
-
-        .main-table tbody tr:nth-child(even) {
-            background-color: #f8fafc;
         }
 
         .text-center {
@@ -120,18 +116,18 @@
         }
 
         .signatures-table th {
-            background-color: #f1f5f9;
-            color: #1e293b;
+            background-color: #fff;
+            color: #000;
             font-weight: bold;
             font-size: 10px;
             text-transform: uppercase;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000;
             padding: 6px;
             text-align: center;
         }
 
         .signatures-table td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000;
             padding: 6px;
             text-align: center;
             vertical-align: bottom;
@@ -144,7 +140,7 @@
 
         .signature-name {
             font-weight: bold;
-            color: #0f172a;
+            color: #000;
         }
     </style>
 </head>
@@ -177,7 +173,7 @@
             <tr>
                 <th width="4%">NO</th>
                 <th width="15%">KODE</th>
-                <th width="25%">PROGRAM</th>
+                <th width="25%">PROJECT</th>
                 <th width="20%">Event</th>
                 <th width="18%">URAIAN</th>
                 <th width="10%">JUMLAH</th>
@@ -191,28 +187,28 @@
             $kode = $record->no_cek . '.' . str_pad($index + 1, 2, '0', STR_PAD_LEFT);
 
             if ($pengajuan->id_tgl_frekuensi) {
-                $program = $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
-                $event = $pengajuan->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '-';
-                $unit = $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization ?? '-';
+            $program = $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
+            $event = $pengajuan->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '-';
+            $unit = $pengajuan->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization ?? '-';
             } else if ($pengajuan->id_tanggal_pelaksanaan_kegiatan) {
-                $program = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
-                $event = $pengajuan->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '-';
-                $unit = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization ?? '-';
+            $program = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
+            $event = $pengajuan->tanggalPelaksanaanKegiatan->nama_kegiatan ?? '-';
+            $unit = $pengajuan->tanggalPelaksanaanKegiatan->programKerja->organization->nama_organization ?? '-';
             } else {
-                $program = '-';
-                $event = '-';
-                $unit = '-';
+            $program = '-';
+            $event = '-';
+            $unit = '-';
             }
 
             $uraianItems = [];
             if ($pengajuan->rincianItemPencairanAnggaran) {
-                foreach ($pengajuan->rincianItemPencairanAnggaran as $rincian) {
-                    $katName = $rincian->anggaranProgramKerja->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '';
-                    $ket = $rincian->keterangan ?? '';
-                    if ($katName) {
-                        $uraianItems[] = $ket ? "{$katName} ({$ket})" : $katName;
-                    }
-                }
+            foreach ($pengajuan->rincianItemPencairanAnggaran as $rincian) {
+            $katName = $rincian->anggaranProgramKerja->itemAnggaran->kategoriItemAnggaran->nama_kategori_item_anggaran ?? '';
+            $ket = $rincian->keterangan ?? '';
+            if ($katName) {
+            $uraianItems[] = $ket ? "{$katName} ({$ket})" : $katName;
+            }
+            }
             }
             $uraian = count($uraianItems) > 0 ? implode(', ', $uraianItems) : '-';
             $jumlah = $pengajuan->total_pencairan;
@@ -225,7 +221,7 @@
                 <td>{{ $event }}</td>
                 <td>{{ $uraian }}</td>
                 <td class="text-right font-bold">Rp{{ number_format($jumlah, 0, ',', '.') }}</td>
-                <td class="text-center font-bold" style="color: #64748b;">{{ $unit }}</td>
+                <td class="text-center font-bold">{{ $unit }}</td>
             </tr>
             @endforeach
 
@@ -233,7 +229,7 @@
             $emptyRows = max(0, 6 - $record->pengajuanPencairanAnggaran->count());
             @endphp
             @for($i = 0; $i < $emptyRows; $i++)
-            <tr>
+                <tr>
                 <td class="text-center">&nbsp;</td>
                 <td></td>
                 <td></td>
@@ -241,18 +237,18 @@
                 <td></td>
                 <td></td>
                 <td></td>
-            </tr>
-            @endfor
+                </tr>
+                @endfor
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="5" class="text-center font-bold" style="background-color: #f1f5f9; padding: 10px;">TOTAL JUMLAH</td>
-                <td class="text-right font-bold" style="background-color: #f1f5f9; color: #0284c7; padding: 10px;">Rp{{ number_format($total, 0, ',', '.') }}</td>
-                <td style="background-color: #f1f5f9;"></td>
+                <td colspan="5" class="text-center font-bold" style="background-color: #fff; padding: 10px;">TOTAL JUMLAH</td>
+                <td class="text-right" style="padding: 10px; font-size: 13px; font-weight: bold;">Rp {{ number_format($total, 0, ',', '.') }}</td>
+                <td style="background-color: #fff;"></td>
             </tr>
             <tr>
-                <td colspan="5" class="text-center font-bold" style="background-color: #f8fafc; padding: 10px;">TERBILANG RUPIAH</td>
-                <td colspan="2" class="font-bold" style="background-color: #f8fafc; padding: 10px; text-transform: uppercase; color: #0f172a;">{{ strtoupper(\App\Utils\Formater\FormatTerbilang::make($total)) }} RUPIAH</td>
+                <td colspan="5" class="text-center font-bold" style="padding: 10px;">TERBILANG RUPIAH</td>
+                <td colspan="2" class="font-bold" style="padding: 10px; text-transform: uppercase;">{{ strtoupper(\App\Utils\Formater\FormatTerbilang::make($total)) }} RUPIAH</td>
             </tr>
         </tfoot>
     </table>
@@ -268,8 +264,8 @@
         </thead>
         <tbody>
             <tr>
-                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Ketua</td>
-                <td width="20%" style="font-weight: bold; background-color: #f8fafc; border-bottom: none;">Bendahara</td>
+                <td width="20%" style="font-weight: bold; border-bottom: none;">Ketua</td>
+                <td width="20%" style="font-weight: bold; border-bottom: none;">Bendahara</td>
                 <td rowspan="2" class="signature-space"></td>
                 <td rowspan="2" class="signature-space"></td>
                 <td rowspan="2" class="signature-space font-bold" style="vertical-align: middle;">{{ $record->no_cek }}</td>
@@ -283,7 +279,7 @@
                 <td class="signature-name">Dianawati Sugiarto</td>
                 <td class="signature-name">Juliana Chen</td>
                 <td class="signature-name">Theresia Emi</td>
-                <td style="background-color: #f8fafc;"></td>
+                <td></td>
             </tr>
         </tbody>
     </table>
