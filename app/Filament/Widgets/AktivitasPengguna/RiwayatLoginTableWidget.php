@@ -2,14 +2,12 @@
 
 namespace App\Filament\Widgets\AktivitasPengguna;
 
-use App\Models\User;
+use App\Models\Session;
 use Carbon\Carbon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 class RiwayatLoginTableWidget extends TableWidget
 {
@@ -48,29 +46,22 @@ class RiwayatLoginTableWidget extends TableWidget
         $orgId = $this->filters['organization_id'] ?? null;
         $roleId = $this->filters['role_filter'] ?? null;
 
-        $query = DB::table('sessions')
-            ->join('users', 'users.id', '=', 'sessions.user_id')
-            ->leftJoin('organization', 'organization.id', '=', 'users.id_organization')
-            ->whereNotNull('sessions.user_id')
-            ->when($orgId, fn ($q) => $q->where('users.id_organization', $orgId))
-            ->when($roleId, function ($q) use ($roleId) {
-                $q->join('model_has_roles', function ($join) use ($roleId) {
-                    $join->on('model_has_roles.model_id', '=', 'users.id')
-                        ->where('model_has_roles.model_type', User::class)
-                        ->where('model_has_roles.role_id', $roleId);
-                });
-            })
-            ->select([
-                'sessions.id as session_id',
-                'users.id as user_id',
-                'users.name',
-                'users.email',
-                'organization.nama_organization',
-                'sessions.ip_address',
-                'sessions.user_agent',
-                'sessions.last_activity',
-            ])
-            ->orderByDesc('sessions.last_activity');
+        $query = Session::query()
+            ->with(['user.organization', 'user.roles'])
+            ->whereNotNull('user_id')
+            ->when($orgId, fn ($q) => $q->whereHas('user', fn ($userQuery) => $userQuery->where('id_organization', $orgId)))
+            ->when($roleId, fn ($q) => $q->whereHas('user.roles', fn ($roleQuery) => $roleQuery->whereKey($roleId)))
+            ->orderByDesc('last_activity');
+
+        // Use a model-backed query because Filament Table::query() requires Eloquent Builder.
+        // Session payload is intentionally not selected or rendered: it contains sensitive tokens.
+        $query->select([
+            'sessions.id',
+            'sessions.user_id',
+            'sessions.ip_address',
+            'sessions.user_agent',
+            'sessions.last_activity',
+        ]);
 
         return $table
             ->query($query)
@@ -78,12 +69,12 @@ class RiwayatLoginTableWidget extends TableWidget
             ->description('Data sesi semua pengguna — aktif maupun historis')
             ->columns([
                 TextColumn::make('index')->label('No')->rowIndex(),
-                TextColumn::make('name')->label('Nama')->searchable()->sortable()->weight('semibold'),
-                TextColumn::make('email')->label('Email')->searchable(),
-                TextColumn::make('nama_organization')->label('Unit/Organisasi')->placeholder('-'),
+                TextColumn::make('user.name')->label('Nama')->searchable()->sortable()->weight('semibold'),
+                TextColumn::make('user.email')->label('Email')->searchable(),
+                TextColumn::make('user.organization.nama_organization')->label('Unit/Organisasi')->placeholder('-'),
                 TextColumn::make('user_roles')
                     ->label('Role')
-                    ->getStateUsing(fn ($record) => optional(User::find($record->user_id))->getRoleNames()->join(', ') ?: '-'),
+                    ->getStateUsing(fn ($record) => $record->user?->getRoleNames()->join(', ') ?: '-'),
                 TextColumn::make('ip_address')->label('IP Address')->placeholder('-'),
                 TextColumn::make('last_activity')
                     ->label('Aktivitas Terakhir')
