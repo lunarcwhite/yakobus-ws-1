@@ -14,6 +14,10 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser
 {
+
+    /** @use HasFactory<\Database\Factories\UserFactory> */
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
     public function canAccessPanel(Panel $panel): bool
     {
         // Pastikan logika di sini mengembalikan TRUE di server production
@@ -23,10 +27,6 @@ class User extends Authenticatable implements FilamentUser
         // Atau jika menggunakan pembatasan email/role:
         // return str_ends_with($this->email, '@yourdomain.com') && $this->hasVerifiedEmail();
     }
-
-
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     /**
      * The attributes that are mass assignable.

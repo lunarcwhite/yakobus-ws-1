@@ -1,7 +1,9 @@
 <x-filament-panels::page>
-    <div wire:poll.3s="checkExportStatus">
-        {{ $this->table }}
-    </div>
+    {{ $this->table }}
+
+    @if($pendingExportId)
+        <div wire:poll.3s="checkExportStatus" style="display: none;"></div>
+    @endif
 
     @push('scripts')
     <script>
