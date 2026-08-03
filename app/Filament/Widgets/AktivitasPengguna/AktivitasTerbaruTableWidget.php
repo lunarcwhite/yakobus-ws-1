@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Filament\Widgets\AktivitasPengguna;
+
+use App\Models\User;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Filament\Widgets\TableWidget;
+use Spatie\Activitylog\Models\Activity;
+
+class AktivitasTerbaruTableWidget extends TableWidget
+{
+    use InteractsWithPageFilters;
+
+    protected static bool $isLazy = true;
+
+    protected string|int|array $columnSpan = 'full';
+
+    protected string $view = 'filament.widgets.custom-table-widget';
+
+    public function __get($property): mixed
+    {
+        if ($property === 'filters') {
+            return $this->pageFilters ?? [];
+        }
+
+        if ($property === 'table') {
+            return $this->getTable();
+        }
+
+        return parent::__get($property);
+    }
+
+    public function getTable(): Table
+    {
+        if (! isset($this->table)) {
+            $this->table = $this->table($this->makeTable());
+        }
+
+        return $this->table;
+    }
+
+    public function table(Table $table): Table
+    {
+        $orgId = $this->filters['organization_id'] ?? null;
+        $roleId = $this->filters['role_filter'] ?? null;
+        $timeRange = $this->filters['time_range'] ?? 'today';
+
+        $query = Activity::query()
+            ->where('causer_type', User::class)
+            ->whereNotNull('causer_id')
+            ->with(['causer.organization', 'causer.roles'])
+            ->when($timeRange === 'today', fn ($q) => $q->where('created_at', '>=', now()->startOfDay()))
+            ->when($timeRange === 'week', fn ($q) => $q->where('created_at', '>=', now()->subDays(7)))
+            ->when($timeRange === 'month', fn ($q) => $q->where('created_at', '>=', now()->subDays(30)))
+            ->when($orgId, fn ($q) => $q->whereHas('causer', fn ($causer) => $causer->where('id_organization', $orgId)))
+            ->when($roleId, fn ($q) => $q->whereHas('causer.roles', fn ($roles) => $roles->whereKey($roleId)))
+            ->latest('created_at');
+
+        return $table
+            ->query($query)
+            ->heading('Aktivitas Pengguna Terbaru')
+            ->description('Aktivitas yang dilakukan pengguna berdasarkan activity log')
+            ->columns([
+                TextColumn::make('index')->label('No')->rowIndex(),
+                TextColumn::make('created_at')->label('Waktu')->dateTime('d M Y H:i')->sortable(),
+                TextColumn::make('causer.name')->label('Pengguna')->searchable()->placeholder('-'),
+                TextColumn::make('causer.organization.nama_organization')->label('Unit')->placeholder('-'),
+                TextColumn::make('causer_roles')
+                    ->label('Role')
+                    ->getStateUsing(fn ($record) => $record->causer?->getRoleNames()->join(', ') ?: '-'),
+                TextColumn::make('log_name')->label('Kategori')->badge()->color('gray')->placeholder('-'),
+                TextColumn::make('description')->label('Deskripsi')->wrap()->searchable()->limit(100),
+                TextColumn::make('subject_info')
+                    ->label('Subjek')
+                    ->getStateUsing(function ($record) {
+                        if (! $record->subject_type || ! $record->subject_id) {
+                            return '-';
+                        }
+
+                        return class_basename($record->subject_type).' #'.$record->subject_id;
+                    }),
+            ])
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
+            ->filters([]);
+    }
+}
