@@ -140,17 +140,31 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
                 TextColumn::make('kegiatan')
                     ->action(function ($record, $livewire) {
+                        if ($record->input_phase === 'Planning') {
+                            $tabMapping = [
+                                'Membuat daftar panitia' => 'Daftar Panitia',
+                                'Membuat daftar materi event' => 'Daftar Materi',
+                                'Membuat daftar SDM non panitia' => 'Daftar SDM Non Panitia',
+                                'Membuat daftar kebutuhan' => 'Daftar Kebutuhan',
+                                'Membuat daftar rundown' => 'Rundown event',
+                            ];
+
+                            $tabName = $tabMapping[$record->kegiatan] ?? 'Event';
+                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $this->ownerRecord->id . '?tab=' . urlencode($tabName));
+                            return $livewire->redirect($url, navigate: true);
+                        }
+
                         if ($record->slug) {
                             $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
                             return $livewire->redirect($url, navigate: true);
                         }
                     })
-                    ->color(fn($record) => $record->slug ? 'info' : null)
+                    ->color(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'info' : null)
                     // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
-                    ->icon(fn($record) => $record->slug ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->icon(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'heroicon-m-arrow-top-right-on-square' : null)
                     ->iconPosition('after')
                     // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
-                    ->extraAttributes(fn($record) => $record->slug ? [
+                    ->extraAttributes(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? [
                         'style' => '
         cursor: pointer;
         text-decoration: none;
