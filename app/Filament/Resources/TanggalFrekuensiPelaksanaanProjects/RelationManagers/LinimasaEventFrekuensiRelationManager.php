@@ -524,6 +524,68 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             }
         }
 
+        // Cek & memulihkan kegiatan dari Aktivitas Kunci / Linimasa Event Blueprint (Fase Preparation)
+        $linimasaParentList = LinimasaProgramKerja::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->where('input_phase', 'Preparation')
+            ->get();
+
+        foreach ($linimasaParentList as $linimasa) {
+            $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+                ->where(function ($q) use ($linimasa) {
+                    if ($linimasa->id_aktivitas_kunci) {
+                        $q->where('id_aktivitas_kunci', $linimasa->id_aktivitas_kunci);
+                    } else {
+                        $q->where('kegiatan', $linimasa->kegiatan);
+                    }
+                })->exists();
+
+            if (! $exists) {
+                $data = $linimasa->toArray();
+                unset($data['id'], $data['id_tanggal_pelaksanaan_kegiatan'], $data['created_at'], $data['updated_at']);
+                $data['id_tgl_frekuensi'] = $tanggalId;
+                $data['rencana_mulai'] = $minTanggal;
+                $data['rencana_selesai'] = $maxTanggal;
+                $data['id_employee'] = $employeeId;
+
+                LinimasaEventFrekuensi::create($data);
+                $restoredCount++;
+            }
+        }
+
+        // FALLBACK: Cek langsung ke Master AktivitasKunci (Fase Preparation) jika terhapus dari parent blueprint
+        $programKerjaId = $record->tanggalPelaksanaanKegiatan?->id_program_kerja;
+        if ($programKerjaId) {
+            $aktivitasKunciList = \App\Models\AktivitasKunci::query()
+                ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
+                ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
+                ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+                ->where('fase_aktifitas.fase', 'Preparation')
+                ->select('aktivitas_kunci.*')
+                ->get();
+
+            foreach ($aktivitasKunciList as $aktivitas) {
+                $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+                    ->where('id_aktivitas_kunci', $aktivitas->id)
+                    ->exists();
+
+                if (! $exists) {
+                    LinimasaEventFrekuensi::create([
+                        'id_tgl_frekuensi' => $tanggalId,
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => $minTanggal,
+                        'rencana_selesai' => $maxTanggal,
+                        'id_employee' => $employeeId,
+                        'status' => 0,
+                        'input_phase' => 'Preparation'
+                    ]);
+                    $restoredCount++;
+                }
+            }
+        }
+
         // 5. Beri Notifikasi yang Jelas
         if ($restoredCount > 0) {
             Notification::make()
