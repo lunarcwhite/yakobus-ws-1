@@ -13,7 +13,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
 
 /**
- * Schema modal untuk pengembalian sisa CashIn saat LPJ diapprove final (PLH / Executive Director).
+ * Schema modal untuk pengembalian sisa CashIn saat LPJ diapprove oleh KEUANGAN.
  * Dipakai bersama oleh page list ApprovalLpj dan page detail ViewLpj agar logika tunggal (DRY).
  */
 class SisaCashInSchema

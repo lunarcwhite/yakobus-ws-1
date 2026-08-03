@@ -23,7 +23,9 @@ use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput;
 use App\Enums\StatusApprovalProposal;
+use App\Models\NotaPenggunaanAnggaran;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ViewLpj extends ViewRecord
 {
@@ -79,13 +81,13 @@ class ViewLpj extends ViewRecord
                         $notaMapping = [];
 
                         // 3. Get all old notas
-                        $oldNotas = \App\Models\NotaPenggunaanAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $record->id)->get();
+                        $oldNotas = NotaPenggunaanAnggaran::where('id_tanggal_frekuensi_pelaksanaan_project', $record->id)->get();
                         foreach ($oldNotas as $oldNota) {
                             $newAttachment = null;
-                            if ($oldNota->attachment && \Storage::disk('public')->exists($oldNota->attachment)) {
+                            if ($oldNota->attachment && Storage::disk('public')->exists($oldNota->attachment)) {
                                 $extension = pathinfo($oldNota->attachment, PATHINFO_EXTENSION);
                                 $newAttachment = 'nota-attachments/' . uniqid() . '.' . $extension;
-                                \Storage::disk('public')->copy($oldNota->attachment, $newAttachment);
+                                Storage::disk('public')->copy($oldNota->attachment, $newAttachment);
                             }
 
                             $newNota = \App\Models\NotaRealisasiAnggaran::create([
@@ -203,7 +205,7 @@ class ViewLpj extends ViewRecord
 
                         \App\Models\ApprovalLpj::updateOrCreate(
                             ['id_tgl_frekuensi' => $record->id],
-                            ['status_lpj' => 1, 'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN]
+                            ['status_lpj' => 1, 'status_approved' => StatusApprovalProposal::DIAJUKAN]
                         );
 
                         \App\Models\LinimasaEventFrekuensi::updateOrCreate(
@@ -278,19 +280,19 @@ class ViewLpj extends ViewRecord
                     if (!$approval) {
                         return false;
                     }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN) {
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
                         return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
                     }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
-                    if ($user->hasRole('PLH') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                    if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
                         return true;
                     }
                     return false;
                 })
                 ->schema(function (Model $record) {
-                    if (auth()->user()?->hasRole('PLH')) {
+                    if (auth()->user()?->hasRole('KEUANGAN')) {
                         return \App\Filament\Resources\ApprovalLpjs\Schemas\SisaCashInSchema::make($record);
                     }
                     return [];
@@ -304,23 +306,24 @@ class ViewLpj extends ViewRecord
 
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'stamp_waktu_under_review' => now(),
                         ]);
                     } elseif ($user->hasRole('KEUANGAN')) {
-                        // KEUANGAN approve -> eskalasi ke PLH (Executive Director). Bukan terminal.
+                        // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
+                        // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                            'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
                             'stamp_waktu_approved' => now(),
-                        ]);
-                    } elseif ($user->hasRole('PLH')) {
-                        // PLH approve -> terminal. CashIn sisa budget & sisa pencairan dibuat di sini.
-                        $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
-                            'stamp_waktu_executive_director' => now(),
                         ]);
 
                         \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record, $data);
+                    } elseif ($user->hasRole('PLH')) {
+                        // PLH approve -> terminal.
+                        $approval->update([
+                            'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                            'stamp_waktu_executive_director' => now(),
+                        ]);
                     }
 
                     Notification::make()
@@ -343,13 +346,13 @@ class ViewLpj extends ViewRecord
                     if (!$approval) {
                         return false;
                     }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN) {
+                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
                         return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
                     }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
                     }
-                    if ($user->hasRole('PLH') && $approval->status_approved === \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                    if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
                         return true;
                     }
                     return false;
@@ -363,16 +366,18 @@ class ViewLpj extends ViewRecord
 
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                            'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                         ]);
                     } elseif ($user->hasRole('KEUANGAN')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE,
+                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
                         ]);
+                        \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     } elseif ($user->hasRole('PLH')) {
                         $approval->update([
-                            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                            'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
                         ]);
+                        \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     }
 
                     Notification::make()

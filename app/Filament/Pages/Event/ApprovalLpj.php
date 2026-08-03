@@ -342,7 +342,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         return false;
                     })
                     ->schema(function ($record) use ($user) {
-                        if ($user->hasRole('PLH') && $record->tanggalFrekuensi) {
+                        if ($user->hasRole('KEUANGAN') && $record->tanggalFrekuensi) {
                             return \App\Filament\Resources\ApprovalLpjs\Schemas\SisaCashInSchema::make($record->tanggalFrekuensi);
                         }
 
@@ -355,22 +355,22 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                                 'stamp_waktu_under_review' => now(),
                             ]);
                         } elseif ($user->hasRole('KEUANGAN')) {
-                            // KEUANGAN approve -> eskalasi ke PLH (Executive Director). Bukan terminal.
-                            // stamp_waktu_approved dipakai sebagai anchor deadline stage PLH.
+                            // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
+                            // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
                                 'stamp_waktu_approved' => now(),
-                            ]);
-                        } elseif ($user->hasRole('PLH')) {
-                            // PLH approve -> terminal. CashIn sisa budget & sisa pencairan dibuat di sini.
-                            $record->update([
-                                'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
-                                'stamp_waktu_executive_director' => now(),
                             ]);
 
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record->tanggalFrekuensi, $data);
                             }
+                        } elseif ($user->hasRole('PLH')) {
+                            // PLH approve -> terminal.
+                            $record->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                                'stamp_waktu_executive_director' => now(),
+                            ]);
                         }
 
                         Notification::make()
@@ -406,10 +406,16 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
                             ]);
+                            if ($record->tanggalFrekuensi) {
+                                \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);
+                            }
                         } elseif ($user->hasRole('PLH')) {
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
                             ]);
+                            if ($record->tanggalFrekuensi) {
+                                \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);
+                            }
                         }
 
                         Notification::make()
