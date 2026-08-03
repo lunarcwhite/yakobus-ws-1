@@ -232,6 +232,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->action(self::getLpjDetailsAction()),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
+                    ->description(fn(Model $record) => $record->catatan ? "Catatan: {$record->catatan}" : null)
                     ->alignCenter(),
                 TextColumn::make('sisa_hari_approval')
                     ->label('Sisa Hari Approval')
@@ -397,14 +398,25 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         }
                         return false;
                     })
-                    ->action(function ($record) use ($user) {
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Penolakan')
+                            ->placeholder('Masukkan catatan penolakan LPJ...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data) use ($user) {
+                        $catatan = $data['catatan'] ?? null;
+
                         if ($user->hasRole('KEPALA_UNIT')) {
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                'catatan' => $catatan,
                             ]);
                         } elseif ($user->hasRole('KEUANGAN')) {
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                'catatan' => $catatan,
                             ]);
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);
@@ -412,6 +424,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         } elseif ($user->hasRole('PLH')) {
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                                'catatan' => $catatan,
                             ]);
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);

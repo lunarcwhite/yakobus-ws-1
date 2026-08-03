@@ -96,6 +96,13 @@
                         </div>
                     </div>
 
+                    @if($proposal->catatan)
+                    <div style="margin-bottom: 15px; padding: 10px 12px; background-color: #fee2e2; border: 1px solid #fca5a5; border-radius: 6px;">
+                        <p style="font-size: 12px; font-weight: 700; color: #991b1b; margin-bottom: 2px;">Catatan Penolakan:</p>
+                        <p style="font-size: 13px; color: #7f1d1d; white-space: pre-line;">{{ $proposal->catatan }}</p>
+                    </div>
+                    @endif
+
                     {{-- Action --}}
                     <div style="display: flex; justify-content: flex-end; gap: 12px; border-top: 1px solid #fed7aa; padding-top: 12px;">
                         <button wire:click="lihat({{ $proposal->id_tgl_frekuensi }})"

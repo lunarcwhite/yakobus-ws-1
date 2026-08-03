@@ -357,25 +357,37 @@ class ViewLpj extends ViewRecord
                     }
                     return false;
                 })
-                ->action(function (Model $record) {
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan Penolakan')
+                        ->placeholder('Masukkan catatan penolakan LPJ...')
+                        ->rows(3)
+                        ->required(),
+                ])
+                ->action(function (Model $record, array $data) {
                     $user = auth()->user();
                     $approval = $record->approvalLpj;
                     if (!$approval) {
                         return;
                     }
 
+                    $catatan = $data['catatan'] ?? null;
+
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                            'catatan' => $catatan,
                         ]);
                     } elseif ($user->hasRole('KEUANGAN')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                            'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     } elseif ($user->hasRole('PLH')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                            'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     }
@@ -542,6 +554,12 @@ class ViewLpj extends ViewRecord
                                     ->label('Status LPJ')
                                     ->badge()
                                     ->visible(fn($record) => $record->approvalLpj?->status_approved !== null),
+                                TextEntry::make('approvalLpj.catatan')
+                                    ->label('Catatan Penolakan')
+                                    ->placeholder('-')
+                                    ->color('danger')
+                                    ->weight('bold')
+                                    ->visible(fn($record) => !empty($record->approvalLpj?->catatan) && $record->approvalLpj?->status_approved?->isRejected()),
                             ]),
                         Grid::make(2)
                             ->schema([
