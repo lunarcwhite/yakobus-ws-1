@@ -139,7 +139,7 @@ class LpjBudgetHelper
 
     /**
      * Proses pembuatan CashIn untuk sisa budget LPJ & sisa pencairan belum diambil
-     * saat LPJ diapprove final (oleh PLH / Executive Director).
+     * saat LPJ diapprove oleh KEUANGAN.
      *
      * $data berasal dari form modal SisaCashInSchema:
      * - input_sisa_lpj_ke_cash_in (bool)
@@ -176,6 +176,19 @@ class LpjBudgetHelper
                 ]);
             }
         }
+    }
+
+    /**
+     * Hapus record CashIn yang dibuat saat approval oleh Keuangan
+     * jika LPJ kemudian direject (misal oleh PLH atau Keuangan sendiri).
+     */
+    public static function rollbackSisaCashInOnReject(TanggalFrekuensiPelaksanaanProject $frekuensi): void
+    {
+        // Hapus CashIn yang berelasi dengan LPJ ini yang belum di-link ke BuktiPenerimaan (atau hapus seluruh CashIn hasil LPJ & pencairan otomatis LPJ)
+        $frekuensi->cashIns()
+            ->whereIn('sumber_pengembalian', [self::SUMBER_LPJ, self::SUMBER_PENCAIRAN])
+            ->whereNull('id_pengajuan_pencairan_anggaran') // khusus cash-in yang dibuat dari approval LPJ (bukan dari pengajuan pencairan individual di PengambilanDana)
+            ->delete();
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Filament\Pages\AktivitasPengguna;
 
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
@@ -16,7 +17,7 @@ use Spatie\Permission\Models\Role;
 
 class DashboardAktivitasPengguna extends Page
 {
-    // use HasPageShield;
+    use HasPageShield;
     use HasFiltersForm;
 
     protected static ?string $navigationLabel = 'Dashboard Aktivitas Pengguna';
@@ -28,11 +29,6 @@ class DashboardAktivitasPengguna extends Page
     protected string $view = 'filament.pages.aktivitas-pengguna.dashboard-aktivitas-pengguna';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Users;
-
-    public static function canView(): bool
-    {
-        return Auth::check() && Auth::user()->hasRole('SUPER_ADMIN');
-    }
 
     public function filtersForm(Schema $form): Schema
     {
