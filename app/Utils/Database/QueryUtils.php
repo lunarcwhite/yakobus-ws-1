@@ -4,6 +4,7 @@ namespace App\Utils\Database;
 
 use Illuminate\Support\Facades\Auth;
 use App\Slug\PicProject;
+use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
 
 class QueryUtils
@@ -64,7 +65,31 @@ class QueryUtils
                 }
             }
 
-            // 3. Default Organization Access (if no special roles)
+            // 3. Purchasing Access
+            if ($user->hasRole('PURCHASING')) {
+                $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
+                    ->pluck('id');
+
+                $purchasingCondition = function ($q) use ($relationToProgram, $orgIds) {
+                    if ($relationToProgram) {
+                        $q->whereHas($relationToProgram, function ($sq) use ($orgIds) {
+                            $sq->whereIn('id_organization', $orgIds);
+                        })->orWhereHas("{$relationToProgram}.programKerjaInvestasi");
+                    } else {
+                        $q->whereIn('id_organization', $orgIds)
+                            ->orWhereHas('programKerjaInvestasi');
+                    }
+                };
+
+                if ($hasSpecialRole) {
+                    $group->orWhere($purchasingCondition);
+                } else {
+                    $group->where($purchasingCondition);
+                    $hasSpecialRole = true;
+                }
+            }
+
+            // 4. Default Organization Access (if no special roles)
             if (!$hasSpecialRole) {
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
@@ -82,4 +107,5 @@ class QueryUtils
 
         return $query;
     }
+
 }

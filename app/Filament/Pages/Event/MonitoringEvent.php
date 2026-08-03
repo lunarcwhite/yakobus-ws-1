@@ -32,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
+use App\Enums\StatusActiveEvent;
+
 
 class MonitoringEvent extends Page implements HasTable
 {
@@ -322,7 +324,16 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('Ubah Status')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->action(fn(Model $record) => $record->update(['is_active' => $record->is_active ? 0 : 1]))
+                    ->action(function (Model $record) {
+                        if ($record->is_active == StatusActiveEvent::ACTIVE) {
+                            return $record->update([
+                                'is_active' => StatusActiveEvent::NON_ACTIVE
+                            ]);
+                        }
+                        return $record->update([
+                            'is_active' => StatusActiveEvent::ACTIVE
+                        ]);
+                    })
                     ->button()
                     ->successNotificationTitle('Berhasil mengubah status')
                     ->failureNotificationTitle('Gagal mengubah status'),

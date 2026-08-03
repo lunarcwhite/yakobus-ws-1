@@ -357,6 +357,36 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
+                    ->hidden(function (LinimasaProgramKerja $record) {
+                        if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                            return true;
+                        }
+
+                        if ($record->kegiatan === 'Sinkronisasi budget event') {
+                            return $this->ownerRecord->anggaranProgramKerja()->exists();
+                        }
+
+                        return false;
+                    })
+                    ->before(function (LinimasaProgramKerja $record, DeleteAction $action) {
+                        if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                            Notification::make()
+                                ->title('Kegiatan ini tidak dapat dihapus.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+
+                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->ownerRecord->anggaranProgramKerja()->exists()) {
+                            Notification::make()
+                                ->title('Kegiatan Sinkronisasi budget event tidak dapat dihapus karena sudah memiliki data Budget.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+                    })
                     ->after(function () {
                         $this->dispatch('linimasaUpdated');
                     })
@@ -366,6 +396,30 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, DeleteBulkAction $action) {
+                            $hasHasBudget = $this->ownerRecord->anggaranProgramKerja()->exists();
+
+                            $deletableRecords = $records->reject(function (LinimasaProgramKerja $record) use ($hasHasBudget) {
+                                if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                                    return true;
+                                }
+
+                                if ($record->kegiatan === 'Sinkronisasi budget event' && $hasHasBudget) {
+                                    return true;
+                                }
+
+                                return false;
+                            });
+
+                            if ($deletableRecords->count() < $records->count()) {
+                                Notification::make()
+                                    ->title('Beberapa kegiatan terkunci tidak dapat dihapus.')
+                                    ->warning()
+                                    ->send();
+                            }
+
+                            $deletableRecords->each->delete();
+                        })
                         ->after(function () {
                             $this->dispatch('linimasaUpdated');
                         })

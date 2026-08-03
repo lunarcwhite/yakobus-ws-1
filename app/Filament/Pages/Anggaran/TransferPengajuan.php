@@ -91,6 +91,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')
                     ->label('Nama project')
+                    ->wrap()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
@@ -98,6 +99,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->description(function ($record) {
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
+                    ->wrap()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.employee.nama')
