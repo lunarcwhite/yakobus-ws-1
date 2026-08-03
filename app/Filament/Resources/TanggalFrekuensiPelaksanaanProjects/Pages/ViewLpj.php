@@ -635,8 +635,12 @@ class ViewLpj extends ViewRecord
                 Section::make('Rekap Pelaksanaan')
                     ->collapsible()
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(4)
                             ->schema([
+                                ViewEntry::make('rekap_peserta')
+                                    ->label('')
+                                    ->view('filament.components.kehadiran-rekap')
+                                    ->columnSpan(1),
                                 ViewEntry::make('rekap_panitia')
                                     ->label('')
                                     ->view('filament.components.kehadiran-panitia-rekap')
