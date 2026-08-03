@@ -140,17 +140,31 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
                 TextColumn::make('kegiatan')
                     ->action(function ($record, $livewire) {
+                        if ($record->input_phase === 'Planning') {
+                            $tabMapping = [
+                                'Membuat daftar panitia' => 'Daftar Panitia',
+                                'Membuat daftar materi event' => 'Daftar Materi',
+                                'Membuat daftar SDM non panitia' => 'Daftar SDM Non Panitia',
+                                'Membuat daftar kebutuhan' => 'Daftar Kebutuhan',
+                                'Membuat daftar rundown' => 'Rundown event',
+                            ];
+
+                            $tabName = $tabMapping[$record->kegiatan] ?? 'Event';
+                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $this->ownerRecord->id . '?tab=' . urlencode($tabName));
+                            return $livewire->redirect($url, navigate: true);
+                        }
+
                         if ($record->slug) {
                             $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
                             return $livewire->redirect($url, navigate: true);
                         }
                     })
-                    ->color(fn($record) => $record->slug ? 'info' : null)
+                    ->color(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'info' : null)
                     // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
-                    ->icon(fn($record) => $record->slug ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->icon(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'heroicon-m-arrow-top-right-on-square' : null)
                     ->iconPosition('after')
                     // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
-                    ->extraAttributes(fn($record) => $record->slug ? [
+                    ->extraAttributes(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? [
                         'style' => '
         cursor: pointer;
         text-decoration: none;
@@ -521,6 +535,68 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 ]);
 
                 $restoredCount++;
+            }
+        }
+
+        // Cek & memulihkan kegiatan dari Aktivitas Kunci / Linimasa Event Blueprint (Fase Preparation)
+        $linimasaParentList = LinimasaProgramKerja::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->where('input_phase', 'Preparation')
+            ->get();
+
+        foreach ($linimasaParentList as $linimasa) {
+            $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+                ->where(function ($q) use ($linimasa) {
+                    if ($linimasa->id_aktivitas_kunci) {
+                        $q->where('id_aktivitas_kunci', $linimasa->id_aktivitas_kunci);
+                    } else {
+                        $q->where('kegiatan', $linimasa->kegiatan);
+                    }
+                })->exists();
+
+            if (! $exists) {
+                $data = $linimasa->toArray();
+                unset($data['id'], $data['id_tanggal_pelaksanaan_kegiatan'], $data['created_at'], $data['updated_at']);
+                $data['id_tgl_frekuensi'] = $tanggalId;
+                $data['rencana_mulai'] = $minTanggal;
+                $data['rencana_selesai'] = $maxTanggal;
+                $data['id_employee'] = $employeeId;
+
+                LinimasaEventFrekuensi::create($data);
+                $restoredCount++;
+            }
+        }
+
+        // FALLBACK: Cek langsung ke Master AktivitasKunci (Fase Preparation) jika terhapus dari parent blueprint
+        $programKerjaId = $record->tanggalPelaksanaanKegiatan?->id_program_kerja;
+        if ($programKerjaId) {
+            $aktivitasKunciList = \App\Models\AktivitasKunci::query()
+                ->join('fase_program_kerja', 'aktivitas_kunci.id_fase_program_kerja', '=', 'fase_program_kerja.id')
+                ->join('fase_aktifitas', 'fase_program_kerja.id_fase_aktifitas', '=', 'fase_aktifitas.id')
+                ->where('fase_program_kerja.id_program_kerja', $programKerjaId)
+                ->where('fase_aktifitas.fase', 'Preparation')
+                ->select('aktivitas_kunci.*')
+                ->get();
+
+            foreach ($aktivitasKunciList as $aktivitas) {
+                $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+                    ->where('id_aktivitas_kunci', $aktivitas->id)
+                    ->exists();
+
+                if (! $exists) {
+                    LinimasaEventFrekuensi::create([
+                        'id_tgl_frekuensi' => $tanggalId,
+                        'id_aktivitas_kunci' => $aktivitas->id,
+                        'kegiatan' => $aktivitas->aktivitas_kunci,
+                        'output' => $aktivitas->output_kunci,
+                        'rencana_mulai' => $minTanggal,
+                        'rencana_selesai' => $maxTanggal,
+                        'id_employee' => $employeeId,
+                        'status' => 0,
+                        'input_phase' => 'Preparation'
+                    ]);
+                    $restoredCount++;
+                }
             }
         }
 
