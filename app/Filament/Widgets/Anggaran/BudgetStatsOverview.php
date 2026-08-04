@@ -30,11 +30,18 @@ class BudgetStatsOverview extends BaseWidget
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $this->filters['organization_id'] ?? null;
+        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+        $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
+        $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
+            'approved_preparation' => $approvedPreparation,
+            'approved_reporting' => $approvedReporting,
             'exclude_bos' => $exclusions['exclude_bos'],
             'exclude_investasi' => $exclusions['exclude_investasi'],
             'only_bos' => $exclusions['only_bos'] ?? false,
@@ -55,6 +62,9 @@ class BudgetStatsOverview extends BaseWidget
 
         if ($orgId) {
             $eventQuery->where('program_kerja.id_organization', $orgId);
+        }
+        if (filled($statusApproval)) {
+            $eventQuery->where('program_kerja.status_approval', $statusApproval);
         }
 
         \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');

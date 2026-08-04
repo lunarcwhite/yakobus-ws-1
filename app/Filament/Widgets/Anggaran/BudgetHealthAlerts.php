@@ -52,6 +52,8 @@ class BudgetHealthAlerts extends TableWidget
                 $onlyBos = $exclusions['only_bos'] ?? false;
                 $onlyInvestasi = $exclusions['only_investasi'] ?? false;
                 $orgId = $this->filters['organization_id'] ?? null;
+                $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+                $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
                 $innerQuery = TanggalPelaksanaanKegiatan::query()
                     ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -64,17 +66,22 @@ class BudgetHealthAlerts extends TableWidget
                 if ($orgId) {
                     $innerQuery->where('program_kerja.id_organization', $orgId);
                 }
+                if (filled($statusApproval)) {
+                    $innerQuery->where('program_kerja.status_approval', $statusApproval);
+                }
 
                 \App\Utils\Database\QueryUtils::applyAccessControl($innerQuery, 'programKerja');
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
                 BudgetPhaseCalculator::applyFilters($innerQuery, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
                 $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+                $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
+                $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
                 $innerQuery
                     ->addSelect([
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
-                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
-                        'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                     ])
                     ->havingRaw('(COALESCE(budget_pencairan_persiapan, 0) + COALESCE(budget_honor, 0)) >= (COALESCE(budget_perencanaan, 0) * 0.9)')
                     ->havingRaw('COALESCE(budget_perencanaan, 0) > 0');

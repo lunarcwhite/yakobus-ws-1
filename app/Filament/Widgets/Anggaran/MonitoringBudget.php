@@ -55,6 +55,8 @@ class MonitoringBudget extends TableWidget
                 $onlyBos = $exclusions['only_bos'] ?? false;
                 $onlyInvestasi = $exclusions['only_investasi'] ?? false;
                 $orgId = $this->filters['organization_id'] ?? null;
+                $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+                $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
                 $query = TanggalPelaksanaanKegiatan::query()
                     ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -66,6 +68,9 @@ class MonitoringBudget extends TableWidget
 
                 if ($orgId) {
                     $query->where('program_kerja.id_organization', $orgId);
+                }
+                if (filled($statusApproval)) {
+                    $query->where('program_kerja.status_approval', $statusApproval);
                 }
 
                 \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
@@ -90,6 +95,9 @@ class MonitoringBudget extends TableWidget
                     if ($orgId) {
                         $matchingIdsQuery->where('program_kerja.id_organization', $orgId);
                     }
+                    if (filled($statusApproval)) {
+                        $matchingIdsQuery->where('program_kerja.status_approval', $statusApproval);
+                    }
 
                     \App\Utils\Database\QueryUtils::applyAccessControl($matchingIdsQuery, 'programKerja');
                     BudgetPhaseCalculator::applyFilters($matchingIdsQuery, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
@@ -105,6 +113,8 @@ class MonitoringBudget extends TableWidget
                     $query->whereIn('tanggal_pelaksanaan_kegiatan.id', $matchingIds);
                 }
 
+                $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
+                $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
                 return $query
                     ->with([
                         'programKerja.organization',
@@ -116,9 +126,9 @@ class MonitoringBudget extends TableWidget
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
-                        'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
-                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
-                        'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
+                        'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                         'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
                     ]);
             })

@@ -51,6 +51,8 @@ class SumberDanaDonutChart extends ApexChartWidget
         $onlyInvestasi = $exclusions['only_investasi'] ?? false;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
         $orgId = $this->filters['organization_id'] ?? null;
+        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
         $query = \App\Models\AnggaranProgramKerja::query()
             ->leftJoin('update_anggaran_program_kerja', 'anggaran_program_kerja.id', '=', 'update_anggaran_program_kerja.id_anggaran_program_kerja')
@@ -85,6 +87,9 @@ class SumberDanaDonutChart extends ApexChartWidget
         }
         if ($orgId) {
             $query->where('program_kerja.id_organization', $orgId);
+        }
+        if (filled($statusApproval)) {
+            $query->where('program_kerja.status_approval', $statusApproval);
         }
 
         \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
