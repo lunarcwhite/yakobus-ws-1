@@ -75,7 +75,7 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
             'programKerja'
         );
 
-        if ($user->hasRole('KEPALA_UNIT') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole('KEPALA_UNIT') && ! $user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
             $baseQuery->where('status_approved', StatusApproval::DIAJUKAN);
         } elseif ($user->hasRole('PLH') && ! $user->hasRole('SUPER_ADMIN')) {
             $baseQuery->where('status_approved', StatusApproval::DIAJUKAN_KE_PLH);
@@ -254,6 +254,7 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
                 TextColumn::make('status_approved')
                     ->label('Status Approval')
                     ->badge()
+                    ->description(fn (Model $record) => $record->catatan ? "Catatan: {$record->catatan}" : null)
                     ->alignCenter(),
 
                 TextColumn::make('stamp_waktu_diajukan')
@@ -335,18 +336,28 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
                         }
                         return false;
                     })
-                    ->action(function (Model $record) use ($user) {
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Penolakan')
+                            ->placeholder('Masukkan catatan / alasan penolakan Project Report...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function (Model $record, array $data) {
+                        $catatan = $data['catatan'] ?? null;
                         $now = now();
                         if ($record->status_approved === StatusApproval::DIAJUKAN) {
                             $record->update([
                                 'status_approved' => StatusApproval::DIREJECT_KEPALA_UNIT,
                                 'stamp_waktu_rejected_kepala_unit' => $now,
+                                'catatan' => $catatan,
                             ]);
                             Notification::make()->title('Ditolak!')->body('Project Report ditolak oleh Kepala Unit.')->danger()->send();
                         } elseif ($record->status_approved === StatusApproval::DIAJUKAN_KE_PLH) {
                             $record->update([
                                 'status_approved' => StatusApproval::DIREJECT_PLH,
                                 'stamp_waktu_rejected_plh' => $now,
+                                'catatan' => $catatan,
                             ]);
                             Notification::make()->title('Ditolak!')->body('Project Report ditolak oleh Executive Director (PLH).')->danger()->send();
                         }

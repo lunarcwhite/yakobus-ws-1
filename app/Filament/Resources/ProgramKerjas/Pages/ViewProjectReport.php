@@ -15,6 +15,7 @@ use App\Filament\Resources\ProgramKerjas\RelationManagers\PelaksanaanEventRelati
 use App\Filament\Resources\ProgramKerjas\RelationManagers\AnggaranProgramKerjaRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\RealisasiAnggaranReportRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\FeedbackRefleksiProgramKerjaRelationManager;
+use Filament\Infolists\Components\TextEntry;
 
 class ViewProjectReport extends ViewRecord
 {
@@ -24,6 +25,26 @@ class ViewProjectReport extends ViewRecord
     {
         return $schema
             ->schema([
+                \Filament\Schemas\Components\Section::make('Catatan Penolakan Report')
+                    ->schema([
+                        TextEntry::make('catatan_penolakan')
+                            ->hiddenLabel()
+                            ->state(function (Model $record) {
+                                $approval = $record->approvalProjectReport;
+                                return $approval?->catatan ?? 'Tidak ada catatan penolakan spesifik.';
+                            })
+                            ->color('danger'),
+                    ])
+                    ->visible(function (Model $record) {
+                        $approval = $record->approvalProjectReport;
+                        return $approval && in_array($approval->status_approved, [
+                            \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
+                            \App\Enums\StatusApproval::DIREJECT_PLH,
+                        ]);
+                    })
+                    ->columnSpanFull()
+                    ->collapsible(false),
+
                 Tabs::make('Project Details')
                     ->tabs([
                         ProgramKerjaTabs::only('informasi', auth()->user()),
@@ -45,6 +66,29 @@ class ViewProjectReport extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \Filament\Actions\Action::make('status_approval_indicator')
+                ->label(function (Model $record) {
+                    $approval = $record->approvalProjectReport;
+                    if (!$approval || !$approval->status_report) {
+                        return 'Status: Draft (Belum Submit)';
+                    }
+                    return 'Status: ' . ($approval->status_approved?->getLabel() ?? 'Submitted');
+                })
+                ->color(function (Model $record) {
+                    $approval = $record->approvalProjectReport;
+                    if (!$approval || !$approval->status_report) {
+                        return 'gray';
+                    }
+                    return match ($approval->status_approved) {
+                        \App\Enums\StatusApproval::DIAJUKAN, \App\Enums\StatusApproval::DIAJUKAN_KE_PLH => 'info',
+                        \App\Enums\StatusApproval::DIAPPROVE_KEPALA_UNIT, \App\Enums\StatusApproval::DIAPPROVE_PLH => 'success',
+                        \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT, \App\Enums\StatusApproval::DIREJECT_PLH => 'danger',
+                        default => 'warning',
+                    };
+                })
+                ->icon('heroicon-o-information-circle')
+                ->disabled(),
+
             \Filament\Actions\Action::make('cetak_project_report')
                 ->label('Cetak Project Report')
                 ->color('info')
@@ -62,8 +106,8 @@ class ViewProjectReport extends ViewRecord
                         return false;
                     }
                     $picActors = \App\Utils\Formater\ProgramKerjaPicPicker::getPicAktor($record);
-                    $isPic = $picActors->contains(fn($aktor) => $aktor->employee?->user_id == $user->id)
-                             || $user->hasRole(['PIC', 'PIC_EVENT', 'UNIT', 'SUPER_ADMIN']);
+                    $isPic = $user->hasAnyRole(['PIC', 'PIC_EVENT', 'UNIT', 'SUPER_ADMIN'])
+                        || $picActors->contains(fn($aktor) => $aktor->employee?->user_id == $user->id);
                     if (!$isPic) {
                         return false;
                     }
@@ -113,7 +157,7 @@ class ViewProjectReport extends ViewRecord
                         return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && $user->id_organization == $record->id_organization);
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                        return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
                     }
                     return false;
                 })
@@ -170,21 +214,30 @@ class ViewProjectReport extends ViewRecord
                         return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && $user->id_organization == $record->id_organization);
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        return $user->hasRole(['PLH', 'SUPER_ADMIN']);
+                        return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
                     }
                     return false;
                 })
-                ->action(function (Model $record) {
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan Penolakan')
+                        ->placeholder('Masukkan alasan / catatan penolakan Project Report...')
+                        ->rows(3)
+                        ->required(),
+                ])
+                ->action(function (Model $record, array $data) {
                     $user = auth()->user();
                     $approval = $record->approvalProjectReport;
                     if (!$approval) {
                         return;
                     }
+                    $catatan = $data['catatan'] ?? null;
                     $now = now();
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
                         $approval->update([
                             'status_approved' => \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
                             'stamp_waktu_rejected_kepala_unit' => $now,
+                            'catatan' => $catatan,
                         ]);
                         \Filament\Notifications\Notification::make()
                             ->title('Ditolak!')
@@ -195,6 +248,7 @@ class ViewProjectReport extends ViewRecord
                         $approval->update([
                             'status_approved' => \App\Enums\StatusApproval::DIREJECT_PLH,
                             'stamp_waktu_rejected_plh' => $now,
+                            'catatan' => $catatan,
                         ]);
                         \Filament\Notifications\Notification::make()
                             ->title('Ditolak!')

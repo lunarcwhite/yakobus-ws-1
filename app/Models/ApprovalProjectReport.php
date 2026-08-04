@@ -21,6 +21,7 @@ class ApprovalProjectReport extends Model
         'stamp_waktu_diajukan_ke_plh',
         'stamp_waktu_diapprove_plh',
         'stamp_waktu_rejected_plh',
+        'catatan',
     ];
 
     protected $casts = [
