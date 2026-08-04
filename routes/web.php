@@ -36,6 +36,10 @@ Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'c
     ->name('program-kerja.cetak-rekap')
     ->middleware(['auth']);
 
+Route::get('/program-kerja/cetak-rekap-latar-belakang', [CetakProgramKerjaController::class, 'cetakRekapLatarBelakang'])
+    ->name('program-kerja.cetak-rekap-latar-belakang')
+    ->middleware(['auth']);
+
 Route::get('/honor/cetak-rekap', [CetakHonorController::class, 'cetakRekap'])
     ->name('honor.cetak-rekap')
     ->middleware(['auth']);

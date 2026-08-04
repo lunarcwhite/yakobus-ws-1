@@ -40,6 +40,22 @@ class ProgramKerjaPicPicker
         })->implode(', ');
     }
 
+    /**
+     * Ambil NAMA PIC Project dipisahkan baris baru (\n)
+     */
+    public static function getWithNewline(ProgramKerja $record, string $separator = "\n"): ?string
+    {
+        $aktors = self::getPicAktor($record);
+
+        if ($aktors->isEmpty()) {
+            return null;
+        }
+
+        return $aktors->map(function ($aktor) {
+            return $aktor->employee->nama ?? 'Belum di set';
+        })->implode($separator);
+    }
+
     public static function getRaw(ProgramKerja $record): array
     {
         $aktors = self::getPicAktor($record);
