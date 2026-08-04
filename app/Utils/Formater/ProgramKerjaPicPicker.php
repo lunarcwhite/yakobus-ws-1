@@ -41,7 +41,7 @@ class ProgramKerjaPicPicker
     }
 
     /**
-     * Ambil NAMA PIC Project dipisahkan baris baru (\n)
+     * Ambil NAMA PIC Project dipisahkan baris baru (\n) dengan penomoran angka jika lebih dari 1
      */
     public static function getWithNewline(ProgramKerja $record, string $separator = "\n"): ?string
     {
@@ -51,8 +51,14 @@ class ProgramKerjaPicPicker
             return null;
         }
 
-        return $aktors->map(function ($aktor) {
-            return $aktor->employee->nama ?? 'Belum di set';
+        if ($aktors->count() === 1) {
+            return $aktors->first()->employee->nama ?? 'Belum di set';
+        }
+
+        return $aktors->map(function ($aktor, $index) {
+            $no = $index + 1;
+            $nama = $aktor->employee->nama ?? 'Belum di set';
+            return "{$no}. {$nama}";
         })->implode($separator);
     }
 
