@@ -351,10 +351,23 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     })
                     ->action(function ($record, array $data) use ($user) {
                         if ($user->hasRole('KEPALA_UNIT')) {
-                            $record->update([
-                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                                'stamp_waktu_under_review' => now(),
-                            ]);
+                            $hasBudget = $record->tanggalFrekuensi
+                                ? (\App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record->tanggalFrekuensi) > 0)
+                                : false;
+
+                            if ($hasBudget) {
+                                $record->update([
+                                    'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                    'stamp_waktu_under_review' => now(),
+                                ]);
+                            } else {
+                                $record->update([
+                                    'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                                    'stamp_waktu_under_review' => now(),
+                                    'stamp_waktu_approved' => now(),
+                                    'stamp_waktu_executive_director' => now(),
+                                ]);
+                            }
                         } elseif ($user->hasRole('KEUANGAN')) {
                             // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
                             // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.

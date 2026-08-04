@@ -305,10 +305,21 @@ class ViewLpj extends ViewRecord
                     }
 
                     if ($user->hasRole('KEPALA_UNIT')) {
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                            'stamp_waktu_under_review' => now(),
-                        ]);
+                        $hasBudget = $record ? (\App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record) > 0) : false;
+
+                        if ($hasBudget) {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                'stamp_waktu_under_review' => now(),
+                            ]);
+                        } else {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                                'stamp_waktu_under_review' => now(),
+                                'stamp_waktu_approved' => now(),
+                                'stamp_waktu_executive_director' => now(),
+                            ]);
+                        }
                     } elseif ($user->hasRole('KEUANGAN')) {
                         // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
                         // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
