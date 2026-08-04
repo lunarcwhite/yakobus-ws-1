@@ -653,7 +653,7 @@ class ViewLpj extends ViewRecord
                 Section::make('Rekap Pelaksanaan')
                     ->collapsible()
                     ->schema([
-                        Grid::make(4)
+                        Grid::make(2)
                             ->schema([
                                 ViewEntry::make('rekap_peserta')
                                     ->label('')

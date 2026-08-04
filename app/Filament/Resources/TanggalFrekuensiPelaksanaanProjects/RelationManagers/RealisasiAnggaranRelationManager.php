@@ -187,9 +187,8 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             ->formatStateUsing(fn($state) => $state ? 'Auto Sync Transfer' : 'Manual')
                             ->color(fn($state) => $state ? 'info' : 'gray')
                             ->tooltip(fn($state) => $state ? 'Di-sync otomatis dari Pengajuan Pencairan Transfer yang telah disetujui Finance.' : 'Diinput manual oleh pengguna'),
-                        TextInputColumn::make('keterangan')
-                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                            ->afterStateUpdated(fn() => $this->updateLinimasa())
+                        TextColumn::make('keterangan')
+                            ->multiLineFormat()
                             ->label('Keterangan'),
                     ]),
                 ColumnGroup::make('KUANTITAS')
