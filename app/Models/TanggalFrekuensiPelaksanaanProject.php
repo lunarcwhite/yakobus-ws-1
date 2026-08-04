@@ -9,8 +9,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 {
     protected static function booted()
     {
-        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
-        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
+        static::saved(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
+        static::deleted(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
 
         static::updating(function ($record) {
             if ($record->isDirty('bukti_kehadiran')) {
