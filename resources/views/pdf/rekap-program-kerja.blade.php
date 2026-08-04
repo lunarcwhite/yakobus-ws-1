@@ -12,12 +12,16 @@
             padding: 0;
         }
 
+        @page {
+            margin: 15px 20px;
+        }
+
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            font-size: 9pt;
+            font-size: 8.5pt;
             color: #333;
-            line-height: 1.5;
-            padding: 30px;
+            line-height: 1.3;
+            padding: 0;
         }
 
         /* ================= HEADER ================= */
@@ -25,14 +29,14 @@
             display: flex;
             align-items: center;
             border-bottom: 3px double #000000;
-            padding-bottom: 15px;
-            margin-bottom: 25px;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
         }
 
         .header img {
-            width: 80px;
+            width: 70px;
             height: auto;
-            margin-right: 20px;
+            margin-right: 15px;
         }
 
         .header-text {
@@ -41,30 +45,35 @@
         }
 
         .header-text h3 {
-            font-size: 16pt;
+            font-size: 14pt;
             color: #000000;
             letter-spacing: 1px;
             text-transform: uppercase;
         }
 
         .header-text h4 {
-            font-size: 11pt;
+            font-size: 10pt;
             color: #555;
             margin-top: 2px;
         }
 
         .header-text p {
-            font-size: 10pt;
+            font-size: 9pt;
             font-weight: bold;
             color: #000000;
-            margin-top: 5px;
+            margin-top: 3px;
         }
 
         /* ================= TABLE DATA ================= */
         table.main-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
+            page-break-inside: auto;
+        }
+
+        table.main-table tr {
+            page-break-inside: avoid;
         }
 
         table.main-table th {
@@ -72,15 +81,15 @@
             color: #000000;
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 9pt;
-            padding: 10px 5px;
+            font-size: 8.5pt;
+            padding: 6px 4px;
             border: 1px solid #000000;
         }
 
         table.main-table td {
-            padding: 8px 6px;
+            padding: 5px 4px;
             border: 1px solid #000000;
-            font-size: 8.5pt;
+            font-size: 8pt;
             word-wrap: break-word;
         }
 

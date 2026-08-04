@@ -6,11 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }}</title>
     <style>
+        @page {
+            margin: 15px 20px;
+        }
+
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 10px;
+            font-size: 8.5px;
             color: #000;
-            line-height: 1.3;
+            line-height: 1.25;
             margin: 0;
             padding: 0;
         }
@@ -18,48 +22,54 @@
         .header-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: 8px;
         }
 
         .header-table td {
             border: 1px solid #000;
-            padding: 6px 10px;
+            padding: 4px 8px;
             vertical-align: middle;
         }
 
         .header-left {
             font-weight: bold;
-            font-size: 12px;
+            font-size: 11px;
             width: 70%;
         }
 
         .header-right {
             width: 30%;
             text-align: right;
-            font-size: 9px;
+            font-size: 8.5px;
         }
 
         .section-title {
             font-weight: bold;
-            font-size: 11px;
-            margin-top: 15px;
-            margin-bottom: 5px;
+            font-size: 9.5px;
+            margin-top: 8px;
+            margin-bottom: 3px;
             text-transform: uppercase;
-            border-bottom: 2px solid #000;
-            padding-bottom: 2px;
+            border-bottom: 1.5px solid #000;
+            padding-bottom: 1px;
+            page-break-after: avoid;
         }
 
         .data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: 8px;
+            page-break-inside: auto;
+        }
+
+        .data-table tr {
+            page-break-inside: avoid;
         }
 
         .data-table th,
         .data-table td {
-            border: 1px solid #000;
-            padding: 4px;
-            font-size: 9px;
+            border: 1px solid #333;
+            padding: 3px 5px;
+            font-size: 8.5px;
             text-align: left;
             vertical-align: top;
         }
@@ -77,10 +87,6 @@
 
         .text-center {
             text-align: center;
-        }
-
-        .page-break {
-            page-break-after: always;
         }
 
         .group-header {
@@ -172,8 +178,6 @@
             @endif
         </tbody>
     </table>
-
-    <div class="page-break"></div>
 
     <!-- 3. JADWAL & EVENT -->
     <div class="section-title">3. Jadwal & Event</div>
@@ -271,8 +275,6 @@
             @endif
         </tbody>
     </table>
-
-    <div class="page-break"></div>
 
     <!-- 5. EVALUASI & LPJ EVENT -->
     <div class="section-title">5. Pelaksanaan Event</div>
