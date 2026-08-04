@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire\ProgramKerja;
+namespace App\Livewire\Event;
 
 use App\Enums\StatusPerencanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
@@ -30,7 +30,7 @@ class NotificationSubmittedPerencanaan extends Component
 
     public function render()
     {
-        return view('livewire.program-kerja.notification-submitted-perencanaan');
+        return view('livewire.event.notification-submitted-perencanaan');
     }
 
     public function getPerencanaanSubmittedProperty()

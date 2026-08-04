@@ -15,6 +15,12 @@ class ApprovalProjectReport extends Model
         'stamp_waktu_under_review',
         'status_approved',
         'stamp_waktu_approved',
+        'stamp_waktu_diajukan',
+        'stamp_waktu_diapprove_kepala_unit',
+        'stamp_waktu_rejected_kepala_unit',
+        'stamp_waktu_diajukan_ke_plh',
+        'stamp_waktu_diapprove_plh',
+        'stamp_waktu_rejected_plh',
     ];
 
     protected $casts = [

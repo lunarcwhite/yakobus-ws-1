@@ -109,6 +109,14 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectReportDiajukanNotification::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectReportRejectedNotification::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\BalasanRevisiPLHNotification::class)')
             )
             ->renderHook(
@@ -169,11 +177,11 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationSubmittedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationSubmittedPerencanaan::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationRejectedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationRejectedPerencanaan::class)')
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')

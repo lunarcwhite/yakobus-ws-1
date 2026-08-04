@@ -44,6 +44,7 @@ class ProjectReport extends Page implements HasActions, HasTable
     {
         $query = ProgramKerja::with([
             'organization',
+            'approvalProjectReport',
             'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.approvalLpj'
         ])->latest();
 
@@ -122,6 +123,10 @@ class ProjectReport extends Page implements HasActions, HasTable
                     ->label('Project Report Status')
                     ->badge()
                     ->getStateUsing(function (ProgramKerja $record) {
+                        if ($record->approvalProjectReport && $record->approvalProjectReport->status_report) {
+                            return $record->approvalProjectReport->status_approved?->getLabel() ?? 'Submitted';
+                        }
+
                         $events = $record->tanggalPelaksanaanKegiatan;
                         if ($events->count() === 0) {
                             return 'Tidak Ada Event';
@@ -176,10 +181,11 @@ class ProjectReport extends Page implements HasActions, HasTable
                         return "Under Review ({$approvedFrekuensi}/{$totalFrekuensi} Approved)";
                     })
                     ->color(fn(string $state): string => match (true) {
-                        $state === 'Approved' => 'success',
+                        str_contains(strtolower($state), 'approved') => 'success',
+                        str_contains(strtolower($state), 'rejected') => 'danger',
                         $state === 'Tidak Ada Event', $state === 'Belum Ada Jadwal' => 'gray',
                         $state === 'Belum Mengajukan' => 'danger',
-                        default => 'warning',
+                        default => 'info',
                     }),
             ])
             ->recordActions([
