@@ -175,9 +175,17 @@ class PelaksanaanEventRelationManager extends RelationManager
                 TextColumn::make('penyampaian_materi')
                     ->label('Penyampaian Materi')
                     ->getStateUsing(function ($record) {
-                        $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-                        $materiTersampaikan = $record->rundownEventPersiapan->where('materi_tersampaikan', 1)->count();
-                        $persenMateri = $totalMateri > 0 ? round(($materiTersampaikan / $totalMateri) * 100) : 0;
+                        $materiTersampaikan = $record->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count();
+                        $totalMateri = $record->daftarMateriPersiapan ? $record->daftarMateriPersiapan->count() : 0;
+                        if ($totalMateri === 0) {
+                            $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
+                        }
+                        if ($totalMateri === 0) {
+                            $totalMateri = $materiTersampaikan;
+                        } else {
+                            $totalMateri = max($totalMateri, $materiTersampaikan);
+                        }
+                        $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
                         return "{$materiTersampaikan} Materi ({$persenMateri}%)";
                     })
                     ->wrap(),

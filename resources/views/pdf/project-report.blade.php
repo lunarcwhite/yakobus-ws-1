@@ -374,9 +374,17 @@
             }
 
             // Materi
-            $totalMateri = $freq->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-            $materiTersampaikan = $freq->rundownEventPersiapan->where('materi_tersampaikan', 1)->count();
-            $persenMateri = $totalMateri > 0 ? round(($materiTersampaikan / $totalMateri) * 100) : 0;
+            $materiTersampaikan = $freq->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count();
+            $totalMateri = $freq->daftarMateriPersiapan ? $freq->daftarMateriPersiapan->count() : 0;
+            if ($totalMateri === 0) {
+                $totalMateri = $freq->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
+            }
+            if ($totalMateri === 0) {
+                $totalMateri = $materiTersampaikan;
+            } else {
+                $totalMateri = max($totalMateri, $materiTersampaikan);
+            }
+            $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
             $materiStr = "{$materiTersampaikan} Materi ({$persenMateri}%)";
 
             // Linimasa
