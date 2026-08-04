@@ -148,7 +148,7 @@ class PelaksanaanEventRelationManager extends RelationManager
                     ->visible(function ($livewire) {
                         $owner = $livewire->getOwnerRecord();
                         if (!$owner) return false;
-                        $frekuensiIds = $owner->tanggalFrekuensiPelaksanaanProject()->pluck('id');
+                        $frekuensiIds = $owner->tanggalFrekuensiPelaksanaanProject()->pluck('tanggal_frekuensi_pelaksanaan_projects.id');
                         if ($frekuensiIds->isEmpty()) return false;
 
                         $hasLinimasa = \App\Models\LinimasaEventFrekuensi::whereIn('id_tgl_frekuensi', $frekuensiIds)
