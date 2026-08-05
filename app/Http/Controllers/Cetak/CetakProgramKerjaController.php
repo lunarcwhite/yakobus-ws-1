@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Exports\RekapProgramKerjaExport;
+use App\Exports\RekapProgramKerjaLatarBelakangExport;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CetakProgramKerjaController extends Controller
@@ -170,6 +171,133 @@ class CetakProgramKerjaController extends Controller
             'filterInvestasi' => $filterInvestasi,
             'statusApproval' => $statusApproval,
             'filterBudgetPhase' => $filterBudgetPhase,
+        ]);
+    }
+
+    /**
+     * Menampilkan halaman rekap latar belakang & kebutuhan isu dengan filter dan preview data
+     * Atau generate PDF jika parameter cetak=pdf / Excel jika cetak=excel
+     */
+    public function cetakRekapLatarBelakang(Request $request)
+    {
+        $user = Auth::user();
+        $tahunAjarans = TahunPelajaran::all();
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            $organizations = Organization::yangDitampilkan()->get();
+        } else {
+            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+        }
+        $statusApproval = StatusApproval::getOptions();
+
+        // Ambil nilai filter dari request (tanpa filterInvestasi & filterBudgetPhase)
+        $filterOrganization = $request->input('organization', 'all');
+        $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
+        $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
+        $filterStatus = $request->input('status_approval', 'all');
+        $showStatusApproval = $request->boolean('show_status_approval', false);
+
+        $query = ProgramKerja::with([
+            'organization',
+            'aktor.employee',
+            'aktor.darci',
+        ]);
+
+        // Apply filter organization jika ada
+        if ($filterOrganization && $filterOrganization != 'all') {
+            $query->where('id_organization', $filterOrganization);
+        }
+
+        // Apply filter tahun ajaran jika ada
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $query->where('id_tahun_pelajaran', $filterTahunAjaran);
+        }
+
+        // Apply filter status jika ada
+        if (filled($filterStatus) && $filterStatus != 'all') {
+            $query->where('status_approval', $filterStatus);
+        }
+
+        // Subquery untuk mendapatkan nama organization
+        $programKerjas = $query
+            ->leftJoin('organization', 'program_kerja.id_organization', '=', 'organization.id')
+            ->select('program_kerja.*')
+            ->orderBy('organization.nama_organization', 'asc')
+            ->orderBy('program_kerja.nama_program_kerja', 'asc')
+            ->get();
+
+        // Tentukan tahun ajaran yang ditampilkan
+        $selectedTahunAjaran = 'Semua Tahun Ajaran';
+        if ($filterTahunAjaran && $filterTahunAjaran != 'all') {
+            $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
+            if ($tahunPelajaranObj) {
+                $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
+            }
+        } else {
+            if ($latestTahunPelajaran) {
+                $selectedTahunAjaran = $latestTahunPelajaran->tahun_pelajaran;
+            }
+        }
+
+        // Jika parameter cetak=pdf, generate PDF
+        if ($request->has('cetak') && $request->cetak == 'pdf') {
+            $data = [
+                'programKerjas' => $programKerjas,
+                'organization' => $organizations,
+                'tahunPelajaran' => $tahunAjarans,
+                'tahunAjaran' => $selectedTahunAjaran,
+                'filterTahunAjaran' => $filterTahunAjaran,
+                'showStatusApproval' => $showStatusApproval,
+            ];
+
+            $pdf = Pdf::loadView('pdf.rekap-program-kerja-latar-belakang', $data)
+                ->setPaper('a4', 'landscape')
+                ->setOption('margin-top', 10)
+                ->setOption('margin-right', 10)
+                ->setOption('margin-bottom', 10)
+                ->setOption('margin-left', 10);
+
+            return $pdf->stream('Rekap_Latar_Belakang_Project_' . date('Y-m-d') . '.pdf');
+        }
+
+        // Jika parameter cetak=excel, generate Excel
+        if ($request->has('cetak') && $request->cetak == 'excel') {
+            $selectedOrgName = 'Semua Unit/Divisi';
+            if ($filterOrganization && $filterOrganization != 'all') {
+                $orgObj = $organizations->firstWhere('id', $filterOrganization);
+                if ($orgObj) {
+                    $selectedOrgName = $orgObj->nama_organization;
+                }
+            }
+
+            $selectedStatusLabel = 'Semua Status';
+            if (filled($filterStatus) && $filterStatus != 'all' && isset($statusApproval[$filterStatus])) {
+                $selectedStatusLabel = $statusApproval[$filterStatus];
+            }
+
+            $data = [
+                'programKerjas' => $programKerjas,
+                'organization' => $organizations,
+                'tahunPelajaran' => $tahunAjarans,
+                'tahunAjaran' => $selectedTahunAjaran,
+                'filterTahunAjaran' => $filterTahunAjaran,
+                'selectedOrganizationName' => $selectedOrgName,
+                'selectedStatusLabel' => $selectedStatusLabel,
+                'showStatusApproval' => $showStatusApproval,
+            ];
+
+            return Excel::download(new RekapProgramKerjaLatarBelakangExport($data), 'Rekap_Latar_Belakang_Project_' . date('Y-m-d') . '.xlsx');
+        }
+
+        // Tampilkan halaman view dengan filter dan preview
+        return view('cetak.rekap-program-kerja-latar-belakang', [
+            'tahunAjarans' => $tahunAjarans,
+            'organizations' => $organizations,
+            'programKerjas' => $programKerjas,
+            'filterOrganization' => $filterOrganization,
+            'filterTahunAjaran' => $filterTahunAjaran,
+            'filterStatus' => $filterStatus,
+            'statusApproval' => $statusApproval,
+            'showStatusApproval' => $showStatusApproval,
         ]);
     }
 

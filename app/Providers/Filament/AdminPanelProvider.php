@@ -203,6 +203,19 @@ class AdminPanelProvider extends PanelProvider
                         return "Approval RKT";
                     })
                     ->sort(99),
+                NavigationItem::make('Cetak Rekap Latar Belakang')
+                    ->visible(fn() => auth()->check() && !auth()->user()->hasRole(['PIC']))
+                    ->url(fn() => route('program-kerja.cetak-rekap-latar-belakang'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-document-text')
+                    ->group(function () {
+                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                            return 'Rencana Kerja Tahunan';
+                        }
+
+                        return "Approval RKT";
+                    })
+                    ->sort(100),
                 NavigationItem::make('Cetak Rekap Honor')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
                     ->url(fn() => route('honor.cetak-rekap'))

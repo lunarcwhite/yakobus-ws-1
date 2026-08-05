@@ -601,12 +601,12 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->visible(fn($record) => $record->notaRealisasiAnggaran?->attachment !== null),
                 EditAction::make()
                     ->visible(fn() => !$this->isReadOnly())
-                    ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
+                    // ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
                     ->tooltip(fn($record) => $record->id_pencairan_anggaran !== null ? 'Item ini di-sync otomatis dari Pengajuan Transfer Approved' : null)
                     ->after(fn() => $this->updateLinimasa()),
                 DeleteAction::make()
                     ->visible(fn() => !$this->isReadOnly())
-                    ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
+                    // ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
                     ->tooltip(fn($record) => $record->id_pencairan_anggaran !== null ? 'Item ini di-sync otomatis dari Pengajuan Transfer Approved' : null)
                     ->after(fn() => $this->updateLinimasa()),
             ]);
