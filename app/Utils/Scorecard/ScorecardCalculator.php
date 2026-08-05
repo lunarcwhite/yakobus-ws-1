@@ -36,11 +36,18 @@ class ScorecardCalculator
         });
     }
 
-    protected static function calculateTotalProject(): int
+    protected static function calculateTotalProject(): array
     {
-        $query = ProgramKerja::query();
-        \App\Utils\Database\QueryUtils::applyAccessControl($query);
-        return $query->count();
+        $queryApproved = ProgramKerja::where('status_approval', StatusApproval::DIAPPROVE_PLH);
+        \App\Utils\Database\QueryUtils::applyAccessControl($queryApproved);
+
+        $queryTotal = ProgramKerja::query();
+        \App\Utils\Database\QueryUtils::applyAccessControl($queryTotal);
+
+        return [
+            'approved' => $queryApproved->count(),
+            'total' => $queryTotal->count(),
+        ];
     }
 
     protected static function calculateApprovalKeuangan(): array

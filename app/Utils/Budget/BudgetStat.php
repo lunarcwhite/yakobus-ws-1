@@ -305,7 +305,7 @@ class BudgetStat
                 ->toArray();
         }
 
-        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals) {
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals, $approvedReporting) {
             $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
             $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
