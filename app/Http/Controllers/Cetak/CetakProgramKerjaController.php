@@ -194,6 +194,7 @@ class CetakProgramKerjaController extends Controller
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', 'all');
+        $showStatusApproval = $request->boolean('show_status_approval', false);
 
         $query = ProgramKerja::with([
             'organization',
@@ -245,6 +246,7 @@ class CetakProgramKerjaController extends Controller
                 'tahunPelajaran' => $tahunAjarans,
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterTahunAjaran' => $filterTahunAjaran,
+                'showStatusApproval' => $showStatusApproval,
             ];
 
             $pdf = Pdf::loadView('pdf.rekap-program-kerja-latar-belakang', $data)
@@ -280,6 +282,7 @@ class CetakProgramKerjaController extends Controller
                 'filterTahunAjaran' => $filterTahunAjaran,
                 'selectedOrganizationName' => $selectedOrgName,
                 'selectedStatusLabel' => $selectedStatusLabel,
+                'showStatusApproval' => $showStatusApproval,
             ];
 
             return Excel::download(new RekapProgramKerjaLatarBelakangExport($data), 'Rekap_Latar_Belakang_Project_' . date('Y-m-d') . '.xlsx');
@@ -294,6 +297,7 @@ class CetakProgramKerjaController extends Controller
             'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
             'statusApproval' => $statusApproval,
+            'showStatusApproval' => $showStatusApproval,
         ]);
     }
 

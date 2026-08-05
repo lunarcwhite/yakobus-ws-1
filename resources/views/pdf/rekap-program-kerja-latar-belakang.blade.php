@@ -214,6 +214,9 @@
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
                 <th class="col-pic">PIC Project</th>
+                @if($showStatusApproval ?? false)
+                <th style="width: 100px;">Status Approval</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -226,10 +229,13 @@
                 <td class="text-center">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-left" style="white-space: pre-line; font-size: 8.5pt;">{{ App\Utils\Formater\ProgramKerjaPicPicker::getWithNewline($programKerja) ?? '-' }}</td>
+                @if($showStatusApproval ?? false)
+                <td class="text-center" style="font-size: 8pt;">{{ $programKerja->status_approval?->getLabel() ?? '-' }}</td>
+                @endif
             </tr>
             @empty
             <tr>
-                <td colspan="7" class="text-center">Tidak ada data untuk ditampilkan</td>
+                <td colspan="{{ ($showStatusApproval ?? false) ? 8 : 7 }}" class="text-center">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
         </tbody>

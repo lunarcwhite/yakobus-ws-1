@@ -4,24 +4,27 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 </head>
 <body>
+    @php
+        $cols = ($showStatusApproval ?? false) ? 8 : 7;
+    @endphp
     <table>
         <thead>
             <!-- Main Title Banner -->
             <tr>
-                <th colspan="7" style="text-align: center; font-weight: bold; font-size: 16pt; color: #1A365D; height: 35px; vertical-align: middle;">
+                <th colspan="{{ $cols }}" style="text-align: center; font-weight: bold; font-size: 16pt; color: #1A365D; height: 35px; vertical-align: middle;">
                     YAYASAN SANTO YAKOBUS
                 </th>
             </tr>
             <tr>
-                <th colspan="7" style="text-align: center; font-weight: bold; font-size: 12pt; color: #2B6CB0; height: 28px; vertical-align: middle;">
+                <th colspan="{{ $cols }}" style="text-align: center; font-weight: bold; font-size: 12pt; color: #2B6CB0; height: 28px; vertical-align: middle;">
                     REKAPITULASI LATAR BELAKANG &amp; KEBUTUHAN ISU PROJECT
                 </th>
             </tr>
-            <tr><th colspan="7"></th></tr>
+            <tr><th colspan="{{ $cols }}"></th></tr>
 
             <!-- Filter Metadata Card -->
             <tr>
-                <td colspan="7" style="font-weight: bold; background-color: #EBF8FF; border: 1px solid #BEE3F8; color: #2C5282; padding: 6px;">
+                <td colspan="{{ $cols }}" style="font-weight: bold; background-color: #EBF8FF; border: 1px solid #BEE3F8; color: #2C5282; padding: 6px;">
                     INFORMASI FILTER DITERAPKAN:
                 </td>
             </tr>
@@ -29,15 +32,15 @@
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Unit / Divisi:</td>
                 <td colspan="2" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedOrganizationName ?? 'Semua Unit/Divisi' }}</td>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Status Approval:</td>
-                <td colspan="3" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedStatusLabel ?? 'Semua Status' }}</td>
+                <td colspan="{{ ($showStatusApproval ?? false) ? 4 : 3 }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedStatusLabel ?? 'Semua Status' }}</td>
             </tr>
             <tr>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Tahun Ajaran:</td>
                 <td colspan="2" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $tahunAjaran }}</td>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Tanggal Cetak:</td>
-                <td colspan="3" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ now()->translatedFormat('d F Y H:i') }}</td>
+                <td colspan="{{ ($showStatusApproval ?? false) ? 4 : 3 }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ now()->translatedFormat('d F Y H:i') }}</td>
             </tr>
-            <tr><th colspan="7"></th></tr>
+            <tr><th colspan="{{ $cols }}"></th></tr>
 
             <!-- Table Header Columns -->
             <tr>
@@ -48,6 +51,9 @@
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Mulai</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Selesai</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">PIC Project</th>
+                @if($showStatusApproval ?? false)
+                <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Status Approval</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -65,16 +71,19 @@
                 <td style="border: 1px solid #CBD5E0; text-align: center; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td style="border: 1px solid #CBD5E0; text-align: center; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td style="border: 1px solid #CBD5E0; vertical-align: top; background-color: {{ $bgColor }};">{!! nl2br(e(App\Utils\Formater\ProgramKerjaPicPicker::getWithNewline($programKerja) ?? '-')) !!}</td>
+                @if($showStatusApproval ?? false)
+                <td style="border: 1px solid #CBD5E0; vertical-align: top; text-align: center; background-color: {{ $bgColor }};">{{ $programKerja->status_approval?->getLabel() ?? '-' }}</td>
+                @endif
             </tr>
             @empty
             <tr>
-                <td colspan="7" style="border: 1px solid #CBD5E0; text-align: center; color: #A0AEC0;">Tidak ada data untuk ditampilkan</td>
+                <td colspan="{{ $cols }}" style="border: 1px solid #CBD5E0; text-align: center; color: #A0AEC0;">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
-            <tr><td colspan="7"></td></tr>
+            <tr><td colspan="{{ $cols }}"></td></tr>
             <tr>
                 <td colspan="3" style="border: 1px solid #2B6CB0; background-color: #EBF8FF; font-weight: bold; text-align: right; color: #2C5282;">TOTAL PROJECT:</td>
-                <td colspan="4" style="border: 1px solid #2B6CB0; background-color: #EBF8FF; font-weight: bold; color: #2C5282;">{{ count($programKerjas) }} Data Project</td>
+                <td colspan="{{ $cols - 3 }}" style="border: 1px solid #2B6CB0; background-color: #EBF8FF; font-weight: bold; color: #2C5282;">{{ count($programKerjas) }} Data Project</td>
             </tr>
         </tbody>
     </table>

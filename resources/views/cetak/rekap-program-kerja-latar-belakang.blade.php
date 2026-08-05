@@ -322,6 +322,14 @@
                             @endforeach
                         </select>
                     </div>
+
+                    <div class="form-group">
+                        <label for="show_status_approval">Tampilkan Status Approval di Kolom Baru?</label>
+                        <select name="show_status_approval" id="show_status_approval">
+                            <option value="0" {{ !$showStatusApproval ? 'selected' : '' }}>Tidak (Sembunyikan)</option>
+                            <option value="1" {{ $showStatusApproval ? 'selected' : '' }}>Ya (Tampilkan Kolom Status)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="btn-container">
@@ -382,6 +390,9 @@
                             <th style="width: 110px;">Tanggal Mulai</th>
                             <th style="width: 110px;">Tanggal Selesai</th>
                             <th style="width: 130px;">PIC Project</th>
+                            @if($showStatusApproval)
+                            <th style="width: 150px;">Status Approval</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -406,10 +417,21 @@
                                 {{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}
                             </td>
                             <td style="white-space: pre-line;">{{ App\Utils\Formater\ProgramKerjaPicPicker::getWithNewline($programKerja) ?? '-' }}</td>
+                            @if($showStatusApproval)
+                            <td>
+                                <span style="display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+                                    @if($programKerja->status_approval?->getColor() === 'success') background-color: #d1fae5; color: #065f46;
+                                    @elseif($programKerja->status_approval?->getColor() === 'danger') background-color: #fee2e2; color: #991b1b;
+                                    @elseif($programKerja->status_approval?->getColor() === 'info') background-color: #e0f2fe; color: #075985;
+                                    @else background-color: #f3f4f6; color: #374151; @endif">
+                                    {{ $programKerja->status_approval?->getLabel() ?? '-' }}
+                                </span>
+                            </td>
+                            @endif
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="text-center">Tidak ada data untuk ditampilkan</td>
+                            <td colspan="{{ $showStatusApproval ? 8 : 7 }}" class="text-center">Tidak ada data untuk ditampilkan</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -422,6 +444,7 @@
         function resetForm() {
             document.getElementById('organization').value = 'all';
             document.getElementById('status_approval').value = 'all';
+            document.getElementById('show_status_approval').value = '0';
             document.getElementById('filterForm').submit();
         }
 
@@ -429,10 +452,12 @@
             const form = document.getElementById('filterForm');
             const organization = document.getElementById('organization').value;
             const statusApproval = document.getElementById('status_approval').value;
+            const showStatusApproval = document.getElementById('show_status_approval').value;
 
             const url = new URL(form.action);
             url.searchParams.set('organization', organization);
             url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('show_status_approval', showStatusApproval);
             url.searchParams.set('cetak', 'pdf');
 
             window.open(url.toString(), '_blank');
@@ -442,12 +467,13 @@
             const form = document.getElementById('filterForm');
             const organization = document.getElementById('organization').value;
             const statusApproval = document.getElementById('status_approval').value;
+            const showStatusApproval = document.getElementById('show_status_approval').value;
 
             const url = new URL(form.action);
             url.searchParams.set('organization', organization);
             url.searchParams.set('status_approval', statusApproval);
+            url.searchParams.set('show_status_approval', showStatusApproval);
             url.searchParams.set('cetak', 'excel');
-
             window.open(url.toString(), '_blank');
         }
     </script>
