@@ -51,7 +51,7 @@ class NonaktifEvent extends Page implements HasActions, HasTable
             ->with(['programKerja.organization', 'employee', 'catatanNonaktifEvents.balasanCatatanNonaktifEvent']);
 
         // Apply access control (withColaboration = false)
-        $query = QueryUtils::applyAccessControl($query, 'programKerja', false);
+        $query = QueryUtils::applyAccessControl($query, 'programKerja', false, true);
 
         return $table
             ->query($query)

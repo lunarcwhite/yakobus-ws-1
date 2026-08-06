@@ -76,7 +76,7 @@ class NotificationDeactivation extends Component
             })
             ->with(['programKerja.organization', 'employee', 'catatanNonaktifEvents.balasanCatatanNonaktifEvent']);
 
-        return QueryUtils::applyAccessControl($query, 'programKerja', false)->get();
+        return QueryUtils::applyAccessControl($query, 'programKerja', false, true)->get();
     }
 
     /**

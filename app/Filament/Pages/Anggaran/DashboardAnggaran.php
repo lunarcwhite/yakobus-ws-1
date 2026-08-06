@@ -134,7 +134,9 @@ class DashboardAnggaran extends Page
                     return response()->streamDownload(function () {
                         $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('anggaranProgramKerja', function ($q) {
                             $q->whereNull('id_sumber_dana');
-                        })->with(['programKerja.organization'])->get();
+                        })
+                            ->where('is_active', '!=', \App\Enums\StatusActiveEvent::NON_ACTIVE->value)
+                            ->with(['programKerja.organization'])->get();
 
                         $file = fopen('php://output', 'w');
                         // Write CSV Header (Using semicolon separator for better compatibility with Indonesian Excel defaults)

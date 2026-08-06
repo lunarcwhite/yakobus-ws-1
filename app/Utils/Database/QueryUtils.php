@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Slug\PicProject;
 use App\Models\Organization;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Enums\StatusActiveEvent;
 
 class QueryUtils
 {
@@ -13,7 +14,7 @@ class QueryUtils
      * ACCESS CONTROL LOGIC (ACL)
      * Ubah Builder menjadi mixed atau gunakan interface yang lebih luas
      */
-    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $withColaboration = false)
+    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $withColaboration = false, bool $includeNonActiveEvent = false)
     {
         // Pastikan kita bekerja dengan query builder dari relasi jika yang diberikan adalah relasi
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
@@ -105,7 +106,33 @@ class QueryUtils
             }
         });
 
+        if (!$includeNonActiveEvent) {
+            self::excludeNonActiveEvents($query);
+        }
+
         return $query;
+    }
+
+    /**
+     * Kecualikan event yang sudah dinonaktifkan (is_active = NON_ACTIVE).
+     * Bekerja baik saat root query adalah TanggalPelaksanaanKegiatan,
+     * maupun model lain yang ber-relasi ke event (mis. AnggaranProgramKerja).
+     */
+    private static function excludeNonActiveEvents($query): void
+    {
+        $model = $query->getModel();
+        if (!$model) return;
+
+        if ($model instanceof TanggalPelaksanaanKegiatan) {
+            $query->where('is_active', '!=', StatusActiveEvent::NON_ACTIVE->value);
+            return;
+        }
+
+        if (method_exists($model, 'tanggalPelaksanaanKegiatan')) {
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
+                $q->where('is_active', '!=', StatusActiveEvent::NON_ACTIVE->value);
+            });
+        }
     }
 
 }
