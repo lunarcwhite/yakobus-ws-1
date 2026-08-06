@@ -341,7 +341,9 @@ class BudgetStat
 
             // Group honors by their administrative month
             $honorsByMonth = $line->honorNonEkskurs
-                ->filter(fn($h) => !$approvedReporting || $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+                ->filter(function ($h) use ($approvedReporting) {
+                    return !$approvedReporting || $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE;
+                })
                 ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
 
             $results = [];
