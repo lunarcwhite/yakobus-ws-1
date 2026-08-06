@@ -328,11 +328,34 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => in_array($record->kegiatan, [
+                        'Update Output Kunci',
+                        'Update Hasil Tujuan Event',
+                        'Update Absensi Peserta',
+                        'Update Absensi Panitia',
+                        'Update Absensi SDM Non Panitia',
+                        'Update Realisasi Rundown',
+                        'Submit LPJ Event',
+                    ]))
                     ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $protectedKegiatan = [
+                                'Update Output Kunci',
+                                'Update Hasil Tujuan Event',
+                                'Update Absensi Peserta',
+                                'Update Absensi Panitia',
+                                'Update Absensi SDM Non Panitia',
+                                'Update Realisasi Rundown',
+                                'Submit LPJ Event',
+                            ];
+
+                            $deletableRecords = $records->reject(fn($record) => in_array($record->kegiatan, $protectedKegiatan));
+                            $deletableRecords->each->delete();
+                        })
                         ->after(fn() => $this->dispatch('linimasaUpdated'))
                 ]),
             ]);

@@ -160,10 +160,10 @@ class ViewLpj extends ViewRecord
                     }
                     return false;
                 })
-                ->disabled(fn(Model $record) => $record->pelaksanaan_submitted_at === null)
+                ->disabled(fn(Model $record) => !$record->canSubmitLpj())
                 ->tooltip(function (Model $record) {
-                    if ($record->pelaksanaan_submitted_at === null) {
-                        return 'Pelaksanaan event belum disubmit. Klik tombol "Pelaksanaan Event ⚠️" untuk submit pelaksanaan terlebih dahulu.';
+                    if (!$record->canSubmitLpj()) {
+                        return $record->getLpjSubmitBlockReasonSummary();
                     }
 
                     $prefix = '';
@@ -182,6 +182,15 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    if (!$record->canSubmitLpj()) {
+                        Notification::make()
+                            ->title('Gagal Submit LPJ')
+                            ->body($record->getLpjSubmitBlockReasonSummary() ?? 'Persyaratan submit LPJ belum lengkap.')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
+
                     if ($record->lpj_submitted_at !== null && !$record->approvalLpj?->status_approved?->isRejected()) {
                         Notification::make()
                             ->title('Gagal')
@@ -453,6 +462,10 @@ class ViewLpj extends ViewRecord
     {
         return $schema
             ->components([
+                ViewEntry::make('lpj_checklist')
+                    ->hiddenLabel()
+                    ->view('filament.components.lpj-submit-checklist')
+                    ->columnSpanFull(),
                 Section::make('Event')
                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
                     ->description(function ($record) {
