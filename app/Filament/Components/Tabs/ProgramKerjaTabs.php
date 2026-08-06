@@ -288,12 +288,10 @@ class ProgramKerjaTabs
                                                     ->label('Event'),
                                                 TextEntry::make('frekuensi')
                                                     ->label('Frekuensi pelaksanaan event')
-                                                    ->belowContent(function ($state, Get $get) {
-                                                        $idEvent = $get('id');
+                                                    ->belowContent(function ($state, Get $get, $record) {
                                                         $frekuensiVal = is_object($state) ? $state->value : $state;
                                                         if ($frekuensiVal == 4) {
-                                                            $biWeeklyDate = \App\Models\BiWeeklyDatesDesain::where('id_tgl_event', $idEvent)->first()
-                                                                ?? BiWeeklyDates::where('id_tgl_event', $idEvent)->first();
+                                                            $biWeeklyDate = $record?->biWeeklyDates;
                                                             if ($biWeeklyDate) {
                                                                 return new HtmlString("<strong>{$biWeeklyDate->hari1} & {$biWeeklyDate->hari2}</strong>");
                                                             }

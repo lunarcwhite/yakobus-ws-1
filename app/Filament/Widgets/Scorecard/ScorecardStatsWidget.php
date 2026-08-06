@@ -21,7 +21,7 @@ class ScorecardStatsWidget extends BaseWidget
 
         // Base overview row
         $overviewStats = [
-            Stat::make('Total Project', $approvedProjects)
+            Stat::make('Total Project Approved', $approvedProjects)
                 ->color('primary')
                 ->description('Total semua project: ' . $totalProjects)
                 ->descriptionIcon('heroicon-m-briefcase'),
@@ -46,7 +46,7 @@ class ScorecardStatsWidget extends BaseWidget
 
         $groups = [
             Group::make($overviewStats)->columns(count($overviewStats))->columnSpanFull(),
-            
+
             Group::make([
                 Stat::make('Serapan Budget', $stats['budget_pelaksanaan_pct'] . '%')
                     ->color($stats['budget_pelaksanaan_pct'] < 10 ? 'danger' : ($stats['budget_pelaksanaan_pct'] < 30 ? 'warning' : 'info'))
