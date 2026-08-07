@@ -47,8 +47,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             return false;
         }
         return true;
-
-        return $this->getOwnerRecord()->submitted_at !== null;
     }
 
     public function form(Schema $schema): Schema
@@ -321,6 +319,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
                     ->after(function (LinimasaEventFrekuensi $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
@@ -328,32 +327,14 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
-                    ->hidden(fn(LinimasaEventFrekuensi $record) => in_array($record->kegiatan, [
-                        'Update Output Kunci',
-                        'Update Hasil Tujuan Event',
-                        'Update Absensi Peserta',
-                        'Update Absensi Panitia',
-                        'Update Absensi SDM Non Panitia',
-                        'Update Realisasi Rundown',
-                        'Submit LPJ Event',
-                    ]))
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
                     ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $protectedKegiatan = [
-                                'Update Output Kunci',
-                                'Update Hasil Tujuan Event',
-                                'Update Absensi Peserta',
-                                'Update Absensi Panitia',
-                                'Update Absensi SDM Non Panitia',
-                                'Update Realisasi Rundown',
-                                'Submit LPJ Event',
-                            ];
-
-                            $deletableRecords = $records->reject(fn($record) => in_array($record->kegiatan, $protectedKegiatan));
+                            $deletableRecords = $records->reject(fn($record) => $record->kegiatan === 'Update Output Kunci');
                             $deletableRecords->each->delete();
                         })
                         ->after(fn() => $this->dispatch('linimasaUpdated'))
