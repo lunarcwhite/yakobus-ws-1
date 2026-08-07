@@ -116,16 +116,18 @@ class ViewProgramKerja extends ViewRecord
         $record->designBudgetGroupedTanggalPelaksanaanKegiatan = $resultDesign['tanggalPelaksanaanGrouped'];
         $record->total_design_budget = $resultDesign['total_budget'];
 
-        $hasDesignEvents = \App\Models\TanggalPelaksanaanKegiatanDesain::where('id_program_kerja', $idProgram)->exists();
-        if ($hasDesignEvents) {
-            $record->designTanggalPelaksanaanKegiatan = \App\Models\TanggalPelaksanaanKegiatanDesain::where('id_program_kerja', $idProgram)
-                ->with(['sasaranPeserta', 'biWeeklyDates'])
-                ->get();
-        } else {
-            $record->designTanggalPelaksanaanKegiatan = $record->tanggalPelaksanaanKegiatan()
-                ->with(['sasaranPeserta', 'biWeeklyDates'])
-                ->get();
-        }
+        $events = $record->tanggalPelaksanaanKegiatan()
+            ->with([
+                'sasaranPeserta',
+                'biWeeklyDates',
+                'tanggalPelaksanaanKegiatanDesain.sasaranPeserta',
+                'tanggalPelaksanaanKegiatanDesain.biWeeklyDates',
+            ])
+            ->get();
+
+        $record->designTanggalPelaksanaanKegiatan = $events->map(function ($event) {
+            return $event->tanggalPelaksanaanKegiatanDesain ?? $event;
+        });
 
 
         // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker - CACHED)

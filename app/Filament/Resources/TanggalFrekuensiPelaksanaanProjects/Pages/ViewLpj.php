@@ -160,10 +160,10 @@ class ViewLpj extends ViewRecord
                     }
                     return false;
                 })
-                ->disabled(fn(Model $record) => $record->pelaksanaan_submitted_at === null)
+                ->disabled(fn(Model $record) => !$record->canSubmitLpj())
                 ->tooltip(function (Model $record) {
-                    if ($record->pelaksanaan_submitted_at === null) {
-                        return 'Pelaksanaan event belum disubmit. Klik tombol "Pelaksanaan Event ⚠️" untuk submit pelaksanaan terlebih dahulu.';
+                    if (!$record->canSubmitLpj()) {
+                        return $record->getLpjSubmitBlockReasonSummary();
                     }
 
                     $prefix = '';
@@ -182,6 +182,15 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    if (!$record->canSubmitLpj()) {
+                        Notification::make()
+                            ->title('Gagal Submit LPJ')
+                            ->body($record->getLpjSubmitBlockReasonSummary() ?? 'Persyaratan submit LPJ belum lengkap.')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
+
                     if ($record->lpj_submitted_at !== null && !$record->approvalLpj?->status_approved?->isRejected()) {
                         Notification::make()
                             ->title('Gagal')
@@ -305,10 +314,21 @@ class ViewLpj extends ViewRecord
                     }
 
                     if ($user->hasRole('KEPALA_UNIT')) {
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                            'stamp_waktu_under_review' => now(),
-                        ]);
+                        $hasBudget = $record ? (\App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record) > 0) : false;
+
+                        if ($hasBudget) {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                'stamp_waktu_under_review' => now(),
+                            ]);
+                        } else {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                                'stamp_waktu_under_review' => now(),
+                                'stamp_waktu_approved' => now(),
+                                'stamp_waktu_executive_director' => now(),
+                            ]);
+                        }
                     } elseif ($user->hasRole('KEUANGAN')) {
                         // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
                         // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
@@ -357,25 +377,37 @@ class ViewLpj extends ViewRecord
                     }
                     return false;
                 })
-                ->action(function (Model $record) {
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan Penolakan')
+                        ->placeholder('Masukkan catatan penolakan LPJ...')
+                        ->rows(3)
+                        ->required(),
+                ])
+                ->action(function (Model $record, array $data) {
                     $user = auth()->user();
                     $approval = $record->approvalLpj;
                     if (!$approval) {
                         return;
                     }
 
+                    $catatan = $data['catatan'] ?? null;
+
                     if ($user->hasRole('KEPALA_UNIT')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                            'catatan' => $catatan,
                         ]);
                     } elseif ($user->hasRole('KEUANGAN')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                            'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     } elseif ($user->hasRole('PLH')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                            'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
                     }
@@ -430,6 +462,10 @@ class ViewLpj extends ViewRecord
     {
         return $schema
             ->components([
+                ViewEntry::make('lpj_checklist')
+                    ->hiddenLabel()
+                    ->view('filament.components.lpj-submit-checklist')
+                    ->columnSpanFull(),
                 Section::make('Event')
                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
                     ->description(function ($record) {
@@ -542,6 +578,12 @@ class ViewLpj extends ViewRecord
                                     ->label('Status LPJ')
                                     ->badge()
                                     ->visible(fn($record) => $record->approvalLpj?->status_approved !== null),
+                                TextEntry::make('approvalLpj.catatan')
+                                    ->label('Catatan Penolakan')
+                                    ->placeholder('-')
+                                    ->color('danger')
+                                    ->weight('bold')
+                                    ->visible(fn($record) => !empty($record->approvalLpj?->catatan) && $record->approvalLpj?->status_approved?->isRejected()),
                             ]),
                         Grid::make(2)
                             ->schema([
@@ -635,8 +677,12 @@ class ViewLpj extends ViewRecord
                 Section::make('Rekap Pelaksanaan')
                     ->collapsible()
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(2)
                             ->schema([
+                                ViewEntry::make('rekap_peserta')
+                                    ->label('')
+                                    ->view('filament.components.kehadiran-rekap')
+                                    ->columnSpan(1),
                                 ViewEntry::make('rekap_panitia')
                                     ->label('')
                                     ->view('filament.components.kehadiran-panitia-rekap')

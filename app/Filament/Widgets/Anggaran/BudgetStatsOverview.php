@@ -30,11 +30,18 @@ class BudgetStatsOverview extends BaseWidget
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $this->filters['organization_id'] ?? null;
+        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+        $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
+        $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
+            'approved_preparation' => $approvedPreparation,
+            'approved_reporting' => $approvedReporting,
             'exclude_bos' => $exclusions['exclude_bos'],
             'exclude_investasi' => $exclusions['exclude_investasi'],
             'only_bos' => $exclusions['only_bos'] ?? false,
@@ -56,6 +63,9 @@ class BudgetStatsOverview extends BaseWidget
         if ($orgId) {
             $eventQuery->where('program_kerja.id_organization', $orgId);
         }
+        if (filled($statusApproval)) {
+            $eventQuery->where('program_kerja.status_approval', $statusApproval);
+        }
 
         \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');
         $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
@@ -68,30 +78,47 @@ class BudgetStatsOverview extends BaseWidget
         $cashText = FormatAngkaJadiMataUang::rupiah($cashInStats['cash']);
         $transferText = FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']);
 
+        $buildUrl = function (?string $phase = null) use ($orgId) {
+            $params = [];
+            if (filled($phase)) {
+                $params['budget_phase'] = $phase;
+            }
+            if (filled($orgId) && $orgId !== 'all') {
+                $params['organization'] = $orgId;
+            }
+            return route('program-kerja.cetak-rekap', $params);
+        };
+
         return [
             Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
                 ->description('Total budget awal yang diajukan')
-                ->color('info'),
+                ->color('info')
+                ->url($buildUrl('design'), true),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
-                ->color('primary'),
+                ->color('primary')
+                ->url($buildUrl('planning'), true),
 
             Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
                 ->description('Total pencairan dana disetujui')
-                ->color('warning'),
+                ->color('warning')
+                ->url($buildUrl('preparation'), true),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')
-                ->color('success'),
+                ->color('success')
+                ->url($buildUrl('realisasi'), true),
 
             Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
                 ->description("Cash: {$cashText} | Transfer: {$transferText}")
-                ->color('success'),
+                ->color('success')
+                ->url($buildUrl('all'), true),
 
             Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
                 ->description('Sisa dana planning belum direalisasikan')
-                ->color($sisa > 0 ? 'warning' : 'danger'),
+                ->color($sisa > 0 ? 'warning' : 'danger')
+                ->url($buildUrl('all'), true),
         ];
     }
 }

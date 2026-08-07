@@ -319,7 +319,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole('KEUANGAN', 'SUPER_ADMIN'))
                     ->schema(function ($livewire) {
                         $activeTab = $livewire->activeTab ?? null;
                         if ($activeTab === 'Cash') {
@@ -431,7 +431,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole('KEUANGAN', 'SUPER_ADMIN'))
                     ->schema([
                         Textarea::make('catatan')
                             ->label('Alasan Reject')
@@ -461,7 +461,8 @@ class PengajuanPencairanAnggaransTable
                     ->openUrlInNewTab()
                     ->visible(
                         fn($record) =>
-                        $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
+                        auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN') &&
+                            $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
                             !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
                     ),
                 Action::make('unapprove')
@@ -594,7 +595,7 @@ class PengajuanPencairanAnggaransTable
                                 ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
-                ])->visible(fn($livewire) => ($livewire->activeTab ?? null) === 'Cash'),
+                ])->visible(fn($livewire) => auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN') && ($livewire->activeTab ?? null) === 'Cash'),
             ])
             ->striped()
             ->defaultSort('tanggal_dibutuhkan', 'asc');

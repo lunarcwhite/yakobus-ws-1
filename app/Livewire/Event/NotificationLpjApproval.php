@@ -56,7 +56,10 @@ class NotificationLpjApproval extends Component
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensi.employee'
                 ])
-                ->get();
+                ->get()
+                ->filter(function ($item) {
+                    return $item->tanggalFrekuensi ? \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($item->tanggalFrekuensi) > 0 : false;
+                });
         }
 
         if ($user->hasRole('PLH')) {

@@ -23,6 +23,7 @@ class CetakLpjController extends Controller
             'rincianPeserta',
             'aktorPanitia',
             'rundownEventPersiapan',
+            'daftarMateriPersiapan',
             'realisasiAnggaran.itemAnggaran.kategoriItemAnggaran',
             'realisasiAnggaran.notaRealisasiAnggaran',
             'realisasiAnggaran.satuanKuantitas',
@@ -107,9 +108,17 @@ class CetakLpjController extends Controller
         }
 
         // Calculate Penyampaian Materi
-        $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-        $materiTersampaikan = $record->rundownEventPersiapan->where('materi_tersampaikan', 1)->count();
-        $persenMateri = $totalMateri > 0 ? round(($materiTersampaikan / $totalMateri) * 100) : 0;
+        $materiTersampaikan = $record->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count();
+        $totalMateri = $record->daftarMateriPersiapan->count();
+        if ($totalMateri === 0) {
+            $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
+        }
+        if ($totalMateri === 0) {
+            $totalMateri = $materiTersampaikan;
+        } else {
+            $totalMateri = max($totalMateri, $materiTersampaikan);
+        }
+        $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
         $penyampaianMateri = "{$materiTersampaikan} materi tersampaikan ({$persenMateri}% materi tersampaikan)";
 
         // Calculate Anggaran, Realisasi, Surplus/Defisit

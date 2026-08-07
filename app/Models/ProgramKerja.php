@@ -392,6 +392,22 @@ class ProgramKerja extends Model
         return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_program_kerja');
     }
 
+    public function getDesignTanggalPelaksanaanKegiatanAttribute()
+    {
+        $events = $this->tanggalPelaksanaanKegiatan()
+            ->with([
+                'sasaranPeserta',
+                'biWeeklyDates',
+                'tanggalPelaksanaanKegiatanDesain.sasaranPeserta',
+                'tanggalPelaksanaanKegiatanDesain.biWeeklyDates',
+            ])
+            ->get();
+
+        return $events->map(function ($event) {
+            return $event->tanggalPelaksanaanKegiatanDesain ?? $event;
+        });
+    }
+
     public function tanggalFrekuensiPelaksanaanProject()
     {
         return $this->hasManyThrough(

@@ -32,7 +32,12 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static bool $shouldRegisterNavigation = false;
+    public static bool $shouldRegisterNavigation = false;
+
+    // public static function shouldRegisterNavigation(): bool
+    // {
+    //     return auth()->user()->hasRole(['PIC_EVENT', 'PIC', 'SUPER_ADMIN']);
+    // }
 
     protected static ?string $recordTitleAttribute = null;
 

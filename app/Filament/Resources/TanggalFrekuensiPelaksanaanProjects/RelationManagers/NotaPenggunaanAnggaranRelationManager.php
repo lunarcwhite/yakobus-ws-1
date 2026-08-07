@@ -11,6 +11,9 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ImageColumn;
+use Filament\Actions\Action;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Filament\Schemas\Schema;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -99,8 +102,35 @@ class NotaPenggunaanAnggaranRelationManager extends RelationManager
                 ImageColumn::make('attachment')
                     ->label('Attachment')
                     ->disk('public')
-                    ->defaultImageUrl(fn($record) => $record->attachment ? null : '/images/default-doc.png')
-                    ->square(),
+                    ->defaultImageUrl(function ($record) {
+                        if (!$record || !$record->attachment) {
+                            return '/images/default-doc.png';
+                        }
+                        $ext = strtolower(pathinfo($record->attachment, PATHINFO_EXTENSION));
+                        $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
+                        if (!in_array($ext, $imageExtensions)) {
+                            return '/images/default-doc.png';
+                        }
+                        return null;
+                    })
+                    ->square()
+                    ->action(
+                        Action::make('previewAttachment')
+                            ->modalHeading(fn($record) => 'Preview Attachment: ' . $record->nama_nota)
+                            ->modalWidth('4xl')
+                            ->modalContent(function ($record) {
+                                if (!$record || !$record->attachment) {
+                                    return new HtmlString('<div class="p-6 text-center text-gray-500">Tidak ada file attachment.</div>');
+                                }
+
+                                return view('filament.components.pdf-preview', [
+                                    'url' => Storage::disk('public')->url($record->attachment),
+                                    'title' => $record->nama_nota,
+                                ]);
+                            })
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                    ),
             ])
             ->filters([])
             ->headerActions([

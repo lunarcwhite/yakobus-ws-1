@@ -16,11 +16,14 @@ class ScorecardStatsWidget extends BaseWidget
         $stats = ScorecardCalculator::getScorecardStats();
         $user = auth()->user();
 
+        $approvedProjects = is_array($stats['total_project']) ? $stats['total_project']['approved'] : $stats['total_project'];
+        $totalProjects = is_array($stats['total_project']) ? $stats['total_project']['total'] : $stats['total_project'];
+
         // Base overview row
         $overviewStats = [
-            Stat::make('Total Project', $stats['total_project'])
+            Stat::make('Total Project Approved', $approvedProjects)
                 ->color('primary')
-                ->description('Seluruh unit')
+                ->description('Total semua project: ' . $totalProjects)
                 ->descriptionIcon('heroicon-m-briefcase'),
         ];
 
@@ -43,7 +46,7 @@ class ScorecardStatsWidget extends BaseWidget
 
         $groups = [
             Group::make($overviewStats)->columns(count($overviewStats))->columnSpanFull(),
-            
+
             Group::make([
                 Stat::make('Serapan Budget', $stats['budget_pelaksanaan_pct'] . '%')
                     ->color($stats['budget_pelaksanaan_pct'] < 10 ? 'danger' : ($stats['budget_pelaksanaan_pct'] < 30 ? 'warning' : 'info'))

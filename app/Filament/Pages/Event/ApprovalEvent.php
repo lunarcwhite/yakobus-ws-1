@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Models\ApprovalProposal;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Models\Organization;
 use App\Models\PenjadwalanHariLibur;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -230,7 +231,9 @@ class ApprovalEvent extends Page implements HasActions, HasTable
             ->filters([
                 SelectFilter::make('id_organization')
                     ->label('Unit')
-                    ->relationship('programKerja.organization', 'nama_organization'),
+                    ->options(function () {
+                        return Organization::tampilDiFilter()->pluck('nama_organization', 'id')->toArray();
+                    }),
                 EventPlanningHelper::getQuartalFilter()
             ])
             ->recordActions([

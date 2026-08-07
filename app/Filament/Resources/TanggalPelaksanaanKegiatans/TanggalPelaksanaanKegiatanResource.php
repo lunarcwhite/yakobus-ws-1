@@ -37,7 +37,7 @@ class TanggalPelaksanaanKegiatanResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 90;
 
     protected static ?string $navigationLabel = 'Perencanaan Event';
 

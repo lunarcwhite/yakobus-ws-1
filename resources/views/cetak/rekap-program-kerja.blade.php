@@ -333,6 +333,7 @@
                         <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
                         <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
                         <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
+                        <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
                         <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
                         <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
                     </select>
@@ -419,10 +420,15 @@
                     @endphp
 
                     @forelse($filteredPrograms as $index => $programKerja)
-                    <tr>
+                    @php
+                    $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
+                    @endphp
+                    <tr class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
                         <td class="text-center">{{ Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']) ? ($index + 1) : $no++ }}</td>
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
-                        <td>{{ $programKerja->nama_program_kerja }}</td>
+                        <td>
+                            <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();">{{ $programKerja->nama_program_kerja }}</a>
+                        </td>
 
                         @php
                         if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {

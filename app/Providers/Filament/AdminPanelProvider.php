@@ -109,6 +109,14 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectReportDiajukanNotification::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\ProjectReportRejectedNotification::class)')
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\BalasanRevisiPLHNotification::class)')
             )
             ->renderHook(
@@ -169,11 +177,11 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationSubmittedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationSubmittedPerencanaan::class)')
             )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                fn(): string => Blade::render('@livewire(\App\Livewire\ProgramKerja\NotificationRejectedPerencanaan::class)')
+                fn(): string => Blade::render('@livewire(\App\Livewire\Event\NotificationRejectedPerencanaan::class)')
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
@@ -195,6 +203,19 @@ class AdminPanelProvider extends PanelProvider
                         return "Approval RKT";
                     })
                     ->sort(99),
+                NavigationItem::make('Cetak Rekap Latar Belakang')
+                    ->visible(fn() => auth()->check() && !auth()->user()->hasRole(['PIC']))
+                    ->url(fn() => route('program-kerja.cetak-rekap-latar-belakang'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-document-text')
+                    ->group(function () {
+                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                            return 'Rencana Kerja Tahunan';
+                        }
+
+                        return "Approval RKT";
+                    })
+                    ->sort(100),
                 NavigationItem::make('Cetak Rekap Honor')
                     ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
                     ->url(fn() => route('honor.cetak-rekap'))

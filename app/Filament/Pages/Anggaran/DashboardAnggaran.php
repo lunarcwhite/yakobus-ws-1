@@ -10,6 +10,7 @@ use App\Filament\Widgets\Anggaran\BudgetStatsOverview;
 use App\Filament\Widgets\Anggaran\SumberDanaDonutChart;
 use App\Filament\Widgets\Anggaran\TopProjectsChart;
 use App\Filament\Widgets\Anggaran\BudgetHealthAlerts;
+use App\Enums\StatusApproval;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Pages\Page;
@@ -71,7 +72,7 @@ class DashboardAnggaran extends Page
         return $form->schema([
             Section::make('Filter Dashboard')
                 ->schema([
-                    Grid::make(5)
+                    Grid::make(4)
                         ->schema([
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Budget')
@@ -87,10 +88,25 @@ class DashboardAnggaran extends Page
                                 ->selectablePlaceholder(false)
                                 ->live(),
                             $orgSelect->live(),
+                            Toggle::make('only_approved_plh')
+                                ->label('Approved PLH')
+                                ->helperText('Aktifkan untuk hanya menghitung project yang sudah di-approve PLH.')
+                                ->default(true)
+                                ->live(),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
                                 ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
                                 ->default(false)
+                                ->live(),
+                            Toggle::make('approved_preparation')
+                                ->label('Approved Preparation')
+                                ->helperText('Aktifkan untuk hanya menghitung pencairan anggaran (persiapan) yang di-approved Finance.')
+                                ->default(true)
+                                ->live(),
+                            Toggle::make('approved_reporting')
+                                ->label('Approved Reporting')
+                                ->helperText('Aktifkan untuk hanya menghitung honor & realisasi LPJ (reporting) yang di-approved Finance.')
+                                ->default(true)
                                 ->live(),
                             Toggle::make('only_budgeted')
                                 ->label('Hanya Event Berbudget')
@@ -118,7 +134,9 @@ class DashboardAnggaran extends Page
                     return response()->streamDownload(function () {
                         $events = \App\Models\TanggalPelaksanaanKegiatan::whereHas('anggaranProgramKerja', function ($q) {
                             $q->whereNull('id_sumber_dana');
-                        })->with(['programKerja.organization'])->get();
+                        })
+                            ->where('is_active', '!=', \App\Enums\StatusActiveEvent::NON_ACTIVE->value)
+                            ->with(['programKerja.organization'])->get();
 
                         $file = fopen('php://output', 'w');
                         // Write CSV Header (Using semicolon separator for better compatibility with Indonesian Excel defaults)

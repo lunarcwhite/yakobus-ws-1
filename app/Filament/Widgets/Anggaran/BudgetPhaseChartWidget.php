@@ -51,6 +51,8 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $onlyBos = $exclusions['only_bos'] ?? false;
         $onlyInvestasi = $exclusions['only_investasi'] ?? false;
         $orgId = $this->filters['organization_id'] ?? null;
+        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
+        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
         $query = TanggalPelaksanaanKegiatan::query()
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -65,20 +67,25 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         if ($orgId) {
             $query->where('program_kerja.id_organization', $orgId);
         }
+        if (filled($statusApproval)) {
+            $query->where('program_kerja.status_approval', $statusApproval);
+        }
 
         \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
         $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
         BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+        $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
+        $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
         $events = $query
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
-                'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos),
-                'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos),
-                'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos),
+                'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
+                'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
             ])
             ->get();
 

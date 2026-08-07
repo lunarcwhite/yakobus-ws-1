@@ -350,6 +350,36 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
+                    ->hidden(function (LinimasaProgramKerja $record) {
+                        if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                            return true;
+                        }
+
+                        if ($record->kegiatan === 'Sinkronisasi budget event') {
+                            return $this->ownerRecord->anggaranProgramKerja()->exists();
+                        }
+
+                        return false;
+                    })
+                    ->before(function (LinimasaProgramKerja $record, DeleteAction $action) {
+                        if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                            Notification::make()
+                                ->title('Kegiatan ini tidak dapat dihapus.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+
+                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->ownerRecord->anggaranProgramKerja()->exists()) {
+                            Notification::make()
+                                ->title('Kegiatan Sinkronisasi budget event tidak dapat dihapus karena sudah memiliki data Budget.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+                    })
                     ->after(function (LinimasaProgramKerja $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);

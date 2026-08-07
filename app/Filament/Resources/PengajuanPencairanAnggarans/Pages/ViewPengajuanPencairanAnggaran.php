@@ -27,7 +27,7 @@ class ViewPengajuanPencairanAnggaran extends ViewRecord
                 ->icon('heroicon-m-check-circle')
                 ->color('success')
                 ->requiresConfirmation()
-                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN'))
                 ->schema(function ($record) {
                     if ($record->jenis_pencairan_anggaran === 'Cash') {
                         return [
@@ -131,7 +131,7 @@ class ViewPengajuanPencairanAnggaran extends ViewRecord
                 ->icon('heroicon-m-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN'))
                 ->schema([
                     Textarea::make('catatan')
                         ->label('Alasan Reject')

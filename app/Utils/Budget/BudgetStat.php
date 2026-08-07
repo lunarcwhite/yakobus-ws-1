@@ -228,14 +228,16 @@ class BudgetStat
     public static function getBudgetPhases(array $filters = []): Collection
     {
         $strictPlanning = $filters['strict_planning'] ?? false;
+        $approvedPreparation = (bool) ($filters['approved_preparation'] ?? true);
+        $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
         $excludeBos = (bool) ($filters['exclude_bos'] ?? true);
         $onlyBos = (bool) ($filters['only_bos'] ?? false);
 
-        $persiapanSubquery = BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos);
+        $persiapanSubquery = BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation);
 
         $pelaksanaanSubquery = BudgetPhaseCalculator::getExecutionBudgetSubquery($excludeBos, $onlyBos);
 
-        $realisasiSubquery = BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos);
+        $realisasiSubquery = BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting);
 
         // Query basis: AnggaranProgramKerja dengan join ke tabel-tabel yang diperlukan
         // Join tanggal_pelaksanaan_kegiatan TANPA alias agar subquery (yang refer ke 'tanggal_pelaksanaan_kegiatan.id') tetap valid
@@ -303,7 +305,7 @@ class BudgetStat
                 ->toArray();
         }
 
-        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals) {
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals, $approvedReporting) {
             $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
             $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
@@ -337,9 +339,11 @@ class BudgetStat
             $eventMonthName = $date ? Carbon::parse($date)->translatedFormat('F') : 'Tidak Diketahui';
             $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
 
-            // Group approved honors by their administrative month (PHP — kompleksitas yang tidak bisa dihindari)
+            // Group honors by their administrative month
             $honorsByMonth = $line->honorNonEkskurs
-                ->filter(fn($h) => $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+                ->filter(function ($h) use ($approvedReporting) {
+                    return !$approvedReporting || $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE;
+                })
                 ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
 
             $results = [];

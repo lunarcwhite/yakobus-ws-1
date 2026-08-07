@@ -118,11 +118,11 @@ class BudgetPhaseCalculator
     }
 
     /**
-     * Subquery untuk mendapatkan aggregate budget honor yang diapprove finance secara efisien.
+     * Subquery untuk mendapatkan aggregate budget honor secara efisien.
      */
-    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
-        return \App\Models\PengajuanHonor::query()
+        $query = \App\Models\PengajuanHonor::query()
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
             ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos) {
                 $q->select('id')
@@ -133,9 +133,13 @@ class BudgetPhaseCalculator
                     $sq->select('id')->from('anggaran_program_kerja');
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 });
-            })
-            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
-            ->selectRaw('COALESCE(SUM(total_amount), 0)');
+            });
+
+        if ($approvedOnly) {
+            $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        }
+
+        return $query->selectRaw('COALESCE(SUM(total_amount), 0)');
     }
 
     // ponytail: fase Pelaksanaan (Execution) sudah tidak ditampilkan di Dashboard Anggaran karena alur penggunaan anggaran digantikan Realisasi di LPJ. Method tetap dipertahankan untuk backward compatibility query internal (BudgetStat, dll). Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
@@ -194,19 +198,23 @@ class BudgetPhaseCalculator
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
      * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
-    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
-            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
-            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->where(function ($w) {
-                $w->whereColumn('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
-                  ->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', function ($sq) {
-                      $sq->select('id')
-                          ->from('tanggal_frekuensi_pelaksanaan_projects')
-                          ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
-                  });
-            });
+            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id');
+
+        if ($approvedOnly) {
+            $query->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+        }
+
+        $query->where(function ($w) {
+            $w->whereColumn('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                ->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', function ($sq) {
+                    $sq->select('id')
+                        ->from('tanggal_frekuensi_pelaksanaan_projects')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+                });
+        });
 
         $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
             $sq->select('id')->from('anggaran_program_kerja');
@@ -232,23 +240,28 @@ class BudgetPhaseCalculator
      * @param TanggalPelaksanaanKegiatan|int $event
      * @param bool $excludeBos
      * @param bool $onlyBos
+     * @param bool $approvedOnly
      * @return float
      */
-    public static function getPersiapanBudget($event, bool $excludeBos = false, bool $onlyBos = false): float
+    public static function getPersiapanBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->toArray();
 
         $query = \App\Models\RincianItemPencairanAnggaran::query()
-            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id')
-            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->where(function ($w) use ($eventId, $frekuensiIds) {
-                $w->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', $eventId);
-                if (!empty($frekuensiIds)) {
-                    $w->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', $frekuensiIds);
-                }
-            });
+            ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id');
+
+        if ($approvedOnly) {
+            $query->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+        }
+
+        $query->where(function ($w) use ($eventId, $frekuensiIds) {
+            $w->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', $eventId);
+            if (!empty($frekuensiIds)) {
+                $w->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', $frekuensiIds);
+            }
+        });
 
         if ($excludeBos || $onlyBos) {
             $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
@@ -257,7 +270,7 @@ class BudgetPhaseCalculator
             });
         }
 
-        return (float) $query->sum(\Illuminate\Support\Facades\DB::raw("
+        return (float) $query->sum(DB::raw("
             CASE 
                 WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
                 THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
@@ -275,9 +288,10 @@ class BudgetPhaseCalculator
      * @param TanggalPelaksanaanKegiatan|int $event
      * @param bool $excludeBos
      * @param bool $onlyBos
+     * @param bool $approvedOnly
      * @return float
      */
-    public static function getHonorBudget($event, bool $excludeBos = false, bool $onlyBos = false): float
+    public static function getHonorBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
@@ -285,8 +299,11 @@ class BudgetPhaseCalculator
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
             ->whereIn('honorable_id', function ($q) use ($eventId) {
                 $q->select('id')->from('rincian_honor')->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
-            })
-            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+            });
+
+        if ($approvedOnly) {
+            $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        }
 
         if ($excludeBos || $onlyBos) {
             $query->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
@@ -304,16 +321,25 @@ class BudgetPhaseCalculator
      * @param TanggalPelaksanaanKegiatan|int $event
      * @param bool $excludeBos
      * @param bool $onlyBos
+     * @param bool $approvedOnly
      * @return float
      */
-    public static function getRealisasiBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
+    public static function getRealisasiBudget($event, bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true): float
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $query = \App\Models\RealisasiAnggaran::whereIn('id_tgl_frekuensi', function ($q) use ($eventId) {
+        $query = \App\Models\RealisasiAnggaran::whereIn('id_tgl_frekuensi', function ($q) use ($eventId, $approvedOnly) {
             $q->select('id')
                 ->from('tanggal_frekuensi_pelaksanaan_projects')
                 ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+
+            if ($approvedOnly) {
+                $q->whereIn('id', function ($sub) {
+                    $sub->select('id_tgl_frekuensi')
+                        ->from('approval_lpj')
+                        ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                });
+            }
         });
 
         $query->whereIn('id_item_anggaran', function ($q) use ($eventId, $excludeBos, $onlyBos) {
@@ -329,13 +355,21 @@ class BudgetPhaseCalculator
     /**
      * Subquery untuk mendapatkan aggregate budget realisasi (RealisasiAnggaran) secara efisien.
      */
-    public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
+    public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\RealisasiAnggaran::query()
-            ->whereIn('id_tgl_frekuensi', function ($q) {
+            ->whereIn('id_tgl_frekuensi', function ($q) use ($approvedOnly) {
                 $q->select('id')
                     ->from('tanggal_frekuensi_pelaksanaan_projects')
                     ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+
+                if ($approvedOnly) {
+                    $q->whereIn('id', function ($sub) {
+                        $sub->select('id_tgl_frekuensi')
+                            ->from('approval_lpj')
+                            ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                    });
+                }
             });
 
         $query->whereIn('id_item_anggaran', function ($q) use ($excludeBos, $onlyBos) {

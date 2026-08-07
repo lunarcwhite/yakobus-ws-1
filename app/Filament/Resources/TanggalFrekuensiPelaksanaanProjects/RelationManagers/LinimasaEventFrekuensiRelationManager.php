@@ -42,12 +42,11 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->employee->id == $this->ownerRecord->id_employee) {
+        $employeeId = auth()->user()?->employee?->id;
+        if ($employeeId && $employeeId == $this->ownerRecord->id_employee) {
             return false;
         }
         return true;
-
-        return $this->getOwnerRecord()->submitted_at !== null;
     }
 
     public function form(Schema $schema): Schema
@@ -320,6 +319,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
                     ->after(function (LinimasaEventFrekuensi $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
@@ -327,11 +327,16 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
                     ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $deletableRecords = $records->reject(fn($record) => $record->kegiatan === 'Update Output Kunci');
+                            $deletableRecords->each->delete();
+                        })
                         ->after(fn() => $this->dispatch('linimasaUpdated'))
                 ]),
             ]);

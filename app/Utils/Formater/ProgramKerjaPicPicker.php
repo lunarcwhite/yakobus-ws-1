@@ -40,6 +40,28 @@ class ProgramKerjaPicPicker
         })->implode(', ');
     }
 
+    /**
+     * Ambil NAMA PIC Project dipisahkan baris baru (\n) dengan penomoran angka jika lebih dari 1
+     */
+    public static function getWithNewline(ProgramKerja $record, string $separator = "\n"): ?string
+    {
+        $aktors = self::getPicAktor($record);
+
+        if ($aktors->isEmpty()) {
+            return null;
+        }
+
+        if ($aktors->count() === 1) {
+            return $aktors->first()->employee->nama ?? 'Belum di set';
+        }
+
+        return $aktors->map(function ($aktor, $index) {
+            $no = $index + 1;
+            $nama = $aktor->employee->nama ?? 'Belum di set';
+            return "{$no}. {$nama}";
+        })->implode($separator);
+    }
+
     public static function getRaw(ProgramKerja $record): array
     {
         $aktors = self::getPicAktor($record);

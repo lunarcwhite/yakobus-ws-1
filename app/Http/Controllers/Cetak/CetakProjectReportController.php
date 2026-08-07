@@ -27,6 +27,7 @@ class CetakProjectReportController extends Controller
             'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
             'tanggalFrekuensiPelaksanaanProject.aktorPanitia',
             'tanggalFrekuensiPelaksanaanProject.rundownEventPersiapan',
+            'tanggalFrekuensiPelaksanaanProject.daftarMateriPersiapan',
             'feedbackRefleksiProgramKerja.creator',
         ])->findOrFail($id);
 

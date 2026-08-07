@@ -79,6 +79,29 @@ class RealisasiAnggaranRelationManager extends RelationManager
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
         return Tab::make('Realisasi Budget')
+            ->badge(
+                function () use ($ownerRecord) {
+                    if (auth()->user()?->employee?->id == $ownerRecord->id_employee) {
+                        return $ownerRecord->realisasiAnggaran->sum(function ($realisasi) {
+                            return $realisasi?->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count() ?? 0;
+                        });
+                    } else {
+                        return $ownerRecord->realisasiAnggaran->sum(function ($realisasi) {
+                            return $realisasi->catatanRealisasi->sum(function ($catatan) {
+                                return $catatan?->balasanCatatanRealisasi()->where('status', 1)->count() ?? 0;
+                            });
+                        });
+                    }
+                }
+            )
+            ->badgeColor('info')
+            ->badgeTooltip(function () use ($ownerRecord) {
+                if (auth()->user()?->employee?->id == $ownerRecord->id_employee) {
+                    return "Ada catatan";
+                } else {
+                    return "Ada balasan";
+                }
+            })
             ->icon('heroicon-o-banknotes');
     }
 
@@ -164,9 +187,8 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             ->formatStateUsing(fn($state) => $state ? 'Auto Sync Transfer' : 'Manual')
                             ->color(fn($state) => $state ? 'info' : 'gray')
                             ->tooltip(fn($state) => $state ? 'Di-sync otomatis dari Pengajuan Pencairan Transfer yang telah disetujui Finance.' : 'Diinput manual oleh pengguna'),
-                        TextInputColumn::make('keterangan')
-                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                            ->afterStateUpdated(fn() => $this->updateLinimasa())
+                        TextColumn::make('keterangan')
+                            ->multiLineFormat()
                             ->label('Keterangan'),
                     ]),
                 ColumnGroup::make('KUANTITAS')
@@ -283,9 +305,12 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
-                        return $record->catatanRealisasi->sum(function ($catatan) {
-                            return $catatan->balasanCatatanRealisasi()->count();
+                        $countCatatan = $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                        $countBalasan = $record->catatanRealisasi->sum(function ($catatan) {
+                            return $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
                         });
+                        $total = $countCatatan + $countBalasan;
+                        return $total > 0 ? $total : null;
                     })
                     ->requiresConfirmation()
                     ->fillForm(fn(Model $record): array => [
@@ -419,7 +444,12 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
-                        return $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                        $countCatatan = $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                        $countBalasan = $record->catatanRealisasi->sum(function ($catatan) {
+                            return $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
+                        });
+                        $total = $countCatatan + $countBalasan;
+                        return $total > 0 ? $total : null;
                     })
                     ->requiresConfirmation()
                     ->modalWidth('3xl')

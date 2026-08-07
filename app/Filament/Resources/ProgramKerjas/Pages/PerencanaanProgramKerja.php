@@ -44,7 +44,18 @@ class PerencanaanProgramKerja extends ViewRecord
         $resultDesain = app(BudgetItemCounter::class)->count($idProgram, true);
 
         $record->budgetGroupedTanggalPelaksanaanKegiatanDesain = $resultDesain['tanggalPelaksanaanGrouped'];
-        $record->total_budget_desain = $resultDesain['total_budget'];
+        $events = $record->tanggalPelaksanaanKegiatan()
+            ->with([
+                'sasaranPeserta',
+                'biWeeklyDates',
+                'tanggalPelaksanaanKegiatanDesain.sasaranPeserta',
+                'tanggalPelaksanaanKegiatanDesain.biWeeklyDates',
+            ])
+            ->get();
+
+        $record->designTanggalPelaksanaanKegiatan = $events->map(function ($event) {
+            return $event->tanggalPelaksanaanKegiatanDesain ?? $event;
+        });
 
         $record->syncOriginal();
 

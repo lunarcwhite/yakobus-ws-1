@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\ProgramKerja;
+namespace App\Filament\Pages\Event;
 
 use App\Enums\StatusPerencanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;

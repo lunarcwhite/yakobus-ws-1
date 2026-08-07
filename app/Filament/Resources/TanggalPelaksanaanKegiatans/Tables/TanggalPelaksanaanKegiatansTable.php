@@ -188,6 +188,7 @@ class TanggalPelaksanaanKegiatansTable
 
                         return $record->nama_kegiatan;
                     })
+                    ->searchable()
                     ->wrap(),
                 TextColumn::make('tanggal_mulai_kegiatan')
                     ->date('d F Y')

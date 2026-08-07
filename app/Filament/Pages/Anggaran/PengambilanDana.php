@@ -247,6 +247,9 @@ class PengambilanDana extends Page implements HasTable
                     ->color('success')
                     ->modalWidth('2xl')
                     ->visible(function (PengajuanPencairanAnggaran $record) {
+                        if (!auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN')) {
+                            return false;
+                        }
                         $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
                         $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
                         return $record->total_pencairan - $taken - $returned > 0;

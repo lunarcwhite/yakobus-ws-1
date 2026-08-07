@@ -16,6 +16,7 @@ class ApprovalLpj extends Model
         'status_approved',
         'stamp_waktu_approved',
         'stamp_waktu_executive_director',
+        'catatan',
     ];
 
     protected $casts = [
