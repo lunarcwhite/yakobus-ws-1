@@ -322,6 +322,7 @@
                             <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
                             <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
                             <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
+                            <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
                             <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
                             <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
                         </select>
@@ -386,10 +387,15 @@
                         @endphp
 
                         @forelse($filteredPrograms as $index => $programKerja)
-                        <tr class="main-row" @if($programKerja->anggaranProgramKerja->isNotEmpty()) style="border-bottom: none;" @endif>
+                        @php
+                        $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
+                        @endphp
+                        <tr class="main-row clickable-row" @if($programKerja->anggaranProgramKerja->isNotEmpty()) style="border-bottom: none; cursor: pointer;" @else style="cursor: pointer;" @endif onclick="window.location.href='{{ $viewUrl }}'">
                             <td class="text-center">{{ Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']) ? ($index + 1) : $no++ }}</td>
                             <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
-                            <td><strong>{{ $programKerja->nama_program_kerja }}</strong></td>
+                            <td>
+                                <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();"><strong>{{ $programKerja->nama_program_kerja }}</strong></a>
+                            </td>
 
                             @php
                             $anggaran = (isset($filterBudgetPhase) && $filterBudgetPhase === 'design')

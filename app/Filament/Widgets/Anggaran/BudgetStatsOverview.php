@@ -78,30 +78,47 @@ class BudgetStatsOverview extends BaseWidget
         $cashText = FormatAngkaJadiMataUang::rupiah($cashInStats['cash']);
         $transferText = FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']);
 
+        $buildUrl = function (?string $phase = null) use ($orgId) {
+            $params = [];
+            if (filled($phase)) {
+                $params['budget_phase'] = $phase;
+            }
+            if (filled($orgId) && $orgId !== 'all') {
+                $params['organization'] = $orgId;
+            }
+            return route('program-kerja.cetak-rekap', $params);
+        };
+
         return [
             Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
                 ->description('Total budget awal yang diajukan')
-                ->color('info'),
+                ->color('info')
+                ->url($buildUrl('design'), true),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
-                ->color('primary'),
+                ->color('primary')
+                ->url($buildUrl('planning'), true),
 
             Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
                 ->description('Total pencairan dana disetujui')
-                ->color('warning'),
+                ->color('warning')
+                ->url($buildUrl('preparation'), true),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')
-                ->color('success'),
+                ->color('success')
+                ->url($buildUrl('realisasi'), true),
 
             Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
                 ->description("Cash: {$cashText} | Transfer: {$transferText}")
-                ->color('success'),
+                ->color('success')
+                ->url($buildUrl('all'), true),
 
             Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
                 ->description('Sisa dana planning belum direalisasikan')
-                ->color($sisa > 0 ? 'warning' : 'danger'),
+                ->color($sisa > 0 ? 'warning' : 'danger')
+                ->url($buildUrl('all'), true),
         ];
     }
 }

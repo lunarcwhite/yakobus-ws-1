@@ -405,10 +405,15 @@
                         @endphp
 
                         @forelse($filteredPrograms as $index => $programKerja)
-                        <tr>
+                        @php
+                        $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
+                        @endphp
+                        <tr class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
                             <td class="text-center">{{ Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']) ? ($index + 1) : $no++ }}</td>
                             <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
-                            <td><strong>{{ $programKerja->nama_program_kerja }}</strong></td>
+                            <td>
+                                <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();"><strong>{{ $programKerja->nama_program_kerja }}</strong></a>
+                            </td>
                             <td style="white-space: pre-line; text-align: justify; text-align-last: left;">{{ $programKerja->latar_belakang_kebutuhan_isu ?? '-' }}</td>
                             <td class="text-center">
                                 {{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}

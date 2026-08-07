@@ -39,7 +39,7 @@ class CetakProgramKerjaController extends Controller
         $filterOrganization = $request->input('organization', 'all');
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
-        $filterStatus = $request->input('status_approval', 'all');
+        $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);
         $filterInvestasi = $request->input('investasi', 'all');
         $filterBudgetPhase = $request->input('budget_phase', 'all');
 
@@ -94,6 +94,10 @@ class CetakProgramKerjaController extends Controller
                         $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, false);
                         $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, false, false);
                         $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, true);
+                    } elseif ($filterBudgetPhase === 'preparation') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, false, true);
                     } elseif ($filterBudgetPhase === 'execution') {
                         $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, false);
                         $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);
@@ -193,7 +197,7 @@ class CetakProgramKerjaController extends Controller
         $filterOrganization = $request->input('organization', 'all');
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
-        $filterStatus = $request->input('status_approval', 'all');
+        $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);
         $showStatusApproval = $request->boolean('show_status_approval', false);
 
         $query = ProgramKerja::with([

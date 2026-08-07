@@ -90,6 +90,10 @@ class CetakProgramKerjaInvestasi extends Controller
                         $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, false);
                         $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, false, false);
                         $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, false, true);
+                    } elseif ($filterBudgetPhase === 'preparation') {
+                        $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, false, false);
+                        $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, true, false);
+                        $valBos += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($event, false, true);
                     } elseif ($filterBudgetPhase === 'execution') {
                         $totalBudget += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, false);
                         $valSpp += \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);

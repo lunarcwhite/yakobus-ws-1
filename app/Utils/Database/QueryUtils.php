@@ -124,13 +124,15 @@ class QueryUtils
         if (!$model) return;
 
         if ($model instanceof TanggalPelaksanaanKegiatan) {
-            $query->where('is_active', '!=', StatusActiveEvent::NON_ACTIVE->value);
+            $tableName = $model->getTable();
+            $query->where("{$tableName}.is_active", '!=', StatusActiveEvent::NON_ACTIVE->value);
             return;
         }
 
         if (method_exists($model, 'tanggalPelaksanaanKegiatan')) {
             $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
-                $q->where('is_active', '!=', StatusActiveEvent::NON_ACTIVE->value);
+                $tableName = $q->getModel()->getTable();
+                $q->where("{$tableName}.is_active", '!=', StatusActiveEvent::NON_ACTIVE->value);
             });
         }
     }
