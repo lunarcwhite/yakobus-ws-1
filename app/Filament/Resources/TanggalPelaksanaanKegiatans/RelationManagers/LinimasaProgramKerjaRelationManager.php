@@ -183,7 +183,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'onmouseout' => "this.style.textDecoration='none'; this.style.opacity='1';",
                         'title' => 'Klik untuk menuju halaman terkait',
                     ] : [])
-                    ->wrap(),
+                    ->wrap()
+                    ->multiLineFormat(),
 
                 TextColumn::make('output')
                     ->multiLineFormat()
