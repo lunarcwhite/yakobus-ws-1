@@ -183,7 +183,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         'onmouseout' => "this.style.textDecoration='none'; this.style.opacity='1';",
                         'title' => 'Klik untuk menuju halaman terkait',
                     ] : [])
-                    ->wrap(),
+                    ->wrap()
+                    ->multiLineFormat(),
 
                 TextColumn::make('output')
                     ->multiLineFormat()
@@ -361,10 +362,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
                         return false;
                     })
-                    ->before(function (LinimasaProgramKerja $record, DeleteAction $action) {
+                    ->before(function (LinimasaProgramKerja $record, EditAction $action) {
                         if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {
                             Notification::make()
-                                ->title('Kegiatan ini tidak dapat dihapus.')
+                                ->title('Kegiatan ini tidak dapat diubah.')
                                 ->danger()
                                 ->send();
 
@@ -373,7 +374,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
                         if ($record->kegiatan === 'Sinkronisasi budget event' && $this->ownerRecord->anggaranProgramKerja()->exists()) {
                             Notification::make()
-                                ->title('Kegiatan Sinkronisasi budget event tidak dapat dihapus karena sudah memiliki data Budget.')
+                                ->title('Kegiatan Sinkronisasi budget event tidak dapat diubah karena sudah memiliki data Budget.')
                                 ->danger()
                                 ->send();
 
