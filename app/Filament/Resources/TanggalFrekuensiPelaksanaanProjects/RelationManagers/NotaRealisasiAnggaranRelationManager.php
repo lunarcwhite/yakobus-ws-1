@@ -11,7 +11,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Actions\Action;
+use Filament\Actions\Action;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Filament\Schemas\Schema;
@@ -119,7 +119,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                     ->square()
                     ->action(
                         Action::make('previewAttachment')
-                            ->modalHeading(fn ($record) => 'Preview Attachment: ' . $record->nama_nota)
+                            ->modalHeading(fn($record) => 'Preview Attachment: ' . $record->nama_nota)
                             ->modalWidth('4xl')
                             ->modalContent(function ($record) {
                                 if (!$record || !$record->attachment) {
