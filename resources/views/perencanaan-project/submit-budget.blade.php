@@ -17,7 +17,7 @@
         table {
             border-collapse: collapse;
             width: 100%;
-            margin-bottom: 10px;
+            margin-bottom: -2px;
         }
 
         th,
@@ -141,7 +141,7 @@
 
     @php
         $totalItems = $anggarans->count();
-        $limitPage1 = 7;
+        $limitPage1 = 6; // Disesuaikan menjadi 6 baris agar lebih penuh tapi tetap aman dari tumpah ke halaman 2
         $hasTwoPages = $totalItems > $limitPage1;
         $page1Items = $anggarans->take($limitPage1);
         $page2Items = $hasTwoPages ? $anggarans->slice($limitPage1) : collect();
@@ -149,7 +149,7 @@
     @endphp
 
     <!-- PAGE 1 -->
-    <table style="width: 100%; border: 2px solid #000; border-collapse: collapse; margin-bottom: 10px;">
+    <table style="width: 100%; border: 2px solid #000; border-collapse: collapse;">
         <tr>
             <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
                 YAYASAN SANTO YAKOBUS<br>
@@ -383,7 +383,7 @@
         <div class="page-break"></div>
 
         <!-- PAGE 2 -->
-        <table style="width: 100%; border: 2px solid #000; border-collapse: collapse; margin-bottom: 10px;">
+        <table style="width: 100%; border: 2px solid #000; border-collapse: collapse;">
             <tr>
                 <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
                     YAYASAN SANTO YAKOBUS<br>

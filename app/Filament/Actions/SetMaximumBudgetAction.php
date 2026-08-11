@@ -21,7 +21,7 @@ class SetMaximumBudgetAction
             ->label('Set Project Maximum Budget')
             ->button()
             ->color('info')
-            ->visible(fn() => ($user->hasRole('KEPALA_UNIT')))
+            ->visible(fn() => ($user->hasRole(['KEPALA_UNIT'])))
             ->requiresConfirmation()
             ->modalHeading('Set project maximum budget?')
             ->schema([

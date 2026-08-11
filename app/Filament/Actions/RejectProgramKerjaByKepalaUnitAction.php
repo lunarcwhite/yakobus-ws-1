@@ -25,7 +25,7 @@ class RejectProgramKerjaByKepalaUnitAction
             ->color('danger')
             ->visible(
                 fn(ProgramKerja $record) =>
-                $user->hasRole('KEPALA_UNIT')
+                $user->hasRole(['KEPALA_UNIT'])
                     && $record->status_approval == StatusApproval::DIAJUKAN
             )
             ->requiresConfirmation()

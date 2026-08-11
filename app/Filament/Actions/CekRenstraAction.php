@@ -21,7 +21,7 @@ class CekRenstraAction
             ->icon('heroicon-o-exclamation-triangle')
             ->color('warning') // Warna merah agar mencolok karena ini warning
             ->visible(function () use ($user) {
-                if ($user->hasRole('PLH')) {
+                if ($user->hasRole(['PLH'])) {
                     return ProgramKerja::where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)->exists();
                 }
 
@@ -33,7 +33,7 @@ class CekRenstraAction
             ->modalSubmitAction(false)
             ->modalContent(function (Component $livewire) use ($user) {
 
-                if ($user->hasRole('PLH')) {
+                if ($user->hasRole(['PLH'])) {
                     $statusApprovalCheck = StatusApproval::DIAJUKAN_KE_PLH;
                     $orgId = $livewire->tableFilters['id_organization']['value'] ?? null;
                 } else {
