@@ -17,7 +17,7 @@ class ListPengajuanPencairanAnggarans extends ListRecords
 
     public function getTabs(): array
     {
-        return [
+        $tabs = [
             'Transfer' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(PengajuanPencairanAnggaran::query()
@@ -52,5 +52,25 @@ class ListPengajuanPencairanAnggarans extends ListRecords
                 ->modifyQueryUsing(fn(Builder $query) => $query
                     ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)),
         ];
+
+        $cashBelumGroupCekCount = PengajuanPencairanAnggaran::query()
+            ->where('jenis_pencairan_anggaran', 'Cash')
+            ->whereNull('id_group_cek')
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->count();
+
+        if ($cashBelumGroupCekCount > 0) {
+            $tabs['Cash Belum Group Cek'] = Tab::make()
+                ->icon('heroicon-m-exclamation-triangle')
+                ->badge($cashBelumGroupCekCount)
+                ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('jenis_pencairan_anggaran', 'Cash')
+                    ->whereNull('id_group_cek')
+                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->orderBy('total_pencairan', 'asc')
+                );
+        }
+
+        return $tabs;
     }
 }
