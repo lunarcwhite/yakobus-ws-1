@@ -268,6 +268,22 @@ class PengajuanPencairanAnggaransTable
                             $query->whereMonth('tanggal_dibutuhkan', $data['value']);
                         }
                     }),
+                SelectFilter::make('jenis_pencairan_anggaran')
+                    ->label('Tipe Pengajuan')
+                    ->options([
+                        'Cash' => 'Cash',
+                        'Transfer' => 'Transfer',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (!empty($data['value'])) {
+                            if ($data['value'] === 'Transfer') {
+                                $query->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC']);
+                            } else {
+                                $query->where('jenis_pencairan_anggaran', $data['value']);
+                            }
+                        }
+                    })
+                    ->visible(fn ($livewire) => ($livewire->activeTab ?? null) === 'Approved'),
             ])
             ->recordActions([
                 Action::make('lihat_invoice')
@@ -319,7 +335,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole('KEUANGAN', 'SUPER_ADMIN'))
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->schema(function ($livewire) {
                         $activeTab = $livewire->activeTab ?? null;
                         if ($activeTab === 'Cash') {
@@ -431,7 +447,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole('KEUANGAN', 'SUPER_ADMIN'))
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->schema([
                         Textarea::make('catatan')
                             ->label('Alasan Reject')
@@ -461,7 +477,7 @@ class PengajuanPencairanAnggaransTable
                     ->openUrlInNewTab()
                     ->visible(
                         fn($record) =>
-                        auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN') &&
+                        auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) &&
                             $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE &&
                             !empty($record->tanggalPelaksanaanKegiatan?->employee?->mobile_phone)
                     ),
@@ -470,7 +486,7 @@ class PengajuanPencairanAnggaransTable
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => auth()->user()?->hasRole('SUPER_ADMIN') && in_array($record->status_approval, [
+                    ->visible(fn($record) => auth()->user()?->hasRole(['SUPER_ADMIN']) && in_array($record->status_approval, [
                         StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
                         StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
                     ]))
@@ -487,12 +503,70 @@ class PengajuanPencairanAnggaransTable
                             ->success()
                             ->send();
                     }),
+                Action::make('setGroupCek')
+                    ->label('Set Group Cek')
+                    ->icon('heroicon-o-clipboard-document-list')
+                    ->color('success')
+                    ->visible(fn ($livewire, $record) => ($livewire->activeTab ?? null) === 'Cash Belum Group Cek' && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->schema([
+                        Radio::make('group_cek_option')
+                            ->label('Opsi Group Cek')
+                            ->options([
+                                'new' => 'Buat Baru',
+                                'existing' => 'Pilih Existing',
+                            ])
+                            ->default('new')
+                            ->live(),
+                        TextInput::make('no_cek')
+                            ->label('No Cek')
+                            ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
+                            ->unique('group_ceks', 'no_cek')
+                            ->validationMessages([
+                                'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
+                            ]),
+                        DatePicker::make('tanggal')
+                            ->label('Tanggal Cek')
+                            ->displayFormat('d M Y')
+                            ->native(false)
+                            ->default(now())
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                        Select::make('id_group_cek')
+                            ->label('Pilih Group Cek')
+                            ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                            ->searchable()
+                            ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                            ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $idGroupCek = null;
+                        if ($data['group_cek_option'] === 'new') {
+                            $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
+                            $groupCek = GroupCek::firstOrCreate([
+                                'no_cek' => $noCek,
+                            ], [
+                                'tanggal' => $data['tanggal'] ?? null,
+                            ]);
+                            $idGroupCek = $groupCek->id;
+                        } elseif ($data['group_cek_option'] === 'existing') {
+                            $idGroupCek = $data['id_group_cek'];
+                        }
+
+                        $record->update([
+                            'id_group_cek' => $idGroupCek,
+                        ]);
+
+                        Notification::make()
+                            ->title('Berhasil mengelompokkan ke Group Cek')
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('delete')
                     ->label('Hapus')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->visible(fn() => auth()->user()?->hasRole(['SUPER_ADMIN']))
                     ->action(function ($record) {
                         $record->delete();
 
@@ -595,7 +669,69 @@ class PengajuanPencairanAnggaransTable
                                 ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
-                ])->visible(fn($livewire) => auth()->user()?->hasRole('KEUANGAN', 'SUPER_ADMIN') && ($livewire->activeTab ?? null) === 'Cash'),
+                ])->visible(fn($livewire) => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && ($livewire->activeTab ?? null) === 'Cash'),
+                BulkActionGroup::make([
+                    BulkAction::make('bulkSetGroupCek')
+                        ->label('Bulk Set Group Cek')
+                        ->icon('heroicon-o-clipboard-document-list')
+                        ->color('success')
+                        ->schema([
+                            Radio::make('group_cek_option')
+                                ->label('Opsi Group Cek')
+                                ->options([
+                                    'new' => 'Buat Baru',
+                                    'existing' => 'Pilih Existing',
+                                ])
+                                ->default('new')
+                                ->live(),
+                            TextInput::make('no_cek')
+                                ->label('No Cek')
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'new')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
+                                ->unique('group_ceks', 'no_cek')
+                                ->validationMessages([
+                                    'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
+                                ]),
+                            DatePicker::make('tanggal')
+                                ->label('Tanggal Cek')
+                                ->displayFormat('d M Y')
+                                ->native(false)
+                                ->default(now())
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'new'),
+                            Select::make('id_group_cek')
+                                ->label('Pilih Group Cek')
+                                ->options(GroupCek::query()->latest()->get()->mapWithKeys(fn($item) => [$item->id => ($item->no_cek ?? 'Tanpa Nomor') . ' (' . ($item->tanggal?->format('d M Y') ?? '-') . ')']))
+                                ->searchable()
+                                ->required(fn(Get $get) => $get('group_cek_option') === 'existing')
+                                ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            $idGroupCek = null;
+                            if ($data['group_cek_option'] === 'new') {
+                                $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
+                                $groupCek = GroupCek::firstOrCreate([
+                                    'no_cek' => $noCek,
+                                ], [
+                                    'tanggal' => $data['tanggal'] ?? null,
+                                ]);
+                                $idGroupCek = $groupCek->id;
+                            } elseif ($data['group_cek_option'] === 'existing') {
+                                $idGroupCek = $data['id_group_cek'];
+                            }
+
+                            $records->each(function ($record) use ($idGroupCek) {
+                                $record->update([
+                                    'id_group_cek' => $idGroupCek,
+                                ]);
+                            });
+
+                            Notification::make()
+                                ->title('Berhasil mengelompokkan ke Group Cek')
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ])->visible(fn($livewire) => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && ($livewire->activeTab ?? null) === 'Cash Belum Group Cek'),
             ])
             ->striped()
             ->defaultSort('tanggal_dibutuhkan', 'asc');

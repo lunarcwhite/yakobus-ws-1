@@ -157,6 +157,8 @@
     $tahun = \Carbon\Carbon::parse($tanggalTransfer)->format('Y');
     $noBukti = str_pad($record->id, 3, '0', STR_PAD_LEFT) . '/' . $bankSumber . '/' . $bulan . '/' . $tahun;
     $atasNama = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->atas_nama ?? '-';
+    $namaBank = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->nama_bank ?? '-';
+    $noRekening = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->no_rekening ?? '-';
 
     if ($record->id_tgl_frekuensi) {
     $program = $record->tanggalFrekuensiPelaksanaanProject->tanggalPelaksanaanKegiatan->programKerja->nama_program_kerja ?? '-';
@@ -199,7 +201,7 @@
         <tr>
             <td class="info-label">DIBAYAR KEPADA</td>
             <td class="info-separator">:</td>
-            <td class="info-value">{{ $atasNama }}</td>
+            <td class="info-value">{{ $atasNama }} ({{ $namaBank }} - {{ $noRekening }})</td>
         </tr>
         <tr>
             <td class="info-label">BANK SUMBER</td>
