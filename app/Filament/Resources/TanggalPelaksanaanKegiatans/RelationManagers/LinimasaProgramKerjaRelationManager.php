@@ -105,13 +105,13 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 FileUpload::make('url_file')
                     ->label('File')
                     ->directory('linimasa/perencanaan')
-                    ->belowContent('Maximum file size 12 MB dengan format PDF')
+                    ->belowContent('Maximum file size 12 MB dengan format PDF atau Gambar')
                     ->disk('public')
                     ->maxSize(12 * 1024)
-                    ->acceptedFileTypes(['application/pdf'])
+                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/jpg'])
                     ->validationMessages([
                         'max' => 'Ukuran file terlalu besar. Silakan unggah file yang lebih kecil dari 12MB.',
-                        'mimetypes' => 'Hanya file PDF yang diperbolehkan.',
+                        'mimetypes' => 'Hanya file PDF atau Gambar yang diperbolehkan.',
 
                     ])
                     ->live() // Memicu update setiap kali ada perubahan pada file
@@ -323,7 +323,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->visible(fn($record) => $record->url_file)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
+                    ->modalHeading('Preview File')
                     ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
                         'url' => Storage::url($record->url_file),
                     ]))
@@ -331,7 +331,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->modalCancelAction(fn($action) => $action->label('Close'))
                     ->modalFooterActions([
                         Action::make('download_pdf')
-                            ->label('Download PDF')
+                            ->label('Download File')
                             ->icon('heroicon-o-arrow-down-tray') // Swapped to the standard heroicon v2 download icon
                             ->color('primary')
                             ->action(function ($record) {
