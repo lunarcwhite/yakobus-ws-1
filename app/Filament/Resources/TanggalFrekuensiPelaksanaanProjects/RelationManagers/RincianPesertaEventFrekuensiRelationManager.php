@@ -176,21 +176,11 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             ->label('Kelas')
                             ->multiple()
                             ->preload()
-                            ->options(function (callable $get) {
-                                $idSasaran = $get('id_sasaran_peserta');
-                                if (!$idSasaran) return [];
-
-                                $sasaran = SasaranPesertaEventFrekuensi::find($idSasaran);
-                                if (!$sasaran || !$sasaran->id_jenjang) return [];
-
-                                return Siswa::whereIn('id_kelas', function ($query) use ($sasaran) {
-                                    $query->select('id')->from('kelas')->where('id_jenjang', $sasaran->id_jenjang);
-                                })
-                                    ->whereNotNull('nama_rombongan_belajar')
+                            ->options(function () {
+                                return Siswa::whereNotNull('nama_rombongan_belajar')
                                     ->distinct()
                                     ->pluck('nama_rombongan_belajar', 'nama_rombongan_belajar');
-                            })
-                            ->visible(fn(callable $get) => filled($get('id_sasaran_peserta'))),
+                            }),
                     ])
                     ->action(function (array $data) {
                         $sasaran = SasaranPesertaEventFrekuensi::find($data['id_sasaran_peserta']);
