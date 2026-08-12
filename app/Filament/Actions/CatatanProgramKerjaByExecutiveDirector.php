@@ -14,7 +14,7 @@ class CatatanProgramKerjaByExecutiveDirector
     {
         $user = $user ?? auth()->user();
 
-        if (! $user->hasRole('PLH')) {
+        if (! $user->hasRole(['PLH'])) {
             return;
         }
 

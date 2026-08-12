@@ -23,7 +23,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
 
     public function getLabel(): ?string
     {
-        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole('MANAJEMEN')) {
+        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole(['MANAJEMEN'])) {
             return 'Submitted to Finance';
         }
 
@@ -46,7 +46,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
 
     public function getColor(): string|array|null
     {
-        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole('MANAJEMEN')) {
+        if ($this === self::DIAPPROVE_KEPALA_UNIT && auth()->check() && auth()->user()->hasRole(['MANAJEMEN'])) {
             return 'info';
         }
 
