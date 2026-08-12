@@ -228,7 +228,7 @@ class CetakDokumenController extends Controller
         ]);
 
         $pdf = Pdf::loadView('cetak.bukti-penerimaan', ['record' => $record])
-            ->setPaper('a4', 'landscape');
+            ->setPaper('a5', 'landscape');
 
         $pdf->getDomPDF()->setHttpContext(
             stream_context_create([

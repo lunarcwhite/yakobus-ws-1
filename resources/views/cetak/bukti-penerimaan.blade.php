@@ -6,13 +6,13 @@
     <title>Bukti Penerimaan {{ $record->no_bukti }}</title>
     <style>
         @page {
-            size: a4 landscape;
-            margin: 30px;
+            size: a5 landscape;
+            margin: 20px;
         }
 
         body {
             font-family: Courier, monospace;
-            font-size: 11px;
+            font-size: 10px;
             color: #000;
             margin: 0;
             padding: 0;
@@ -22,35 +22,35 @@
 
         .header-title-container {
             width: 100%;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
 
         .yayasan-name {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: bold;
             text-align: left;
-            margin-bottom: 10px;
+            margin-bottom: 5px;
         }
 
         .main-title {
             text-align: center;
-            font-size: 14px;
+            font-size: 12px;
             font-weight: bold;
             text-decoration: underline;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         .meta-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         .meta-table td {
-            padding: 3px 0;
-            font-size: 11px;
+            padding: 2px 0;
+            font-size: 10px;
             vertical-align: top;
         }
 
@@ -76,17 +76,17 @@
 
         .main-table th {
             border: 1px solid #000;
-            padding: 5px;
+            padding: 4px;
             font-weight: bold;
             text-align: center;
             text-transform: uppercase;
-            font-size: 11px;
+            font-size: 10px;
         }
 
         .main-table td {
             border: 1px solid #000;
-            padding: 5px;
-            font-size: 11px;
+            padding: 4px;
+            font-size: 10px;
             vertical-align: middle;
         }
 
@@ -99,14 +99,14 @@
 
         .totals-table td {
             border: 1px solid #000;
-            padding: 5px;
-            font-size: 11px;
+            padding: 4px;
+            font-size: 10px;
             vertical-align: middle;
         }
 
         .footer-section {
             width: 100%;
-            margin-top: 25px;
+            margin-top: 15px;
         }
 
         .signature-table {
@@ -117,7 +117,7 @@
 
         .signature-table th {
             border: 1px solid #000;
-            padding: 5px;
+            padding: 4px;
             text-align: center;
             font-weight: normal;
             background-color: #fff;
@@ -126,7 +126,7 @@
 
         .signature-table td {
             border: 1px solid #000;
-            height: 70px;
+            height: 45px;
         }
 
         .right-signature-container {
@@ -137,18 +137,18 @@
         }
 
         .right-signature-date {
-            margin-bottom: 10px;
-            font-size: 11px;
+            margin-bottom: 5px;
+            font-size: 10px;
         }
 
         .right-signature-title {
-            margin-bottom: 60px;
-            font-size: 11px;
+            margin-bottom: 45px;
+            font-size: 10px;
             padding-right: 20px;
         }
 
         .right-signature-name {
-            font-size: 11px;
+            font-size: 10px;
             padding-right: 20px;
         }
     </style>
@@ -211,7 +211,7 @@
         <tbody>
             @php
             $totalSum = 0;
-            $maxRows = 12;
+            $maxRows = 6;
             $rowCount = count($record->cashIns);
             @endphp
             @foreach($record->cashIns as $index => $cashIn)
