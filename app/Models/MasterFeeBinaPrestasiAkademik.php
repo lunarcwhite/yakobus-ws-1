@@ -11,4 +11,10 @@ class MasterFeeBinaPrestasiAkademik extends Model
     protected $fillable = ['bp_id', 'unit_id', 'nama_kegiatan', 'fee_pertemuan', 'is_active'];
 
     protected $casts = ['fee_pertemuan' => 'float', 'is_active' => 'boolean'];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikRatesCacheVersion());
+        static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikRatesCacheVersion());
+    }
 }

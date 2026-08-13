@@ -30,9 +30,13 @@ class HonorBinaPrestasiAkademik extends Model
                 'source' => 'Bina Prestasi Akademik',
                 'tanggal' => $model->tanggal_pertemuan?->format('d M Y'),
             ]);
+            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
         });
 
-        static::deleted(fn (self $model) => $model->pengajuanHonor()?->delete());
+        static::deleted(function (self $model) {
+            $model->pengajuanHonor()?->delete();
+            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+        });
     }
 
     public function pengajuanHonor()
