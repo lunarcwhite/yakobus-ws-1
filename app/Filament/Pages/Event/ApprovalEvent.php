@@ -369,29 +369,41 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                     ->tooltip('Reject event')
                     ->requiresConfirmation()
-                    ->modalDescription('Reject event')
+                    ->modalDescription('Reject event dan berikan catatan')
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Reject')
+                            ->required(),
+                    ])
                     ->visible(
                         fn($record) => (auth()->user()->hasRole('KEUANGAN') && $record->status_approved?->isPendingFinance()) ||
                             (auth()->user()->hasRole('PLH') && $record->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) ||
                             (auth()->user()->hasRole('YAYASAN') && $record->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN)
                     )
-                    ->action(function ($record) {
+                    ->action(function (array $data, $record) {
                         $user = auth()->user();
                         $status = StatusApprovalProposal::DIREJECT_FINANCE;
                         $notifBody = '';
 
                         if ($user->hasRole('PLH')) {
                             $status = StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR;
-                            $notifBody = 'Proposal direject oleh Pelaksana Harian (ED) (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Pelaksana Harian (ED) dengan catatan (PIC & Kepala Unit dinotifikasi).';
                         } elseif ($user->hasRole('YAYASAN')) {
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
-                            $notifBody = 'Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Yayasan dengan catatan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
                         } else {
-                            $notifBody = 'Proposal direject oleh Finance (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Finance dengan catatan (PIC & Kepala Unit dinotifikasi).';
                         }
 
                         $record->update([
                             'status_approved' => $status,
+                        ]);
+
+                        // Simpan catatan reject
+                        $record->revisiEvent()->create([
+                            'keterangan_revisi' => $data['catatan'],
+                            'id_user' => auth()->id(),
+                            'status_revisi' => 0,
                         ]);
 
                         Notification::make()
@@ -400,6 +412,17 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->warning()
                             ->send();
                     }),
+                
+                Action::make('lihat_catatan')
+                    ->label('Lihat Catatan')
+                    ->icon('heroicon-o-chat-bubble-bottom-center-text')
+                    ->color('warning')
+                    ->button()
+                    ->visible(fn($record) => $record->revisiEvent()->exists())
+                    ->modalHeading('Catatan Reject')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->infolist(fn($record) => \App\Filament\Components\Schema\EventRevisionSchema::make($record)),
                 Action::make('cancel_approval')
                     ->label('Batalkan approval')
                     ->color('danger')

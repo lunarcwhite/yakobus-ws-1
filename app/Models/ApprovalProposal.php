@@ -33,4 +33,9 @@ class ApprovalProposal extends Model
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
+
+    public function revisiEvent()
+    {
+        return $this->hasMany(RevisiEvent::class, 'id_approval_proposal', 'id');
+    }
 }
