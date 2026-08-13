@@ -9,9 +9,22 @@ class HonorBinaPrestasiAkademik extends Model
     protected $table = 'honor_bina_prestasi_akademik';
 
     protected $fillable = [
-        'monitoring_id', 'bp_id', 'bp_kelas_id', 'unit_api_id', 'id_organization', 'id_employee',
-        'pelatih_id', 'nama_pelatih', 'nama_kegiatan', 'nama_kelas', 'tanggal_pertemuan', 'bulan',
-        'fee', 'link_absensi', 'api_approval_status', 'catatan_reject_api',
+        'monitoring_id',
+        'bp_id',
+        'bp_kelas_id',
+        'unit_api_id',
+        'id_organization',
+        'id_employee',
+        'pelatih_id',
+        'nama_pelatih',
+        'nama_kegiatan',
+        'nama_kelas',
+        'tanggal_pertemuan',
+        'bulan',
+        'fee',
+        'link_absensi',
+        'api_approval_status',
+        'catatan_reject_api',
     ];
 
     protected $casts = ['tanggal_pertemuan' => 'date', 'fee' => 'float'];

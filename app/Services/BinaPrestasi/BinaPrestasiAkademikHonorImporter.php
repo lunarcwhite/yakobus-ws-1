@@ -28,7 +28,7 @@ class BinaPrestasiAkademikHonorImporter
         $rows = $response->json('data') ?? [];
         $unitIdsByLabel = self::getUnitIdsByLabel();
         $fees = MasterFeeBinaPrestasiAkademik::query()->where('is_active', true)->get()
-            ->keyBy(fn ($fee) => $fee->bp_id . '|' . $fee->unit_id);
+            ->keyBy(fn($fee) => $fee->bp_id . '|' . $fee->unit_id);
 
         foreach ($rows as $row) {
             $unitId = self::resolveUnitId($row, $unitIdsByLabel);
@@ -69,25 +69,41 @@ class BinaPrestasiAkademikHonorImporter
 
                     $transport = (bool) data_get($row, 'pelatih.transport', false);
                     $hasTransport = HonorEkskur::whereDate('tanggal_pertemuan', $tanggal)
-                        ->where('pelatih_id', $pelatihId)->whereHas('pengajuanHonor', fn ($q) => $q->where('transport', true))->exists()
+                        ->where('pelatih_id', $pelatihId)->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists()
                         || HonorBinaPrestasiAkademik::whereDate('tanggal_pertemuan', $tanggal)->where('pelatih_id', $pelatihId)
-                        ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
-                        ->whereHas('pengajuanHonor', fn ($q) => $q->where('transport', true))->exists();
+                        ->when($existing, fn($q) => $q->where('id', '!=', $existing->id))
+                        ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists();
+
+                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
+                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuDate = Carbon::parse($approvedKuAt);
+                    $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
                     $honor = HonorBinaPrestasiAkademik::updateOrCreate(['monitoring_id' => $monitoringId], [
-                        'bp_id' => $row['bp_id'], 'bp_kelas_id' => $row['bp_kelas_id'] ?? null,
-                        'unit_api_id' => $unitId, 'id_organization' => $organization?->id, 'id_employee' => $employee?->id,
-                        'pelatih_id' => $pelatihId, 'nama_pelatih' => $namaPelatih, 'nama_kegiatan' => $row['bina_prestasi'] ?? $fee->nama_kegiatan,
-                        'nama_kelas' => $row['nama_kelas'] ?? null, 'tanggal_pertemuan' => $tanggal,
-                        'bulan' => Carbon::parse($tanggal)->month, 'fee' => $fee->fee_pertemuan,
+                        'bp_id' => $row['bp_id'],
+                        'bp_kelas_id' => $row['bp_kelas_id'] ?? null,
+                        'unit_api_id' => $unitId,
+                        'id_organization' => $organization?->id,
+                        'id_employee' => $employee?->id,
+                        'pelatih_id' => $pelatihId,
+                        'nama_pelatih' => $namaPelatih,
+                        'nama_kegiatan' => $row['bina_prestasi'] ?? $fee->nama_kegiatan,
+                        'nama_kelas' => $row['nama_kelas'] ?? null,
+                        'tanggal_pertemuan' => $tanggal,
+                        'bulan' => $meetingTargetMonth,
+                        'fee' => $fee->fee_pertemuan,
                         'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
-                        'api_approval_status' => $detail['approval_status'] ?? null, 'catatan_reject_api' => $detail['catatan_reject'] ?? null,
+                        'api_approval_status' => $detail['approval_status'] ?? null,
+                        'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
                     $honor->pengajuanHonor()->update([
                         'transport' => $transport && ! $hasTransport,
                         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        'submitted_at' => $detail['submitted_at'] ?? now(), 'approved_ku_at' => $detail['approved_kepala_unit_at'] ?? now(),
-                        'approved_at' => null, 'rejected_at' => null, 'catatan' => null,
+                        'submitted_at' => $submittedAt,
+                        'approved_ku_at' => $approvedKuAt,
+                        'approved_at' => null,
+                        'rejected_at' => null,
+                        'catatan' => null,
                     ]);
                     $count++;
                 }
@@ -140,7 +156,7 @@ class BinaPrestasiAkademikHonorImporter
                         strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
                     ]) : collect();
                 })
-                ->filter(fn ($id, $label) => $label !== '')
+                ->filter(fn($id, $label) => $label !== '')
                 ->all();
         } catch (\Throwable) {
             return [];
