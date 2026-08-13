@@ -226,14 +226,17 @@ class EkskurHonorImporter
                             'pelatih_id' => $pelatihId,
                         ]);
 
-                        $existingLocal->pengajuanHonor()->update([
-                            'transport' => $assignTransport,
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, // Reset back to pending for Finance review
-                            'submitted_at' => $submittedAt,
-                            'approved_ku_at' => $approvedKuAt,
-                            'approved_at' => null,
-                            'rejected_at' => null,
-                        ]);
+                        $pengajuanHonor = $existingLocal->pengajuanHonor;
+                        if ($pengajuanHonor) {
+                            $pengajuanHonor->update([
+                                'transport' => $assignTransport,
+                                'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, // Reset back to pending for Finance review
+                                'submitted_at' => $submittedAt,
+                                'approved_ku_at' => $approvedKuAt,
+                                'approved_at' => null,
+                                'rejected_at' => null,
+                            ]);
+                        }
 
                         $syncedCount++;
                         continue;
@@ -285,14 +288,17 @@ class EkskurHonorImporter
                         'pelatih_id' => $pelatihId,
                     ]);
 
-                    $honor->pengajuanHonor()->update([
-                        'transport' => $assignTransport,
-                        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        'submitted_at' => $submittedAt,
-                        'approved_ku_at' => $approvedKuAt,
-                        'approved_at' => null,
-                        'rejected_at' => null,
-                    ]);
+                    $pengajuanHonor = $honor->pengajuanHonor;
+                    if ($pengajuanHonor) {
+                        $pengajuanHonor->update([
+                            'transport' => $assignTransport,
+                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'submitted_at' => $submittedAt,
+                            'approved_ku_at' => $approvedKuAt,
+                            'approved_at' => null,
+                            'rejected_at' => null,
+                        ]);
+                    }
 
                     $syncedCount++;
                 }
