@@ -117,6 +117,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->placeholder('-'),
                 TextColumn::make('unit')
                     ->label('Unit / Rombel')
+                    ->alignCenter()
                     ->sortable()
                     ->placeholder('-'),
                 TextColumn::make('nama_peserta')
@@ -161,44 +162,40 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->schema([
                         Select::make('id_sasaran_peserta')
-                            ->label('Sasaran Peserta')
+                            ->label('Kelas')
                             ->options(function () {
-                                return SasaranPesertaEventFrekuensi::where('id_tgl_event_frekuensi', $this->getOwnerRecord()->id)
-                                    ->with('jenjang')
-                                    ->get()
-                                    ->mapWithKeys(function ($item) {
-                                        return [$item->id => $item->jenjang->jenjang ?? 'Unknown Jenjang'];
-                                    });
+                                return Kelas::pluck('nama_kelas', 'id');
                             })
                             ->required()
                             ->live(),
                         Select::make('nama_rombongan_belajar')
-                            ->label('Kelas')
+                            ->label('Rombongan Belajar')
                             ->multiple()
                             ->preload()
-                            ->options(function () {
-                                return Siswa::whereNotNull('nama_rombongan_belajar')
-                                    ->distinct()
-                                    ->pluck('nama_rombongan_belajar', 'nama_rombongan_belajar');
+                            ->options(function (callable $get) {
+                                $idKelas = $get('id_sasaran_peserta');
+                                if ($idKelas) {
+                                    return \App\Models\BranchKelas::where('id_kelas', $idKelas)
+                                        ->pluck('nama_branch', 'id');
+                                }
+                                return [];
                             }),
                     ])
                     ->action(function (array $data) {
-                        $sasaran = SasaranPesertaEventFrekuensi::find($data['id_sasaran_peserta']);
-                        if (!$sasaran) return;
+                        $kelas = Kelas::with('jenjang')->find($data['id_sasaran_peserta']);
+                        if (!$kelas) return;
 
-                        $jenjang = $sasaran->jenjang;
+                        $jenjang = $kelas->jenjang;
                         if (!$jenjang) return;
 
                         $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Peserta Didik']);
 
-                        // Get Siswa in this Jenjang
-                        $query = Siswa::whereIn('id_kelas', function ($query) use ($jenjang) {
-                            $query->select('id')->from('kelas')->where('id_jenjang', $jenjang->id);
-                        });
+                        // Get Siswa in this Kelas
+                        $query = Siswa::where('id_kelas', $kelas->id);
 
                         // Filter by rombongan belajar if selected
                         if (!empty($data['nama_rombongan_belajar'])) {
-                            $query->whereIn('nama_rombongan_belajar', $data['nama_rombongan_belajar']);
+                            $query->whereIn('id_branch_kelas', $data['nama_rombongan_belajar']);
                         }
 
                         $siswas = $query->get();
@@ -234,7 +231,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         } else {
                             Notification::make()
                                 ->title('Tidak ada data baru')
-                                ->body("Semua data siswa dari jenjang ini sudah ada.")
+                                ->body("Semua data siswa dari pilihan ini sudah ada.")
                                 ->info()
                                 ->send();
                         }
