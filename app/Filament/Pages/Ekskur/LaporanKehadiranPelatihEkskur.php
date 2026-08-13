@@ -39,7 +39,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false;
     }
 
     // Filter state

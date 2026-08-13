@@ -52,9 +52,17 @@ class PengajuanHonor extends Model
 
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
-            } elseif ($model->source === 'Ekskur') {
+            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik'], true)) {
                 $model->fee = $model->honorable?->fee ?? 0;
                 $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
+            }
+
+            if ($model->source === 'Bina Prestasi Akademik' && $model->honorable?->tanggal_pertemuan) {
+                $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
+                $model->bulan = (string) $meetingDate->month;
+                $model->tahun = $meetingDate->year;
+
+                return;
             }
 
             if ($model->approved_ku_at) {
@@ -105,6 +113,9 @@ class PengajuanHonor extends Model
 
             $model->clearBudgetCache();
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+            if ($model->source === 'Bina Prestasi Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            }
         });
 
         static::deleted(function ($model) {
@@ -116,6 +127,9 @@ class PengajuanHonor extends Model
 
             $model->clearBudgetCache();
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+            if ($model->source === 'Bina Prestasi Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            }
         });
     }
 
