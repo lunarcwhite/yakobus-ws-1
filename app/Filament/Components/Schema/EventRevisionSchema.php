@@ -19,6 +19,7 @@ class EventRevisionSchema
         return [
             Section::make('Catatan Reject Proposal')
                 ->description('Riwayat catatan dan balasan untuk proses approval proposal ini.')
+                ->collapsible()
                 ->schema([
                     RepeatableEntry::make('revisiEvent')
                         ->label('Daftar Catatan')
@@ -74,6 +75,9 @@ class EventRevisionSchema
                                             ];
                                         })
                                         ->schema([
+                                            TextEntry::make('keterangan_revisi_info')
+                                                ->label('Catatan yang dibalas')
+                                                ->state(fn() => $record->keterangan_revisi),
                                             Repeater::make('balasanRevisi')
                                                 ->label('Riwayat Balasan')
                                                 ->reorderable(false)
@@ -128,6 +132,7 @@ class EventRevisionSchema
                                 }),
                         ])
                 ])
+                ->columnSpanFull()
                 ->visible(fn() => $record->revisiEvent()->exists())
                 ->extraAttributes([
                     'style' => 'background-color: #fffbeb; border: 1px solid #fef3c7; border-left: 6px solid #d97706; margin-bottom: 1rem; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);',
