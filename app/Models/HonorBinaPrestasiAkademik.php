@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class HonorBinaPrestasiAkademik extends Model
+{
+    protected $table = 'honor_bina_prestasi_akademik';
+
+    protected $fillable = [
+        'monitoring_id', 'bp_id', 'bp_kelas_id', 'unit_api_id', 'id_organization', 'id_employee',
+        'pelatih_id', 'nama_pelatih', 'nama_kegiatan', 'nama_kelas', 'tanggal_pertemuan', 'bulan',
+        'fee', 'link_absensi', 'api_approval_status', 'catatan_reject_api',
+    ];
+
+    protected $casts = ['tanggal_pertemuan' => 'date', 'fee' => 'float'];
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $model) {
+            $model->pengajuanHonor()->updateOrCreate([], [
+                'bulan' => $model->bulan,
+                'id_employee' => $model->id_employee,
+                'nama_employee' => $model->nama_pelatih,
+                'id_organization' => $model->id_organization,
+                'unit' => $model->organization?->nama_organization,
+                'kegiatan' => $model->nama_kegiatan,
+                'fee' => $model->fee,
+                'source' => 'Bina Prestasi Akademik',
+                'tanggal' => $model->tanggal_pertemuan?->format('d M Y'),
+            ]);
+        });
+
+        static::deleted(fn (self $model) => $model->pengajuanHonor()?->delete());
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->morphOne(PengajuanHonor::class, 'honorable');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+}
