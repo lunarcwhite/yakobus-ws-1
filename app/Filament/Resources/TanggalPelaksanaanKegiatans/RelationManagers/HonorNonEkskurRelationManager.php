@@ -501,13 +501,15 @@ class HonorNonEkskurRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
-                        $record->pengajuanHonor()->update([
-                            'status_approval' => StatusApprovalProposal::DIAJUKAN,
-                            'submitted_at' => now(),
-                            'approved_ku_at' => null,
-                            'approved_at' => null,
-                            'rejected_at' => null,
-                        ]);
+                        if ($pengajuanHonor = $record->pengajuanHonor) {
+                            $pengajuanHonor->update([
+                                'status_approval' => StatusApprovalProposal::DIAJUKAN,
+                                'submitted_at' => now(),
+                                'approved_ku_at' => null,
+                                'approved_at' => null,
+                                'rejected_at' => null,
+                            ]);
+                        }
                         $livewire->dispatch('refreshHonor');
                         Notification::make()
                             ->title('Laporan Honor Berhasil Disubmit')
@@ -529,13 +531,15 @@ class HonorNonEkskurRelationManager extends RelationManager
                             $submittedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isCanEdit()) {
-                                    $record->pengajuanHonor()->update([
-                                        'status_approval' => StatusApprovalProposal::DIAJUKAN,
-                                        'submitted_at' => now(),
-                                        'approved_ku_at' => null,
-                                        'approved_at' => null,
-                                        'rejected_at' => null,
-                                    ]);
+                                    if ($pengajuanHonor = $record->pengajuanHonor) {
+                                        $pengajuanHonor->update([
+                                            'status_approval' => StatusApprovalProposal::DIAJUKAN,
+                                            'submitted_at' => now(),
+                                            'approved_ku_at' => null,
+                                            'approved_at' => null,
+                                            'rejected_at' => null,
+                                        ]);
+                                    }
                                     $submittedCount++;
                                 }
                             }

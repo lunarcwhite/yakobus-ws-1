@@ -294,13 +294,16 @@ class ArchiveLaporanKehadiranPelatihEkskur extends Page implements HasForms
                         'link_absensi' => $row['link_absensi'] ?? null,
                     ]);
 
-                    $honor->pengajuanHonor()->update([
-                        'transport' => $transport,
-                        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                        'submitted_at' => now(),
-                        'approved_at' => now(),
-                        'rejected_at' => null,
-                    ]);
+                    $pengajuanHonor = $honor->pengajuanHonor;
+                    if ($pengajuanHonor) {
+                        $pengajuanHonor->update([
+                            'transport' => $transport,
+                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'submitted_at' => now(),
+                            'approved_at' => now(),
+                            'rejected_at' => null,
+                        ]);
+                    }
                 }
             }
 
