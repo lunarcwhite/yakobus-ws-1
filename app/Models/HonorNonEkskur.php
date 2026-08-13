@@ -53,6 +53,7 @@ class HonorNonEkskur extends Model
                 'fee' => $model->jumlah_honor,
                 'source' => 'Non-Ekskur',
                 'tanggal' => $tanggal,
+                'transport' => empty($model->id_employee),
             ]);
         });
 
