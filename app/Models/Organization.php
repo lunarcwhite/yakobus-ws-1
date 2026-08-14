@@ -136,6 +136,21 @@ class Organization extends Model
         return $this->hasMany(ProgramOrganization::class, 'id_organization');
     }
 
+    public function ekstrakurikuler(): HasMany
+    {
+        return $this->hasMany(Ekstrakurikuler::class, 'id_organization', 'id');
+    }
+
+    public function masterFeeBinaPrestasiAkademik(): HasMany
+    {
+        return $this->hasMany(MasterFeeBinaPrestasiAkademik::class, 'id_organization', 'id');
+    }
+
+    public function masterFeeBinaPrestasiNonAkademik(): HasMany
+    {
+        return $this->hasMany(MasterFeeBinaPrestasiNonAkademik::class, 'id_organization', 'id');
+    }
+
     public function ekstrakurikulerWs4(): HasMany
     {
         return $this->hasMany(EkstrakurikulerWs4::class, 'id_organization');

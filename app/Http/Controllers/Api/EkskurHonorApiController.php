@@ -156,34 +156,6 @@ class EkskurHonorApiController extends Controller
         ]);
     }
 
-    public function getTransportFee(Request $request)
-    {
-        $apiKey = $request->header('X-API-Key');
-        if ($apiKey !== config('app.ws2_api_key')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized'
-            ], 401);
-        }
-
-        if ($request->boolean('refresh')) {
-            CacheStd::incrementTransportFeeCacheVersion();
-        }
-
-        $cacheKey = CacheStd::key('transport_fee', CacheStd::getTransportFeeCacheVersion());
-
-        $fee = CacheStd::remember($cacheKey, function () {
-            return (float) (FeeTransport::first()?->jumlah ?? 60000);
-        }, CacheStd::DEFAULT_TTL_MINUTES);
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'fee' => $fee
-            ]
-        ]);
-    }
-
     public function getGajiPelatih(Request $request)
     {
         $apiKey = $request->header('X-API-Key');
