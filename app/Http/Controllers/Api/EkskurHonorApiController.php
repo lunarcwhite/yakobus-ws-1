@@ -85,6 +85,7 @@ class EkskurHonorApiController extends Controller
                     'guru_aktor_pendukung' => $record->guru_pendukung_api,
                     'status_approval' => 'DIAPPROVE_FINANCE',
                     'approved_at' => $record->pengajuanHonor?->approved_at ? $record->pengajuanHonor->approved_at->toDateTimeString() : null,
+                    'approved_kepala_unit_at' => $record->pengajuanHonor?->approved_ku_at ? $record->pengajuanHonor->approved_ku_at->toDateTimeString() : null,
                     'tanggal_dibayarkan' => $record->pengajuanHonor?->rekapHonorPerOrang?->tanggal_dibayarkan ?? null,
                     'nominal_honor' => $nominalHonor,
                     'nominal_transport' => $nominalTransport,
@@ -239,6 +240,7 @@ class EkskurHonorApiController extends Controller
                     'monitoring_id' => $record->monitoring_id,
                     'tanggal_pertemuan' => $record->tanggal_pertemuan ? $record->tanggal_pertemuan->toDateString() : null,
                     'approved_at' => $record->pengajuanHonor?->approved_at ? $record->pengajuanHonor->approved_at->toDateTimeString() : null,
+                    'approved_kepala_unit_at' => $record->pengajuanHonor?->approved_ku_at ? $record->pengajuanHonor->approved_ku_at->toDateTimeString() : null,
                     'tanggal_dibayarkan' => $record->pengajuanHonor?->rekapHonorPerOrang?->tanggal_dibayarkan ?? null,
                 ];
             });
@@ -257,6 +259,7 @@ class EkskurHonorApiController extends Controller
                         'monitoring_id' => $item['monitoring_id'],
                         'tanggal_pertemuan' => $item['tanggal_pertemuan'],
                         'approved_at' => $item['approved_at'],
+                        'approved_kepala_unit_at' => $item['approved_kepala_unit_at'],
                         'tanggal_dibayarkan' => $item['tanggal_dibayarkan'],
                         'nominal_honor' => $item['gaji_pokok'],
                         'nominal_transport' => $item['transport'],
