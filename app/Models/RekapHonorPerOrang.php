@@ -72,12 +72,14 @@ class RekapHonorPerOrang extends Model
             }
         });
 
-        static::saved(function ($model) {
+    static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
         });
 
         static::deleted(function ($model) {
-            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+        \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+        \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
         });
     }
 }

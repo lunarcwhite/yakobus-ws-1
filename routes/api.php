@@ -26,6 +26,9 @@ Route::prefix('public')->group(function () {
     Route::get('/ekskur/rates', [\App\Http\Controllers\Api\EkskurHonorApiController::class, 'getEkskurRates']);
     Route::get('/ekskur/transport', [\App\Http\Controllers\Api\EkskurHonorApiController::class, 'getTransportFee']);
     Route::get('/ekskur/gaji', [\App\Http\Controllers\Api\EkskurHonorApiController::class, 'getGajiPelatih']);
+    Route::get('/bina-prestasi-akademik/honor-pelatih', [\App\Http\Controllers\Api\BinaPrestasiAkademikHonorApiController::class, 'getHonorPelatih']);
+    Route::get('/bina-prestasi-akademik/rates', [\App\Http\Controllers\Api\BinaPrestasiAkademikHonorApiController::class, 'getRates']);
+    Route::get('/bina-prestasi-akademik/gaji', [\App\Http\Controllers\Api\BinaPrestasiAkademikHonorApiController::class, 'getGajiPelatih']);
     Route::get('/categories', [PenjadwalanPublicApiController::class, 'getCategories']);
     Route::get('/activities/conflicted/count', [PenjadwalanPublicApiController::class, 'getConflictedCount']);
     Route::get('/holidays', [PenjadwalanPublicApiController::class, 'getHolidays']);

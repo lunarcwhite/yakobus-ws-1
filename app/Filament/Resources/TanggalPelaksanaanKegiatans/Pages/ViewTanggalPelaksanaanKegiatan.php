@@ -215,25 +215,69 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return auth()->user()->hasRole('KEPALA_UNIT') &&
                         $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
                 })
-                ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
+                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                 ->tooltip('Reject event')
                 ->requiresConfirmation()
-                ->modalDescription('Reject event')
-                ->action(function ($record) {
-                    $data = [
+                ->modalDescription('Reject event dan berikan catatan')
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan Reject')
+                        ->required(),
+                ])
+                ->action(function (array $data, $record) {
+                    $status = [
                         'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                     ];
 
                     // Buat data approval
-                    $record->approvalProposal()->update($data);
+                    if ($record->approvalProposal) {
+                        $record->approvalProposal->update($status);
+
+                        // Simpan catatan reject
+                        $record->approvalProposal->revisiEvent()->create([
+                            'keterangan_revisi' => $data['catatan'],
+                            'id_user' => auth()->id(),
+                            'status_revisi' => 0,
+                        ]);
+                    }
 
                     // Kirim notifikasi sukses
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Event telah di reject')
+                        ->body('Event telah di reject dengan catatan')
                         ->warning()
                         ->send();
                     $record->refresh();
+                }),
+
+            Action::make('tambah_catatan')
+                ->label('Tambah Catatan')
+                ->icon('heroicon-o-document-text')
+                ->color('warning')
+                ->button()
+                ->visible(function ($record) {
+                    return $record->approvalProposal && auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH', 'YAYASAN']);
+                })
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('catatan')
+                        ->label('Catatan')
+                        ->required(),
+                ])
+                ->action(function (array $data, $record) {
+                    if ($record->approvalProposal) {
+                        $record->approvalProposal->revisiEvent()->create([
+                            'keterangan_revisi' => $data['catatan'],
+                            'id_user' => auth()->id(),
+                            'status_revisi' => 0,
+                        ]);
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Catatan berhasil ditambahkan.')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    }
                 }),
 
             Action::make('submit_event_unit')
@@ -808,9 +852,12 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $statusKebutuhan = $this->getStatusUrlAndIcon($countKebutuhan);
         $statusRundown = $this->getStatusUrlAndIcon($countRundown);
 
-        return $schema
-            ->components([
-                Tabs::make('Tabs')
+        $components = [];
+        if ($currentRecord->approvalProposal) {
+            $components = array_merge($components, \App\Filament\Components\Schema\EventRevisionSchema::make($currentRecord->approvalProposal));
+        }
+
+        $components[] = Tabs::make('Tabs')
                     ->contained(false)
                     ->activeTab(function ($record) {
                         $targetTab = request()->query('tab');
@@ -1592,8 +1639,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         EventPlanningHelper::jadwalBentrokTab(),
                     ])
                     ->columnSpanFull()
-                    ->vertical(),
-            ]);
+                    ->vertical();
+
+        return $schema->components($components);
     }
 
     protected function syncLinimasa(int $employeeId, bool $makePicEvent = false)

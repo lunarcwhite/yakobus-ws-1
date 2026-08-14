@@ -191,22 +191,44 @@ class ApprovalProposalsTable
                     ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
                     ->tooltip('Reject event')
                     ->requiresConfirmation()
-                    ->modalDescription('Reject event')
-                    ->action(function ($record) {
-                        $data = [
+                    ->modalDescription('Reject event dan berikan catatan')
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Reject')
+                            ->required(),
+                    ])
+                    ->action(function (array $data, $record) {
+                        $status = [
                             'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
                         ];
 
                         // Buat data approval
-                        $record->update($data);
+                        $record->update($status);
+                        
+                        // Simpan catatan reject
+                        $record->revisiEvent()->create([
+                            'keterangan_revisi' => $data['catatan'],
+                            'id_user' => auth()->id(),
+                            'status_revisi' => 0,
+                        ]);
 
                         // Kirim notifikasi sukses
                         Notification::make()
                             ->title('Berhasil!')
-                            ->body('Event telah di reject')
+                            ->body('Event telah di reject dengan catatan')
                             ->warning()
                             ->send();
                     }),
+
+                Action::make('lihat_catatan')
+                    ->label('Lihat Catatan')
+                    ->icon('heroicon-o-chat-bubble-bottom-center-text')
+                    ->color('warning')
+                    ->visible(fn($record) => $record->revisiEvent()->exists())
+                    ->modalHeading('Catatan Reject')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->infolist(fn($record) => \App\Filament\Components\Schema\EventRevisionSchema::make($record)),
 
                 Action::make('submit_event_unit')
                     ->label('Approve dan Ajukan event (Eskalasi)')

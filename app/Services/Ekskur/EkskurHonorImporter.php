@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\HonorEkskur;
 use App\Models\Organization;
 use App\Enums\StatusApprovalProposal;
+use App\Utils\Budget\SisaBudgetHelper;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
 
@@ -95,16 +96,6 @@ class EkskurHonorImporter
 
             foreach ($laporanData as $row) {
                 $ekskur = $getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
-                $idProgramKerja = $ekskur ? $ekskur['id_program_kerja'] : null;
-
-                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
-                $idEmployee = $employee ? $employee->id : null;
-                
-                // Ambil transport dari data pelatih di API, dengan fallback ke idEmployee
-                $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : ($idEmployee ? false : true);
-
-                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
-                $pelatihId = $row['pelatih']['id'] ?? null;
 
                 $idOrganization = null;
                 if ($ekskur) {
@@ -116,6 +107,20 @@ class EkskurHonorImporter
                     $org = Organization::where('nama_organization', $row['unit'])->first();
                     $idOrganization = $org ? $org->id : null;
                 }
+
+                $idProgramKerja = $ekskur ? ($ekskur['id_program_kerja'] ?? null) : null;
+                if (!$idProgramKerja) {
+                    $idProgramKerja = SisaBudgetHelper::resolveProkerIdForEkskur($ekskur, $idOrganization);
+                }
+
+                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
+                $idEmployee = $employee ? $employee->id : null;
+                
+                // Ambil transport dari data pelatih di API, dengan fallback ke idEmployee
+                $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : ($idEmployee ? false : true);
+
+                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
+                $pelatihId = $row['pelatih']['id'] ?? null;
 
                 $detailPertemuan = $row['detail_pertemuan'] ?? [];
                 $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();

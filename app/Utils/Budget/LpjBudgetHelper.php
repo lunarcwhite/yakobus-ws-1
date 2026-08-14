@@ -284,4 +284,62 @@ class LpjBudgetHelper
 
         return $approvedTransfers->count();
     }
+
+    /**
+     * Hitung total honor internal (Non-Ekskur) yang sudah diapprove Keuangan untuk frekuensi / event.
+     */
+    public static function calculateTotalHonor(TanggalFrekuensiPelaksanaanProject|\App\Models\TanggalPelaksanaanKegiatan $owner): float
+    {
+        $event = $owner instanceof TanggalFrekuensiPelaksanaanProject
+            ? $owner->tanggalPelaksanaanKegiatan
+            : $owner;
+
+        if (!$event) {
+            return 0.0;
+        }
+
+        return (float) \App\Models\PengajuanHonor::where('honorable_type', \App\Models\HonorNonEkskur::class)
+            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+            ->whereHasMorph('honorable', [\App\Models\HonorNonEkskur::class], function ($q) use ($event) {
+                $q->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
+            })
+            ->sum('total_amount');
+    }
+
+    /**
+     * Hitung total honor ekskur yang sudah diapprove Keuangan untuk suatu Program Kerja.
+     */
+    public static function calculateTotalHonorEkskur(\App\Models\ProgramKerja|int $proker): float
+    {
+        $prokerId = $proker instanceof \App\Models\ProgramKerja ? $proker->id : $proker;
+        if (!$prokerId) {
+            return 0.0;
+        }
+
+        return (float) \App\Models\PengajuanHonor::where('honorable_type', \App\Models\HonorEkskur::class)
+            ->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+            ->whereHasMorph('honorable', [\App\Models\HonorEkskur::class], function ($q) use ($prokerId) {
+                $q->where('id_program_kerja', $prokerId);
+            })
+            ->sum('total_amount');
+    }
+
+    /**
+     * Hitung total realisasi pelaporan (Realisasi LPJ + Honor yang diapprove).
+     */
+    public static function calculateTotalPelaporan(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $realisasiLpj = (float) $owner->realisasiAnggaran()->sum('total');
+        $honor = static::calculateTotalHonor($owner);
+        return $realisasiLpj + $honor;
+    }
+
+    /**
+     * Hitung total anggaran persiapan cair termasuk honor yang diapprove.
+     */
+    public static function calculateTotalAnggaranTermasukHonor(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        return static::calculateTotalAnggaran($owner) + static::calculateTotalHonor($owner);
+    }
 }
+

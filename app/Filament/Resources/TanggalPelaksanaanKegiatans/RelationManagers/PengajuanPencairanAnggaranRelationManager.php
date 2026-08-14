@@ -152,8 +152,17 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                         return $sisa > 0;
                                     })
                                     ->mapWithKeys(fn($apk) => [
-                                        $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "")
+                                        $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "") . " (Sisa: Rp " . number_format(SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $apk->id), 0, ',', '.') . ")"
                                     ]);
+                            })
+                            ->helperText(function (Get $get) {
+                                $idAnggaran = $get('id_anggaran');
+                                if (!$idAnggaran) {
+                                    return null;
+                                }
+                                $currentDetailId = $get('id');
+                                $sisa = SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $idAnggaran);
+                                return "Sisa budget tersedia: Rp " . number_format($sisa, 0, ',', '.');
                             })
                             ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                 if (!$state)
@@ -175,6 +184,18 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->moneyInput()
                             ->minValue(1)
                             ->required()
+                            ->rules([
+                                fn(Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
+                                    $idAnggaran = $get('id_anggaran');
+                                    if ($idAnggaran && (float)$value > 0) {
+                                        $currentDetailId = $get('id');
+                                        $sisaBudget = SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $idAnggaran);
+                                        if ((float)$value > $sisaBudget) {
+                                            $fail("Jumlah pengajuan (Rp " . number_format((float)$value, 0, ',', '.') . ") melebihi sisa budget yang tersedia (Rp " . number_format($sisaBudget, 0, ',', '.') . ").");
+                                        }
+                                    }
+                                },
+                            ])
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get) {
                                 if (blank($state))
                                     return;
@@ -390,10 +411,20 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             return true;
 
                         $ownerRecord = $this->getOwnerRecord();
-                        $totalBudget = (float) $ownerRecord->anggaranProgramKerja()->sum('total_budget_line');
-                        $totalDisbursed = (float) $ownerRecord->pengajuanPencairanAnggaran()->sum('total_pencairan');
+                        if (!$ownerRecord) {
+                            return true;
+                        }
 
-                        return ($totalBudget - $totalDisbursed) <= 0;
+                        $apkList = $ownerRecord->anggaranProgramKerja;
+                        if ($apkList->isEmpty()) {
+                            return true;
+                        }
+
+                        $totalSisa = $apkList->sum(function ($apk) {
+                            return SisaBudgetHelper::getSisaBudgetUmum(null, $apk->id);
+                        });
+
+                        return $totalSisa <= 0;
                     })
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
             ])

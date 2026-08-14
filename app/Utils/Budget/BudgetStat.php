@@ -414,7 +414,222 @@ class BudgetStat
             ]];
         });
 
-        return $mappedLines->concat($mappedDeletedLines);
+        $honorEkskurLines = self::getHonorEkskurBudgetPhases($filters);
+
+        return $mappedLines->concat($mappedDeletedLines)->concat($honorEkskurLines);
+    }
+
+    /**
+     * Mendapatkan ranking jenjang/unit untuk menentukan unit 'adik' yang berhak atas alokasi budget transport.
+     * Urutan jenjang: TK/Daycare (1 - paling adik) < SD (2) < SMP (3) < SMA (4 - paling kakak).
+     */
+    public static function getUnitHierarchyRank(?int $orgId = null, ?string $unitName = null): int
+    {
+        $name = strtoupper(trim((string) $unitName));
+        if ($orgId === 1 || $name === 'TK' || $orgId === 5 || $name === 'DC' || $name === 'DAYCARE') {
+            return 1;
+        }
+        if ($orgId === 2 || $name === 'SD') {
+            return 2;
+        }
+        if ($orgId === 3 || $name === 'SMP') {
+            return 3;
+        }
+        if ($orgId === 4 || $name === 'SMA') {
+            return 4;
+        }
+
+        return 99;
+    }
+
+    /**
+     * Mengambil dan memetakan Honor Ekstrakurikuler ke budget phase (Persiapan dan Pelaporan).
+     * Jika pelatih dan tanggal yang sama ada di beberapa unit berbeda (bentrok),
+     * budget transport diambil/dibebankan ke unit adiknya (TK > SD > SMP > SMA).
+     */
+    public static function getHonorEkskurBudgetPhases(array $filters = []): Collection
+    {
+        $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
+        $kategoriHonorId = SisaBudgetHelper::kategoriHonorId();
+
+        // Jika filter kategori aktif dan bukan kategori honor, lewati
+        if (!empty($filters['kategori_id']) && $kategoriHonorId && (int) $filters['kategori_id'] !== (int) $kategoriHonorId) {
+            return collect();
+        }
+
+        $query = \App\Models\HonorEkskur::query()
+            ->with(['pengajuanHonor', 'programKerja.organization', 'organization', 'employee']);
+
+        if ($approvedReporting) {
+            $query->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+            });
+        } else {
+            $query->whereDoesntHave('pengajuanHonor', function ($q) {
+                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+            });
+        }
+
+        if (!empty($filters['bulan'])) {
+            $b = $filters['bulan'];
+            $query->where(function ($q) use ($b) {
+                $q->where('bulan', $b)
+                  ->orWhereHas('pengajuanHonor', fn($ph) => $ph->where('bulan', $b));
+            });
+        }
+
+        $honors = $query->get();
+
+        if ($honors->isEmpty()) {
+            return collect();
+        }
+
+        $feeTransportVal = (float) (\App\Models\FeeTransport::first()?->jumlah ?? 60000);
+
+        // Helper untuk identifikasi unik pelatih
+        $getCoachKey = function ($h) {
+            if (!empty($h->id_employee)) {
+                return 'emp_' . $h->id_employee;
+            }
+            if (!empty($h->pelatih_id)) {
+                return 'pel_' . $h->pelatih_id;
+            }
+            $name = $h->pengajuanHonor?->nama_employee ?? $h->guru_pendukung_api ?? $h->employee?->nama ?? '';
+            if (!empty($name)) {
+                return 'name_' . strtolower(trim($name));
+            }
+            return 'honor_' . $h->id;
+        };
+
+        // Helper untuk identifikasi tanggal pertemuan
+        $getDateKey = function ($h) {
+            if ($h->tanggal_pertemuan) {
+                return Carbon::parse($h->tanggal_pertemuan)->format('Y-m-d');
+            }
+            if ($h->pengajuanHonor?->tanggal) {
+                try {
+                    return Carbon::parse($h->pengajuanHonor->tanggal)->format('Y-m-d');
+                } catch (\Throwable $e) {
+                }
+            }
+            return null;
+        };
+
+        // Helper untuk ranking hierarki unit
+        $getUnitRank = function ($h) {
+            $orgId = $h->id_organization ?? $h->programKerja?->id_organization;
+            $unitName = $h->unit ?? $h->organization?->nama_organization ?? $h->programKerja?->organization?->nama_organization;
+            return self::getUnitHierarchyRank($orgId, $unitName);
+        };
+
+        // Kelompokkan data bertanggal vs tidak bertanggal
+        $datedGroups = [];
+        $undatedHonors = [];
+
+        foreach ($honors as $h) {
+            $dateKey = $getDateKey($h);
+            if ($dateKey) {
+                $coachKey = $getCoachKey($h);
+                $groupKey = "{$coachKey}|{$dateKey}";
+                $datedGroups[$groupKey][] = $h;
+            } else {
+                $undatedHonors[] = $h;
+            }
+        }
+
+        // Proses bentrok tanggal & pelatih yang sama di beda unit:
+        // Ambil alokasi transport untuk unit adik (rank terendah: TK < SD < SMP < SMA)
+        foreach ($datedGroups as $group) {
+            $hasTransport = false;
+            foreach ($group as $h) {
+                $ph = $h->pengajuanHonor;
+                $fee = (float) ($h->fee ?? $ph?->fee ?? 0);
+                $total = (float) ($ph?->total_amount ?? $fee);
+                if (($ph && $ph->transport) || ($total - $fee) >= ($feeTransportVal - 1)) {
+                    $hasTransport = true;
+                    break;
+                }
+            }
+
+            usort($group, function ($a, $b) use ($getUnitRank) {
+                $rankA = $getUnitRank($a);
+                $rankB = $getUnitRank($b);
+                if ($rankA !== $rankB) {
+                    return $rankA <=> $rankB;
+                }
+                return $a->id <=> $b->id;
+            });
+
+            foreach ($group as $index => $h) {
+                $fee = (float) ($h->fee ?? $h->pengajuanHonor?->fee ?? 0);
+                if ($index === 0 && $hasTransport) {
+                    $h->calculated_amount = $fee + $feeTransportVal;
+                } else {
+                    $h->calculated_amount = $fee;
+                }
+            }
+        }
+
+        foreach ($undatedHonors as $h) {
+            $h->calculated_amount = (float) ($h->pengajuanHonor?->total_amount ?? $h->fee ?? 0);
+        }
+
+        // Terapkan filter organization_id dan id_program_kerja setelah resolusi transport
+        $filteredHonors = $honors;
+
+        if (!empty($filters['organization_id'])) {
+            $orgId = (int) $filters['organization_id'];
+            $filteredHonors = $filteredHonors->filter(function ($h) use ($orgId) {
+                $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
+                return $hOrgId === $orgId;
+            });
+        }
+
+        if (!empty($filters['id_program_kerja'])) {
+            $prokerId = (int) $filters['id_program_kerja'];
+            $filteredHonors = $filteredHonors->filter(function ($h) use ($prokerId) {
+                return (int) $h->id_program_kerja === $prokerId;
+            });
+        }
+
+        if ($filteredHonors->isEmpty()) {
+            return collect();
+        }
+
+        $categoryName = 'Honorarium Kegiatan';
+
+        return $filteredHonors->groupBy(function ($h) {
+            $b = $h->pengajuanHonor?->bulan ?? $h->bulan;
+            if (is_numeric($b)) {
+                return (int) $b;
+            }
+            if (is_string($b)) {
+                foreach (\App\Enums\Bulan::cases() as $case) {
+                    if (strcasecmp($case->name, $b) === 0 || strcasecmp($case->getLabel(), $b) === 0) {
+                        return $case->value;
+                    }
+                }
+            }
+            return (int) $b;
+        })->map(function ($group, $monthNum) use ($categoryName) {
+            $monthNum = (int) $monthNum;
+            $monthName = ($monthNum >= 1 && $monthNum <= 12)
+                ? Carbon::create()->month($monthNum)->translatedFormat('F')
+                : 'Tidak Diketahui';
+
+            $totalAmount = (float) $group->sum('calculated_amount');
+
+            return [
+                'category' => $categoryName,
+                'month_name' => $monthName,
+                'month_num' => $monthNum,
+                'desain' => 0.0,
+                'perencanaan' => 0.0,
+                'persiapan' => $totalAmount,
+                'pelaksanaan' => 0.0,
+                'pelaporan' => $totalAmount,
+            ];
+        })->values();
     }
 
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection

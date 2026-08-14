@@ -39,7 +39,7 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole('KEUANGAN') ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false;
     }
 
     // Filter state
@@ -192,15 +192,6 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
             $this->laporanData = $rawRows;
 
-            // Recalculate summary dynamically so it matches the filtered view exactly
-            $this->summary = [
-                'total_pelatih' => collect($rawRows)->pluck('guru_aktor_pendukung')->unique()->count(),
-                'total_baris' => count($rawRows),
-                'total_pertemuan' => (int) collect($rawRows)->sum('total_pertemuan'),
-            ];
-
-            $this->hasFetched = true;
-
             // Pre-load ekskur lokal berdasarkan ekskur_id dari API
             $ekskurApiIds = collect($this->laporanData)
                 ->pluck('ekskul_id')
@@ -220,6 +211,24 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
                 ->orWhereIn('nama_ekskul', $ekskulNames)
                 ->get()
                 ->toArray();
+
+            $totalEstFee = 0.0;
+            foreach ($rawRows as $row) {
+                $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
+                $feePerPertemuan = $ekskur ? (float) ($ekskur['fee_pertemuan'] ?? 0) : 0;
+                $pertemuanCount = (int) ($row['total_pertemuan'] ?? 0);
+                $totalEstFee += ($feePerPertemuan * $pertemuanCount);
+            }
+
+            // Recalculate summary dynamically so it matches the filtered view exactly
+            $this->summary = [
+                'total_pelatih' => collect($rawRows)->pluck('guru_aktor_pendukung')->unique()->count(),
+                'total_baris' => count($rawRows),
+                'total_pertemuan' => (int) collect($rawRows)->sum('total_pertemuan'),
+                'total_estimasi_honor' => $totalEstFee,
+            ];
+
+            $this->hasFetched = true;
 
             // Check if submission already exists in database
             $this->submissionStatus = null;
@@ -263,6 +272,37 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
         }
 
         try {
+            // Validasi sisa budget per Program Kerja
+            $prokerTotals = [];
+            foreach ($this->laporanData as $row) {
+                $ekskur = $this->getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
+                $fee = $ekskur ? (float) ($ekskur['fee_pertemuan'] ?? 0) : 0;
+                $pertemuan = (int) ($row['total_pertemuan'] ?? 0);
+                $subtotal = $fee * $pertemuan;
+
+                $idOrg = null;
+                if (!empty($row['unit'])) {
+                    $idOrg = \App\Models\Organization::where('nama_organization', $row['unit'])->value('id');
+                }
+                $prokerId = \App\Utils\Budget\SisaBudgetHelper::resolveProkerIdForEkskur($ekskur, $idOrg);
+                if ($prokerId) {
+                    $prokerTotals[$prokerId] = ($prokerTotals[$prokerId] ?? 0) + $subtotal;
+                }
+            }
+
+            foreach ($prokerTotals as $prokerId => $needed) {
+                $sisa = \App\Utils\Budget\SisaBudgetHelper::getSisaBudgetHonorEkskur($prokerId);
+                $proker = \App\Models\ProgramKerja::find($prokerId);
+                $prokerName = $proker ? $proker->nama_program_kerja : "Project #{$prokerId}";
+                if ($sisa > 0 && $needed > $sisa) {
+                    Notification::make()
+                        ->title('Peringatan Sisa Budget')
+                        ->body("Total estimasi honor (Rp " . number_format($needed, 0, ',', '.') . ") pada {$prokerName} melebihi sisa budget yang tersedia (Rp " . number_format($sisa, 0, ',', '.') . ").")
+                        ->warning()
+                        ->send();
+                }
+            }
+
             $syncedCount = \App\Services\Ekskur\EkskurHonorImporter::import([
                 'academic_year_id' => $this->academic_year_id,
                 'bulan' => $this->bulan,

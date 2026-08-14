@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\HonorEkskurs\Schemas;
 
+use App\Utils\Budget\SisaBudgetHelper;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -51,7 +52,17 @@ class HonorEkskurForm
                                 modifyQueryUsing: fn(Builder $query) => $query->whereHas('prokerIsEkskur')
                             )
                             ->searchable()
-                            ->preload(),
+                            ->preload()
+                            ->live()
+                            ->helperText(function (Get $get, $record) {
+                                $prokerId = $get('id_program_kerja');
+                                if (!$prokerId) {
+                                    return null;
+                                }
+                                $sisa = SisaBudgetHelper::getSisaBudgetHonorEkskur($prokerId, $record?->id);
+                                $total = SisaBudgetHelper::totalBudgetProker($prokerId);
+                                return "Budget Proker: Rp " . number_format($total, 0, ',', '.') . " | Sisa Budget: Rp " . number_format($sisa, 0, ',', '.');
+                            }),
                         Select::make('id_employee')
                             ->relationship('employee', 'nama')
                             ->searchable()
@@ -79,6 +90,25 @@ class HonorEkskurForm
                         ->live(debounce: 400)
                         // LOGIC: Readonly jika ekskul == pramuka
                         ->readOnly(fn(Get $get) => str_contains(strtolower($get('ekstrakurikuler') ?? ''), 'pramuka'))
+                        ->helperText(function (Get $get, $record) {
+                            $prokerId = $get('id_program_kerja');
+                            if (!$prokerId) {
+                                return null;
+                            }
+                            $sisa = SisaBudgetHelper::getSisaBudgetHonorEkskur($prokerId, $record?->id);
+                            return "Maksimal sisa budget yang dapat diklaim: Rp " . number_format($sisa, 0, ',', '.');
+                        })
+                        ->rules([
+                            fn(Get $get, $record): \Closure => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                                $prokerId = $get('id_program_kerja');
+                                if ($prokerId && (float)$value > 0) {
+                                    $sisa = SisaBudgetHelper::getSisaBudgetHonorEkskur($prokerId, $record?->id);
+                                    if ((float)$value > $sisa) {
+                                        $fail("Nominal fee (Rp " . number_format((float)$value, 0, ',', '.') . ") melebihi sisa budget honor proker (Rp " . number_format($sisa, 0, ',', '.') . ").");
+                                    }
+                                }
+                            },
+                        ])
                         ->afterStateUpdated(fn(Get $get, Set $set) => self::calculateTotals($get, $set)),
 
                 ])
