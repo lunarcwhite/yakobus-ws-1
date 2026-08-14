@@ -12,7 +12,7 @@ class HonorBinaPrestasiNonAkademik extends Model
     protected $fillable = [
         'monitoring_id',
         'bpn_id',
-        'bp_kelas_id',
+        'bpn_kelas_id',
         'unit_api_id',
         'id_organization',
         'id_employee',

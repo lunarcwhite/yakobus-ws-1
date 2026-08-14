@@ -91,13 +91,13 @@ class BinaPrestasiNonAkademikHonorImporter
 
                     $honor = HonorBinaPrestasiNonAkademik::updateOrCreate(['monitoring_id' => $monitoringId], [
                         'bpn_id' => $bpnId,
-                        'bp_kelas_id' => $row['bp_kelas_id'] ?? null,
+                        'bpn_kelas_id' => $row['bpn_kelas_id'] ?? $row['bp_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
                         'id_organization' => $organization?->id,
                         'id_employee' => $employee?->id,
                         'pelatih_id' => $pelatihId,
                         'nama_pelatih' => $namaPelatih,
-                        'nama_kegiatan' => $row['bina_prestasi'] ?? $fee->nama_kegiatan,
+                        'nama_kegiatan' => $row['bina_prestasi_non_akademik'] ?? $row['bina_prestasi'] ?? $fee->nama_kegiatan,
                         'nama_kelas' => $row['nama_kelas'] ?? null,
                         'tanggal_pertemuan' => $tanggal,
                         'bulan' => $meetingTargetMonth,

@@ -473,9 +473,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?string $pelatihId = null, ?object $honorable = null): void
     {
-        $path = ($honorable instanceof HonorBinaPrestasiAkademik || $honorable instanceof HonorBinaPrestasiNonAkademik)
-            ? '/ws1/laporan-kehadiran/approve-bp'
-            : '/ws1/laporan-kehadiran/approve';
+        if ($honorable instanceof HonorBinaPrestasiNonAkademik) {
+            $path = '/ws1/laporan-kehadiran/approve-bpn';
+        } elseif ($honorable instanceof HonorBinaPrestasiAkademik) {
+            $path = '/ws1/laporan-kehadiran/approve-bp';
+        } else {
+            $path = '/ws1/laporan-kehadiran/approve';
+        }
         $apiUrl = rtrim(config('app.ws2_url'), '/') . $path;
 
         try {

@@ -108,7 +108,7 @@ class BinaPrestasiNonAkademikHonorApiController extends Controller
                         'total_gaji' => $items->sum('total_diterima'),
                         'detail_pertemuan' => $items->map(fn ($item) => [
                             'monitoring_id' => $item['monitoring_id'],
-                            'bp_kelas_id' => $item['bp_kelas_id'],
+                            'bpn_kelas_id' => $item['bpn_kelas_id'],
                             'nama_kelas' => $item['nama_kelas'],
                             'tanggal_pertemuan' => $item['tanggal_pertemuan'],
                             'approved_at' => $item['approved_at'],
@@ -128,7 +128,7 @@ class BinaPrestasiNonAkademikHonorApiController extends Controller
     {
         $query = HonorBinaPrestasiNonAkademik::query()->whereHas('pengajuanHonor', fn ($q) => $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE));
 
-        foreach (['bpn_id', 'bp_kelas_id', 'pelatih_id', 'id_employee', 'unit_api_id'] as $field) {
+        foreach (['bpn_id', 'bpn_kelas_id', 'pelatih_id', 'id_employee', 'unit_api_id'] as $field) {
             $requestField = $field === 'unit_api_id' ? 'unit_id' : $field;
             if ($request->filled($requestField)) {
                 $query->where($field, $request->{$requestField});
@@ -161,7 +161,7 @@ class BinaPrestasiNonAkademikHonorApiController extends Controller
         return [
             'monitoring_id' => $record->monitoring_id,
             'bpn_id' => $record->bpn_id,
-            'bp_kelas_id' => $record->bp_kelas_id,
+            'bpn_kelas_id' => $record->bpn_kelas_id,
             'unit_id' => $record->unit_api_id,
             'unit' => $record->organization?->nama_organization,
             'pelatih_id' => $record->pelatih_id,
