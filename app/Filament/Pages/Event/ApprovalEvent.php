@@ -233,6 +233,19 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->label('Unit')
                     ->options(function () {
                         return Organization::tampilDiFilter()->pluck('nama_organization', 'id')->toArray();
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (!empty($data['value'])) {
+                            return $query->where(function (Builder $sub) use ($data) {
+                                $sub->whereHas('programKerja', function (Builder $q) use ($data) {
+                                    $q->where('id_organization', $data['value']);
+                                })->orWhereHas('tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
+                                    $q->where('id_organization', $data['value']);
+                                });
+                            });
+                        }
+
+                        return $query;
                     }),
                 EventPlanningHelper::getQuartalFilter()
             ])
