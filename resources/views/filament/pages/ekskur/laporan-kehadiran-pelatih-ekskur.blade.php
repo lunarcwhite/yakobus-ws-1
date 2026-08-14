@@ -1,6 +1,6 @@
 @push('styles')
 <style>
-    .lkp-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+    .lkp-summary-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:16px;margin-bottom:20px}
     .lkp-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px 16px;text-align:center}
     .lkp-card-val{font-size:36px;font-weight:800;color:#16a34a;line-height:1}
     .lkp-card-lbl{font-size:12px;color:#6b7280;margin-top:6px}
@@ -117,6 +117,10 @@
             <div class="lkp-card">
                 <div class="lkp-card-val">{{ $this->summary['total_pertemuan'] ?? 0 }}</div>
                 <div class="lkp-card-lbl">Total Pertemuan</div>
+            </div>
+            <div class="lkp-card">
+                <div class="lkp-card-val" style="font-size: 24px;">Rp {{ number_format($this->summary['total_estimasi_honor'] ?? 0, 0, ',', '.') }}</div>
+                <div class="lkp-card-lbl">Total Estimasi Honor</div>
             </div>
         </div>
     @endif

@@ -50,6 +50,14 @@ class Ekstrakurikuler extends Model
         return $this->belongsTo(Organization::class, 'id_organization', 'id');
     }
 
+    /**
+     * Resolusi ID Program Kerja dengan fallback ProkerIsEkskur
+     */
+    public function getResolvedProgramKerjaIdAttribute(): ?int
+    {
+        return \App\Utils\Budget\SisaBudgetHelper::resolveProkerIdForEkskur($this);
+    }
+
     protected static function booted()
     {
         static::saved(function ($model) {
