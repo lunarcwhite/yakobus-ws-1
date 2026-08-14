@@ -414,7 +414,82 @@ class BudgetStat
             ]];
         });
 
-        return $mappedLines->concat($mappedDeletedLines);
+        $honorEkskurLines = self::getHonorEkskurBudgetPhases($filters);
+
+        return $mappedLines->concat($mappedDeletedLines)->concat($honorEkskurLines);
+    }
+
+    /**
+     * Mengambil dan memetakan Honor Ekstrakurikuler ke budget phase (Persiapan dan Pelaporan).
+     */
+    public static function getHonorEkskurBudgetPhases(array $filters = []): Collection
+    {
+        $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
+        $kategoriHonorId = SisaBudgetHelper::kategoriHonorId();
+
+        // Jika filter kategori aktif dan bukan kategori honor, lewati
+        if (!empty($filters['kategori_id']) && $kategoriHonorId && (int) $filters['kategori_id'] !== (int) $kategoriHonorId) {
+            return collect();
+        }
+
+        $query = \App\Models\HonorEkskur::query()
+            ->with(['pengajuanHonor', 'programKerja']);
+
+        if ($approvedReporting) {
+            $query->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+            });
+        } else {
+            $query->whereDoesntHave('pengajuanHonor', function ($q) {
+                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+            });
+        }
+
+        if (!empty($filters['organization_id'])) {
+            $orgId = $filters['organization_id'];
+            $query->where(function ($q) use ($orgId) {
+                $q->where('id_organization', $orgId)
+                  ->orWhereHas('programKerja', fn($pq) => $pq->where('id_organization', $orgId));
+            });
+        }
+
+        if (!empty($filters['id_program_kerja'])) {
+            $query->where('id_program_kerja', $filters['id_program_kerja']);
+        }
+
+        if (!empty($filters['bulan'])) {
+            $query->where('bulan', $filters['bulan']);
+        }
+
+        $honors = $query->get();
+
+        if ($honors->isEmpty()) {
+            return collect();
+        }
+
+        $categoryName = 'Honorarium Kegiatan';
+
+        return $honors->groupBy('bulan')->map(function ($group, $monthNum) use ($categoryName) {
+            $monthNum = (int) $monthNum;
+            $monthName = ($monthNum >= 1 && $monthNum <= 12)
+                ? Carbon::create()->month($monthNum)->translatedFormat('F')
+                : 'Tidak Diketahui';
+
+            $totalAmount = (float) $group->sum(function ($h) {
+                return $h->pengajuanHonor?->total_amount ?? $h->fee;
+            });
+
+            return [
+                'category' => $categoryName,
+                'month_name' => $monthName,
+                'month_num' => $monthNum,
+                'desain' => 0.0,
+                'perencanaan' => 0.0,
+                'persiapan' => $totalAmount,
+                'pelaksanaan' => 0.0,
+                'pelaporan' => $totalAmount,
+            ];
+        })->values();
     }
 
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection

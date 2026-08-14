@@ -493,4 +493,45 @@ class BudgetPhaseCalculator
             'only_investasi' => $filter === 'only_investasi',
         ];
     }
+
+    /**
+     * Menghitung total honor ekskur disetujui Finance untuk sebuah Program Kerja.
+     */
+    public static function getHonorEkskurBudget(\App\Models\ProgramKerja|int $proker, bool $approvedOnly = true): float
+    {
+        $prokerId = $proker instanceof \App\Models\ProgramKerja ? $proker->id : $proker;
+        if (!$prokerId) {
+            return 0.0;
+        }
+
+        $query = \App\Models\PengajuanHonor::query()
+            ->where('honorable_type', \App\Models\HonorEkskur::class)
+            ->whereHasMorph('honorable', [\App\Models\HonorEkskur::class], function ($q) use ($prokerId) {
+                $q->where('id_program_kerja', $prokerId);
+            });
+
+        if ($approvedOnly) {
+            $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        }
+
+        return (float) $query->sum('total_amount');
+    }
+
+    /**
+     * Menghitung total anggaran fase Persiapan (Pencairan + Honor) untuk sebuah TanggalPelaksanaanKegiatan.
+     */
+    public static function getPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
+    {
+        return self::getPersiapanBudget($event, $excludeBos, $onlyBos, $approvedOnly)
+            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly);
+    }
+
+    /**
+     * Menghitung total anggaran fase Pelaporan (Realisasi + Honor) untuk sebuah TanggalPelaksanaanKegiatan.
+     */
+    public static function getRealisasiBudgetTotal($event, bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true): float
+    {
+        return self::getRealisasiBudget($event, $excludeBos, $onlyBos, $approvedOnly)
+            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly);
+    }
 }
