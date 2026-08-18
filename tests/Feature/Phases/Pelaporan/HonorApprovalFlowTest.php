@@ -77,3 +77,24 @@ test('honor rejection by KU resets submitted_at to null so PIC can edit without 
 
     Carbon::setTestNow();
 });
+
+test('HonorEkskur model handles external coach (guru_pendukung_api) and manual fee update without requiring internal employee', function () {
+    // 1. External coach record (id_employee is null)
+    $honor = new \App\Models\HonorEkskur([
+        'bulan' => 8,
+        'ekstrakurikuler' => 'Robotik',
+        'guru_pendukung_api' => 'Coach Alex External',
+        'id_employee' => null,
+        'fee' => 150000.0,
+        'tanggal_pertemuan' => '2026-08-18',
+    ]);
+
+    expect($honor->guru_pendukung_api)->toBe('Coach Alex External')
+        ->and($honor->id_employee)->toBeNull()
+        ->and($honor->fee)->toBe(150000.0);
+
+    // 2. Super admin updates fee manually
+    $honor->fee = 200000.0;
+    expect($honor->fee)->toBe(200000.0);
+});
+
