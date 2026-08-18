@@ -22,10 +22,11 @@ class QueryUtils
         $user = Auth::user();
         if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) return $query;
 
-        $userOrgId = $user->id_organization;
+        $userOrgId = $user->organizationId();
+        $userOrgIds = $user->organizationIds();
 
         // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($withColaboration, $userOrgId, $relationToProgram, $user, $query) {
+        $query->where(function ($group) use ($withColaboration, $userOrgId, $userOrgIds, $relationToProgram, $user, $query) {
             $hasSpecialRole = false;
 
             // 1. PIC Project Access
@@ -93,14 +94,18 @@ class QueryUtils
             // 4. Default Organization Access (if no special roles)
             if (!$hasSpecialRole) {
                 if ($relationToProgram) {
-                    $group->whereHas($relationToProgram, fn($q) => $q->where('id_organization', $userOrgId));
+                    $group->whereHas($relationToProgram, fn($q) => !empty($userOrgIds) ? $q->whereIn('id_organization', $userOrgIds) : $q->where('id_organization', $userOrgId));
                 } else {
-                    $group->where('id_organization', $userOrgId);
+                    if (!empty($userOrgIds)) {
+                        $group->whereIn('id_organization', $userOrgIds);
+                    } else {
+                        $group->where('id_organization', $userOrgId);
+                    }
                 }
                 if ($withColaboration) {
                     $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
-                    $group->orWhereHas($activityPath, function ($q) use ($userOrgId) {
-                        $q->whereHas('approvals', fn($aq) => $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    $group->orWhereHas($activityPath, function ($q) use ($userOrgIds, $userOrgId) {
+                        $q->whereHas('approvals', fn($aq) => !empty($userOrgIds) ? $aq->whereIn('unit_id', $userOrgIds)->where('status', 'approved') : $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
                     });
                 }
             }

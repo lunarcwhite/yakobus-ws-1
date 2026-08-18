@@ -35,10 +35,8 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $fillable = [
         'name',
-        'id_organization',
         'email',
         'password',
-        'level',
     ];
 
     /**
@@ -64,9 +62,46 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
-    public function organization()
+    public function organizations()
     {
-        return $this->belongsTo(Organization::class, 'id_organization', 'id');
+        return $this->belongsToMany(Organization::class, 'user_organization', 'id_user', 'id_organization')
+            ->withTimestamps();
+    }
+
+    /** Unit user (asumsi 1 unit per user, ambil yang pertama). */
+    public function defaultOrganization(): ?Organization
+    {
+        return $this->organizations()->first();
+    }
+
+    /** ID unit user (int / null). Dipakai untuk where / pembanding. */
+    public function organizationId(): ?int
+    {
+        return $this->defaultOrganization()?->id;
+    }
+
+    /** Daftar ID unit user (array) — fleksibel bila sewaktu-waktu >1. */
+    public function organizationIds(): array
+    {
+        return $this->organizations()->pluck('organization.id')->all();
+    }
+
+    /** Nama unit (kompatibilitas dengan payload 'unit'). */
+    public function unitName(): ?string
+    {
+        return $this->defaultOrganization()?->nama_organization;
+    }
+
+    /** Accessor bridge untuk kompatibilitas kode lama: $user->id_organization */
+    public function getIdOrganizationAttribute(): ?int
+    {
+        return $this->organizationId();
+    }
+
+    /** Accessor bridge untuk kompatibilitas kode lama: $user->organization */
+    public function getOrganizationAttribute(): ?Organization
+    {
+        return $this->defaultOrganization();
     }
 
     /**

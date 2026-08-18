@@ -93,14 +93,17 @@ class ApprovalProgramKerjaResource extends Resource
     public static function checkIfKepalaUnit()
     {
         $user = auth()->user();
-
-        if ($user->level == 'unit') {
+        if (!$user) {
             return false;
         }
-        if ($user->level == 'kepala_unit') {
+
+        if ($user->hasRole('UNIT')) {
+            return false;
+        }
+        if ($user->hasRole('KEPALA_UNIT')) {
             return true;
         }
-        if ($user->level == 'plh' || $user->hasRole('PLH')) {
+        if ($user->hasRole('PLH')) {
             return false;
         }
 

@@ -15,7 +15,12 @@ class UserForm
             ->components([
                 Section::make()->schema([
 
-                    Select::make('id_organization')->label('Unit')->searchable()->preload()->relationship('organization', 'nama_organization'),
+                    Select::make('organizations')
+                        ->label('Unit')
+                        ->searchable()
+                        ->preload()
+                        ->relationship('organizations', 'nama_organization')
+                        ->multiple(),
                     Select::make('roles')
                         ->relationship('roles', 'name')
                         ->preload()

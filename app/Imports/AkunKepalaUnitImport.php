@@ -42,15 +42,15 @@ class AkunKepalaUnitImport implements ToCollection, WithHeadingRow
                 [
                     'name' => $name,
                     'password' => Hash::make($password),
-                    'id_organization' => $organization->id,
-                    'level' => $level,
                 ]
             );
 
-            if ($user->level == 'kepala_unit') {
-                $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
-                $user->assignRole($role->name);
+            if ($organization) {
+                $user->organizations()->syncWithoutDetaching([$organization->id]);
             }
+
+            $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+            $user->assignRole($role->name);
 
             // // Ensure role exists
             // $role = Role::firstOrCreate([

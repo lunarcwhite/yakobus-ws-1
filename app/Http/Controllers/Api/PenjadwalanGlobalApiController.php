@@ -31,11 +31,8 @@ class PenjadwalanGlobalApiController extends Controller
                     'email' => $user->email,
                     'name' => $user->name,
                     'role' => $user->getRoleNames()->first() ?? 'User',
-                    'unit' => $user->organization
-                        ? $user->organization->nama_organization
-                        : null,
-                    'organization' => $user->organization,
-                    'level' => $user->level,
+                    'unit' => $user->unitName(),
+                    'organization' => $user->defaultOrganization(),
                 ],
             ],
             200,
