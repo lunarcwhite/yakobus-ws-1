@@ -16,7 +16,10 @@ class PengajuanAnggaranTransfersTable
     {
         return $table
             ->query(
-                PengajuanAnggaranTransfer::query()
+                QueryUtils::applyAccessControl(
+                    PengajuanAnggaranTransfer::query(),
+                    'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja'
+                )
             )
             ->columns([
                 TextColumn::make('transferPencairanAnggaran.atas_nama')

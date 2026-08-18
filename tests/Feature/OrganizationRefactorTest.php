@@ -51,6 +51,7 @@ beforeEach(function () {
             $table->string('nama')->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->string('email')->nullable();
+            $table->string('unit')->nullable();
             $table->timestamps();
         });
     }
@@ -126,6 +127,8 @@ beforeEach(function () {
             $table->timestamps();
         });
     }
+
+    Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
 });
 
 test('User fillable attributes are clean without id_organization or level', function () {
@@ -249,3 +252,50 @@ test('QueryUtils applyAccessControl scopes query by user pivot organization for 
 
     Auth::logout();
 });
+
+test('User helper methods fallback to employee organization when user_organization pivot is empty', function () {
+    $org = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'Unit DC']));
+    $user = User::create([
+        'name' => 'Guru DC',
+        'email' => 'guru.dc@test.com',
+        'password' => bcrypt('secret'),
+    ]);
+
+    $emp = Employee::create([
+        'nama' => 'Guru DC',
+        'email' => 'guru.dc@test.com',
+        'user_id' => $user->id,
+        'unit' => 'Unit DC',
+    ]);
+    $emp->organizations()->attach($org->id);
+
+    // Pivot user_organization is deliberately empty
+    expect($user->organizations()->count())->toBe(0)
+        // Fallback to employee organization
+        ->and($user->organizationId())->toBe($org->id)
+        ->and($user->organizationIds())->toEqualCanonicalizing([$org->id])
+        ->and($user->defaultOrganization()?->id)->toBe($org->id)
+        ->and($user->unitName())->toBe('Unit DC');
+});
+
+test('CreateUserForEmployee service synchronizes organization to user and employee pivots', function () {
+    $org = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'Unit LII']));
+    $emp = Employee::create([
+        'nama' => 'Pegawai Inovasi',
+        'email' => 'pegawai.lii@test.com',
+        'unit' => 'Unit LII',
+    ]);
+
+    $service = new \App\Services\CreateUserForEmployee();
+    $service->execute($emp->id);
+
+    $emp->refresh();
+    $user = $emp->user;
+
+    expect($user)->not->toBeNull()
+        ->and($user->organizations()->count())->toBe(1)
+        ->and($user->organizations->first()->id)->toBe($org->id)
+        ->and($emp->organizations()->count())->toBe(1)
+        ->and($emp->organizations->first()->id)->toBe($org->id);
+});
+

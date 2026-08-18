@@ -15,10 +15,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class ProkerIsEkskurResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'programKerja';
+
     protected static ?string $model = ProkerIsEkskur::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Beaker;

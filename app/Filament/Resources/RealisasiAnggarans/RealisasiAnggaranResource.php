@@ -16,10 +16,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class RealisasiAnggaranResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'programKerja';
+
     protected static ?string $model = RealisasiAnggaran::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Pelaporan';

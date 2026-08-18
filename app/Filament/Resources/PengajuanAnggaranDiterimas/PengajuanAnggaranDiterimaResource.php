@@ -13,10 +13,15 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class PengajuanAnggaranDiterimaResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja';
+
     protected static ?string $model = PengajuanAnggaranDiterima::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CheckBadge;

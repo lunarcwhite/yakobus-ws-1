@@ -5,6 +5,7 @@ namespace App\Utils\Database;
 use Illuminate\Support\Facades\Auth;
 use App\Slug\PicProject;
 use App\Models\Organization;
+use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Enums\StatusActiveEvent;
 
@@ -30,7 +31,8 @@ class QueryUtils
             $hasSpecialRole = false;
 
             // 1. PIC Project Access
-            if ($user->hasRole('PIC') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+            $canCheckAktor = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'aktor');
+            if ($canCheckAktor && $user->hasRole('PIC') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
                 $hasSpecialRole = true;
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
                 $group->where(function ($group) use ($path, $user) {
@@ -44,7 +46,8 @@ class QueryUtils
             }
 
             // 2. PIC Event Access
-            if ($user->hasRole('PIC_EVENT') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+            $canCheckEvent = ($query->getModel() instanceof TanggalPelaksanaanKegiatan) || method_exists($query->getModel(), 'tanggalPelaksanaanKegiatan') || $relationToProgram !== null;
+            if ($canCheckEvent && $user->hasRole('PIC_EVENT') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
                 $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
                     if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
                         $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
@@ -68,7 +71,8 @@ class QueryUtils
             }
 
             // 3. Purchasing Access
-            if ($user->hasRole('PURCHASING')) {
+            $canCheckPurchasing = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'programKerjaInvestasi');
+            if ($canCheckPurchasing && $user->hasRole('PURCHASING')) {
                 $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
                     ->pluck('id');
 
@@ -104,9 +108,11 @@ class QueryUtils
                 }
                 if ($withColaboration) {
                     $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
-                    $group->orWhereHas($activityPath, function ($q) use ($userOrgIds, $userOrgId) {
-                        $q->whereHas('approvals', fn($aq) => !empty($userOrgIds) ? $aq->whereIn('unit_id', $userOrgIds)->where('status', 'approved') : $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-                    });
+                    if (method_exists($query->getModel(), 'penjadwalanAktivitas') || $relationToProgram) {
+                        $group->orWhereHas($activityPath, function ($q) use ($userOrgIds, $userOrgId) {
+                            $q->whereHas('approvals', fn($aq) => !empty($userOrgIds) ? $aq->whereIn('unit_id', $userOrgIds)->where('status', 'approved') : $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                        });
+                    }
                 }
             }
         });
@@ -134,7 +140,7 @@ class QueryUtils
             return;
         }
 
-        if (method_exists($model, 'tanggalPelaksanaanKegiatan')) {
+        if (!($model instanceof ProgramKerja) && method_exists($model, 'tanggalPelaksanaanKegiatan')) {
             $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
                 $tableName = $q->getModel()->getTable();
                 $q->where("{$tableName}.is_active", '!=', StatusActiveEvent::NON_ACTIVE->value);

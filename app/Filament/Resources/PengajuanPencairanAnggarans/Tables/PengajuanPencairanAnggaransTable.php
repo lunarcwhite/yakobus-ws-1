@@ -31,19 +31,23 @@ use Illuminate\Support\Facades\Storage;
 use App\Services\WhatsAppUrlGenerator;
 use Illuminate\Support\HtmlString;
 
+use App\Utils\Database\QueryUtils;
+
 class PengajuanPencairanAnggaransTable
 {
     public static function configure(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(function ($query) {
-                return $query->with([
+                $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
                     'ifJenisPengajuanPencairanAnggaranIsTransfer'
                 ])->where('status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
+
+                return QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
             })
             ->groups([
                 Group::make('tanggal_dibutuhkan')

@@ -11,19 +11,15 @@ use Filament\Tables\Table;
 use App\Models\ProgramKerja;
 use App\Models\DaftarMateri;
 
+use App\Utils\Database\QueryUtils;
+
 class DaftarMaterisTable
 {
     public static function configure(Table $table): Table
     {
-        $user = auth()->user();
-
         return $table
             ->query(
-                ProgramKerja::query()
-                    ->when(
-                        $user && optional($user->defaultOrganization())->nama_organization != 'SUPER_ADMIN' && optional($user->defaultOrganization())->nama_organization != 'PLH',
-                        fn($query) => $query->whereIn('id_organization', $user->organizationIds())
-                    )
+                QueryUtils::applyAccessControl(ProgramKerja::query())
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')

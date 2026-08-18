@@ -23,10 +23,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class ProgramKerjaInvestasiResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'programKerja';
+
     protected static ?string $model = ProgramKerjaInvestasi::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CreditCard;
@@ -55,20 +61,15 @@ class ProgramKerjaInvestasiResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $user = Auth::user();
         $pic = PicProject::get();
 
         return $table
             ->headerActions([
-                Action::make('cetak_pdf')->label('Cetak PDF')->url(fn () => route('program-kerja.cetak-investasi'))
+                Action::make('cetak_pdf')->label('Cetak PDF')->url(fn() => route('program-kerja.cetak-investasi'))
                     ->openUrlInNewTab(true),
             ])
-            ->modifyQueryUsing(function (Builder $query) use ($user) {
-                if ($user->organizationId() != null) {
-                    return $query->whereHas('programKerja', function ($q) use ($user) {
-                        $q->whereIn('id_organization', $user->organizationIds());
-                    });
-                }
+            ->modifyQueryUsing(function (Builder $query) {
+                return QueryUtils::applyAccessControl($query, 'programKerja');
             })
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
@@ -80,19 +81,9 @@ class ProgramKerjaInvestasiResource extends Resource
                     // ->searchable()
                     ->sortable()
                     ->toggleable(
-                        function () use ($user) {
-                            if ($user->organizationId() != null) {
-                                return false;
-                            }
-
-                            return true;
-                        }
+                        fn() => auth()->user()?->organizationId() === null
                     )
-                    ->hidden(function () use ($user) {
-                        if ($user->hasRole(['UNIT', 'KEPALA_UNIT'])) {
-                            return true;
-                        }
-                    }),
+                    ->hidden(fn() => auth()->user()?->hasRole(['UNIT', 'KEPALA_UNIT']) ?? false),
                 TextColumn::make('aktor.employee.nama')
                     ->getStateUsing(function (ProgramKerjaInvestasi $record) {
                         $programKerja = ProgramKerja::find($record->id_program_kerja);
@@ -105,7 +96,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->label($pic)
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn (ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->id_program_kerja))
+                    ->getStateUsing(fn(ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->id_program_kerja))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('created_at')

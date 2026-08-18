@@ -18,6 +18,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class ApprovalPerencanaan extends Page implements HasTable
@@ -46,17 +47,10 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     public function getTabs(): array
     {
-        $user = auth()->user();
-
-        if (!$user || !$user->organizationId()) {
-            return [];
-        }
-
-        $baseQuery = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
-            $query->whereHas('programKerja', function ($q) use ($user) {
-                $q->whereIn('id_organization', $user->organizationIds());
-            });
-        });
+        $baseQuery = QueryUtils::applyAccessControl(
+            TanggalFrekuensiPelaksanaanProject::query(),
+            'tanggalPelaksanaanKegiatan.programKerja'
+        );
 
         return [
             'Submitted' => Tab::make()
@@ -73,17 +67,10 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        $user = auth()->user();
-
-        if (!$user || !$user->organizationId()) {
-            return null;
-        }
-
-        $count = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
-            $query->whereHas('programKerja', function ($q) use ($user) {
-                $q->whereIn('id_organization', $user->organizationIds());
-            });
-        })
+        $count = QueryUtils::applyAccessControl(
+            TanggalFrekuensiPelaksanaanProject::query(),
+            'tanggalPelaksanaanKegiatan.programKerja'
+        )
             ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
             ->count();
 
@@ -92,14 +79,10 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $user = auth()->user();
-
-        $query = TanggalFrekuensiPelaksanaanProject::query()
-            ->whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
-                $query->whereHas('programKerja', function ($q) use ($user) {
-                    $q->whereIn('id_organization', $user->organizationIds());
-                });
-            });
+        $query = QueryUtils::applyAccessControl(
+            TanggalFrekuensiPelaksanaanProject::query(),
+            'tanggalPelaksanaanKegiatan.programKerja'
+        );
 
         match ($this->activeTab) {
             'Submitted' => $query->where('status_perencanaan', StatusPerencanaan::SUBMITTED),

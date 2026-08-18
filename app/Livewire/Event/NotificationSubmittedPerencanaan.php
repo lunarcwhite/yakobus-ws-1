@@ -5,6 +5,7 @@ namespace App\Livewire\Event;
 use App\Enums\StatusPerencanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Utils\Database\QueryUtils;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -41,15 +42,14 @@ class NotificationSubmittedPerencanaan extends Component
             return collect();
         }
 
-        return TanggalFrekuensiPelaksanaanProject::where('status_perencanaan', StatusPerencanaan::SUBMITTED)
+        $query = TanggalFrekuensiPelaksanaanProject::where('status_perencanaan', StatusPerencanaan::SUBMITTED)
             ->with([
                 'tanggalPelaksanaanKegiatan',
                 'tanggalPelaksanaanKegiatan.programKerja.organization',
                 'employee'
-            ])
-            ->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                $q->whereIn('id_organization', $user->organizationIds());
-            })
+            ]);
+
+        return QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja')
             ->latest('submitted_at')
             ->get();
     }

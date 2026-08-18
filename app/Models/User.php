@@ -71,7 +71,22 @@ class User extends Authenticatable implements FilamentUser
     /** Unit user (asumsi 1 unit per user, ambil yang pertama). */
     public function defaultOrganization(): ?Organization
     {
-        return $this->organizations()->first();
+        $org = $this->organizations()->first();
+        if ($org) {
+            return $org;
+        }
+
+        if ($this->employee) {
+            $empOrg = $this->employee->organizations()->first();
+            if ($empOrg) {
+                return $empOrg;
+            }
+            if ($this->employee->unit) {
+                return Organization::where('nama_organization', trim($this->employee->unit))->first();
+            }
+        }
+
+        return null;
     }
 
     /** ID unit user (int / null). Dipakai untuk where / pembanding. */
@@ -83,7 +98,25 @@ class User extends Authenticatable implements FilamentUser
     /** Daftar ID unit user (array) — fleksibel bila sewaktu-waktu >1. */
     public function organizationIds(): array
     {
-        return $this->organizations()->pluck('organization.id')->all();
+        $ids = $this->organizations()->pluck('organization.id')->all();
+        if (!empty($ids)) {
+            return $ids;
+        }
+
+        if ($this->employee) {
+            $empIds = $this->employee->organizations()->pluck('organization.id')->all();
+            if (!empty($empIds)) {
+                return $empIds;
+            }
+            if ($this->employee->unit) {
+                $org = Organization::where('nama_organization', trim($this->employee->unit))->first();
+                if ($org) {
+                    return [$org->id];
+                }
+            }
+        }
+
+        return [];
     }
 
     /** Nama unit (kompatibilitas dengan payload 'unit'). */
