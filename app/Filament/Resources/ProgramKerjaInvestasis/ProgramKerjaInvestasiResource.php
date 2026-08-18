@@ -64,9 +64,9 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->openUrlInNewTab(true),
             ])
             ->modifyQueryUsing(function (Builder $query) use ($user) {
-                if ($user->id_organization != null) {
+                if ($user->organizationId() != null) {
                     return $query->whereHas('programKerja', function ($q) use ($user) {
-                        $q->where('id_organization', $user->id_organization);
+                        $q->whereIn('id_organization', $user->organizationIds());
                     });
                 }
             })
@@ -81,7 +81,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->sortable()
                     ->toggleable(
                         function () use ($user) {
-                            if ($user->id_organization != null) {
+                            if ($user->organizationId() != null) {
                                 return false;
                             }
 

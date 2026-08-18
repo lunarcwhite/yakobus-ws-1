@@ -39,8 +39,8 @@ class ViewAnggaranProgramKerja extends ViewRecord
             AjukanProgramKerjaAction::make($idProgramKerja),
             EditAction::make()
                 ->visible(function () use ($idProgramKerja, $record) {
-                    return $idProgramKerja == auth()->user()->id_organization || in_array(
-                        $record->programKerja->status_approval,
+                    return in_array($record->programKerja?->id_organization, auth()->user()->organizationIds()) || in_array(
+                        $record->programKerja?->status_approval,
                         StatusApproval::showForEditable()
                     );
                 })

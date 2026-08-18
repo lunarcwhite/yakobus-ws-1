@@ -23,7 +23,7 @@ class CetakHonorController extends Controller
         if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
         }
 
         // Get filter inputs
@@ -33,7 +33,7 @@ class CetakHonorController extends Controller
 
         // Force organization filter if not admin/finance/plh
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-            $filterOrganization = $user->id_organization;
+            $filterOrganization = $user->organizationId();
         }
 
         // Base query for approved honor reports

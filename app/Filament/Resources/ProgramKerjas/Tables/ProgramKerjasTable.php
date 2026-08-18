@@ -151,22 +151,22 @@ class ProgramKerjasTable
                     amount: BudgetStat::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
-                            : $user->id_organization,
+                            : $user->organizationId(),
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Project'),
+                        : 'Total Budget ' . ($user->unitName() ?? 'Project'),
                 )
                     . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
                     . '</div>'
             ))
 
             ->modifyQueryUsing(function (Builder $query) use ($user) {
                 $query->with(['anggaranProgramKerja', 'organization']);
 
-                if ($user && $user->id_organization) {
-                    $query->where('id_organization', $user->id_organization);
+                if ($user && $user->organizationId()) {
+                    $query->whereIn('id_organization', $user->organizationIds());
                 }
 
                 return QueryUtils::applyAccessControl($query);
@@ -174,8 +174,8 @@ class ProgramKerjasTable
             // Optional: Sort so "Owned" programs appear first
             ->defaultSort(function (Builder $query) use ($user) {
                 // Determine sort logic based on ownership
-                if ($user && $user->id_organization) {
-                    return $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->id_organization]);
+                if ($user && $user->organizationId()) {
+                    return $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->organizationId()]);
                 }
 
                 return $query;
@@ -208,7 +208,7 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(
                         function () use ($user) {
-                            if ($user->id_organization != null) {
+                            if ($user->organizationId() != null) {
                                 return false;
                             }
 
@@ -401,7 +401,7 @@ class ProgramKerjasTable
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it
-                    ->visible(fn($record) => $record->id_organization == $user->id_organization || $user->hasRole(['PIC', 'SUPER_ADMIN']))
+                    ->visible(fn($record) => in_array($record->id_organization, $user->organizationIds()) || $user->hasRole(['PIC', 'SUPER_ADMIN']))
                     ->hidden(
                         fn($record) => ! $user->hasRole('SUPER_ADMIN') && (in_array(
                             $record->status_approval,

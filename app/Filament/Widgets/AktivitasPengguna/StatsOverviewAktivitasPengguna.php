@@ -47,7 +47,8 @@ class StatsOverviewAktivitasPengguna extends BaseWidget
                     ->where('sessions.last_activity', '>=', $cutoff);
 
                 if ($orgId) {
-                    $query->where('users.id_organization', $orgId);
+                    $query->join('user_organization', 'user_organization.id_user', '=', 'users.id')
+                        ->where('user_organization.id_organization', $orgId);
                 }
                 if ($roleId) {
                     $query->join('model_has_roles', function ($join) use ($roleId) {
@@ -92,7 +93,7 @@ class StatsOverviewAktivitasPengguna extends BaseWidget
 
     private function applyUserFilters($query, $orgId, $roleId): void
     {
-        $query->when($orgId, fn ($q) => $q->where('id_organization', $orgId));
+        $query->when($orgId, fn ($q) => $q->whereHas('organizations', fn ($oq) => $oq->where('organization.id', $orgId)));
         $query->when($roleId, fn ($q) => $q->whereHas('roles', fn ($roleQuery) => $roleQuery->whereKey($roleId)));
     }
 }

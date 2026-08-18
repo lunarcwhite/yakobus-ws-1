@@ -91,7 +91,7 @@ class ProgramKerjaForm
                                         ->default(function () {
                                             $user = auth()->user();
 
-                                            return $user?->id_organization ? [$user->id_organization] : [];
+                                            return $user?->organizationIds() ?? [];
                                         }),
                                     // Select::make('id_bidang')
                                     //     ->label('Sector')

@@ -44,10 +44,10 @@ class ProkerIsEkskurResource extends Resource
                         // Only show user's organization unless SUPER_ADMIN
                         if (
                             $user
-                            && $user->id_organization
-                            && optional($user->organization)->nama_organization != 'SUPER_ADMIN'
+                            && $user->organizationId()
+                            && optional($user->defaultOrganization())->nama_organization != 'SUPER_ADMIN'
                         ) {
-                            $query->where('id_organization', $user->id_organization);
+                            $query->whereIn('id_organization', $user->organizationIds());
                         }
 
                         return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');

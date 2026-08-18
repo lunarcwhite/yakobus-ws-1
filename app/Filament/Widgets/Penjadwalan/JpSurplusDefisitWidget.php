@@ -14,7 +14,7 @@ class JpSurplusDefisitWidget extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $orgId = auth()->user()->id_organization;
+        $orgId = auth()->user()->organizationId();
 
         $calc = app(JpCalculator::class);
 

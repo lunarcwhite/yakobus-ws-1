@@ -60,7 +60,7 @@ class TrenJpBulananWidget extends ApexChartWidget
         if ($orgId === '') {
             $orgId = null;
         } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = $user->id_organization;
+            $orgId = $user->organizationId();
         }
 
         $query = Kelas::query()->orderBy('nama_kelas');
@@ -90,7 +90,7 @@ class TrenJpBulananWidget extends ApexChartWidget
         if ($orgId === '') {
             $orgId = null;
         } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = $user->id_organization;
+            $orgId = $user->organizationId();
         }
 
         $idKelas = !empty($this->filters['id_kelas']) ? (int) $this->filters['id_kelas'] : null;

@@ -45,7 +45,7 @@ class NotificationDeactivation extends Component
         return TanggalPelaksanaanKegiatan::where('is_active', StatusActiveEvent::NEED_APPROVAL)
             ->with(['programKerja.organization', 'employee', 'catatanNonaktifEvents'])
             ->whereHas('programKerja', function ($q) use ($user) {
-                $q->where('id_organization', $user->id_organization);
+                $q->whereIn('id_organization', $user->organizationIds());
             })
             ->get();
     }

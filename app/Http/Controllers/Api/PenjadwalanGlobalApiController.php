@@ -90,7 +90,7 @@ class PenjadwalanGlobalApiController extends Controller
     {
         $user = Auth::user();
         $isSuperUser = $user->hasRole(['SUPER_ADMIN', 'PLH']);
-        $userOrgId = $user->id_organization;
+        $userOrgId = $user->organizationId();
 
         /**
          * 1️⃣ Resolve filter

@@ -74,7 +74,7 @@ class PenjadwalanApiController extends Controller
                     $q->where('kategori', $request->kategori);
                 }
 
-                $isPendidikan = $user && optional($user->organization)->kategori === KategoriOrganization::Pendidikan;
+                $isPendidikan = $user && optional($user->defaultOrganization())->kategori === KategoriOrganization::Pendidikan;
                 $hasKelasFilter = $kelas !== null;
 
                 $bypassAccessControl = $isPendidikan && $hasKelasFilter;
@@ -82,10 +82,7 @@ class PenjadwalanApiController extends Controller
                 // Filter Role Organization
                 if (! $user->hasRole(['PLH', 'SUPER_ADMIN']) && !$bypassAccessControl) {
                     $q->where(function ($queryGroup) use ($user) {
-                        $orgIds = [];
-                        if ($user->id_organization) {
-                            $orgIds[] = $user->id_organization;
-                        }
+                        $orgIds = $user->organizationIds();
 
                         if ($user->hasRole('PIC')) {
                             $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($user) {
@@ -646,7 +643,7 @@ class PenjadwalanApiController extends Controller
             'status' => 'nullable|in:approved,rejected,pending',
         ]);
 
-        if (! $user->id_organization) {
+        if (! $user->organizationId()) {
             return response()->json(
                 [
                     'success' => false,
@@ -668,7 +665,7 @@ class PenjadwalanApiController extends Controller
         }
 
         $approval = PenjadwalanAktivitasApproval::where('activity_id', $id)
-            ->where('unit_id', $user->id_organization)
+            ->where('unit_id', $user->organizationId())
             ->first();
 
         if (! $approval) {
@@ -703,13 +700,13 @@ class PenjadwalanApiController extends Controller
             // firstOrCreate prevents duplicates
             PenjadwalanAktivitasUnit::firstOrCreate([
                 'activity_id' => $id,
-                'unit_id' => $user->id_organization,
+                'unit_id' => $user->organizationId(),
             ]);
         } else {
             // If rejected or pending, REMOVE from PenjadwalanAktivitasUnit
             // This keeps the table clean if they change their mind
             PenjadwalanAktivitasUnit::where('activity_id', $id)
-                ->where('unit_id', $user->id_organization)
+                ->where('unit_id', $user->organizationId())
                 ->delete();
         }
 

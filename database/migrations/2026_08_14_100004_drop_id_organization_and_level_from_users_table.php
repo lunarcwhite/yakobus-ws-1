@@ -11,21 +11,26 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            if (Schema::hasColumn('users', 'id_organization')) {
-                // Drop foreign key if exists
-                try {
-                    $table->dropForeign(['id_organization']);
-                } catch (\Throwable $e) {
-                    // ignore if no foreign key constraint
-                }
-                $table->dropColumn('id_organization');
+        if (Schema::hasColumn('users', 'id_organization')) {
+            $foreignKeys = collect(Schema::getForeignKeys('users'));
+            $fk = $foreignKeys->first(fn ($key) => in_array('id_organization', $key['columns'] ?? []));
+
+            if ($fk) {
+                Schema::table('users', function (Blueprint $table) use ($fk) {
+                    $table->dropForeign($fk['name']);
+                });
             }
 
-            if (Schema::hasColumn('users', 'level')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropColumn('id_organization');
+            });
+        }
+
+        if (Schema::hasColumn('users', 'level')) {
+            Schema::table('users', function (Blueprint $table) {
                 $table->dropColumn('level');
-            }
-        });
+            });
+        }
     }
 
     /**
@@ -35,10 +40,10 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (!Schema::hasColumn('users', 'id_organization')) {
-                $table->unsignedBigInteger('id_organization')->nullable()->after('email');
+                $table->unsignedBigInteger('id_organization')->nullable();
             }
             if (!Schema::hasColumn('users', 'level')) {
-                $table->string('level')->nullable()->after('id_organization');
+                $table->string('level')->nullable();
             }
         });
     }

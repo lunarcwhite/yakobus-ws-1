@@ -281,7 +281,7 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
                             return in_array($record->status_approved, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH]);
                         }
                         if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
-                            return $user->id_organization == $record->programKerja?->id_organization;
+                            return in_array($record->programKerja?->id_organization, $user->organizationIds());
                         }
                         if ($user->hasRole('PLH') && $record->status_approved === StatusApproval::DIAJUKAN_KE_PLH) {
                             return true;
@@ -329,7 +329,7 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
                             return in_array($record->status_approved, [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH]);
                         }
                         if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApproval::DIAJUKAN) {
-                            return $user->id_organization == $record->programKerja?->id_organization;
+                            return in_array($record->programKerja?->id_organization, $user->organizationIds());
                         }
                         if ($user->hasRole('PLH') && $record->status_approved === StatusApproval::DIAJUKAN_KE_PLH) {
                             return true;

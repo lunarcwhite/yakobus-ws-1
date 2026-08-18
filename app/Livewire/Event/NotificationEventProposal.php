@@ -59,7 +59,7 @@ class NotificationEventProposal extends Component
                 'tanggalPelaksanaanKegiatan.employee'
             ])
             ->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                $q->where('id_organization', $user->id_organization);
+                $q->whereIn('id_organization', $user->organizationIds());
             })
             ->get();
     }

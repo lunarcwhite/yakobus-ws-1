@@ -77,7 +77,7 @@ class ViewProgramKerja extends ViewRecord
                 ->successRedirectUrl(\App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index')),
             // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn($record) => ($record->id_organization == Auth::user()->id_organization && $user->hasRole('UNIT')) || $user->hasRole('PIC'))
+                ->visible(fn($record) => (in_array($record->id_organization, Auth::user()->organizationIds()) && $user->hasRole('UNIT')) || $user->hasRole('PIC'))
                 ->hidden(
                     fn($record) => in_array(
                         $record->status_approval,

@@ -29,7 +29,7 @@ class ApprovalProposalsTable
                     'tanggalPelaksanaanKegiatan.programKerja'
                 ])
                     ->whereHas('programKerja', function ($query) {
-                        $query->where('id_organization', auth()->user()->id_organization);
+                        $query->whereIn('id_organization', auth()->user()->organizationIds());
                     })
                     ->leftJoin(
                         'tanggal_pelaksanaan_kegiatan', // Nama tabel relasi di database
@@ -41,7 +41,7 @@ class ApprovalProposalsTable
             })
             ->striped()
             ->description(function () {
-                $orgId = auth()->user()->id_organization;
+                $orgId = auth()->user()->organizationId();
                 if (!$orgId) {
                     return null;
                 }

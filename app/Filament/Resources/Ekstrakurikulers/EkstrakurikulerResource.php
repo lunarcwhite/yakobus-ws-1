@@ -60,7 +60,7 @@ class EkstrakurikulerResource extends Resource
         $query = parent::getEloquentQuery();
 
         if ($user && $user->hasRole(['KEPALA_UNIT', 'UNIT']) && !$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereIn('id_organization', $user->organizationIds());
         }
 
         return $query;

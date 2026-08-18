@@ -48,13 +48,13 @@ class ApprovalPerencanaan extends Page implements HasTable
     {
         $user = auth()->user();
 
-        if (!$user || !$user->id_organization) {
+        if (!$user || !$user->organizationId()) {
             return [];
         }
 
         $baseQuery = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
             $query->whereHas('programKerja', function ($q) use ($user) {
-                $q->where('id_organization', $user->id_organization);
+                $q->whereIn('id_organization', $user->organizationIds());
             });
         });
 
@@ -75,13 +75,13 @@ class ApprovalPerencanaan extends Page implements HasTable
     {
         $user = auth()->user();
 
-        if (!$user || !$user->id_organization) {
+        if (!$user || !$user->organizationId()) {
             return null;
         }
 
         $count = TanggalFrekuensiPelaksanaanProject::whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
             $query->whereHas('programKerja', function ($q) use ($user) {
-                $q->where('id_organization', $user->id_organization);
+                $q->whereIn('id_organization', $user->organizationIds());
             });
         })
             ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
@@ -97,7 +97,7 @@ class ApprovalPerencanaan extends Page implements HasTable
         $query = TanggalFrekuensiPelaksanaanProject::query()
             ->whereHas('tanggalPelaksanaanKegiatan', function (Builder $query) use ($user) {
                 $query->whereHas('programKerja', function ($q) use ($user) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 });
             });
 

@@ -48,7 +48,7 @@ class NotificationSubmittedPerencanaan extends Component
                 'employee'
             ])
             ->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                $q->where('id_organization', $user->id_organization);
+                $q->whereIn('id_organization', $user->organizationIds());
             })
             ->latest('submitted_at')
             ->get();

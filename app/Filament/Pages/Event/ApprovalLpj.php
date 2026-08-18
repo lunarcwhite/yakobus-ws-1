@@ -74,7 +74,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         } elseif ($user->hasRole('KEPALA_UNIT')) {
             $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 });
         } else {
             return null;

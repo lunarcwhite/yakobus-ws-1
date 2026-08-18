@@ -38,7 +38,7 @@ class QueryUtilsOri
         }
 
         // 3. Unit Logic (Owned or Invited)
-        $userOrgId = $user->id_organization;
+        $userOrgId = $user->organizationId();
 
         return $query->where(function (Builder $group) use ($userOrgId, $relationName) {
 

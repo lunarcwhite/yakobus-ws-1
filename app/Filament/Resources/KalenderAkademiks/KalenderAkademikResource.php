@@ -41,7 +41,7 @@ class KalenderAkademikResource extends Resource
 
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
     {
-        return parent::getEloquentQuery()->where('id_organization', auth()->user()->id_organization);
+        return parent::getEloquentQuery()->whereIn('id_organization', auth()->user()->organizationIds());
     }
 
     public static function getPages(): array

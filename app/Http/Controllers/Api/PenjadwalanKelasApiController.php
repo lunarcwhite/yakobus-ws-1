@@ -31,10 +31,7 @@ class PenjadwalanKelasApiController extends Controller
                 $q->where('nama_organization', $unitName);
             });
         } elseif ($user && !$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgIds = [];
-            if ($user->id_organization) {
-                $orgIds[] = $user->id_organization;
-            }
+            $orgIds = $user->organizationIds();
             if ($user->hasRole('PIC')) {
                 $picOrgIds = ProgramKerja::whereHas('aktor', function ($sq) use ($user) {
                     $sq->whereHas('employee', fn($e) => $e->where('user_id', $user->id))

@@ -33,10 +33,10 @@ class UndanganKegiatanResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $userOrgId = Auth::user()->id_organization;
+        $userOrgIds = Auth::user()->organizationIds();
 
         $count = PenjadwalanAktivitasApproval::query()
-            ->where('unit_id', $userOrgId)
+            ->whereIn('unit_id', $userOrgIds)
             ->where('status', 'pending')
             ->count();
 

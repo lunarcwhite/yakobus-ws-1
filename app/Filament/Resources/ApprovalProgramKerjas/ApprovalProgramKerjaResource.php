@@ -35,11 +35,11 @@ class ApprovalProgramKerjaResource extends Resource
     {
         $user = auth()->user();
 
-        if (! $user || ! $user->id_organization) {
+        if (! $user || ! $user->organizationId()) {
             return null;
         }
 
-        $count = ProgramKerja::where('id_organization', $user->id_organization)
+        $count = ProgramKerja::whereIn('id_organization', $user->organizationIds())
             ->where('status_approval', StatusApproval::DIAJUKAN)
             ->count();
 

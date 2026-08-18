@@ -23,12 +23,12 @@ class ExecutiveDirectorNotesAction
             ->color('gray')
             ->visible(function (): bool {
                 $user = auth()->user();
-                if (!$user || !$user->id_organization) return false;
+                if (!$user || !$user->organizationId()) return false;
 
                 return RevisiProgramKerja::query()
                     ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
                     ->whereHas('programKerja', function ($q) use ($user) {
-                        $q->where('id_organization', $user->id_organization);
+                        $q->whereIn('id_organization', $user->organizationIds());
                     })
                     ->exists();
             })
@@ -36,13 +36,13 @@ class ExecutiveDirectorNotesAction
             ->modalSubmitAction(false)
             ->modalCancelAction(fn($action) => $action->label('Tutup'))
             ->modalContent(function () {
-                $organizationId = auth()->user()->id_organization;
+                $organizationIds = auth()->user()->organizationIds();
 
                 $revisions = RevisiProgramKerja::query()
                     ->with('user')
                     ->where('bagian_yang_perlu_direvisi', 'catatan dari Executive Director')
-                    ->whereHas('programKerja', function ($q) use ($organizationId) {
-                        $q->where('id_organization', $organizationId);
+                    ->whereHas('programKerja', function ($q) use ($organizationIds) {
+                        $q->whereIn('id_organization', $organizationIds);
                     })
                     ->latest()
                     ->get()

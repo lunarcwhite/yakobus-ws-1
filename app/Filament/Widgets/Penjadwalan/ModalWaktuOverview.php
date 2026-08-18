@@ -18,7 +18,7 @@ class ModalWaktuOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $user = auth()->user();
-        $orgId = $user->id_organization ?? 5;
+        $orgId = $user->organizationId() ?? 5;
 
         $idKelas = Kelas::where("id_organization", $orgId)->first()->value("id");
 

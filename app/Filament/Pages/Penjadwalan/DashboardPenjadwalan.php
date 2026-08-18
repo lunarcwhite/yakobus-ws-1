@@ -47,16 +47,17 @@ class DashboardPenjadwalan extends Page
                         ->toArray();
                 }
 
-                $org = \App\Models\Organization::find($user->id_organization);
+                $orgId = $user->organizationId();
+                $org = $user->defaultOrganization();
                 return [
-                    (string) $user->id_organization => $org?->nama_organization ?? 'Unit/division Saya',
+                    (string) $orgId => $org?->nama_organization ?? 'Unit/division Saya',
                 ];
             })
             ->default(function () use ($user) {
                 if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
                     return '';
                 }
-                return (string) $user->id_organization;
+                return (string) ($user->organizationId() ?? '');
             })
             ->selectablePlaceholder(false);
 

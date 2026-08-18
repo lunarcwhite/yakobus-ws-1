@@ -12,7 +12,7 @@ class KalenderAkademikController extends Controller
     {
         $kalender = \App\Models\KalenderAkademik::with(['organization', 'tahunPelajaran', 'programKerja.tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject', 'programKerja.kategoriProgramKerja'])->findOrFail($id);
 
-        if (auth()->user()->id_organization != $kalender->id_organization) {
+        if (auth()->user()->organizationId() != $kalender->id_organization) {
             abort(403);
         }
 

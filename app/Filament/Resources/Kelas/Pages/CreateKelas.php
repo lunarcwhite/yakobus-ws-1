@@ -33,7 +33,7 @@ class CreateKelas extends CreateRecord
         $calculator = app(JamPelajaranDaysAndWeekCalc::class);
 
         return DB::transaction(function () use ($calculator, $data) {
-            $id_organization = Auth::user()->id_organization;
+            $id_organization = Auth::user()->organizationId();
             $lastCreatedKelas = null;
 
             foreach ($data['Kelas'] as $kelasItem) {

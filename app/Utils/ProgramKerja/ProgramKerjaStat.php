@@ -23,7 +23,7 @@ class ProgramKerjaStat
 
                 // Jika bukan admin, pastikan hanya menghitung milik sendiri atau undangan
                 if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 }
             }])
             ->get()
@@ -44,7 +44,7 @@ class ProgramKerjaStat
         if (!empty($filters['organization_id'])) {
             $query->where('id_organization', $filters['organization_id']);
         } else if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN'])) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereIn('id_organization', $user->organizationIds());
         }
 
         if (isset($filters['status_approval'])) {
