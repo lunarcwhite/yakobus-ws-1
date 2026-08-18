@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Models;
+
+use App\Utils\Cache\CacheStd;
+use Illuminate\Database\Eloquent\Model;
+
+class HonorBinaPrestasiNonAkademik extends Model
+{
+    protected $table = 'honor_bina_prestasi_non_akademik';
+
+    protected $fillable = [
+        'monitoring_id',
+        'bpn_id',
+        'bpn_kelas_id',
+        'unit_api_id',
+        'id_organization',
+        'id_employee',
+        'pelatih_id',
+        'nama_pelatih',
+        'nama_kegiatan',
+        'nama_kelas',
+        'tanggal_pertemuan',
+        'bulan',
+        'fee',
+        'link_absensi',
+        'api_approval_status',
+        'catatan_reject_api',
+    ];
+
+    protected $casts = [
+        'tanggal_pertemuan' => 'date',
+        'fee' => 'float',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $m) {
+            $m->pengajuanHonor()->updateOrCreate([], [
+                'bulan' => $m->bulan,
+                'id_employee' => $m->id_employee,
+                'nama_employee' => $m->nama_pelatih,
+                'id_organization' => $m->id_organization,
+                'unit' => $m->organization?->nama_organization,
+                'kegiatan' => $m->nama_kegiatan,
+                'fee' => $m->fee,
+                'source' => 'Bina Prestasi Non-Akademik',
+                'tanggal' => $m->tanggal_pertemuan?->format('d M Y'),
+            ]);
+            CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+        });
+
+        static::deleted(function (self $m) {
+            $m->pengajuanHonor()?->delete();
+            CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+        });
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->morphOne(PengajuanHonor::class, 'honorable');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+}
+
