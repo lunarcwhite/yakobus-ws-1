@@ -31,7 +31,9 @@ class ActivityApprovalNotification extends Component
         $approval = PenjadwalanAktivitasApproval::find($approvalId);
 
         if ($approval) {
-            $approval->update(['status' => 'approved']);
+            $approval->update([
+                'status' => 'approved'
+            ]);
 
             PenjadwalanAktivitasUnit::create([
                 'activity_id' => $approval->activity_id,
