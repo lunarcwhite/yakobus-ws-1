@@ -14,6 +14,7 @@ use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Illuminate\Support\ServiceProvider;
+use Opcodes\LogViewer\Facades\LogViewer;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        LogViewer::auth(function ($request) {
+            return $request->user() && $request->user()->hasRole('SUPER_ADMIN');
+        });
+
         ProgramKerja::observe(ProgramKerjaObserver::class);
         AktivitasKunci::observe(AktivitasKunciObserver::class);
         Outcome::observe(OutcomeObserver::class);

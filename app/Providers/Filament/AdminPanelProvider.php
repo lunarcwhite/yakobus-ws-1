@@ -141,6 +141,13 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-printer')
                     ->group('Rencana Kerja Tahunan')
                     ->sort(99),
+                NavigationItem::make('System Logs')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasRole('SUPER_ADMIN'))
+                    ->url(fn() => route('log-viewer.index'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->group('Settings')
+                    ->sort(1000),
             ])
             ->navigationGroups([
                 'Dokumen',
@@ -163,6 +170,7 @@ class AdminPanelProvider extends PanelProvider
                 'Penjadwalan',
                 'Lainnya',
                 'Pelindung',
+                'Settings',
             ])
             ->plugins([
                 FilamentShieldPlugin::make()
