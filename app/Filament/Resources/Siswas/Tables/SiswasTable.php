@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Siswas\Tables;
 
 use App\Models\Organization;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,6 +17,7 @@ class SiswasTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
             ->columns([
                 TextColumn::make('nama_lengkap')
                     ->searchable()

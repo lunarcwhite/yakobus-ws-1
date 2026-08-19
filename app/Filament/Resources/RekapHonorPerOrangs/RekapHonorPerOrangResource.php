@@ -12,11 +12,14 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use Filament\Tables\Table;
 use UnitEnum;
 
 class RekapHonorPerOrangResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = RekapHonorPerOrang::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ClipboardDocumentList;

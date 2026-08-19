@@ -10,6 +10,7 @@ use App\Filament\Resources\HonorBinaPrestasiAkademiks\Schemas\HonorBinaPrestasiA
 use App\Filament\Resources\HonorBinaPrestasiAkademiks\Schemas\HonorBinaPrestasiAkademikInfolist;
 use App\Filament\Resources\HonorBinaPrestasiAkademiks\Tables\HonorBinaPrestasiAkademiksTable;
 use App\Models\HonorBinaPrestasiAkademik;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class HonorBinaPrestasiAkademikResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = HonorBinaPrestasiAkademik::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::AcademicCap;

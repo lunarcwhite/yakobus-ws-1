@@ -5,6 +5,7 @@ namespace App\Filament\Resources\RekapHonorPerOrangs\Tables;
 use App\Enums\Bulan;
 use App\Models\Organization;
 use App\Utils\Formater\BulanFormatter;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
@@ -19,9 +20,11 @@ class RekapHonorPerOrangsTable
     {
         return $table
             ->modifyQueryUsing(
-                fn($query) => $query
-                    ->withCount('pengajuanHonor as total_pengajuan')
-                    ->with(['employee', 'organization'])
+                fn($query) => QueryUtils::applyAccessControl(
+                    $query
+                        ->withCount('pengajuanHonor as total_pengajuan')
+                        ->with(['employee', 'organization'])
+                )
             )
             ->groups([
                 Group::make('bulan')

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\KepalaUnits\Tables;
 
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -14,6 +15,7 @@ class KepalaUnitsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
             ->columns([
                 TextColumn::make('organization.nama_organization')->label('Unit')
                     ->numeric()

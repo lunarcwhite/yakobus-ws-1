@@ -17,10 +17,14 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class MasterFeeBinaPrestasiAkademikResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = MasterFeeBinaPrestasiAkademik::class;
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
@@ -29,30 +33,36 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            \Filament\Forms\Components\Select::make('id_organization')
-                ->relationship('organization', 'nama_organization')
-                ->label('Unit (Organization)')
-                ->searchable()
-                ->preload(),
-            TextInput::make('bp_id')->label('BP ID (WS-2)')->required()->maxLength(255),
-            TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
-            TextInput::make('nama_kegiatan')->required()->maxLength(255),
-            TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->prefix('Rp'),
-            Toggle::make('is_active')->label('Aktif')->default(true),
-        ]);
+        return $schema
+            ->components([
+                \Filament\Forms\Components\Select::make('id_organization')
+                    ->relationship('organization', 'nama_organization')
+                    ->label('Unit (Organization)')
+                    ->searchable()
+                    ->preload(),
+                TextInput::make('bp_id')->label('BP ID (WS-2)')->required()->maxLength(255),
+                TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
+                TextInput::make('nama_kegiatan')->required()->maxLength(255),
+                TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->prefix('Rp'),
+                Toggle::make('is_active')->label('Aktif')->default(true),
+            ]);
     }
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('nama_kegiatan')->searchable(),
-            TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
-            TextColumn::make('bp_id')->toggleable(),
-            TextColumn::make('unit_id')->toggleable(),
-            TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
-            IconColumn::make('is_active')->boolean(),
-        ])->recordActions([\Filament\Actions\EditAction::make()])
+        return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->columns([
+                TextColumn::make('nama_kegiatan')->searchable(),
+                TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
+                TextColumn::make('bp_id')->toggleable(),
+                TextColumn::make('unit_id')->toggleable(),
+                TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
+                IconColumn::make('is_active')->boolean(),
+            ])
+            ->recordActions([
+                \Filament\Actions\EditAction::make()
+            ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('update_fee')
@@ -71,7 +81,7 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
                                 ->minValue(1),
                         ])
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
-                            $records->each(fn (MasterFeeBinaPrestasiAkademik $record) => $record->update([
+                            $records->each(fn(MasterFeeBinaPrestasiAkademik $record) => $record->update([
                                 'fee_pertemuan' => $data['fee_pertemuan'],
                             ]));
                         })
@@ -82,6 +92,10 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListMasterFeeBinaPrestasiAkademiks::route('/'), 'create' => CreateMasterFeeBinaPrestasiAkademik::route('/create'), 'edit' => EditMasterFeeBinaPrestasiAkademik::route('/{record}/edit')];
+        return [
+            'index' => ListMasterFeeBinaPrestasiAkademiks::route('/'),
+            'create' => CreateMasterFeeBinaPrestasiAkademik::route('/create'),
+            'edit' => EditMasterFeeBinaPrestasiAkademik::route('/{record}/edit')
+        ];
     }
 }

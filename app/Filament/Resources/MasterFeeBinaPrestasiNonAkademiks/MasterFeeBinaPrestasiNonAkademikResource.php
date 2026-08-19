@@ -17,10 +17,14 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class MasterFeeBinaPrestasiNonAkademikResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = MasterFeeBinaPrestasiNonAkademik::class;
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
@@ -45,7 +49,9 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->columns([
             TextColumn::make('nama_kegiatan')->searchable(),
             TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
             TextColumn::make('bpn_id')->label('BPN ID')->toggleable(),

@@ -19,10 +19,14 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class MppTeacherAssignmentResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = MppTeacherAssignment::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Users;
@@ -85,6 +89,7 @@ class MppTeacherAssignmentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
             ->recordTitleAttribute('employee_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')

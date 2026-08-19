@@ -2,21 +2,37 @@
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\Ekstrakurikulers\EkstrakurikulerResource;
+use App\Filament\Resources\HonorBinaPrestasiAkademiks\HonorBinaPrestasiAkademikResource;
+use App\Filament\Resources\HonorBinaPrestasiNonAkademiks\HonorBinaPrestasiNonAkademikResource;
 use App\Filament\Resources\HonorEkskurs\HonorEkskurResource;
 use App\Filament\Resources\Kelas\KelasResource;
+use App\Filament\Resources\KepalaUnits\KepalaUnitResource;
+use App\Filament\Resources\MasterFeeBinaPrestasiAkademiks\MasterFeeBinaPrestasiAkademikResource;
+use App\Filament\Resources\MasterFeeBinaPrestasiNonAkademiks\MasterFeeBinaPrestasiNonAkademikResource;
+use App\Filament\Resources\MppTeacherAssignment\MppTeacherAssignmentResource;
 use App\Filament\Resources\PanitiaProgramKerjas\Tables\PanitiaProgramKerjasTable;
 use App\Filament\Resources\ProgramKerjaInvestasis\ProgramKerjaInvestasiResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource;
+use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Ekstrakurikuler;
 use App\Models\Employee;
+use App\Models\HonorBinaPrestasiAkademik;
+use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Models\HonorEkskur;
 use App\Models\Kelas;
+use App\Models\KepalaUnit;
+use App\Models\MasterFeeBinaPrestasiAkademik;
+use App\Models\MasterFeeBinaPrestasiNonAkademik;
+use App\Models\MppTeacherAssignment;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\ProgramKerjaInvestasi;
+use App\Models\RekapHonorPerOrang;
+use App\Models\Siswa;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
@@ -220,6 +236,92 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('honor_bina_prestasi_akademik')) {
+        Schema::create('honor_bina_prestasi_akademik', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_pelatih')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('honor_bina_prestasi_non_akademik')) {
+        Schema::create('honor_bina_prestasi_non_akademik', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_pelatih')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('master_fee_bina_prestasi_akademik')) {
+        Schema::create('master_fee_bina_prestasi_akademik', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->decimal('fee_pertemuan', 15, 2)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('master_fee_bina_prestasi_non_akademik')) {
+        Schema::create('master_fee_bina_prestasi_non_akademik', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->decimal('fee_pertemuan', 15, 2)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rekap_honor_per_orangs')) {
+        Schema::create('rekap_honor_per_orangs', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama')->nullable();
+            $table->integer('bulan')->default(1);
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->decimal('total_honor', 15, 2)->default(0);
+            $table->decimal('dibayarkan', 15, 2)->nullable();
+            $table->date('tanggal_dibayarkan')->nullable();
+            $table->text('catatan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('siswas')) {
+        Schema::create('siswas', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_lengkap');
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('mpp_teacher_assignments')) {
+        Schema::create('mpp_teacher_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('employee_name')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('kepala_unit')) {
+        Schema::create('kepala_unit', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->timestamps();
+        });
+    }
+
     // Seed roles
     Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
@@ -405,6 +507,79 @@ test('HasRecordAccessControl scopes AnggaranProgramKerjaResource and UpdateAngga
     expect((clone $queryUpdate)->where('id', $updateA->id)->exists())->toBeTrue();
     expect((clone $queryUpdate)->where('id', $updateB->id)->exists())->toBeFalse();
 });
+
+test('HasRecordAccessControl scopes HonorBinaPrestasiAkademik and NonAkademik to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_bp@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $bpAkadA = HonorBinaPrestasiAkademik::withoutEvents(fn() => HonorBinaPrestasiAkademik::create(['id_organization' => $orgA->id, 'nama_kegiatan' => 'Olimpiade SMP']));
+    $bpAkadB = HonorBinaPrestasiAkademik::withoutEvents(fn() => HonorBinaPrestasiAkademik::create(['id_organization' => $orgB->id, 'nama_kegiatan' => 'Olimpiade SMA']));
+
+    $bpNonAkadA = HonorBinaPrestasiNonAkademik::withoutEvents(fn() => HonorBinaPrestasiNonAkademik::create(['id_organization' => $orgA->id, 'nama_kegiatan' => 'Futsal SMP']));
+    $bpNonAkadB = HonorBinaPrestasiNonAkademik::withoutEvents(fn() => HonorBinaPrestasiNonAkademik::create(['id_organization' => $orgB->id, 'nama_kegiatan' => 'Futsal SMA']));
+
+    Auth::login($userA);
+
+    $queryAkad = HonorBinaPrestasiAkademikResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $queryAkad)->where('id', $bpAkadA->id)->exists())->toBeTrue();
+    expect((clone $queryAkad)->where('id', $bpAkadB->id)->exists())->toBeFalse();
+
+    $queryNonAkad = HonorBinaPrestasiNonAkademikResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $queryNonAkad)->where('id', $bpNonAkadA->id)->exists())->toBeTrue();
+    expect((clone $queryNonAkad)->where('id', $bpNonAkadB->id)->exists())->toBeFalse();
+});
+
+test('HasRecordAccessControl and QueryUtils scope MasterFee, RekapHonor, Siswa, MPP, and KepalaUnit to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_master@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $feeAkadA = MasterFeeBinaPrestasiAkademik::withoutEvents(fn() => MasterFeeBinaPrestasiAkademik::create(['id_organization' => $orgA->id, 'nama_kegiatan' => 'Fee Akad SMP']));
+    $feeAkadB = MasterFeeBinaPrestasiAkademik::withoutEvents(fn() => MasterFeeBinaPrestasiAkademik::create(['id_organization' => $orgB->id, 'nama_kegiatan' => 'Fee Akad SMA']));
+
+    $feeNonAkadA = MasterFeeBinaPrestasiNonAkademik::withoutEvents(fn() => MasterFeeBinaPrestasiNonAkademik::create(['id_organization' => $orgA->id, 'nama_kegiatan' => 'Fee Non Akad SMP']));
+    $feeNonAkadB = MasterFeeBinaPrestasiNonAkademik::withoutEvents(fn() => MasterFeeBinaPrestasiNonAkademik::create(['id_organization' => $orgB->id, 'nama_kegiatan' => 'Fee Non Akad SMA']));
+
+    $rekapA = RekapHonorPerOrang::withoutEvents(fn() => RekapHonorPerOrang::create(['id_organization' => $orgA->id, 'nama' => 'Guru SMP']));
+    $rekapB = RekapHonorPerOrang::withoutEvents(fn() => RekapHonorPerOrang::create(['id_organization' => $orgB->id, 'nama' => 'Guru SMA']));
+
+    $siswaA = Siswa::withoutEvents(fn() => Siswa::create(['id_organization' => $orgA->id, 'nama_lengkap' => 'Siswa SMP']));
+    $siswaB = Siswa::withoutEvents(fn() => Siswa::create(['id_organization' => $orgB->id, 'nama_lengkap' => 'Siswa SMA']));
+
+    $mppA = MppTeacherAssignment::withoutEvents(fn() => MppTeacherAssignment::create(['id_organization' => $orgA->id, 'employee_name' => 'Guru SMP MPP']));
+    $mppB = MppTeacherAssignment::withoutEvents(fn() => MppTeacherAssignment::create(['id_organization' => $orgB->id, 'employee_name' => 'Guru SMA MPP']));
+
+    $kuA = KepalaUnit::withoutEvents(fn() => KepalaUnit::create(['id_organization' => $orgA->id]));
+    $kuB = KepalaUnit::withoutEvents(fn() => KepalaUnit::create(['id_organization' => $orgB->id]));
+
+    Auth::login($userA);
+
+    expect((clone MasterFeeBinaPrestasiAkademikResource::getRecordRouteBindingEloquentQuery())->where('id', $feeAkadA->id)->exists())->toBeTrue()
+        ->and((clone MasterFeeBinaPrestasiAkademikResource::getRecordRouteBindingEloquentQuery())->where('id', $feeAkadB->id)->exists())->toBeFalse();
+
+    expect((clone MasterFeeBinaPrestasiNonAkademikResource::getRecordRouteBindingEloquentQuery())->where('id', $feeNonAkadA->id)->exists())->toBeTrue()
+        ->and((clone MasterFeeBinaPrestasiNonAkademikResource::getRecordRouteBindingEloquentQuery())->where('id', $feeNonAkadB->id)->exists())->toBeFalse();
+
+    expect((clone RekapHonorPerOrangResource::getRecordRouteBindingEloquentQuery())->where('id', $rekapA->id)->exists())->toBeTrue()
+        ->and((clone RekapHonorPerOrangResource::getRecordRouteBindingEloquentQuery())->where('id', $rekapB->id)->exists())->toBeFalse();
+
+    expect((clone SiswaResource::getRecordRouteBindingEloquentQuery())->where('id', $siswaA->id)->exists())->toBeTrue()
+        ->and((clone SiswaResource::getRecordRouteBindingEloquentQuery())->where('id', $siswaB->id)->exists())->toBeFalse();
+
+    expect((clone MppTeacherAssignmentResource::getRecordRouteBindingEloquentQuery())->where('id', $mppA->id)->exists())->toBeTrue()
+        ->and((clone MppTeacherAssignmentResource::getRecordRouteBindingEloquentQuery())->where('id', $mppB->id)->exists())->toBeFalse();
+
+    expect((clone KepalaUnitResource::getRecordRouteBindingEloquentQuery())->where('id', $kuA->id)->exists())->toBeTrue()
+        ->and((clone KepalaUnitResource::getRecordRouteBindingEloquentQuery())->where('id', $kuB->id)->exists())->toBeFalse();
+});
+
 
 
 
