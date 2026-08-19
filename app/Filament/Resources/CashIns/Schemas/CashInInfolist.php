@@ -3,10 +3,11 @@
 namespace App\Filament\Resources\CashIns\Schemas;
 
 use App\Enums\JenisPengembalian;
-use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class CashInInfolist
 {
@@ -19,18 +20,21 @@ class CashInInfolist
                         TextEntry::make('tanggalFrekuensiPelaksanaanProject.nama_sub_kegiatan')
                             ->label('Project / Kegiatan')
                             ->placeholder('-'),
-                        TextEntry::make('tanggal_pengembalian')
-                            ->label('Tanggal Pengembalian')
-                            ->date('d M Y')
-                            ->placeholder('-'),
-                        TextEntry::make('jumlah_yang_dikembalikan')
-                            ->label('Jumlah Yang Dikembalikan')
+                        TextEntry::make('nominal_pengembalian')
+                            ->label('Nominal Pengembalian')
                             ->money('IDR', locale: 'id')
                             ->placeholder('-'),
                         TextEntry::make('jenis_pengembalian')
                             ->label('Jenis Pengembalian')
                             ->badge()
                             ->placeholder('-'),
+                        TextEntry::make('sumber_pengembalian')
+                            ->label('Sumber Pengembalian')
+                            ->placeholder('-'),
+                        TextEntry::make('keterangan')
+                            ->label('Keterangan')
+                            ->placeholder('-')
+                            ->columnSpanFull(),
                     ])->columns(2),
 
                 Section::make('Detail Transfer')
@@ -49,9 +53,13 @@ class CashInInfolist
                             ->label('Tanggal Transfer')
                             ->date('d M Y')
                             ->placeholder('-'),
-                        ImageEntry::make('transferCashIn.bukti_transfer')
+                        ViewEntry::make('transferCashIn.bukti_transfer')
                             ->label('Bukti Transfer')
-                            ->disk('public')
+                            ->view('filament.components.attachment-preview')
+                            ->viewData(fn($record) => [
+                                'url' => $record->transferCashIn?->bukti_transfer ? Storage::url($record->transferCashIn->bukti_transfer) : null,
+                                'title' => 'Bukti Transfer Cash In',
+                            ])
                             ->columnSpanFull(),
                     ])->columns(2),
 

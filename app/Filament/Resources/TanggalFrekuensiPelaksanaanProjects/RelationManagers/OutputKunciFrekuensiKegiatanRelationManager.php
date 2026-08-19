@@ -136,9 +136,10 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                     ->visible(fn($record) => $record->attachment)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->attachment),
+                        'title' => $record->nama_output ?? 'Output Kunci',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

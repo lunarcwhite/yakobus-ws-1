@@ -327,20 +327,11 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->columnSpanFull(),
                         ViewEntry::make('bukti_preview')
                             ->label('Preview Bukti')
-                            ->view('filament.components.invoice-preview-infolist')
-                            ->viewData(function ($record) {
-                                $bukti = $record->bukti;
-                                if (!$bukti) {
-                                    return ['url' => null, 'isImage' => false];
-                                }
-                                $url = Storage::url($bukti);
-                                $ext = strtolower(pathinfo($bukti, PATHINFO_EXTENSION));
-                                $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-                                return [
-                                    'url' => $url,
-                                    'isImage' => $isImage,
-                                ];
-                            })
+                            ->view('filament.components.attachment-preview')
+                            ->viewData(fn($record) => [
+                                'url' => $record->bukti ? Storage::url($record->bukti) : null,
+                                'title' => 'Bukti Honorarium',
+                            ])
                             ->visible(fn($record) => filled($record->bukti))
                             ->columnSpanFull(),
                     ])

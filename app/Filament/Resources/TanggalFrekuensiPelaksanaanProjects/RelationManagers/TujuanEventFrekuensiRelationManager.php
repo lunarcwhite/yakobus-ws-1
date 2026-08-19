@@ -149,9 +149,10 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                     ->visible(fn($record) => $record->attachment)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->attachment),
+                        'title' => $record->tujuan_event ?? 'Tujuan Event',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

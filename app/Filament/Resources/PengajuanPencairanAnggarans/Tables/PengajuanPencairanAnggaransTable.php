@@ -301,12 +301,10 @@ class PengajuanPencairanAnggaransTable
                     ->modalHeading('Invoice Pembayaran')
                     ->modalContent(function ($record): View {
                         $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer->invoice_pembayaran;
-                        $url = Storage::url($invoice);
-                        $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
-                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-                        return view('filament.components.invoice-preview', [
+                        $url = $invoice ? Storage::url($invoice) : null;
+                        return view('filament.components.attachment-preview', [
                             'url' => $url,
-                            'isImage' => $isImage,
+                            'title' => 'Invoice Pembayaran',
                         ]);
                     })
                     ->modalSubmitAction(false)
