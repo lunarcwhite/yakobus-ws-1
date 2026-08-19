@@ -1,7 +1,7 @@
-<div class="flex items-center gap-x-2">
+<div class="topbar-notifications-container">
     @livewire('topbar.current-date-time')
 
-    <div class="topbar-notifications-wrapper flex items-center gap-x-1">
+    <div class="topbar-notifications-wrapper">
         @livewire(\App\Livewire\Penjadwalan\ActivityApprovalNotification::class)
         @livewire(\App\Livewire\ProgramKerja\ProjectRejectedNotification::class)
         @livewire(\App\Livewire\ProgramKerja\ProjectDiajukanNotification::class)
@@ -28,6 +28,18 @@
 </div>
 
 <style>
+    .topbar-notifications-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .topbar-notifications-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
     .topbar-notifications-wrapper > div {
         display: contents;
     }
