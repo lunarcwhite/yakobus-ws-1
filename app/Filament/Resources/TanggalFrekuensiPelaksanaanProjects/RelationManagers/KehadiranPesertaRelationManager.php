@@ -151,8 +151,14 @@ class KehadiranPesertaRelationManager extends RelationManager
                     ->icon('heroicon-m-eye')
                     ->color('gray')
                     ->visible(fn() => !empty($this->getOwnerRecord()->bukti_kehadiran))
-                    ->url(fn() => Storage::url($this->getOwnerRecord()->bukti_kehadiran))
-                    ->openUrlInNewTab(),
+                    ->modalHeading('Bukti Kehadiran')
+                    ->modalWidth('4xl')
+                    ->modalContent(fn() => view('filament.components.attachment-preview', [
+                        'url' => Storage::url($this->getOwnerRecord()->bukti_kehadiran),
+                        'title' => 'Bukti Kehadiran / Absensi',
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup'),
             ])
             ->recordActions([])
             ->toolbarActions([]);

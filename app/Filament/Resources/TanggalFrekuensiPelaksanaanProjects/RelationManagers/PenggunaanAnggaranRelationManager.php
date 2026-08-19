@@ -285,15 +285,17 @@ class PenggunaanAnggaranRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('lihat_nota')
-                    ->label('Buka Nota')
-                    ->icon('heroicon-o-paper-clip')
+                    ->label('Lihat Nota')
+                    ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
-                    ->url(
-                        fn($record) => $record->notaPenggunaanAnggaran?->attachment
-                            ? \Illuminate\Support\Facades\Storage::disk('public')->url($record->notaPenggunaanAnggaran->attachment)
-                            : null
-                    )
-                    ->openUrlInNewTab()
+                    ->modalHeading(fn($record) => 'Preview Nota: ' . ($record->notaPenggunaanAnggaran?->nama_nota ?? 'Lampiran'))
+                    ->modalWidth('4xl')
+                    ->modalContent(fn($record) => view('filament.components.attachment-preview', [
+                        'url' => $record->notaPenggunaanAnggaran?->attachment ? \Illuminate\Support\Facades\Storage::disk('public')->url($record->notaPenggunaanAnggaran->attachment) : null,
+                        'title' => $record->notaPenggunaanAnggaran?->nama_nota,
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
                     ->visible(fn($record) => $record->notaPenggunaanAnggaran?->attachment !== null),
                 ReplicateAction::make()
                     ->visible(fn() => !$this->isReadOnly()),

@@ -236,4 +236,16 @@ class Organization extends Model
             $org->save();
         }
     }
+
+    public function users(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_organization', 'id_organization', 'id_user')
+            ->withTimestamps();
+    }
+
+    public function employees(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Employee::class, 'employee_organization', 'id_organization', 'id_employee')
+            ->withTimestamps();
+    }
 }

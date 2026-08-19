@@ -58,7 +58,7 @@ class TrenSesiChartWidget extends ApexChartWidget
                 ->join('users', 'users.id', '=', 'sessions.user_id')
                 ->whereNotNull('sessions.user_id')
                 ->where('sessions.last_activity', '>=', now()->subDays(14)->timestamp)
-                ->when($orgId, fn ($q) => $q->where('users.id_organization', $orgId))
+                ->when($orgId, fn ($q) => $q->join('user_organization', 'user_organization.id_user', '=', 'users.id')->where('user_organization.id_organization', $orgId))
                 ->when($roleId, function ($q) use ($roleId) {
                     $q->join('model_has_roles', function ($join) use ($roleId) {
                         $join->on('model_has_roles.model_id', '=', 'users.id')

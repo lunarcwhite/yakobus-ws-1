@@ -57,7 +57,7 @@ class TopDemandProjectWidget extends TableWidget
         if ($orgId === '') {
             $orgId = null;
         } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = $user->id_organization;
+            $orgId = $user->organizationId();
         }
 
         // Ambil kelas yang sesuai filter organization

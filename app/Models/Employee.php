@@ -63,4 +63,10 @@ class Employee extends Model
     {
         return $this->hasOne(BranchKelas::class, 'id_employee');
     }
+
+    public function organizations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'employee_organization', 'id_employee', 'id_organization')
+            ->withTimestamps();
+    }
 }

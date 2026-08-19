@@ -9,19 +9,15 @@ use Filament\Tables\Table;
 use App\Models\ProgramKerja;
 use App\Models\LinimasaProgramKerja;
 
+use App\Utils\Database\QueryUtils;
+
 class LinimasaProgramKerjasTable
 {
     public static function configure(Table $table): Table
     {
-        $user = auth()->user();
-
         return $table
             ->query(
-                ProgramKerja::query()
-                    ->when(
-                        $user && optional($user->organization)->nama_organization != 'SUPER_ADMIN' && optional($user->organization)->nama_organization != 'PLH',
-                        fn($query) => $query->where('id_organization', $user->id_organization)
-                    )
+                QueryUtils::applyAccessControl(ProgramKerja::query())
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')

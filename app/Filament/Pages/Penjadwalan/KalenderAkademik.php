@@ -56,7 +56,7 @@ class KalenderAkademik extends Page
 
         $this->tahunPelajaranOptions = TahunPelajaran::pluck('tahun_pelajaran', 'id')->toArray();
         $this->kategoriOptions = KategoriProgramKerja::select('id', 'kategori_program_kerja')->get()->toArray();
-        $this->programKerjaOptions = ProgramKerja::where('id_organization', $user->id_organization)
+        $this->programKerjaOptions = ProgramKerja::whereIn('id_organization', $user->organizationIds())
             ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject') // include to pass event dates and frequency to JS
             ->get()
             ->toArray();
@@ -94,7 +94,7 @@ class KalenderAkademik extends Page
         }
 
         $user = auth()->user();
-        $kalender = ModelsKalenderAkademik::where('id_organization', $user->id_organization)
+        $kalender = ModelsKalenderAkademik::whereIn('id_organization', $user->organizationIds())
             ->where('id_tahun_pelajaran', $this->selectedTahunPelajaran)
             ->first();
 
@@ -160,7 +160,7 @@ class KalenderAkademik extends Page
 
         $kalender = ModelsKalenderAkademik::updateOrCreate(
             [
-                'id_organization' => $user->id_organization,
+                'id_organization' => $user->organizationId(),
                 'id_tahun_pelajaran' => $this->selectedTahunPelajaran,
             ],
             [

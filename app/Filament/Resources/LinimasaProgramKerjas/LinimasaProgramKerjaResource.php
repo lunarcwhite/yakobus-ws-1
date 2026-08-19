@@ -15,10 +15,15 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class LinimasaProgramKerjaResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'tanggalPelaksanaanKegiatan.programKerja';
+
     protected static ?string $model = LinimasaProgramKerja::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Pengelolaan Project';

@@ -19,8 +19,9 @@ class UsersTable
     {
         return $table
             ->columns([
-                TextColumn::make('organization.nama_organization')->label('Unit')
-                    ->numeric()
+                TextColumn::make('organizations.nama_organization')->label('Unit')
+                    ->badge()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('name')->label('Nama')
                     ->searchable(),

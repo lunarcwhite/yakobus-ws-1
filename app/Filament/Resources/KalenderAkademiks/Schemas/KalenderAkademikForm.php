@@ -18,7 +18,7 @@ class KalenderAkademikForm
         return $schema
             ->components([
                 Section::make('Identitas Sekolah')->schema([
-                    Hidden::make('id_organization')->default(fn () => auth()->user()->id_organization),
+                    Hidden::make('id_organization')->default(fn () => auth()->user()->organizationId()),
                     Select::make('id_tahun_pelajaran')
                         ->relationship('tahunPelajaran', 'tahun_pelajaran')
                         ->required()
@@ -38,7 +38,7 @@ class KalenderAkademikForm
 
                 Section::make('Daftar Event Kalender')->schema([
                     Select::make('programKerja')
-                        ->relationship('programKerja', 'nama_program_kerja', fn (Builder $query) => $query->where('id_organization', auth()->user()->id_organization))
+                        ->relationship('programKerja', 'nama_program_kerja', fn (Builder $query) => $query->whereIn('id_organization', auth()->user()->organizationIds()))
                         ->multiple()
                         ->preload()
                         ->label('Pilih Project yang akan ditampilkan'),

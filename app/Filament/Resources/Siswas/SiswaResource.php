@@ -12,6 +12,7 @@ use App\Filament\Resources\Siswas\Tables\SiswasTable;
 use App\Models\Siswa;
 use BackedEnum;
 use Filament\Resources\Resource;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -19,6 +20,8 @@ use UnitEnum;
 
 class SiswaResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = Siswa::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

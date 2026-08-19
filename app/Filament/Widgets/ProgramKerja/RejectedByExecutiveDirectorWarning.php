@@ -34,7 +34,7 @@ class RejectedByExecutiveDirectorWarning extends Widget implements HasActions, H
         }
 
         return ProgramKerja::query()
-            ->where('id_organization', $user->id_organization)
+            ->whereIn('id_organization', $user->organizationIds())
             ->where('status_approval', StatusApproval::showInDashboardRejectedWarning())
             ->exists();
     }
@@ -45,7 +45,7 @@ class RejectedByExecutiveDirectorWarning extends Widget implements HasActions, H
 
         return [
             'count' => ProgramKerja::query()
-                ->where('id_organization', $user->id_organization)
+                ->whereIn('id_organization', $user->organizationIds())
                 ->where('status_approval', StatusApproval::DIREJECT_PLH)
                 ->count(),
         ];

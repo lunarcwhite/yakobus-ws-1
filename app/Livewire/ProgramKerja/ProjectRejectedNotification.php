@@ -62,7 +62,7 @@ class ProjectRejectedNotification extends Component
                 }
                 // If not PIC (or UNIT), they see everything in their Org
                 else {
-                    $query->where('id_organization', $user->id_organization);
+                    $query->whereIn('id_organization', $user->organizationIds());
                 }
             })
 

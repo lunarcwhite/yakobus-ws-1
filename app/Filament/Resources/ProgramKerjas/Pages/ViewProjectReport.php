@@ -154,7 +154,7 @@ class ViewProjectReport extends ViewRecord
                         return false;
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && $user->id_organization == $record->id_organization);
+                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
                         return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
@@ -211,7 +211,7 @@ class ViewProjectReport extends ViewRecord
                         return false;
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && $user->id_organization == $record->id_organization);
+                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
                     }
                     if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
                         return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);

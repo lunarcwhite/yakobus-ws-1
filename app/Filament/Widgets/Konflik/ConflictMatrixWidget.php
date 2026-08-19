@@ -47,7 +47,7 @@ class ConflictMatrixWidget extends Widget
  
             $rowUnits = $orgId
                 ? $allUnits->where('id', $orgId)
-                : ($user->id_organization ? $allUnits->where('id', $user->id_organization) : $allUnits);
+                : ($user->organizationId() ? $allUnits->whereIn('id', $user->organizationIds()) : $allUnits);
  
             $matrix = $engine->buildMatrix($allUnits);
  

@@ -14,10 +14,14 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class EkstrakurikulerResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = Ekstrakurikuler::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::AcademicCap;
@@ -56,13 +60,6 @@ class EkstrakurikulerResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $user = auth()->user();
-        $query = parent::getEloquentQuery();
-
-        if ($user && $user->hasRole(['KEPALA_UNIT', 'UNIT']) && !$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-            $query->where('id_organization', $user->id_organization);
-        }
-
-        return $query;
+        return QueryUtils::applyAccessControl(parent::getEloquentQuery());
     }
 }

@@ -36,18 +36,21 @@ class UsersImport implements ToCollection, WithHeadingRow
                 [
                     'name' => $name,
                     'password' => Hash::make($password),
-                    'id_organization' => $organization->id,
-                    'level' => $level,
                 ]
             );
 
-            if ($user->level == 'unit') {
+            if ($organization) {
+                $user->organizations()->syncWithoutDetaching([$organization->id]);
+            }
+
+            $lowerLevel = strtolower($level ?? '');
+            if ($lowerLevel === 'unit') {
                 $role = Role::firstOrCreate(['name' => 'UNIT', 'guard_name' => 'web']);
                 $user->assignRole($role->name);
-            } elseif ($user->level == 'kepala_unit') {
+            } elseif ($lowerLevel === 'kepala_unit') {
                 $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
                 $user->assignRole($role->name);
-            } elseif ($user->level == 'pic') {
+            } elseif ($lowerLevel === 'pic') {
                 $role = Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
                 $user->assignRole($role->name);
             }

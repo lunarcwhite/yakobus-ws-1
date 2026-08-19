@@ -54,6 +54,18 @@ class CreateUserForEmployee
                 }
             }
 
+            // Sync organization to employee & user pivots
+            if ($employee->organizations()->exists()) {
+                $orgIds = $employee->organizations()->pluck('organization.id')->all();
+                $user->organizations()->syncWithoutDetaching($orgIds);
+            } elseif (!empty($employee->unit)) {
+                $org = \App\Models\Organization::where('nama_organization', trim($employee->unit))->first();
+                if ($org) {
+                    $employee->organizations()->syncWithoutDetaching([$org->id]);
+                    $user->organizations()->syncWithoutDetaching([$org->id]);
+                }
+            }
+
             $employee->update(['user_id' => $user->id]);
         });
     }

@@ -15,10 +15,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class ProgramKerjaResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = ProgramKerja::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';

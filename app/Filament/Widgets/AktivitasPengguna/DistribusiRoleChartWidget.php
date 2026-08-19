@@ -55,7 +55,7 @@ class DistribusiRoleChartWidget extends ApexChartWidget
                         ->where('model_has_roles.model_type', User::class);
                 })
                 ->join('users', 'users.id', '=', 'model_has_roles.model_id')
-                ->when($orgId, fn ($query) => $query->where('users.id_organization', $orgId))
+                ->when($orgId, fn ($query) => $query->join('user_organization', 'user_organization.id_user', '=', 'users.id')->where('user_organization.id_organization', $orgId))
                 ->groupBy('roles.id', 'roles.name')
                 ->orderByDesc('total')
                 ->select('roles.name', DB::raw('COUNT(DISTINCT users.id) AS total'))

@@ -14,8 +14,13 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
+
 class KalenderAkademikResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = KalenderAkademik::class;
 
     protected static bool $shouldRegisterNavigation = false;
@@ -41,7 +46,7 @@ class KalenderAkademikResource extends Resource
 
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
     {
-        return parent::getEloquentQuery()->where('id_organization', auth()->user()->id_organization);
+        return QueryUtils::applyAccessControl(parent::getEloquentQuery());
     }
 
     public static function getPages(): array

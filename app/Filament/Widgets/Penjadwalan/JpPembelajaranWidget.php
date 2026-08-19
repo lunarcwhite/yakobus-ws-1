@@ -14,7 +14,7 @@ class JpPembelajaranWidget extends BaseWidget
 
     protected function getStats(): array
     {
-        $orgId = auth()->user()->id_organization;
+        $orgId = auth()->user()->organizationId();
         $kelasList = Kelas::where('id_organization', $orgId)->get();
 
         $stats = [];

@@ -41,8 +41,8 @@ class CreateProgramKerja extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $user = FacadesAuth::user();
-        if ($user && $user->id_organization) {
-            $data['id_organization'] = $user->id_organization;
+        if ($user && $user->organizationId()) {
+            $data['id_organization'] = $user->organizationId();
         } else {
             $data['id_organization'] = Organization::where('nama_organization', 'SUPER_ADMIN')->value('id')
                 ?? Organization::inRandomOrder()->value('id');

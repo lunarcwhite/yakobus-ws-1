@@ -92,7 +92,7 @@ class JpMingguanTableWidget extends TableWidget
         if ($orgId) {
             $query->where('id_organization', $orgId);
         } elseif (!$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereIn('id_organization', $user->organizationIds());
         }
 
         return $table

@@ -20,7 +20,8 @@ class PenjadwalanAktivitasTable
     {
         return $table
             ->modifyQueryUsing(function (Builder $query) {
-                $userOrgId = Auth::user()->id_organization;
+                $userOrgIds = Auth::user()->organizationIds();
+                $defaultOrgId = Auth::user()->organizationId() ?? 0;
 
                 if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])) {
                     return $query;
@@ -32,17 +33,17 @@ class PenjadwalanAktivitasTable
                     });
                 }
 
-                return $query->where(function (Builder $subQuery) use ($userOrgId) {
+                return $query->where(function (Builder $subQuery) use ($userOrgIds) {
 
-                    $subQuery->where('created_by', $userOrgId)
+                    $subQuery->whereIn('created_by', $userOrgIds)
 
-                        ->orWhereHas('approvals', function (Builder $approvalQuery) use ($userOrgId) {
-                            $approvalQuery->where('unit_id', $userOrgId)
+                        ->orWhereHas('approvals', function (Builder $approvalQuery) use ($userOrgIds) {
+                            $approvalQuery->whereIn('unit_id', $userOrgIds)
                                 ->where('status', 'approved'); // Assuming 'approved' is the value
                         });
                 })
 
-                    ->orderByRaw('CASE WHEN created_by = ? THEN 0 ELSE 1 END', [$userOrgId]);
+                    ->orderByRaw('CASE WHEN created_by = ? THEN 0 ELSE 1 END', [$defaultOrgId]);
             })
             ->columns([
 
@@ -52,11 +53,11 @@ class PenjadwalanAktivitasTable
                     ->hidden(Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                     ->getStateUsing(function (PenjadwalanAktivitas $record) {
 
-                        if (! Auth::user()->id_organization) {
+                        if (! Auth::user()->organizationId()) {
                             return 'Connected';
                         }
 
-                        return $record->created_by == Auth::user()->id_organization
+                        return in_array($record->created_by, Auth::user()->organizationIds())
                             ? 'Project unit/division'
                             : 'Project undangan';
                     })

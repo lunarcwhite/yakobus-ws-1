@@ -25,7 +25,7 @@ class CekRenstraAction
                     return ProgramKerja::where('status_approval', StatusApproval::DIAJUKAN_KE_PLH)->exists();
                 }
 
-                return ProgramKerja::where('id_organization', $user->id_organization)
+                return ProgramKerja::whereIn('id_organization', $user->organizationIds())
                     ->where('status_approval', StatusApproval::DIAJUKAN)
                     ->exists();
             })
@@ -38,7 +38,7 @@ class CekRenstraAction
                     $orgId = $livewire->tableFilters['id_organization']['value'] ?? null;
                 } else {
                     $statusApprovalCheck = StatusApproval::DIAJUKAN;
-                    $orgId = $user->id_organization;
+                    $orgId = $user->organizationId();
                 }
 
                 if (! $orgId) {

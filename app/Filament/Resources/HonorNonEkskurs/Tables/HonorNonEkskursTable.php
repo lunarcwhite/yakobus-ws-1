@@ -22,13 +22,15 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 
+use App\Utils\Database\QueryUtils;
+
 class HonorNonEkskursTable
 {
     public static function configure(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(function ($query) {
-                return $query->with([
+                $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
                     'employee',
                     'pengajuanHonor',
@@ -39,6 +41,8 @@ class HonorNonEkskursTable
                         StatusApprovalProposal::DIREJECT_FINANCE,
                     ]);
                 });
+
+                return QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
             })
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')

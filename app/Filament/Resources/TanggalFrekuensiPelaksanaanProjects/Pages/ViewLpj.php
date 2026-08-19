@@ -290,7 +290,7 @@ class ViewLpj extends ViewRecord
                         return false;
                     }
                     if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
                     }
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
@@ -367,7 +367,7 @@ class ViewLpj extends ViewRecord
                         return false;
                     }
                     if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
                     }
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;

@@ -291,9 +291,10 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->visible(fn($record) => $record->url_file)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview File')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->url_file),
+                        'title' => $record->nama_kegiatan ?? 'Lampiran',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

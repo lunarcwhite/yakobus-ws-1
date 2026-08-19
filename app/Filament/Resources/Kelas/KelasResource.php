@@ -17,10 +17,14 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use UnitEnum;
 
 class KelasResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = Kelas::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::UserCircle;
@@ -31,7 +35,7 @@ class KelasResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->organization?->kategori === KategoriOrganization::Pendidikan || auth()->user()->hasRole('SUPER_ADMIN');
+        return auth()->user()?->defaultOrganization()?->kategori === KategoriOrganization::Pendidikan || auth()->user()?->hasRole('SUPER_ADMIN');
     }
 
     public static function form(Schema $schema): Schema
@@ -68,9 +72,6 @@ class KelasResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $userOrgId = auth()->user()?->id_organization;
-
-        return parent::getEloquentQuery()
-            ->when($userOrgId, fn(Builder $q) => $q->where('id_organization', $userOrgId));
+        return QueryUtils::applyAccessControl(parent::getEloquentQuery());
     }
 }

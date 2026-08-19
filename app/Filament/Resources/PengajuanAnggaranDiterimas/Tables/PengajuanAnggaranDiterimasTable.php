@@ -23,7 +23,10 @@ class PengajuanAnggaranDiterimasTable
     {
         return $table
             ->query(
-                PengajuanAnggaranDiterima::query()
+                QueryUtils::applyAccessControl(
+                    PengajuanAnggaranDiterima::query(),
+                    'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja'
+                )
             )
             ->columns([
                 TextColumn::make('pengajuanPencairanAnggaran.keterangan_kebutuhan_anggaran')

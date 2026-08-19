@@ -15,7 +15,7 @@ class TujuanStrategis
         return TujuanStrategisModel::query()
             ->withCount(['programKerja' => function ($query) use ($user, $isPrivileged) {
                 if (!$isPrivileged) {
-                    $query->where('id_organization', $user->id_organization);
+                    $query->whereIn('id_organization', $user->organizationIds());
                 }
             }])
             ->when($isPrivileged, function ($query) {

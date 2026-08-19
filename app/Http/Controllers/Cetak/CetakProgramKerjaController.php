@@ -31,7 +31,7 @@ class CetakProgramKerjaController extends Controller
         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
         }
         $statusApproval = StatusApproval::getOptions();
 
@@ -189,7 +189,7 @@ class CetakProgramKerjaController extends Controller
         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
         }
         $statusApproval = StatusApproval::getOptions();
 

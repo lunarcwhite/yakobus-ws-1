@@ -51,7 +51,7 @@ class DistribusiPrioritasWidget extends ApexChartWidget
         if ($orgId === '') {
             $orgId = null;
         } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = $user->id_organization;
+            $orgId = $user->organizationId();
         }
 
         // 4. Bangun query dasar

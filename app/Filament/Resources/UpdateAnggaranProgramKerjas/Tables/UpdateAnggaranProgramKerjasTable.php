@@ -35,11 +35,11 @@ class UpdateAnggaranProgramKerjasTable
                     ->badge()
                     ->getStateUsing(function (ProgramKerja $record) use ($user) {
 
-                        if (! $user->id_organization) {
+                        if (! $user->organizationId()) {
                             return 'Terhubung';
                         }
 
-                        return $record->id_organization == $user->id_organization
+                        return in_array($record->id_organization, $user->organizationIds())
                             ? 'Milik Unit'
                             : 'Program Undangan';
                     })
@@ -115,7 +115,7 @@ class UpdateAnggaranProgramKerjasTable
                         ]);
                     })
     // OWNERSHIP CHECK: Only the Unit that owns the program can edit/create updates
-                    ->visible(fn ($record) => $record->id_organization == auth()->user()->id_organization),
+                    ->visible(fn ($record) => in_array($record->id_organization, auth()->user()->organizationIds())),
 
             ])
             ->toolbarActions([

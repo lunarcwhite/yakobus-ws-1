@@ -161,12 +161,10 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->modalHeading('Bukti Transfer')
                     ->modalContent(function ($record): View {
                         $file = $record->transferCashIn->bukti_transfer;
-                        $url = Storage::url($file);
-                        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-                        return view('filament.components.invoice-preview', [
+                        $url = $file ? Storage::url($file) : null;
+                        return view('filament.components.attachment-preview', [
                             'url' => $url,
-                            'isImage' => $isImage,
+                            'title' => 'Bukti Transfer',
                         ]);
                     })
                     ->modalSubmitAction(false)
