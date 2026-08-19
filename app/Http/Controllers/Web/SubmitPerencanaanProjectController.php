@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Database\QueryUtils;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -20,8 +21,8 @@ class SubmitPerencanaanProjectController extends Controller
             'idEvent' => 'required|integer|exists:tanggal_pelaksanaan_kegiatan,id',
         ]);
 
-        // 2. Eager load all necessary relationships to prevent N+1 issues
-        $event = TanggalPelaksanaanKegiatan::with([
+        // 2. Eager load all necessary relationships with ACL
+        $eventQuery = TanggalPelaksanaanKegiatan::with([
             'programKerja.anggaranProgramKerja', // To get project details & budget
             'anggaranProgramKerja',              // To get event specific budget
             'employee',                          // PIC Event
@@ -29,12 +30,12 @@ class SubmitPerencanaanProjectController extends Controller
             'sasaranPeserta.satuanPeserta',
             'daftarMateri',                      // Materials
             'panitiaEvent.aktorPanitiaProgramKerja', // Committee / Panitia
-        ])->findOrFail($validated['idEvent']);
+        ]);
 
-        // Security check: Ensure the event actually belongs to the requested project
-        if ($event->id_program_kerja != $validated['idProject']) {
-            abort(403, 'Unauthorized: Event does not belong to the specified Project.');
-        }
+        $event = QueryUtils::applyAccessControl($eventQuery, 'programKerja')
+            ->where('id_program_kerja', $validated['idProject'])
+            ->where('id', $validated['idEvent'])
+            ->firstOrFail();
 
         // 3. Prepare calculated data for the view
         $mulai = Carbon::parse($event->tanggal_mulai_kegiatan);
@@ -51,9 +52,6 @@ class SubmitPerencanaanProjectController extends Controller
         // Calculate total anggaran (budget) - assuming event level budget here
         $totalAnggaran = $event->anggaranProgramKerja->sum('total_budget_line');
 
-        // If you need project-level budget instead, you would use:
-        // $totalAnggaran = $event->programKerja->anggaranProgramKerja->sum('total_budget_line');
-
         return view('perencanaan-project.submit-perencanaan', [
             'event' => $event,
             'project' => $event->programKerja,
@@ -68,9 +66,11 @@ class SubmitPerencanaanProjectController extends Controller
         $projectId = $request->get('projectId');
         $eventId = $request->get('eventId');
 
-        // Fetch the project and event
-        $project = ProgramKerja::with('organization')->findOrFail($projectId);
-        $event = TanggalPelaksanaanKegiatan::with([
+        // Fetch the project and event with ACL
+        $projectQuery = ProgramKerja::with('organization');
+        $project = QueryUtils::applyAccessControl($projectQuery)->where('id', $projectId)->firstOrFail();
+
+        $eventQuery = TanggalPelaksanaanKegiatan::with([
             'employee',
             'sasaranPeserta.jenjang',
             'sasaranPeserta.satuanPeserta',
@@ -83,7 +83,12 @@ class SubmitPerencanaanProjectController extends Controller
             'daftarSdmNonPanitia',
             'kebutuhanEvent',
             'rundownTanggal',
-        ])->findOrFail($eventId);
+        ]);
+
+        $event = QueryUtils::applyAccessControl($eventQuery, 'programKerja')
+            ->where('id_program_kerja', $projectId)
+            ->where('id', $eventId)
+            ->firstOrFail();
 
         // Fetch the budgets specifically for this project and event
         // Eager load relationships to prevent N+1 query issues

@@ -17,7 +17,7 @@ class CetakPurchasingController extends Controller
      */
     public function cetakSatu($id)
     {
-        $record = ProgramKerja::with([
+        $query = ProgramKerja::with([
             'organization',
             'programKerjaInvestasi',
             'anggaranProgramKerja.itemAnggaran',
@@ -26,7 +26,9 @@ class CetakPurchasingController extends Controller
             'anggaranProgramKerja.satuanFrekuensi',
             'anggaranProgramKerja.satuanVolume',
             'tanggalPelaksanaanKegiatan',
-        ])->findOrFail($id);
+        ]);
+
+        $record = QueryUtils::applyAccessControl($query)->where('id', $id)->firstOrFail();
 
         $result = BudgetItemCounter::count($record->id);
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];

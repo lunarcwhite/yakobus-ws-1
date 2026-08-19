@@ -16,54 +16,45 @@ Route::redirect('/login', '/admin/login')->name('login');
 Route::get('/excel/seeder', [UtilityController::class, 'downloadSeederExcel']);
 Route::get('/excel/hari_libur', [UtilityController::class, 'downloadHariLiburExcel']);
 
-Route::get('/cetak-anggaran/{record}', [CetakDokumenController::class, 'cetakAnggaran'])->name('cetak.anggaran');
-Route::get('/cetak-kwitansi/{record}', [CetakDokumenController::class, 'cetakKwitansi'])->name('cetak.kwitansi');
-Route::get('/cetak-pengambilan-dana/{record}', [CetakDokumenController::class, 'cetakPengambilanDana'])->name('cetak.pengambilan-dana');
-Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
-Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
-Route::get('/cetak-lpj/{id}', [\App\Http\Controllers\Cetak\CetakLpjController::class, 'cetak'])->name('cetak.lpj');
-Route::get('/cetak-project-report/{id}', [\App\Http\Controllers\Cetak\CetakProjectReportController::class, 'cetak'])->name('cetak.project-report');
-Route::get('/cetak-group-cek/{record}', [CetakDokumenController::class, 'cetakGroupCek'])->name('cetak.group-cek');
-Route::get('/cetak-transfer-pengajuan/{record}', [CetakDokumenController::class, 'cetakTransferPengajuan'])->name('cetak.transfer-pengajuan');
-Route::get('/cetak-bukti-penerimaan/{record}', [CetakDokumenController::class, 'cetakBuktiPenerimaan'])->name('cetak.bukti-penerimaan');
-Route::get('/cetak-cash-in/{record}', [CetakDokumenController::class, 'cetakCashIn'])->name('cetak.cash-in');
-
-Route::get('/go-to-penjadwalan', [UtilityController::class, 'goToPenjadwalan'])
-    ->middleware('auth')
-    ->name('go.penjadwalan');
-
-Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'cetakRekap'])
-    ->name('program-kerja.cetak-rekap')
-    ->middleware(['auth']);
-
-Route::get('/program-kerja/cetak-rekap-latar-belakang', [CetakProgramKerjaController::class, 'cetakRekapLatarBelakang'])
-    ->name('program-kerja.cetak-rekap-latar-belakang')
-    ->middleware(['auth']);
-
-Route::get('/honor/cetak-rekap', [CetakHonorController::class, 'cetakRekap'])
-    ->name('honor.cetak-rekap')
-    ->middleware(['auth']);
-
-Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class, 'cetakInvestasi'])
-    ->name('program-kerja.cetak-investasi')
-    ->middleware(['auth']);
-
-Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
-    ->name('program-kerja.cetak-pengembangan-project')
-    ->middleware(['auth']);
-
-Route::get('/purchasing/cetak-satu/{id}', [CetakPurchasingController::class, 'cetakSatu'])
-    ->name('purchasing.cetak-satu')
-    ->middleware(['auth']);
-
-Route::get('/purchasing/cetak-semua', [CetakPurchasingController::class, 'cetakSemua'])
-    ->name('purchasing.cetak-semua')
-    ->middleware(['auth']);
-
-Route::get('/submit/perencanaan', [SubmitPerencanaanProjectController::class, 'submitPerencanaan'])->name('submit.perencanaan');
-Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::class, 'submitPerencanaanBudget'])->name('submit.perencanaan.budget');
-
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/cetak-anggaran/{record}', [CetakDokumenController::class, 'cetakAnggaran'])->name('cetak.anggaran');
+    Route::get('/cetak-kwitansi/{record}', [CetakDokumenController::class, 'cetakKwitansi'])->name('cetak.kwitansi');
+    Route::get('/cetak-pengambilan-dana/{record}', [CetakDokumenController::class, 'cetakPengambilanDana'])->name('cetak.pengambilan-dana');
+    Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
+    Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
+    Route::get('/cetak-lpj/{id}', [\App\Http\Controllers\Cetak\CetakLpjController::class, 'cetak'])->name('cetak.lpj');
+    Route::get('/cetak-project-report/{id}', [\App\Http\Controllers\Cetak\CetakProjectReportController::class, 'cetak'])->name('cetak.project-report');
+    Route::get('/cetak-group-cek/{record}', [CetakDokumenController::class, 'cetakGroupCek'])->name('cetak.group-cek');
+    Route::get('/cetak-transfer-pengajuan/{record}', [CetakDokumenController::class, 'cetakTransferPengajuan'])->name('cetak.transfer-pengajuan');
+    Route::get('/cetak-bukti-penerimaan/{record}', [CetakDokumenController::class, 'cetakBuktiPenerimaan'])->name('cetak.bukti-penerimaan');
+    Route::get('/cetak-cash-in/{record}', [CetakDokumenController::class, 'cetakCashIn'])->name('cetak.cash-in');
+
+    Route::get('/go-to-penjadwalan', [UtilityController::class, 'goToPenjadwalan'])->name('go.penjadwalan');
+
+    Route::get('/program-kerja/cetak-rekap', [CetakProgramKerjaController::class, 'cetakRekap'])
+        ->name('program-kerja.cetak-rekap');
+
+    Route::get('/program-kerja/cetak-rekap-latar-belakang', [CetakProgramKerjaController::class, 'cetakRekapLatarBelakang'])
+        ->name('program-kerja.cetak-rekap-latar-belakang');
+
+    Route::get('/honor/cetak-rekap', [CetakHonorController::class, 'cetakRekap'])
+        ->name('honor.cetak-rekap');
+
+    Route::get('/program-kerja/cetak-investasi', [CetakProgramKerjaInvestasi::class, 'cetakInvestasi'])
+        ->name('program-kerja.cetak-investasi');
+
+    Route::get('/program-kerja/cetak-pengembangan-project', [CetakProgramKerjaController::class, 'cetakPengembanganProject'])
+        ->name('program-kerja.cetak-pengembangan-project');
+
+    Route::get('/purchasing/cetak-satu/{id}', [CetakPurchasingController::class, 'cetakSatu'])
+        ->name('purchasing.cetak-satu');
+
+    Route::get('/purchasing/cetak-semua', [CetakPurchasingController::class, 'cetakSemua'])
+        ->name('purchasing.cetak-semua');
+
+    Route::get('/submit/perencanaan', [SubmitPerencanaanProjectController::class, 'submitPerencanaan'])->name('submit.perencanaan');
+    Route::get('/submit/perencanaan/budget', [SubmitPerencanaanProjectController::class, 'submitPerencanaanBudget'])->name('submit.perencanaan.budget');
+
     Route::get('/export/program-kerja-all', [CetakProgramKerjaController::class, 'exportSemuaProgramKerja'])
         ->name('export.program-kerja.all');
 
@@ -82,7 +73,15 @@ Route::middleware(['web', 'auth'])->group(function () {
     })->name('export.jadwal.download');
 
     Route::get('/export/sebaran-fase-event', function () {
+        $user = auth()->user();
         $orgId = request()->query('id_organization');
+
+        // Validasi Anti-IDOR: Non-admin tidak boleh sembarang query organisasi lain
+        if ($orgId && $user && ! $user->hasRole(['SUPER_ADMIN', 'PLH'])) {
+            if (! in_array((int) $orgId, array_map('intval', $user->organizationIds()))) {
+                $orgId = $user->organizationId();
+            }
+        }
 
         $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->with(['programKerja.organization', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);

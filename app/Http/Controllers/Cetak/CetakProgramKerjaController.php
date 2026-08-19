@@ -37,6 +37,9 @@ class CetakProgramKerjaController extends Controller
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');
+        if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
+            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
+        }
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);
@@ -50,6 +53,8 @@ class CetakProgramKerjaController extends Controller
             'anggaranProgramKerja',
             'tanggalPelaksanaanKegiatan',
         ]);
+
+        $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
 
         // Apply filter organization jika ada
         if ($filterOrganization && $filterOrganization != 'all') {
@@ -195,6 +200,9 @@ class CetakProgramKerjaController extends Controller
 
         // Ambil nilai filter dari request (tanpa filterInvestasi & filterBudgetPhase)
         $filterOrganization = $request->input('organization', 'all');
+        if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
+            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
+        }
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);
@@ -205,6 +213,8 @@ class CetakProgramKerjaController extends Controller
             'aktor.employee',
             'aktor.darci',
         ]);
+
+        $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
 
         // Apply filter organization jika ada
         if ($filterOrganization && $filterOrganization != 'all') {
@@ -323,8 +333,16 @@ class CetakProgramKerjaController extends Controller
 
     public function exportSemuaProgramKerja(Request $request)
     {
-        // 1. Ambil data dropdown (Ini dieksekusi terus untuk render view)
-        $organizations = Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+        $user = Auth::user();
+
+        // 1. Ambil data dropdown sesuai hak akses user
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+            $organizations = Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
+        } else {
+            $organizations = Organization::yangPerluDitampilkan()
+                ->whereIn('id', $user->organizationIds())
+                ->pluck('nama_organization', 'id');
+        }
 
         // 2. Cek apakah ini action untuk cetak PDF
         if ($request->has('cetak') && $request->cetak == 'pdf') {
@@ -334,7 +352,7 @@ class CetakProgramKerjaController extends Controller
             ini_set('memory_limit', '2G');
 
             // Pindahkan query data KE DALAM SINI agar tidak membebani load view halaman biasa
-            $programKerjas = ProgramKerja::with([
+            $query = ProgramKerja::with([
                 'tahunPelajaran',
                 'organization',
                 'programOrganization',
@@ -348,11 +366,18 @@ class CetakProgramKerjaController extends Controller
                 'aktor.employee',
                 'aktor.darci',
                 'aktor.peran',
-            ])
-                ->when($request->filled('id_organization'), function ($query) use ($request) {
-                    return $query->where('id_organization', $request->id_organization);
-                })
-                ->get();
+            ]);
+
+            $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
+
+            if ($request->filled('id_organization')) {
+                $requestedOrg = (int) $request->id_organization;
+                if ($user->hasRole(['PLH', 'SUPER_ADMIN']) || in_array($requestedOrg, array_map('intval', $user->organizationIds()), true)) {
+                    $query->where('id_organization', $requestedOrg);
+                }
+            }
+
+            $programKerjas = $query->get();
 
             // Ubah bagian pengecekan data kosong di Controller menjadi:
             if ($programKerjas->isEmpty()) {

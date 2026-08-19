@@ -33,12 +33,19 @@ class CetakHonorController extends Controller
 
         // Force organization filter if not admin/finance/plh
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-            $filterOrganization = $user->organizationId();
+            if ($filterOrganization !== 'all' && !$organizations->contains('id', (int)$filterOrganization)) {
+                $filterOrganization = $user->organizationId() ? (string)$user->organizationId() : 'all';
+            }
         }
 
         // Base query for approved honor reports
         $query = PengajuanHonor::query()
             ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+
+        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+            $allowedUnitNames = $organizations->pluck('nama_organization')->filter()->all();
+            $query->whereIn('unit', $allowedUnitNames);
+        }
 
         // Apply filters
         if ($filterOrganization && $filterOrganization != 'all') {

@@ -17,6 +17,18 @@ class CetakDokumenController extends Controller
 {
     public function cetakAnggaran(ProgramKerja $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! in_array((int) $record->id_organization, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen anggaran ini.');
+            }
+        }
+
         $record->load('updateAnggaranProgramKerja');
 
         $pdf = Pdf::loadView('pdf.anggaran-program', ['record' => $record])
@@ -39,10 +51,29 @@ class CetakDokumenController extends Controller
 
     public function cetakKwitansi(PengajuanAnggaranDiterima $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'pengajuanAnggaranDiambil',
             'pengajuanPencairanAnggaran.programKerja',
+            'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja',
+            'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $pencairan = $record->pengajuanPencairanAnggaran;
+            $orgId = $pencairan?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $pencairan?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $pencairan?->getOrganization()?->id;
+
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! $orgId || ! in_array((int) $orgId, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke kwitansi ini.');
+            }
+        }
 
         $amount = $record->pengajuanPencairanAnggaran?->total_pencairan ?? 0;
         $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
@@ -85,11 +116,28 @@ class CetakDokumenController extends Controller
 
     public function cetakPengambilanDana(PengajuanAnggaranDiambil $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
             'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $pencairan = $record->pengajuanPencairanAnggaran;
+            $orgId = $pencairan?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $pencairan?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $pencairan?->getOrganization()?->id;
+
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! $orgId || ! in_array((int) $orgId, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen pengambilan dana ini.');
+            }
+        }
 
         $parent = $record->pengajuanPencairanAnggaran;
 
@@ -172,11 +220,29 @@ class CetakDokumenController extends Controller
 
     public function cetakGroupCek(GroupCek $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja.organization',
             'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            $hasAccess = $record->pengajuanPencairanAnggaran()
+                ->where(function ($q) use ($userOrgIds) {
+                    $q->whereHas('tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds))
+                      ->orWhereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds));
+                })->exists();
+
+            if (! $hasAccess) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen group cek ini.');
+            }
+        }
 
         $pdf = Pdf::loadView('cetak.group-cek', ['record' => $record])
             ->setPaper('a4', 'landscape');
@@ -197,12 +263,28 @@ class CetakDokumenController extends Controller
 
     public function cetakTransferPengajuan(PengajuanPencairanAnggaran $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
             'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
             'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $orgId = $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->getOrganization()?->id;
+
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! $orgId || ! in_array((int) $orgId, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen pengajuan transfer ini.');
+            }
+        }
 
         $pdf = Pdf::loadView('cetak.transfer-pengajuan', ['record' => $record])
             ->setPaper('a5', 'landscape');
@@ -222,10 +304,29 @@ class CetakDokumenController extends Controller
 
     public function cetakBuktiPenerimaan(BuktiPenerimaan $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'cashIns.transferCashIn',
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            $hasAccess = $record->cashIns()
+                ->where(function ($q) use ($userOrgIds) {
+                    $q->whereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds))
+                      ->orWhereHas('pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds))
+                      ->orWhereHas('pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds));
+                })->exists();
+
+            if (! $hasAccess) {
+                abort(403, 'Anda tidak memiliki akses ke bukti penerimaan ini.');
+            }
+        }
 
         $pdf = Pdf::loadView('cetak.bukti-penerimaan', ['record' => $record])
             ->setPaper('a5', 'landscape');
@@ -246,12 +347,28 @@ class CetakDokumenController extends Controller
 
     public function cetakCashIn(CashIn $record)
     {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
         $record->load([
             'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
             'tanggalFrekuensiPelaksanaanProject.employee',
             'transferCashIn',
             'buktiPenerimaan',
         ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $orgId = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->pengajuanPencairanAnggaran?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->pengajuanPencairanAnggaran?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! $orgId || ! in_array((int) $orgId, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen cash in ini.');
+            }
+        }
 
         $amount = (float) ($record->jumlah_yang_dikembalikan ?? 0);
         $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
