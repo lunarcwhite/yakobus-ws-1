@@ -193,7 +193,8 @@ test('RekapHonorMatcher merges same person from different units (SMP and SMA) in
         ->and($rekapFresh->total_honor)->toBe(930000.0)
         ->and($rekapFresh->pelatih_id)->toBe('PL-88') // Auto-enriched
         ->and($rekapFresh->id_employee)->toBe($emp->id)
-        ->and($rekapFresh->unit_list)->toBe('SMP, SMA');
+        ->and($rekapFresh->unit_list)->toBe('SMP, SMA')
+        ->and($rekapFresh->in_out)->toBe('IN');
 });
 
 test('CetakHonorController per-individu combines multi-unit honors for the same person into one row', function () {
@@ -395,4 +396,64 @@ test('RekapHonorMatcher aggregates 3 units in same month and keeps different mon
     expect($rekapMonth9->total_honor)->toBe(500000.0)
         ->and($rekapMonth9->unit_list)->toBe('SMP');
 });
+
+test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed IN, OUT', function () {
+    // 1. IN only (transport = false)
+    $rIn = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'GURU INTERNAL',
+        'id_employee' => 1,
+    ]);
+    PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rIn->id,
+        'bulan' => 8,
+        'nama_employee' => 'GURU INTERNAL',
+        'transport' => false,
+        'fee' => 100000,
+        'total_amount' => 100000,
+    ]);
+    expect($rIn->fresh()->in_out)->toBe('IN');
+
+    // 2. OUT only (transport = true)
+    $rOut = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'PELATIH LUAR',
+        'pelatih_id' => 'PL-99',
+    ]);
+    PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rOut->id,
+        'bulan' => 8,
+        'nama_employee' => 'PELATIH LUAR',
+        'transport' => true,
+        'fee' => 100000,
+        'total_amount' => 160000,
+    ]);
+    expect($rOut->fresh()->in_out)->toBe('OUT');
+
+    // 3. Mixed IN and OUT
+    $rMixed = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'ORANG MULTI SUMBER',
+        'id_employee' => 2,
+        'pelatih_id' => 'PL-100',
+    ]);
+    PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rMixed->id,
+        'bulan' => 8,
+        'nama_employee' => 'ORANG MULTI SUMBER',
+        'transport' => false,
+        'fee' => 100000,
+        'total_amount' => 100000,
+    ]);
+    PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rMixed->id,
+        'bulan' => 8,
+        'nama_employee' => 'ORANG MULTI SUMBER',
+        'transport' => true,
+        'fee' => 100000,
+        'total_amount' => 160000,
+    ]);
+    expect($rMixed->fresh()->in_out)->toBe('IN, OUT');
+});
+
 

@@ -71,6 +71,33 @@ class RekapHonorPerOrang extends Model
     }
 
     /**
+     * Get the IN/OUT category for this rekap.
+     * IN: Internal Yayasan (transport = false / id_employee exists)
+     * OUT: External (transport = true / pelatih_id)
+     * If mixed across pengajuan honor: "IN, OUT"
+     */
+    public function getInOutAttribute(): string
+    {
+        $types = $this->pengajuanHonor->map(function ($ph) {
+            return $ph->transport ? 'OUT' : 'IN';
+        })->unique()->values();
+
+        if ($types->isNotEmpty()) {
+            return $types->implode(', ');
+        }
+
+        if ($this->id_employee) {
+            return 'IN';
+        }
+
+        if ($this->pelatih_id) {
+            return 'OUT';
+        }
+
+        return '-';
+    }
+
+    /**
      * Mutator to ensure nama is stored in uppercase
      */
     public function setNamaAttribute($value): void

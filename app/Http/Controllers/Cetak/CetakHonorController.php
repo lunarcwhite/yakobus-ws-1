@@ -87,10 +87,14 @@ class CetakHonorController extends Controller
                 $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
                 $unitList = $group->pluck('unit')->unique()->filter()->implode(', ');
                 $rawName = $first->nama_employee ?? $first->employee?->nama ?? '';
+                $inOutList = $group->map(function ($item) {
+                    return $item->transport ? 'OUT' : 'IN';
+                })->unique()->values()->implode(', ');
 
                 return (object)[
                     'id_employee' => $first->id_employee,
                     'nama_employee' => mb_strtoupper(trim($rawName), 'UTF-8'),
+                    'in_out' => $inOutList ?: ($first->id_employee ? 'IN' : 'OUT'),
                     'unit' => $unitList ?: ($first->unit ?? '-'),
                     'bulan' => $first->bulan,
                     'kegiatan_list' => $kegiatanList,
@@ -113,9 +117,13 @@ class CetakHonorController extends Controller
             })->map(function ($group) {
                 $first = $group->first();
                 $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
+                $inOutList = $group->map(function ($item) {
+                    return $item->transport ? 'OUT' : 'IN';
+                })->unique()->values()->implode(', ');
 
                 return (object)[
                     'kegiatan' => $first->kegiatan,
+                    'in_out' => $inOutList ?: 'IN',
                     'unit' => $first->unit,
                     'tanggal' => $first->tanggal,
                     'jumlah_penerima' => $group->pluck('id_employee')->unique()->count(),

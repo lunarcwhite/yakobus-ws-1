@@ -59,6 +59,16 @@ class RekapHonorPerOrangsTable
                         return $query->orderBy('id_organization', $direction);
                     }),
 
+                TextColumn::make('in_out')
+                    ->label('IN / OUT')
+                    ->badge()
+                    ->color(fn($state) => match ($state) {
+                        'IN' => 'success',
+                        'OUT' => 'info',
+                        default => 'warning',
+                    })
+                    ->alignCenter(),
+
                 TextColumn::make('total_pengajuan')
                     ->wrapHeader()
                     ->label('Jumlah Pengajuan')
@@ -161,6 +171,33 @@ class RekapHonorPerOrangsTable
                                     }
                                 });
                         });
+                    }),
+                SelectFilter::make('in_out')
+                    ->label('IN / OUT')
+                    ->options([
+                        'IN' => 'IN (Internal)',
+                        'OUT' => 'OUT (Eksternal)',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (empty($data['value'])) {
+                            return $query;
+                        }
+                        if ($data['value'] === 'IN') {
+                            return $query->where(function ($q) {
+                                $q->whereNotNull('id_employee')
+                                    ->orWhereHas('pengajuanHonor', fn($sub) => $sub->where('transport', false));
+                            });
+                        }
+                        if ($data['value'] === 'OUT') {
+                            return $query->where(function ($q) {
+                                $q->whereNull('id_employee')
+                                    ->where(function ($subQ) {
+                                        $subQ->whereNotNull('pelatih_id')
+                                            ->orWhereHas('pengajuanHonor', fn($sub) => $sub->where('transport', true));
+                                    });
+                            });
+                        }
+                        return $query;
                     }),
                 SelectFilter::make('status_pembayaran')
                     ->label('Status Pembayaran')
