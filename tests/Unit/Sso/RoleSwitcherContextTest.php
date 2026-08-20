@@ -158,3 +158,19 @@ it('tests super admin simulation mode with query utils scoping', function () {
 
     expect($sql)->toContain('id_organization');
 });
+
+it('renders livewire role switcher dropdown without multiple root elements exception', function () {
+    $user = User::create([
+        'name' => 'Multi Role User',
+        'email' => 'multi_livewire@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+
+    Auth::login($user);
+
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->assertStatus(200)
+        ->assertSee('Semua Peran');
+});
+
