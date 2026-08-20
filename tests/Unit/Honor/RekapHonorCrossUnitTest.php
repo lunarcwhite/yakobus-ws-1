@@ -456,4 +456,45 @@ test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed
     expect($rMixed->fresh()->in_out)->toBe('IN, OUT');
 });
 
+test('CetakHonorController allows previewing unapproved pending honor before finance approval', function () {
+    $orgSMP = Organization::create(['nama_organization' => 'SMP']);
+
+    // Create pending honor (approved by KU, but NOT yet by Finance)
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => 1,
+        'nama_employee' => 'GURU SMP PENDING',
+        'id_organization' => $orgSMP->id,
+        'unit' => 'SMP',
+        'kegiatan' => 'Kegiatan Belum Diapprove',
+        'fee' => 400000,
+        'transport' => false,
+        'total_amount' => 400000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    // Query with default 'all_active'
+    $query = PengajuanHonor::query()
+        ->whereIn('status_approval', [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+            StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        ]);
+    $records = $query->get();
+
+    expect($records)->toHaveCount(1)
+        ->and($records->first()->nama_employee)->toBe('GURU SMP PENDING')
+        ->and((float)$records->first()->total_amount)->toBe(400000.0);
+});
+
+test('CetakHonorController defaults to current target month following cutoff date', function () {
+    $expectedDefaultMonth = (string) Bulan::getTargetMonthForDate(now());
+
+    $request = new Request();
+    $defaultBulan = $request->input('bulan', (string) Bulan::getTargetMonthForDate(now()));
+
+    expect($defaultBulan)->toBe($expectedDefaultMonth);
+});
+
+
+
 

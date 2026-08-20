@@ -51,7 +51,10 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             : "CONCAT(COALESCE(tahun, ''), '-', bulan, '-', COALESCE(unit, ''))";
 
         $subquery = DB::table('pengajuan_honors')
-            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
+            ->whereIn('status_approval', [
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+                StatusApprovalProposal::DIAPPROVE_FINANCE->value
+            ])
             ->select([
                 'bulan',
                 'tahun',

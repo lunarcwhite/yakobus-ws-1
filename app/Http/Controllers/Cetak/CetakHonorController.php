@@ -27,9 +27,11 @@ class CetakHonorController extends Controller
         }
 
         // Get filter inputs
+        $defaultBulan = (string) Bulan::getTargetMonthForDate(now());
         $filterFormat = $request->input('format', 'per-kegiatan');
-        $filterBulan = $request->input('bulan', 'all');
+        $filterBulan = $request->input('bulan', $defaultBulan);
         $filterOrganization = $request->input('organization', 'all');
+        $filterStatus = $request->input('status', 'all_active');
 
         // Force organization filter if not admin/finance/plh
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
@@ -38,9 +40,20 @@ class CetakHonorController extends Controller
             }
         }
 
-        // Base query for approved honor reports
-        $query = PengajuanHonor::query()
-            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+        // Base query for honor reports
+        $query = PengajuanHonor::query();
+
+        if ($filterStatus === 'approved_finance') {
+            $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+        } elseif ($filterStatus === 'pending_finance') {
+            $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value);
+        } else {
+            // all_active default: includes pending finance (approved by KU) and approved finance
+            $query->whereIn('status_approval', [
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+                StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+            ]);
+        }
 
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
             $allowedUnitNames = $organizations->pluck('nama_organization')->filter()->all();
@@ -144,9 +157,17 @@ class CetakHonorController extends Controller
 
         // Check if PDF generation is requested
         if ($request->has('cetak') && $request->cetak === 'pdf') {
+            $statusLabel = match ($filterStatus) {
+                'approved_finance' => 'Hanya Approved Keuangan',
+                'pending_finance' => 'Menunggu Approval Keuangan (Pending)',
+                default => 'Semua (Pending & Approved Keuangan)',
+            };
+
             $data = [
                 'records' => $records,
                 'format' => $filterFormat,
+                'status' => $statusLabel,
+                'filterStatus' => $filterStatus,
                 'bulan' => $filterBulan != 'all' ? Bulan::fromInt((int)$filterBulan) : 'Semua Bulan',
                 'unit' => $filterOrganization != 'all' ? (Organization::find($filterOrganization)->nama_organization ?? 'Semua Unit') : 'Semua Unit',
             ];
@@ -168,6 +189,7 @@ class CetakHonorController extends Controller
             'filterFormat' => $filterFormat,
             'filterBulan' => $filterBulan,
             'filterOrganization' => $filterOrganization,
+            'filterStatus' => $filterStatus,
         ]);
     }
 }

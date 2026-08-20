@@ -316,6 +316,15 @@
                             @endforeach
                         </select>
                     </div>
+
+                    <div class="form-group">
+                        <label for="status">Status Approval</label>
+                        <select name="status" id="status">
+                            <option value="all_active" {{ ($filterStatus ?? 'all_active') === 'all_active' ? 'selected' : '' }}>Semua (Pending & Approved)</option>
+                            <option value="approved_finance" {{ ($filterStatus ?? '') === 'approved_finance' ? 'selected' : '' }}>Hanya Approved Keuangan</option>
+                            <option value="pending_finance" {{ ($filterStatus ?? '') === 'pending_finance' ? 'selected' : '' }}>Menunggu Approval Keuangan (Pending)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="btn-container">
@@ -480,7 +489,10 @@
         function resetForm() {
             document.getElementById('format').value = 'per-kegiatan';
             document.getElementById('organization').value = 'all';
-            document.getElementById('bulan').value = 'all';
+            document.getElementById('bulan').value = '{{ \App\Enums\Bulan::getTargetMonthForDate(now()) }}';
+            if (document.getElementById('status')) {
+                document.getElementById('status').value = 'all_active';
+            }
             document.getElementById('filterForm').submit();
         }
 
@@ -489,11 +501,13 @@
             const format = document.getElementById('format').value;
             const organization = document.getElementById('organization').value;
             const bulan = document.getElementById('bulan').value;
+            const status = document.getElementById('status') ? document.getElementById('status').value : 'all_active';
 
             const url = new URL(form.action);
             url.searchParams.set('format', format);
             url.searchParams.set('organization', organization);
             url.searchParams.set('bulan', bulan);
+            url.searchParams.set('status', status);
             url.searchParams.set('cetak', 'pdf');
 
             window.open(url.toString(), '_blank');
