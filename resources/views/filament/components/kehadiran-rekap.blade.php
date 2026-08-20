@@ -1,14 +1,15 @@
 @php
+    $record = $record ?? (isset($getRecord) && is_callable($getRecord) ? $getRecord() : null);
     if (!isset($rekap)) {
-        $record = $getRecord();
-        $rekap = $record->rincianPeserta()
+        $rekap = $record ? $record->rincianPeserta()
             ->select('id_kategori_aktor', 'jenjang')
             ->selectRaw('count(*) as target')
             ->selectRaw('sum(case when kehadiran = 1 then 1 else 0 end) as aktual')
             ->groupBy('id_kategori_aktor', 'jenjang')
             ->with('kategoriAktor')
-            ->get();
+            ->get() : collect([]);
     }
+    $hasProof = $record && !empty($record->bukti_kehadiran);
 @endphp
 
 <div class="rekap-container">
@@ -54,6 +55,47 @@
             width: 20px;
             height: 20px;
             color: #3b82f6;
+        }
+
+        .linimasa-notice {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.4;
+            margin-bottom: 16px;
+        }
+
+        .linimasa-notice-success {
+            background-color: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #065f46;
+        }
+
+        .dark .linimasa-notice-success {
+            background-color: rgba(6, 95, 70, 0.2);
+            border-color: rgba(167, 243, 208, 0.3);
+            color: #6ee7b7;
+        }
+
+        .linimasa-notice-info {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+        }
+
+        .dark .linimasa-notice-info {
+            background-color: rgba(30, 64, 175, 0.2);
+            border-color: rgba(191, 219, 254, 0.3);
+            color: #93c5fd;
+        }
+
+        .linimasa-notice-icon {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
         }
 
         .rekap-table-wrapper {
@@ -148,6 +190,26 @@
             Rekap Jumlah Kehadiran
         </h3>
     </div>
+
+    @if($hasProof)
+        <div class="linimasa-notice linimasa-notice-success">
+            <svg class="linimasa-notice-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+                <strong>Bukti Kehadiran Terunggah:</strong> Kegiatan linimasa <em>"Update kehadiran peserta"</em> telah berstatus <strong>Selesai</strong> (Aktual Selesai: Ya).
+            </div>
+        </div>
+    @else
+        <div class="linimasa-notice linimasa-notice-info">
+            <svg class="linimasa-notice-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+                <strong>Syarat Penyelesaian Linimasa:</strong> Silakan klik tombol <strong>"Upload Bukti Kehadiran"</strong> di atas untuk mengunggah berkas bukti absensi peserta agar kegiatan <em>"Update kehadiran peserta"</em> di linimasa otomatis berstatus <strong>Selesai (Aktual Selesai: Ya)</strong>.
+            </div>
+        </div>
+    @endif
 
     @if($rekap->isEmpty())
     <p class="rekap-empty">Belum ada data peserta untuk menghitung rekap.</p>

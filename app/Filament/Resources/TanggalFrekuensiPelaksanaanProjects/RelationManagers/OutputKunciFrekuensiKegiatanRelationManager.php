@@ -52,7 +52,8 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                 Textarea::make('output_kunci')
                     ->label('Output Kunci')
                     ->rows(3),
-                TextInput::make('aktual')
+                Textarea::make('aktual')
+                    ->rows(3)
                     ->label('Aktual'),
                 FileUpload::make('attachment')
                     ->label('Attachment')

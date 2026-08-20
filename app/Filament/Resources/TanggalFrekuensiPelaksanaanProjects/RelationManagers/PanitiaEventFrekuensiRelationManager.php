@@ -201,6 +201,12 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                Action::make('cetak_panitia')
+                    ->label('Cetak Susunan Panitia')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->url(fn() => route('cetak.panitia', $this->getOwnerRecord()->id))
+                    ->openUrlInNewTab(),
                 CreateAction::make()
                     ->label('Tambah panitia')
                     ->after(fn() => $this->updateLinimasa()),

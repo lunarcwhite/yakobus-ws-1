@@ -210,6 +210,12 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                Action::make('cetak_sdm')
+                    ->label('Cetak Daftar SDM')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->url(fn() => route('cetak.sdm', $this->getOwnerRecord()->id))
+                    ->openUrlInNewTab(),
                 CreateAction::make()
                     ->label('Tambah SDM')
                     ->after(fn() => $this->updateLinimasa()),

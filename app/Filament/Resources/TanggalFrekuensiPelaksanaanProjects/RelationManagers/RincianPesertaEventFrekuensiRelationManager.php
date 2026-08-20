@@ -154,6 +154,12 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                Action::make('cetak_peserta')
+                    ->label('Cetak Daftar Peserta')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->url(fn() => route('cetak.peserta', $this->getOwnerRecord()->id))
+                    ->openUrlInNewTab(),
                 Action::make('tarikDataSiswa')
                     ->label('Tarik Data Siswa')
                     ->icon('heroicon-m-arrow-down-tray')

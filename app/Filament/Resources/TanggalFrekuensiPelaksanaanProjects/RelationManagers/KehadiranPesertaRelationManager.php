@@ -121,6 +121,7 @@ class KehadiranPesertaRelationManager extends RelationManager
                     ->form([
                         FileUpload::make('bukti_kehadiran')
                             ->label('Upload File (bukti kehadiran)')
+                            ->helperText('Unggah file dokumen/foto bukti absensi kehadiran peserta. Mengunggah bukti kehadiran akan otomatis menyelesaikan kegiatan linimasa.')
                             ->directory('bukti-kehadiran')
                             ->disk('public')
                             ->required()

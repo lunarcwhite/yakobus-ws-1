@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Cetak\CetakKebutuhanController;
 use App\Http\Controllers\Cetak\CetakRundownController;
+use App\Http\Controllers\Cetak\CetakPesertaController;
+use App\Http\Controllers\Cetak\CetakPanitiaController;
+use App\Http\Controllers\Cetak\CetakSdmController;
 use App\Http\Controllers\Cetak\CetakProgramKerjaController;
 use App\Http\Controllers\Cetak\CetakProgramKerjaInvestasi;
 use App\Http\Controllers\Cetak\CetakHonorController;
@@ -22,6 +25,9 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/cetak-pengambilan-dana/{record}', [CetakDokumenController::class, 'cetakPengambilanDana'])->name('cetak.pengambilan-dana');
     Route::get('/cetak-kebutuhan/{id}', [CetakKebutuhanController::class, 'cetak'])->name('cetak.kebutuhan');
     Route::get('/cetak-rundown/{id}', [CetakRundownController::class, 'cetak'])->name('cetak.rundown');
+    Route::get('/cetak-peserta/{id}', [CetakPesertaController::class, 'cetak'])->name('cetak.peserta');
+    Route::get('/cetak-panitia/{id}', [CetakPanitiaController::class, 'cetak'])->name('cetak.panitia');
+    Route::get('/cetak-sdm/{id}', [CetakSdmController::class, 'cetak'])->name('cetak.sdm');
     Route::get('/cetak-lpj/{id}', [\App\Http\Controllers\Cetak\CetakLpjController::class, 'cetak'])->name('cetak.lpj');
     Route::get('/cetak-project-report/{id}', [\App\Http\Controllers\Cetak\CetakProjectReportController::class, 'cetak'])->name('cetak.project-report');
     Route::get('/cetak-group-cek/{record}', [CetakDokumenController::class, 'cetakGroupCek'])->name('cetak.group-cek');

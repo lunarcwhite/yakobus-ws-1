@@ -818,6 +818,9 @@ it('unauthenticated guest is redirected to login when accessing cetak and export
     $this->get('/cetak-pengambilan-dana/1')->assertRedirect(route('login'));
     $this->get('/cetak-kebutuhan/1')->assertRedirect(route('login'));
     $this->get('/cetak-rundown/1')->assertRedirect(route('login'));
+    $this->get('/cetak-peserta/1')->assertRedirect(route('login'));
+    $this->get('/cetak-panitia/1')->assertRedirect(route('login'));
+    $this->get('/cetak-sdm/1')->assertRedirect(route('login'));
     $this->get('/cetak-lpj/1')->assertRedirect(route('login'));
     $this->get('/cetak-project-report/1')->assertRedirect(route('login'));
     $this->get('/cetak-group-cek/1')->assertRedirect(route('login'));
@@ -888,7 +891,19 @@ it('prevents IDOR single record access across different units for non-super-admi
     $response = $this->actingAs($userA)->get("/cetak-rundown/{$freqB->id}");
     expect($response->status())->toBe(404);
 
-    // 5. User A cannot access Unit B's Cetak LPJ
+    // 5. User A cannot access Unit B's Cetak Peserta
+    $response = $this->actingAs($userA)->get("/cetak-peserta/{$freqB->id}");
+    expect($response->status())->toBe(404);
+
+    // 6. User A cannot access Unit B's Cetak Panitia
+    $response = $this->actingAs($userA)->get("/cetak-panitia/{$freqB->id}");
+    expect($response->status())->toBe(404);
+
+    // 7. User A cannot access Unit B's Cetak SDM
+    $response = $this->actingAs($userA)->get("/cetak-sdm/{$freqB->id}");
+    expect($response->status())->toBe(404);
+
+    // 8. User A cannot access Unit B's Cetak LPJ
     $response = $this->actingAs($userA)->get("/cetak-lpj/{$freqB->id}");
     expect($response->status())->toBe(404);
 
