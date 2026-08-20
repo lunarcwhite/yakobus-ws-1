@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Utils\Database\QueryUtils;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
 
 class CetakPesertaController extends Controller
 {
-    public function cetak($id)
+    public function cetak(Request $request, $id)
     {
         $query = TanggalFrekuensiPelaksanaanProject::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -21,9 +22,12 @@ class CetakPesertaController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
+        $formatKehadiran = $request->query('format_kehadiran', 'none');
+
         $pdf = Pdf::loadView('pdf.peserta', [
             'record' => $record,
             'title' => 'Daftar Peserta Event',
+            'formatKehadiran' => $formatKehadiran,
         ]);
 
         $pdf->setPaper('a4', 'portrait');

@@ -137,6 +137,27 @@
             font-weight: bold;
             font-size: 10px;
         }
+
+        .checkbox-box {
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid #334155;
+            border-radius: 2px;
+            display: inline-block;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #15803d;
+        }
+
+        .ttd-box {
+            min-height: 18px;
+            font-size: 9px;
+            color: #475569;
+            padding-top: 2px;
+        }
     </style>
 </head>
 
@@ -182,15 +203,29 @@
 
     @php
         $sdms = $record->daftarSdmPersiapan;
+        $formatKehadiran = $formatKehadiran ?? 'none';
+        $globalSdmIndex = 0;
     @endphp
 
     <table class="data-table">
         <thead>
             <tr>
                 <th style="width: 5%;" class="text-center">No</th>
-                <th style="width: 25%;">Peran SDM</th>
-                <th style="width: 30%;">Aktor / Pelaksana</th>
-                <th style="width: 40%;">Deskripsi Tugas</th>
+                @if($formatKehadiran === 'checklist')
+                    <th style="width: 20%;">Peran SDM</th>
+                    <th style="width: 25%;">Aktor / Pelaksana</th>
+                    <th style="width: 15%;" class="text-center">Kehadiran</th>
+                    <th style="width: 35%;">Deskripsi Tugas</th>
+                @elseif($formatKehadiran === 'ttd')
+                    <th style="width: 18%;">Peran SDM</th>
+                    <th style="width: 22%;">Aktor / Pelaksana</th>
+                    <th style="width: 25%;">Tanda Tangan / Paraf</th>
+                    <th style="width: 30%;">Deskripsi Tugas</th>
+                @else
+                    <th style="width: 25%;">Peran SDM</th>
+                    <th style="width: 30%;">Aktor / Pelaksana</th>
+                    <th style="width: 40%;">Deskripsi Tugas</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -209,11 +244,43 @@
                         <span style="color: #94a3b8; font-style: italic;">Belum ada aktor</span>
                     @endif
                 </td>
+                @if($formatKehadiran === 'checklist')
+                    <td class="text-center">
+                        @if($item->aktorSdmPersiapan->isNotEmpty())
+                            @foreach($item->aktorSdmPersiapan as $aktor)
+                                <div style="margin-bottom: 4px;">
+                                    <div class="checkbox-box">
+                                        @if($aktor->kehadiran)
+                                            &#10003;
+                                        @else
+                                            &nbsp;
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        @else
+                            -
+                        @endif
+                    </td>
+                @elseif($formatKehadiran === 'ttd')
+                    <td>
+                        @if($item->aktorSdmPersiapan->isNotEmpty())
+                            @foreach($item->aktorSdmPersiapan as $aktor)
+                                @php $globalSdmIndex++; @endphp
+                                <div class="ttd-box" style="margin-bottom: 4px; {{ $globalSdmIndex % 2 === 1 ? 'text-align: left; padding-left: 2px;' : 'text-align: right; padding-right: 8px;' }}">
+                                    {{ $globalSdmIndex }}. ............................
+                                </div>
+                            @endforeach
+                        @else
+                            -
+                        @endif
+                    </td>
+                @endif
                 <td>{!! nl2br(e($item->tugas ?: '-')) !!}</td>
             </tr>
             @empty
             <tr>
-                <td colspan="4" class="text-center" style="font-style: italic; color: #64748b; padding: 12px;">
+                <td colspan="{{ $formatKehadiran !== 'none' ? 5 : 4 }}" class="text-center" style="font-style: italic; color: #64748b; padding: 12px;">
                     Belum ada data SDM bukan panitia.
                 </td>
             </tr>

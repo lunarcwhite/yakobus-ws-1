@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationMan
 
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Radio;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -158,8 +159,28 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->label('Cetak Daftar Peserta')
                     ->icon('heroicon-o-printer')
                     ->color('info')
-                    ->url(fn() => route('cetak.peserta', $this->getOwnerRecord()->id))
-                    ->openUrlInNewTab(),
+                    ->modalHeading('Opsi Cetak Daftar Peserta')
+                    ->modalDescription('Pilih format kolom kehadiran yang ingin ditampilkan pada dokumen cetak PDF.')
+                    ->modalSubmitActionLabel('Cetak PDF')
+                    ->form([
+                        Radio::make('format_kehadiran')
+                            ->label('Format Kolom Kehadiran')
+                            ->options([
+                                'none' => 'Tanpa Kolom Kehadiran',
+                                'checklist' => 'Kolom Ceklis Kehadiran (Kotak Centang / Checklist)',
+                                'ttd' => 'Kolom Tanda Tangan / Paraf Kehadiran',
+                            ])
+                            ->default('none')
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        $url = route('cetak.peserta', [
+                            'id' => $this->getOwnerRecord()->id,
+                            'format_kehadiran' => $data['format_kehadiran'] ?? 'none',
+                        ]);
+
+                        $this->js("window.open('{$url}', '_blank')");
+                    }),
                 Action::make('tarikDataSiswa')
                     ->label('Tarik Data Siswa')
                     ->icon('heroicon-m-arrow-down-tray')

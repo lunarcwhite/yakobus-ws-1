@@ -13,6 +13,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -205,8 +206,28 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                     ->label('Cetak Susunan Panitia')
                     ->icon('heroicon-o-printer')
                     ->color('info')
-                    ->url(fn() => route('cetak.panitia', $this->getOwnerRecord()->id))
-                    ->openUrlInNewTab(),
+                    ->modalHeading('Opsi Cetak Susunan Panitia')
+                    ->modalDescription('Pilih format kolom kehadiran yang ingin ditampilkan pada dokumen cetak PDF.')
+                    ->modalSubmitActionLabel('Cetak PDF')
+                    ->form([
+                        Radio::make('format_kehadiran')
+                            ->label('Format Kolom Kehadiran')
+                            ->options([
+                                'none' => 'Tanpa Kolom Kehadiran',
+                                'checklist' => 'Kolom Ceklis Kehadiran (Kotak Centang / Checklist)',
+                                'ttd' => 'Kolom Tanda Tangan / Paraf Kehadiran',
+                            ])
+                            ->default('none')
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        $url = route('cetak.panitia', [
+                            'id' => $this->getOwnerRecord()->id,
+                            'format_kehadiran' => $data['format_kehadiran'] ?? 'none',
+                        ]);
+
+                        $this->js("window.open('{$url}', '_blank')");
+                    }),
                 CreateAction::make()
                     ->label('Tambah panitia')
                     ->after(fn() => $this->updateLinimasa()),

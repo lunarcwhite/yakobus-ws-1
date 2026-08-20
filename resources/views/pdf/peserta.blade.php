@@ -75,16 +75,6 @@
             color: #1e293b;
         }
 
-        .section-title {
-            font-size: 12px;
-            font-weight: bold;
-            margin-top: 15px;
-            margin-bottom: 6px;
-            color: #1e3a8a;
-            border-left: 3px solid #2563eb;
-            padding-left: 6px;
-        }
-
         .data-table {
             width: 100%;
             border-collapse: collapse;
@@ -138,6 +128,27 @@
             font-weight: bold;
             font-size: 10px;
         }
+
+        .checkbox-box {
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid #334155;
+            border-radius: 2px;
+            display: inline-block;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #15803d;
+        }
+
+        .ttd-box {
+            min-height: 22px;
+            font-size: 9.5px;
+            color: #475569;
+            padding-top: 4px;
+        }
     </style>
 </head>
 
@@ -183,16 +194,31 @@
 
     @php
         $pesertas = $record->rincianPeserta;
+        $formatKehadiran = $formatKehadiran ?? 'none';
     @endphp
 
     <table class="data-table">
         <thead>
             <tr>
                 <th style="width: 5%;" class="text-center">No</th>
-                <th style="width: 25%;">Kategori Peserta</th>
-                <th style="width: 15%;">Jenjang</th>
-                <th style="width: 20%;">Unit / Rombel</th>
-                <th style="width: 35%;">Nama Peserta</th>
+                @if($formatKehadiran === 'checklist')
+                    <th style="width: 22%;">Kategori Peserta</th>
+                    <th style="width: 13%;">Jenjang</th>
+                    <th style="width: 18%;">Unit / Rombel</th>
+                    <th style="width: 28%;">Nama Peserta</th>
+                    <th style="width: 14%;" class="text-center">Kehadiran</th>
+                @elseif($formatKehadiran === 'ttd')
+                    <th style="width: 20%;">Kategori Peserta</th>
+                    <th style="width: 12%;">Jenjang</th>
+                    <th style="width: 16%;">Unit / Rombel</th>
+                    <th style="width: 27%;">Nama Peserta</th>
+                    <th style="width: 20%;">Tanda Tangan / Paraf</th>
+                @else
+                    <th style="width: 25%;">Kategori Peserta</th>
+                    <th style="width: 15%;">Jenjang</th>
+                    <th style="width: 20%;">Unit / Rombel</th>
+                    <th style="width: 35%;">Nama Peserta</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -203,10 +229,27 @@
                 <td>{{ $item->jenjang ?? '-' }}</td>
                 <td>{{ $item->unit ?? '-' }}</td>
                 <td><strong>{{ $item->nama_peserta ?? '-' }}</strong></td>
+                @if($formatKehadiran === 'checklist')
+                    <td class="text-center">
+                        <div class="checkbox-box">
+                            @if($item->kehadiran)
+                                &#10003;
+                            @else
+                                &nbsp;
+                            @endif
+                        </div>
+                    </td>
+                @elseif($formatKehadiran === 'ttd')
+                    <td>
+                        <div class="ttd-box" style="{{ $index % 2 === 0 ? 'text-align: left; padding-left: 4px;' : 'text-align: right; padding-right: 15px;' }}">
+                            {{ $index + 1 }}. ............................
+                        </div>
+                    </td>
+                @endif
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="text-center" style="font-style: italic; color: #64748b; padding: 12px;">
+                <td colspan="{{ $formatKehadiran !== 'none' ? 6 : 5 }}" class="text-center" style="font-style: italic; color: #64748b; padding: 12px;">
                     Belum ada data rincian peserta.
                 </td>
             </tr>

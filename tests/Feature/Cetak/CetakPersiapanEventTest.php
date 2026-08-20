@@ -381,13 +381,23 @@ test('authorized unit user can print daftar peserta in a4 portrait pdf', functio
         'unit' => '7A',
     ]);
 
-    $response = $this->actingAs($user)->get(route('cetak.peserta', $freq->id));
+    // 1. Default (none)
+    $responseDefault = $this->actingAs($user)->get(route('cetak.peserta', $freq->id));
+    expect($responseDefault->status())->toBe(200)
+        ->and($responseDefault->headers->get('content-type'))->toBe('application/pdf');
 
-    expect($response->status())->toBe(200)
-        ->and($response->headers->get('content-type'))->toBe('application/pdf');
+    // 2. Checklist option
+    $responseChecklist = $this->actingAs($user)->get(route('cetak.peserta', ['id' => $freq->id, 'format_kehadiran' => 'checklist']));
+    expect($responseChecklist->status())->toBe(200)
+        ->and($responseChecklist->headers->get('content-type'))->toBe('application/pdf');
+
+    // 3. TTD option
+    $responseTtd = $this->actingAs($user)->get(route('cetak.peserta', ['id' => $freq->id, 'format_kehadiran' => 'ttd']));
+    expect($responseTtd->status())->toBe(200)
+        ->and($responseTtd->headers->get('content-type'))->toBe('application/pdf');
 });
 
-test('authorized unit user can print susunan panitia in a4 portrait pdf', function () {
+test('authorized unit user can print susunan panitia in a4 portrait pdf with all attendance options', function () {
     $org = Organization::create(['nama_organization' => 'SMA']);
     $tahun = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
 
@@ -434,13 +444,23 @@ test('authorized unit user can print susunan panitia in a4 portrait pdf', functi
         'id_employee' => $emp->id,
     ]);
 
-    $response = $this->actingAs($user)->get(route('cetak.panitia', $freq->id));
+    // 1. Default (none)
+    $responseDefault = $this->actingAs($user)->get(route('cetak.panitia', $freq->id));
+    expect($responseDefault->status())->toBe(200)
+        ->and($responseDefault->headers->get('content-type'))->toBe('application/pdf');
 
-    expect($response->status())->toBe(200)
-        ->and($response->headers->get('content-type'))->toBe('application/pdf');
+    // 2. Checklist option
+    $responseChecklist = $this->actingAs($user)->get(route('cetak.panitia', ['id' => $freq->id, 'format_kehadiran' => 'checklist']));
+    expect($responseChecklist->status())->toBe(200)
+        ->and($responseChecklist->headers->get('content-type'))->toBe('application/pdf');
+
+    // 3. TTD option
+    $responseTtd = $this->actingAs($user)->get(route('cetak.panitia', ['id' => $freq->id, 'format_kehadiran' => 'ttd']));
+    expect($responseTtd->status())->toBe(200)
+        ->and($responseTtd->headers->get('content-type'))->toBe('application/pdf');
 });
 
-test('authorized unit user can print daftar sdm non panitia in a4 portrait pdf', function () {
+test('authorized unit user can print daftar sdm non panitia in a4 portrait pdf with all attendance options', function () {
     $org = Organization::create(['nama_organization' => 'SD']);
     $tahun = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
 
@@ -481,8 +501,18 @@ test('authorized unit user can print daftar sdm non panitia in a4 portrait pdf',
         'nama' => 'Joko Sound',
     ]);
 
-    $response = $this->actingAs($user)->get(route('cetak.sdm', $freq->id));
+    // 1. Default (none)
+    $responseDefault = $this->actingAs($user)->get(route('cetak.sdm', $freq->id));
+    expect($responseDefault->status())->toBe(200)
+        ->and($responseDefault->headers->get('content-type'))->toBe('application/pdf');
 
-    expect($response->status())->toBe(200)
-        ->and($response->headers->get('content-type'))->toBe('application/pdf');
+    // 2. Checklist option
+    $responseChecklist = $this->actingAs($user)->get(route('cetak.sdm', ['id' => $freq->id, 'format_kehadiran' => 'checklist']));
+    expect($responseChecklist->status())->toBe(200)
+        ->and($responseChecklist->headers->get('content-type'))->toBe('application/pdf');
+
+    // 3. TTD option
+    $responseTtd = $this->actingAs($user)->get(route('cetak.sdm', ['id' => $freq->id, 'format_kehadiran' => 'ttd']));
+    expect($responseTtd->status())->toBe(200)
+        ->and($responseTtd->headers->get('content-type'))->toBe('application/pdf');
 });
