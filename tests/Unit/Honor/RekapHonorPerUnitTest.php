@@ -54,6 +54,14 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::dropIfExists('tahun_pelajaran');
+    Schema::create('tahun_pelajaran', function (Blueprint $table) {
+        $table->id();
+        $table->string('tahun_pelajaran', 9)->nullable();
+        $table->boolean('is_active')->default(true);
+        $table->timestamps();
+    });
+
     Schema::dropIfExists('fee_transports');
     Schema::create('fee_transports', function (Blueprint $table) {
         $table->id();
@@ -108,7 +116,30 @@ test('RekapHonorPerUnit navigation access policy works for authorized roles', fu
     expect(RekapHonorPerUnit::shouldRegisterNavigation())->toBeFalse();
 });
 
-test('RekapHonorPerUnit table is configured without pagination and with academic year month ordering', function () {
+test('TahunPelajaran model helper methods work correctly', function () {
+    \App\Models\TahunPelajaran::create([
+        'id' => 1,
+        'tahun_pelajaran' => '2025/2026',
+        'is_active' => false,
+    ]);
+    $activeTp = \App\Models\TahunPelajaran::create([
+        'id' => 2,
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    expect(\App\Models\TahunPelajaran::getActive()->id)->toBe(2)
+        ->and($activeTp->getStartYear())->toBe(2026)
+        ->and($activeTp->getEndYear())->toBe(2027);
+});
+
+test('RekapHonorPerUnit table is configured with active TahunPelajaran filter and academic year ordering', function () {
+    \App\Models\TahunPelajaran::create([
+        'id' => 1,
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
     $page = new RekapHonorPerUnit();
     $table = $page->table(Table::make($page));
 
@@ -117,6 +148,11 @@ test('RekapHonorPerUnit table is configured without pagination and with academic
 
     // Default group must be bulan
     expect($table->getDefaultGroup()->getId())->toBe('bulan');
+
+    // Filter tahun_pelajaran_id must default to active TahunPelajaran
+    $tpFilter = $table->getFilter('tahun_pelajaran_id');
+    expect($tpFilter)->not->toBeNull()
+        ->and($tpFilter->getDefaultState())->toBe(1);
 
     // Filter bulan must use academic year options (starts with Juli / 7)
     $bulanFilter = $table->getFilter('bulan');
@@ -131,6 +167,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     // Create pengajuan honor records for different months and units
     PengajuanHonor::create([
         'bulan' => '7', // Juli
+        'tahun' => 2026,
         'unit' => 'SMA',
         'fee' => 100000,
         'transport' => 0,
@@ -139,6 +176,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     ]);
     PengajuanHonor::create([
         'bulan' => '7', // Juli
+        'tahun' => 2026,
         'unit' => 'SMA',
         'fee' => 200000,
         'transport' => 1,
@@ -147,6 +185,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     ]);
     PengajuanHonor::create([
         'bulan' => '8', // Agustus
+        'tahun' => 2026,
         'unit' => 'SMP',
         'fee' => 150000,
         'transport' => 0,
@@ -155,6 +194,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     ]);
     PengajuanHonor::create([
         'bulan' => '1', // Januari (second semester)
+        'tahun' => 2027,
         'unit' => 'TK',
         'fee' => 120000,
         'transport' => 0,
@@ -164,6 +204,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     // Record that is NOT yet approved by finance -> should NOT appear
     PengajuanHonor::create([
         'bulan' => '8',
+        'tahun' => 2026,
         'unit' => 'SD',
         'fee' => 500000,
         'transport' => 0,
@@ -175,13 +216,14 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
         ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
         ->select([
             'bulan',
+            'tahun',
             'unit',
             DB::raw('SUM(CASE WHEN transport = 0 THEN fee ELSE 0 END) as in_amount'),
             DB::raw('SUM(CASE WHEN transport = 1 THEN total_amount ELSE 0 END) as out_amount'),
             DB::raw('SUM(total_amount) as total_amount'),
-            DB::raw("bulan || '-' || unit as id")
+            DB::raw("COALESCE(tahun, '') || '-' || bulan || '-' || COALESCE(unit, '') as id")
         ])
-        ->groupBy('bulan', 'unit');
+        ->groupBy('bulan', 'tahun', 'unit');
 
     $records = PengajuanHonor::query()->fromSub($subquery, 'rekap_honor_sub')
         ->orderByRaw("CASE WHEN (bulan + 0) >= 7 THEN (bulan + 0) - 6 ELSE (bulan + 0) + 6 END ASC")

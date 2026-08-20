@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Honor;
 use App\Enums\Bulan;
 use App\Enums\StatusApprovalProposal;
 use App\Models\Organization;
+use App\Models\TahunPelajaran;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Contracts\HasActions;
@@ -17,6 +18,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\Summarizers\Sum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
@@ -44,17 +46,22 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
 
     public function table(Table $table): Table
     {
+        $concatExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? "COALESCE(tahun, '') || '-' || bulan || '-' || COALESCE(unit, '')"
+            : "CONCAT(COALESCE(tahun, ''), '-', bulan, '-', COALESCE(unit, ''))";
+
         $subquery = DB::table('pengajuan_honors')
             ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
             ->select([
                 'bulan',
+                'tahun',
                 'unit',
                 DB::raw('SUM(CASE WHEN transport = 0 THEN fee ELSE 0 END) as in_amount'),
                 DB::raw('SUM(CASE WHEN transport = 1 THEN total_amount ELSE 0 END) as out_amount'),
                 DB::raw('SUM(total_amount) as total_amount'),
-                DB::raw("CONCAT(bulan, '-', unit) as id")
+                DB::raw("{$concatExpr} as id")
             ])
-            ->groupBy('bulan', 'unit');
+            ->groupBy('bulan', 'tahun', 'unit');
 
         $eloquentQuery = \App\Models\PengajuanHonor::query()->fromSub($subquery, 'rekap_honor_sub');
         $eloquentQuery->getModel()->setTable('rekap_honor_sub');
@@ -107,6 +114,40 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                     ),
             ])
             ->filters([
+                SelectFilter::make('tahun_pelajaran_id')
+                    ->label('Tahun Ajaran')
+                    ->options(fn() => TahunPelajaran::orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id')->toArray())
+                    ->default(fn() => TahunPelajaran::getActive()?->id)
+                    ->query(function (Builder $query, array $data) {
+                        $tpId = $data['value'] ?? null;
+                        if (blank($tpId)) {
+                            return $query;
+                        }
+
+                        $tp = TahunPelajaran::find($tpId);
+                        if (!$tp) {
+                            return $query;
+                        }
+
+                        $startYear = $tp->getStartYear();
+                        $endYear = $tp->getEndYear();
+
+                        return $query->where(function ($q) use ($startYear, $endYear) {
+                            $q->where(function ($sub) use ($startYear) {
+                                $sub->whereRaw('(bulan + 0) >= 7')
+                                    ->where(function ($yearQ) use ($startYear) {
+                                        $yearQ->where('tahun', $startYear)
+                                            ->orWhereNull('tahun');
+                                    });
+                            })->orWhere(function ($sub) use ($endYear) {
+                                $sub->whereRaw('(bulan + 0) <= 6')
+                                    ->where(function ($yearQ) use ($endYear) {
+                                        $yearQ->where('tahun', $endYear)
+                                            ->orWhereNull('tahun');
+                                    });
+                            });
+                        });
+                    }),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(Bulan::getOptionsTahunAjaran()),
