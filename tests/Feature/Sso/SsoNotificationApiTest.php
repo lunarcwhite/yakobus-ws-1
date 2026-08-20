@@ -1,0 +1,351 @@
+<?php
+
+use App\Enums\StatusApproval;
+use App\Models\Organization;
+use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    Model::unguard();
+
+    if (!Schema::hasTable('activity_log')) {
+        Schema::create('activity_log', function (Blueprint $table) {
+            $table->id();
+            $table->string('log_name')->nullable();
+            $table->text('description')->nullable();
+            $table->nullableMorphs('subject', 'subject');
+            $table->nullableMorphs('causer', 'causer');
+            $table->json('properties')->nullable();
+            $table->uuid('batch_uuid')->nullable();
+            $table->string('event')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('users')) {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('roles')) {
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('model_has_roles')) {
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->index(['model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('bidang')) {
+        Schema::create('bidang', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_bidang')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('organization')) {
+        Schema::create('organization', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_organization')->nullable();
+            $table->string('deskripsi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('user_organization')) {
+        Schema::create('user_organization', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_user');
+            $table->unsignedBigInteger('id_organization');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('employee')) {
+        Schema::create('employee', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama')->nullable();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('email')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('employee_organization')) {
+        Schema::create('employee_organization', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_employee');
+            $table->unsignedBigInteger('id_organization');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('tahun_pelajaran')) {
+        Schema::create('tahun_pelajaran', function (Blueprint $table) {
+            $table->id();
+            $table->string('tahun_pelajaran')->nullable();
+            $table->boolean('is_active')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('program_kerja')) {
+        Schema::create('program_kerja', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_user')->nullable();
+            $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
+            $table->string('nama_program_kerja')->nullable();
+            $table->string('kode_program_kerja')->nullable();
+            $table->integer('status_approval')->default(1);
+            $table->integer('status_project')->default(1);
+            $table->integer('status_input_project')->default(1);
+            $table->integer('is_active')->default(1);
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('outcome')) {
+        Schema::create('outcome', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->string('deskripsi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sso_linked_accounts')) {
+        Schema::create('sso_linked_accounts', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('local_user_id');
+            $table->string('application_code', 50)->default('WS1');
+            $table->string('linked_account_id', 100)->nullable();
+            $table->string('issuer')->nullable();
+            $table->string('subject', 100)->nullable();
+            $table->string('sso_name')->nullable();
+            $table->string('sso_email')->nullable();
+            $table->string('status', 30)->default('ACTIVE');
+            $table->timestamp('linked_at')->nullable();
+            $table->timestamp('unlinked_at')->nullable();
+            $table->timestamp('last_synced_at')->nullable();
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('approval_proposal')) {
+        Schema::create('approval_proposal', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->integer('status_approved')->default(1);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+        Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->string('nama_sub_kegiatan')->nullable();
+            $table->integer('frekuensi')->default(1);
+            $table->integer('status_perencanaan')->default(1);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('pengajuan_pencairan_anggarans')) {
+        Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_user')->nullable();
+            $table->string('status_approval')->default('pending');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('approval_lpj')) {
+        Schema::create('approval_lpj', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->integer('status_approved')->default(1);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('pengajuan_honors')) {
+        Schema::create('pengajuan_honors', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->string('bulan')->nullable();
+            $table->integer('status_approval')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('defisits')) {
+        Schema::create('defisits', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('nomor_defisit')->nullable();
+            $table->string('status_approval')->default('draft');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+        Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->date('tanggal_mulai_kegiatan')->nullable();
+            $table->integer('is_active')->default(1);
+            $table->timestamps();
+        });
+    }
+
+    Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
+});
+
+it('returns valid payload format on sso notifications endpoint', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMP',
+        'deskripsi' => 'SMP Santo Yakobus',
+    ]);
+
+    $tahun = TahunPelajaran::create([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $kuUser = User::create([
+        'name' => 'Kepala Unit SMP',
+        'email' => 'ku.smp@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $kuUser->assignRole('KEPALA_UNIT');
+    $kuUser->organizations()->attach($org->id);
+
+    ProgramKerja::create([
+        'nama_program_kerja' => 'LDKS SMP 2026',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tahun->id,
+        'id_user' => $kuUser->id,
+        'status_approval' => StatusApproval::DIAJUKAN->value,
+        'status_project' => 1,
+        'is_active' => 1,
+    ]);
+
+    $response = $this->getJson('/admin/api/v1/sso/notifications');
+
+    $response->assertStatus(200);
+    $response->assertJsonStructure([
+        '*' => [
+            'external_id',
+            'application_code',
+            'notification_type',
+            'recipient' => [
+                'sso_subject',
+                'employee_id',
+                'local_user_id',
+                'role_code',
+                'role_label',
+                'unit_scope',
+            ],
+            'content' => [
+                'title',
+            ],
+            'schedule' => [
+                'due_at',
+            ],
+            'action' => [
+                'label',
+                'url',
+            ],
+        ],
+    ]);
+
+    $items = $response->json();
+    expect($items)->not->toBeEmpty();
+    $first = $items[0];
+    expect($first['application_code'])->toBe('WS1');
+    expect($first['notification_type'])->toBe('approval');
+    expect($first['recipient']['local_user_id'])->toBe((string) $kuUser->id);
+    expect($first['recipient']['role_code'])->toBe('KEPALA_UNIT');
+    expect($first['recipient']['unit_scope'])->toBe('SMP');
+    expect($first['content']['title'])->toContain('LDKS SMP 2026');
+});
+
+it('filters sso notifications by user id parameter', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMA',
+    ]);
+    $tahun = TahunPelajaran::create([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $ku1 = User::create(['name' => 'KU 1', 'email' => 'ku1@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $ku1->assignRole('KEPALA_UNIT');
+    $ku1->organizations()->attach($org->id);
+
+    ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SMA 1',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tahun->id,
+        'id_user' => $ku1->id,
+        'status_approval' => StatusApproval::DIAJUKAN->value,
+        'status_project' => 1,
+        'is_active' => 1,
+    ]);
+
+    $response = $this->getJson("/admin/api/v1/sso/notifications?user_id={$ku1->id}");
+
+    $response->assertStatus(200);
+    $items = $response->json();
+    expect($items)->toHaveCount(1);
+    expect($items[0]['recipient']['local_user_id'])->toBe((string) $ku1->id);
+});
+
+it('enforces api key protection on notifications endpoint when configured', function () {
+    config(['sso.notification_api_key' => 'secret-notification-key-999']);
+
+    // Tanpa Header -> 401
+    $responseNoKey = $this->getJson('/admin/api/v1/sso/notifications');
+    $responseNoKey->assertStatus(401);
+
+    // Dengan X-API-Key Header -> 200
+    $responseWithKey = $this->getJson('/admin/api/v1/sso/notifications', [
+        'X-API-Key' => 'secret-notification-key-999',
+    ]);
+    $responseWithKey->assertStatus(200);
+});

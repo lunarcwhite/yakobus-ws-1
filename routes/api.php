@@ -130,3 +130,14 @@ Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']
 Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
 
 Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
+
+// Centralized SSO Webhook Callbacks & Notifications
+Route::prefix('sso/v1')->group(function () {
+    Route::post('/link-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'linkCallback']);
+    Route::post('/unlink-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'unlinkCallback']);
+    Route::post('/sync-linked-account', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'syncCallback']);
+});
+
+Route::prefix('v1/sso')->group(function () {
+    Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
+});

@@ -1,5 +1,6 @@
 <div class="topbar-notifications-container">
     @livewire('topbar.current-date-time')
+    @livewire(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
 
     <div class="topbar-notifications-wrapper">
         @livewire(\App\Livewire\Penjadwalan\ActivityApprovalNotification::class)

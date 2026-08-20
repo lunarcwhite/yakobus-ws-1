@@ -1,0 +1,202 @@
+<?php
+
+use App\Models\Organization;
+use App\Models\SsoLinkedAccount;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    Model::unguard();
+
+    if (!Schema::hasTable('activity_log')) {
+        Schema::create('activity_log', function (Blueprint $table) {
+            $table->id();
+            $table->string('log_name')->nullable();
+            $table->text('description')->nullable();
+            $table->nullableMorphs('subject', 'subject');
+            $table->nullableMorphs('causer', 'causer');
+            $table->json('properties')->nullable();
+            $table->uuid('batch_uuid')->nullable();
+            $table->string('event')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('users')) {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('roles')) {
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('model_has_roles')) {
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->index(['model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('organization')) {
+        Schema::create('organization', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_organization')->nullable();
+            $table->string('deskripsi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('user_organization')) {
+        Schema::create('user_organization', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_user');
+            $table->unsignedBigInteger('id_organization');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sso_linked_accounts')) {
+        Schema::create('sso_linked_accounts', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('local_user_id');
+            $table->string('application_code', 50)->default('WS1');
+            $table->string('linked_account_id', 100)->nullable();
+            $table->string('issuer')->nullable();
+            $table->string('subject', 100)->nullable();
+            $table->string('sso_name')->nullable();
+            $table->string('sso_email')->nullable();
+            $table->string('status', 30)->default('ACTIVE');
+            $table->timestamp('linked_at')->nullable();
+            $table->timestamp('unlinked_at')->nullable();
+            $table->timestamp('last_synced_at')->nullable();
+            $table->json('metadata')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sso_callback_events')) {
+        Schema::create('sso_callback_events', function (Blueprint $table) {
+            $table->id();
+            $table->string('event_id', 100)->unique();
+            $table->string('event_type', 50);
+            $table->string('payload_hash', 64)->nullable();
+            $table->string('status', 30)->default('RECEIVED');
+            $table->text('error_message')->nullable();
+            $table->timestamp('received_at')->nullable();
+            $table->timestamp('processed_at')->nullable();
+            $table->json('payload')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
+});
+
+it('executes successful SSO code exchange and auto login', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMP',
+        'deskripsi' => 'SMP Santo Yakobus',
+    ]);
+
+    $user = User::create([
+        'name' => 'Ignatius Budi',
+        'email' => 'budi@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+    $user->organizations()->attach($org->id);
+
+    Http::fake([
+        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'message' => 'Kode SSO berhasil ditukarkan.',
+            'data' => [
+                'code' => 'valid_sso_code_123',
+                'user_id' => 'sso-uuid-999',
+                'sso_email' => 'budi@yakobus.sch.id',
+                'sso_name' => 'Ignatius Budi',
+                'local_user_id' => (string) $user->id,
+                'linked_account_id' => 'link-uuid-888',
+                'selected_role' => 'KEPALA_UNIT',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=valid_sso_code_123');
+
+    $response->assertRedirect('/admin');
+    expect(Auth::check())->toBeTrue();
+    expect(Auth::id())->toBe($user->id);
+    expect(session('active_role'))->toBe('KEPALA_UNIT');
+
+    $this->assertDatabaseHas('sso_linked_accounts', [
+        'local_user_id' => $user->id,
+        'application_code' => 'WS1',
+        'linked_account_id' => 'link-uuid-888',
+        'status' => 'ACTIVE',
+    ]);
+});
+
+it('redirects to login with error when launch code is missing', function () {
+    $response = $this->get('/sso/launch');
+
+    $response->assertRedirect('/admin/login');
+    $response->assertSessionHasErrors(['sso']);
+    expect(Auth::check())->toBeFalse();
+});
+
+it('redirects with error when launch code is invalid or expired', function () {
+    Http::fake([
+        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+            'success' => false,
+            'message' => 'Kode SSO kadaluwarsa atau tidak valid.',
+        ], 400),
+    ]);
+
+    $response = $this->get('/sso/launch?code=expired_code');
+
+    $response->assertRedirect('/admin/login');
+    $response->assertSessionHasErrors(['sso']);
+    expect(Auth::check())->toBeFalse();
+});
+
+it('redirects with error when local user from SSO is not found', function () {
+    Http::fake([
+        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'local_user_id' => '99999',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=valid_code_ghost_user');
+
+    $response->assertRedirect('/admin/login');
+    $response->assertSessionHasErrors(['sso']);
+    expect(Auth::check())->toBeFalse();
+});

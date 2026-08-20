@@ -16,10 +16,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/login', '/admin/login')->name('login');
 
+// SSO Launch & Notifications
+Route::get('/sso/launch', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'launch'])->name('sso.launch');
+Route::get('/admin/api/v1/sso/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index'])->name('admin.sso.notifications');
+
 Route::get('/excel/seeder', [UtilityController::class, 'downloadSeederExcel']);
 Route::get('/excel/hari_libur', [UtilityController::class, 'downloadHariLiburExcel']);
 
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/sso/link/initiate', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'initiateLink'])->name('sso.link.initiate');
     Route::get('/cetak-anggaran/{record}', [CetakDokumenController::class, 'cetakAnggaran'])->name('cetak.anggaran');
     Route::get('/cetak-kwitansi/{record}', [CetakDokumenController::class, 'cetakKwitansi'])->name('cetak.kwitansi');
     Route::get('/cetak-pengambilan-dana/{record}', [CetakDokumenController::class, 'cetakPengambilanDana'])->name('cetak.pengambilan-dana');

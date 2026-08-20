@@ -21,10 +21,11 @@ class QueryUtils
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
 
         $user = Auth::user();
-        if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) return $query;
+        if (!$user || $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) return $query;
 
-        $userOrgId = $user->organizationId();
-        $userOrgIds = $user->organizationIds();
+        $simulatedOrgId = session('simulated_org_id');
+        $userOrgId = $simulatedOrgId ? (int) $simulatedOrgId : $user->organizationId();
+        $userOrgIds = $simulatedOrgId ? [(int) $simulatedOrgId] : $user->organizationIds();
 
         // Tambahkan pengecekan ini untuk keamanan
         $query->where(function ($group) use ($withColaboration, $userOrgId, $userOrgIds, $relationToProgram, $user, $query) {
@@ -32,7 +33,7 @@ class QueryUtils
 
             // 1. PIC Project Access
             $canCheckAktor = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'aktor');
-            if ($canCheckAktor && $user->hasRole('PIC') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+            if ($canCheckAktor && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT'])) {
                 $hasSpecialRole = true;
                 $path = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
                 $group->where(function ($group) use ($path, $user) {
@@ -47,7 +48,7 @@ class QueryUtils
 
             // 2. PIC Event Access
             $canCheckEvent = ($query->getModel() instanceof TanggalPelaksanaanKegiatan) || method_exists($query->getModel(), 'tanggalPelaksanaanKegiatan') || $relationToProgram !== null;
-            if ($canCheckEvent && $user->hasRole('PIC_EVENT') && !$user->hasRole(['KEPALA_UNIT', 'UNIT'])) {
+            if ($canCheckEvent && $user->hasActiveRole('PIC_EVENT') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT'])) {
                 $eventCondition = function ($q) use ($query, $user, $relationToProgram) {
                     if ($query->getModel() instanceof TanggalPelaksanaanKegiatan) {
                         $q->whereHas('employee', fn($e) => $e->where('user_id', $user->id));
@@ -72,7 +73,7 @@ class QueryUtils
 
             // 3. Purchasing Access
             $canCheckPurchasing = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'programKerjaInvestasi');
-            if ($canCheckPurchasing && $user->hasRole('PURCHASING')) {
+            if ($canCheckPurchasing && $user->hasActiveRole('PURCHASING')) {
                 $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
                     ->pluck('id');
 

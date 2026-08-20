@@ -156,4 +156,76 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasMany(Session::class, 'user_id');
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SSO & Account Linking Relations
+    |--------------------------------------------------------------------------
+    */
+
+    public function ssoLinkedAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SsoLinkedAccount::class, 'local_user_id');
+    }
+
+    public function activeSsoAccount(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SsoLinkedAccount::class, 'local_user_id')->where('status', 'ACTIVE');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Role Switcher Context & Helpers
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Mendapatkan peran aktif saat ini dari sesi (mendukung Multi-Role Model C & Simulasi Super Admin Model A).
+     */
+    public function currentActiveRole(): ?string
+    {
+        // 1. Prioritas simulasi Super Admin jika aktif
+        if (session()->has('simulated_role') && session('simulated_role') !== null && session('simulated_role') !== 'ALL') {
+            return session('simulated_role');
+        }
+
+        // 2. Multi-role active role context
+        if (session()->has('active_role') && session('active_role') !== null && session('active_role') !== 'ALL') {
+            return session('active_role');
+        }
+
+        return null;
+    }
+
+    /**
+     * Memeriksa apakah user memiliki peran yang sedang aktif di context sesi.
+     * Jika sesi active_role kosong (mode ALL), maka fallback ke $this->hasRole / $this->hasAnyRole.
+     */
+    public function hasActiveRole(string|array $roles): bool
+    {
+        $roles = is_array($roles) ? $roles : [$roles];
+        $activeRole = $this->currentActiveRole();
+
+        if ($activeRole !== null) {
+            return in_array($activeRole, $roles, true);
+        }
+
+        return $this->hasAnyRole($roles);
+    }
+
+    /**
+     * Mengetahui apakah user memiliki lebih dari 1 role.
+     */
+    public function isMultiRole(): bool
+    {
+        return $this->roles()->count() > 1;
+    }
+
+    /**
+     * Mendapatkan daftar nama role yang dimiliki user.
+     */
+    public function getAvailableRoles(): array
+    {
+        return $this->roles()->pluck('name')->all();
+    }
 }
