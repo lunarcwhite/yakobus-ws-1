@@ -23,7 +23,7 @@ class RekapHonorPerOrangsTable
                 fn($query) => QueryUtils::applyAccessControl(
                     $query
                         ->withCount('pengajuanHonor as total_pengajuan')
-                        ->with(['employee', 'organization'])
+                        ->with(['employee', 'organization', 'pengajuanHonor'])
                 )
             )
             ->groups([
@@ -39,6 +39,7 @@ class RekapHonorPerOrangsTable
                     ->collapsible(),
             ])
             ->defaultGroup('bulan')
+            ->defaultSort('nama', 'asc')
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')
@@ -50,10 +51,13 @@ class RekapHonorPerOrangsTable
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('organization.nama_organization')
+                TextColumn::make('unit_list')
                     ->label('Unit')
+                    ->getStateUsing(fn($record) => $record->unit_list)
                     ->placeholder('-')
-                    ->sortable(),
+                    ->sortable(query: function ($query, $direction) {
+                        return $query->orderBy('id_organization', $direction);
+                    }),
 
                 TextColumn::make('total_pengajuan')
                     ->wrapHeader()
@@ -139,7 +143,25 @@ class RekapHonorPerOrangsTable
                     ->options(Bulan::getOptions()),
                 SelectFilter::make('id_organization')
                     ->label('Unit')
-                    ->options(fn() => Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray()),
+                    ->options(fn() => Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray())
+                    ->query(function (Builder $query, array $data) {
+                        if (empty($data['value'])) {
+                            return $query;
+                        }
+                        $orgId = (int) $data['value'];
+                        $org = Organization::find($orgId);
+                        $unitName = $org?->nama_organization;
+
+                        return $query->where(function ($q) use ($orgId, $unitName) {
+                            $q->where('id_organization', $orgId)
+                                ->orWhereHas('pengajuanHonor', function ($sub) use ($orgId, $unitName) {
+                                    $sub->where('id_organization', $orgId);
+                                    if ($unitName) {
+                                        $sub->orWhere('unit', $unitName);
+                                    }
+                                });
+                        });
+                    }),
                 SelectFilter::make('status_pembayaran')
                     ->label('Status Pembayaran')
                     ->options([

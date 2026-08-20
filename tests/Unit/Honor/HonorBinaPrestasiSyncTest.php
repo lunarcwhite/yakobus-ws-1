@@ -16,7 +16,7 @@ test('HonorBinaPrestasiAkademik model handles external coach and fee update', fu
         'tanggal_pertemuan' => '2026-08-18',
     ]);
 
-    expect($honor->nama_pelatih)->toBe('Dr. Robert External')
+    expect($honor->nama_pelatih)->toBe('DR. ROBERT EXTERNAL')
         ->and($honor->id_employee)->toBeNull()
         ->and($honor->fee)->toBe(250000.0);
 
@@ -34,7 +34,7 @@ test('HonorBinaPrestasiNonAkademik model handles external coach and fee update',
         'tanggal_pertemuan' => '2026-08-18',
     ]);
 
-    expect($honor->nama_pelatih)->toBe('Coach Michael External')
+    expect($honor->nama_pelatih)->toBe('COACH MICHAEL EXTERNAL')
         ->and($honor->id_employee)->toBeNull()
         ->and($honor->fee)->toBe(175000.0);
 

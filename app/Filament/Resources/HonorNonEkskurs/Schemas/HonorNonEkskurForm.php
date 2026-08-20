@@ -52,13 +52,14 @@ class HonorNonEkskurForm
                                     ->afterStateUpdated(function ($state, $set) {
                                         if ($state) {
                                             $employee = Employee::find($state);
-                                            $set('nama_employee', $employee?->nama);
+                                            $set('nama_employee', $employee?->nama ? mb_strtoupper($employee->nama, 'UTF-8') : null);
                                         }
                                     }),
 
                                 TextInput::make('nama_employee')
                                     ->label('Nama')
-                                    ->belowContent('Input nama aktor secara manual jika tidak ada dalam list'),
+                                    ->dehydrateStateUsing(fn($state) => filled($state) ? mb_strtoupper($state, 'UTF-8') : null)
+                                    ->belowContent('Input nama aktor secara manual jika tidak ada dalam list. Gunakan huruf kapital'),
                             ])->columnSpanFull(),
                     ])
                     ->columns(2)

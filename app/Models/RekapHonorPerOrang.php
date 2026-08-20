@@ -57,6 +57,28 @@ class RekapHonorPerOrang extends Model
     }
 
     /**
+     * Get the comma-separated unit names linked to this rekap across all pengajuan honor.
+     */
+    public function getUnitListAttribute(): string
+    {
+        $units = $this->pengajuanHonor->pluck('unit')->unique()->filter()->values();
+
+        if ($units->isNotEmpty()) {
+            return $units->implode(', ');
+        }
+
+        return $this->organization?->nama_organization ?? '-';
+    }
+
+    /**
+     * Mutator to ensure nama is stored in uppercase
+     */
+    public function setNamaAttribute($value): void
+    {
+        $this->attributes['nama'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
+    /**
      * Mutator to handle blank/empty values for tanggal_dibayarkan
      */
     public function setTanggalDibayarkanAttribute($value)

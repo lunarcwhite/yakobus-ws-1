@@ -32,15 +32,22 @@ class HonorEkskur extends Model
         'tanggal_pertemuan' => 'date',
     ];
 
+    public function setGuruPendukungApiAttribute($value): void
+    {
+        $this->attributes['guru_pendukung_api'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
     protected static function booted()
     {
         static::saved(function ($model) {
             $tanggal = $model->tanggal_pertemuan ? \Carbon\Carbon::parse($model->tanggal_pertemuan)->format('d M Y') : null;
+            $resolvedName = $model->employee?->nama ?? $model->guru_pendukung_api;
+            $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
             $model->pengajuanHonor()->updateOrCreate([], [
                 'bulan' => $model->bulan,
                 'id_employee' => $model->id_employee,
-                'nama_employee' => $model->employee?->nama ?? $model->guru_pendukung_api,
+                'nama_employee' => $namaEmployee,
                 'id_organization' => $model->id_organization,
                 'unit' => $model->unit ?? $model->organization?->nama_organization,
                 'kegiatan' => $model->ekstrakurikuler,

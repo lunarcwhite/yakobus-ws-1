@@ -46,11 +46,12 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    Schema::dropIfExists('organizations');
-    Schema::create('organizations', function (Blueprint $table) {
+    Schema::dropIfExists('organization');
+    Schema::create('organization', function (Blueprint $table) {
         $table->id();
         $table->string('nama_organization');
         $table->boolean('tampilkan_di_filter')->default(true);
+        $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
 
@@ -252,4 +253,54 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
         ->and((float)$records[2]->in_amount)->toBe(120000.0)
         ->and((float)$records[2]->out_amount)->toBe(0.0)
         ->and((float)$records[2]->total_amount)->toBe(120000.0);
+});
+
+test('CetakHonorController sorts per-individu records by nama_employee ascending', function () {
+    $superAdmin = User::create(['name' => 'Admin', 'email' => 'admin_test@test.com', 'password' => bcrypt('password')]);
+    $role = Role::firstOrCreate(['name' => 'SUPER_ADMIN']);
+    $superAdmin->assignRole($role);
+
+    PengajuanHonor::create([
+        'nama_employee' => 'ZACKY AHMAD',
+        'unit' => 'SMA',
+        'bulan' => '8',
+        'kegiatan' => 'Lomba Z',
+        'fee' => 100000,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'nama_employee' => 'ANDI KURNIAWAN',
+        'unit' => 'SD',
+        'bulan' => '8',
+        'kegiatan' => 'Lomba A',
+        'fee' => 200000,
+        'total_amount' => 200000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'nama_employee' => 'BUDI SANTOSO',
+        'unit' => 'SMP',
+        'bulan' => '8',
+        'kegiatan' => 'Lomba B',
+        'fee' => 150000,
+        'total_amount' => 150000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $request = \Illuminate\Http\Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+    ]);
+
+    $this->actingAs($superAdmin);
+    $controller = new \App\Http\Controllers\Cetak\CetakHonorController();
+    $view = $controller->cetakRekap($request);
+
+    $records = $view->getData()['records'];
+    expect($records[0]->nama_employee)->toBe('ANDI KURNIAWAN')
+        ->and($records[1]->nama_employee)->toBe('BUDI SANTOSO')
+        ->and($records[2]->nama_employee)->toBe('ZACKY AHMAD');
 });

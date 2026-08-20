@@ -89,7 +89,7 @@ test('HonorEkskur model handles external coach (guru_pendukung_api) and manual f
         'tanggal_pertemuan' => '2026-08-18',
     ]);
 
-    expect($honor->guru_pendukung_api)->toBe('Coach Alex External')
+    expect($honor->guru_pendukung_api)->toBe('COACH ALEX EXTERNAL')
         ->and($honor->id_employee)->toBeNull()
         ->and($honor->fee)->toBe(150000.0);
 

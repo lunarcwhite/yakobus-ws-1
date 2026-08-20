@@ -45,9 +45,18 @@ class PengajuanHonor extends Model
         'total_amount' => 'float',
     ];
 
+    public function setNamaEmployeeAttribute($value): void
+    {
+        $this->attributes['nama_employee'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
     protected static function booted()
     {
         static::saving(function ($model) {
+            if ($model->nama_employee !== null) {
+                $model->nama_employee = mb_strtoupper(trim($model->nama_employee), 'UTF-8');
+            }
+
             $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
 
             if ($model->source === 'Non-Ekskur') {
@@ -89,16 +98,17 @@ class PengajuanHonor extends Model
 
         static::saved(function ($model) {
             if ($model->wasChanged('rekap_honor_per_orang_id') || $model->wasChanged('total_amount') || $model->wasRecentlyCreated) {
-                if ($model->rekapHonorPerOrang) {
-                    $model->rekapHonorPerOrang->update([
-                        'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
+                $currentParent = $model->rekap_honor_per_orang_id ? \App\Models\RekapHonorPerOrang::find($model->rekap_honor_per_orang_id) : null;
+                if ($currentParent) {
+                    $currentParent->update([
+                        'total_honor' => (float) $currentParent->pengajuanHonor()->sum('total_amount')
                     ]);
                 }
                 if ($model->wasChanged('rekap_honor_per_orang_id') && $model->getOriginal('rekap_honor_per_orang_id')) {
                     $oldParent = \App\Models\RekapHonorPerOrang::find($model->getOriginal('rekap_honor_per_orang_id'));
                     if ($oldParent) {
                         $oldParent->update([
-                            'total_honor' => $oldParent->pengajuanHonor()->sum('total_amount')
+                            'total_honor' => (float) $oldParent->pengajuanHonor()->sum('total_amount')
                         ]);
                     }
                 }
@@ -119,9 +129,10 @@ class PengajuanHonor extends Model
         });
 
         static::deleted(function ($model) {
-            if ($model->rekapHonorPerOrang) {
-                $model->rekapHonorPerOrang->update([
-                    'total_honor' => $model->rekapHonorPerOrang->pengajuanHonor()->sum('total_amount')
+            $parent = $model->rekap_honor_per_orang_id ? \App\Models\RekapHonorPerOrang::find($model->rekap_honor_per_orang_id) : null;
+            if ($parent) {
+                $parent->update([
+                    'total_honor' => (float) $parent->pengajuanHonor()->sum('total_amount')
                 ]);
             }
 

@@ -29,13 +29,21 @@ class HonorBinaPrestasiAkademik extends Model
 
     protected $casts = ['tanggal_pertemuan' => 'date', 'fee' => 'float'];
 
+    public function setNamaPelatihAttribute($value): void
+    {
+        $this->attributes['nama_pelatih'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
     protected static function booted(): void
     {
         static::saved(function (self $model) {
+            $resolvedName = $model->employee?->nama ?? $model->nama_pelatih;
+            $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
+
             $model->pengajuanHonor()->updateOrCreate([], [
                 'bulan' => $model->bulan,
                 'id_employee' => $model->id_employee,
-                'nama_employee' => $model->employee?->nama ?? $model->nama_pelatih,
+                'nama_employee' => $namaEmployee,
                 'id_organization' => $model->id_organization,
                 'unit' => $model->organization?->nama_organization,
                 'kegiatan' => $model->nama_kegiatan,

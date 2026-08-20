@@ -707,6 +707,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ->filters([
                 //
             ])
+            ->defaultPaginationPageOption(50)
             ->headerActions([
                 Action::make('view_design_budget_details_header')
                     ->label('Detail Budget Design')

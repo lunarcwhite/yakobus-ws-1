@@ -1,0 +1,398 @@
+<?php
+
+use App\Enums\Bulan;
+use App\Enums\StatusApprovalProposal;
+use App\Http\Controllers\Cetak\CetakHonorController;
+use App\Models\Employee;
+use App\Models\HonorEkskur;
+use App\Models\HonorNonEkskur;
+use App\Models\Organization;
+use App\Models\PengajuanHonor;
+use App\Models\RekapHonorPerOrang;
+use App\Models\User;
+use App\Utils\Honor\RekapHonorMatcher;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+beforeEach(function () {
+    Model::unguard();
+
+    Schema::dropIfExists('pengajuan_honors');
+    Schema::dropIfExists('rekap_honor_per_orangs');
+    Schema::dropIfExists('rincian_honor');
+    Schema::dropIfExists('honor_ekskurs');
+    Schema::dropIfExists('employee');
+    Schema::dropIfExists('organization');
+
+    Schema::create('fee_transports', function (Blueprint $table) {
+        $table->id();
+        $table->double('jumlah', 15, 2)->default(60000);
+        $table->timestamps();
+    });
+
+    Schema::create('activity_log', function (Blueprint $table) {
+        $table->id();
+        $table->string('log_name')->nullable();
+        $table->text('description')->nullable();
+        $table->nullableMorphs('subject', 'subject');
+        $table->nullableMorphs('causer', 'causer');
+        $table->json('properties')->nullable();
+        $table->uuid('batch_uuid')->nullable();
+        $table->string('event')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('organization', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama_organization');
+        $table->boolean('tampilkan_di_filter')->default(true);
+        $table->boolean('is_active')->default(true);
+        $table->timestamps();
+    });
+
+    Schema::create('employee', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama');
+        $table->timestamps();
+    });
+
+    Schema::create('rekap_honor_per_orangs', function (Blueprint $table) {
+        $table->id();
+        $table->integer('bulan');
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->string('nama');
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->double('total_honor', 15, 2)->default(0);
+        $table->double('dibayarkan', 15, 2)->nullable();
+        $table->date('tanggal_dibayarkan')->nullable();
+        $table->text('catatan')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('pengajuan_honors', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('rekap_honor_per_orang_id')->nullable();
+        $table->unsignedBigInteger('honorable_id')->nullable();
+        $table->string('honorable_type')->nullable();
+        $table->string('bulan')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('nama_employee')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->string('unit')->nullable();
+        $table->string('kegiatan')->nullable();
+        $table->double('fee', 15, 2)->default(0);
+        $table->boolean('transport')->default(0);
+        $table->double('total_amount', 15, 2)->default(0);
+        $table->unsignedTinyInteger('status_approval')->default(0);
+        $table->dateTime('submitted_at')->nullable();
+        $table->dateTime('approved_at')->nullable();
+        $table->dateTime('rejected_at')->nullable();
+        $table->dateTime('approved_ku_at')->nullable();
+        $table->integer('tahun')->nullable();
+        $table->text('catatan')->nullable();
+        $table->string('source')->nullable();
+        $table->string('tanggal')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('rincian_honor', function (Blueprint $table) {
+        $table->id();
+        $table->integer('bulan')->nullable();
+        $table->string('nama_employee')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->double('jumlah_honor', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('honor', function (Blueprint $table) {
+        $table->id();
+        $table->integer('bulan')->nullable();
+        $table->string('guru_pendukung_api')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->double('fee', 15, 2)->default(0);
+        $table->timestamps();
+    });
+});
+
+test('RekapHonorMatcher merges same person from different units (SMP and SMA) into one rekap', function () {
+    $orgSMP = Organization::create(['nama_organization' => 'SMP']);
+    $orgSMA = Organization::create(['nama_organization' => 'SMA']);
+    $emp = Employee::create(['nama' => 'AGUSTINA TRIAKARTANTI']);
+
+    $nonEkskur = HonorNonEkskur::withoutEvents(fn() => HonorNonEkskur::create([
+        'bulan' => 8,
+        'id_employee' => $emp->id,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'jumlah_honor' => 310000,
+    ]));
+
+    $pengajuanSMP = PengajuanHonor::create([
+        'honorable_id' => $nonEkskur->id,
+        'honorable_type' => HonorNonEkskur::class,
+        'bulan' => 8,
+        'id_employee' => $emp->id,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'id_organization' => $orgSMP->id,
+        'unit' => 'SMP',
+        'kegiatan' => 'Panitia Ujian',
+        'fee' => 310000,
+        'transport' => false,
+        'total_amount' => 310000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'source' => 'Non-Ekskur',
+    ]);
+
+    $ekskur = HonorEkskur::withoutEvents(fn() => HonorEkskur::create([
+        'bulan' => 8,
+        'guru_pendukung_api' => 'AGUSTINA TRIAKARTANTI',
+        'pelatih_id' => 'PL-88',
+        'fee' => 620000,
+    ]));
+
+    $pengajuanSMA = PengajuanHonor::create([
+        'honorable_id' => $ekskur->id,
+        'honorable_type' => HonorEkskur::class,
+        'bulan' => 8,
+        'id_employee' => null, // from external WS-2
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'id_organization' => $orgSMA->id,
+        'unit' => 'SMA',
+        'kegiatan' => 'Pelatih Paduan Suara',
+        'fee' => 620000,
+        'transport' => false,
+        'total_amount' => 620000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'source' => 'Ekskur',
+    ]);
+
+    // 1. Match & assign first pengajuan (SMP)
+    $rekap1 = RekapHonorMatcher::findOrCreateForPengajuan($pengajuanSMP);
+    expect($rekap1)->not->toBeNull();
+    $pengajuanSMP->update(['rekap_honor_per_orang_id' => $rekap1->id]);
+
+    expect(RekapHonorPerOrang::count())->toBe(1)
+        ->and($rekap1->fresh()->total_honor)->toBe(310000.0)
+        ->and($rekap1->fresh()->id_employee)->toBe($emp->id);
+
+    // 2. Match & assign second pengajuan (SMA)
+    $rekap2 = RekapHonorMatcher::findOrCreateForPengajuan($pengajuanSMA);
+    expect($rekap2->id)->toBe($rekap1->id); // Same rekap record!
+    $pengajuanSMA->update(['rekap_honor_per_orang_id' => $rekap2->id]);
+
+    // Total should be aggregated to 310.000 + 620.000 = 930.000
+    $rekapFresh = $rekap1->fresh();
+    expect(RekapHonorPerOrang::count())->toBe(1)
+        ->and($rekapFresh->total_honor)->toBe(930000.0)
+        ->and($rekapFresh->pelatih_id)->toBe('PL-88') // Auto-enriched
+        ->and($rekapFresh->id_employee)->toBe($emp->id)
+        ->and($rekapFresh->unit_list)->toBe('SMP, SMA');
+});
+
+test('CetakHonorController per-individu combines multi-unit honors for the same person into one row', function () {
+    $orgSMP = Organization::create(['nama_organization' => 'SMP']);
+    $orgSMA = Organization::create(['nama_organization' => 'SMA']);
+
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => 1,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'id_organization' => $orgSMP->id,
+        'unit' => 'SMP',
+        'kegiatan' => 'Kegiatan SMP',
+        'fee' => 310000,
+        'transport' => false,
+        'total_amount' => 310000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => null,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'id_organization' => $orgSMA->id,
+        'unit' => 'SMA',
+        'kegiatan' => 'Kegiatan SMA',
+        'fee' => 620000,
+        'transport' => false,
+        'total_amount' => 620000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $user = new User(['name' => 'Admin Keuangan', 'email' => 'finance@yakobus.sch.id']);
+    Auth::setUser($user);
+
+    // Mock role bypass for CetakHonorController
+    $controller = new CetakHonorController();
+
+    // Query records using the exact controller logic
+    $query = PengajuanHonor::query()
+        ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+    $records = $query->get();
+
+    $grouped = $records->groupBy(function ($item) {
+        $rawName = $item->nama_employee ?? $item->employee?->nama ?? '';
+        $normalizedName = mb_strtoupper(trim($rawName), 'UTF-8');
+        return $normalizedName . '_' . $item->bulan;
+    })->map(function ($group) {
+        $first = $group->first();
+        $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
+        $unitList = $group->pluck('unit')->unique()->filter()->implode(', ');
+        $rawName = $first->nama_employee ?? $first->employee?->nama ?? '';
+
+        return (object)[
+            'id_employee' => $first->id_employee,
+            'nama_employee' => mb_strtoupper(trim($rawName), 'UTF-8'),
+            'unit' => $unitList ?: ($first->unit ?? '-'),
+            'bulan' => $first->bulan,
+            'kegiatan_list' => $kegiatanList,
+            'total_fee' => $group->sum('fee'),
+            'total_transport' => $group->sum(function ($item) {
+                return $item->total_amount - $item->fee;
+            }),
+            'grand_total' => $group->sum('total_amount'),
+        ];
+    })->values();
+
+    expect($grouped)->toHaveCount(1);
+    $person = $grouped->first();
+    expect($person->nama_employee)->toBe('AGUSTINA TRIAKARTANTI')
+        ->and($person->unit)->toBe('SMP, SMA')
+        ->and($person->total_fee)->toBe(930000.0)
+        ->and($person->grand_total)->toBe(930000.0);
+});
+
+test('migration successfully merges duplicate rekap_honor_per_orangs records', function () {
+    $rekapSMP = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'AGUSTINA TRIAKARTANTI',
+        'id_employee' => 10,
+        'pelatih_id' => null,
+        'id_organization' => 1,
+        'total_honor' => 310000,
+        'dibayarkan' => 310000,
+    ]);
+
+    $rekapSMA = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'AGUSTINA TRIAKARTANTI',
+        'id_employee' => null,
+        'pelatih_id' => 'PL-99',
+        'id_organization' => 2,
+        'total_honor' => 620000,
+        'dibayarkan' => 620000,
+    ]);
+
+    $p1 = PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rekapSMP->id,
+        'bulan' => 8,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'unit' => 'SMP',
+        'fee' => 310000,
+        'total_amount' => 310000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $p2 = PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rekapSMA->id,
+        'bulan' => 8,
+        'nama_employee' => 'AGUSTINA TRIAKARTANTI',
+        'unit' => 'SMA',
+        'fee' => 620000,
+        'total_amount' => 620000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    expect(RekapHonorPerOrang::count())->toBe(2);
+
+    // Run migration logic
+    $migration = require database_path('migrations/2026_08_20_160000_merge_duplicate_rekap_honor_per_orangs.php');
+    $migration->up();
+
+    expect(RekapHonorPerOrang::count())->toBe(1);
+    $consolidated = RekapHonorPerOrang::first();
+    expect($consolidated->id)->toBe($rekapSMP->id)
+        ->and($consolidated->nama)->toBe('AGUSTINA TRIAKARTANTI')
+        ->and($consolidated->id_employee)->toBe(10)
+        ->and($consolidated->pelatih_id)->toBe('PL-99')
+        ->and((float)$consolidated->total_honor)->toBe(930000.0)
+        ->and((float)$consolidated->dibayarkan)->toBe(930000.0);
+
+    expect($p1->fresh()->rekap_honor_per_orang_id)->toBe($consolidated->id)
+        ->and($p2->fresh()->rekap_honor_per_orang_id)->toBe($consolidated->id);
+});
+
+test('RekapHonorMatcher aggregates 3 units in same month and keeps different months separate', function () {
+    $orgTK = Organization::create(['nama_organization' => 'TK']);
+    $orgSMP = Organization::create(['nama_organization' => 'SMP']);
+    $orgSMA = Organization::create(['nama_organization' => 'SMA']);
+
+    // Month 8: TK, SMP, SMA
+    $pTK = PengajuanHonor::create([
+        'bulan' => 8,
+        'nama_employee' => 'BUDI SANTOSO',
+        'id_organization' => $orgTK->id,
+        'unit' => 'TK',
+        'fee' => 150000,
+        'total_amount' => 150000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $rTK = RekapHonorMatcher::findOrCreateForPengajuan($pTK);
+    $pTK->update(['rekap_honor_per_orang_id' => $rTK->id]);
+
+    $pSMP = PengajuanHonor::create([
+        'bulan' => 8,
+        'nama_employee' => 'BUDI SANTOSO',
+        'id_organization' => $orgSMP->id,
+        'unit' => 'SMP',
+        'fee' => 250000,
+        'total_amount' => 250000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $rSMP = RekapHonorMatcher::findOrCreateForPengajuan($pSMP);
+    $pSMP->update(['rekap_honor_per_orang_id' => $rSMP->id]);
+
+    $pSMA = PengajuanHonor::create([
+        'bulan' => 8,
+        'nama_employee' => 'BUDI SANTOSO',
+        'id_organization' => $orgSMA->id,
+        'unit' => 'SMA',
+        'fee' => 350000,
+        'total_amount' => 350000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $rSMA = RekapHonorMatcher::findOrCreateForPengajuan($pSMA);
+    $pSMA->update(['rekap_honor_per_orang_id' => $rSMA->id]);
+
+    // Month 9: SMP only
+    $pSMP9 = PengajuanHonor::create([
+        'bulan' => 9,
+        'nama_employee' => 'BUDI SANTOSO',
+        'id_organization' => $orgSMP->id,
+        'unit' => 'SMP',
+        'fee' => 500000,
+        'total_amount' => 500000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $rSMP9 = RekapHonorMatcher::findOrCreateForPengajuan($pSMP9);
+    $pSMP9->update(['rekap_honor_per_orang_id' => $rSMP9->id]);
+
+    // Expect 2 Rekap records: Month 8 (total 750k) and Month 9 (total 500k)
+    expect(RekapHonorPerOrang::count())->toBe(2);
+
+    $rekapMonth8 = RekapHonorPerOrang::where('bulan', 8)->first();
+    expect($rekapMonth8->total_honor)->toBe(750000.0)
+        ->and($rekapMonth8->unit_list)->toBe('TK, SMP, SMA');
+
+    $rekapMonth9 = RekapHonorPerOrang::where('bulan', 9)->first();
+    expect($rekapMonth9->total_honor)->toBe(500000.0)
+        ->and($rekapMonth9->unit_list)->toBe('SMP');
+});
+

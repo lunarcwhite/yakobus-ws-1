@@ -383,7 +383,7 @@
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $record->unit ?? '-' }}</td>
-                            <td><strong>{{ $record->nama_employee ?? '-' }}</strong></td>
+                            <td><strong>{{ !empty($record->nama_employee) ? strtoupper($record->nama_employee) : '-' }}</strong></td>
                             <td class="text-center">{{ \App\Enums\Bulan::fromInt((int)$record->bulan) }}</td>
                             <td>{{ $record->kegiatan_list ?? '-' }}</td>
                             <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
@@ -439,7 +439,7 @@
                             <td><strong>{{ $record->kegiatan ?? '-' }}</strong></td>
                             <td class="text-center">{{ $record->tanggal}}</td>
                             <td class="text-center">{{ $record->jumlah_penerima ?? 0 }}</td>
-                            <td>{{ $record->penerima_list ?? '-' }}</td>
+                            <td>{{ !empty($record->penerima_list) ? strtoupper($record->penerima_list) : '-' }}</td>
                             <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
                             <td class="text-right">Rp {{ number_format($record->total_transport, 0, ',', '.') }}</td>
                             <td class="text-right" style="font-weight: bold; color: #1e3a8a;">Rp {{ number_format($record->grand_total, 0, ',', '.') }}</td>

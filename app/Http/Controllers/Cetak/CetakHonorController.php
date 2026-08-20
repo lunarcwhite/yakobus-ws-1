@@ -79,15 +79,19 @@ class CetakHonorController extends Controller
         // Group data based on selected format
         if ($filterFormat === 'per-individu') {
             $records = $records->groupBy(function ($item) {
-                return $item->id_employee . '_' . $item->nama_employee . '_' . $item->unit . '_' . $item->bulan;
+                $rawName = $item->nama_employee ?? $item->employee?->nama ?? '';
+                $normalizedName = mb_strtoupper(trim($rawName), 'UTF-8');
+                return $normalizedName . '_' . $item->bulan;
             })->map(function ($group) {
                 $first = $group->first();
                 $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
+                $unitList = $group->pluck('unit')->unique()->filter()->implode(', ');
+                $rawName = $first->nama_employee ?? $first->employee?->nama ?? '';
 
                 return (object)[
                     'id_employee' => $first->id_employee,
-                    'nama_employee' => $first->nama_employee,
-                    'unit' => $first->unit,
+                    'nama_employee' => mb_strtoupper(trim($rawName), 'UTF-8'),
+                    'unit' => $unitList ?: ($first->unit ?? '-'),
                     'bulan' => $first->bulan,
                     'kegiatan_list' => $kegiatanList,
                     'total_fee' => $group->sum('fee'),
@@ -98,17 +102,17 @@ class CetakHonorController extends Controller
                 ];
             })->values();
 
-            // Sort
+            // Sort by nama_employee ascending
             $records = $records->sortBy(function ($item) {
-                return $item->unit . '_' . $item->nama_employee . '_' . $item->bulan;
-            })->values();
+                return $item->nama_employee;
+            }, SORT_NATURAL | SORT_FLAG_CASE)->values();
         } else {
             // Default: per-kegiatan
             $records = $records->groupBy(function ($item) {
                 return $item->kegiatan . '_' . $item->unit . '_' . $item->tanggal;
             })->map(function ($group) {
                 $first = $group->first();
-                $penerimaList = $group->pluck('nama_employee')->unique()->filter()->implode(', ');
+                $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
 
                 return (object)[
                     'kegiatan' => $first->kegiatan,
