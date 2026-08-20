@@ -339,4 +339,10 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasMany(CashIn::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
     }
+
+    public function defisits()
+    {
+        return $this->hasMany(Defisit::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
 }
+

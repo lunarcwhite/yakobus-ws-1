@@ -165,6 +165,7 @@ class AdminPanelProvider extends PanelProvider
                 'Pengajuan Laporan Honor',
                 'Approval Laporan',
                 'Penerimaan Budget',
+                'Pengeluaran Budget',
                 'Honor',
                 'Satuan Item Budget',
                 'Penjadwalan',

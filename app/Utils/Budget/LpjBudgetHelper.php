@@ -4,6 +4,7 @@ namespace App\Utils\Budget;
 
 use App\Models\AnggaranProgramKerja;
 use App\Models\CashIn;
+use App\Models\Defisit;
 use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\PengajuanPencairanAnggaran;
@@ -18,6 +19,7 @@ class LpjBudgetHelper
     const JENIS_CASH = 'Cash';
     const SUMBER_LPJ = 'lpj';
     const SUMBER_PENCAIRAN = 'pencairan';
+    const SUMBER_DEFISIT = 'lpj';
 
     /**
      * Helper untuk menentukan kolom filter dan ID yang sesuai berdasarkan tipe event (single-date vs multi-date).
@@ -62,6 +64,18 @@ class LpjBudgetHelper
         $total_lpj = $owner->realisasiAnggaran()->sum('total');
         $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_LPJ)->sum('jumlah_yang_dikembalikan');
         return max(0.0, $budget_cair - $total_lpj - $total_returned);
+    }
+
+    /**
+     * Hitung nominal defisit anggaran LPJ (realisasi - anggaran yang diapprove).
+     */
+    public static function calculateDefisitLPJ(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $budget_cair = self::calculateTotalAnggaran($owner);
+        $total_lpj = (float) $owner->realisasiAnggaran()->sum('total');
+        $total_defisit_paid = (float) $owner->defisits()->where('sumber_defisit', self::SUMBER_DEFISIT)->sum('jumlah_defisit');
+
+        return max(0.0, $total_lpj - $budget_cair - $total_defisit_paid);
     }
 
     /**
@@ -179,6 +193,26 @@ class LpjBudgetHelper
     }
 
     /**
+     * Proses pembuatan record Defisit untuk LPJ yang saldonya minus/defisit
+     * saat LPJ diapprove oleh KEUANGAN.
+     */
+    public static function processDefisitOnApprove(TanggalFrekuensiPelaksanaanProject $frekuensi, array $data): void
+    {
+        if (!empty($data['input_defisit_ke_menu_defisit'])) {
+            $defisit = self::calculateDefisitLPJ($frekuensi);
+
+            if ($defisit > 0) {
+                Defisit::create([
+                    'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+                    'jumlah_defisit' => $defisit,
+                    'jenis_pembayaran' => $data['jenis_pembayaran_defisit'] ?? JenisPengembalian::CASH->value,
+                    'sumber_defisit' => self::SUMBER_DEFISIT,
+                ]);
+            }
+        }
+    }
+
+    /**
      * Hapus record CashIn yang dibuat saat approval oleh Keuangan
      * jika LPJ kemudian direject (misal oleh PLH atau Keuangan sendiri).
      */
@@ -190,6 +224,19 @@ class LpjBudgetHelper
             ->whereNull('id_pengajuan_pencairan_anggaran') // khusus cash-in yang dibuat dari approval LPJ (bukan dari pengajuan pencairan individual di PengambilanDana)
             ->delete();
     }
+
+    /**
+     * Hapus record Defisit yang dibuat saat approval oleh Keuangan
+     * jika LPJ kemudian direject (misal oleh PLH atau Keuangan sendiri).
+     */
+    public static function rollbackDefisitOnReject(TanggalFrekuensiPelaksanaanProject $frekuensi): void
+    {
+        $frekuensi->defisits()
+            ->where('sumber_defisit', self::SUMBER_DEFISIT)
+            ->whereNull('id_pengajuan_pencairan_anggaran')
+            ->delete();
+    }
+
 
     /**
      * Sinkronisasi pengajuan pencairan anggaran jenis Transfer yang sudah DIAPPROVE_FINANCE ke RealisasiAnggaran (LPJ).

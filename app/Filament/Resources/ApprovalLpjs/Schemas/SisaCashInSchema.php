@@ -29,6 +29,7 @@ class SisaCashInSchema
         $budget_cair = LpjBudgetHelper::calculateTotalAnggaran($frekuensi);
         $total_lpj = $frekuensi->realisasiAnggaran()->sum('total');
         $sisa_budget = LpjBudgetHelper::calculateSisaBudgetLPJ($frekuensi);
+        $defisit_lpj = LpjBudgetHelper::calculateDefisitLPJ($frekuensi);
         $sisa_pencairan = LpjBudgetHelper::calculateSisaPencairanBelumDiambil($frekuensi);
 
         $schema = [];
@@ -53,6 +54,30 @@ class SisaCashInSchema
                         ->options(JenisPengembalian::class)
                         ->default(JenisPengembalian::CASH->value)
                         ->visible(fn(Get $get) => $get('input_sisa_lpj_ke_cash_in'))
+                        ->required(),
+                ]);
+        }
+
+        if ($defisit_lpj > 0) {
+            $schema[] = Section::make('Defisit Anggaran LPJ')
+                ->description('Ditemukan defisit anggaran karena realisasi LPJ melebihi budget yang dicairkan.')
+                ->schema([
+                    Placeholder::make('defisit_budget_info')
+                        ->label('Informasi Defisit')
+                        ->content(new HtmlString(
+                            "Total Budget: <strong>Rp " . number_format($budget_cair, 0, ',', '.') . "</strong><br>" .
+                            "Total Realisasi LPJ: <strong>Rp " . number_format($total_lpj, 0, ',', '.') . "</strong><br>" .
+                            "Nominal Defisit: <strong style='color: #dc2626;'>Rp " . number_format($defisit_lpj, 0, ',', '.') . "</strong>"
+                        )),
+                    Toggle::make('input_defisit_ke_menu_defisit')
+                        ->label('Masukkan defisit LPJ ke menu Defisit')
+                        ->default(true)
+                        ->live(),
+                    Select::make('jenis_pembayaran_defisit')
+                        ->label('Jenis Pembayaran Defisit')
+                        ->options(JenisPengembalian::class)
+                        ->default(JenisPengembalian::CASH->value)
+                        ->visible(fn(Get $get) => $get('input_defisit_ke_menu_defisit'))
                         ->required(),
                 ]);
         }

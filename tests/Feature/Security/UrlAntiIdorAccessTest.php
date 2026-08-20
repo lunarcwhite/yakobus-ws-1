@@ -824,7 +824,10 @@ it('unauthenticated guest is redirected to login when accessing cetak and export
     $this->get('/cetak-transfer-pengajuan/1')->assertRedirect(route('login'));
     $this->get('/cetak-bukti-penerimaan/1')->assertRedirect(route('login'));
     $this->get('/cetak-cash-in/1')->assertRedirect(route('login'));
+    $this->get('/cetak-bukti-pengeluaran/1')->assertRedirect(route('login'));
+    $this->get('/cetak-defisit/1')->assertRedirect(route('login'));
     $this->get('/program-kerja/cetak-rekap')->assertRedirect(route('login'));
+
     $this->get('/honor/cetak-rekap')->assertRedirect(route('login'));
     $this->get('/export/sebaran-fase-event')->assertRedirect(route('login'));
     $this->get('/export/program-kerja-all')->assertRedirect(route('login'));

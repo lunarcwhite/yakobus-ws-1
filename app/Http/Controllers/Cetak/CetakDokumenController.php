@@ -9,8 +9,11 @@ use App\Models\PengajuanAnggaranDiambil;
 use App\Models\GroupCek;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\BuktiPenerimaan;
+use App\Models\BuktiPengeluaran;
 use App\Models\CashIn;
+use App\Models\Defisit;
 use App\Utils\Formater\FormatTerbilang;
+
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class CetakDokumenController extends Controller
@@ -431,4 +434,136 @@ class CetakDokumenController extends Controller
         $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
         return $pdf->stream('CashIn-Receipt-' . $safeNo . '.pdf');
     }
+
+    public function cetakBuktiPengeluaran(BuktiPengeluaran $record)
+    {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
+        $record->load([
+            'defisits.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            'defisits.transferDefisit',
+        ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            $hasAccess = $record->defisits()
+                ->where(function ($q) use ($userOrgIds) {
+                    $q->whereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds))
+                      ->orWhereHas('pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds))
+                      ->orWhereHas('pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', fn($sq) => $sq->whereIn('id_organization', $userOrgIds));
+                })->exists();
+
+            if (! $hasAccess) {
+                abort(403, 'Anda tidak memiliki akses ke bukti pengeluaran ini.');
+            }
+        }
+
+        $pdf = Pdf::loadView('cetak.bukti-pengeluaran', ['record' => $record])
+            ->setPaper('a5', 'landscape');
+
+        $pdf->getDomPDF()->setHttpContext(
+            stream_context_create([
+                'ssl' => [
+                    'verify_peer' => false,
+                    'verify_peer_name' => false,
+                    'allow_self_signed' => true,
+                ],
+            ])
+        );
+
+        $safeNo = str_replace(['/', '\\'], '-', $record->no_bukti ?? 'draft');
+        return $pdf->stream('Bukti-Pengeluaran-' . $safeNo . '.pdf');
+    }
+
+    public function cetakDefisit(Defisit $record)
+    {
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
+        $record->load([
+            'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            'tanggalFrekuensiPelaksanaanProject.employee',
+            'transferDefisit',
+            'buktiPengeluaran',
+        ]);
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            $orgId = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->pengajuanPencairanAnggaran?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
+                ?? $record->pengajuanPencairanAnggaran?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+
+            $userOrgIds = array_map('intval', $user->organizationIds());
+            if (! $orgId || ! in_array((int) $orgId, $userOrgIds, true)) {
+                abort(403, 'Anda tidak memiliki akses ke dokumen defisit ini.');
+            }
+        }
+
+        $amount = (float) ($record->jumlah_defisit ?? 0);
+        $amountText = strtoupper(FormatTerbilang::make($amount)) . ' RUPIAH';
+
+        $isCash = $record->jenis_pembayaran === \App\Enums\JenisPengembalian::CASH;
+
+        $frekuensi = $record->tanggalFrekuensiPelaksanaanProject;
+        $kegiatan = $frekuensi?->tanggalPelaksanaanKegiatan;
+        $employeeNama = $frekuensi?->employee?->nama ?? 'PIC';
+        $namaKegiatan = $kegiatan?->nama_kegiatan ?? '';
+        $namaProgramKerja = $kegiatan?->programKerja?->nama_program_kerja ?? '';
+        $unit = $kegiatan?->programKerja?->organization?->nama_organization ?? '';
+
+        // Diterima dari: Yayasan Santo Yakobus (Kwitansi defisit: yayasan yang bayar ke event)
+        $diterimaDari = 'YAYASAN SANTO YAKOBUS';
+
+        // Untuk pembayaran: prefix "Defisit Anggaran LPJ" + keterangan kegiatan/program kerja/unit
+        $parts = array_filter([$namaKegiatan, $namaProgramKerja, $unit], fn($v) => $v !== '');
+        $detail = implode(' - ', $parts);
+        $description = $detail !== '' ? "Defisit Anggaran LPJ - {$detail}" : 'Defisit Anggaran LPJ';
+
+        $transferInfo = '';
+        if (!$isCash && $record->transferDefisit) {
+            $transferInfo = trim(sprintf(
+                '%s - %s (a.n. %s)',
+                $record->transferDefisit->nama_bank ?? '-',
+                $record->transferDefisit->rekening_tujuan ?? '-',
+                $record->transferDefisit->atas_nama ?? '-',
+            ));
+        }
+
+        $tanggalPembayaran = $record->tanggal_pembayaran ?: ($record->created_at?->toDateString() ?? '-');
+        $noKwitansi = $record->no_lpj ?? '-';
+        // Tanda tangan kwitansi defisit adalah PIC Event
+        $namaPic = $employeeNama;
+
+        $pdf = Pdf::loadView('cetak.defisit-receipt', [
+            'noKwitansi' => $noKwitansi,
+            'diterimaDari' => $diterimaDari,
+            'amountText' => $amountText,
+            'description' => $description,
+            'tanggalPembayaran' => $tanggalPembayaran,
+            'amountNumber' => $amount,
+            'transferInfo' => $transferInfo,
+            'namaPic' => $namaPic,
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+        $pdf->setOptions(['isPhpEnabled' => true, 'chroot' => public_path()]);
+
+        $pdf->getDomPDF()->setHttpContext(
+            stream_context_create([
+                'ssl' => [
+                    'verify_peer' => false,
+                    'verify_peer_name' => false,
+                    'allow_self_signed' => true,
+                ],
+            ])
+        );
+
+        $safeNo = str_replace(['/', '\\'], '-', $noKwitansi);
+        return $pdf->stream('Defisit-Receipt-' . $safeNo . '.pdf');
+    }
 }
+

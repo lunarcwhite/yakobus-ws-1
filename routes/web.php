@@ -28,6 +28,9 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/cetak-transfer-pengajuan/{record}', [CetakDokumenController::class, 'cetakTransferPengajuan'])->name('cetak.transfer-pengajuan');
     Route::get('/cetak-bukti-penerimaan/{record}', [CetakDokumenController::class, 'cetakBuktiPenerimaan'])->name('cetak.bukti-penerimaan');
     Route::get('/cetak-cash-in/{record}', [CetakDokumenController::class, 'cetakCashIn'])->name('cetak.cash-in');
+    Route::get('/cetak-bukti-pengeluaran/{record}', [CetakDokumenController::class, 'cetakBuktiPengeluaran'])->name('cetak.bukti-pengeluaran');
+    Route::get('/cetak-defisit/{record}', [CetakDokumenController::class, 'cetakDefisit'])->name('cetak.defisit');
+
 
     Route::get('/go-to-penjadwalan', [UtilityController::class, 'goToPenjadwalan'])->name('go.penjadwalan');
 
