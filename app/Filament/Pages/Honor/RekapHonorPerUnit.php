@@ -63,11 +63,15 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
         return $table
             ->query($eloquentQuery)
             ->striped()
+            ->paginated(false)
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')
                     ->formatStateUsing(fn($state) => Bulan::fromInt((int)$state))
-                    ->sortable(),
+                    ->sortable(query: function ($query, $direction) {
+                        $direction = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
+                        return $query->orderByRaw("CASE WHEN (bulan + 0) >= 7 THEN (bulan + 0) - 6 ELSE (bulan + 0) + 6 END {$direction}");
+                    }),
                 TextColumn::make('unit')
                     ->label('Unit')
                     ->sortable(),
@@ -105,7 +109,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ->filters([
                 SelectFilter::make('bulan')
                     ->label('Bulan')
-                    ->options(Bulan::getOptions()),
+                    ->options(Bulan::getOptionsTahunAjaran()),
                 SelectFilter::make('unit')
                     ->label('Unit')
                     ->options(function () {
@@ -123,6 +127,10 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 Group::make('bulan')
                     ->label('Bulan')
                     ->getTitleFromRecordUsing(fn($record) => Bulan::fromInt((int)$record->bulan))
+                    ->orderQueryUsing(function ($query, $direction) {
+                        $direction = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
+                        return $query->orderByRaw("CASE WHEN (bulan + 0) >= 7 THEN (bulan + 0) - 6 ELSE (bulan + 0) + 6 END {$direction}");
+                    })
                     ->collapsible(),
             ])
             ->defaultGroup('bulan');
