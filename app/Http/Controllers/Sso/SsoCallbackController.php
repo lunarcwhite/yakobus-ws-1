@@ -30,6 +30,87 @@ class SsoCallbackController extends Controller
     }
 
     /**
+     * Manifest integrasi WS1 untuk discovery oleh Portal SSO.
+     */
+    public function manifest(): JsonResponse
+    {
+        $baseUrl = rtrim(config('app.url', url('/')), '/');
+        $appCode = config('sso.application_code', 'WS1');
+
+        return response()->json([
+            'schema_version' => '1.0',
+            'application' => [
+                'code' => $appCode,
+                'name' => 'Yakobus Web App (' . $appCode . ')',
+                'description' => 'Sistem Informasi Manajemen Program Kerja, Anggaran, Honor & Kegiatan',
+                'base_url' => $baseUrl,
+                'icon_url' => $baseUrl . '/favicon.ico',
+                'is_active' => true,
+            ],
+            'oidc' => [
+                'client_id' => config('sso.client_token', ''),
+                'redirect_uri' => $baseUrl . '/auth/sso/callback',
+                'post_logout_redirect_uri' => $baseUrl,
+            ],
+            'account_linking' => [
+                'supported' => true,
+                'supports_multiple_accounts' => true,
+                'callback_url' => $baseUrl . '/api/sso/v1/link-callback',
+                'unlink_callback_url' => $baseUrl . '/api/sso/v1/unlink-callback',
+                'sync_callback_url' => $baseUrl . '/api/sso/v1/sync-linked-account',
+                'introspection_url' => $baseUrl . '/api/sso/v1/accounts/introspect',
+                'launch_url' => $baseUrl . config('sso.launch_path', '/sso/launch'),
+            ],
+            'notifications' => [
+                'supported' => true,
+                'endpoint' => $baseUrl . '/api/v1/sso/notifications',
+            ],
+        ]);
+    }
+
+    /**
+     * Account introspection endpoint untuk verifikasi akun/sesi oleh Portal SSO.
+     */
+    public function introspect(Request $request): JsonResponse
+    {
+        $userId = $request->input('local_user_id')
+            ?? $request->input('user_id')
+            ?? (auth()->check() ? auth()->id() : null);
+
+        if (!$userId) {
+            return response()->json([
+                'active' => false,
+                'message' => 'Parameter local_user_id diperlukan atau tidak ada sesi aktif.',
+                'status' => 'INACTIVE',
+            ], 422);
+        }
+
+        $user = User::find($userId);
+
+        if (!$user) {
+            return response()->json([
+                'active' => false,
+                'local_user_id' => (string) $userId,
+                'status' => 'NOT_FOUND',
+            ], 404);
+        }
+
+        $linked = SsoLinkedAccount::where('local_user_id', $user->id)
+            ->where('application_code', config('sso.application_code', 'WS1'))
+            ->where('status', 'ACTIVE')
+            ->first();
+
+        return response()->json([
+            'active' => true,
+            'local_user_id' => (string) $user->id,
+            'username' => $user->email,
+            'display_name' => $user->name,
+            'linked' => (bool) $linked,
+            'status' => $linked ? 'ACTIVE' : 'UNLINKED',
+        ]);
+    }
+
+    /**
      * Menangani callback sinkronisasi akun dari Portal SSO.
      */
     public function syncCallback(Request $request): JsonResponse

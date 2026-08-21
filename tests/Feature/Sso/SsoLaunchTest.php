@@ -75,6 +75,16 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('employee')) {
+        Schema::create('employee', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('id_employee')->nullable();
+            $table->string('nama')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('sso_linked_accounts')) {
         Schema::create('sso_linked_accounts', function (Blueprint $table) {
             $table->id();
@@ -199,4 +209,63 @@ it('redirects with error when local user from SSO is not found', function () {
     $response->assertRedirect('/admin/login');
     $response->assertSessionHasErrors(['sso']);
     expect(Auth::check())->toBeFalse();
+});
+
+it('supports POST launch request and route aliases', function () {
+    $user = User::create([
+        'name' => 'Alias User',
+        'email' => 'alias@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'post_code_123',
+                'local_user_id' => (string) $user->id,
+                'sso_email' => 'alias@yakobus.sch.id',
+                'sso_name' => 'Alias User',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    // Test POST /sso/launch
+    $response = $this->post('/sso/launch', ['code' => 'post_code_123']);
+    $response->assertRedirect('/admin');
+    expect(Auth::check())->toBeTrue();
+    expect(Auth::id())->toBe($user->id);
+
+    // Test alias GET /sso/v1/launch
+    $response2 = $this->get('/sso/v1/launch?code=post_code_123');
+    $response2->assertRedirect('/admin');
+
+    // Test alias GET /launch
+    $response3 = $this->get('/launch?code=post_code_123');
+    $response3->assertRedirect('/admin');
+});
+
+it('initiates account linking request successfully', function () {
+    $user = User::create([
+        'name' => 'Link Init User',
+        'email' => 'linkinit@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://portal.theprime.id/api/integration/v1/link-requests' => Http::response([
+            'success' => true,
+            'data' => [
+                'authorization_url' => 'https://portal.theprime.id/link/auth-12345',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->actingAs($user)->get('/sso/link/initiate');
+    $response->assertRedirect('https://portal.theprime.id/link/auth-12345');
+
+    // Test alias POST /initiate-sso-link
+    $responsePost = $this->actingAs($user)->post('/initiate-sso-link');
+    $responsePost->assertRedirect('https://portal.theprime.id/link/auth-12345');
 });

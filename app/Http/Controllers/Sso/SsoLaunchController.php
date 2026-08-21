@@ -24,7 +24,11 @@ class SsoLaunchController extends Controller
      */
     public function launch(Request $request)
     {
-        $code = $request->query('code');
+        $code = (string) ($request->input('code')
+            ?? $request->query('code')
+            ?? $request->input('token')
+            ?? $request->query('token')
+            ?? '');
 
         if (empty($code)) {
             Log::warning('SSO launch failed: missing one-time launch code');

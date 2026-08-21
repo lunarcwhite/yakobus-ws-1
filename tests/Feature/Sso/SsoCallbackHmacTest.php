@@ -257,3 +257,100 @@ it('rejects callback with expired timestamp (>300s) with 401', function () {
 
     $response->assertStatus(401);
 });
+
+it('returns valid manifest JSON format on manifest endpoint', function () {
+    $response = $this->getJson('/api/sso/v1/manifest');
+
+    $response->assertStatus(200);
+    $response->assertJsonStructure([
+        'schema_version',
+        'application' => [
+            'code',
+            'name',
+            'description',
+            'base_url',
+            'icon_url',
+            'is_active',
+        ],
+        'oidc',
+        'account_linking' => [
+            'supported',
+            'callback_url',
+            'unlink_callback_url',
+            'sync_callback_url',
+            'introspection_url',
+            'launch_url',
+        ],
+        'notifications' => [
+            'supported',
+            'endpoint',
+        ],
+    ]);
+    expect($response->json('application.code'))->toBe('WS1');
+});
+
+it('returns account introspection data correctly', function () {
+    $user = User::create([
+        'name' => 'Introspect User',
+        'email' => 'intro@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    SsoLinkedAccount::create([
+        'local_user_id' => $user->id,
+        'application_code' => 'WS1',
+        'linked_account_id' => 'link-uuid-introspect',
+        'status' => 'ACTIVE',
+        'linked_at' => now(),
+    ]);
+
+    $response = $this->postJson('/api/sso/v1/accounts/introspect', [
+        'local_user_id' => (string) $user->id,
+    ]);
+
+    $response->assertStatus(200);
+    $response->assertJson([
+        'active' => true,
+        'local_user_id' => (string) $user->id,
+        'username' => 'intro@yakobus.sch.id',
+        'display_name' => 'Introspect User',
+        'linked' => true,
+        'status' => 'ACTIVE',
+    ]);
+});
+
+it('handles sync callback via compatibility typo route', function () {
+    $user = User::create([
+        'name' => 'Budi Sync',
+        'email' => 'budisync@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    $payload = json_encode([
+        'event_id' => 'evt-sync-typo-001',
+        'event_type' => 'ACCOUNT_SYNCED',
+        'application_code' => 'WS1',
+        'local_user_id' => $user->id,
+        'sso_name' => 'Budi Sync Updated',
+        'sso_email' => 'budisync@yakobus.sch.id',
+    ]);
+    $timestamp = time();
+    $sigHeader = createHmacHeader($payload, $timestamp, config('sso.callback_secret'));
+
+    $response = $this->call(
+        'POST',
+        '/api/sso/v1/callback/sync-liked-account',
+        [],
+        [],
+        [],
+        [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_PORTAL_SIGNATURE' => $sigHeader,
+            'HTTP_X_EVENT_ID' => 'evt-sync-typo-001',
+        ],
+        $payload
+    );
+
+    $response->assertStatus(200);
+    $response->assertJson(['success' => true]);
+});

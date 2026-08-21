@@ -66,6 +66,8 @@ class SsoPortalClient
             'nonce' => $nonce,
         ];
 
+        $bearerToken = $this->getIntegrationToken();
+
         try {
             $response = Http::withHeaders([
                 'Authorization' => "Bearer {$bearerToken}",

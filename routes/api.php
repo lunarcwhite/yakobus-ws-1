@@ -131,11 +131,17 @@ Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
 
 Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
 
-// Centralized SSO Webhook Callbacks & Notifications
+// Centralized SSO Webhook Callbacks, Manifest, Introspect & Notifications
 Route::prefix('sso/v1')->group(function () {
+    Route::get('/manifest', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'manifest']);
+    Route::post('/accounts/introspect', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'introspect']);
     Route::post('/link-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'linkCallback']);
     Route::post('/unlink-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'unlinkCallback']);
     Route::post('/sync-linked-account', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'syncCallback']);
+    Route::post('/callback/sync-liked-account', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'syncCallback']);
+    Route::match(['get', 'post'], '/launch', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'launch']);
+    Route::match(['get', 'post'], '/launch-callback', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'launch']);
+    Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
 });
 
 Route::prefix('v1/sso')->group(function () {
