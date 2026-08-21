@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets\AktivitasPengguna;
 
 use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -90,6 +92,21 @@ class AktivitasTerbaruTableWidget extends TableWidget
 
                         return class_basename($record->subject_type).' #'.$record->subject_id;
                     }),
+            ])
+            ->actions([
+                Action::make('detail')
+                    ->label('Detail')
+                    ->icon(Heroicon::Eye)
+                    ->color('gray')
+                    ->modalWidth('4xl')
+                    ->modalHeading(fn ($record) => $record->description ?? 'Detail Aktivitas')
+                    ->modalDescription(fn ($record) => ($record->created_at?->translatedFormat('d F Y H:i:s') ?? '') . ' • Oleh: ' . ($record->causer?->name ?? 'System'))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(fn ($record) => view('filament.widgets.activity-log-detail-modal', [
+                        'record' => $record,
+                        'properties' => $record->properties ?? [],
+                    ])),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)

@@ -6,9 +6,6 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
-use Spatie\Activitylog\Traits\LogsActivity;
 use App\Enums\StatusApproval;
 use App\Enums\StatusInputProject;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
@@ -21,8 +18,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ProgramKerja extends Model
 {
-    use LogsActivity;
-
     use SoftDeletes;
 
     protected static function booted()
@@ -250,127 +245,6 @@ class ProgramKerja extends Model
         $list = collect($missing)->map(fn($item) => "• {$item}")->implode("\n");
 
         return "{$header}\n{$divider}\n{$list}";
-    }
-
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logAll()
-            ->logOnlyDirty()
-            ->dontSubmitEmptyLogs();
-    }
-
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-        $properties = $activity->properties;
-        $attributes = $properties['attributes'] ?? [];
-        $old = $properties['old'] ?? [];
-
-        $dateFields = [
-            'tanggal_mulai_rentang_program',
-            'tanggal_selesai_rentang_program',
-        ];
-
-        foreach ($dateFields as $field) {
-
-            if (isset($attributes[$field]) && $attributes[$field]) {
-                try {
-
-                    $attributes[$field] = Carbon::parse($attributes[$field])->translatedFormat('d F Y');
-                } catch (\Exception $e) {
-                }
-            }
-
-            if (isset($old[$field]) && $old[$field]) {
-                try {
-                    $old[$field] = Carbon::parse($old[$field])->translatedFormat('d F Y');
-                } catch (\Exception $e) {
-                }
-            }
-        }
-
-        // 2. Define your mappings here
-        // 'database_column' => ['ModelClass', 'column_to_show', 'Label For UI']
-        $replacements = [
-            // 'id_bidang' => [
-            //     'model' => Bidang::class,
-            //     'column' => 'nama_bidang',
-            //     'label' => 'Bidang',
-            // ],
-            'id_organization' => [
-                'model' => Organization::class,
-                'column' => 'nama_organization',
-                'label' => 'Unit Organization',
-            ],
-            'id_tahun_pelajaran' => [
-                'model' => TahunPelajaran::class,
-                'column' => 'tahun_pelajaran',
-                'label' => 'Tahun Pelajaran',
-            ],
-            'id_tujuan_strategis' => [
-                'model' => TujuanStrategis::class,
-                'column' => 'tujuan_strategis',
-                'label' => 'Tujuan Strategis',
-            ],
-            'id_kategori_outcome' => [
-                'model' => KategoriOutcome::class,
-                'column' => 'kategori_outcome',
-                'label' => 'Kategori Outcome',
-            ],
-            'id_kategori_program_kerja' => [
-                'model' => KategoriProgramKerja::class,
-                'column' => 'kategori_program_kerja',
-                'label' => 'Kategori / kelompok project',
-            ],
-
-            // Add 'status_approval' if you want to format numbers to text (e.g., 0 -> Pending)
-
-        ];
-
-        if (array_key_exists('status_approval', $attributes)) {
-            $statusMap = StatusApproval::allStatus();
-
-            // Swap New Value
-            $attributes['Status Approval'] = $statusMap[$attributes['status_approval']] ?? '-';
-            unset($attributes['status_approval']);
-
-            // Swap Old Value
-            if (isset($old['status_approval'])) {
-                $old['Status Approval'] = $statusMap[$old['status_approval']] ?? '-';
-                unset($old['status_approval']);
-            }
-        }
-
-        foreach ($replacements as $foreignKey => $config) {
-
-            if (array_key_exists($foreignKey, $attributes)) {
-
-                $newId = $attributes[$foreignKey];
-                $newModel = $newId ? $config['model']::find($newId) : null;
-                $newValText = $newModel ? $newModel->{$config['column']} : '-';
-
-                $attributes[$config['label']] = $newValText;
-
-                unset($attributes[$foreignKey]);
-
-                if (isset($old[$foreignKey])) {
-                    $oldId = $old[$foreignKey];
-                    $oldModel = $oldId ? $config['model']::find($oldId) : null;
-                    $oldValText = $oldModel ? $oldModel->{$config['column']} : '-';
-
-                    $old[$config['label']] = $oldValText;
-
-                    unset($old[$foreignKey]);
-                }
-            }
-        }
-
-        // 3. Put the modified arrays back into the activity properties
-        $activity->properties = collect([
-            'attributes' => $attributes,
-            'old' => $old,
-            'section' => 'Informasi project',
-        ]);
     }
 
     // Relationships

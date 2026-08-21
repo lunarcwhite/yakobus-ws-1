@@ -3,29 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
-use Spatie\Activitylog\Traits\LogsActivity;
 
 class FaseProgramKerja extends Model
 {
-    use LogsActivity;
-
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logAll()
-            ->dontSubmitEmptyLogs()
-            ->logOnlyDirty();
-    }
-
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-        $activity->subject_id = $this->id_program_kerja;
-        $activity->subject_type = ProgramKerja::class;
-        $activity->properties = $activity->properties->put('section', 'Phase project');
-    }
-
     protected $table = 'fase_program_kerja';
 
     protected static function booted()

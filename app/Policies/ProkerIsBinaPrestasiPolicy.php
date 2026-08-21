@@ -66,4 +66,5 @@ class ProkerIsBinaPrestasiPolicy
     {
         return $authUser->can('Reorder:ProkerIsBinaPrestasi');
     }
+
 }

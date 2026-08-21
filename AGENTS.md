@@ -18,6 +18,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - **Konflik & Penjadwalan**: `tests/Unit/ScheduleConflict/` dan `tests/Unit/PenjadwalanEfektifHelperTest.php`
    - **Event, SLA & Deadline**: `tests/Unit/Event/` (`ApprovalDeadlineHelperTest`, `EventStatusTest`)
    - **Formatter & Terbilang**: `tests/Unit/Formater/` (`FormatRupiahTest`, `FormatTerbilangTest`)
+   - **Logging & Aktivitas Pengguna**: `tests/Unit/AktivitasPengguna/` (`ActivityLogSettingTest`) dan `tests/Feature/AktivitasPengguna/` (`AuthActivityLoggingTest`, `GlobalActivityObserverTest`, `DashboardAktivitasPenggunaTest`)
    - **API & Middleware**: `tests/Feature/Api/`
 2. **Jalankan Baseline Test**: Jalankan test terkait terlebih dahulu untuk memastikan kondisi awal lulus:
    ```bash
@@ -43,7 +44,31 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
 
 ---
 
-## 2. Aturan Keamanan & Akses Multi-Tenant (Anti-IDOR Policy)
+## 2. Standar Logging Aktivitas Pengguna (Universal Activity Log Policy)
+
+Aplikasi menggunakan arsitektur *Full Unification* untuk mencatat seluruh aktivitas data dan autentikasi pengguna:
+
+1. **Global Activity Observer (No Trait on Models)**:
+   - **DILARANG** menambahkan trait `LogsActivity` atau method `getActivitylogOptions()` / `tapActivity()` langsung ke dalam model Eloquent baru.
+   - Seluruh model dipantau secara global dan otomatis melalui `GlobalActivityObserver` dan `ActivityLogEngine`.
+2. **Universal Foreign Key Resolution (`id_*` & `*_id`)**:
+   - Selalu perhatikan konvensi foreign key: aplikasi mendukung format awalan `id_nama_tabel` (contoh: `id_organization`, `id_employee`, `id_tahun_pelajaran`) maupun akhiran `nama_tabel_id` (contoh: `organization_id`, `user_id`).
+   - `BaseActivityTransformer` secara otomatis menerjemahkan FK numerik menjadi nama record yang *readable* (misal: nama unit, nama pegawai, tahun pelajaran) melalui relasi `BelongsTo` dan map relasi standar.
+3. **Dedicated Transformers untuk Model Tertentu**:
+   - Jika suatu model memiliki kebutuhan narasi komparatif atau payload kustom (contoh: `Organization` yang mencatat perubahan baseline budget dan jumlah siswa), buat transformer khusus di `app/Services/ActivityLog/Transformers/{ModelName}Transformer.php` yang meng-extend `BaseActivityTransformer`.
+4. **Format Standar Moneter & Tanggal**:
+   - Kolom keuangan/nominal/anggaran/biaya/fee/transport otomatis diformat ke format Rupiah (`Rp ...`).
+   - Kolom tanggal/waktu otomatis diformat ke standar bahasa Indonesia (`d F Y` atau `d F Y H:i`).
+   - Kolom bertipe Enum otomatis diterjemahkan labelnya.
+5. **Pelacakan Event Autentikasi**:
+   - Event login (`Login`), logout (`Logout`), dan percobaan login gagal (`Failed`) dicatat secara otomatis via `LogAuthActivityListener` dengan `log_name = 'auth'` lengkap dengan metadata IP Address dan User Agent.
+6. **Kontrol Dinamis & Blacklist Sistem**:
+   - Pengaturan aktivasi/pembatasan aksi per model dikelola secara dinamis via tabel `activity_log_settings` dan UI Filament `ActivityLogSettingResource` (khusus `SUPER_ADMIN`).
+   - Model internal sistem (`Activity`, `ActivityLogSetting`, `Session`, `Export`, Job/Token/Cache/Migration) otomatis di-blacklist untuk mencegah noise dan rekursi tak terbatas.
+
+---
+
+## 3. Aturan Keamanan & Akses Multi-Tenant (Anti-IDOR Policy)
 
 Repository ini menerapkan isolasi data multi-organisasi/unit secara ketat:
 
@@ -58,11 +83,11 @@ Repository ini menerapkan isolasi data multi-organisasi/unit secara ketat:
 
 ---
 
-## 3. Aturan Pemeliharaan Dokumentasi Alur (`docs/alur-phase/`)
+## 4. Aturan Pemeliharaan Dokumentasi Alur (`docs/alur-phase/`)
 
 Dokumentasi di folder `docs/alur-phase/` adalah *single source of truth* untuk proses bisnis aplikasi:
 
-1. **Wajib Sinkronisasi Dokumen**: Setiap penambahan modul baru (contoh: `alur_defisit.md`, `alur_cash_in.md`) atau perubahan state machine approval LPJ/Proposal, **WAJIB** memperbarui dokumen terkait di `docs/alur-phase/`.
+1. **Wajib Sinkronisasi Dokumen**: Setiap penambahan modul baru (contoh: `alur_defisit.md`, `alur_cash_in.md`, `alur_logging_aktivitas_pengguna.md`) atau perubahan state machine approval LPJ/Proposal, **WAJIB** memperbarui dokumen terkait di `docs/alur-phase/`.
 2. **Struktur Standar Dokumen**:
    - **Konteks & Prinsip Bisnis**: Latar belakang, perbedaan peran arus kas (kas masuk/keluar), dan tabel perbandingan.
    - **Diagram Alur (Mermaid)**: Visualisasi tahapan state machine atau flow data.
@@ -71,7 +96,23 @@ Dokumentasi di folder `docs/alur-phase/` adalah *single source of truth* untuk p
 
 ---
 
-## 4. Struktur & Konvensi Test
+## 5. Standar Styling Tampilan & File Blade (Vanilla CSS Policy)
+
+Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/views/` (termasuk widget kustom, modal pop-up, template cetak PDF, atau komponen Blade Filament):
+
+1. **Wajib Menggunakan Vanilla CSS Murni**:
+   - **WAJIB** menggunakan Vanilla CSS terstruktur (melalui tag `<style>` ter-scope atau inline CSS) untuk seluruh styling komponen tampilan kustom.
+   - **DILARANG** bergantung semata-mata pada class utilitas framework CSS eksternal (seperti Tailwind CSS utility classes) untuk layout modal dan custom widget agar tidak terjadi benturan styling saat upgrade panel Filament.
+2. **Arsitektur CSS Variables & Kompatibilitas Tema (Light & Dark Mode)**:
+   - Gunakan CSS Custom Properties (`--nama-variabel`) untuk mengelola warna background, teks, border, dan badge.
+   - Selalu sediakan selector `.dark` agar tampilan secara otomatis dan konsisten mendukung Dark Mode bawaan Filament.
+3. **Standar Desain & Estetika Visual**:
+   - Tata letak responsif menggunakan CSS Grid (`display: grid`) atau Flexbox (`display: flex`).
+   - Gunakan border halus, soft shadow, padding yang proporsional, font monospace untuk kode/JSON, serta badge status dengan kontras warna yang mudah dibaca (*accessible*).
+
+---
+
+## 6. Struktur & Konvensi Test
 
 - **Framework**: Menggunakan **Pest PHP** dan **PHPUnit**.
 - **Database Testing**: Menggunakan koneksi default SQLite In-Memory (`:memory:`).
@@ -85,11 +126,12 @@ Dokumentasi di folder `docs/alur-phase/` adalah *single source of truth* untuk p
 
 ---
 
-## 5. Perintah Cepat (Cheatsheet)
+## 7. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
 | Jalankan satu file test | `php artisan test tests/Unit/Budget/LpjDefisitBudgetHelperTest.php` |
+| Jalankan test logging aktivitas | `php artisan test tests/Unit/AktivitasPengguna tests/Feature/AktivitasPengguna` |
 | Jalankan test spesifik berdasarkan nama | `php artisan test --filter=HonorApprovalFlowTest` |
 | Jalankan grup test Keamanan / Anti-IDOR | `php artisan test tests/Feature/Security/` |
 | Jalankan hanya kelompok Unit test | `php artisan test --testsuite=Unit` |
