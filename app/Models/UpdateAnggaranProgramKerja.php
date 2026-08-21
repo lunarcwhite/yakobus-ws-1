@@ -27,6 +27,8 @@ class UpdateAnggaranProgramKerja extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+
         static::creating(function ($model) {
             $model->calculateTotalBudget();
         });

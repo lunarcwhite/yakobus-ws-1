@@ -16,6 +16,11 @@ class DaftarMateri extends Model
         'deskripsi'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     /**
      * Get the programKerja that owns the DaftarMateri
      *

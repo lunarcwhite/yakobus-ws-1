@@ -20,6 +20,11 @@ class Siswa extends Model
         'id_branch_kelas',
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(column: 'id_tahun_pelajaran'));
+    }
+
     public const GENDER_LAKI_LAKI = 'L';
     public const GENDER_PEREMPUAN = 'P';
 

@@ -37,6 +37,8 @@ class HonorNonEkskur extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saved(function ($model) {
             $orgId = $model->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
             $unitName = $model->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization;

@@ -78,6 +78,15 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
             ->orderBy('linimasa_event_frekuensis.rencana_mulai', 'asc')
             ->select('linimasa_event_frekuensis.*');
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+        if ($tahunPelajaran) {
+            $linimasaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($tahunPelajaran) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                });
+        }
+
         $orgId = $this->filters['id_organization'] ?? null;
         if ($orgId) {
             $linimasaQuery->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {

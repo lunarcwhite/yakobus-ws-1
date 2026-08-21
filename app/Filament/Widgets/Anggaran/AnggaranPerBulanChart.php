@@ -68,6 +68,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
 
         $phases = BudgetStat::getBudgetPhasesPerMonth([
             'organization_id' => $orgId,
+            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,
@@ -107,6 +108,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
 
         $distribusiBulan = BudgetStat::getBudgetPhasesPerMonth([
             'organization_id' => $orgId,
+            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,

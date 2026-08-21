@@ -39,6 +39,8 @@ class HonorEkskur extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+
         static::saved(function ($model) {
             $tanggal = $model->tanggal_pertemuan ? \Carbon\Carbon::parse($model->tanggal_pertemuan)->format('d M Y') : null;
             $resolvedName = $model->employee?->nama ?? $model->guru_pendukung_api;

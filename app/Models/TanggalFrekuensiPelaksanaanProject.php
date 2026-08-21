@@ -9,6 +9,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 {
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saved(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
         static::deleted(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
 

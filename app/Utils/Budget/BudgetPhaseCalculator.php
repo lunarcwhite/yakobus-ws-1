@@ -21,14 +21,14 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $backupQuery = \App\Models\UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId);
+        $backupQuery = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId);
         self::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         if ($backupQuery->exists()) {
             return (float) $backupQuery->sum('total_budget_line');
         }
 
-        $activeQuery = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
@@ -38,12 +38,12 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $hasBackup = \App\Models\UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId)->exists();
+        $hasBackup = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId)->exists();
         if (!$hasBackup && $strictPlanning) {
             return 0.0;
         }
 
-        $activeQuery = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
@@ -123,6 +123,7 @@ class BudgetPhaseCalculator
     public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\PengajuanHonor::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
             ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos) {
                 $q->select('id')
@@ -155,11 +156,12 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $query = \App\Models\PenggunaanAnggaran::whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
-            $q->select('id')
-                ->from('tanggal_frekuensi_pelaksanaan_projects')
-                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
-        });
+        $query = \App\Models\PenggunaanAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+            });
 
         $query->whereIn('id_item_anggaran', function ($q) use ($eventId, $excludeBos, $onlyBos) {
             $q->select('id_item_anggaran')
@@ -178,6 +180,7 @@ class BudgetPhaseCalculator
     public static function getExecutionBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
     {
         $query = \App\Models\PenggunaanAnggaran::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) {
                 $q->select('id')
                     ->from('tanggal_frekuensi_pelaksanaan_projects')
@@ -201,6 +204,7 @@ class BudgetPhaseCalculator
     public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id');
 
         if ($approvedOnly) {
@@ -247,9 +251,10 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->toArray();
+        $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->toArray();
 
         $query = \App\Models\RincianItemPencairanAnggaran::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id');
 
         if ($approvedOnly) {
@@ -296,6 +301,7 @@ class BudgetPhaseCalculator
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $query = \App\Models\PengajuanHonor::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
             ->whereIn('honorable_id', function ($q) use ($eventId) {
                 $q->select('id')->from('rincian_honor')->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
@@ -328,19 +334,20 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $query = \App\Models\RealisasiAnggaran::whereIn('id_tgl_frekuensi', function ($q) use ($eventId, $approvedOnly) {
-            $q->select('id')
-                ->from('tanggal_frekuensi_pelaksanaan_projects')
-                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        $query = \App\Models\RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_tgl_frekuensi', function ($q) use ($eventId, $approvedOnly) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
 
-            if ($approvedOnly) {
-                $q->whereIn('id', function ($sub) {
-                    $sub->select('id_tgl_frekuensi')
-                        ->from('approval_lpj')
-                        ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
-                });
-            }
-        });
+                if ($approvedOnly) {
+                    $q->whereIn('id', function ($sub) {
+                        $sub->select('id_tgl_frekuensi')
+                            ->from('approval_lpj')
+                            ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                    });
+                }
+            });
 
         $query->whereIn('id_item_anggaran', function ($q) use ($eventId, $excludeBos, $onlyBos) {
             $q->select('id_item_anggaran')
@@ -358,6 +365,7 @@ class BudgetPhaseCalculator
     public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\RealisasiAnggaran::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tgl_frekuensi', function ($q) use ($approvedOnly) {
                 $q->select('id')
                     ->from('tanggal_frekuensi_pelaksanaan_projects')
@@ -392,7 +400,7 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        return (float) \App\Models\CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
+        return (float) \App\Models\CashIn::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
             $q->select('id')
                 ->from('tanggal_frekuensi_pelaksanaan_projects')
                 ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
@@ -427,6 +435,7 @@ class BudgetPhaseCalculator
         }
 
         $cashInQuery = \App\Models\CashIn::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventIds) {
                 $q->select('id')
                     ->from('tanggal_frekuensi_pelaksanaan_projects')
@@ -505,9 +514,11 @@ class BudgetPhaseCalculator
         }
 
         $query = \App\Models\PengajuanHonor::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorEkskur::class)
             ->whereHasMorph('honorable', [\App\Models\HonorEkskur::class], function ($q) use ($prokerId) {
-                $q->where('id_program_kerja', $prokerId);
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where('id_program_kerja', $prokerId);
             });
 
         if ($approvedOnly) {

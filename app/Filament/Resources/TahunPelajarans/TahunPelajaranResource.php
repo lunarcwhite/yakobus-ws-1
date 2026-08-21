@@ -29,6 +29,18 @@ class TahunPelajaranResource extends Resource
 
     protected static ?int $navigationSort = 5;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return false;
+        }
+        if (method_exists($user, 'hasAnyRole')) {
+            return $user->hasAnyRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'ADMIN']);
+        }
+        return true;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return TahunPelajaranForm::configure($schema);

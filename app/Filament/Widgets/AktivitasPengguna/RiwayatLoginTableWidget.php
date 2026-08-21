@@ -47,9 +47,9 @@ class RiwayatLoginTableWidget extends TableWidget
         $roleId = $this->filters['role_filter'] ?? null;
 
         $query = Session::query()
-            ->with(['user.organization', 'user.roles'])
+            ->with(['user.organizations', 'user.roles'])
             ->whereNotNull('user_id')
-            ->when($orgId, fn ($q) => $q->whereHas('user', fn ($userQuery) => $userQuery->where('id_organization', $orgId)))
+            ->when($orgId, fn ($q) => $q->whereHas('user.organizations', fn ($orgQuery) => $orgQuery->where('organization.id', $orgId)))
             ->when($roleId, fn ($q) => $q->whereHas('user.roles', fn ($roleQuery) => $roleQuery->whereKey($roleId)))
             ->orderByDesc('last_activity');
 
@@ -71,7 +71,10 @@ class RiwayatLoginTableWidget extends TableWidget
                 TextColumn::make('index')->label('No')->rowIndex(),
                 TextColumn::make('user.name')->label('Nama')->searchable()->sortable()->weight('semibold'),
                 TextColumn::make('user.email')->label('Email')->searchable(),
-                TextColumn::make('user.organization.nama_organization')->label('Unit/Organisasi')->placeholder('-'),
+                TextColumn::make('user.organizations.nama_organization')
+                    ->label('Unit/Organisasi')
+                    ->badge()
+                    ->placeholder('-'),
                 TextColumn::make('user_roles')
                     ->label('Role')
                     ->getStateUsing(fn ($record) => $record->user?->getRoleNames()->join(', ') ?: '-'),

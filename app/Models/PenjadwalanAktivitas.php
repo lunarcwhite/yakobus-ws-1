@@ -9,6 +9,13 @@ class PenjadwalanAktivitas extends Model
 {
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {
+            $builder->where(function ($query) use ($currentId) {
+                $query->whereNull('pj_activities.id_program_kerja')
+                      ->orWhereHas('programKerja', fn ($q) => $q->where('id_tahun_pelajaran', $currentId));
+            });
+        }));
+
         static::saved(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
         static::deleted(fn () => \App\Utils\Cache\CacheStd::incrementActivitiesCacheVersion());
     }

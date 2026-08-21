@@ -181,6 +181,8 @@ beforeEach(function () {
         Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_user')->nullable();
             $table->string('status_approval')->default('pending');
             $table->timestamps();
@@ -190,6 +192,7 @@ beforeEach(function () {
     if (!Schema::hasTable('approval_lpj')) {
         Schema::create('approval_lpj', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->integer('status_approved')->default(1);
@@ -212,6 +215,8 @@ beforeEach(function () {
         Schema::create('defisits', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
+            $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->string('nomor_defisit')->nullable();
             $table->string('status_approval')->default('draft');
             $table->timestamps();

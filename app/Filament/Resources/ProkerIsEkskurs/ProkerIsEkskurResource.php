@@ -58,6 +58,10 @@ class ProkerIsEkskurResource extends Resource
                         return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                     })
                     ->required()
+                    ->unique('proker_is_ekskurs', 'id_program_kerja', ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'Project ini sudah terdaftar sebagai Project Ekstrakurikuler.',
+                    ])
                     ->columns(1),
 
             ]);
@@ -67,14 +71,15 @@ class ProkerIsEkskurResource extends Resource
     {
         return $table
             ->recordTitleAttribute('Project Ekstrakurikuler')
+            ->modifyQueryUsing(fn($query) => \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja'))
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')
-                    ->numeric()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('programKerja.organization.nama_organization')
                     ->label('Nama Unit')
-                    ->numeric()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

@@ -56,12 +56,21 @@ class SebaranFaseEventChartWidget extends ApexChartWidget
     protected function getOptions(): array
     {
         $orgId = $this->filters['id_organization'] ?? null;
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('sebaran_fase', auth()->id(), $orgId ?? 'all');
-        $phasesCount = CacheStd::remember($cacheKey, function () use ($orgId) {
+        $cacheKey = CacheStd::key('sebaran_fase', auth()->id(), $orgId ?? 'all', $tahunPelajaran ?? 'all');
+        $phasesCount = CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran) {
             // 1. Dapatkan daftar event dengan Access Control
             $eventQuery = TanggalPelaksanaanKegiatan::query()
                 ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
+
+            if ($tahunPelajaran) {
+                $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                        $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                          ->where('id_tahun_pelajaran', $tahunPelajaran);
+                    });
+            }
 
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
             if ($orgId) {

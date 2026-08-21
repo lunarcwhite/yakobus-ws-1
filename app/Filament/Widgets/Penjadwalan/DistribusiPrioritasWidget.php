@@ -54,6 +54,8 @@ class DistribusiPrioritasWidget extends ApexChartWidget
             $orgId = $user->organizationId();
         }
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
         // 4. Bangun query dasar
         $query = ProgramKerja::query()
             ->join('kategori_outcomes', 'program_kerja.id_kategori_outcome', '=', 'kategori_outcomes.id')
@@ -61,6 +63,11 @@ class DistribusiPrioritasWidget extends ApexChartWidget
             ->selectRaw('pj_categories.priority, pj_categories.name, count(*) as total')
             ->groupBy('pj_categories.priority', 'pj_categories.name')
             ->orderBy('pj_categories.priority');
+
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
  
         // 5. Aplikasikan kondisi where hanya jika $orgId tidak null
         if ($orgId !== null) {

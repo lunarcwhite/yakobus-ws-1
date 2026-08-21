@@ -112,6 +112,7 @@ beforeEach(function () {
     if (!Schema::hasTable('bidang')) {
         Schema::create('bidang', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('tahun_pelajaran_id')->nullable();
             $table->string('nama_bidang')->nullable();
             $table->timestamps();
         });

@@ -34,6 +34,11 @@ class OutputOutcome extends Model
 
     protected $table = 'output_outcome';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('outcome.programKerja'));
+    }
+
     protected $fillable = ['id_outcome', 'output_outcome', 'target', 'keterangan'];
 
     protected function outputKunci(): Attribute

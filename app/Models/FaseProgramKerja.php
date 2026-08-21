@@ -28,6 +28,11 @@ class FaseProgramKerja extends Model
 
     protected $table = 'fase_program_kerja';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     protected $fillable = [
         'id_program_kerja',
         'id_fase_aktifitas',

@@ -12,6 +12,11 @@ class FeedbackRefleksiProgramKerja extends Model
         'created_by',
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');

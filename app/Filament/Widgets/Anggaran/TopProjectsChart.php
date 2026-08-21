@@ -54,6 +54,8 @@ class TopProjectsChart extends ApexChartWidget
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
         $query = \App\Models\AnggaranProgramKerja::query()
             ->leftJoin('update_anggaran_program_kerja', 'anggaran_program_kerja.id', '=', 'update_anggaran_program_kerja.id_anggaran_program_kerja')
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
@@ -62,6 +64,11 @@ class TopProjectsChart extends ApexChartWidget
             ->groupBy('program_kerja.id', 'program_kerja.nama_program_kerja')
             ->orderByDesc('total')
             ->limit(5);
+
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
 
         if ($strictPlanning) {
             $query->select('program_kerja.nama_program_kerja as name', DB::raw('SUM(COALESCE(update_anggaran_program_kerja.total_budget_line, anggaran_program_kerja.total_budget_line)) as total'));

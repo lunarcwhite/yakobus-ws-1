@@ -30,19 +30,22 @@
                 </div>
 
                 @forelse($this->approvals as $approval)
-                <div style="padding: 20px; margin-bottom: 16px;  box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+                @if($approval->activity)
+                <div style="padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
 
                     {{-- Card Header --}}
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
-                            <h4 style="font-weight: 600; font-size: 16px;  margin-bottom: 5px;">
+                            <h4 style="font-weight: 600; font-size: 16px; margin-bottom: 5px;">
                                 {{ $approval->activity->nama ?? 'Nama Kegiatan' }}
                             </h4>
                             <div style="display: flex; align-items: center; gap: 8px;">
+                                @if($approval->activity->kategori_relation)
                                 <span style="background-color: {{ $approval->activity->kategori_relation->color ?? '#6d717a' }}; color: white; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;">
                                     {{ $approval->activity->kategori_relation->name ?? '' }}
                                 </span>
-                                <span style=" font-size: 13px;">
+                                @endif
+                                <span style="font-size: 13px;">
                                     Dari: <strong>{{ $approval->activity->unit->nama_organization ?? '-' }}</strong>
                                 </span>
                             </div>
@@ -60,31 +63,31 @@
                         <div>
                             <div style="margin-bottom: 10px;">
                                 <p style="color: #9ca3af; margin-bottom: 2px;">Tanggal Mulai:</p>
-                                <p style="font-weight: 600; " class="text-gray-900 dark:text-white">
-                                    {{ \Carbon\Carbon::parse($approval->activity->tanggal_mulai)->format('d F Y') }}
+                                <p style="font-weight: 600;" class="text-gray-900 dark:text-white">
+                                    {{ $approval->activity->tanggal_mulai ? \Carbon\Carbon::parse($approval->activity->tanggal_mulai)->format('d F Y') : '-' }}
                                 </p>
                             </div>
                             <div>
-                                <p style=" color: #9ca3af; margin-bottom: 2px;">Jam:</p>
-                                <p style="font-weight: 600; " class="text-gray-900 dark:text-white">
-                                    {{ \Carbon\Carbon::parse($approval->activity->jam_mulai)->format('H:i') }} -
-                                    {{ \Carbon\Carbon::parse($approval->activity->jam_selesai)->format('H:i') }}
+                                <p style="color: #9ca3af; margin-bottom: 2px;">Jam:</p>
+                                <p style="font-weight: 600;" class="text-gray-900 dark:text-white">
+                                    {{ $approval->activity->jam_mulai ? \Carbon\Carbon::parse($approval->activity->jam_mulai)->format('H:i') : '-' }} -
+                                    {{ $approval->activity->jam_selesai ? \Carbon\Carbon::parse($approval->activity->jam_selesai)->format('H:i') : '-' }}
                                 </p>
                             </div>
                         </div>
 
                         {{-- Col 2 --}}
                         <div>
-                            <div style=" margin-bottom: 10px;">
+                            <div style="margin-bottom: 10px;">
                                 <p style="color: #9ca3af; margin-bottom: 2px;">Tanggal Selesai:</p>
-                                <p style="font-weight: 600; " class="text-gray-900 dark:text-white">
-                                    {{ \Carbon\Carbon::parse($approval->activity->tanggal_selesai)->format('d F Y') }}
+                                <p style="font-weight: 600;" class="text-gray-900 dark:text-white">
+                                    {{ $approval->activity->tanggal_selesai ? \Carbon\Carbon::parse($approval->activity->tanggal_selesai)->format('d F Y') : '-' }}
                                 </p>
                             </div>
                             <div>
-                                <p style=" color: #9ca3af; margin-bottom: 4px;">Unit Terlibat:</p>
+                                <p style="color: #9ca3af; margin-bottom: 4px;">Unit Terlibat:</p>
                                 <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-                                    @foreach($approval->activity->organisasi as $org)
+                                    @foreach($approval->activity->organisasi ?? [] as $org)
                                     <span style="background-color: #3b82f6; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500;">
                                         {{ $org->nama_organization }}
                                     </span>
@@ -105,6 +108,7 @@
                         </button>
                     </div>
                 </div>
+                @endif
                 @empty
                 <div style="text-align: center; color: #9ca3af; padding: 30px;">
                     <p>Tidak ada undangan.</p>

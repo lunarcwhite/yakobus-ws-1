@@ -52,23 +52,14 @@ class KalenderAkademik extends Page
 
     public function mount()
     {
-        $user = auth()->user();
-
-        $this->tahunPelajaranOptions = TahunPelajaran::pluck('tahun_pelajaran', 'id')->toArray();
+        $this->tahunPelajaranOptions = TahunPelajaran::withoutGlobalScopes()->pluck('tahun_pelajaran', 'id')->toArray();
         $this->kategoriOptions = KategoriProgramKerja::select('id', 'kategori_program_kerja')->get()->toArray();
-        $this->programKerjaOptions = ProgramKerja::whereIn('id_organization', $user->organizationIds())
-            ->with('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject') // include to pass event dates and frequency to JS
-            ->get()
-            ->toArray();
 
         $this->liburOptions = \App\Models\PenjadwalanHariLibur::all()->toArray();
         $this->pondasiOptions = \App\Models\PenjadwalanHariPondasi::all()->toArray();
 
-        // Default select latest tahun pelajaran if available
-        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
-        if ($latestTp) {
-            $this->selectedTahunPelajaran = $latestTp->id;
-        }
+        // Default select current/active tahun pelajaran if available
+        $this->selectedTahunPelajaran = session('tahun_pelajaran_aktif') ?? TahunPelajaran::currentId() ?? TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->value('id');
 
         $this->loadKalender();
     }
@@ -90,11 +81,25 @@ class KalenderAkademik extends Page
             $this->kategoriEnabled['none'] = true;
             $this->selectedProgramKerja = [];
             $this->eventConfig = [];
+            $this->programKerjaOptions = [];
             return;
         }
 
         $user = auth()->user();
-        $kalender = ModelsKalenderAkademik::whereIn('id_organization', $user->organizationIds())
+        $this->programKerjaOptions = ProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_organization', $user->organizationIds())
+            ->where('id_tahun_pelajaran', $this->selectedTahunPelajaran)
+            ->with(['tanggalPelaksanaanKegiatan' => function ($q) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->with(['tanggalFrekuensiPelaksanaanProject' => function ($fq) {
+                      $fq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                  }]);
+            }])
+            ->get()
+            ->toArray();
+
+        $kalender = ModelsKalenderAkademik::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_organization', $user->organizationIds())
             ->where('id_tahun_pelajaran', $this->selectedTahunPelajaran)
             ->first();
 
@@ -113,8 +118,9 @@ class KalenderAkademik extends Page
             }
             $this->kategoriEnabled['none'] = in_array('none', array_map('strval', $kategoriAktif));
 
-            $this->selectedProgramKerja = $kalender->programKerja->pluck('id')->toArray();
-            $this->eventConfig = $kalender->programKerja->mapWithKeys(function ($pk) {
+            $programKerjas = $kalender->programKerja()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->get();
+            $this->selectedProgramKerja = $programKerjas->pluck('id')->toArray();
+            $this->eventConfig = $programKerjas->mapWithKeys(function ($pk) {
                 return [$pk->id => [
                     'custom_name' => $pk->pivot->custom_name,
                     'hidden_events' => is_string($pk->pivot->hidden_events) ? json_decode($pk->pivot->hidden_events, true) : ($pk->pivot->hidden_events ?? []),
@@ -158,7 +164,7 @@ class KalenderAkademik extends Page
             }
         }
 
-        $kalender = ModelsKalenderAkademik::updateOrCreate(
+        $kalender = ModelsKalenderAkademik::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->updateOrCreate(
             [
                 'id_organization' => $user->organizationId(),
                 'id_tahun_pelajaran' => $this->selectedTahunPelajaran,

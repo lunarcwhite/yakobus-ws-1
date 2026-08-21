@@ -10,6 +10,11 @@ class ProgramKerjaInvestasi extends Model
         'id_program_kerja'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja', 'id');

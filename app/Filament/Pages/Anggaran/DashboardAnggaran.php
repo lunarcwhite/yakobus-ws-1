@@ -75,6 +75,12 @@ class DashboardAnggaran extends Page
                 ->schema([
                     Grid::make(4)
                         ->schema([
+                            Select::make('tahun_pelajaran')
+                                ->label('Tahun Pelajaran')
+                                ->options(fn () => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                                ->default(fn () => (string) \App\Models\TahunPelajaran::currentId())
+                                ->selectablePlaceholder(false)
+                                ->live(),
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Budget')
                                 ->options([

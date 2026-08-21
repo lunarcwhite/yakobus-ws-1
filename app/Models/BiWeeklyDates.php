@@ -12,6 +12,11 @@ class BiWeeklyDates extends Model
         'hari2'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     public function tanggalPelaksanaanKegiatan()
     {
         return $this->belongsTo(TanggalPelaksanaanKegiatan::class, 'id_tgl_event', 'id');

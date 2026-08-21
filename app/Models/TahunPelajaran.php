@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class TahunPelajaran extends Model
 {
@@ -17,6 +20,58 @@ class TahunPelajaran extends Model
         'is_active' => 'boolean',
     ];
 
+    protected static function booted()
+    {
+        static::saving(function ($model) {
+            if ($model->is_active) {
+                static::withoutGlobalScopes()
+                    ->where('id', '!=', $model->id)
+                    ->where('is_active', true)
+                    ->update(['is_active' => false]);
+            }
+        });
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    public function scopeLatestActive(Builder $query)
+    {
+        return $query->active()->latest('id');
+    }
+
+    /**
+     * Id tahun pelajaran yang sedang dipakai.
+     * Semua role (kecuali PIC/PIC_EVENT/PIC_LINIMASA) dapat meng-override
+     * via session (global filter); selain itu = tahun aktif.
+     */
+    public static function currentId(): ?int
+    {
+        if (!Schema::hasTable('tahun_pelajaran')) {
+            return null;
+        }
+
+        $user = Auth::user();
+        if ($user && method_exists($user, 'hasAnyRole') && Schema::hasTable('roles') && $user->hasAnyRole(['PIC', 'PIC_EVENT', 'PIC_LINIMASA'])) {
+            // Restricted roles: always active year, ignore override
+        } else {
+            $override = session('tahun_pelajaran_aktif');
+            if ($override) {
+                return (int) $override;
+            }
+        }
+
+        return static::latestActive()?->value('id') ?? static::latest('id')?->value('id');
+    }
+
+    public static function current(): ?self
+    {
+        $id = static::currentId();
+        return $id ? static::withoutGlobalScopes()->find($id) : null;
+    }
+
     public function bidang()
     {
         return $this->hasMany(Bidang::class, 'tahun_pelajaran_id', 'id');
@@ -27,7 +82,7 @@ class TahunPelajaran extends Model
      */
     public static function getActive(): ?self
     {
-        return static::where('is_active', true)->latest('id')->first()
+        return static::latestActive()?->first()
             ?? static::latest('id')->first();
     }
 
@@ -59,3 +114,4 @@ class TahunPelajaran extends Model
         return now()->year + 1;
     }
 }
+

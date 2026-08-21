@@ -15,6 +15,11 @@ class PanitiaProgramKerja extends Model
         'tugas'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     /**
      * Get the programKerja that owns the PanitiaProgramKerja
      *

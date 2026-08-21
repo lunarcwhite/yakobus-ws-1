@@ -8,6 +8,11 @@ class CatatanNonaktifEvent extends Model
 {
     protected $table = 'catatan_nonaktif_events';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     protected $fillable = [
         'id_tanggal_pelaksanaan_kegiatan',
         'catatan',

@@ -13,6 +13,11 @@ class ProkerIsPembinaanPengembanganHR extends Model
         'id_program_kerja'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     /**
      * Get the programKerja that owns the ProkerIsPembinaanPengembanganHR
      *

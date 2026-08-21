@@ -55,6 +55,8 @@ class BudgetHealthAlerts extends TableWidget
                 $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
                 $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
+                $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
                 $innerQuery = TanggalPelaksanaanKegiatan::query()
                     ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
                     ->whereNull('program_kerja.deleted_at')
@@ -62,6 +64,11 @@ class BudgetHealthAlerts extends TableWidget
                         'tanggal_pelaksanaan_kegiatan.*',
                         'program_kerja.nama_program_kerja as project_name',
                     ]);
+
+                if ($tahunPelajaran) {
+                    $innerQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                        ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+                }
 
                 if ($orgId) {
                     $innerQuery->where('program_kerja.id_organization', $orgId);
@@ -86,7 +93,12 @@ class BudgetHealthAlerts extends TableWidget
                     ->havingRaw('(COALESCE(budget_pencairan_persiapan, 0) + COALESCE(budget_honor, 0)) >= (COALESCE(budget_perencanaan, 0) * 0.9)')
                     ->havingRaw('COALESCE(budget_perencanaan, 0) > 0');
 
-                return TanggalPelaksanaanKegiatan::query()
+                $outerQuery = TanggalPelaksanaanKegiatan::query();
+                if ($tahunPelajaran) {
+                    $outerQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                }
+
+                return $outerQuery
                     ->fromSub($innerQuery, 'tanggal_pelaksanaan_kegiatan')
                     ->select('tanggal_pelaksanaan_kegiatan.*')
                     ->selectRaw('

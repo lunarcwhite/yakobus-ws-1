@@ -58,6 +58,8 @@ class MonitoringBudget extends TableWidget
                 $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
                 $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
+                $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
                 $query = TanggalPelaksanaanKegiatan::query()
                     ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
                     ->whereNull('program_kerja.deleted_at')
@@ -65,6 +67,11 @@ class MonitoringBudget extends TableWidget
                         'tanggal_pelaksanaan_kegiatan.*',
                         'program_kerja.nama_program_kerja as project_name',
                     ]);
+
+                if ($tahunPelajaran) {
+                    $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                        ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+                }
 
                 if ($orgId) {
                     $query->where('program_kerja.id_organization', $orgId);
@@ -91,6 +98,11 @@ class MonitoringBudget extends TableWidget
                     $matchingIdsQuery = TanggalPelaksanaanKegiatan::query()
                         ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
                         ->whereNull('program_kerja.deleted_at');
+
+                    if ($tahunPelajaran) {
+                        $matchingIdsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                            ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+                    }
 
                     if ($orgId) {
                         $matchingIdsQuery->where('program_kerja.id_organization', $orgId);

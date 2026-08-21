@@ -52,14 +52,25 @@ class ProgresIndikatorEventTableWidget extends TableWidget
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
         $faseFilter = $this->filters['fase_filter'] ?? null;
         $monthFilter = $this->filters['month_filter'] ?? null;
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
         // Build base event query (mirroring MonitoringEventTableWidget)
         $eventQuery = TanggalPelaksanaanKegiatan::query();
+        if ($tahunPelajaran) {
+            $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                });
+        }
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
         $eventIds = $eventQuery->pluck('id');
 
-        $freqQuery = TanggalFrekuensiPelaksanaanProject::query()
-            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+        $freqQuery = TanggalFrekuensiPelaksanaanProject::query();
+        if ($tahunPelajaran) {
+            $freqQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $freqQuery->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
             ->with([
                 'tanggalPelaksanaanKegiatan.programKerja.indikatorOutcome',
                 'tanggalPelaksanaanKegiatan.employee',

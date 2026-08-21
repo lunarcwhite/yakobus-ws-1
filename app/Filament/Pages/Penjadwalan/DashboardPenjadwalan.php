@@ -70,7 +70,13 @@ class DashboardPenjadwalan extends Page
                 ->schema([
                     Grid::make(3)
                         ->schema([
-                            $orgSelect,
+                            Select::make('tahun_pelajaran')
+                                ->label('Tahun Pelajaran')
+                                ->options(fn () => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                                ->default(fn () => (string) \App\Models\TahunPelajaran::currentId())
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            $orgSelect->live(),
                         ])
                 ])->columnSpanFull()
         ]);

@@ -52,7 +52,13 @@ class SiswasTable
                     ->relationship('kelas', 'nama_kelas'),
                 SelectFilter::make('id_tahun_pelajaran')
                     ->label('Tahun Pelajaran')
-                    ->relationship('tahunPelajaran', 'tahun_pelajaran'),
+                    ->options(fn () => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                    ->query(function ($query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                                  ->where('siswas.id_tahun_pelajaran', $data['value']);
+                        }
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

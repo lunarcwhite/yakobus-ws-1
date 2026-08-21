@@ -25,6 +25,8 @@ class LinimasaProgramKerja extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         // 1. Hapus file lama jika user mengupload file baru (Edit/Replace)
         // atau jika user menghapus file dari form (menekan tanda X)
         static::updating(function ($record) {

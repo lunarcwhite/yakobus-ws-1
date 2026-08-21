@@ -46,6 +46,8 @@ class Defisit extends Model
     {
         parent::booted();
 
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saving(function ($model) {
             // Auto generate BuktiPengeluaran if cash and > 500,000
             if ($model->jenis_pembayaran === JenisPengembalian::CASH && (float) $model->jumlah_defisit > 500000) {

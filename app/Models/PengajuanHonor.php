@@ -52,12 +52,79 @@ class PengajuanHonor extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {
+            $hasRincian = \Illuminate\Support\Facades\Schema::hasTable('rincian_honor') && \Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja');
+            $hasHonor = \Illuminate\Support\Facades\Schema::hasTable('honor') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja');
+
+            $currentTp = \App\Models\TahunPelajaran::current();
+            $startYear = $currentTp ? $currentTp->getStartYear() : null;
+            $endYear = $currentTp ? $currentTp->getEndYear() : null;
+
+            $builder->where(function ($q) use ($currentId, $startYear, $endYear, $hasRincian, $hasHonor) {
+                $hasBranch = false;
+
+                if ($hasRincian) {
+                    $q->where(function ($sub) use ($currentId) {
+                        $sub->where('honorable_type', \App\Models\HonorNonEkskur::class)
+                            ->whereHasMorph('honorable', [\App\Models\HonorNonEkskur::class], function ($hQuery) use ($currentId) {
+                                $hQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($pkQuery) use ($currentId) {
+                                    $pkQuery->where('program_kerja.id_tahun_pelajaran', $currentId);
+                                });
+                            });
+                    });
+                    $hasBranch = true;
+                }
+
+                if ($hasHonor) {
+                    $closure = function ($sub) use ($currentId) {
+                        $sub->where('honorable_type', \App\Models\HonorEkskur::class)
+                            ->whereHasMorph('honorable', [\App\Models\HonorEkskur::class], function ($hQuery) use ($currentId) {
+                                $hQuery->whereHas('programKerja', function ($pkQuery) use ($currentId) {
+                                    $pkQuery->where('program_kerja.id_tahun_pelajaran', $currentId);
+                                });
+                            });
+                    };
+
+                    if ($hasBranch) {
+                        $q->orWhere($closure);
+                    } else {
+                        $q->where($closure);
+                        $hasBranch = true;
+                    }
+                }
+
+                if ($startYear && $endYear && \Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'tahun')) {
+                    $closure = function ($sub) use ($startYear, $endYear) {
+                        $sub->whereNotIn('honorable_type', [
+                            \App\Models\HonorNonEkskur::class,
+                            \App\Models\HonorEkskur::class,
+                        ])->where(function ($yearQuery) use ($startYear, $endYear) {
+                            $yearQuery->where(function ($w) use ($startYear) {
+                                $w->where('tahun', $startYear)
+                                  ->whereIn('bulan', ['7', '8', '9', '10', '11', '12', 7, 8, 9, 10, 11, 12]);
+                            })->orWhere(function ($w) use ($endYear) {
+                                $w->where('tahun', $endYear)
+                                  ->whereIn('bulan', ['1', '2', '3', '4', '5', '6', 1, 2, 3, 4, 5, 6]);
+                            });
+                        });
+                    };
+
+                    if ($hasBranch) {
+                        $q->orWhere($closure);
+                    } else {
+                        $q->where($closure);
+                        $hasBranch = true;
+                    }
+                }
+            });
+        }));
+
         static::saving(function ($model) {
             if ($model->nama_employee !== null) {
                 $model->nama_employee = mb_strtoupper(trim($model->nama_employee), 'UTF-8');
             }
 
-            $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+            $feeTransportVal = \Illuminate\Support\Facades\Schema::hasTable('fee_transports') ? (\App\Models\FeeTransport::first()?->jumlah ?? 60000) : 60000;
 
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);

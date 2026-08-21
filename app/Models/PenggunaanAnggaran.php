@@ -25,6 +25,8 @@ class PenggunaanAnggaran extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saving(function ($model) {
             $model->jumlah = ($model->kuantitas ?? 0) * ($model->frekuensi ?? 1) * ($model->volume ?? 0) * ($model->harga_satuan ?? 0);
         });

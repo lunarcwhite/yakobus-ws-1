@@ -13,6 +13,8 @@ use App\Filament\Resources\MppTeacherAssignment\MppTeacherAssignmentResource;
 use App\Filament\Resources\PanitiaProgramKerjas\Tables\PanitiaProgramKerjasTable;
 use App\Filament\Resources\ProgramKerjaInvestasis\ProgramKerjaInvestasiResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\ProkerIsBinaPrestasis\ProkerIsBinaPrestasiResource;
+use App\Filament\Resources\ProkerIsEkskurs\ProkerIsEkskurResource;
 use App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource;
 use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -31,6 +33,8 @@ use App\Models\MppTeacherAssignment;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\ProgramKerjaInvestasi;
+use App\Models\ProkerIsBinaPrestasi;
+use App\Models\ProkerIsEkskur;
 use App\Models\RekapHonorPerOrang;
 use App\Models\Siswa;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -300,6 +304,22 @@ beforeEach(function () {
             $table->id();
             $table->string('nama_lengkap');
             $table->unsignedBigInteger('id_organization')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('proker_is_ekskurs')) {
+        Schema::create('proker_is_ekskurs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('proker_is_bina_prestasis')) {
+        Schema::create('proker_is_bina_prestasis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja');
             $table->timestamps();
         });
     }
@@ -579,6 +599,74 @@ test('HasRecordAccessControl and QueryUtils scope MasterFee, RekapHonor, Siswa, 
     expect((clone KepalaUnitResource::getRecordRouteBindingEloquentQuery())->where('id', $kuA->id)->exists())->toBeTrue()
         ->and((clone KepalaUnitResource::getRecordRouteBindingEloquentQuery())->where('id', $kuB->id)->exists())->toBeFalse();
 });
+
+test('HasRecordAccessControl scopes ProkerIsEkskur to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_proker_ekskur@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $prokerA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'nama_program_kerja' => 'Proker Ekskur SMP',
+    ]));
+
+    $prokerB = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgB->id,
+        'nama_program_kerja' => 'Proker Ekskur SMA',
+    ]));
+
+    $ekskurA = ProkerIsEkskur::withoutEvents(fn() => ProkerIsEkskur::create([
+        'id_program_kerja' => $prokerA->id,
+    ]));
+
+    $ekskurB = ProkerIsEkskur::withoutEvents(fn() => ProkerIsEkskur::create([
+        'id_program_kerja' => $prokerB->id,
+    ]));
+
+    Auth::login($userA);
+
+    $query = ProkerIsEkskurResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $query)->where('proker_is_ekskurs.id', $ekskurA->id)->exists())->toBeTrue()
+        ->and((clone $query)->where('proker_is_ekskurs.id', $ekskurB->id)->exists())->toBeFalse();
+});
+
+test('HasRecordAccessControl scopes ProkerIsBinaPrestasi to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_proker_binpres@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $prokerA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'nama_program_kerja' => 'Proker Binpres SMP',
+    ]));
+
+    $prokerB = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgB->id,
+        'nama_program_kerja' => 'Proker Binpres SMA',
+    ]));
+
+    $binpresA = ProkerIsBinaPrestasi::withoutEvents(fn() => ProkerIsBinaPrestasi::create([
+        'id_program_kerja' => $prokerA->id,
+    ]));
+
+    $binpresB = ProkerIsBinaPrestasi::withoutEvents(fn() => ProkerIsBinaPrestasi::create([
+        'id_program_kerja' => $prokerB->id,
+    ]));
+
+    Auth::login($userA);
+
+    $query = ProkerIsBinaPrestasiResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $query)->where('proker_is_bina_prestasis.id', $binpresA->id)->exists())->toBeTrue()
+        ->and((clone $query)->where('proker_is_bina_prestasis.id', $binpresB->id)->exists())->toBeFalse();
+});
+
+
 
 
 

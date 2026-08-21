@@ -36,8 +36,11 @@ class BudgetStatsOverview extends BaseWidget
         $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,
@@ -59,6 +62,11 @@ class BudgetStatsOverview extends BaseWidget
         $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at');
+
+        if ($tahunPelajaran) {
+            $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
 
         if ($orgId) {
             $eventQuery->where('program_kerja.id_organization', $orgId);

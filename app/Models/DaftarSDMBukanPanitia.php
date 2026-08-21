@@ -9,6 +9,11 @@ class DaftarSDMBukanPanitia extends Model
 {
     protected $table = 'daftar_sdm_bukan_panitias';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     protected $fillable = [
         'peran',
         'id_program_kerja',

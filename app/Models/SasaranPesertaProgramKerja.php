@@ -78,9 +78,11 @@ class SasaranPesertaProgramKerja extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saved(function ($model) {
             if ($model->tanggalPelaksanaanKegiatan && $model->tanggalPelaksanaanKegiatan->id_program_kerja) {
-                $pk = \App\Models\ProgramKerja::find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
+                $pk = \App\Models\ProgramKerja::withoutGlobalScopes()->find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
                 }
@@ -89,7 +91,7 @@ class SasaranPesertaProgramKerja extends Model
 
         static::deleted(function ($model) {
             if ($model->tanggalPelaksanaanKegiatan && $model->tanggalPelaksanaanKegiatan->id_program_kerja) {
-                $pk = \App\Models\ProgramKerja::find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
+                $pk = \App\Models\ProgramKerja::withoutGlobalScopes()->find($model->tanggalPelaksanaanKegiatan->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
                 }

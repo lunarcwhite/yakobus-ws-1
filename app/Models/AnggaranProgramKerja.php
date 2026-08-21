@@ -113,6 +113,8 @@ class AnggaranProgramKerja extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+
         static::saving(function ($model) {
             $q1 = $model->q1_kuantitas ?? 1;
             $q2 = $model->q2_frekuensi ?? 1;

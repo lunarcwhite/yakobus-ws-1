@@ -27,6 +27,8 @@ class ProgramKerja extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(column: 'id_tahun_pelajaran'));
+
         static::creating(function ($model) {
             $user = auth()->user();
             if ($user) {
@@ -510,13 +512,23 @@ class ProgramKerja extends Model
     }
 
     /**
-     * Get one of the prokerIsEkskur for the ProgramKerja
+     * Get the prokerIsEkskur for the ProgramKerja
      *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
      */
     public function prokerIsEkskur()
     {
-        return $this->hasMany(ProkerIsEkskur::class, 'id_program_kerja', 'id');
+        return $this->hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id');
+    }
+
+    /**
+     * Get the prokerIsBinaPrestasi for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
+    public function prokerIsBinaPrestasi()
+    {
+        return $this->hasOne(ProkerIsBinaPrestasi::class, 'id_program_kerja', 'id');
     }
 
     public function panitiaProgramKerja()

@@ -66,7 +66,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ])
             ->groupBy('bulan', 'tahun', 'unit');
 
-        $eloquentQuery = \App\Models\PengajuanHonor::query()->fromSub($subquery, 'rekap_honor_sub');
+        $eloquentQuery = \App\Models\PengajuanHonor::query()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->fromSub($subquery, 'rekap_honor_sub');
         $eloquentQuery->getModel()->setTable('rekap_honor_sub');
         $eloquentQuery->getModel()->setKeyName('id');
 

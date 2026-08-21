@@ -70,6 +70,11 @@ class Aktor extends Model
 
     protected $table = 'aktor';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     protected $fillable = [
         'id_program_kerja',
         'id_employee',

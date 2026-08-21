@@ -14,6 +14,11 @@ class CatatanEvent extends Model
         'fase_perencanaan'
     ];
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     protected $casts = [
         'fase_perencanaan' => FasePerencanaan::class,
     ];
