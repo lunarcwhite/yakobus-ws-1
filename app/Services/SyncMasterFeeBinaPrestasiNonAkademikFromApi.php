@@ -71,7 +71,7 @@ class SyncMasterFeeBinaPrestasiNonAkademikFromApi
             }
 
             return ['success' => true, 'synced' => $synced, 'total_in_api' => count($items)];
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
             Log::error('Sync master fee Bina Prestasi Non-Akademik gagal', ['error' => $e->getMessage()]);
             return ['success' => false, 'error' => $e->getMessage()];
         }

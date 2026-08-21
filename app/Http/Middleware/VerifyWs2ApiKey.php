@@ -16,8 +16,9 @@ class VerifyWs2ApiKey
     public function handle(Request $request, Closure $next): Response
     {
         $apiKey = $request->header('X-API-Key');
+        $expectedKey = config('app.ws2_api_key');
 
-        if ($apiKey !== config('app.ws2_api_key')) {
+        if (empty($expectedKey) || $apiKey !== $expectedKey) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthorized'

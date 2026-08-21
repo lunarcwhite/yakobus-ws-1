@@ -147,3 +147,19 @@ Route::prefix('sso/v1')->group(function () {
 Route::prefix('v1/sso')->group(function () {
     Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
 });
+
+// Webhook Triggers for Automatic Data Sync from WS-4 and WS-2
+Route::prefix('webhooks')->group(function () {
+    // WS-4 (HR) Trigger Endpoints
+    Route::prefix('ws4')->middleware(\App\Http\Middleware\VerifyWs4ApiKey::class)->group(function () {
+        Route::post('/sync', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs4Sync']);
+        Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs4Sync']);
+    });
+
+    // WS-2 (Ekstrakurikuler & Bina Prestasi) Trigger Endpoints
+    Route::prefix('ws2')->middleware(\App\Http\Middleware\VerifyWs2ApiKey::class)->group(function () {
+        Route::post('/sync', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
+        Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
+    });
+});
+
