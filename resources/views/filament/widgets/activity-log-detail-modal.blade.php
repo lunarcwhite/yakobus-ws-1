@@ -1,12 +1,12 @@
 @php
-    $properties = $properties ?? $record->properties ?? [];
-    $attributes = $properties['attributes'] ?? [];
-    $old = $properties['old'] ?? [];
-    $allKeys = array_unique(array_merge(array_keys($attributes), array_keys($old)));
-    $event = strtolower($record->event ?? 'action');
-    $isUpdate = !empty($old);
-    $subjectName = $record->subject_type ? \Illuminate\Support\Str::headline(class_basename($record->subject_type)) : '-';
-    $categoryName = $record->log_name ? \Illuminate\Support\Str::headline($record->log_name) : '-';
+$properties = $properties ?? $record->properties ?? [];
+$attributes = $properties['attributes'] ?? [];
+$old = $properties['old'] ?? [];
+$allKeys = array_unique(array_merge(array_keys($attributes), array_keys($old)));
+$event = strtolower($record->event ?? 'action');
+$isUpdate = !empty($old);
+$subjectName = $record->subject_type ? \Illuminate\Support\Str::headline(class_basename($record->subject_type)) : '-';
+$categoryName = $record->log_name ? \Illuminate\Support\Str::headline($record->log_name) : '-';
 @endphp
 
 <div class="activity-log-detail-container">
@@ -137,6 +137,7 @@
             color: #d97706;
             border: 1px solid #fde68a;
         }
+
         .dark .activity-badge-updated {
             background-color: rgba(217, 119, 6, 0.15);
             color: #fbbf24;
@@ -166,6 +167,7 @@
             color: #475569;
             margin-left: 4px;
         }
+
         .dark .activity-id-pill {
             background-color: #334155;
             color: #cbd5e1;
@@ -296,13 +298,13 @@
             <span class="activity-meta-label">Aksi & Kategori</span>
             <div class="activity-badge-group">
                 @if(in_array($event, ['created', 'tambah']))
-                    <span class="activity-badge activity-badge-created">➕ {{ strtoupper($record->event ?? 'Created') }}</span>
+                <span class="activity-badge activity-badge-created">➕ {{ strtoupper($record->event ?? 'Created') }}</span>
                 @elseif(in_array($event, ['updated', 'ubah']))
-                    <span class="activity-badge activity-badge-updated">✏️ {{ strtoupper($record->event ?? 'Updated') }}</span>
+                <span class="activity-badge activity-badge-updated">✏️ {{ strtoupper($record->event ?? 'Updated') }}</span>
                 @elseif(in_array($event, ['deleted', 'hapus', 'forcedeleted']))
-                    <span class="activity-badge activity-badge-deleted">🗑️ {{ strtoupper($record->event ?? 'Deleted') }}</span>
+                <span class="activity-badge activity-badge-deleted">🗑️ {{ strtoupper($record->event ?? 'Deleted') }}</span>
                 @else
-                    <span class="activity-badge activity-badge-auth">🔐 {{ strtoupper($record->event ?? 'Action') }}</span>
+                <span class="activity-badge activity-badge-auth">🔐 {{ strtoupper($record->event ?? 'Action') }}</span>
                 @endif
                 <span style="font-size: 11px; font-weight: 600; color: var(--act-text-muted); overflow-wrap: anywhere;">
                     {{ $categoryName }}
@@ -316,7 +318,7 @@
             <div class="activity-meta-value">
                 <span>{{ $subjectName }}</span>
                 @if($record->subject_id)
-                    <span class="activity-id-pill">#{{ $record->subject_id }}</span>
+                <span class="activity-id-pill">#{{ $record->subject_id }}</span>
                 @endif
             </div>
         </div>
@@ -324,74 +326,75 @@
 
     <!-- Data Changes Table -->
     @if(!empty($allKeys))
-        <div>
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--act-text-muted); margin-bottom: 8px;">
-                Rincian Perubahan Data
-            </div>
-            <div class="activity-table-wrapper">
-                <table class="activity-diff-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 25%;">Kolom / Field</th>
-                            @if($isUpdate)
-                                <th style="width: 37.5%; color: var(--act-old-text);">Nilai Sebelumnya (Old)</th>
-                            @endif
-                            <th style="{{ $isUpdate ? 'width: 37.5%;' : '' }} color: var(--act-new-text);">
-                                {{ $isUpdate ? 'Nilai Sesudah (New)' : 'Nilai Data' }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($allKeys as $key)
-                            @php
-                                $oldVal = $old[$key] ?? null;
-                                $newVal = $attributes[$key] ?? null;
-                            @endphp
-                            <tr>
-                                <td class="activity-field-name">
-                                    {{ $key }}
-                                </td>
-
-                                @if($isUpdate)
-                                    <td class="activity-old-val">
-                                        @if(is_array($oldVal))
-                                            <pre class="activity-pre-json">{{ json_encode($oldVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                        @else
-                                            {{ $oldVal !== null && $oldVal !== '' ? $oldVal : '-' }}
-                                        @endif
-                                    </td>
-                                @endif
-
-                                <td class="{{ $isUpdate ? 'activity-new-val' : 'activity-single-val' }}">
-                                    @if(is_array($newVal))
-                                        <pre class="activity-pre-json">{{ json_encode($newVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                                    @else
-                                        {{ $newVal !== null && $newVal !== '' ? $newVal : '-' }}
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+    <div>
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--act-text-muted); margin-bottom: 8px;">
+            Rincian Perubahan Data
         </div>
+        <div class="activity-table-wrapper">
+            <table class="activity-diff-table">
+                <thead>
+                    <tr>
+
+                        <th style="width: 25%;">Kolom / Field</th>
+                        @if($isUpdate)
+                        <th style="width: 37.5%; color: var(--act-old-text);">Nilai Sebelumnya (Old)</th>
+                        @endif
+                        <th style="{{ $isUpdate ? 'width: 37.5%;' : '' }} color: var(--act-new-text);">
+                            {{ $isUpdate ? 'Nilai Sesudah (New)' : 'Nilai Data' }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($allKeys as $key)
+                    @php
+                    $oldVal = $old[$key] ?? null;
+                    $newVal = $attributes[$key] ?? null;
+                    @endphp
+                    <tr>
+                        <td class="activity-field-name">
+                            {{ $key }}
+                        </td>
+
+                        @if($isUpdate)
+                        <td class="activity-old-val">
+                            @if(is_array($oldVal))
+                            <pre class="activity-pre-json">{{ json_encode($oldVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                            @else
+                            {{ $oldVal !== null && $oldVal !== '' ? $oldVal : '-' }}
+                            @endif
+                        </td>
+                        @endif
+
+                        <td class="{{ $isUpdate ? 'activity-new-val' : 'activity-single-val' }}">
+                            @if(is_array($newVal))
+                            <pre class="activity-pre-json">{{ json_encode($newVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                            @else
+                            {{ $newVal !== null && $newVal !== '' ? $newVal : '-' }}
+                            @endif
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
     @endif
 
     <!-- Metadata Footer (IP & Device) -->
     @if(!empty($properties['ip_address']) || !empty($properties['user_agent']))
-        <div class="activity-footer-box">
-            @if(!empty($properties['ip_address']))
-                <div class="activity-footer-item">
-                    <span>IP Address:</span>
-                    <strong>{{ $properties['ip_address'] }}</strong>
-                </div>
-            @endif
-            @if(!empty($properties['user_agent']))
-                <div class="activity-footer-item" style="flex: 1; min-width: 250px;">
-                    <span>Device:</span>
-                    <span style="font-family: ui-monospace, monospace; word-break: break-all;">{{ $properties['user_agent'] }}</span>
-                </div>
-            @endif
+    <div class="activity-footer-box">
+        @if(!empty($properties['ip_address']))
+        <div class="activity-footer-item">
+            <span>IP Address:</span>
+            <strong>{{ $properties['ip_address'] }}</strong>
         </div>
+        @endif
+        @if(!empty($properties['user_agent']))
+        <div class="activity-footer-item" style="flex: 1; min-width: 250px;">
+            <span>Device:</span>
+            <span style="font-family: ui-monospace, monospace; word-break: break-all;">{{ $properties['user_agent'] }}</span>
+        </div>
+        @endif
+    </div>
     @endif
 </div>
