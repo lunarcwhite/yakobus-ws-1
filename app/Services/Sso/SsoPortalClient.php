@@ -25,7 +25,12 @@ class SsoPortalClient
         $this->integrationClientId = config('sso.integration_client_id', 'ws1-client');
         $this->integrationClientSecret = config('sso.integration_client_secret', '');
         $this->clientToken = config('sso.client_token', '');
-        $this->callbackBaseUrl = rtrim(config('sso.callback_base_url', url('/api/sso/v1')), '/');
+        // Gunakan fallback bila env kosong (bukan bila key tidak ada): config key
+        // selalu terdefinisi di config/sso.php, jadi default argumen config()
+        // tidak pernah terpakai dan callbackBaseUrl bisa menjadi string kosong —
+        // payload link request lalu dikirim dengan callback_url relatif
+        // ("/link-callback") dan ditolak validasi portal ("must be a valid URL").
+        $this->callbackBaseUrl = rtrim(config('sso.callback_base_url') ?: url('/api/sso/v1'), '/');
         $this->timeout = config('sso.http_timeout', 10);
         $this->retry = config('sso.http_retry', 3);
     }

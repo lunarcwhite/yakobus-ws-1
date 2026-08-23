@@ -280,6 +280,39 @@ it('initiates account linking request successfully', function () {
     $responsePost->assertRedirect('https://sso-portal.test/link/auth-12345');
 });
 
+it('sends an absolute callback_url when SSO_CALLBACK_BASE_URL is not configured', function () {
+    // Simulasikan .env tanpa SSO_CALLBACK_BASE_URL (config key ada, nilainya kosong).
+    config(['sso.callback_base_url' => '']);
+
+    $user = User::create([
+        'name' => 'Link Fallback User',
+        'email' => 'linkfallback@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://sso-portal.test/api/integration/v1/link-requests' => Http::response([
+            'success' => true,
+            'data' => [
+                'authorization_url' => 'https://sso-portal.test/link/auth-xyz',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->actingAs($user)->get('/sso/link/initiate');
+
+    // callback_url wajib URL absolut yang valid — bila fallback url() tidak
+    // berjalan, nilai yang terkirim "/link-callback" (relatif) dan ditolak
+    // validasi portal ("The callback url field must be a valid URL.").
+    Http::assertSent(function ($request) {
+        $callbackUrl = json_decode($request->body(), true)['callback_url'] ?? null;
+
+        return !empty($callbackUrl)
+            && filter_var($callbackUrl, FILTER_VALIDATE_URL) !== false
+            && str_ends_with($callbackUrl, '/api/sso/v1/link-callback');
+    });
+});
+
 it('rejects launch when linked account status is not ACTIVE', function () {
     $user = User::create([
         'name' => 'Unlinked User',
