@@ -192,6 +192,20 @@ class SsoPortalClient
     }
 
     /**
+     * Cek kesiapan konfigurasi integrasi Portal SSO.
+     *
+     * Dipakai UI (halaman Akun SSO) untuk memutuskan apakah tombol
+     * "Kaitkan Akun" boleh ditampilkan — bila belum lengkap, tombol
+     * disembunyikan agar pengguna tidak menabrak error saat klik.
+     */
+    public function isConfigured(): bool
+    {
+        return !empty($this->portalUrl)
+            && !empty($this->integrationClientId)
+            && !empty($this->integrationClientSecret);
+    }
+
+    /**
      * Helper untuk mendapatkan integration token.
      *
      * Format yang diharapkan Portal SSO adalah token mentah "client_id:secret"

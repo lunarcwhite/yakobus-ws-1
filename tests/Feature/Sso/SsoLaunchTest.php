@@ -15,9 +15,12 @@ beforeEach(function () {
 
     // Samakan dengan kondisi produksi yang benar: klien SSO selalu terkonfigurasi.
     // Guard di SsoPortalClient::exchangeCode() menolak request bila token kosong.
+    // portal_url dipatok nilai test agar Http::fake selalu match tanpa bergantung
+    // pada isi .env lokal (URL portal asli boleh berubah kapan saja).
     config([
         'sso.client_token' => 'test-ws1-client-token',
         'sso.callback_secret' => 'test-callback-secret',
+        'sso.portal_url' => 'https://sso-portal.test',
     ]);
 
     if (!Schema::hasTable('activity_log')) {
@@ -146,7 +149,7 @@ it('executes successful SSO code exchange and auto login', function () {
     $user->organizations()->attach($org->id);
 
     Http::fake([
-        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
             'message' => 'Kode SSO berhasil ditukarkan.',
             'data' => [
@@ -187,7 +190,7 @@ it('redirects to login with error when launch code is missing', function () {
 
 it('redirects with error when launch code is invalid or expired', function () {
     Http::fake([
-        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => false,
             'message' => 'Kode SSO kadaluwarsa atau tidak valid.',
         ], 400),
@@ -202,7 +205,7 @@ it('redirects with error when launch code is invalid or expired', function () {
 
 it('redirects with error when local user from SSO is not found', function () {
     Http::fake([
-        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
             'data' => [
                 'local_user_id' => '99999',
@@ -226,7 +229,7 @@ it('supports POST launch request and route aliases', function () {
     ]);
 
     Http::fake([
-        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
             'data' => [
                 'code' => 'post_code_123',
@@ -261,20 +264,20 @@ it('initiates account linking request successfully', function () {
     ]);
 
     Http::fake([
-        'https://portal.theprime.id/api/integration/v1/link-requests' => Http::response([
+        'https://sso-portal.test/api/integration/v1/link-requests' => Http::response([
             'success' => true,
             'data' => [
-                'authorization_url' => 'https://portal.theprime.id/link/auth-12345',
+                'authorization_url' => 'https://sso-portal.test/link/auth-12345',
             ],
         ], 200),
     ]);
 
     $response = $this->actingAs($user)->get('/sso/link/initiate');
-    $response->assertRedirect('https://portal.theprime.id/link/auth-12345');
+    $response->assertRedirect('https://sso-portal.test/link/auth-12345');
 
     // Test alias POST /initiate-sso-link
     $responsePost = $this->actingAs($user)->post('/initiate-sso-link');
-    $responsePost->assertRedirect('https://portal.theprime.id/link/auth-12345');
+    $responsePost->assertRedirect('https://sso-portal.test/link/auth-12345');
 });
 
 it('rejects launch when linked account status is not ACTIVE', function () {
@@ -293,7 +296,7 @@ it('rejects launch when linked account status is not ACTIVE', function () {
     ]);
 
     Http::fake([
-        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
             'data' => [
                 'code' => 'unlink_code_123',

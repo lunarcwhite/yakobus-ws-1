@@ -62,6 +62,12 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 AccountWidget::class,
             ])
+            ->userMenuItems([
+                \Filament\Actions\Action::make('akun-sso')
+                    ->label('Akun SSO')
+                    ->icon('heroicon-o-link')
+                    ->url(fn (): string => \Filament\Facades\Filament::getPanel('admin')->getUrl() . '/akun-sso'),
+            ])
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
