@@ -23,9 +23,17 @@
             --sso-shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08);
             --sso-radius: 0.875rem;
 
-            display: grid;
-            gap: 1.25rem;
-            max-width: 52rem;
+            /* Center vertikal & horizontal di dalam area kerja panel.
+               Tinggi efektif = viewport dikurangi topbar Filament (4rem).
+               Centering memakai margin:auto pada anak pertama/terakhir
+               (bukan justify-content:center) agar tidak ter-clipping
+               saat konten lebih tinggi dari layar pada perangkat kecil. */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            min-height: calc(100dvh - var(--filament-topbar-height, 4rem));
+            padding-block: 1rem;
         }
 
         .dark .sso-status-page {
@@ -59,6 +67,26 @@
             border-radius: var(--sso-radius);
             box-shadow: var(--sso-shadow-md);
             overflow: hidden;
+            width: min(52rem, 100%);
+        }
+
+        /* Center vertikal: ruang sisa viewport dibagi rata antara tepi atas
+           anak pertama dan tepi bawah anak terakhir, sehingga SELURUH gugus
+           konten (kartu + info + FAQ) berada di tengah secara vertikal.
+           Memakai margin auto (bukan justify-content:center) agar konten
+           tetap bisa di-scroll penuh saat melebihi tinggi layar. */
+        .sso-status-page > :first-child {
+            margin-top: auto;
+        }
+
+        .sso-status-page > :last-child {
+            margin-bottom: auto;
+        }
+
+        /* Blok pendukung (info/FAQ) selebar kartu, rapat ke bawahnya. */
+        .sso-status-page > :not(:first-child) {
+            width: min(52rem, 100%);
+            margin-top: 1rem;
         }
 
         .sso-card__band {
