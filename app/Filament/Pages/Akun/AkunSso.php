@@ -62,7 +62,7 @@ class AkunSso extends Page
         $this->hasUnlinkedHistory = $links->contains(fn ($link) => $link->status === 'UNLINKED');
 
         // Pesan kegagalan dari initiateLink (controller me-redirect back dengan
-        // error bag 'sso') ditampilkan sebagai notifikasi panel yang rapi.
+        // error bag 'sso') ditampilkan sebagai banner danger + notifikasi panel.
         if (session()->has('errors')) {
             $this->ssoError = session('errors')->first('sso');
 
