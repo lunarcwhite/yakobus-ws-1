@@ -114,9 +114,21 @@ class SsoPortalClient
      */
     public function exchangeCode(string $code): array
     {
+        // Portal SSO menuntut X-Client-Token = applications.oidc_client_id (validasi
+        // hash_equals ketat). Tanpa token ini permintaan pasti 401 — gagal cepat
+        // dengan pesan jelas daripada mengirim token integration yang salah.
+        if (empty($this->clientToken)) {
+            Log::error('SSO code exchange dibatalkan: SSO_CLIENT_TOKEN belum dikonfigurasi.');
+
+            return [
+                'success' => false,
+                'message' => 'Konfigurasi SSO_CLIENT_TOKEN belum diisi pada sistem WS1.',
+            ];
+        }
+
         try {
             $response = Http::withHeaders([
-                'X-Client-Token' => $this->clientToken ?: $this->getIntegrationToken(),
+                'X-Client-Token' => $this->clientToken,
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
             ])
@@ -180,12 +192,17 @@ class SsoPortalClient
     }
 
     /**
-     * Helper untuk mendapatkan integration token (id:secret atau direct token).
+     * Helper untuk mendapatkan integration token.
+     *
+     * Format yang diharapkan Portal SSO adalah token mentah "client_id:secret"
+     * (diparsing dengan explode(':', $token) lalu diverifikasi via Hash::check).
+     * JANGAN di-base64 — token ber-base64 tidak mengandung ':' sehingga
+     * selalu gagal autentikasi di sisi Portal.
      */
     protected function getIntegrationToken(): string
     {
         if ($this->integrationClientSecret) {
-            return base64_encode("{$this->integrationClientId}:{$this->integrationClientSecret}");
+            return "{$this->integrationClientId}:{$this->integrationClientSecret}";
         }
 
         return $this->integrationClientId;

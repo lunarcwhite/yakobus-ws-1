@@ -66,6 +66,24 @@ class SsoLaunchController extends Controller
             return redirect('/admin/login')->withErrors(['sso' => 'Akun pengguna lokal tidak terdaftar di sistem WS1.']);
         }
 
+        // Tolak launch bila penautan akun lokal berstatus tidak aktif
+        // (UNLINKED/SUSPENDED/REVOKED) — dicek SEBELUM upsert agar status
+        // tidak aktif tidak "hidup kembali" oleh baris updateOrCreate di bawah.
+        // Akun yang belum pernah tertaut tetap diizinkan (launch langsung oleh Portal
+        // hanya dilakukan dari linked account yang sudah dikonfirmasi di sisi Portal).
+        $linkedAccount = SsoLinkedAccount::where('application_code', $expectedApp)
+            ->where('local_user_id', $user->id)
+            ->first();
+
+        if ($linkedAccount && ! $linkedAccount->isActive()) {
+            Log::warning("SSO launch ditolak: linked account berstatus {$linkedAccount->status}", [
+                'user_id' => $user->id,
+                'application_code' => $expectedApp,
+            ]);
+
+            return redirect('/admin/login')->withErrors(['sso' => 'Penautan akun SSO Anda sedang tidak aktif. Silakan hubungi administrator.']);
+        }
+
         // Update / catat linked account jika ID SSO tersedia
         if (!empty($data['linked_account_id']) || !empty($data['user_id'])) {
             SsoLinkedAccount::updateOrCreate(

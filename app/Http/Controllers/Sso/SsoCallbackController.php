@@ -48,9 +48,10 @@ class SsoCallbackController extends Controller
                 'is_active' => true,
             ],
             'oidc' => [
-                'client_id' => config('sso.client_token', ''),
-                'redirect_uri' => $baseUrl . '/auth/sso/callback',
-                'post_logout_redirect_uri' => $baseUrl,
+                // Blok oidc sengaja dihapus: field client_token membocorkan token
+                // dan redirect_uri /auth/sso/callback tidak pernah memiliki route.
+                // WS1 tidak memakai alur OIDC redirect — integrasi berjalan lewat
+                // account linking + launch code exchange.
             ],
             'account_linking' => [
                 'supported' => true,
@@ -195,6 +196,25 @@ class SsoCallbackController extends Controller
                 'success' => true,
                 'message' => 'Callback berhasil diproses.',
             ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            DB::rollBack();
+
+            $eventRecord->update([
+                'status' => 'FAILED',
+                'error_message' => $e->getMessage(),
+            ]);
+
+            Log::warning("SSO Callback dilewati: {$e->getMessage()}", [
+                'event_id' => $eventId,
+                'event_type' => $eventType,
+            ]);
+
+            // 404 (bukan 500) agar retry dari Portal SSO berhenti secara wajar
+            // untuk payload yang memang merujuk akun lokal yang tidak ada.
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun lokal pada payload callback tidak ditemukan di sistem WS1.',
+            ], 404);
         } catch (\Throwable $e) {
             DB::rollBack();
 

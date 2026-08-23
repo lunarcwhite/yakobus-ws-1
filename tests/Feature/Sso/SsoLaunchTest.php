@@ -13,6 +13,13 @@ use Spatie\Permission\Models\Role;
 beforeEach(function () {
     Model::unguard();
 
+    // Samakan dengan kondisi produksi yang benar: klien SSO selalu terkonfigurasi.
+    // Guard di SsoPortalClient::exchangeCode() menolak request bila token kosong.
+    config([
+        'sso.client_token' => 'test-ws1-client-token',
+        'sso.callback_secret' => 'test-callback-secret',
+    ]);
+
     if (!Schema::hasTable('activity_log')) {
         Schema::create('activity_log', function (Blueprint $table) {
             $table->id();
@@ -268,4 +275,44 @@ it('initiates account linking request successfully', function () {
     // Test alias POST /initiate-sso-link
     $responsePost = $this->actingAs($user)->post('/initiate-sso-link');
     $responsePost->assertRedirect('https://portal.theprime.id/link/auth-12345');
+});
+
+it('rejects launch when linked account status is not ACTIVE', function () {
+    $user = User::create([
+        'name' => 'Unlinked User',
+        'email' => 'unlinked@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    SsoLinkedAccount::create([
+        'local_user_id' => $user->id,
+        'application_code' => 'WS1',
+        'linked_account_id' => 'link-unlinked-001',
+        'status' => 'UNLINKED',
+        'unlinked_at' => now(),
+    ]);
+
+    Http::fake([
+        'https://portal.theprime.id/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'unlink_code_123',
+                'user_id' => 'sso-uuid-777',
+                'sso_email' => 'unlinked@yakobus.sch.id',
+                'sso_name' => 'Unlinked User',
+                'local_user_id' => (string) $user->id,
+                'linked_account_id' => 'link-unlinked-001',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=unlink_code_123');
+
+    $response->assertRedirect('/admin/login');
+    $response->assertSessionHasErrors(['sso']);
+    expect(Auth::check())->toBeFalse();
+
+    // Status tidak boleh ikut ter-update oleh upsert di balik guard.
+    expect($user->fresh()->ssoLinkedAccounts()->where('status', 'ACTIVE')->exists())->toBeFalse();
 });
