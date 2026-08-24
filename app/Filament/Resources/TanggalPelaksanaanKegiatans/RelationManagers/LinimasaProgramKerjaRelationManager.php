@@ -310,7 +310,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     }),
                 CreateAction::make()
                     ->label('Tambah linimasa')
-                    ->mutateFormDataBeforeCreate(function (array $data): array {
+                    ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
@@ -389,7 +389,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             $action->cancel();
                         }
                     })
-                    ->mutateFormDataBeforeSave(function (array $data): array {
+                    ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();

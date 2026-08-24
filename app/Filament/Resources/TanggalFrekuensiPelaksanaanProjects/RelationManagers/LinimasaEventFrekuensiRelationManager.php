@@ -279,7 +279,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
-                    ->mutateFormDataBeforeCreate(function (array $data): array {
+                    ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
@@ -328,7 +328,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ]),
                 EditAction::make()
                     ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
-                    ->mutateFormDataBeforeSave(function (array $data): array {
+                    ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
