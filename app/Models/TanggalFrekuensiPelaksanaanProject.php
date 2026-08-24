@@ -9,6 +9,8 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 {
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saved(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
         static::deleted(fn() => \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion());
 
@@ -339,4 +341,10 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         return $this->hasMany(CashIn::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
     }
+
+    public function defisits()
+    {
+        return $this->hasMany(Defisit::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
 }
+

@@ -101,7 +101,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         // $state akan berisi data file jika ada, atau null jika file dihapus/kosong
                         if ($state) {
                             // Jika ada file yang diunggah
-                            $set('aktual_selesai', now());
+                            $set('aktual_selesai', now()->toDateString());
                             $set('status', 1);
                         } else {
                             // Jika file kosong / dihapus
@@ -279,6 +279,13 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
+                    ->mutateDataUsing(function (array $data): array {
+                        if (!empty($data['url_file'])) {
+                            $data['status'] = 1;
+                            $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
+                        }
+                        return $data;
+                    })
                     ->after(function (LinimasaEventFrekuensi $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
@@ -291,9 +298,10 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->visible(fn($record) => $record->url_file)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview File')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->url_file),
+                        'title' => $record->nama_kegiatan ?? 'Lampiran',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))
@@ -320,6 +328,16 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ]),
                 EditAction::make()
                     ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
+                    ->mutateDataUsing(function (array $data): array {
+                        if (!empty($data['url_file'])) {
+                            $data['status'] = 1;
+                            $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
+                        } else {
+                            $data['status'] = 0;
+                            $data['aktual_selesai'] = null;
+                        }
+                        return $data;
+                    })
                     ->after(function (LinimasaEventFrekuensi $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);

@@ -45,7 +45,7 @@ class NotificationLpjApproval extends Component
                     'tanggalFrekuensi.employee'
                 ])
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 })
                 ->get();
         }

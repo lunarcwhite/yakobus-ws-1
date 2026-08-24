@@ -58,11 +58,11 @@ class StatusKepemilikanText
     private static function resolveState(ProgramKerja $record, $user): string
     {
         // Safe check: user tanpa organization (PLH / role khusus)
-        if (! $user->id_organization) {
+        if (! $user->organizationId()) {
             return self::TEXTS['connected'];
         }
 
-        return $record->id_organization == $user->id_organization
+        return in_array($record->id_organization, $user->organizationIds())
             ? self::TEXTS['internal']
             : self::TEXTS['invited'];
     }

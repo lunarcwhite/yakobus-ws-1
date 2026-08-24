@@ -8,12 +8,18 @@ use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
+use App\Listeners\LogAuthActivityListener;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Opcodes\LogViewer\Facades\LogViewer;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -30,6 +36,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        LogViewer::auth(function ($request) {
+            return $request->user() && $request->user()->hasRole('SUPER_ADMIN');
+        });
+
+        // Register Auth Activity logging listeners
+        Event::listen(Login::class, [LogAuthActivityListener::class, 'handleLogin']);
+        Event::listen(Logout::class, [LogAuthActivityListener::class, 'handleLogout']);
+        Event::listen(Failed::class, [LogAuthActivityListener::class, 'handleFailed']);
+
+        // Register Global Activity Observer for universal model CRUD logging
+        \App\Observers\GlobalActivityObserver::register();
+
         ProgramKerja::observe(ProgramKerjaObserver::class);
         AktivitasKunci::observe(AktivitasKunciObserver::class);
         Outcome::observe(OutcomeObserver::class);

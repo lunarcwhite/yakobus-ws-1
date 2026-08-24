@@ -290,7 +290,7 @@ class ViewLpj extends ViewRecord
                         return false;
                     }
                     if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
                     }
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
@@ -331,13 +331,14 @@ class ViewLpj extends ViewRecord
                         }
                     } elseif ($user->hasRole('KEUANGAN')) {
                         // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
-                        // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
+                        // CashIn sisa budget & sisa pencairan / Defisit diproses di sini oleh Keuangan.
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
                             'stamp_waktu_approved' => now(),
                         ]);
 
                         \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record, $data);
+                        \App\Utils\Budget\LpjBudgetHelper::processDefisitOnApprove($record, $data);
                     } elseif ($user->hasRole('PLH')) {
                         // PLH approve -> terminal.
                         $approval->update([
@@ -367,7 +368,7 @@ class ViewLpj extends ViewRecord
                         return false;
                     }
                     if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return $user->id_organization == $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
                     }
                     if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                         return true;
@@ -404,12 +405,14 @@ class ViewLpj extends ViewRecord
                             'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
+                        \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
                     } elseif ($user->hasRole('PLH')) {
                         $approval->update([
                             'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
                             'catatan' => $catatan,
                         ]);
                         \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
+                        \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
                     }
 
                     Notification::make()

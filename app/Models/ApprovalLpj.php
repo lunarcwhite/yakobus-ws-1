@@ -8,6 +8,11 @@ class ApprovalLpj extends Model
 {
     protected $table = 'approval_lpj';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja'));
+    }
+
     protected $fillable = [
         'id_tgl_frekuensi',
         'status_lpj',

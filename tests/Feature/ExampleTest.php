@@ -1,7 +1,8 @@
 <?php
 
-test('the application returns a successful response', function () {
-    $response = $this->get('/');
+test('login route redirects to filament admin login', function () {
+    $response = $this->get('/login');
 
-    $response->assertStatus(200);
+    $response->assertRedirect('/admin/login');
 });
+

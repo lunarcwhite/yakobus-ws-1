@@ -7,6 +7,7 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RealisasiAnggaran;
 use App\Models\AnggaranProgramKerja;
 use App\Utils\Budget\LpjBudgetHelper;
+use App\Utils\Database\QueryUtils;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class CetakLpjController extends Controller
 {
     public function cetak($id)
     {
-        $record = TanggalFrekuensiPelaksanaanProject::with([
+        $query = TanggalFrekuensiPelaksanaanProject::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization.kepalaUnit.employee',
             'employee',
             'outputKunciFrekuensiKegiatan',
@@ -29,7 +30,11 @@ class CetakLpjController extends Controller
             'realisasiAnggaran.satuanKuantitas',
             'realisasiAnggaran.satuanFrekuensi',
             'realisasiAnggaran.satuanVolume',
-        ])->findOrFail($id);
+        ]);
+
+        $record = QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja')
+            ->where('id', $id)
+            ->firstOrFail();
 
         // Calculate Ketercapaian Output
         $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)

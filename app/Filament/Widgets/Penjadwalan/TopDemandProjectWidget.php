@@ -57,7 +57,7 @@ class TopDemandProjectWidget extends TableWidget
         if ($orgId === '') {
             $orgId = null;
         } elseif ($orgId === null && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN'])) {
-            $orgId = $user->id_organization;
+            $orgId = $user->organizationId();
         }
 
         // Ambil kelas yang sesuai filter organization
@@ -71,13 +71,24 @@ class TopDemandProjectWidget extends TableWidget
         $allIds = [];
         $allClassesMap = [];
         $allClassesJpMap = [];
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
         if (!empty($studentJenjangIds)) {
             // Ambil semua TanggalPelaksanaanKegiatan aktif
-            $events = TanggalPelaksanaanKegiatan::query()
+            $eventsQuery = TanggalPelaksanaanKegiatan::query()
                 ->where('is_active', 1)
                 ->doesntHave('excludeFromCalculateJp')
-                ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '!=', 1))
+                ->whereHas('programKerja.kategoriOutcome.penjadwalanKategori', fn($q) => $q->where('priority', '!=', 1));
+
+            if ($tahunPelajaran) {
+                $eventsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                        $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                          ->where('id_tahun_pelajaran', $tahunPelajaran);
+                    });
+            }
+
+            $events = $eventsQuery
                 ->with([
                     'sasaranPeserta',
                     'programKerja.organization',

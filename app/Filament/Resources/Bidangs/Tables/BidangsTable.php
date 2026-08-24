@@ -45,11 +45,17 @@ class BidangsTable
                 SelectFilter::make('tahun_pelajaran_id')
                     ->label('Tahun Pelajaran')
                     ->options(
-                        TahunPelajaran::query()
-                            ->orderBy('tahun_pelajaran', 'desc')
+                        TahunPelajaran::withoutGlobalScopes()
+                            ->orderBy('id', 'desc')
                             ->pluck('tahun_pelajaran', 'id')
                     )
-                    ->searchable(),
+                    ->searchable()
+                    ->query(function ($query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                                  ->where('bidang.tahun_pelajaran_id', $data['value']);
+                        }
+                    }),
 
                 SelectFilter::make('id_unit')
                     ->label('Unit')

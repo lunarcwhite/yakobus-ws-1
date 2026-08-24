@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
+use App\Models\BranchKelas;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Radio;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -15,6 +17,7 @@ use App\Models\KategoriAktor;
 use App\Models\RincianPesertaEventFrekuensi;
 use App\Models\Kelas;
 use App\Models\Employee;
+use App\Models\Jenjang;
 use App\Models\KepalaUnit;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -22,6 +25,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -154,68 +158,153 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                Action::make('cetak_peserta')
+                    ->label('Cetak Daftar Peserta')
+                    ->icon('heroicon-o-printer')
+                    ->color('info')
+                    ->modalHeading('Opsi Cetak Daftar Peserta')
+                    ->modalDescription('Pilih format kolom kehadiran yang ingin ditampilkan pada dokumen cetak PDF.')
+                    ->modalSubmitActionLabel('Cetak PDF')
+                    ->form([
+                        Radio::make('format_kehadiran')
+                            ->label('Format Kolom Kehadiran')
+                            ->options([
+                                'none' => 'Tanpa Kolom Kehadiran',
+                                'checklist' => 'Kolom Ceklis Kehadiran (Kotak Centang / Checklist)',
+                                'ttd' => 'Kolom Tanda Tangan / Paraf Kehadiran',
+                            ])
+                            ->default('none')
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        $url = route('cetak.peserta', [
+                            'id' => $this->getOwnerRecord()->id,
+                            'format_kehadiran' => $data['format_kehadiran'] ?? 'none',
+                        ]);
+
+                        $this->js("window.open('{$url}', '_blank')");
+                    }),
                 Action::make('tarikDataSiswa')
                     ->label('Tarik Data Siswa')
                     ->icon('heroicon-m-arrow-down-tray')
                     ->color('info')
                     ->closeModalByClickingAway(false)
                     ->hidden(fn() => $this->isReadOnly())
+                    ->modalHeading('Tarik Data Peserta Didik (Siswa)')
+                    ->modalDescription('Pilih satu atau beberapa kelas, atau langsung tarik seluruh siswa sekaligus.')
+                    ->modalSubmitActionLabel('Tarik Data')
                     ->schema([
                         Select::make('id_sasaran_peserta')
-                            ->label('Kelas')
+                            ->label('Pilih Kelas')
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->hidden(fn(callable $get) => !empty($get('tarik_semua_kelas')))
                             ->options(function () {
-                                return Kelas::pluck('nama_kelas', 'id');
+                                return Kelas::with('jenjang')
+                                    ->get()
+                                    ->mapWithKeys(function ($k) {
+                                        $prefix = $k->jenjang?->jenjang ? "[{$k->jenjang->jenjang}] " : '';
+                                        return [$k->id => $prefix . $k->nama_kelas];
+                                    });
                             })
-                            ->required()
+                            ->helperText('Pilih satu atau beberapa kelas, atau centang opsi di bawah untuk menarik seluruh kelas.'),
+                        Checkbox::make('tarik_semua_kelas')
+                            ->label('Tarik Semua Kelas (Seluruh Siswa)')
+                            ->helperText('Jika dicentang, seluruh siswa dari seluruh kelas akan ditarik sekaligus.')
                             ->live(),
                         Select::make('nama_rombongan_belajar')
-                            ->label('Rombongan Belajar')
+                            ->label('Rombongan Belajar (Opsional)')
                             ->multiple()
                             ->preload()
+                            ->searchable()
+                            ->hidden(fn(callable $get) => !empty($get('tarik_semua_kelas')))
                             ->options(function (callable $get) {
                                 $idKelas = $get('id_sasaran_peserta');
-                                if ($idKelas) {
-                                    return \App\Models\BranchKelas::where('id_kelas', $idKelas)
-                                        ->pluck('nama_branch', 'id');
+                                if (!empty($idKelas)) {
+                                    $idKelas = is_array($idKelas) ? $idKelas : [$idKelas];
+                                    return BranchKelas::with('kelas')
+                                        ->whereIn('id_kelas', $idKelas)
+                                        ->get()
+                                        ->mapWithKeys(function ($b) {
+                                            $suffix = $b->kelas?->nama_kelas ? " ({$b->kelas->nama_kelas})" : '';
+                                            return [$b->id => $b->nama_branch . $suffix];
+                                        });
                                 }
                                 return [];
-                            }),
+                            })
+                            ->helperText('Kosongkan untuk menarik semua rombongan belajar pada kelas yang dipilih.'),
                     ])
                     ->action(function (array $data) {
-                        $kelas = Kelas::with('jenjang')->find($data['id_sasaran_peserta']);
-                        if (!$kelas) return;
-
-                        $jenjang = $kelas->jenjang;
-                        if (!$jenjang) return;
-
                         $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Peserta Didik']);
 
-                        // Get Siswa in this Kelas
-                        $query = Siswa::where('id_kelas', $kelas->id);
+                        $kelasQuery = Kelas::with('jenjang');
 
-                        // Filter by rombongan belajar if selected
-                        if (!empty($data['nama_rombongan_belajar'])) {
-                            $query->whereIn('id_branch_kelas', $data['nama_rombongan_belajar']);
+                        if (!empty($data['tarik_semua_kelas'])) {
+                            $kelasList = $kelasQuery->get();
+                        } elseif (!empty($data['id_sasaran_peserta'])) {
+                            $kelasIds = is_array($data['id_sasaran_peserta']) ? $data['id_sasaran_peserta'] : [$data['id_sasaran_peserta']];
+                            $kelasList = $kelasQuery->whereIn('id', $kelasIds)->get();
+                        } else {
+                            Notification::make()
+                                ->title('Peringatan')
+                                ->body('Pilih setidaknya satu kelas atau aktifkan opsi tarik semua kelas.')
+                                ->warning()
+                                ->send();
+                            return;
                         }
 
-                        $siswas = $query->get();
+                        if ($kelasList->isEmpty()) {
+                            Notification::make()
+                                ->title('Data kelas tidak ditemukan')
+                                ->body('Tidak ada data kelas yang sesuai dengan pilihan.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        $targetKelasIds = $kelasList->pluck('id')->toArray();
+                        $kelastMap = $kelasList->keyBy('id');
+
+                        $siswaQuery = Siswa::whereIn('id_kelas', $targetKelasIds);
+
+                        if (empty($data['tarik_semua_kelas']) && !empty($data['nama_rombongan_belajar'])) {
+                            $branchIds = is_array($data['nama_rombongan_belajar']) ? $data['nama_rombongan_belajar'] : [$data['nama_rombongan_belajar']];
+                            $siswaQuery->whereIn('id_branch_kelas', $branchIds);
+                        }
+
+                        $siswas = $siswaQuery->get();
+
+                        if ($siswas->isEmpty()) {
+                            Notification::make()
+                                ->title('Data siswa kosong')
+                                ->body('Tidak ditemukan data siswa pada kelas/rombongan belajar yang dipilih.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
+
+                        $existingPeserta = RincianPesertaEventFrekuensi::where([
+                            'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
+                            'id_kategori_aktor' => $kategoriAktor->id,
+                        ])->pluck('nama_peserta')->flip();
 
                         $countAdded = 0;
                         foreach ($siswas as $siswa) {
-                            $exists = RincianPesertaEventFrekuensi::where([
-                                'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                'id_kategori_aktor' => $kategoriAktor->id,
-                                'nama_peserta' => $siswa->nama_lengkap,
-                            ])->exists();
+                            if (!isset($existingPeserta[$siswa->nama_lengkap])) {
+                                $kelas = $kelastMap->get($siswa->id_kelas);
+                                $jenjangNama = $kelas?->jenjang?->jenjang ?? '-';
 
-                            if (!$exists) {
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                     'id_kategori_aktor' => $kategoriAktor->id,
-                                    'jenjang' => $jenjang->jenjang,
+                                    'jenjang' => $jenjangNama,
                                     'nama_peserta' => $siswa->nama_lengkap,
-                                    'unit' => $siswa->nama_rombongan_belajar,
+                                    'unit' => $siswa->nama_rombongan_belajar ?? ($kelas?->nama_kelas ?? '-'),
                                 ]);
+
+                                $existingPeserta[$siswa->nama_lengkap] = true;
                                 $countAdded++;
                             }
                         }
@@ -225,13 +314,13 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
                             Notification::make()
                                 ->title('Berhasil menarik data')
-                                ->body($countAdded . " data siswa baru telah ditambahkan.")
+                                ->body("{$countAdded} data siswa baru telah berhasil ditambahkan.")
                                 ->success()
                                 ->send();
                         } else {
                             Notification::make()
                                 ->title('Tidak ada data baru')
-                                ->body("Semua data siswa dari pilihan ini sudah ada.")
+                                ->body('Semua data siswa dari pilihan ini sudah ada dalam rincian peserta.')
                                 ->info()
                                 ->send();
                         }

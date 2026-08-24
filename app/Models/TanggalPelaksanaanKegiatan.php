@@ -9,22 +9,19 @@ use App\Utils\Formater\FormatRangeTanggal;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
-use Spatie\Activitylog\Traits\LogsActivity;
 
 class TanggalPelaksanaanKegiatan extends Model
 {
-    use LogsActivity;
-
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+
         static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
-                $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
+                $pk = \App\Models\ProgramKerja::withoutGlobalScopes()->find($model->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
                     \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
@@ -37,61 +34,13 @@ class TanggalPelaksanaanKegiatan extends Model
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'overlap_date');
-                $pk = \App\Models\ProgramKerja::find($model->id_program_kerja);
+                $pk = \App\Models\ProgramKerja::withoutGlobalScopes()->find($model->id_program_kerja);
                 if ($pk && $pk->id_organization) {
                     \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $pk->id_organization);
                     \App\Models\Organization::recalculateAnggaranEventPesertaDidikFor((int) $pk->id_organization);
                 }
             }
         });
-    }
-
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logAll()
-            ->dontSubmitEmptyLogs()
-            ->logOnlyDirty();
-    }
-
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-        // 1. Link to Parent
-        $activity->subject_id = $this->id_program_kerja;
-        $activity->subject_type = ProgramKerja::class;
-
-        // 2. Get properties
-        $properties = $activity->properties;
-        $attributes = $properties['attributes'] ?? [];
-        $old = $properties['old'] ?? [];
-
-        // 3. Define the date columns you want to format
-        $dateColumns = ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'];
-
-        foreach ($dateColumns as $col) {
-            // Format New Value (Attributes)
-            if (isset($attributes[$col]) && $attributes[$col]) {
-                try {
-                    $attributes[$col] = Carbon::parse($attributes[$col])->translatedFormat('d F Y H:i');
-                } catch (\Exception $e) {
-                }
-            }
-
-            // Format Old Value
-            if (isset($old[$col]) && $old[$col]) {
-                try {
-                    $old[$col] = Carbon::parse($old[$col])->translatedFormat('d F Y H:i');
-                } catch (\Exception $e) {
-                }
-            }
-        }
-
-        // 4. Save back
-        $activity->properties = collect([
-            'attributes' => $attributes,
-            'old' => $old,
-            'section' => 'Tanggal pelaksanaan event',
-        ]);
     }
 
     protected $table = 'tanggal_pelaksanaan_kegiatan';

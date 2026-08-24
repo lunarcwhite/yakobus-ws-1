@@ -54,6 +54,8 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
         $query = TanggalPelaksanaanKegiatan::query()
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->join('organization', 'program_kerja.id_organization', '=', 'organization.id')
@@ -63,6 +65,11 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'program_kerja.id_organization',
                 'organization.nama_organization',
             ]);
+
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
 
         if ($orgId) {
             $query->where('program_kerja.id_organization', $orgId);

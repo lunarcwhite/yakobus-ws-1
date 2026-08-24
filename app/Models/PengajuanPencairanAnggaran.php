@@ -91,6 +91,16 @@ class PengajuanPencairanAnggaran extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {
+            $builder->where(function ($query) use ($currentId) {
+                $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($currentId) {
+                    $q->where('id_tahun_pelajaran', $currentId);
+                })->orWhereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($currentId) {
+                    $q->where('id_tahun_pelajaran', $currentId);
+                });
+            });
+        }));
+
         static::saved(function ($model) {
             $model->clearBudgetCache();
             \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);

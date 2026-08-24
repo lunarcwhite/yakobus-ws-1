@@ -26,8 +26,14 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+
 class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'tanggalPelaksanaanKegiatan.programKerja';
+
     protected static ?string $model = TanggalFrekuensiPelaksanaanProject::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

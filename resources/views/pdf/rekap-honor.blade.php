@@ -197,7 +197,7 @@
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAPITULASI LAPORAN HONOR {{ $format === 'per-individu' ? 'PER INDIVIDU' : 'PER KEGIATAN' }}</h4>
-            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }}</p>
+            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }} | STATUS: {{ $status ?? 'Semua' }}</p>
         </div>
     </div>
 
@@ -208,6 +208,7 @@
                     <th class="col-no">No</th>
                     <th class="col-unit">Unit / Divisi</th>
                     <th>Nama Pegawai</th>
+                    <th class="col-qty text-center">IN / OUT</th>
                     <th class="col-date">Bulan</th>
                     <th>Daftar Kegiatan</th>
                     <th class="col-amount text-right">Total Honor</th>
@@ -230,7 +231,8 @@
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>{{ $record->unit ?? '-' }}</td>
-                        <td class="text-left" style="font-weight: bold;">{{ $record->nama_employee ?? '-' }}</td>
+                        <td class="text-left" style="font-weight: bold;">{{ !empty($record->nama_employee) ? strtoupper($record->nama_employee) : '-' }}</td>
+                        <td class="text-center" style="font-weight: bold;">{{ $record->in_out ?? '-' }}</td>
                         <td class="text-center">{{ \App\Enums\Bulan::fromInt((int)$record->bulan) }}</td>
                         <td class="text-left">{{ $record->kegiatan_list ?? '-' }}</td>
                         <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
@@ -239,12 +241,12 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="text-center">Tidak ada data untuk ditampilkan</td>
+                        <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
                     </tr>
                 @endforelse
                 @if($records->isNotEmpty())
                     <tr style="font-weight: bold;">
-                        <td colspan="5" class="text-right">TOTAL</td>
+                        <td colspan="6" class="text-right">TOTAL</td>
                         <td class="text-right">Rp {{ number_format($totalHonor, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($totalTransport, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($totalAll, 0, ',', '.') }}</td>
@@ -260,6 +262,7 @@
                     <th class="col-no">No</th>
                     <th class="col-unit">Unit / Divisi</th>
                     <th>Nama Event</th>
+                    <th class="col-qty text-center">IN / OUT</th>
                     <th class="col-date">Tanggal</th>
                     <th class="col-qty">Jml Orang</th>
                     <th>Penerima Honor</th>
@@ -284,21 +287,22 @@
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>{{ $record->unit ?? '-' }}</td>
                         <td class="text-left" style="font-weight: bold;">{{ $record->kegiatan ?? '-' }}</td>
+                        <td class="text-center" style="font-weight: bold;">{{ $record->in_out ?? '-' }}</td>
                         <td class="text-center">{{ $record->tanggal }}</td>
                         <td class="text-center">{{ $record->jumlah_penerima ?? 0 }}</td>
-                        <td class="text-left">{{ $record->penerima_list ?? '-' }}</td>
+                        <td class="text-left">{{ !empty($record->penerima_list) ? strtoupper($record->penerima_list) : '-' }}</td>
                         <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($record->total_transport, 0, ',', '.') }}</td>
                         <td class="text-right" style="font-weight: bold;">Rp {{ number_format($record->grand_total, 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
+                        <td colspan="10" class="text-center">Tidak ada data untuk ditampilkan</td>
                     </tr>
                 @endforelse
                 @if($records->isNotEmpty())
                     <tr style="font-weight: bold;">
-                        <td colspan="6" class="text-right">TOTAL</td>
+                        <td colspan="7" class="text-right">TOTAL</td>
                         <td class="text-right">Rp {{ number_format($totalHonor, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($totalTransport, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($totalAll, 0, ',', '.') }}</td>
@@ -321,7 +325,7 @@
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
                         <div class="signature-name">( .................................... )</div>
-                        <div style="font-size: 8pt; margin-top: 5px;">PELAKSANA HARIAN (ED)</div>
+                        <div style="font-size: 8pt; margin-top: 5px;">EXECUTIVE DIRECTOR</div>
                     </td>
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>

@@ -40,7 +40,7 @@ class SyncToCalendar
                 [
                     'nama' => $record->nama_program_kerja,
                     'kategori' => $getPjKategoriId,
-                    'created_by' => auth()->user()?->id_organization,
+                    'created_by' => auth()->user()?->organizationId(),
                     'tanggal_mulai' => $minDate->format('Y-m-d'),
                     'jam_mulai' => $jamMulai,
                     'tanggal_selesai' => $maxDate->format('Y-m-d'),

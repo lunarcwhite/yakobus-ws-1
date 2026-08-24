@@ -23,8 +23,16 @@ class BudgetStat
         $onlyBos = (bool) ($filters['only_bos'] ?? false);
         $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
-        $query = AnggaranProgramKerja::query()
-            ->whereHas('tanggalPelaksanaanKegiatan');
+        $query = AnggaranProgramKerja::query();
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            });
+        } else {
+            $query->whereHas('tanggalPelaksanaanKegiatan');
+        }
 
         BudgetPhaseCalculator::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
@@ -32,6 +40,11 @@ class BudgetStat
 
         $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
+
+            if (!empty($filters['tahun_pelajaran'])) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+            }
 
             BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
             // ---------------------------
@@ -145,12 +158,23 @@ class BudgetStat
     {
         $query = AnggaranProgramKerja::query()
             ->whereNotNull('id_tanggal_pelaksanaan_kegiatan');
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+
         BudgetPhaseCalculator::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', true, false);
 
         QueryUtils::applyAccessControl($query, 'programKerja', false);
 
         $query->whereHas('programKerja', function ($q) use ($filters) {
             $q->whereNull('deleted_at');
+
+            if (!empty($filters['tahun_pelajaran'])) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+            }
+
             // Mengecualikan program kerja yang memiliki relasi investasi
             BudgetPhaseCalculator::applyInvestasiFilter($q, true, false, null);
             // ---------------------------
@@ -180,16 +204,25 @@ class BudgetStat
         $onlyBos = (bool) ($filters['only_bos'] ?? false);
         $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
-        $query = \App\Models\UpdateAnggaranProgramKerja::query()
-            ->whereHas('tanggalPelaksanaanKegiatan')
-            ->where(function ($q) {
-                $q->whereNull('id_anggaran_program_kerja')
-                  ->orWhereNotExists(function ($sub) {
-                      $sub->select(DB::raw(1))
-                          ->from('anggaran_program_kerja')
-                          ->whereColumn('anggaran_program_kerja.id', 'update_anggaran_program_kerja.id_anggaran_program_kerja');
-                  });
+        $query = \App\Models\UpdateAnggaranProgramKerja::query();
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
             });
+        } else {
+            $query->whereHas('tanggalPelaksanaanKegiatan');
+        }
+
+        $query->where(function ($q) {
+            $q->whereNull('id_anggaran_program_kerja')
+              ->orWhereNotExists(function ($sub) {
+                  $sub->select(DB::raw(1))
+                      ->from('anggaran_program_kerja')
+                      ->whereColumn('anggaran_program_kerja.id', 'update_anggaran_program_kerja.id_anggaran_program_kerja');
+              });
+        });
 
         BudgetPhaseCalculator::applyBosFilter($query, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
@@ -197,6 +230,11 @@ class BudgetStat
 
         $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
+
+            if (!empty($filters['tahun_pelajaran'])) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+            }
 
             BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
             if (!empty($filters['organization_id'])) {
@@ -242,7 +280,7 @@ class BudgetStat
         // Query basis: AnggaranProgramKerja dengan join ke tabel-tabel yang diperlukan
         // Join tanggal_pelaksanaan_kegiatan TANPA alias agar subquery (yang refer ke 'tanggal_pelaksanaan_kegiatan.id') tetap valid
         // uapk LEFT JOIN dengan BOS filter — menyamakan logika dengan subquery chart (mis. getDesignBudgetSubquery)
-        $lines = self::getBudgetStats($filters)
+        $linesQuery = self::getBudgetStats($filters)
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
             ->leftJoin('update_anggaran_program_kerja as uapk', function ($join) use ($excludeBos, $onlyBos) {
                 $join->on('anggaran_program_kerja.id', '=', 'uapk.id_anggaran_program_kerja');
@@ -268,12 +306,22 @@ class BudgetStat
                 'budget_persiapan' => $persiapanSubquery,
                 'budget_pelaksanaan' => $pelaksanaanSubquery,
                 'budget_realisasi' => $realisasiSubquery,
-            ])
-            ->with([
+            ]);
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $linesQuery->with([
+                'itemAnggaran.kategoriItemAnggaran',
+                'honorNonEkskurs' => fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
+                'honorNonEkskurs.pengajuanHonor' => fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
+            ]);
+        } else {
+            $linesQuery->with([
                 'itemAnggaran.kategoriItemAnggaran',
                 'honorNonEkskurs.pengajuanHonor',
-            ])
-            ->get();
+            ]);
+        }
+
+        $lines = $linesQuery->get();
 
         // Pre-compute per-event SQL subquery totals untuk menghindari duplikasi.
         // Subquery (budget_persiapan/budget_pelaksanaan/budget_realisasi) scope-nya
@@ -297,6 +345,9 @@ class BudgetStat
         $eventIds = $lines->pluck('id_tanggal_pelaksanaan_kegiatan')->filter()->unique()->toArray();
         if (!empty($eventIds)) {
             $backupQuery = \App\Models\UpdateAnggaranProgramKerja::whereIn('id_tgl_event', $eventIds);
+            if (!empty($filters['tahun_pelajaran'])) {
+                $backupQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            }
             BudgetPhaseCalculator::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
             $eventIdsWithBackup = $backupQuery
                 ->pluck('id_tgl_event')
@@ -459,6 +510,14 @@ class BudgetStat
 
         $query = \App\Models\HonorEkskur::query()
             ->with(['pengajuanHonor', 'programKerja.organization', 'organization', 'employee']);
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('programKerja', function ($q) use ($filters) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+                });
+        }
 
         if ($approvedReporting) {
             $query->whereHas('pengajuanHonor', function ($q) {

@@ -20,7 +20,7 @@ class UndanganKegiatansTable
         return $table
             ->query(
                 function () {
-                    $userOrgId = Auth::user()->id_organization;
+                    $userOrgIds = Auth::user()->organizationIds();
 
                     if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])) {
                         return PenjadwalanAktivitas::query()->whereHas('approvals', function (Builder $query) {
@@ -29,8 +29,8 @@ class UndanganKegiatansTable
                     }
 
                     return PenjadwalanAktivitas::query()
-                        ->whereHas('approvals', function (Builder $query) use ($userOrgId) {
-                            $query->where('unit_id', $userOrgId)
+                        ->whereHas('approvals', function (Builder $query) use ($userOrgIds) {
+                            $query->whereIn('unit_id', $userOrgIds)
                                 ->where('status', 'pending');
                         });
                 }
@@ -68,10 +68,10 @@ class UndanganKegiatansTable
                             ->color('success')
                             ->requiresConfirmation()
                             ->action(function (PenjadwalanAktivitas $record) {
-                                $userOrgId = Auth::user()->id_organization;
+                                $userOrgIds = Auth::user()->organizationIds();
 
                                 $approval = $record->approvals()
-                                    ->where('unit_id', $userOrgId)
+                                    ->whereIn('unit_id', $userOrgIds)
                                     ->first();
 
                                 if ($approval) {
@@ -79,7 +79,7 @@ class UndanganKegiatansTable
 
                                     PenjadwalanAktivitasUnit::create([
                                         'activity_id' => $record->id,
-                                        'unit_id' => $userOrgId,
+                                        'unit_id' => $approval->unit_id,
                                     ]);
 
                                     Notification::make()
@@ -101,10 +101,10 @@ class UndanganKegiatansTable
                             ->color('danger')
                             ->requiresConfirmation()
                             ->action(function (PenjadwalanAktivitas $record) {
-                                $userOrgId = Auth::user()->id_organization;
+                                $userOrgIds = Auth::user()->organizationIds();
 
                                 $approval = $record->approvals()
-                                    ->where('unit_id', $userOrgId)
+                                    ->whereIn('unit_id', $userOrgIds)
                                     ->first();
 
                                 if ($approval) {
@@ -136,10 +136,10 @@ class UndanganKegiatansTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->action(function (PenjadwalanAktivitas $record) {
-                        $userOrgId = Auth::user()->id_organization;
+                        $userOrgIds = Auth::user()->organizationIds();
 
                         $approval = $record->approvals()
-                            ->where('unit_id', $userOrgId)
+                            ->whereIn('unit_id', $userOrgIds)
                             ->first();
 
                         if ($approval) {
@@ -147,7 +147,7 @@ class UndanganKegiatansTable
 
                             PenjadwalanAktivitasUnit::create([
                                 'activity_id' => $record->id,
-                                'unit_id' => $userOrgId,
+                                'unit_id' => $approval->unit_id,
                             ]);
 
                             Notification::make()
@@ -169,10 +169,10 @@ class UndanganKegiatansTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->action(function (PenjadwalanAktivitas $record) {
-                        $userOrgId = Auth::user()->id_organization;
+                        $userOrgIds = Auth::user()->organizationIds();
 
                         $approval = $record->approvals()
-                            ->where('unit_id', $userOrgId)
+                            ->whereIn('unit_id', $userOrgIds)
                             ->first();
 
                         if ($approval) {

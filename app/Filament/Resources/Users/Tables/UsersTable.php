@@ -11,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class UsersTable
@@ -19,8 +20,9 @@ class UsersTable
     {
         return $table
             ->columns([
-                TextColumn::make('organization.nama_organization')->label('Unit')
-                    ->numeric()
+                TextColumn::make('organizations.nama_organization')->label('Unit')
+                    ->badge()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('name')->label('Nama')
                     ->searchable(),
@@ -64,7 +66,45 @@ class UsersTable
                             ->title('Password Berhasil Diperbarui')
                             ->success()
                             ->send();
-                    })
+                    }),
+                Action::make('impersonate')
+                    ->label('Impersonasi')
+                    ->icon('heroicon-o-arrow-right-start-on-rectangle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Impersonasi Pengguna')
+                    ->modalDescription(fn(User $record) => "Anda akan beralih masuk sebagai '{$record->name}' ({$record->email}). Anda dapat kembali ke akun Super Admin kapan saja melalui tombol di Topbar.")
+                    ->modalSubmitActionLabel('Mulai Impersonasi')
+                    ->visible(fn(User $record) => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN') && Auth::id() !== $record->id && !session()->has('impersonator_id'))
+                    ->action(function (User $record) {
+                        $admin = Auth::user();
+                        session([
+                            'impersonator_id' => $admin->id,
+                            'impersonator_name' => $admin->name,
+                        ]);
+
+                        if (function_exists('activity') && config('activitylog.enabled', true)) {
+                            try {
+                                activity('auth')
+                                    ->event('impersonate_start')
+                                    ->causedBy($admin)
+                                    ->performedOn($record)
+                                    ->withProperties([
+                                        'impersonator_id' => $admin->id,
+                                        'target_user_id' => $record->id,
+                                        'ip_address' => request()->ip() ?? '127.0.0.1',
+                                        'user_agent' => request()->userAgent() ?? 'Unknown',
+                                    ])
+                                    ->log("Super Admin {$admin->name} memulai impersonasi user {$record->name} ({$record->email})");
+                            } catch (\Throwable $e) {
+                            }
+                        }
+
+                        Auth::login($record);
+                        session()->forget('active_role');
+
+                        return redirect('/admin');
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

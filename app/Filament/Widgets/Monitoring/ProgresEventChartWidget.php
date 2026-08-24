@@ -60,11 +60,19 @@ class ProgresEventChartWidget extends ApexChartWidget
     {
         $currentFilter = $this->filters['event_filter'] ?? 'recent_10';
         $orgId = $this->filters['id_organization'] ?? null;
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $this->filters['fase_filter'] ?? 'all');
-        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $orgId) {
+        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $this->filters['fase_filter'] ?? 'all', $tahunPelajaran ?? 'all');
+        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $orgId, $tahunPelajaran) {
             // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
             $eventQuery = TanggalPelaksanaanKegiatan::query();
+            if ($tahunPelajaran) {
+                $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                        $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                          ->where('id_tahun_pelajaran', $tahunPelajaran);
+                    });
+            }
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
             if ($orgId) {
                 $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
@@ -74,7 +82,11 @@ class ProgresEventChartWidget extends ApexChartWidget
             $eventIds = $eventQuery->pluck('id');
 
             // 2. Dapatkan frekuensi pelaksanaan untuk event-event tersebut
-            $frequenciesQuery = TanggalFrekuensiPelaksanaanProject::query()
+            $frequenciesQuery = TanggalFrekuensiPelaksanaanProject::query();
+            if ($tahunPelajaran) {
+                $frequenciesQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            }
+            $frequenciesQuery
                 ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja', 'tanggalPelaksanaanKegiatan.employee', 'employee', 'linimasaProgramKerja'])
                 ->where(function ($q) {

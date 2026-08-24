@@ -177,9 +177,10 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                     ->visible(fn($record) => $record->attachment)
                     ->label('Lihat materi')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Materi')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->attachment),
+                        'title' => $record->nama_materi ?? 'Materi',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

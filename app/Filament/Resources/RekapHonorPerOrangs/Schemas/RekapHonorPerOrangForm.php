@@ -39,13 +39,14 @@ class RekapHonorPerOrangForm
                             ->afterStateUpdated(function ($state, $set) {
                                 if ($state) {
                                     $employee = Employee::find($state);
-                                    $set('nama', $employee?->nama);
+                                    $set('nama', $employee?->nama ? mb_strtoupper($employee->nama, 'UTF-8') : null);
                                 }
                             }),
 
                         TextInput::make('nama')
                             ->label('Nama')
-                            ->required(),
+                            ->required()
+                            ->dehydrateStateUsing(fn($state) => filled($state) ? mb_strtoupper($state, 'UTF-8') : null),
 
                         Select::make('id_organization')
                             ->label('Unit (Organization)')
@@ -55,7 +56,8 @@ class RekapHonorPerOrangForm
                                     ->pluck('nama_organization', 'id')
                             )
                             ->searchable()
-                            ->preload(),
+                            ->preload()
+                            ->helperText('Unit organisasi asal/utama (opsional bila honor mencakup lintas unit).'),
                     ])->columns(2),
 
                 Section::make('Nominal & Status')

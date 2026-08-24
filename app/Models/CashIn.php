@@ -46,6 +46,8 @@ class CashIn extends Model
     {
         parent::booted();
 
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saving(function ($model) {
             // Auto generate BuktiPenerimaan if cash and > 500,000
             if ($model->jenis_pengembalian === JenisPengembalian::CASH && (float) $model->jumlah_yang_dikembalikan > 500000) {

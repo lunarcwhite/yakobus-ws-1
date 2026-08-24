@@ -52,7 +52,8 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                 Textarea::make('output_kunci')
                     ->label('Output Kunci')
                     ->rows(3),
-                TextInput::make('aktual')
+                Textarea::make('aktual')
+                    ->rows(3)
                     ->label('Aktual'),
                 FileUpload::make('attachment')
                     ->label('Attachment')
@@ -136,9 +137,10 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                     ->visible(fn($record) => $record->attachment)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->attachment),
+                        'title' => $record->nama_output ?? 'Output Kunci',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

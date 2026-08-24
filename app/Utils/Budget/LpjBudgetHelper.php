@@ -4,6 +4,7 @@ namespace App\Utils\Budget;
 
 use App\Models\AnggaranProgramKerja;
 use App\Models\CashIn;
+use App\Models\Defisit;
 use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\PengajuanPencairanAnggaran;
@@ -18,6 +19,7 @@ class LpjBudgetHelper
     const JENIS_CASH = 'Cash';
     const SUMBER_LPJ = 'lpj';
     const SUMBER_PENCAIRAN = 'pencairan';
+    const SUMBER_DEFISIT = 'lpj';
 
     /**
      * Helper untuk menentukan kolom filter dan ID yang sesuai berdasarkan tipe event (single-date vs multi-date).
@@ -41,14 +43,17 @@ class LpjBudgetHelper
     {
         [$filterColumn, $filterId] = self::getBudgetFilter($owner);
 
-        $transferTotal = (float) PengajuanPencairanAnggaran::where($filterColumn, $filterId)
+        $transferTotal = (float) PengajuanPencairanAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->where($filterColumn, $filterId)
             ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
             ->whereIn('jenis_pencairan_anggaran', self::JENIS_TRANSFER)
             ->sum('total_pencairan');
 
-        $diambilTotal = (float) PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($filterColumn, $filterId) {
-            $q->where($filterColumn, $filterId);
-        })->sum('jumlah_anggaran_yang_diambil');
+        $diambilTotal = (float) PengajuanAnggaranDiambil::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereHas('pengajuanPencairanAnggaran', function ($q) use ($filterColumn, $filterId) {
+                $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                  ->where($filterColumn, $filterId);
+            })->sum('jumlah_anggaran_yang_diambil');
 
         return $transferTotal + $diambilTotal;
     }
@@ -59,9 +64,42 @@ class LpjBudgetHelper
     public static function calculateSisaBudgetLPJ(TanggalFrekuensiPelaksanaanProject $owner): float
     {
         $budget_cair = self::calculateTotalAnggaran($owner);
-        $total_lpj = $owner->realisasiAnggaran()->sum('total');
-        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_LPJ)->sum('jumlah_yang_dikembalikan');
+
+        $realisasiQuery = $owner->realisasiAnggaran();
+        if ($realisasiQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $realisasiQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $realisasiQuery = $realisasiQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $total_lpj = (float) $realisasiQuery->sum('total');
+
+        $cashInsQuery = $owner->cashIns();
+        if ($cashInsQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $cashInsQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $cashInsQuery = $cashInsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $total_returned = (float) $cashInsQuery->where('sumber_pengembalian', self::SUMBER_LPJ)->sum('jumlah_yang_dikembalikan');
+
         return max(0.0, $budget_cair - $total_lpj - $total_returned);
+    }
+
+    /**
+     * Hitung nominal defisit anggaran LPJ (realisasi - anggaran yang diapprove).
+     */
+    public static function calculateDefisitLPJ(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $budget_cair = self::calculateTotalAnggaran($owner);
+
+        $realisasiQuery = $owner->realisasiAnggaran();
+        if ($realisasiQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $realisasiQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $realisasiQuery = $realisasiQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $total_lpj = (float) $realisasiQuery->sum('total');
+
+        $defisitsQuery = $owner->defisits();
+        if ($defisitsQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $defisitsQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $defisitsQuery = $defisitsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $total_defisit_paid = (float) $defisitsQuery->where('sumber_defisit', self::SUMBER_DEFISIT)->sum('jumlah_defisit');
+
+        return max(0.0, $total_lpj - $budget_cair - $total_defisit_paid);
     }
 
     /**
@@ -71,18 +109,27 @@ class LpjBudgetHelper
     {
         [$filterColumn, $filterId] = self::getBudgetFilter($owner);
 
-        $pencairans = PengajuanPencairanAnggaran::where($filterColumn, $filterId)
+        $pencairans = PengajuanPencairanAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->where($filterColumn, $filterId)
             ->where('jenis_pencairan_anggaran', self::JENIS_CASH)
             ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
             ->get();
 
         $sisa_pencairan = 0.0;
         foreach ($pencairans as $pencairan) {
-            $diambil = (float) $pencairan->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
+            $diambilQuery = $pencairan->pengajuanAnggaranDiambil();
+            if ($diambilQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $diambilQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+                $diambilQuery = $diambilQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+            }
+            $diambil = (float) $diambilQuery->sum('jumlah_anggaran_yang_diambil');
             $sisa_pencairan += max(0.0, (float) $pencairan->total_pencairan - $diambil);
         }
 
-        $total_returned = (float) $owner->cashIns()->where('sumber_pengembalian', self::SUMBER_PENCAIRAN)->sum('jumlah_yang_dikembalikan');
+        $cashInsQuery = $owner->cashIns();
+        if ($cashInsQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $cashInsQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $cashInsQuery = $cashInsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $total_returned = (float) $cashInsQuery->where('sumber_pengembalian', self::SUMBER_PENCAIRAN)->sum('jumlah_yang_dikembalikan');
 
         return max(0.0, $sisa_pencairan - $total_returned);
     }
@@ -95,8 +142,17 @@ class LpjBudgetHelper
      */
     public static function calculateSisaPencairanBelumDiambilPerPencairan(PengajuanPencairanAnggaran $pencairan): float
     {
-        $diambil = (float) $pencairan->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
-        $returned = (float) $pencairan->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+        $diambilQuery = $pencairan->pengajuanAnggaranDiambil();
+        if ($diambilQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $diambilQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $diambilQuery = $diambilQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $diambil = (float) $diambilQuery->sum('jumlah_anggaran_yang_diambil');
+
+        $returnedQuery = $pencairan->pengembalianCashIns();
+        if ($returnedQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $returnedQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $returnedQuery = $returnedQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $returned = (float) $returnedQuery->sum('jumlah_yang_dikembalikan');
 
         return max(0.0, (float) $pencairan->total_pencairan - $diambil - $returned);
     }
@@ -179,6 +235,26 @@ class LpjBudgetHelper
     }
 
     /**
+     * Proses pembuatan record Defisit untuk LPJ yang saldonya minus/defisit
+     * saat LPJ diapprove oleh KEUANGAN.
+     */
+    public static function processDefisitOnApprove(TanggalFrekuensiPelaksanaanProject $frekuensi, array $data): void
+    {
+        if (!empty($data['input_defisit_ke_menu_defisit'])) {
+            $defisit = self::calculateDefisitLPJ($frekuensi);
+
+            if ($defisit > 0) {
+                Defisit::create([
+                    'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+                    'jumlah_defisit' => $defisit,
+                    'jenis_pembayaran' => $data['jenis_pembayaran_defisit'] ?? JenisPengembalian::CASH->value,
+                    'sumber_defisit' => self::SUMBER_DEFISIT,
+                ]);
+            }
+        }
+    }
+
+    /**
      * Hapus record CashIn yang dibuat saat approval oleh Keuangan
      * jika LPJ kemudian direject (misal oleh PLH atau Keuangan sendiri).
      */
@@ -192,6 +268,19 @@ class LpjBudgetHelper
     }
 
     /**
+     * Hapus record Defisit yang dibuat saat approval oleh Keuangan
+     * jika LPJ kemudian direject (misal oleh PLH atau Keuangan sendiri).
+     */
+    public static function rollbackDefisitOnReject(TanggalFrekuensiPelaksanaanProject $frekuensi): void
+    {
+        $frekuensi->defisits()
+            ->where('sumber_defisit', self::SUMBER_DEFISIT)
+            ->whereNull('id_pengajuan_pencairan_anggaran')
+            ->delete();
+    }
+
+
+    /**
      * Sinkronisasi pengajuan pencairan anggaran jenis Transfer yang sudah DIAPPROVE_FINANCE ke RealisasiAnggaran (LPJ).
      */
     public static function syncTransferToRealisasi(PengajuanPencairanAnggaran $pengajuan): void
@@ -201,14 +290,14 @@ class LpjBudgetHelper
 
         // Jika bukan transfer atau tidak approved, hapus data realisasi yang pernah di-sync dari pengajuan ini
         if (!$isTransfer || !$isApproved) {
-            RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)->delete();
+            RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_pencairan_anggaran', $pengajuan->id)->delete();
             return;
         }
 
         // Tentukan id_tgl_frekuensi sasaran
         $tglFrekuensiId = $pengajuan->id_tgl_frekuensi;
         if (!$tglFrekuensiId && $pengajuan->id_tanggal_pelaksanaan_kegiatan) {
-            $tglFrekuensiId = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $pengajuan->id_tanggal_pelaksanaan_kegiatan)
+            $tglFrekuensiId = TanggalFrekuensiPelaksanaanProject::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $pengajuan->id_tanggal_pelaksanaan_kegiatan)
                 ->value('id');
         }
 
@@ -216,10 +305,10 @@ class LpjBudgetHelper
             return;
         }
 
-        $rincianItems = $pengajuan->rincianItemPencairanAnggaran()->with('anggaranProgramKerja')->get();
+        $rincianItems = $pengajuan->rincianItemPencairanAnggaran()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->with('anggaranProgramKerja')->get();
 
         if ($rincianItems->isEmpty()) {
-            RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)->delete();
+            RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_pencairan_anggaran', $pengajuan->id)->delete();
             return;
         }
 
@@ -241,7 +330,7 @@ class LpjBudgetHelper
             $keterangan = $rincian->keterangan ?: ($apk->keterangan ?: $pengajuan->keterangan_kebutuhan_anggaran);
 
             // Cari atau buat RealisasiAnggaran untuk item & pencairan ini
-            $realisasi = RealisasiAnggaran::firstOrNew([
+            $realisasi = RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->firstOrNew([
                 'id_pencairan_anggaran' => $pengajuan->id,
                 'id_item_anggaran' => $apk->id_item_anggaran,
             ]);

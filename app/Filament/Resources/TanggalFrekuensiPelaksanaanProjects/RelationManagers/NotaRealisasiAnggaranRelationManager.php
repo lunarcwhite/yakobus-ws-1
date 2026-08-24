@@ -126,7 +126,7 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                                     return new HtmlString('<div class="p-6 text-center text-gray-500">Tidak ada file attachment.</div>');
                                 }
 
-                                return view('filament.components.pdf-preview', [
+                                return view('filament.components.attachment-preview', [
                                     'url' => Storage::disk('public')->url($record->attachment),
                                     'title' => $record->nama_nota,
                                 ]);

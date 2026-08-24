@@ -23,12 +23,15 @@ class CetakProgramKerjaInvestasi extends Controller
         if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
-            $organizations = Organization::yangDitampilkan()->where('id', $user->id_organization)->get();
+            $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
         }
         $statusApproval = StatusApproval::getOptions();
 
         // Ambil nilai filter dari request
         $filterOrganization = $request->input('organization', 'all');
+        if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
+            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
+        }
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', 'all');
@@ -51,6 +54,8 @@ class CetakProgramKerjaInvestasi extends Controller
             'updateAnggaranProgramKerja.satuanVolume',
             'tanggalPelaksanaanKegiatan',
         ]);
+
+        $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
 
         // Apply filter organization jika ada
         if ($filterOrganization && $filterOrganization != 'all') {

@@ -30,8 +30,15 @@ class HonorNonEkskur extends Model
         'jumlah_honor' => 'float',
     ];
 
+    public function setNamaEmployeeAttribute($value): void
+    {
+        $this->attributes['nama_employee'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+
         static::saved(function ($model) {
             $orgId = $model->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
             $unitName = $model->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization;
@@ -43,10 +50,13 @@ class HonorNonEkskur extends Model
                 $tanggal .= " ({$jamMulai} - {$jamSelesai})";
             }
 
+            $resolvedName = $model->employee?->nama ?? $model->nama_employee;
+            $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
+
             $model->pengajuanHonor()->updateOrCreate([], [
                 'bulan' => $model->bulan,
                 'id_employee' => $model->id_employee,
-                'nama_employee' => $model->nama_employee,
+                'nama_employee' => $namaEmployee,
                 'id_organization' => $orgId,
                 'unit' => $unitName,
                 'kegiatan' => $model->kegiatan,

@@ -15,10 +15,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use UnitEnum;
 
 class ProkerIsEkskurResource extends Resource
 {
+    use HasRecordAccessControl;
+
+    protected static ?string $accessControlRelation = 'programKerja';
+
     protected static ?string $model = ProkerIsEkskur::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::Beaker;
@@ -44,15 +49,19 @@ class ProkerIsEkskurResource extends Resource
                         // Only show user's organization unless SUPER_ADMIN
                         if (
                             $user
-                            && $user->id_organization
-                            && optional($user->organization)->nama_organization != 'SUPER_ADMIN'
+                            && $user->organizationId()
+                            && optional($user->defaultOrganization())->nama_organization != 'SUPER_ADMIN'
                         ) {
-                            $query->where('id_organization', $user->id_organization);
+                            $query->whereIn('id_organization', $user->organizationIds());
                         }
 
                         return $query->orderBy('nama_program_kerja')->pluck('nama_program_kerja', 'id');
                     })
                     ->required()
+                    ->unique('proker_is_ekskurs', 'id_program_kerja', ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'Project ini sudah terdaftar sebagai Project Ekstrakurikuler.',
+                    ])
                     ->columns(1),
 
             ]);
@@ -62,14 +71,15 @@ class ProkerIsEkskurResource extends Resource
     {
         return $table
             ->recordTitleAttribute('Project Ekstrakurikuler')
+            ->modifyQueryUsing(fn($query) => \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja'))
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')
-                    ->numeric()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('programKerja.organization.nama_organization')
                     ->label('Nama Unit')
-                    ->numeric()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()

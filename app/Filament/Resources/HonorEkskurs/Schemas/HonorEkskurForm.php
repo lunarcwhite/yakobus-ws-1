@@ -66,10 +66,15 @@ class HonorEkskurForm
                         Select::make('id_employee')
                             ->relationship('employee', 'nama')
                             ->searchable()
-                            ->label('Guru / Aktor Pendukung')
+                            ->label('Guru / Pegawai Internal')
                             ->preload()
-                            ->required(),
-                    ])->columns(3)->columnSpanFull(),
+                            ->nullable()
+                            ->helperText('Pilih jika pelatih merupakan guru/karyawan internal.'),
+                        TextInput::make('guru_pendukung_api')
+                            ->label('Pelatih Luar / Eksternal (WS-2)')
+                            ->nullable()
+                            ->helperText('Terisi dari data WS-2 atau diisi manual jika pelatih eksternal.'),
+                    ])->columns(2)->columnSpanFull(),
 
                     TextInput::make('ekstrakurikuler')
                         ->live(debounce: 400)
@@ -84,10 +89,8 @@ class HonorEkskurForm
 
                     TextInput::make('fee')
                         ->label('Fee Bersih per Pertemuan')
-                        ->prefix('Rp')
-                        ->numeric()
-                        ->default(0)
-                        ->live(debounce: 400)
+                        ->moneyInput()
+                        ->live(onBlur: true)
                         // LOGIC: Readonly jika ekskul == pramuka
                         ->readOnly(fn(Get $get) => str_contains(strtolower($get('ekstrakurikuler') ?? ''), 'pramuka'))
                         ->helperText(function (Get $get, $record) {
@@ -101,10 +104,11 @@ class HonorEkskurForm
                         ->rules([
                             fn(Get $get, $record): \Closure => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
                                 $prokerId = $get('id_program_kerja');
-                                if ($prokerId && (float)$value > 0) {
+                                $cleanValue = (float) preg_replace('/[^0-9.]/', '', (string) $value);
+                                if ($prokerId && $cleanValue > 0) {
                                     $sisa = SisaBudgetHelper::getSisaBudgetHonorEkskur($prokerId, $record?->id);
-                                    if ((float)$value > $sisa) {
-                                        $fail("Nominal fee (Rp " . number_format((float)$value, 0, ',', '.') . ") melebihi sisa budget honor proker (Rp " . number_format($sisa, 0, ',', '.') . ").");
+                                    if ($cleanValue > $sisa) {
+                                        $fail("Nominal fee (Rp " . number_format($cleanValue, 0, ',', '.') . ") melebihi sisa budget honor proker (Rp " . number_format($sisa, 0, ',', '.') . ").");
                                     }
                                 }
                             },
@@ -186,7 +190,8 @@ class HonorEkskurForm
 
     public static function calculateTotals(Get $get, Set $set): void
     {
-        $feePatokan = (int) $get('fee');
+        $feeRaw = $get('fee');
+        $feePatokan = (float) preg_replace('/[^0-9.]/', '', (string) $feeRaw);
 
         $transportActive = (bool) $get('transport');
 

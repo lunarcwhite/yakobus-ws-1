@@ -1,42 +1,69 @@
 <?php
 
 use App\Models\Kelas;
+use App\Models\PenjadwalanEfektif;
 use App\Models\PenjadwalanEfektifKelas;
 use App\Utils\Penjadwalan\PenjadwalanEfektifHelper;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
-test('it correctly determines if an event is inside effective hours with mocked models', function () {
-    // 1. Mock Kelas::all()
-    $kelasMock = Mockery::mock('alias:App\Models\Kelas');
-    $kelasMock->shouldReceive('all')->andReturn(collect([
-        (object)[
-            'id' => 10,
-            'id_jenjang' => 1,
-        ]
+uses(Tests\TestCase::class);
+
+beforeEach(function () {
+    if (!Schema::hasTable('kelas')) {
+        Schema::create('kelas', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_kelas')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_jenjang')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('penjadwalan_efektif')) {
+        Schema::create('penjadwalan_efektif', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_kelas')->nullable();
+            $table->date('tanggal_mulai')->nullable();
+            $table->date('tanggal_selesai')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('penjadwalan_efektif_kelas')) {
+        Schema::create('penjadwalan_efektif_kelas', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_penjadwalan_efektif')->nullable();
+            $table->unsignedBigInteger('id_penjadwalan_kelas')->nullable();
+            $table->integer('status')->default(1);
+            $table->time('jam_efektif_mulai_pembelajaran')->nullable();
+            $table->time('jam_efektif_selesai_pembelajaran')->nullable();
+            $table->timestamps();
+        });
+    }
+});
+
+test('it correctly determines if an event is inside effective hours', function () {
+    $kelas = Kelas::withoutEvents(fn() => Kelas::create([
+        'id' => 10,
+        'nama_kelas' => 'Kelas 10',
+        'id_jenjang' => 1,
     ]));
 
-    // 2. Mock PenjadwalanEfektifKelas query
-    $penjadwalanEfektifMock = (object)[
-        'tanggal_mulai' => '2026-06-19',
+    $penjadwalanEfektif = PenjadwalanEfektif::withoutEvents(fn() => PenjadwalanEfektif::create([
         'id_kelas' => 10,
-    ];
-    $schedMock = (object)[
-        'id' => 1,
+        'tanggal_mulai' => '2026-06-19',
+        'tanggal_selesai' => '2026-06-19',
+    ]));
+
+    PenjadwalanEfektifKelas::withoutEvents(fn() => PenjadwalanEfektifKelas::create([
+        'id_penjadwalan_efektif' => $penjadwalanEfektif->id,
         'status' => 1,
         'jam_efektif_mulai_pembelajaran' => '07:30:00',
         'jam_efektif_selesai_pembelajaran' => '12:00:00',
-        'penjadwalanEfektif' => $penjadwalanEfektifMock,
-    ];
+    ]));
 
-    $queryMock = Mockery::mock(\Illuminate\Database\Eloquent\Builder::class);
-    $queryMock->shouldReceive('where')->with('status', 1)->andReturnSelf();
-    $queryMock->shouldReceive('with')->with('penjadwalanEfektif')->andReturnSelf();
-    $queryMock->shouldReceive('whereHas')->andReturnSelf();
-    $queryMock->shouldReceive('get')->andReturn(collect([$schedMock]));
-
-    $modelMock = Mockery::mock('alias:App\Models\PenjadwalanEfektifKelas');
-    $modelMock->shouldReceive('query')->andReturn($queryMock);
-
-    // 3. Initialize the Helper
+    // Initialize the Helper
     $helper = new PenjadwalanEfektifHelper(['2026-06-19'], null, 10);
 
     // Test cases:
@@ -51,6 +78,4 @@ test('it correctly determines if an event is inside effective hours with mocked 
     // Case 3: Event overlapping (07:00 - 08:00 overlaps 07:30 - 12:00)
     $overlap = $helper->isInsideEffective('2026-06-19', '07:00:00', '08:00:00', [1]);
     expect($overlap)->toBeTrue();
-
-    Mockery::close();
 });

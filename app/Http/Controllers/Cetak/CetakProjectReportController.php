@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cetak;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProgramKerja;
+use App\Utils\Database\QueryUtils;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
@@ -11,7 +12,7 @@ class CetakProjectReportController extends Controller
 {
     public function cetak($id)
     {
-        $record = ProgramKerja::with([
+        $query = ProgramKerja::with([
             'organization',
             'outcome.indikatorOutcome',
             'tanggalPelaksanaanKegiatan.tanggalPelaksanaanKegiatanDesain',
@@ -29,7 +30,9 @@ class CetakProjectReportController extends Controller
             'tanggalFrekuensiPelaksanaanProject.rundownEventPersiapan',
             'tanggalFrekuensiPelaksanaanProject.daftarMateriPersiapan',
             'feedbackRefleksiProgramKerja.creator',
-        ])->findOrFail($id);
+        ]);
+
+        $record = QueryUtils::applyAccessControl($query)->where('id', $id)->firstOrFail();
 
         $realisasiAnggaran = \App\Models\RealisasiAnggaran::whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan', function ($q) use ($id) {
             $q->where('id_program_kerja', $id);

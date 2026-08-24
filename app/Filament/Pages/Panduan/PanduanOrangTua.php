@@ -49,8 +49,7 @@ class PanduanOrangTua extends Page
 
     public function mount()
     {
-        $latestTp = TahunPelajaran::orderBy('id', 'desc')->first();
-        $idTahunPelajaran = $latestTp ? $latestTp->id : null;
+        $idTahunPelajaran = TahunPelajaran::currentId() ?? TahunPelajaran::orderBy('id', 'desc')->value('id');
 
         $categories = KategoriProgramKerja::select('id', 'kategori_program_kerja')->get()->toArray();
         $libur = \App\Models\PenjadwalanHariLibur::all()->toArray();

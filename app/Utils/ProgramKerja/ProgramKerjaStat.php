@@ -16,6 +16,11 @@ class ProgramKerjaStat
 
         return Organization::yangDitampilkan()
             ->withCount(['programKerja' => function ($q) use ($filters, $user) {
+                if (!empty($filters['tahun_pelajaran'])) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+                }
+
                 // Terapkan filter status jika ada
                 if (isset($filters['status_approval'])) {
                     $q->where('status_approval', $filters['status_approval']);
@@ -23,7 +28,7 @@ class ProgramKerjaStat
 
                 // Jika bukan admin, pastikan hanya menghitung milik sendiri atau undangan
                 if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 }
             }])
             ->get()
@@ -39,12 +44,18 @@ class ProgramKerjaStat
     {
         $user = auth()->user();
         $programKerja = ProgramKerja::query();
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $programKerja->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                         ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+        }
+
         $query = QueryUtils::applyAccessControl($programKerja);
 
         if (!empty($filters['organization_id'])) {
             $query->where('id_organization', $filters['organization_id']);
         } else if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN'])) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereIn('id_organization', $user->organizationIds());
         }
 
         if (isset($filters['status_approval'])) {

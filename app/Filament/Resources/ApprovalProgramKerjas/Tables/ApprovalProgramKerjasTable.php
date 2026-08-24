@@ -44,7 +44,7 @@ class ApprovalProgramKerjasTable
             })
             ->when(
                 $user && ! $user->hasRole('SUPER_ADMIN') && ! $isPlh,
-                fn($query) => $query->where('id_organization', $user->id_organization)
+                fn($query) => $query->whereIn('id_organization', $user->organizationIds())
             );
 
         return $table
@@ -53,14 +53,14 @@ class ApprovalProgramKerjasTable
                     amount: BudgetStat::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
-                            : $user->id_organization,
+                            : $user->organizationId(),
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
                 )
                     . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
                     . '</div>'
             ))
             ->query($baseQuery)

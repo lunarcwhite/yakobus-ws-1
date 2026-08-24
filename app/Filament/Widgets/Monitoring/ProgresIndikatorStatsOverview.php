@@ -43,6 +43,7 @@ class ProgresIndikatorStatsOverview extends BaseWidget
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
         $faseFilter = $this->filters['fase_filter'] ?? null;
         $monthFilter = $this->filters['month_filter'] ?? null;
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
         $cacheKey = CacheStd::key(
             'monitoring_progres_indikator',
@@ -50,12 +51,13 @@ class ProgresIndikatorStatsOverview extends BaseWidget
             $orgId ?? 'all',
             $eventFilter,
             $faseFilter ?? 'all',
-            $monthFilter ?? 'all'
+            $monthFilter ?? 'all',
+            $tahunPelajaran ?? 'all'
         );
 
-        [$rerataOutcome, $rerataOutput, $rerataPartisipasi] = CacheStd::remember($cacheKey, function () use ($orgId, $eventFilter, $faseFilter, $monthFilter) {
+        [$rerataOutcome, $rerataOutput, $rerataPartisipasi] = CacheStd::remember($cacheKey, function () use ($orgId, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran) {
             // Build base event query
-            $eventIds = $this->getFilteredEventIdQuery($orgId, $eventFilter, $faseFilter, $monthFilter)
+            $eventIds = $this->getFilteredEventIdQuery($orgId, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran)
                 ->pluck('tanggal_frekuensi_pelaksanaan_projects.id')
                 ->toArray();
 
@@ -164,14 +166,24 @@ class ProgresIndikatorStatsOverview extends BaseWidget
     /**
      * Build the filtered event query, mirroring MonitoringEventTableWidget's logic.
      */
-    protected function getFilteredEventIdQuery(?string $orgId, ?string $eventFilter, ?string $faseFilter, ?string $monthFilter)
+    protected function getFilteredEventIdQuery(?string $orgId, ?string $eventFilter, ?string $faseFilter, ?string $monthFilter, ?string $tahunPelajaran = null)
     {
         $eventQuery = TanggalPelaksanaanKegiatan::query();
+        if ($tahunPelajaran) {
+            $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                });
+        }
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
         $eventIds = $eventQuery->pluck('id');
 
-        $query = TanggalFrekuensiPelaksanaanProject::query()
-            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+        $query = TanggalFrekuensiPelaksanaanProject::query();
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        $query->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
             ->where(function ($q) {
                 $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
                     $sq->whereIn('frekuensi', [

@@ -12,8 +12,13 @@ class KalenderAkademikController extends Controller
     {
         $kalender = \App\Models\KalenderAkademik::with(['organization', 'tahunPelajaran', 'programKerja.tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject', 'programKerja.kategoriProgramKerja'])->findOrFail($id);
 
-        if (auth()->user()->id_organization != $kalender->id_organization) {
-            abort(403);
+        $user = auth()->user();
+        if (! $user) {
+            abort(401);
+        }
+
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH']) && ! in_array((int) $kalender->id_organization, array_map('intval', $user->organizationIds()), true)) {
+            abort(403, 'Anda tidak memiliki akses ke kalender akademik ini.');
         }
 
         $events = [];

@@ -79,12 +79,10 @@ class CashInsTable
                     ->modalHeading('Bukti Transfer')
                     ->modalContent(function ($record): \Illuminate\Contracts\View\View {
                         $file = $record->transferCashIn->bukti_transfer;
-                        $url = \Illuminate\Support\Facades\Storage::url($file);
-                        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-                        return view('filament.components.invoice-preview', [
+                        $url = $file ? \Illuminate\Support\Facades\Storage::url($file) : null;
+                        return view('filament.components.attachment-preview', [
                             'url' => $url,
-                            'isImage' => $isImage,
+                            'title' => 'Bukti Transfer Cash In',
                         ]);
                     })
                     ->modalSubmitAction(false)

@@ -107,13 +107,13 @@ class ProcessClassSchedules implements ShouldQueue
                                 }
 
                                 $efektif = PenjadwalanEfektif::create([
-                                    'id_unit' => $user->id_organization,
+                                    'id_unit' => $user->organizationId(),
                                     'id_kelas' => $classId,
                                     'nama' => 'Pembelajaran Efektif',
                                     'kategori' => 'cat-1',
                                     'tanggal_mulai' => $dateStr,
                                     'tanggal_selesai' => $dateStr,
-                                    'created_by' => $user->id_organization ?? $user->id_organization ?? null,
+                                    'created_by' => $user->organizationId(),
                                 ]);
 
                                 $namaHari = $date->locale('id')->isoFormat('dddd');
@@ -209,7 +209,7 @@ class ProcessClassSchedules implements ShouldQueue
                             }
 
                             $exists = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_unit', $user->id_organization ?? $user->id_organization ?? null)
+                                ->where('id_unit', $user->organizationId())
                                 ->where('tanggal_mulai', $dateStr)
                                 ->exists();
 
@@ -218,13 +218,13 @@ class ProcessClassSchedules implements ShouldQueue
                             }
 
                             $efektif = PenjadwalanEfektif::create([
-                                'id_unit' => $user->id_organization,
+                                'id_unit' => $user->organizationId(),
                                 'id_kelas' => null,
                                 'nama' => 'Pembelajaran Efektif',
                                 'kategori' => 'cat-1',
                                 'tanggal_mulai' => $dateStr,
                                 'tanggal_selesai' => $dateStr,
-                                'created_by' => $user->id_organization ?? $user->id_organization ?? null,
+                                'created_by' => $user->organizationId(),
                             ]);
 
                             // PenjadwalanAktivitasApproval::create([
@@ -249,7 +249,7 @@ class ProcessClassSchedules implements ShouldQueue
                         // --- CASE: UNCHECKED (Delete if Exists) ---
                         foreach ($period as $date) {
                             $deleted = PenjadwalanEfektif::where('nama', 'Pembelajaran Efektif')
-                                ->where('id_unit', $user->id_organization ?? null)
+                                ->where('id_unit', $user->organizationId())
                                 ->where('tanggal_mulai', $date->format('Y-m-d'))
                                 ->delete();
 

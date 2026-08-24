@@ -22,7 +22,7 @@ class ProjectReportDiajukanNotification extends Component
     private function checkUserRole()
     {
         $user = Auth::user();
-        if (! $user || ! $user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN'])) {
+        if (! $user || ! $user->hasRole(['KEPALA_UNIT', 'PLH'])) {
             return false;
         }
 
@@ -37,7 +37,7 @@ class ProjectReportDiajukanNotification extends Component
     {
         $user = Auth::user();
 
-        if (! $user || ! $user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN'])) {
+        if (! $user || ! $user->hasRole(['KEPALA_UNIT', 'PLH'])) {
             return collect();
         }
 

@@ -28,7 +28,7 @@ class AnggaranLinkHelper
 
         $idOrganization = $record->id_organization;
 
-        if ($user->id_organization != $idOrganization && !$user->hasRole('PIC')) {
+        if (!in_array($idOrganization, $user->organizationIds()) && !$user->hasRole('PIC')) {
             return null;
         }
 

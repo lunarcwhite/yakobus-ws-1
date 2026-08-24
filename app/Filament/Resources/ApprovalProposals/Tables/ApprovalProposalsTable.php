@@ -15,6 +15,7 @@ use App\Utils\Event\EventPlanningHelper;
 use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Utilities\Get;
+use App\Utils\Database\QueryUtils;
 use Illuminate\Support\HtmlString;
 
 class ApprovalProposalsTable
@@ -28,9 +29,6 @@ class ApprovalProposalsTable
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalPelaksanaanKegiatan.programKerja'
                 ])
-                    ->whereHas('programKerja', function ($query) {
-                        $query->where('id_organization', auth()->user()->id_organization);
-                    })
                     ->leftJoin(
                         'tanggal_pelaksanaan_kegiatan', // Nama tabel relasi di database
                         'approval_proposal.id_tanggal_pelaksanaan_kegiatan', // Foreign key di tabel approval_proposal
@@ -38,10 +36,12 @@ class ApprovalProposalsTable
                         'tanggal_pelaksanaan_kegiatan.id' // Primary key di tabel relasi
                     )
                     ->select('approval_proposal.*');
+
+                return QueryUtils::applyAccessControl($query, 'programKerja');
             })
             ->striped()
             ->description(function () {
-                $orgId = auth()->user()->id_organization;
+                $orgId = auth()->user()->organizationId();
                 if (!$orgId) {
                     return null;
                 }

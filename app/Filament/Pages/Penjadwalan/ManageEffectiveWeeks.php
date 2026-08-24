@@ -89,7 +89,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
             ->query(
                 PenjadwalanEfektifKelas::query()
                     ->whereHas('penjadwalanEfektif', function (Builder $query) use ($user) {
-                        $query->where('id_unit', $user->id_organization);
+                        $query->whereIn('id_unit', $user->organizationIds());
                     })
                     ->with(['penjadwalanEfektif.kelas', 'penjadwalanKelas'])
 
@@ -139,7 +139,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                 SelectFilter::make('id_kelas')
                     ->label('Filter Kelas')
                     ->relationship('penjadwalanEfektif.kelas', 'nama_kelas', function ($query) use ($user) {
-                        return $query->where('id_organization', $user->id_organization);
+                        return $query->whereIn('id_organization', $user->organizationIds());
                     }),
             ])
             ->defaultPaginationPageOption(25)
@@ -185,7 +185,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                         $query->where('id_organization', $orgId);
                                     }
                                 } else {
-                                    $query = Kelas::where('id_organization', $user->id_organization)
+                                    $query = Kelas::whereIn('id_organization', $user->organizationIds())
                                         ->orderBy('nama_kelas');
                                 }
 
@@ -222,7 +222,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                 $query->where('id_organization', $orgId);
                             }
                         } else {
-                            $query->where('id_organization', $user->id_organization);
+                            $query->whereIn('id_organization', $user->organizationIds());
                         }
 
                         $kelasIds = $data['id_kelas'] ?? [];
@@ -277,9 +277,9 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                     ->label('Pilih Kelas')
                                     ->options(function () {
                                         $user = Auth::user();
-                                        $orgId = $user->id_organization ?? $user->id_organization;
+                                        $orgIds = $user->organizationIds();
 
-                                        return Kelas::where('id_organization', $orgId)
+                                        return Kelas::whereIn('id_organization', $orgIds)
                                             ->pluck('nama_kelas', 'id');
                                     })
                                     ->searchable()
@@ -349,7 +349,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                 ->options(function () {
                                     $user = Auth::user();
 
-                                    return Kelas::where('id_organization', $user->id_organization)
+                                    return Kelas::whereIn('id_organization', $user->organizationIds())
                                         ->pluck('nama_kelas', 'id');
                                 })
                                 ->label('Kelas')
@@ -407,11 +407,11 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                                         'tanggal_mulai' => $dateStr,
                                     ],
                                     [
-                                        'id_unit' => $user->id_organization,
+                                        'id_unit' => $user->organizationId(),
                                         'nama' => $data['nama'],
                                         'kategori' => $data['kategori'],
                                         'tanggal_selesai' => $dateStr, // Keep it single-day based on your logic
-                                        'created_by' => $user->id_organization,
+                                        'created_by' => $user->organizationId(),
                                     ]
                                 );
 
@@ -643,7 +643,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                             name: 'penjadwalanKelas',
                             titleAttribute: 'nama_hari',
                             modifyQueryUsing: fn($query) => $query->whereHas('kelas', function ($q) {
-                                $q->where('id_organization', Auth::user()->id_organization);
+                                $q->whereIn('id_organization', Auth::user()->organizationIds());
                             })
                         )
                         ->getOptionLabelFromRecordUsing(
@@ -1034,7 +1034,7 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
         $year = $yearMatch[1] ?? null;
         preg_match('/\b([0-9]{1,2})\b/', $searchLower, $dayMatch);
         $day = $dayMatch[1] ?? null;
-        $query = PenjadwalanEfektif::query()->with('kelas')->where('id_unit', Auth::user()->id_organization);
+        $query = PenjadwalanEfektif::query()->with('kelas')->whereIn('id_unit', Auth::user()->organizationIds());
         if (! $year) {
             $query->whereYear('tanggal_mulai', $get('filter_tahun') ?? now()->year);
         }

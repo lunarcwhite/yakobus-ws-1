@@ -3,14 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
 
 class Bidang extends Model
 {
    
 
     protected $table = 'bidang';
+
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(column: 'tahun_pelajaran_id'));
+    }
 
     protected $guarded = [
         'id',

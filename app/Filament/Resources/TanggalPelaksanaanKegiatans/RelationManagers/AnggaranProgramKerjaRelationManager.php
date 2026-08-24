@@ -64,14 +64,14 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
         $user = auth()->user();
         $employee = $user?->employee;
         $employeeId = $employee?->id;
-        $userOrgId = $user?->id_organization;
+        $userOrgIds = $user?->organizationIds() ?? [];
 
         $isPic = $user->hasRole(['PIC', 'PIC_EVENT']);
         $isPicForThisEvent = $this->ownerRecord->id_employee && $employeeId && ((int) $this->ownerRecord->id_employee === (int) $employeeId);
 
         $isManajemen = $user->hasRole('MANAJEMEN');
         $prokerOrgId = $this->ownerRecord->programKerja?->id_organization;
-        $isSameOrganization = $prokerOrgId && $userOrgId && ((int) $prokerOrgId === (int) $userOrgId);
+        $isSameOrganization = $prokerOrgId && in_array($prokerOrgId, $userOrgIds);
 
         $canEdit = ($isPic && $isPicForThisEvent) || ($isManajemen && $isSameOrganization);
 
@@ -707,6 +707,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ->filters([
                 //
             ])
+            ->defaultPaginationPageOption(50)
             ->headerActions([
                 Action::make('view_design_budget_details_header')
                     ->label('Detail Budget Design')

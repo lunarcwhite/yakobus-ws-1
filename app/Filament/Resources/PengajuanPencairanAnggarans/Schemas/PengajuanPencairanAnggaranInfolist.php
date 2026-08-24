@@ -96,20 +96,12 @@ class PengajuanPencairanAnggaranInfolist
                     ])->columnSpanFull(),
                 ViewEntry::make('invoice_preview')
                     ->label('Invoice Pembayaran')
-                    ->view('filament.components.invoice-preview-infolist')
+                    ->view('filament.components.attachment-preview')
                     ->viewData(function ($record) {
                         $invoice = $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
-                        if (!$invoice) {
-                            return ['url' => null, 'isImage' => false, 'downloadUrl' => null];
-                        }
-                        $url = Storage::url($invoice);
-                        $downloadPath = storage_path('app/public/' . $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran);
-
-                        $ext = strtolower(pathinfo($invoice, PATHINFO_EXTENSION));
-                        $isImage = \in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
                         return [
-                            'url' => $url,
-                            'isImage' => $isImage,
+                            'url' => $invoice ? Storage::url($invoice) : null,
+                            'title' => 'Invoice Pembayaran',
                         ];
                     })
                     ->visible(fn($record) => \in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])

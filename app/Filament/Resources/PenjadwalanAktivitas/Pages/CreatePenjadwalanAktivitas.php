@@ -77,7 +77,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['created_by'] = Auth::user()->id_organization;
+        $data['created_by'] = Auth::user()->organizationId();
 
         // Ensure id_program_kerja is explicitly null (optional, depending on DB default)
         $data['id_program_kerja'] = null;
@@ -96,7 +96,7 @@ class CreatePenjadwalanAktivitas extends CreateRecord
 
     private function handleApprovals($activity): void
     {
-        $currentUserOrgId = Auth::user()->id_organization;
+        $currentUserOrgId = Auth::user()->organizationId();
 
         foreach ($activity->organisasi as $unit) {
             $status = $unit->id == $currentUserOrgId ? 'approved' : 'pending';

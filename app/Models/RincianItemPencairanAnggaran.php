@@ -17,6 +17,8 @@ class RincianItemPencairanAnggaran extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('pengajuanPencairanAnggaran'));
+
         static::saved(function ($model) {
             $model->updateParentTotal();
             $model->clearBudgetCache();
@@ -25,7 +27,7 @@ class RincianItemPencairanAnggaran extends Model
             if ($model->wasChanged('id_pencairan_anggaran')) {
                 $oldParentId = $model->getOriginal('id_pencairan_anggaran');
                 if ($oldParentId) {
-                    $oldParent = PengajuanPencairanAnggaran::find($oldParentId);
+                    $oldParent = PengajuanPencairanAnggaran::withoutGlobalScopes()->find($oldParentId);
                     if ($oldParent) {
                         $oldParent->update(['total_pencairan' => $oldParent->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan')]);
                     }

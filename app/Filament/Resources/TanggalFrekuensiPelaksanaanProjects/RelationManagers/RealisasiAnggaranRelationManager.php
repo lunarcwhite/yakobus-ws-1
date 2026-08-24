@@ -589,15 +589,17 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->closeModalByClickingAway(false),
 
                 Action::make('lihat_nota')
-                    ->label('Buka Nota')
-                    ->icon('heroicon-o-paper-clip')
+                    ->label('Lihat Nota')
+                    ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
-                    ->url(
-                        fn($record) => $record->notaRealisasiAnggaran?->attachment
-                            ? \Illuminate\Support\Facades\Storage::disk('public')->url($record->notaRealisasiAnggaran->attachment)
-                            : null
-                    )
-                    ->openUrlInNewTab()
+                    ->modalHeading(fn($record) => 'Preview Nota: ' . ($record->notaRealisasiAnggaran?->nama_nota ?? 'Lampiran'))
+                    ->modalWidth('4xl')
+                    ->modalContent(fn($record) => view('filament.components.attachment-preview', [
+                        'url' => $record->notaRealisasiAnggaran?->attachment ? \Illuminate\Support\Facades\Storage::disk('public')->url($record->notaRealisasiAnggaran->attachment) : null,
+                        'title' => $record->notaRealisasiAnggaran?->nama_nota,
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
                     ->visible(fn($record) => $record->notaRealisasiAnggaran?->attachment !== null),
                 EditAction::make()
                     ->visible(fn() => !$this->isReadOnly())

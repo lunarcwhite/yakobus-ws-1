@@ -33,11 +33,12 @@ class DashboardMonitoringStatsOverview extends BaseWidget
     protected function getStats(): array
     {
         $orgId = $this->filters['id_organization'] ?? null;
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('monitoring_stats', auth()->id(), $orgId ?? 'all');
-        [$totalProjects, $totalEvents] = CacheStd::remember($cacheKey, function () use ($orgId) {
+        $cacheKey = CacheStd::key('monitoring_stats', auth()->id(), $orgId ?? 'all', $tahunPelajaran ?? 'all');
+        [$totalProjects, $totalEvents] = CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran) {
             // 1. Total Project / Program Kerja dengan Access Control
-            $projectQuery = ProgramKerjaStat::getProgramKerjaStats();
+            $projectQuery = ProgramKerjaStat::getProgramKerjaStats(['tahun_pelajaran' => $tahunPelajaran]);
             if ($orgId) {
                 $projectQuery->where('id_organization', $orgId);
             }
@@ -45,6 +46,13 @@ class DashboardMonitoringStatsOverview extends BaseWidget
 
             // 2. Total Event / Tanggal Pelaksanaan dengan Access Control (menggunakan relasi programKerja)
             $eventQuery = TanggalPelaksanaanKegiatan::query();
+            if ($tahunPelajaran) {
+                $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereHas('programKerja', function ($q) use ($tahunPelajaran) {
+                        $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                          ->where('id_tahun_pelajaran', $tahunPelajaran);
+                    });
+            }
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
             if ($orgId) {
                 $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {

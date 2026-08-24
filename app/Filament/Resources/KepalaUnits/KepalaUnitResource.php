@@ -8,6 +8,7 @@ use App\Filament\Resources\KepalaUnits\Pages\ListKepalaUnits;
 use App\Filament\Resources\KepalaUnits\Schemas\KepalaUnitForm;
 use App\Filament\Resources\KepalaUnits\Tables\KepalaUnitsTable;
 use App\Models\KepalaUnit;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -17,6 +18,8 @@ use UnitEnum;
 
 class KepalaUnitResource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = KepalaUnit::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';

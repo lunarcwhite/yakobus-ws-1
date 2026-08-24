@@ -60,6 +60,8 @@ class Ekstrakurikuler extends Model
 
     protected static function booted()
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+
         static::saved(function ($model) {
             \App\Utils\Cache\CacheStd::incrementEkskurRatesCacheVersion();
         });

@@ -75,7 +75,7 @@ class QueryUtilV1
         $user = Auth::user();
         if (!$user || $user->hasRole(['PLH', 'SUPER_ADMIN'])) return $query;
 
-        $userOrgId = $user->id_organization;
+        $userOrgId = $user->organizationId();
 
         $query->where(function (Builder $group) use ($userOrgId, $relationToProgram, $user) {
             if ($user->hasRole('PIC')) {
@@ -165,7 +165,7 @@ class QueryUtilV1
         }
         // Jika tidak ada filter org, baru cek Role untuk keamanan dashboard utama
         else if (!$user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-            $query->where('id_organization', $user->id_organization);
+            $query->whereIn('id_organization', $user->organizationIds());
         }
 
         // 2. Filter Status Approval (Tetap sama)
@@ -236,7 +236,7 @@ class QueryUtilV1
             ->withCount(['programKerja' => function ($query) use ($user, $isPrivileged) {
                 // Gunakan logika yang sama: Jika bukan PLH/Admin, filter berdasarkan Organisasi
                 if (!$isPrivileged) {
-                    $query->where('id_organization', $user->id_organization);
+                    $query->whereIn('id_organization', $user->organizationIds());
                 }
             }])
             ->when($isPrivileged, function ($query) {

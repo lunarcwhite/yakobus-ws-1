@@ -51,13 +51,13 @@ class OnlineUsersTableWidget extends TableWidget
         $cutoff = now()->subMinutes((int) config('session.lifetime', 120))->timestamp;
 
         $query = User::query()
-            ->with(['organization', 'roles', 'sessions' => function ($q) use ($cutoff) {
+            ->with(['organizations', 'roles', 'sessions' => function ($q) use ($cutoff) {
                 $q->where('last_activity', '>=', $cutoff)->orderByDesc('last_activity');
             }])
             ->whereHas('sessions', function ($q) use ($cutoff) {
                 $q->where('last_activity', '>=', $cutoff);
             })
-            ->when($orgId, fn (Builder $q) => $q->where('id_organization', $orgId))
+            ->when($orgId, fn (Builder $q) => $q->whereHas('organizations', fn ($oq) => $oq->where('organization.id', $orgId)))
             ->when($roleId, fn (Builder $q) => $q->whereHas('roles', fn ($r) => $r->whereKey($roleId)));
 
         return $table
@@ -68,7 +68,10 @@ class OnlineUsersTableWidget extends TableWidget
                 TextColumn::make('index')->label('No')->rowIndex(),
                 TextColumn::make('name')->label('Nama')->searchable()->sortable()->weight('semibold'),
                 TextColumn::make('email')->label('Email')->searchable(),
-                TextColumn::make('organization.nama_organization')->label('Unit/Organisasi')->placeholder('-'),
+                TextColumn::make('organizations.nama_organization')
+                    ->label('Unit/Organisasi')
+                    ->badge()
+                    ->placeholder('-'),
                 TextColumn::make('roles_names')
                     ->label('Role')
                     ->getStateUsing(fn ($record) => $record->getRoleNames()->join(', ') ?: '-'),

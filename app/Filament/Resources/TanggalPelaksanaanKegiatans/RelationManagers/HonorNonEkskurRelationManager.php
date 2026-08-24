@@ -116,13 +116,14 @@ class HonorNonEkskurRelationManager extends RelationManager
                                     ->afterStateUpdated(function ($state, $set) {
                                         if ($state) {
                                             $employee = Employee::find($state);
-                                            $set('nama_employee', $employee?->nama);
+                                            $set('nama_employee', $employee?->nama ? mb_strtoupper($employee->nama, 'UTF-8') : null);
                                         }
                                     }),
 
                                 TextInput::make('nama_employee')
                                     ->label('Nama')
                                     ->required()
+                                    ->dehydrateStateUsing(fn($state) => filled($state) ? mb_strtoupper($state, 'UTF-8') : null)
                                     ->belowContent('Input nama aktor secara manual jika tidak ada dalam list. Gunakan huruf kapital'),
                             ])->columnSpanFull(),
                     ])
@@ -327,20 +328,11 @@ class HonorNonEkskurRelationManager extends RelationManager
                             ->columnSpanFull(),
                         ViewEntry::make('bukti_preview')
                             ->label('Preview Bukti')
-                            ->view('filament.components.invoice-preview-infolist')
-                            ->viewData(function ($record) {
-                                $bukti = $record->bukti;
-                                if (!$bukti) {
-                                    return ['url' => null, 'isImage' => false];
-                                }
-                                $url = Storage::url($bukti);
-                                $ext = strtolower(pathinfo($bukti, PATHINFO_EXTENSION));
-                                $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp']);
-                                return [
-                                    'url' => $url,
-                                    'isImage' => $isImage,
-                                ];
-                            })
+                            ->view('filament.components.attachment-preview')
+                            ->viewData(fn($record) => [
+                                'url' => $record->bukti ? Storage::url($record->bukti) : null,
+                                'title' => 'Bukti Honorarium',
+                            ])
                             ->visible(fn($record) => filled($record->bukti))
                             ->columnSpanFull(),
                     ])

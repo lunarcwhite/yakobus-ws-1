@@ -9,6 +9,11 @@ class ApprovalProposal extends Model
 {
     protected $table = 'approval_proposal';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
+    }
+
     protected $fillable = [
         'id_program_kerja',
         'status_under_review',

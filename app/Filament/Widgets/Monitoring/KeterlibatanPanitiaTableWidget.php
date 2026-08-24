@@ -81,6 +81,15 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
             ->orderBy('tanggal_frekuensi_pelaksanaan_projects.tanggal_mulai', 'asc')
             ->select('panitia_event_frekuensis.*');
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+        if ($tahunPelajaran) {
+            $panitiaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($tahunPelajaran) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                });
+        }
+
         $orgId = $this->filters['id_organization'] ?? null;
         if ($orgId) {
             $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\RekapHonorPerOrangs\Tables;
 use App\Enums\Bulan;
 use App\Models\Organization;
 use App\Utils\Formater\BulanFormatter;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
@@ -19,9 +20,11 @@ class RekapHonorPerOrangsTable
     {
         return $table
             ->modifyQueryUsing(
-                fn($query) => $query
-                    ->withCount('pengajuanHonor as total_pengajuan')
-                    ->with(['employee', 'organization'])
+                fn($query) => QueryUtils::applyAccessControl(
+                    $query
+                        ->withCount('pengajuanHonor as total_pengajuan')
+                        ->with(['employee', 'organization', 'pengajuanHonor'])
+                )
             )
             ->groups([
                 Group::make('bulan')
@@ -36,6 +39,7 @@ class RekapHonorPerOrangsTable
                     ->collapsible(),
             ])
             ->defaultGroup('bulan')
+            ->defaultSort('nama', 'asc')
             ->columns([
                 TextColumn::make('bulan')
                     ->label('Bulan')
@@ -47,10 +51,23 @@ class RekapHonorPerOrangsTable
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('organization.nama_organization')
+                TextColumn::make('unit_list')
                     ->label('Unit')
+                    ->getStateUsing(fn($record) => $record->unit_list)
                     ->placeholder('-')
-                    ->sortable(),
+                    ->sortable(query: function ($query, $direction) {
+                        return $query->orderBy('id_organization', $direction);
+                    }),
+
+                TextColumn::make('in_out')
+                    ->label('IN / OUT')
+                    ->badge()
+                    ->color(fn($state) => match ($state) {
+                        'IN' => 'success',
+                        'OUT' => 'info',
+                        default => 'warning',
+                    })
+                    ->alignCenter(),
 
                 TextColumn::make('total_pengajuan')
                     ->wrapHeader()
@@ -136,7 +153,52 @@ class RekapHonorPerOrangsTable
                     ->options(Bulan::getOptions()),
                 SelectFilter::make('id_organization')
                     ->label('Unit')
-                    ->options(fn() => Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray()),
+                    ->options(fn() => Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id')->toArray())
+                    ->query(function (Builder $query, array $data) {
+                        if (empty($data['value'])) {
+                            return $query;
+                        }
+                        $orgId = (int) $data['value'];
+                        $org = Organization::find($orgId);
+                        $unitName = $org?->nama_organization;
+
+                        return $query->where(function ($q) use ($orgId, $unitName) {
+                            $q->where('id_organization', $orgId)
+                                ->orWhereHas('pengajuanHonor', function ($sub) use ($orgId, $unitName) {
+                                    $sub->where('id_organization', $orgId);
+                                    if ($unitName) {
+                                        $sub->orWhere('unit', $unitName);
+                                    }
+                                });
+                        });
+                    }),
+                SelectFilter::make('in_out')
+                    ->label('IN / OUT')
+                    ->options([
+                        'IN' => 'IN (Internal)',
+                        'OUT' => 'OUT (Eksternal)',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        if (empty($data['value'])) {
+                            return $query;
+                        }
+                        if ($data['value'] === 'IN') {
+                            return $query->where(function ($q) {
+                                $q->whereNotNull('id_employee')
+                                    ->orWhereHas('pengajuanHonor', fn($sub) => $sub->where('transport', false));
+                            });
+                        }
+                        if ($data['value'] === 'OUT') {
+                            return $query->where(function ($q) {
+                                $q->whereNull('id_employee')
+                                    ->where(function ($subQ) {
+                                        $subQ->whereNotNull('pelatih_id')
+                                            ->orWhereHas('pengajuanHonor', fn($sub) => $sub->where('transport', true));
+                                    });
+                            });
+                        }
+                        return $query;
+                    }),
                 SelectFilter::make('status_pembayaran')
                     ->label('Status Pembayaran')
                     ->options([

@@ -34,6 +34,7 @@ use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Services\Ekskur\EkskurHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
+use App\Utils\Honor\RekapHonorMatcher;
 use Illuminate\Support\Facades\DB;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
@@ -275,32 +276,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             'rejected_at' => null,
                         ]);
 
-                        if ($record->id_organization && $record->bulan) {
-                            $matchFields = [
-                                'bulan' => (int) $record->bulan,
-                                'id_organization' => $record->id_organization,
-                            ];
-
-                            if ($record->id_employee) {
-                                $matchFields['id_employee'] = $record->id_employee;
-                            } else {
-                                $pelatihId = (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)
-                                    ? $record->honorable->pelatih_id
-                                    : null;
-
-                                if ($pelatihId) {
-                                    $matchFields['pelatih_id'] = $pelatihId;
-                                } else {
-                                    $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
-                                }
-                            }
-
-                            $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
-                                'nama' => $record->nama_employee ?? $record->employee?->nama ?? '',
-                                'total_honor' => 0,
-                                'dibayarkan' => 0,
-                            ]);
-
+                        $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
+                        if ($rekap) {
                             $record->update([
                                 'rekap_honor_per_orang_id' => $rekap->id,
                             ]);
@@ -323,11 +300,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             ->label('Pilih Rekap Honor')
                             ->options(function () {
                                 return \App\Models\RekapHonorPerOrang::query()
-                                    ->with(['organization'])
+                                    ->with(['organization', 'pengajuanHonor'])
                                     ->get()
                                     ->mapWithKeys(function ($rekap) {
                                         $bulanLabel = $rekap->bulan instanceof Bulan ? $rekap->bulan->getLabel() : Bulan::fromInt((int)$rekap->bulan);
-                                        $label = $bulanLabel . ' - ' . $rekap->nama . ' (' . ($rekap->organization?->nama_organization ?? '-') . ')';
+                                        $label = $bulanLabel . ' - ' . $rekap->nama . ' (' . $rekap->unit_list . ')';
                                         return [$rekap->id => $label];
                                     })
                                     ->toArray();
@@ -425,32 +402,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                         'rejected_at' => null,
                                     ]);
 
-                                    if ($record->id_organization && $record->bulan) {
-                                        $matchFields = [
-                                            'bulan' => (int) $record->bulan,
-                                            'id_organization' => $record->id_organization,
-                                        ];
-
-                                        if ($record->id_employee) {
-                                            $matchFields['id_employee'] = $record->id_employee;
-                                        } else {
-                                            $pelatihId = (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)
-                                                ? $record->honorable->pelatih_id
-                                                : null;
-
-                                            if ($pelatihId) {
-                                                $matchFields['pelatih_id'] = $pelatihId;
-                                            } else {
-                                                $matchFields['nama'] = $record->nama_employee ?? $record->employee?->nama ?? '';
-                                            }
-                                        }
-
-                                        $rekap = \App\Models\RekapHonorPerOrang::firstOrCreate($matchFields, [
-                                            'nama' => $record->nama_employee ?? $record->employee?->nama ?? '',
-                                            'total_honor' => 0,
-                                            'dibayarkan' => 0,
-                                        ]);
-
+                                    $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
+                                    if ($rekap) {
                                         $record->update([
                                             'rekap_honor_per_orang_id' => $rekap->id,
                                         ]);

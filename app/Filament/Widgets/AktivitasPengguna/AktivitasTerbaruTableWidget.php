@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets\AktivitasPengguna;
 
 use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -50,12 +52,18 @@ class AktivitasTerbaruTableWidget extends TableWidget
         $query = Activity::query()
             ->where('causer_type', User::class)
             ->whereNotNull('causer_id')
-            ->with(['causer.organization', 'causer.roles'])
+            ->with([
+                'causer' => function (\Illuminate\Database\Eloquent\Relations\MorphTo $morphTo) {
+                    $morphTo->morphWith([
+                        User::class => ['organizations', 'roles'],
+                    ]);
+                },
+            ])
             ->when($timeRange === 'today', fn ($q) => $q->where('created_at', '>=', now()->startOfDay()))
             ->when($timeRange === 'week', fn ($q) => $q->where('created_at', '>=', now()->subDays(7)))
             ->when($timeRange === 'month', fn ($q) => $q->where('created_at', '>=', now()->subDays(30)))
-            ->when($orgId, fn ($q) => $q->whereHas('causer', fn ($causer) => $causer->where('id_organization', $orgId)))
-            ->when($roleId, fn ($q) => $q->whereHas('causer.roles', fn ($roles) => $roles->whereKey($roleId)))
+            ->when($orgId, fn ($q) => $q->whereHasMorph('causer', [User::class], fn ($causer) => $causer->whereHas('organizations', fn ($oq) => $oq->where('organization.id', $orgId))))
+            ->when($roleId, fn ($q) => $q->whereHasMorph('causer', [User::class], fn ($roles) => $roles->whereHas('roles', fn ($rq) => $rq->whereKey($roleId))))
             ->latest('created_at');
 
         return $table
@@ -66,7 +74,10 @@ class AktivitasTerbaruTableWidget extends TableWidget
                 TextColumn::make('index')->label('No')->rowIndex(),
                 TextColumn::make('created_at')->label('Waktu')->dateTime('d M Y H:i')->sortable(),
                 TextColumn::make('causer.name')->label('Pengguna')->searchable()->placeholder('-'),
-                TextColumn::make('causer.organization.nama_organization')->label('Unit')->placeholder('-'),
+                TextColumn::make('causer_unit')
+                    ->label('Unit')
+                    ->badge()
+                    ->getStateUsing(fn ($record) => $record->causer instanceof User ? ($record->causer->organizations->pluck('nama_organization')->all() ?: ($record->causer->unitName() ? [$record->causer->unitName()] : ['-'])) : '-'),
                 TextColumn::make('causer_roles')
                     ->label('Role')
                     ->getStateUsing(fn ($record) => $record->causer?->getRoleNames()->join(', ') ?: '-'),
@@ -81,6 +92,21 @@ class AktivitasTerbaruTableWidget extends TableWidget
 
                         return class_basename($record->subject_type).' #'.$record->subject_id;
                     }),
+            ])
+            ->actions([
+                Action::make('detail')
+                    ->label('Detail')
+                    ->icon(Heroicon::Eye)
+                    ->color('gray')
+                    ->modalWidth('4xl')
+                    ->modalHeading(fn ($record) => $record->description ?? 'Detail Aktivitas')
+                    ->modalDescription(fn ($record) => ($record->created_at?->translatedFormat('d F Y H:i:s') ?? '') . ' • Oleh: ' . ($record->causer?->name ?? 'System'))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(fn ($record) => view('filament.widgets.activity-log-detail-modal', [
+                        'record' => $record,
+                        'properties' => $record->properties ?? [],
+                    ])),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)

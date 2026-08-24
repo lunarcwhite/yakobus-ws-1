@@ -54,6 +54,8 @@ class SumberDanaDonutChart extends ApexChartWidget
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+
         $query = \App\Models\AnggaranProgramKerja::query()
             ->leftJoin('update_anggaran_program_kerja', 'anggaran_program_kerja.id', '=', 'update_anggaran_program_kerja.id_anggaran_program_kerja')
             ->leftJoin('sumber_danas', 'anggaran_program_kerja.id_sumber_dana', '=', 'sumber_danas.id')
@@ -61,6 +63,11 @@ class SumberDanaDonutChart extends ApexChartWidget
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at')
             ->groupBy('sumber_danas.id', 'sumber_danas.sumber_dana');
+
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
 
         if ($strictPlanning) {
             $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(COALESCE(update_anggaran_program_kerja.total_budget_line, anggaran_program_kerja.total_budget_line)) as total'));

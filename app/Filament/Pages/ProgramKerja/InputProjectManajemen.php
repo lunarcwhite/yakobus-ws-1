@@ -106,7 +106,7 @@ class InputProjectManajemen extends Page implements HasForms
     public function mount(): void
     {
         $this->form->fill([
-            'id_tahun_pelajaran' => TahunPelajaran::where('is_active', true)->value('id') ?? TahunPelajaran::latest()->value('id'),
+            'id_tahun_pelajaran' => TahunPelajaran::currentId(),
             'id_tujuan_strategis' => TujuanStrategis::value('id'),
             'id_kategori_outcome' => KategoriOutcome::value('id'),
             'frekuensi' => 0, // Sekali

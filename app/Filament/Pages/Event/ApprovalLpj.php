@@ -74,7 +74,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         } elseif ($user->hasRole('KEPALA_UNIT')) {
             $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($user) {
-                    $q->where('id_organization', $user->id_organization);
+                    $q->whereIn('id_organization', $user->organizationIds());
                 });
         } else {
             return null;
@@ -370,7 +370,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             }
                         } elseif ($user->hasRole('KEUANGAN')) {
                             // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
-                            // CashIn sisa budget & sisa pencairan diproses di sini oleh Keuangan.
+                            // CashIn sisa budget / Defisit & sisa pencairan diproses di sini oleh Keuangan.
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
                                 'stamp_waktu_approved' => now(),
@@ -378,6 +378,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record->tanggalFrekuensi, $data);
+                                \App\Utils\Budget\LpjBudgetHelper::processDefisitOnApprove($record->tanggalFrekuensi, $data);
                             }
                         } elseif ($user->hasRole('PLH')) {
                             // PLH approve -> terminal.
@@ -433,6 +434,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ]);
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);
+                                \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record->tanggalFrekuensi);
                             }
                         } elseif ($user->hasRole('PLH')) {
                             $record->update([
@@ -441,6 +443,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ]);
                             if ($record->tanggalFrekuensi) {
                                 \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record->tanggalFrekuensi);
+                                \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record->tanggalFrekuensi);
                             }
                         }
 

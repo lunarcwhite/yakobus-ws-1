@@ -69,6 +69,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,
@@ -108,6 +109,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
         $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,
+            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,

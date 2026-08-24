@@ -10,6 +10,7 @@ class Employee extends Model
     protected $table = 'employee';
 
     protected $fillable = [
+        'id_employee_ws4',
         'employee_id',
         'user_id',
         'nama',
@@ -17,7 +18,13 @@ class Employee extends Model
         'job_position',
         'job_level',
         'email',
-        'unit'
+        'unit',
+        'is_active',
+        'employment_status',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     public function aktor(): HasMany
@@ -62,5 +69,28 @@ class Employee extends Model
     public function branchKelas(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(BranchKelas::class, 'id_employee');
+    }
+
+    public function organizations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'employee_organization', 'id_employee', 'id_organization')
+            ->withTimestamps();
+    }
+
+    public function positions(): HasMany
+    {
+        return $this->hasMany(EmployeePosition::class, 'id_employee', 'id');
+    }
+
+    public function structuralPositions(): HasMany
+    {
+        return $this->hasMany(EmployeePosition::class, 'id_employee', 'id')
+            ->where('job_type', 'Struktural');
+    }
+
+    public function additionalPositions(): HasMany
+    {
+        return $this->hasMany(EmployeePosition::class, 'id_employee', 'id')
+            ->where('is_additional', true);
     }
 }

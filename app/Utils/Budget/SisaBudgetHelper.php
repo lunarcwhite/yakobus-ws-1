@@ -65,11 +65,20 @@ class SisaBudgetHelper
             $query->where('id', '!=', $currentRincianId);
         }
 
-        $terpakaiHonor = $query->sum('jumlah_honor');
+        $terpakaiHonor = (float) $query->sum('jumlah_honor');
 
-        $terpakaiRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId)->sum('jumlah_pengajuan');
+        $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId);
+        $terpakaiRincian = (float) $queryRincian->sum('jumlah_pengajuan');
 
-        return max(0, $totalBudget - $terpakaiHonor - $terpakaiRincian);
+        $pencairanIds = (clone $queryRincian)->pluck('id_pencairan_anggaran')->filter()->unique();
+        $returnedCashIn = 0.0;
+        if ($pencairanIds->isNotEmpty()) {
+            $returnedCashIn = (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+        }
+
+        $terpakaiRincianNet = max(0.0, $terpakaiRincian - $returnedCashIn);
+
+        return max(0.0, $totalBudget - $terpakaiHonor - $terpakaiRincianNet);
     }
 
     /**
@@ -87,7 +96,7 @@ class SisaBudgetHelper
             return 0;
         }
 
-        $totalBudget = $anggaran->total_budget_line;
+        $totalBudget = (float) $anggaran->total_budget_line;
 
         $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId);
 
@@ -95,11 +104,19 @@ class SisaBudgetHelper
             $queryRincian->where('id', '!=', $currentRincianPencairanId);
         }
 
-        $terpakaiRincian = $queryRincian->sum('jumlah_pengajuan');
+        $terpakaiRincian = (float) $queryRincian->sum('jumlah_pengajuan');
 
-        $terpakaiHonor = HonorNonEkskur::where('id_anggaran_program_kerja', $anggaranId)->sum('jumlah_honor');
+        $pencairanIds = (clone $queryRincian)->pluck('id_pencairan_anggaran')->filter()->unique();
+        $returnedCashIn = 0.0;
+        if ($pencairanIds->isNotEmpty()) {
+            $returnedCashIn = (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+        }
 
-        return max(0, $totalBudget - $terpakaiRincian - $terpakaiHonor);
+        $terpakaiRincianNet = max(0.0, $terpakaiRincian - $returnedCashIn);
+
+        $terpakaiHonor = (float) HonorNonEkskur::where('id_anggaran_program_kerja', $anggaranId)->sum('jumlah_honor');
+
+        return max(0.0, $totalBudget - $terpakaiRincianNet - $terpakaiHonor);
     }
 
     /**

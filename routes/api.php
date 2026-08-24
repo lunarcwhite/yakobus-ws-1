@@ -130,3 +130,36 @@ Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']
 Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
 
 Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
+
+// Centralized SSO Webhook Callbacks, Manifest, Introspect & Notifications
+Route::prefix('sso/v1')->group(function () {
+    Route::get('/manifest', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'manifest']);
+    Route::post('/accounts/introspect', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'introspect']);
+    Route::post('/link-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'linkCallback']);
+    Route::post('/unlink-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'unlinkCallback']);
+    Route::post('/sync-linked-account', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'syncCallback']);
+    Route::post('/callback/sync-liked-account', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'syncCallback']);
+    Route::match(['get', 'post'], '/launch', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'launch']);
+    Route::match(['get', 'post'], '/launch-callback', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'launch']);
+    Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
+});
+
+Route::prefix('v1/sso')->group(function () {
+    Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
+});
+
+// Webhook Triggers for Automatic Data Sync from WS-4 and WS-2
+Route::prefix('webhooks')->group(function () {
+    // WS-4 (HR) Trigger Endpoints
+    Route::prefix('ws4')->middleware(\App\Http\Middleware\VerifyWs4ApiKey::class)->group(function () {
+        Route::post('/sync', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs4Sync']);
+        Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs4Sync']);
+    });
+
+    // WS-2 (Ekstrakurikuler & Bina Prestasi) Trigger Endpoints
+    Route::prefix('ws2')->middleware(\App\Http\Middleware\VerifyWs2ApiKey::class)->group(function () {
+        Route::post('/sync', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
+        Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
+    });
+});
+

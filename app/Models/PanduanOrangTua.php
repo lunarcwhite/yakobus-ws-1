@@ -8,6 +8,11 @@ class PanduanOrangTua extends Model
 {
     protected $table = 'panduan_orang_tua';
 
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(column: 'id_tahun_pelajaran'));
+    }
+
     protected $fillable = [
         'id_organization',
         'id_tahun_pelajaran',

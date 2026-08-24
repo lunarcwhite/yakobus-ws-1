@@ -42,7 +42,7 @@ class ProjectUndangan extends Page implements HasActions, HasTable
         $query = ProgramKerja::query();
         return $table
             ->query(
-                QueryUtils::applyAccessControl($query, withColaboration: true)->whereNot('id_organization', Auth::user()->id_organization ?? null)
+                QueryUtils::applyAccessControl($query, withColaboration: true)->whereNotIn('id_organization', Auth::user()->organizationIds())
             )
             ->filters([
                 SelectFilter::make('id_organization')

@@ -81,4 +81,72 @@ class UnitBudgetCalculationHelper
             'percentage' => $percentage,
         ];
     }
+
+    /**
+     * Get the total cash in (pengembalian dana) for a unit/division.
+     */
+    public static function getTotalCashInUnit(int $organizationId): float
+    {
+        return (float) \App\Models\CashIn::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($organizationId) {
+                $q->whereNull('deleted_at')
+                    ->doesntHave('programKerjaInvestasi')
+                    ->where('id_organization', $organizationId);
+            })
+            ->sum('jumlah_yang_dikembalikan');
+    }
+
+    /**
+     * Get the total defisit (penggantian kelebihan belanja LPJ) for a unit/division.
+     */
+    public static function getTotalDefisitUnit(int $organizationId): float
+    {
+        return (float) \App\Models\Defisit::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereHas('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($organizationId) {
+                $q->whereNull('deleted_at')
+                    ->doesntHave('programKerjaInvestasi')
+                    ->where('id_organization', $organizationId);
+            })
+            ->sum('jumlah_defisit');
+    }
+
+    /**
+     * Get total net disbursed budget for a unit (gross preparation - cash in + defisit).
+     */
+    public static function getNetDisbursedBudget(int $organizationId): float
+    {
+        $events = \App\Models\TanggalPelaksanaanKegiatan::query()
+            ->whereHas('programKerja', function ($q) use ($organizationId) {
+                $q->whereNull('deleted_at')
+                    ->doesntHave('programKerjaInvestasi')
+                    ->where('id_organization', $organizationId);
+            })
+            ->get();
+
+        $grossPreparation = 0.0;
+        foreach ($events as $event) {
+            $grossPreparation += BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true);
+        }
+
+        $cashIn = self::getTotalCashInUnit($organizationId);
+        $defisit = self::getTotalDefisitUnit($organizationId);
+
+        return max(0.0, $grossPreparation - $cashIn + $defisit);
+    }
+
+    /**
+     * Get remaining available budget for a unit (baseline/planning - net disbursed).
+     */
+    public static function getSisaBudgetTersediaUnit(int $organizationId): float
+    {
+        $org = Organization::find($organizationId);
+        $baseline = $org ? (float) $org->anggaran_organization : 0.0;
+        if ($baseline <= 0) {
+            $baseline = self::getDesignTotalBudget($organizationId);
+        }
+
+        $netDisbursed = self::getNetDisbursedBudget($organizationId);
+
+        return max(0.0, $baseline - $netDisbursed);
+    }
 }

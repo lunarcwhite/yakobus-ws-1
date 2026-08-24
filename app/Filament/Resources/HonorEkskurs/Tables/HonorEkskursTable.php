@@ -16,6 +16,8 @@ use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 
+use App\Utils\Database\QueryUtils;
+
 class HonorEkskursTable
 {
     public static function configure(Table $table): Table
@@ -25,7 +27,7 @@ class HonorEkskursTable
                 $query->with(['employee', 'pengajuanHonor']);
                 // If user is Keuangan, only show DIAJUKAN (approved by Kepala Unit) and reviewed ones
                 if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
-                    return $query->whereHas('pengajuanHonor', function ($q) {
+                    $query->whereHas('pengajuanHonor', function ($q) {
                         $q->whereIn('status_approval', [
                             StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             StatusApprovalProposal::DIAPPROVE_FINANCE,
@@ -33,7 +35,8 @@ class HonorEkskursTable
                         ]);
                     });
                 }
-                return $query;
+
+                return QueryUtils::applyAccessControl($query);
             })
             ->columns([
                 TextColumn::make('bulan')

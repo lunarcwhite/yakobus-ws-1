@@ -5,14 +5,9 @@ namespace App\Models;
 use App\Enums\KategoriOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
-use Spatie\Activitylog\Traits\LogsActivity;
 
 class Organization extends Model
 {
-    use LogsActivity;
-
     protected $table = 'organization';
 
     protected $fillable = [
@@ -68,12 +63,16 @@ class Organization extends Model
         });
 
         static::saved(function ($model) {
-            \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+            if ($model->id) {
+                \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $model->id);
+            }
             \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion();
         });
 
         static::deleted(function ($model) {
-            \App\Utils\Cache\CacheStd::clearProgramKerjaCache($model->id);
+            if ($model->id) {
+                \App\Utils\Cache\CacheStd::clearProgramKerjaCache((int) $model->id);
+            }
             \App\Utils\Cache\CacheStd::incrementPenjadwalanGlobalCacheVersion();
         });
     }
@@ -163,77 +162,23 @@ class Organization extends Model
 
     public ?object $triggered_by_event = null;
 
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logOnly(['anggaran_awal', 'anggaran_organization', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik'])
-            ->logOnlyDirty()
-            ->dontSubmitEmptyLogs();
-    }
-
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-        $activity->log_name = 'organization';
-
-        $oldBudget = (float) $this->getOriginal('anggaran_organization');
-        $newBudget = (float) $this->anggaran_organization;
-
-        $oldBudgetAwal = (float) $this->getOriginal('anggaran_awal');
-        $newBudgetAwal = (float) $this->anggaran_awal;
-
-        $descriptionParts = [];
-        if ($oldBudgetAwal !== $newBudgetAwal) {
-            $descriptionParts[] = sprintf(
-                'Budget Awal Unit dari Rp %s menjadi Rp %s',
-                number_format($oldBudgetAwal, 0, ',', '.'),
-                number_format($newBudgetAwal, 0, ',', '.')
-            );
-        }
-
-        if ($oldBudget !== $newBudget) {
-            $descriptionParts[] = sprintf(
-                'Baseline Budget Unit dari Rp %s menjadi Rp %s',
-                number_format($oldBudget, 0, ',', '.'),
-                number_format($newBudget, 0, ',', '.')
-            );
-        }
-
-        $oldSiswa = (int) $this->getOriginal('jumlah_siswa');
-        $newSiswa = (int) $this->jumlah_siswa;
-        if ($oldSiswa !== $newSiswa) {
-            $descriptionParts[] = sprintf('Jumlah Siswa dari %d menjadi %d', $oldSiswa, $newSiswa);
-        }
-
-        $oldPerSiswa = (float) $this->getOriginal('anggaran_per_siswa');
-        $newPerSiswa = (float) $this->anggaran_per_siswa;
-        if (abs($oldPerSiswa - $newPerSiswa) > 0.01) {
-            $descriptionParts[] = sprintf('Anggaran per Siswa dari Rp %s menjadi Rp %s', number_format($oldPerSiswa, 0, ',', '.'), number_format($newPerSiswa, 0, ',', '.'));
-        }
-
-        $oldEventBudget = (float) $this->getOriginal('anggaran_event_peserta_didik');
-        $newEventBudget = (float) $this->anggaran_event_peserta_didik;
-        if (abs($oldEventBudget - $newEventBudget) > 0.01) {
-            $descriptionParts[] = sprintf('Anggaran Event Peserta Didik dari Rp %s menjadi Rp %s', number_format($oldEventBudget, 0, ',', '.'), number_format($newEventBudget, 0, ',', '.'));
-        }
-
-        if (empty($descriptionParts)) {
-            $description = sprintf('Mengubah Unit "%s"', $this->nama_organization);
-        } else {
-            $description = sprintf('Mengubah Unit "%s": %s', $this->nama_organization, implode(', ', $descriptionParts));
-        }
-
-        if ($this->triggered_by_event) {
-            $description .= sprintf(' (Disetujui melalui Event: "%s")', $this->triggered_by_event->nama_kegiatan);
-        }
-
-        $activity->description = $description;
-    }
-
     public static function recalculateAnggaranEventPesertaDidikFor(int $organizationId): void
     {
         $org = self::find($organizationId);
         if ($org) {
             $org->save();
         }
+    }
+
+    public function users(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_organization', 'id_organization', 'id_user')
+            ->withTimestamps();
+    }
+
+    public function employees(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Employee::class, 'employee_organization', 'id_organization', 'id_employee')
+            ->withTimestamps();
     }
 }

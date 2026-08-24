@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Siswas\Tables;
 
 use App\Models\Organization;
+use App\Utils\Database\QueryUtils;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -16,6 +17,7 @@ class SiswasTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
             ->columns([
                 TextColumn::make('nama_lengkap')
                     ->searchable()
@@ -50,7 +52,13 @@ class SiswasTable
                     ->relationship('kelas', 'nama_kelas'),
                 SelectFilter::make('id_tahun_pelajaran')
                     ->label('Tahun Pelajaran')
-                    ->relationship('tahunPelajaran', 'tahun_pelajaran'),
+                    ->options(fn () => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                    ->query(function ($query, array $data) {
+                        if (!empty($data['value'])) {
+                            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                                  ->where('siswas.id_tahun_pelajaran', $data['value']);
+                        }
+                    }),
             ])
             ->recordActions([
                 ViewAction::make(),

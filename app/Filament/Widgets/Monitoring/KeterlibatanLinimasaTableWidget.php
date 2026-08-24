@@ -78,6 +78,15 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
             ->orderBy('linimasa_event_frekuensis.rencana_mulai', 'asc')
             ->select('linimasa_event_frekuensis.*');
 
+        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+        if ($tahunPelajaran) {
+            $linimasaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($tahunPelajaran) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                });
+        }
+
         $orgId = $this->filters['id_organization'] ?? null;
         if ($orgId) {
             $linimasaQuery->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
@@ -207,9 +216,10 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     ->label('Lihat File')
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->url_file),
+                        'title' => $record->nama_kegiatan ?? 'Lampiran',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))

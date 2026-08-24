@@ -55,7 +55,8 @@ class SiswaForm
                             ->searchable(),
                         Select::make('id_tahun_pelajaran')
                             ->label('Tahun Pelajaran')
-                            ->options(TahunPelajaran::pluck('tahun_pelajaran', 'id'))
+                            ->options(TahunPelajaran::orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                            ->default(fn() => TahunPelajaran::currentId())
                             ->searchable()
                             ->required(),
                     ])->columns(2),

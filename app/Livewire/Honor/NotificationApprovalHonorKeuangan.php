@@ -39,6 +39,7 @@ class NotificationApprovalHonorKeuangan extends Component
         }
 
         return PengajuanHonor::with('honorable')
+            ->whereHas('honorable')
             ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
             ->latest('approved_at')
             ->get()

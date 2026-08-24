@@ -149,9 +149,10 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                     ->visible(fn($record) => $record->attachment)
                     ->label('Lihat file')
                     ->icon('heroicon-o-document-magnifying-glass')
-                    ->modalHeading('Preview PDF')
-                    ->modalContent(fn($record): View => view('filament.components.pdf-preview', [
+                    ->modalHeading('Preview Lampiran')
+                    ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
                         'url' => Storage::url($record->attachment),
+                        'title' => $record->tujuan_event ?? 'Tujuan Event',
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Close'))
@@ -188,7 +189,7 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
         $record = $this->getOwnerRecord();
         $tujuans = $record->tujuanEventFrekuensi()->get();
 
-        $allFilled = $tujuans->isNotEmpty() && $tujuans->every(fn($item) => !empty($item->aktual));
+        $allUploaded = $tujuans->isNotEmpty() && $tujuans->every(fn($item) => !empty($item->attachment));
 
         $employeeId = $record->id_employee ?? auth()->user()?->employee?->id;
 
@@ -208,8 +209,8 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                 'rencana_mulai' => $minTanggal,
                 'rencana_selesai' => $maxTanggal,
                 'output' => 'Hasil tujuan event terupdate',
-                'status' => $allFilled ? 1 : 0,
-                'aktual_selesai' => $allFilled ? now() : null,
+                'status' => $allUploaded ? 1 : 0,
+                'aktual_selesai' => $allUploaded ? now() : null,
                 'slug' => "{$record->id}/pelaksanaan?relation=tujuan_event",
             ]
         );

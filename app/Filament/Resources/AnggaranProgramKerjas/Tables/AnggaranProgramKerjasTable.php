@@ -34,14 +34,14 @@ class AnggaranProgramKerjasTable
                     amount: BudgetStat::getGrandTotalOwnerUnit([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
-                            : $user->id_organization,
+                            : $user->organizationId(),
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
                 )
                     . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
                     . "</div>"
             ))
             ->columns([
@@ -100,7 +100,7 @@ class AnggaranProgramKerjasTable
                     ->visible(
                         fn($record) =>
                         is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
-                            && (($record->id_organization == auth()->user()->id_organization && auth()->user()->hasRole('UNIT')) || auth()->user()->hasRole('PIC'))
+                            && ((in_array($record->id_organization, auth()->user()->organizationIds()) && auth()->user()->hasRole('UNIT')) || auth()->user()->hasRole('PIC'))
                     )
                     ->hidden(
                         fn($record) => in_array(
@@ -125,7 +125,7 @@ class AnggaranProgramKerjasTable
                     ->visible(
                         fn($record) =>
                         // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
-                        ($record->id_organization == auth()->user()->id_organization || auth()->user()->hasRole('PIC'))
+                        (in_array($record->id_organization, auth()->user()->organizationIds()) || auth()->user()->hasRole('PIC'))
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
                             && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
                     )

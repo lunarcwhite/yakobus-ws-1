@@ -4,18 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\Activitylog\LogOptions;
-use Spatie\Activitylog\Models\Activity;
-use Spatie\Activitylog\Traits\LogsActivity;
-
 use Illuminate\Support\Facades\Storage;
 
 class IndikatorOutcome extends Model
 {
-    use LogsActivity;
-
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('outcome.programKerja'));
+
         static::updating(function ($record) {
             if ($record->isDirty('attachment')) {
                 $oldFile = $record->getOriginal('attachment');
@@ -30,25 +26,6 @@ class IndikatorOutcome extends Model
                 Storage::disk('public')->delete($record->attachment);
             }
         });
-    }
-
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()
-            ->logAll()
-            ->dontSubmitEmptyLogs()
-            ->logOnlyDirty();
-    }
-
-    public function tapActivity(Activity $activity, string $eventName)
-    {
-
-        if ($this->outcome) {
-            $activity->subject_id = $this->outcome->id_program_kerja;
-            $activity->subject_type = ProgramKerja::class;
-        }
-
-        $activity->properties = $activity->properties->put('section', 'Outcome');
     }
 
     protected $fillable = [

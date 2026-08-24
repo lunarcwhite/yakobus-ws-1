@@ -55,11 +55,11 @@ class AjukanKePlh extends Page implements HasTable
     {
         $user = auth()->user();
 
-        if (! $user || ! $user->id_organization) {
+        if (! $user || ! $user->organizationId()) {
             return null;
         }
 
-        $count = ProgramKerja::where('id_organization', $user->id_organization)
+        $count = ProgramKerja::whereIn('id_organization', $user->organizationIds())
             ->where('status_approval', StatusApproval::DIAPPROVE_KEPALA_UNIT)
             ->count();
 
@@ -86,7 +86,7 @@ class AjukanKePlh extends Page implements HasTable
             })
             ->when(
                 $user && ! $user->hasRole('SUPER_ADMIN') && ! $isPlh,
-                fn($query) => $query->where('id_organization', $user->id_organization)
+                fn($query) => $query->whereIn('id_organization', $user->organizationIds())
             );
 
         return $table
@@ -95,14 +95,14 @@ class AjukanKePlh extends Page implements HasTable
                     amount: BudgetStat::getGrandTotal([
                         'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
                             ? null
-                            : $user->id_organization,
+                            : $user->organizationId(),
                     ]),
                     label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
                         ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->organization->nama_organization ?? 'Unit'),
+                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
                 )
                     . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->id_organization)?->toHtml() ?? '')
+                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
                     . "</div>"
             ))
             ->query($baseQuery)

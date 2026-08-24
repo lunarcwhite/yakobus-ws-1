@@ -94,9 +94,9 @@ class ProgramKerjaStatusUpdater
         $actor ??= auth()->user();
 
         $roleName = $forceChangedBy ?: (
-            $actor->hasRole('KEPALA_UNIT')
+            $actor?->hasRole('KEPALA_UNIT')
             ? 'Kepala Unit'
-            : ($actor->hasRole('PLH') ? 'PLH' : 'Unit')
+            : ($actor?->hasRole('PLH') ? 'PLH' : 'Unit')
         );
 
         $updateData = [

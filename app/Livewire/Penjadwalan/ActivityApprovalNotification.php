@@ -14,14 +14,15 @@ class ActivityApprovalNotification extends Component
     {
         $user = Auth::user();
 
-        if (! $user->id_organization) {
+        if (! $user || ! $user->organizationId()) {
             return collect();
         }
 
         return PenjadwalanAktivitasApproval::query()
-            ->with(['activity.organisasi', 'activity.kategori_relation'])
+            ->whereHas('activity')
+            ->with(['activity.organisasi', 'activity.kategori_relation', 'activity.unit'])
             ->where('status', 'pending')
-            ->where('unit_id', $user->id_organization)
+            ->where('unit_id', $user->organizationId())
             ->latest()
             ->get();
     }
@@ -31,7 +32,9 @@ class ActivityApprovalNotification extends Component
         $approval = PenjadwalanAktivitasApproval::find($approvalId);
 
         if ($approval) {
-            $approval->update(['status' => 'approved']);
+            $approval->update([
+                'status' => 'approved'
+            ]);
 
             PenjadwalanAktivitasUnit::create([
                 'activity_id' => $approval->activity_id,

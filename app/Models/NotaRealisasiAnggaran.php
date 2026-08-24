@@ -18,6 +18,8 @@ class NotaRealisasiAnggaran extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'));
+
         static::updating(function ($record) {
             if ($record->isDirty('attachment')) {
                 $oldFile = $record->getOriginal('attachment');
