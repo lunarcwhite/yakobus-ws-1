@@ -142,6 +142,7 @@ class MonitoringBudget extends TableWidget
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                         'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
+                        'budget_defisit' => BudgetPhaseCalculator::getDefisitBudgetSubquery(),
                     ]);
             })
             ->groups([

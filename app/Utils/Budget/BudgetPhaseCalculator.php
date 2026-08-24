@@ -454,6 +454,81 @@ class BudgetPhaseCalculator
     }
 
     /**
+     * Menghitung total penggantian defisit LPJ untuk sebuah TanggalPelaksanaanKegiatan.
+     *
+     * @param TanggalPelaksanaanKegiatan|int $event
+     * @return float
+     */
+    public static function getDefisitBudget($event): float
+    {
+        $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
+
+        return (float) \App\Models\Defisit::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventId) {
+            $q->select('id')
+                ->from('tanggal_frekuensi_pelaksanaan_projects')
+                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        })->sum('jumlah_defisit');
+    }
+
+    /**
+     * Subquery untuk mendapatkan aggregate defisit LPJ secara efisien per event.
+     */
+    public static function getDefisitBudgetSubquery()
+    {
+        return \App\Models\Defisit::query()
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
+            })
+            ->selectRaw('COALESCE(SUM(jumlah_defisit), 0)');
+    }
+
+    /**
+     * Menghitung total Defisit beserta pecahan Cash & Transfer untuk daftar event ID.
+     */
+    public static function getTotalDefisitForEvents(array $eventIds): array
+    {
+        if (empty($eventIds)) {
+            return [
+                'total' => 0.0,
+                'cash' => 0.0,
+                'transfer' => 0.0,
+            ];
+        }
+
+        $defisitQuery = \App\Models\Defisit::query()
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventIds) {
+                $q->select('id')
+                    ->from('tanggal_frekuensi_pelaksanaan_projects')
+                    ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
+            });
+
+        $total = (float) $defisitQuery->sum('jumlah_defisit');
+        $cash = (float) (clone $defisitQuery)->where('jenis_pembayaran', \App\Enums\JenisPengembalian::CASH)->sum('jumlah_defisit');
+        $transfer = (float) (clone $defisitQuery)->where('jenis_pembayaran', \App\Enums\JenisPengembalian::TRANSFER)->sum('jumlah_defisit');
+
+        return [
+            'total' => $total,
+            'cash' => $cash,
+            'transfer' => $transfer,
+        ];
+    }
+
+    /**
+     * Menghitung total anggaran persiapan bersih (Dana Cair Gross - Cash In + Defisit).
+     */
+    public static function getNetPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
+    {
+        $grossPersiapan = self::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedOnly);
+        $cashIn = self::getCashInBudget($event);
+        $defisit = self::getDefisitBudget($event);
+
+        return max(0.0, $grossPersiapan - $cashIn + $defisit);
+    }
+
+    /**
      * Apply BOS filter ke query yang punya kolom id_sumber_dana.
      * Menstandarisasi pola whereNull + whereNotIn di seluruh codebase.
      */

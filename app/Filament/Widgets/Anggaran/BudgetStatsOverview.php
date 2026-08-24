@@ -56,9 +56,7 @@ class BudgetStatsOverview extends BaseWidget
         $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        $sisa = max(0.0, $totalRencana - $totalPersiapan);
-
-        // Calculate CashIn for filtered events
+        // Calculate CashIn & Defisit for filtered events
         $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at');
@@ -81,10 +79,19 @@ class BudgetStatsOverview extends BaseWidget
 
         $eventIds = $eventQuery->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
         $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($eventIds);
+        $defisitStats = BudgetPhaseCalculator::getTotalDefisitForEvents($eventIds);
 
         $totalCashIn = $cashInStats['total'];
-        $cashText = FormatAngkaJadiMataUang::rupiah($cashInStats['cash']);
-        $transferText = FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']);
+        $cashInCashText = FormatAngkaJadiMataUang::rupiah($cashInStats['cash']);
+        $cashInTransferText = FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']);
+
+        $totalDefisit = $defisitStats['total'];
+        $defisitCashText = FormatAngkaJadiMataUang::rupiah($defisitStats['cash']);
+        $defisitTransferText = FormatAngkaJadiMataUang::rupiah($defisitStats['transfer']);
+
+        // Net Disbursed = Persiapan Gross - Cash In + Defisit
+        $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
+        $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
         $buildUrl = function (?string $phase = null) use ($orgId) {
             $params = [];
@@ -119,12 +126,17 @@ class BudgetStatsOverview extends BaseWidget
                 ->url($buildUrl('realisasi'), true),
 
             Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
-                ->description("Cash: {$cashText} | Transfer: {$transferText}")
+                ->description("Cash: {$cashInCashText} | Transfer: {$cashInTransferText}")
                 ->color('success')
                 ->url($buildUrl('all'), true),
 
-            Stat::make('Sisa Budget', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Sisa dana planning belum direalisasikan')
+            Stat::make('Total Penggantian Defisit (LPJ)', FormatAngkaJadiMataUang::rupiah($totalDefisit))
+                ->description("Cash: {$defisitCashText} | Transfer: {$defisitTransferText}")
+                ->color('danger')
+                ->url($buildUrl('all'), true),
+
+            Stat::make('Sisa Budget Tersedia', FormatAngkaJadiMataUang::rupiah($sisa))
+                ->description('Sisa alokasi planning setelah Cash In & Defisit')
                 ->color($sisa > 0 ? 'warning' : 'danger')
                 ->url($buildUrl('all'), true),
         ];

@@ -1052,19 +1052,26 @@ class EventBudgetDetailsHelper
             ->get();
 
         $cashInItems = collect();
+        $defisitItems = collect();
         if (!empty($frekuensiIds)) {
             $cashInItems = \App\Models\CashIn::query()
                 ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
                 ->with(['tanggalFrekuensiPelaksanaanProject', 'buktiPenerimaan'])
                 ->orderBy('tanggal_pengembalian', 'desc')
                 ->get();
+
+            $defisitItems = \App\Models\Defisit::query()
+                ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->with(['tanggalFrekuensiPelaksanaanProject', 'buktiPengeluaran', 'transferDefisit'])
+                ->orderBy('tanggal_pembayaran', 'desc')
+                ->get();
         }
 
-        if ($realisasiItems->isEmpty() && $honorItems->isEmpty() && $cashInItems->isEmpty()) {
+        if ($realisasiItems->isEmpty() && $honorItems->isEmpty() && $cashInItems->isEmpty() && $defisitItems->isEmpty()) {
             return [
                 \Filament\Forms\Components\Placeholder::make('no_reporting_budget')
                     ->hiddenLabel()
-                    ->content('Event ini tidak memiliki detail anggaran pelaporan (realisasi LPJ / honor / pengembalian).'),
+                    ->content('Event ini tidak memiliki detail anggaran pelaporan (realisasi LPJ / honor / pengembalian / defisit).'),
             ];
         }
 
@@ -1072,6 +1079,7 @@ class EventBudgetDetailsHelper
         $grandTotalRealisasi = 0;
         $grandTotalHonor = 0;
         $grandTotalCashIn = 0;
+        $grandTotalDefisit = 0;
 
         if ($realisasiItems->isNotEmpty()) {
             $rowsRealisasi = '';
@@ -1294,15 +1302,88 @@ class EventBudgetDetailsHelper
             ";
         }
 
+        if ($defisitItems->isNotEmpty()) {
+            $rowsDefisit = '';
+            foreach ($defisitItems as $defisit) {
+                $jumlah = (float) $defisit->jumlah_defisit;
+                $grandTotalDefisit += $jumlah;
+
+                $tgl = $defisit->tanggal_pembayaran
+                    ? \Carbon\Carbon::parse($defisit->tanggal_pembayaran)->translatedFormat('d M Y')
+                    : ($defisit->created_at ? $defisit->created_at->translatedFormat('d M Y') : '-');
+                $jenisLabel = $defisit->jenis_pembayaran instanceof \App\Enums\JenisPengembalian
+                    ? $defisit->jenis_pembayaran->getLabel()
+                    : (is_numeric($defisit->jenis_pembayaran) ? ($defisit->jenis_pembayaran == 1 ? 'Cash' : 'Transfer') : '-');
+                $isCash = ($defisit->jenis_pembayaran === \App\Enums\JenisPengembalian::CASH || $defisit->jenis_pembayaran == 1);
+                $jenisBadge = $isCash
+                    ? "<span style='background-color: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>"
+                    : "<span style='background-color: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenisLabel}</span>";
+
+                $sumber = strtoupper($defisit->sumber_defisit ?? 'LPJ');
+                $jumlahFormatted = 'Rp ' . number_format($jumlah, 0, ',', '.');
+
+                $buktiText = '-';
+                if ($defisit->buktiPengeluaran) {
+                    $buktiText = e($defisit->buktiPengeluaran->no_bukti);
+                } elseif ($defisit->id_bukti_pengeluaran) {
+                    $buktiText = "Bukti #" . $defisit->id_bukti_pengeluaran;
+                } elseif ($defisit->transferDefisit) {
+                    $buktiText = "Transfer " . e($defisit->transferDefisit->nama_bank ?? 'Bank');
+                }
+
+                $rowsDefisit .= "
+                    <tr style='border-bottom: 1px solid #e5e7eb;'>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$tgl}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$jenisBadge}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
+                            <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$sumber}</span>
+                        </td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$buktiText}</td>
+                        <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: 600;'>{$jumlahFormatted}</td>
+                    </tr>
+                ";
+            }
+
+            $subtotalDefisitFormatted = 'Rp ' . number_format($grandTotalDefisit, 0, ',', '.');
+
+            $htmlSections .= "
+                <div style='margin-bottom: 24px;'>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #dc2626; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Penggantian Defisit (Kas Keluar)</h4>
+                    <div style='overflow-x: auto; border: 1px solid #fca5a5; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
+                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
+                            <thead>
+                                <tr style='background-color: #fef2f2; border-bottom: 2px solid #fca5a5;'>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #dc2626; text-transform: uppercase; text-align: center;'>Tanggal Pembayaran</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #dc2626; text-transform: uppercase; text-align: center;'>Jenis</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #dc2626; text-transform: uppercase; text-align: center;'>Sumber</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #dc2626; text-transform: uppercase;'>Bukti / Info</th>
+                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #dc2626; text-transform: uppercase; text-align: right;'>Jumlah Defisit</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {$rowsDefisit}
+                                <tr style='background-color: #fef2f2; border-top: 2px solid #fca5a5;'>
+                                    <td colspan='4' style='padding: 12px; font-size: 0.875rem; font-weight: bold; color: #dc2626; text-align: right;'>Subtotal Penggantian Defisit:</td>
+                                    <td style='padding: 12px; font-size: 1rem; font-weight: 700; color: #991b1b; text-align: right;'>{$subtotalDefisitFormatted}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            ";
+        }
+
         $pencairanCair = BudgetPhaseCalculator::getPersiapanBudget($event);
 
         $totalPreparationGross = $pencairanCair + $grandTotalHonor;
-        $totalPreparationNet = max(0.0, $totalPreparationGross - $grandTotalCashIn);
+        $totalPreparationNet = max(0.0, $totalPreparationGross - $grandTotalCashIn + $grandTotalDefisit);
         $totalPelaporan = $grandTotalRealisasi + $grandTotalHonor;
-        $diff = $totalPreparationNet - $totalPelaporan;
+        $diff = ($pencairanCair + $grandTotalHonor - $grandTotalCashIn) - $totalPelaporan;
 
         $formatPreparationGross = 'Rp ' . number_format($totalPreparationGross, 0, ',', '.');
         $formatCashIn = 'Rp ' . number_format($grandTotalCashIn, 0, ',', '.');
+        $formatDefisit = 'Rp ' . number_format($grandTotalDefisit, 0, ',', '.');
+        $formatPreparationNet = 'Rp ' . number_format($totalPreparationNet, 0, ',', '.');
         $formatPelaporan = 'Rp ' . number_format($totalPelaporan, 0, ',', '.');
         $formatDiff = 'Rp ' . number_format(abs($diff), 0, ',', '.');
 
@@ -1314,13 +1395,22 @@ class EventBudgetDetailsHelper
             <div style='text-align: right; font-weight: 700; color: #047857;'>- {$formatCashIn}</div>
         " : "";
 
+        $defisitRowHtml = $grandTotalDefisit > 0 ? "
+            <div style='font-weight: 600; color: #dc2626;'>PENGGANTIAN DEFISIT (KAS KELUAR)</div>
+            <div style='text-align: right; font-weight: 700; color: #dc2626;'>+ {$formatDefisit}</div>
+        " : "";
+
         $htmlGrandTotal = "
             <div style='background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                 <div style='display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 0.875rem; line-height: 1.6;'>
-                    <div style='font-weight: 600; color: #4b5563;'>BUDGET PERSIAPAN (DANA CAIR)</div>
+                    <div style='font-weight: 600; color: #4b5563;'>BUDGET PERSIAPAN (DANA CAIR GROSS)</div>
                     <div style='text-align: right; font-weight: 700; color: #1f2937;'>{$formatPreparationGross}</div>
 
                     {$cashInRowHtml}
+                    {$defisitRowHtml}
+
+                    <div style='font-weight: 600; color: #1e40af; border-top: 1px solid #e5e7eb; padding-top: 6px;'>TOTAL DANA KELUAR BERSIH (NET DISBURSED)</div>
+                    <div style='text-align: right; font-weight: 700; color: #1e40af; border-top: 1px solid #e5e7eb; padding-top: 6px;'>{$formatPreparationNet}</div>
 
                     <div style='font-weight: 600; color: #4b5563; border-top: 1px solid #e5e7eb; padding-top: 6px;'>TOTAL PELAPORAN (REALISASI + HONOR)</div>
                     <div style='text-align: right; font-weight: 700; color: #1f2937; border-top: 1px solid #e5e7eb; padding-top: 6px;'>{$formatPelaporan}</div>
