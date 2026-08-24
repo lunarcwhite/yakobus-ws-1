@@ -44,7 +44,7 @@ class EmployeeResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            \App\Filament\Resources\Employees\RelationManagers\PositionsRelationManager::class,
         ];
     }
 
@@ -53,7 +53,7 @@ class EmployeeResource extends Resource
         return [
             'index' => ListEmployees::route('/'),
             'create' => CreateEmployee::route('/create'),
-            // 'edit' => EditEmployee::route('/{record}/edit'),
+            'edit' => EditEmployee::route('/{record}/edit'),
         ];
     }
 }

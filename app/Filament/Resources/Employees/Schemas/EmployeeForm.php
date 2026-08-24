@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Utils\Api\Ws4Client;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -19,7 +20,7 @@ class EmployeeForm
                 Section::make()->schema([
 
                     TextInput::make('employee_id')
-                        ->numeric(),
+                        ->label('Kode Pegawai'),
                     TextInput::make('nama')
                         ->required(),
                     TextInput::make('mobile_phone')
@@ -27,7 +28,7 @@ class EmployeeForm
                         ->tel(),
                     TextInput::make('email')
                         ->label('Email')
-                        ->tel(),
+                        ->email(),
                     Group::make([
                         Select::make('unit')
                             ->label('Unit')
@@ -44,6 +45,22 @@ class EmployeeForm
                             ->options(fn() => EmployeeForm::getJobLevels()),
 
                     ])->columns(3),
+                    Group::make([
+                        Select::make('employment_status')
+                            ->label('Status Ikatan Kerja')
+                            ->options([
+                                'PKWTT' => 'PKWTT',
+                                'PKWT' => 'PKWT',
+                                'PKS' => 'PKS',
+                                'Magang' => 'Magang',
+                                'Outsourcing' => 'Outsourcing',
+                            ])
+                            ->searchable(),
+                        Toggle::make('is_active')
+                            ->label('Status Aktif')
+                            ->default(true)
+                            ->inline(false),
+                    ])->columns(2),
                 ])->columnSpanFull(),
 
             ]);

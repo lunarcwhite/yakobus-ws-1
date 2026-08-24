@@ -86,6 +86,7 @@ beforeEach(function () {
     if (!Schema::hasTable('employee')) {
         Schema::create('employee', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_employee_ws4')->nullable();
             $table->string('employee_id')->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->string('nama')->nullable();
@@ -94,6 +95,48 @@ beforeEach(function () {
             $table->string('mobile_phone')->nullable();
             $table->string('email')->nullable();
             $table->string('unit')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->string('employment_status')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('employee_organization')) {
+        Schema::create('employee_organization', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_employee');
+            $table->unsignedBigInteger('id_organization');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('employee_positions')) {
+        Schema::create('employee_positions', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_employee')->index();
+            $table->unsignedBigInteger('ws4_position_id')->nullable()->index();
+            $table->unsignedBigInteger('job_position_id')->nullable();
+            $table->string('job_code')->nullable();
+            $table->string('job_name')->nullable();
+            $table->string('job_type')->nullable();
+            $table->unsignedBigInteger('job_level_id')->nullable();
+            $table->string('job_level_name')->nullable();
+            $table->unsignedBigInteger('school_year_id')->nullable();
+            $table->string('school_year_name')->nullable();
+            $table->unsignedBigInteger('branch_id')->nullable();
+            $table->string('branch_name')->nullable();
+            $table->string('mpp_status')->nullable();
+            $table->string('status')->default('Aktif');
+            $table->string('definitive_status')->nullable();
+            $table->string('direct_supervisor')->nullable();
+            $table->string('appointment_base')->nullable();
+            $table->string('sk_document_no')->nullable();
+            $table->string('change_reason')->nullable();
+            $table->integer('assignment_percentage')->default(100);
+            $table->boolean('is_additional')->default(false);
+            $table->date('effective_start')->nullable();
+            $table->date('effective_end')->nullable();
+            $table->text('position_notes')->nullable();
             $table->timestamps();
         });
     }
@@ -304,6 +347,8 @@ beforeEach(function () {
     Organization::query()->delete();
     ProgramKerja::query()->delete();
     Employee::query()->delete();
+    \App\Models\EmployeePosition::query()->delete();
+    \Illuminate\Support\Facades\DB::table('employee_organization')->delete();
     Ekstrakurikuler::query()->delete();
     BranchKelas::query()->delete();
     MppTeacherAssignment::query()->delete();
@@ -407,6 +452,7 @@ test('WS-4 webhook triggers employees sync successfully', function () {
             'status' => 'success',
             'data' => [
                 [
+                    'id' => 127,
                     'employee_code' => 'EMP001',
                     'full_name' => 'Budi Santoso',
                     'main_job_position' => 'Guru',
@@ -436,8 +482,251 @@ test('WS-4 webhook triggers employees sync successfully', function () {
         ]);
 
     $this->assertDatabaseHas('employee', [
+        'id_employee_ws4' => 127,
         'employee_id' => 'EMP001',
         'nama' => 'Budi Santoso',
+        'is_active' => true,
+    ]);
+});
+
+test('WS-4 webhook employee sync stores id_employee_ws4 and uses it as fallback when employee_code is null without overwriting', function () {
+    Http::fake([
+        'https://hr-test.test/api/employees/all' => Http::response([
+            'status' => 'success',
+            'data' => [
+                [
+                    'id' => 337,
+                    'employee_code' => null,
+                    'full_name' => 'Aditio Rizkiawan Ortega',
+                    'main_job_position' => null,
+                    'main_job_level' => null,
+                    'mobile_phone' => '089660666261',
+                    'email' => 'ortegajr52@gmail.com',
+                    'main_branch' => 'SMP',
+                    'employment_status' => 'PKS',
+                ],
+                [
+                    'id' => 269,
+                    'employee_code' => null,
+                    'full_name' => 'ADITYA ALFATHIR RASYA',
+                    'main_job_position' => null,
+                    'main_job_level' => null,
+                    'mobile_phone' => '089670259307',
+                    'email' => 'alfathirasya18@gmail.com',
+                    'main_branch' => 'SMP',
+                    'employment_status' => 'PKS',
+                ],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws4/employees', [], [
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ]);
+
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'result' => [
+                'success' => true,
+                'synced' => 2,
+            ],
+        ]);
+
+    // Both records must exist separately with their distinct WS-4 IDs
+    $this->assertDatabaseHas('employee', [
+        'id_employee_ws4' => 337,
+        'employee_id' => '337',
+        'nama' => 'Aditio Rizkiawan Ortega',
+        'is_active' => true,
+        'employment_status' => 'PKS',
+    ]);
+
+    $this->assertDatabaseHas('employee', [
+        'id_employee_ws4' => 269,
+        'employee_id' => '269',
+        'nama' => 'ADITYA ALFATHIR RASYA',
+        'is_active' => true,
+        'employment_status' => 'PKS',
+    ]);
+
+    expect(Employee::count())->toBe(2);
+});
+
+test('WS-4 webhook employee sync attaches multi-unit branch assignments to employee_organization pivot', function () {
+    $orgYayasan = Organization::create(['nama_organization' => 'YAYASAN', 'nama_organization_full' => 'Yayasan Santo Yakobus']);
+    $orgSmp = Organization::create(['nama_organization' => 'SMP', 'nama_organization_full' => 'SMP Santo Yakobus']);
+
+    Http::fake([
+        'https://hr-test.test/api/employees/all' => Http::response([
+            'status' => 'success',
+            'data' => [
+                [
+                    'id' => 127,
+                    'employee_code' => '2011023',
+                    'full_name' => 'ABDUL LATIF',
+                    'main_branch' => 'YAYASAN',
+                    'branch_assignments' => [
+                        [
+                            'id' => 140,
+                            'branch_id' => 6,
+                            'branch_name' => 'YAYASAN',
+                            'is_primary' => 1,
+                        ],
+                        [
+                            'id' => 141,
+                            'branch_id' => 3,
+                            'branch_name' => 'SMP',
+                            'is_primary' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws4/employees', [], [
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ]);
+
+    $response->assertStatus(200);
+
+    $employee = Employee::where('id_employee_ws4', 127)->first();
+    expect($employee)->not->toBeNull();
+    expect($employee->organizations->pluck('id')->toArray())
+        ->toContain($orgYayasan->id)
+        ->toContain($orgSmp->id);
+});
+
+test('WS-4 webhook employee sync stores and synchronizes employee positions', function () {
+    Http::fake([
+        'https://hr-test.test/api/employees/all' => Http::response([
+            'status' => 'success',
+            'data' => [
+                [
+                    'id' => 127,
+                    'employee_code' => '2011023',
+                    'full_name' => 'ABDUL LATIF',
+                    'main_branch' => 'YAYASAN',
+                    'positions' => [
+                        [
+                            'id' => 200,
+                            'job_position_id' => 17,
+                            'job_name' => 'SATPAM',
+                            'job_type' => 'Struktural',
+                            'job_level_id' => 2,
+                            'job_level_name' => 'KARYAWAN BIASA',
+                            'branch_name' => 'YAYASAN',
+                            'mpp_status' => 'Belum Approve',
+                            'status' => 'Aktif',
+                            'assignment_percentage' => 100,
+                            'is_additional' => 0,
+                        ],
+                        [
+                            'id' => 201,
+                            'job_position_id' => 17,
+                            'job_name' => 'KOORDINATOR SECURITY',
+                            'job_type' => 'Tugas Tambahan',
+                            'job_level_id' => 3,
+                            'job_level_name' => 'KOORDINATOR',
+                            'branch_name' => 'SMP',
+                            'mpp_status' => 'Sudah Approve',
+                            'status' => 'Aktif',
+                            'assignment_percentage' => 50,
+                            'is_additional' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws4/employees', [], [
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ]);
+
+    $response->assertStatus(200);
+
+    $employee = Employee::where('id_employee_ws4', 127)->first();
+    expect($employee)->not->toBeNull();
+    expect($employee->positions)->toHaveCount(2);
+
+    $this->assertDatabaseHas('employee_positions', [
+        'id_employee' => $employee->id,
+        'ws4_position_id' => 200,
+        'job_name' => 'SATPAM',
+        'job_type' => 'Struktural',
+        'is_additional' => false,
+    ]);
+
+    $this->assertDatabaseHas('employee_positions', [
+        'id_employee' => $employee->id,
+        'ws4_position_id' => 201,
+        'job_name' => 'KOORDINATOR SECURITY',
+        'job_type' => 'Tugas Tambahan',
+        'is_additional' => true,
+    ]);
+
+    // Test model relations
+    expect($employee->structuralPositions)->toHaveCount(1);
+    expect($employee->additionalPositions)->toHaveCount(1);
+});
+
+test('WS-4 webhook employee sync prunes removed positions on subsequent sync', function () {
+    Http::fake([
+        'https://hr-test.test/api/employees/all' => Http::sequence()
+            ->push([
+                'status' => 'success',
+                'data' => [
+                    [
+                        'id' => 127,
+                        'employee_code' => '2011023',
+                        'full_name' => 'ABDUL LATIF',
+                        'positions' => [
+                            ['id' => 200, 'job_name' => 'SATPAM', 'is_additional' => 0],
+                            ['id' => 201, 'job_name' => 'KOORDINATOR', 'is_additional' => 1],
+                        ],
+                    ],
+                ],
+            ], 200)
+            ->push([
+                'status' => 'success',
+                'data' => [
+                    [
+                        'id' => 127,
+                        'employee_code' => '2011023',
+                        'full_name' => 'ABDUL LATIF',
+                        'positions' => [
+                            ['id' => 200, 'job_name' => 'SATPAM', 'is_additional' => 0],
+                        ],
+                    ],
+                ],
+            ], 200),
+    ]);
+
+    // Initial sync with 2 positions
+    $this->postJson('/api/webhooks/ws4/employees', [], [
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ]);
+
+    $employee = Employee::where('id_employee_ws4', 127)->first();
+    expect($employee->positions)->toHaveCount(2);
+
+    // Second sync where position 201 was removed in HR
+    $this->postJson('/api/webhooks/ws4/employees', [], [
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ]);
+
+    $employee->refresh();
+    $employee->unsetRelation('positions');
+    expect($employee->positions)->toHaveCount(1);
+    $this->assertDatabaseMissing('employee_positions', [
+        'ws4_position_id' => 201,
     ]);
 });
 
