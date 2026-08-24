@@ -26,6 +26,18 @@ class LinimasaProgramKerja extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
+        // 0. Auto-complete status dan aktual_selesai jika ada url_file terlampir
+        static::saving(function ($record) {
+            if (!empty($record->url_file)) {
+                $record->status = 1;
+                if (empty($record->aktual_selesai)) {
+                    $record->aktual_selesai = now()->toDateString();
+                }
+            } elseif (empty($record->url_file) && $record->isDirty('url_file')) {
+                $record->status = 0;
+                $record->aktual_selesai = null;
+            }
+        });
 
         // 1. Hapus file lama jika user mengupload file baru (Edit/Replace)
         // atau jika user menghapus file dari form (menekan tanda X)

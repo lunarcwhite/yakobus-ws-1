@@ -119,7 +119,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         // $state akan berisi data file jika ada, atau null jika file dihapus/kosong
                         if ($state) {
                             // Jika ada file yang diunggah
-                            $set('aktual_selesai', now());
+                            $set('aktual_selesai', now()->toDateString());
                             $set('status', 1);
                         } else {
                             // Jika file kosong / dihapus
@@ -310,6 +310,13 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     }),
                 CreateAction::make()
                     ->label('Tambah linimasa')
+                    ->mutateFormDataBeforeCreate(function (array $data): array {
+                        if (!empty($data['url_file'])) {
+                            $data['status'] = 1;
+                            $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
+                        }
+                        return $data;
+                    })
                     ->after(function (LinimasaProgramKerja $record) {
                         if ($record->id_employee) {
                             app(\App\Services\CreateUserForEmployee::class)->execute($record->id_employee, picLinimasa: true);
@@ -381,6 +388,16 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
                             $action->cancel();
                         }
+                    })
+                    ->mutateFormDataBeforeSave(function (array $data): array {
+                        if (!empty($data['url_file'])) {
+                            $data['status'] = 1;
+                            $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
+                        } else {
+                            $data['status'] = 0;
+                            $data['aktual_selesai'] = null;
+                        }
+                        return $data;
                     })
                     ->after(function (LinimasaProgramKerja $record) {
                         if ($record->id_employee) {
