@@ -108,12 +108,12 @@ class AdminPanelProvider extends PanelProvider
                     ->group('Penjadwalan')
                     ->sort(1),
                 NavigationItem::make('Cetak Rekap Project')
-                    ->visible(fn() => auth()->check() && !auth()->user()->hasRole(['PIC']))
+                    ->visible(fn() => auth()->check() && !auth()->user()->hasActiveRole(['PIC']))
                     ->url(fn() => route('program-kerja.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
                     ->group(function () {
-                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                        if (auth()->check() && auth()->user()->hasActiveRole('KEUANGAN')) {
                             return 'Rencana Kerja Tahunan';
                         }
 
@@ -121,12 +121,12 @@ class AdminPanelProvider extends PanelProvider
                     })
                     ->sort(99),
                 NavigationItem::make('Cetak Rekap Latar Belakang')
-                    ->visible(fn() => auth()->check() && !auth()->user()->hasRole(['PIC']))
+                    ->visible(fn() => auth()->check() && !auth()->user()->hasActiveRole(['PIC']))
                     ->url(fn() => route('program-kerja.cetak-rekap-latar-belakang'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-document-text')
                     ->group(function () {
-                        if (auth()->check() && auth()->user()->hasRole('KEUANGAN')) {
+                        if (auth()->check() && auth()->user()->hasActiveRole('KEUANGAN')) {
                             return 'Rencana Kerja Tahunan';
                         }
 
@@ -134,21 +134,21 @@ class AdminPanelProvider extends PanelProvider
                     })
                     ->sort(100),
                 NavigationItem::make('Cetak Rekap Honor')
-                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
+                    ->visible(fn() => auth()->check() && auth()->user()->hasActiveRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']))
                     ->url(fn() => route('honor.cetak-rekap'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
                     ->group('Approval Laporan')
                     ->sort(99),
                 NavigationItem::make('Cetak Semua Data Project')
-                    ->visible(fn() => auth()->check() && auth()->user()->hasRole(['SUPER_ADMIN']))
+                    ->visible(fn() => auth()->check() && auth()->user()->hasActiveRole(['SUPER_ADMIN']))
                     ->url(fn() => route('export.program-kerja.all'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-printer')
                     ->group('Rencana Kerja Tahunan')
                     ->sort(99),
                 NavigationItem::make('System Logs')
-                    ->visible(fn() => auth()->check() && auth()->user()->hasRole('SUPER_ADMIN'))
+                    ->visible(fn() => auth()->check() && auth()->user()->hasActiveRole('SUPER_ADMIN'))
                     ->url(fn() => route('log-viewer.index'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-document-magnifying-glass')

@@ -13,6 +13,8 @@ class RoleSwitcherDropdown extends Component
     public ?string $activeRole = null;
     public ?string $simulatedRole = null;
     public ?int $simulatedOrgId = null;
+    public ?int $selectedSimulatedOrgId = null;
+    public string $searchUser = '';
     public bool $isImpersonating = false;
     public ?string $impersonatorName = null;
 
@@ -23,7 +25,8 @@ class RoleSwitcherDropdown extends Component
 
         $this->activeRole = session('active_role', 'ALL');
         $this->simulatedRole = session('simulated_role');
-        $this->simulatedOrgId = session('simulated_org_id');
+        $this->simulatedOrgId = session('simulated_org_id') ? (int) session('simulated_org_id') : null;
+        $this->selectedSimulatedOrgId = $this->simulatedOrgId;
         $this->isImpersonating = session()->has('impersonator_id');
         $this->impersonatorName = session('impersonator_name');
     }
@@ -35,8 +38,10 @@ class RoleSwitcherDropdown extends Component
 
         if ($role === 'ALL') {
             session()->forget('active_role');
+            $this->logActivity('switch_role', "User {$user->name} beralih ke mode Semua Peran (Gabungan)");
         } elseif ($user->hasRole($role)) {
             session(['active_role' => $role]);
+            $this->logActivity('switch_role', "User {$user->name} beralih ke fokus peran {$role}", ['active_role' => $role]);
         }
 
         $this->isOpen = false;
@@ -48,12 +53,22 @@ class RoleSwitcherDropdown extends Component
         $user = Auth::user();
         if (!$user || !$user->hasRole('SUPER_ADMIN')) return;
 
+        $targetOrgId = $orgId !== null ? $orgId : ($this->selectedSimulatedOrgId ? (int) $this->selectedSimulatedOrgId : null);
+
         if ($role === 'SUPER_ADMIN' || $role === 'RESET') {
             session()->forget(['simulated_role', 'simulated_org_id']);
+            $this->logActivity('reset_simulation', "Super Admin {$user->name} mereset mode simulasi peran");
         } else {
             session([
                 'simulated_role' => $role,
-                'simulated_org_id' => $orgId,
+                'simulated_org_id' => $targetOrgId,
+            ]);
+
+            $orgName = $targetOrgId ? Organization::find($targetOrgId)?->nama_organization : null;
+            $descOrg = $orgName ? " (Unit: {$orgName})" : "";
+            $this->logActivity('simulate_role', "Super Admin {$user->name} mengaktifkan simulasi role {$role}{$descOrg}", [
+                'simulated_role' => $role,
+                'simulated_org_id' => $targetOrgId,
             ]);
         }
 
@@ -63,6 +78,10 @@ class RoleSwitcherDropdown extends Component
 
     public function resetSimulation()
     {
+        $user = Auth::user();
+        if ($user) {
+            $this->logActivity('reset_simulation', "Super Admin {$user->name} mereset mode simulasi peran");
+        }
         session()->forget(['simulated_role', 'simulated_org_id']);
         return redirect(request()->header('Referer') ?: '/admin');
     }
@@ -71,6 +90,7 @@ class RoleSwitcherDropdown extends Component
     {
         $user = Auth::user();
         if (!$user || !$user->hasRole('SUPER_ADMIN')) return;
+        if ($user->id === $targetUserId) return;
 
         $target = User::findOrFail($targetUserId);
 
@@ -79,9 +99,15 @@ class RoleSwitcherDropdown extends Component
             'impersonator_name' => $user->name,
         ]);
 
+        $this->logActivity('impersonate_start', "Super Admin {$user->name} memulai impersonasi user {$target->name} ({$target->email})", [
+            'impersonator_id' => $user->id,
+            'target_user_id' => $target->id,
+        ], $target);
+
         Auth::login($target);
         session()->forget('active_role');
 
+        $this->isOpen = false;
         return redirect('/admin');
     }
 
@@ -91,11 +117,46 @@ class RoleSwitcherDropdown extends Component
         if (!$impersonatorId) return;
 
         $originalUser = User::findOrFail($impersonatorId);
+        $currentUser = Auth::user();
+
+        $this->logActivity('impersonate_stop', "Super Admin {$originalUser->name} mengakhiri impersonasi user " . ($currentUser?->name ?? 'unknown'), [
+            'impersonator_id' => $originalUser->id,
+            'target_user_id' => $currentUser?->id,
+        ], $originalUser);
 
         session()->forget(['impersonator_id', 'impersonator_name', 'active_role']);
         Auth::login($originalUser);
 
+        $this->isOpen = false;
         return redirect('/admin');
+    }
+
+    protected function logActivity(string $event, string $description, array $properties = [], ?User $performedOn = null): void
+    {
+        if (! function_exists('activity') || ! config('activitylog.enabled', true)) {
+            return;
+        }
+
+        try {
+            $causer = Auth::user();
+            $log = activity('auth')
+                ->event($event)
+                ->withProperties(array_merge([
+                    'ip_address' => request()->ip() ?? '127.0.0.1',
+                    'user_agent' => request()->userAgent() ?? 'Unknown',
+                ], $properties));
+
+            if ($causer) {
+                $log->causedBy($causer);
+            }
+            if ($performedOn) {
+                $log->performedOn($performedOn);
+            }
+
+            $log->log($description);
+        } catch (\Throwable $e) {
+            // Abaikan jika logging tidak aktif / error di env test
+        }
     }
 
     public function render()
@@ -106,12 +167,32 @@ class RoleSwitcherDropdown extends Component
         $isSuperAdmin = $user && $user->hasRole('SUPER_ADMIN');
         $organizations = Organization::orderBy('nama_organization')->get();
 
+        $simulatedOrgName = null;
+        if ($this->simulatedOrgId) {
+            $simulatedOrgName = Organization::find($this->simulatedOrgId)?->nama_organization;
+        }
+
+        $searchedUsers = collect();
+        if ($isSuperAdmin && strlen(trim($this->searchUser)) >= 2) {
+            $searchedUsers = User::with('organizations')
+                ->where('id', '!=', $user->id)
+                ->where(function ($q) {
+                    $q->where('name', 'like', '%' . trim($this->searchUser) . '%')
+                      ->orWhere('email', 'like', '%' . trim($this->searchUser) . '%');
+                })
+                ->take(6)
+                ->get();
+        }
+
         return view('livewire.topbar.role-switcher-dropdown', [
             'user' => $user,
             'availableRoles' => $availableRoles,
             'isMultiRole' => $isMultiRole,
             'isSuperAdmin' => $isSuperAdmin,
             'organizations' => $organizations,
+            'simulatedOrgName' => $simulatedOrgName,
+            'searchedUsers' => $searchedUsers,
         ]);
     }
 }
+

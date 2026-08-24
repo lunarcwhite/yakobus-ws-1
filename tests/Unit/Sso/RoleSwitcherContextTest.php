@@ -174,3 +174,74 @@ it('renders livewire role switcher dropdown without multiple root elements excep
         ->assertSee('Semua Peran');
 });
 
+it('tests super admin simulation with specific organization and reset via livewire', function () {
+    $orgSmp = Organization::create(['nama_organization' => 'SMP']);
+
+    $admin = User::create([
+        'name' => 'Admin Test',
+        'email' => 'admin_sim@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $admin->assignRole('SUPER_ADMIN');
+
+    Auth::login($admin);
+
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->set('selectedSimulatedOrgId', $orgSmp->id)
+        ->call('simulateRole', 'KEPALA_UNIT', $orgSmp->id);
+
+    expect(session('simulated_role'))->toBe('KEPALA_UNIT');
+    expect(session('simulated_org_id'))->toBe($orgSmp->id);
+
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->assertSee('🧪 Simulasi:')
+        ->assertSee('KEPALA_UNIT')
+        ->assertSee('(SMP)')
+        ->call('resetSimulation');
+
+    expect(session()->has('simulated_role'))->toBeFalse();
+    expect(session()->has('simulated_org_id'))->toBeFalse();
+});
+
+it('tests quick user search and impersonation flow in livewire', function () {
+    $targetUser = User::create([
+        'name' => 'Guru Matematika',
+        'email' => 'guru.math@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $targetUser->assignRole('PIC');
+
+    $admin = User::create([
+        'name' => 'Super Admin Real',
+        'email' => 'real_admin@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $admin->assignRole('SUPER_ADMIN');
+
+    Auth::login($admin);
+
+    // Search user
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->set('searchUser', 'Guru')
+        ->assertSee('Guru Matematika')
+        ->assertSee('guru.math@yakobus.sch.id')
+        ->call('impersonateUser', $targetUser->id);
+
+    // Verifikasi sesi impersonasi
+    expect(Auth::id())->toBe($targetUser->id);
+    expect(session('impersonator_id'))->toBe($admin->id);
+    expect(session('impersonator_name'))->toBe('Super Admin Real');
+
+    // Komponen saat sedang impersonating menampilkan banner
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->assertSee('Mode Impersonasi:')
+        ->assertSee('Guru Matematika')
+        ->assertSee('Kembali ke Super Admin Real')
+        ->call('stopImpersonation');
+
+    // Verifikasi sesi kembali ke admin
+    expect(Auth::id())->toBe($admin->id);
+    expect(session()->has('impersonator_id'))->toBeFalse();
+});
+
+
