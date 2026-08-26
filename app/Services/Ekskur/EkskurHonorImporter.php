@@ -116,8 +116,9 @@ class EkskurHonorImporter
                 $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
                 $idEmployee = $employee ? $employee->id : null;
                 
-                // Ambil transport dari data pelatih di API, dengan fallback ke idEmployee
-                $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : ($idEmployee ? false : true);
+                // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (bukan EKSTERNAL)
+                $isInternal = $employee && strtoupper(trim((string)$employee->unit)) !== 'EKSTERNAL';
+                $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : (! $isInternal);
 
                 $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
                 $pelatihId = $row['pelatih']['id'] ?? null;

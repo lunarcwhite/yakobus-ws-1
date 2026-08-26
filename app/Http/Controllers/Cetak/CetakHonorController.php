@@ -41,8 +41,9 @@ class CetakHonorController extends Controller
         }
 
         // Base query for honor reports
-        $query = PengajuanHonor::query();
+        $query = PengajuanHonor::query()->with(['employee', 'rekapHonorPerOrang']);
 
+        // Filter by approval status
         if ($filterStatus === 'approved_finance') {
             $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
         } elseif ($filterStatus === 'pending_finance') {
@@ -92,6 +93,9 @@ class CetakHonorController extends Controller
         // Group data based on selected format
         if ($filterFormat === 'per-individu') {
             $records = $records->groupBy(function ($item) {
+                if ($item->rekap_honor_per_orang_id) {
+                    return 'rekap_' . $item->rekap_honor_per_orang_id;
+                }
                 $rawName = $item->nama_employee ?? $item->employee?->nama ?? '';
                 $normalizedName = mb_strtoupper(trim($rawName), 'UTF-8');
                 return $normalizedName . '_' . $item->bulan;
@@ -99,15 +103,26 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
                 $unitList = $group->pluck('unit')->unique()->filter()->implode(', ');
-                $rawName = $first->nama_employee ?? $first->employee?->nama ?? '';
-                $inOutList = $group->map(function ($item) {
-                    return $item->transport ? 'OUT' : 'IN';
+                $rekap = $first->rekapHonorPerOrang;
+                $rekapName = $rekap?->nama;
+                $rawName = filled($rekapName) ? $rekapName : ($first->nama_employee ?? $first->employee?->nama ?? '');
+                $inOutList = $group->map(function ($item) use ($rekap) {
+                    $emp = $item->employee ?? $rekap?->employee;
+                    $empId = $item->id_employee ?? $rekap?->id_employee;
+                    $empUnit = strtoupper(trim((string)($emp?->unit ?? '')));
+                    $isEksternal = empty($empId) || $empUnit === 'EKSTERNAL';
+                    return $isEksternal ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
+                $firstEmpId = $first->id_employee ?? $rekap?->id_employee;
+                $firstEmp = $first->employee ?? $rekap?->employee;
+                $firstEmpUnit = strtoupper(trim((string)($firstEmp?->unit ?? '')));
+                $firstIsInternal = !empty($firstEmpId) && $firstEmpUnit !== 'EKSTERNAL';
+
                 return (object)[
-                    'id_employee' => $first->id_employee,
+                    'id_employee' => $firstEmpId,
                     'nama_employee' => mb_strtoupper(trim($rawName), 'UTF-8'),
-                    'in_out' => $inOutList ?: ($first->id_employee ? 'IN' : 'OUT'),
+                    'in_out' => $inOutList ?: ($firstIsInternal ? 'IN' : 'OUT'),
                     'unit' => $unitList ?: ($first->unit ?? '-'),
                     'bulan' => $first->bulan,
                     'kegiatan_list' => $kegiatanList,
@@ -131,7 +146,9 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
                 $inOutList = $group->map(function ($item) {
-                    return $item->transport ? 'OUT' : 'IN';
+                    $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
+                    $isEksternal = empty($item->id_employee) || $empUnit === 'EKSTERNAL';
+                    return $isEksternal ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 return (object)[

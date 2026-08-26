@@ -100,7 +100,11 @@ class PengajuanPencairanAnggaransTable
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer)
                             return null;
-                        return new HtmlString("{$transfer->no_rekening} <br/> {$transfer->atas_nama} ");
+                        $noRekening = $transfer->no_rekening;
+                        if (is_numeric($noRekening) && stripos((string) $noRekening, 'e') !== false) {
+                            $noRekening = sprintf('%.0f', (float) $noRekening);
+                        }
+                        return new HtmlString("{$noRekening} <br/> {$transfer->atas_nama} ");
                     })
                     ->default('Cash'),
                 TextColumn::make('total_pencairan')

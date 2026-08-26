@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 use App\Filament\Support\Concerns\HasRecordAccessControl;
+use UnitEnum;
 
 class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 {
@@ -36,14 +37,20 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     protected static ?string $model = TanggalFrekuensiPelaksanaanProject::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDays;
 
-    public static bool $shouldRegisterNavigation = false;
+    protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';
 
-    // public static function shouldRegisterNavigation(): bool
-    // {
-    //     return auth()->user()->hasRole(['PIC_EVENT', 'PIC', 'SUPER_ADMIN']);
-    // }
+    protected static ?int $navigationSort = 91;
+
+    protected static ?string $navigationLabel = 'Perencanaan Berulang';
+
+    protected static ?string $pluralModelLabel = 'Perencanaan Berulang';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN', 'KEPALA_UNIT']);
+    }
 
     protected static ?string $recordTitleAttribute = null;
 
