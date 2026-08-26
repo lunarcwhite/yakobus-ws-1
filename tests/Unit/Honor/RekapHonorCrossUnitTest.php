@@ -60,8 +60,39 @@ beforeEach(function () {
     Schema::create('employee', function (Blueprint $table) {
         $table->id();
         $table->string('nama');
+        $table->string('unit')->nullable();
         $table->timestamps();
     });
+
+    if (!Schema::hasTable('users')) {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('roles')) {
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('model_has_roles')) {
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+    }
 
     Schema::create('rekap_honor_per_orangs', function (Blueprint $table) {
         $table->id();
@@ -398,15 +429,20 @@ test('RekapHonorMatcher aggregates 3 units in same month and keeps different mon
 });
 
 test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed IN, OUT', function () {
-    // 1. IN only (transport = false)
+    $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH EKSTERNAL TERDAFTAR', 'unit' => 'EKSTERNAL']);
+    $empMulti = Employee::create(['nama' => 'ORANG MULTI SUMBER', 'unit' => 'SMA']);
+
+    // 1. IN only (guru internal, transport = false)
     $rIn = RekapHonorPerOrang::create([
         'bulan' => 8,
         'nama' => 'GURU INTERNAL',
-        'id_employee' => 1,
+        'id_employee' => $empInternal->id,
     ]);
     PengajuanHonor::create([
         'rekap_honor_per_orang_id' => $rIn->id,
         'bulan' => 8,
+        'id_employee' => $empInternal->id,
         'nama_employee' => 'GURU INTERNAL',
         'transport' => false,
         'fee' => 100000,
@@ -414,33 +450,51 @@ test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed
     ]);
     expect($rIn->fresh()->in_out)->toBe('IN');
 
-    // 2. OUT only (transport = true)
-    $rOut = RekapHonorPerOrang::create([
+    // 2. OUT only (pelatih eksternal murni, transport = false, TIDAK dapat transport tapi TETAP OUT)
+    $rOutNoTransport = RekapHonorPerOrang::create([
         'bulan' => 8,
-        'nama' => 'PELATIH LUAR',
+        'nama' => 'PELATIH LUAR TANPA TRANSPORT',
         'pelatih_id' => 'PL-99',
     ]);
     PengajuanHonor::create([
-        'rekap_honor_per_orang_id' => $rOut->id,
+        'rekap_honor_per_orang_id' => $rOutNoTransport->id,
         'bulan' => 8,
-        'nama_employee' => 'PELATIH LUAR',
-        'transport' => true,
+        'id_employee' => null,
+        'nama_employee' => 'PELATIH LUAR TANPA TRANSPORT',
+        'transport' => false,
         'fee' => 100000,
-        'total_amount' => 160000,
+        'total_amount' => 100000,
     ]);
-    expect($rOut->fresh()->in_out)->toBe('OUT');
+    expect($rOutNoTransport->fresh()->in_out)->toBe('OUT');
 
-    // 3. Mixed IN and OUT
+    // 3. OUT only (pelatih eksternal yang terdaftar di employee dengan unit = EKSTERNAL)
+    $rOutEmpEksternal = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'PELATIH EKSTERNAL TERDAFTAR',
+        'id_employee' => $empEksternal->id,
+    ]);
+    PengajuanHonor::create([
+        'rekap_honor_per_orang_id' => $rOutEmpEksternal->id,
+        'bulan' => 8,
+        'id_employee' => $empEksternal->id,
+        'nama_employee' => 'PELATIH EKSTERNAL TERDAFTAR',
+        'transport' => false,
+        'fee' => 150000,
+        'total_amount' => 150000,
+    ]);
+    expect($rOutEmpEksternal->fresh()->in_out)->toBe('OUT');
+
+    // 4. Mixed IN and OUT (rekap yang memiliki item internal dan item eksternal)
     $rMixed = RekapHonorPerOrang::create([
         'bulan' => 8,
         'nama' => 'ORANG MULTI SUMBER',
-        'id_employee' => 2,
-        'pelatih_id' => 'PL-100',
     ]);
     PengajuanHonor::create([
         'rekap_honor_per_orang_id' => $rMixed->id,
         'bulan' => 8,
+        'id_employee' => $empInternal->id,
         'nama_employee' => 'ORANG MULTI SUMBER',
+        'source' => 'Non-Ekskur',
         'transport' => false,
         'fee' => 100000,
         'total_amount' => 100000,
@@ -448,7 +502,9 @@ test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed
     PengajuanHonor::create([
         'rekap_honor_per_orang_id' => $rMixed->id,
         'bulan' => 8,
+        'id_employee' => $empEksternal->id,
         'nama_employee' => 'ORANG MULTI SUMBER',
+        'source' => 'Ekskur',
         'transport' => true,
         'fee' => 100000,
         'total_amount' => 160000,
@@ -486,13 +542,52 @@ test('CetakHonorController allows previewing unapproved pending honor before fin
         ->and((float)$records->first()->total_amount)->toBe(400000.0);
 });
 
-test('CetakHonorController defaults to current target month following cutoff date', function () {
-    $expectedDefaultMonth = (string) Bulan::getTargetMonthForDate(now());
+test('CetakHonorController correctly maps IN and OUT for internal and external teachers', function () {
+    $empInternal = Employee::create(['nama' => 'BUDI SANTOSO', 'unit' => 'SMP']);
+    $empEksternal = Employee::create(['nama' => 'COACH ALEX', 'unit' => 'EKSTERNAL']);
 
-    $request = new Request();
-    $defaultBulan = $request->input('bulan', (string) Bulan::getTargetMonthForDate(now()));
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => $empInternal->id,
+        'nama_employee' => 'BUDI SANTOSO',
+        'unit' => 'SMP',
+        'kegiatan' => 'Lomba Akademik',
+        'fee' => 200000,
+        'transport' => false,
+        'total_amount' => 200000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
 
-    expect($defaultBulan)->toBe($expectedDefaultMonth);
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => $empEksternal->id,
+        'nama_employee' => 'COACH ALEX',
+        'unit' => 'SD',
+        'kegiatan' => 'Ekskul Basket',
+        'fee' => 150000,
+        'transport' => false, // No transport, but unit = EKSTERNAL -> must be OUT
+        'total_amount' => 150000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin Test', 'email' => 'admin_test2@test.com', 'password' => bcrypt('password')]);
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $this->actingAs($superAdmin);
+
+    $controller = new CetakHonorController();
+    $request = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+    ]);
+    $view = $controller->cetakRekap($request);
+    $records = $view->getData()['records'];
+
+    $budi = $records->firstWhere('nama_employee', 'BUDI SANTOSO');
+    $alex = $records->firstWhere('nama_employee', 'COACH ALEX');
+
+    expect($budi->in_out)->toBe('IN')
+        ->and($alex->in_out)->toBe('OUT');
 });
 
 

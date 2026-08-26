@@ -46,6 +46,14 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::dropIfExists('employee');
+    Schema::create('employee', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama')->nullable();
+        $table->string('unit')->nullable();
+        $table->timestamps();
+    });
+
     Schema::dropIfExists('organization');
     Schema::create('organization', function (Blueprint $table) {
         $table->id();
@@ -165,11 +173,17 @@ test('RekapHonorPerUnit table is configured with active TahunPelajaran filter an
 });
 
 test('subquery aggregates in_amount, out_amount, and total_amount accurately and orders Juli to Juni', function () {
+    $empSMA = \App\Models\Employee::create(['nama' => 'GURU SMA', 'unit' => 'SMA']);
+    $empSMP = \App\Models\Employee::create(['nama' => 'GURU SMP', 'unit' => 'SMP']);
+    $empTK = \App\Models\Employee::create(['nama' => 'GURU TK', 'unit' => 'TK']);
+    $empEksternal = \App\Models\Employee::create(['nama' => 'PELATIH EKSTERNAL DI SD', 'unit' => 'EKSTERNAL']);
+
     // Create pengajuan honor records for different months and units
     PengajuanHonor::create([
         'bulan' => '7', // Juli
         'tahun' => 2026,
         'unit' => 'SMA',
+        'id_employee' => $empSMA->id,
         'fee' => 100000,
         'transport' => 0,
         'total_amount' => 100000,
@@ -179,6 +193,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
         'bulan' => '7', // Juli
         'tahun' => 2026,
         'unit' => 'SMA',
+        'id_employee' => null,
         'fee' => 200000,
         'transport' => 1,
         'total_amount' => 260000,
@@ -188,50 +203,78 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
         'bulan' => '8', // Agustus
         'tahun' => 2026,
         'unit' => 'SMP',
+        'id_employee' => $empSMP->id,
         'fee' => 150000,
         'transport' => 0,
         'total_amount' => 150000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    // Eksternal di SD tanpa transport (transport = 0) -> TETAP masuk out_amount!
+    PengajuanHonor::create([
+        'bulan' => '8', // Agustus
+        'tahun' => 2026,
+        'unit' => 'SD',
+        'id_employee' => $empEksternal->id,
+        'fee' => 200000,
+        'transport' => 0,
+        'total_amount' => 200000,
         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
     ]);
     PengajuanHonor::create([
         'bulan' => '1', // Januari (second semester)
         'tahun' => 2027,
         'unit' => 'TK',
+        'id_employee' => $empTK->id,
         'fee' => 120000,
         'transport' => 0,
         'total_amount' => 120000,
         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
     ]);
-    // Record that is NOT yet approved by finance -> should NOT appear
+    // Record that is NOT yet approved by KU or Finance (e.g. DRAFT/DIAJUKAN) -> should NOT appear
     PengajuanHonor::create([
         'bulan' => '8',
         'tahun' => 2026,
         'unit' => 'SD',
+        'id_employee' => $empSMP->id,
         'fee' => 500000,
         'transport' => 0,
         'total_amount' => 500000,
-        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'status_approval' => StatusApprovalProposal::DIAJUKAN->value,
     ]);
 
     $subquery = DB::table('pengajuan_honors')
-        ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
-        ->select([
-            'bulan',
-            'tahun',
-            'unit',
-            DB::raw('SUM(CASE WHEN transport = 0 THEN fee ELSE 0 END) as in_amount'),
-            DB::raw('SUM(CASE WHEN transport = 1 THEN total_amount ELSE 0 END) as out_amount'),
-            DB::raw('SUM(total_amount) as total_amount'),
-            DB::raw("COALESCE(tahun, '') || '-' || bulan || '-' || COALESCE(unit, '') as id")
+        ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
+        ->whereIn('pengajuan_honors.status_approval', [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+            StatusApprovalProposal::DIAPPROVE_FINANCE->value
         ])
-        ->groupBy('bulan', 'tahun', 'unit');
+        ->select([
+            'pengajuan_honors.bulan',
+            'pengajuan_honors.tahun',
+            'pengajuan_honors.unit',
+            DB::raw("SUM(CASE 
+                WHEN pengajuan_honors.id_employee IS NOT NULL 
+                     AND UPPER(TRIM(COALESCE(employee.unit, ''))) != 'EKSTERNAL' 
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as in_amount"),
+            DB::raw("SUM(CASE 
+                WHEN pengajuan_honors.id_employee IS NULL 
+                     OR UPPER(TRIM(COALESCE(employee.unit, ''))) = 'EKSTERNAL' 
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as out_amount"),
+            DB::raw('SUM(pengajuan_honors.total_amount) as total_amount'),
+            DB::raw("COALESCE(pengajuan_honors.tahun, '') || '-' || pengajuan_honors.bulan || '-' || COALESCE(pengajuan_honors.unit, '') as id")
+        ])
+        ->groupBy('pengajuan_honors.bulan', 'pengajuan_honors.tahun', 'pengajuan_honors.unit');
 
     $records = PengajuanHonor::query()->fromSub($subquery, 'rekap_honor_sub')
         ->orderByRaw("CASE WHEN (bulan + 0) >= 7 THEN (bulan + 0) - 6 ELSE (bulan + 0) + 6 END ASC")
         ->get();
 
-    // 3 unique month-unit groups approved by finance: Juli SMA, Agustus SMP, Januari TK
-    expect($records)->toHaveCount(3);
+    // 4 unique month-unit groups: Juli SMA, Agustus SD, Agustus SMP, Januari TK
+    expect($records)->toHaveCount(4);
 
     // 1st record: Juli (7) SMA
     expect((string)$records[0]->bulan)->toBe('7')
@@ -240,19 +283,25 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
         ->and((float)$records[0]->out_amount)->toBe(260000.0)
         ->and((float)$records[0]->total_amount)->toBe(360000.0);
 
-    // 2nd record: Agustus (8) SMP
-    expect((string)$records[1]->bulan)->toBe('8')
-        ->and($records[1]->unit)->toBe('SMP')
-        ->and((float)$records[1]->in_amount)->toBe(150000.0)
-        ->and((float)$records[1]->out_amount)->toBe(0.0)
-        ->and((float)$records[1]->total_amount)->toBe(150000.0);
+    // Agustus records (ordered by month 8)
+    $sdRecord = $records->firstWhere('unit', 'SD');
+    expect((string)$sdRecord->bulan)->toBe('8')
+        ->and((float)$sdRecord->in_amount)->toBe(0.0)
+        ->and((float)$sdRecord->out_amount)->toBe(200000.0)
+        ->and((float)$sdRecord->total_amount)->toBe(200000.0);
 
-    // 3rd record: Januari (1) TK
-    expect((string)$records[2]->bulan)->toBe('1')
-        ->and($records[2]->unit)->toBe('TK')
-        ->and((float)$records[2]->in_amount)->toBe(120000.0)
-        ->and((float)$records[2]->out_amount)->toBe(0.0)
-        ->and((float)$records[2]->total_amount)->toBe(120000.0);
+    $smpRecord = $records->firstWhere('unit', 'SMP');
+    expect((string)$smpRecord->bulan)->toBe('8')
+        ->and((float)$smpRecord->in_amount)->toBe(150000.0)
+        ->and((float)$smpRecord->out_amount)->toBe(0.0)
+        ->and((float)$smpRecord->total_amount)->toBe(150000.0);
+
+    // Januari (1) TK
+    $tkRecord = $records->firstWhere('unit', 'TK');
+    expect((string)$tkRecord->bulan)->toBe('1')
+        ->and((float)$tkRecord->in_amount)->toBe(120000.0)
+        ->and((float)$tkRecord->out_amount)->toBe(0.0)
+        ->and((float)$tkRecord->total_amount)->toBe(120000.0);
 });
 
 test('CetakHonorController sorts per-individu records by nama_employee ascending', function () {

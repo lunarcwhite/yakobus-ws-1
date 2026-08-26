@@ -51,20 +51,31 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             : "CONCAT(COALESCE(tahun, ''), '-', bulan, '-', COALESCE(unit, ''))";
 
         $subquery = DB::table('pengajuan_honors')
-            ->whereIn('status_approval', [
+            ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
+            ->whereIn('pengajuan_honors.status_approval', [
                 StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
                 StatusApprovalProposal::DIAPPROVE_FINANCE->value
             ])
             ->select([
-                'bulan',
-                'tahun',
-                'unit',
-                DB::raw('SUM(CASE WHEN transport = 0 THEN fee ELSE 0 END) as in_amount'),
-                DB::raw('SUM(CASE WHEN transport = 1 THEN total_amount ELSE 0 END) as out_amount'),
-                DB::raw('SUM(total_amount) as total_amount'),
+                'pengajuan_honors.bulan',
+                'pengajuan_honors.tahun',
+                'pengajuan_honors.unit',
+                DB::raw("SUM(CASE 
+                    WHEN pengajuan_honors.id_employee IS NOT NULL 
+                         AND UPPER(TRIM(COALESCE(employee.unit, ''))) != 'EKSTERNAL' 
+                    THEN pengajuan_honors.total_amount 
+                    ELSE 0 
+                END) as in_amount"),
+                DB::raw("SUM(CASE 
+                    WHEN pengajuan_honors.id_employee IS NULL 
+                         OR UPPER(TRIM(COALESCE(employee.unit, ''))) = 'EKSTERNAL' 
+                    THEN pengajuan_honors.total_amount 
+                    ELSE 0 
+                END) as out_amount"),
+                DB::raw('SUM(pengajuan_honors.total_amount) as total_amount'),
                 DB::raw("{$concatExpr} as id")
             ])
-            ->groupBy('bulan', 'tahun', 'unit');
+            ->groupBy('pengajuan_honors.bulan', 'pengajuan_honors.tahun', 'pengajuan_honors.unit');
 
         $eloquentQuery = \App\Models\PengajuanHonor::query()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->fromSub($subquery, 'rekap_honor_sub');
         $eloquentQuery->getModel()->setTable('rekap_honor_sub');
