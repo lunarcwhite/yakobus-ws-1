@@ -186,7 +186,7 @@ class PengajuanPencairanAnggaranForm
                                         ->required(),
                                     TextInput::make('no_rekening')
                                         ->label('No Rekening')
-                                        ->numeric()
+                                        ->extraInputAttributes(['inputmode' => 'numeric'])
                                         ->required(),
                                 ],
                                 default => [],

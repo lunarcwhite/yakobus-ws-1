@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
@@ -16,6 +17,32 @@ class IfJenisPengajuanPencairanAnggaranIsTransfer extends Model
         'no_rekening',
         'invoice_pembayaran',
     ];
+
+    protected function noRekening(): Attribute
+    {
+        return Attribute::make(
+            get: function ($value) {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                $str = (string) $value;
+                if (is_numeric($value) && stripos($str, 'e') !== false) {
+                    return sprintf('%.0f', (float) $value);
+                }
+                return $str;
+            },
+            set: function ($value) {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                $str = (string) $value;
+                if (is_numeric($value) && stripos($str, 'e') !== false) {
+                    return sprintf('%.0f', (float) $value);
+                }
+                return $str;
+            }
+        );
+    }
 
     protected static function booted(): void
     {

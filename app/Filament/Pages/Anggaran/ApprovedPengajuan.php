@@ -135,7 +135,11 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
 
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer) return null;
-                        return "{$transfer->no_rekening} - {$transfer->atas_nama} ";
+                        $noRekening = $transfer->no_rekening;
+                        if (is_numeric($noRekening) && stripos((string) $noRekening, 'e') !== false) {
+                            $noRekening = sprintf('%.0f', (float) $noRekening);
+                        }
+                        return "{$noRekening} - {$transfer->atas_nama} ";
                     })
                     ->hidden(function () {
                         if ($this->activeTab == "Cash") {
