@@ -34,6 +34,11 @@ class PerencanaanBerulang extends Page implements HasTable
 
     protected static ?string $title = 'Perencanaan Berulang';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public function table(Table $table): Table
     {
         $multiTanggalStatuses = [
