@@ -560,7 +560,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     {
         try {
             [$ekskur, $akademik, $bpn] = DB::transaction(function () {
-                return [EkskurHonorImporter::import([]), BinaPrestasiAkademikHonorImporter::import(), BinaPrestasiNonAkademikHonorImporter::import()];
+                return [
+                    EkskurHonorImporter::import([]),
+                    BinaPrestasiAkademikHonorImporter::import(),
+                    BinaPrestasiNonAkademikHonorImporter::import()
+                ];
             });
             Notification::make()->title('Berhasil disinkronisasi')
                 ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan.")
