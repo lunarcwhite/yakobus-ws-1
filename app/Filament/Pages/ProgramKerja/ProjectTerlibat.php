@@ -39,10 +39,12 @@ class ProjectTerlibat extends Page implements HasActions, HasTable
     {
         $user = Auth::user();
         $query = Aktor::query();
-        if ($user->hasRole('PIC')) {
-            $query = $query->where('id_employee', $user->employee->id);
+        if ($user?->hasRole('PIC')) {
+            $employeeId = $user?->employee?->id;
+            $query = $employeeId ? $query->where('id_employee', $employeeId) : $query->whereRaw('1 = 0');
         } else {
-            $query = $query->where('unit_bagian_terkait', $user->organization->nama_organization);
+            $orgName = $user?->organization?->nama_organization;
+            $query = $orgName ? $query->where('unit_bagian_terkait', $orgName) : $query->whereRaw('1 = 0');
         }
         return $table
             ->query(
