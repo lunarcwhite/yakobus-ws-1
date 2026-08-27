@@ -174,8 +174,16 @@ class EkskurHonorImporter
                     $approvedKuDate = \Carbon\Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
-                    // Check if record already exists locally by monitoring_id
-                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)->first();
+                    // Check if record already exists locally by composite key: monitoring_id + coach
+                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)
+                        ->where(function ($q) use ($pelatihId, $row) {
+                            if ($pelatihId) {
+                                $q->where('pelatih_id', $pelatihId);
+                            } else {
+                                $q->where('guru_pendukung_api', $row['guru_aktor_pendukung']);
+                            }
+                        })
+                        ->first();
 
                     if ($existingLocal) {
                         $status = $existingLocal->pengajuanHonor?->status_approval;

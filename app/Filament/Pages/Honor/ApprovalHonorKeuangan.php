@@ -265,7 +265,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             $monitoringId = $record->honorable->monitoring_id;
                             if ($monitoringId) {
                                 $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id, honorable: $record->honorable);
+                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
                                 $record->honorable->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
                             }
                         }
@@ -355,7 +355,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 $monitoringId = $record->honorable->monitoring_id;
                                 if ($monitoringId) {
                                     $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore, pelatihId: $record->honorable->pelatih_id, honorable: $record->honorable);
+                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore, honorable: $record->honorable);
                                     $record->honorable->update(['api_approval_status' => 'reject_finance', 'catatan_reject_api' => $data['catatan']]);
                                 }
                             }
@@ -385,13 +385,19 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->modalHeading('Approve Pengajuan Honor Terpilih')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui seluruh pengajuan honor terpilih?')
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $records->each(function (PengajuanHonor $record) {
+                            $syncedWs2 = [];
+
+                            $records->each(function (PengajuanHonor $record) use (&$syncedWs2) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                                     if (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik) {
                                         $monitoringId = $record->honorable->monitoring_id;
                                         if ($monitoringId) {
-                                            $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, pelatihId: $record->honorable->pelatih_id, honorable: $record->honorable);
+                                            $syncKey = get_class($record->honorable) . '_' . $monitoringId;
+                                            if (!isset($syncedWs2[$syncKey])) {
+                                                $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
+                                                $syncedWs2[$syncKey] = true;
+                                            }
                                             $record->honorable->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
                                         }
                                     }
@@ -424,7 +430,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->defaultSort('bulan', 'asc');
     }
 
-    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?string $pelatihId = null, ?object $honorable = null): void
+    private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?object $honorable = null): void
     {
         if ($honorable instanceof HonorBinaPrestasiNonAkademik) {
             $path = '/ws1/laporan-kehadiran/approve-bpn';
@@ -446,8 +452,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     'status_before' => $statusBefore,
                     'status' => $status,
                     'catatan_reject' => $catatanReject,
-                    'pelatih_id' => $pelatihId,
-                ]));
+                ], fn($v) => !is_null($v) && $v !== ''));
 
             if (!$response->successful()) {
                 throw new \Exception('API WS-2 mengembalikan status error: ' . $response->status() . ' - ' . $response->body());
