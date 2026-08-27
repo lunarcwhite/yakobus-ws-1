@@ -47,8 +47,8 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
     public function table(Table $table): Table
     {
         $concatExpr = DB::connection()->getDriverName() === 'sqlite'
-            ? "COALESCE(tahun, '') || '-' || bulan || '-' || COALESCE(unit, '')"
-            : "CONCAT(COALESCE(tahun, ''), '-', bulan, '-', COALESCE(unit, ''))";
+            ? "COALESCE(pengajuan_honors.tahun, '') || '-' || pengajuan_honors.bulan || '-' || COALESCE(pengajuan_honors.unit, '')"
+            : "CONCAT(COALESCE(pengajuan_honors.tahun, ''), '-', pengajuan_honors.bulan, '-', COALESCE(pengajuan_honors.unit, ''))";
 
         $subquery = DB::table('pengajuan_honors')
             ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
@@ -77,9 +77,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ])
             ->groupBy('pengajuan_honors.bulan', 'pengajuan_honors.tahun', 'pengajuan_honors.unit');
 
-        $eloquentQuery = \App\Models\PengajuanHonor::query()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->fromSub($subquery, 'rekap_honor_sub');
-        $eloquentQuery->getModel()->setTable('rekap_honor_sub');
-        $eloquentQuery->getModel()->setKeyName('id');
+        $eloquentQuery = \App\Models\RekapHonorPerUnitSub::query()->fromSub($subquery, 'rekap_honor_sub');
 
         return $table
             ->query($eloquentQuery)
