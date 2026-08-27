@@ -118,5 +118,36 @@ class AppServiceProvider extends ServiceProvider
                 $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
             }
         }
+
+        // Null-safe visibility closures for Filament soft-delete actions
+        \Filament\Actions\DeleteAction::configureUsing(function (\Filament\Actions\DeleteAction $action): void {
+            $action->hidden(static function (?\Illuminate\Database\Eloquent\Model $record): bool {
+                if (! $record || ! method_exists($record, 'trashed')) {
+                    return false;
+                }
+
+                return $record->trashed();
+            });
+        });
+
+        \Filament\Actions\RestoreAction::configureUsing(function (\Filament\Actions\RestoreAction $action): void {
+            $action->visible(static function (?\Illuminate\Database\Eloquent\Model $record): bool {
+                if (! $record || ! method_exists($record, 'trashed')) {
+                    return false;
+                }
+
+                return $record->trashed();
+            });
+        });
+
+        \Filament\Actions\ForceDeleteAction::configureUsing(function (\Filament\Actions\ForceDeleteAction $action): void {
+            $action->visible(static function (?\Illuminate\Database\Eloquent\Model $record): bool {
+                if (! $record || ! method_exists($record, 'trashed')) {
+                    return false;
+                }
+
+                return $record->trashed();
+            });
+        });
     }
 }
