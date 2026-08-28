@@ -85,6 +85,7 @@ class DashboardPenjadwalan extends Page
     protected function getFooterWidgets(): array
     {
         return [
+            \App\Filament\Widgets\Penjadwalan\PenjadwalanStatsOverview::class,
             ConflictMatrixWidget::class,
             JpMingguanTableWidget::class,
             JpKelasStatusTableWidget::class,
