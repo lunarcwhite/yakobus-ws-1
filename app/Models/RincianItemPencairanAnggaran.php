@@ -20,6 +20,7 @@ class RincianItemPencairanAnggaran extends Model
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('pengajuanPencairanAnggaran'));
 
         static::saved(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->updateParentTotal();
             $model->clearBudgetCache();
 
@@ -29,13 +30,17 @@ class RincianItemPencairanAnggaran extends Model
                 if ($oldParentId) {
                     $oldParent = PengajuanPencairanAnggaran::withoutGlobalScopes()->find($oldParentId);
                     if ($oldParent) {
-                        $oldParent->update(['total_pencairan' => $oldParent->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan')]);
+                        $oldTotal = (float) $oldParent->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan');
+                        if ((float) $oldParent->total_pencairan !== $oldTotal) {
+                            $oldParent->update(['total_pencairan' => $oldTotal]);
+                        }
                     }
                 }
             }
         });
 
         static::deleted(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->updateParentTotal();
             $model->clearBudgetCache();
         });
@@ -43,10 +48,13 @@ class RincianItemPencairanAnggaran extends Model
 
     public function updateParentTotal()
     {
-        if ($this->pengajuanPencairanAnggaran) {
-            $total = $this->pengajuanPencairanAnggaran->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan');
-            $this->pengajuanPencairanAnggaran->update(['total_pencairan' => $total]);
-            \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($this->pengajuanPencairanAnggaran);
+        $parent = $this->pengajuanPencairanAnggaran;
+        if ($parent) {
+            $total = (float) $parent->rincianItemPencairanAnggaran()->sum('jumlah_pengajuan');
+            if ((float) $parent->total_pencairan !== $total) {
+                $parent->update(['total_pencairan' => $total]);
+            }
+            \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($parent);
         }
     }
 

@@ -65,5 +65,13 @@ class CashIn extends Model
                 $model->no_lpj = \App\Utils\Kwitansi\KwitansiGenerator::generateForCashIn($model);
             }
         });
+
+        static::saved(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
+        });
+
+        static::deleted(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
+        });
     }
 }

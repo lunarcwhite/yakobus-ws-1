@@ -17,6 +17,13 @@ use Filament\Notifications\Notification;
 
 class ViewPencairan extends ViewRecord
 {
+    protected static array $pencairanSummaryCache = [];
+
+    public static function clearSummaryCache(): void
+    {
+        static::$pencairanSummaryCache = [];
+    }
+
     protected $listeners = [
         'refreshPencairan' => 'refreshData',
         'refreshHonor' => 'refreshData',
@@ -24,7 +31,141 @@ class ViewPencairan extends ViewRecord
 
     public function refreshData()
     {
+        static::clearSummaryCache();
+        \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
         $this->record->refresh();
+    }
+
+    public static function getPencairanSummary($record): array
+    {
+        $recordId = $record instanceof \App\Models\TanggalPelaksanaanKegiatan ? $record->id : (int) $record;
+        if (!$recordId) {
+            return [
+                'budget_plan' => 0.0,
+                'draft_pengajuan' => 0.0,
+                'pengajuan_pencairan' => 0.0,
+                'approved' => 0.0,
+                'budget_left' => 0.0,
+                'realisasi_cash' => 0.0,
+                'belum_diambil_cash' => 0.0,
+                'realisasi_transfer' => 0.0,
+                'belum_ditransfer' => 0.0,
+                'honor_total' => 0.0,
+                'honor_approved' => 0.0,
+            ];
+        }
+
+        if (isset(static::$pencairanSummaryCache[$recordId])) {
+            return static::$pencairanSummaryCache[$recordId];
+        }
+
+        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan ? $record : \App\Models\TanggalPelaksanaanKegiatan::find($recordId);
+        if (!$event) {
+            return static::$pencairanSummaryCache[$recordId] = [
+                'budget_plan' => 0.0,
+                'draft_pengajuan' => 0.0,
+                'pengajuan_pencairan' => 0.0,
+                'approved' => 0.0,
+                'budget_left' => 0.0,
+                'realisasi_cash' => 0.0,
+                'belum_diambil_cash' => 0.0,
+                'realisasi_transfer' => 0.0,
+                'belum_ditransfer' => 0.0,
+                'honor_total' => 0.0,
+                'honor_approved' => 0.0,
+            ];
+        }
+
+        // 1. Total Budget Plan
+        $budgetPlan = (float) $event->anggaranProgramKerja()->sum('total_budget_line');
+
+        // 2. Pencairan aggregates per status & jenis
+        $pencairanRows = \App\Models\PengajuanPencairanAnggaran::where('id_tanggal_pelaksanaan_kegiatan', $recordId)
+            ->with(['ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer'])
+            ->get();
+
+        $canEditStatuses = StatusApprovalPencairanAnggaran::canEdit();
+        $draftPengajuan = 0.0;
+        $pengajuanPencairan = 0.0;
+        $approved = 0.0;
+        $totalPencairan = 0.0;
+        $approvedCash = 0.0;
+        $approvedTransfer = 0.0;
+        $realisasiTransfer = 0.0;
+
+        foreach ($pencairanRows as $p) {
+            $nominal = (float) $p->total_pencairan;
+            $status = $p->status_approval;
+            $totalPencairan += $nominal;
+
+            if (in_array($status, $canEditStatuses, true)) {
+                $draftPengajuan += $nominal;
+            }
+
+            if ($status === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE) {
+                $pengajuanPencairan += $nominal;
+            }
+
+            if ($status === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
+                $approved += $nominal;
+
+                if ($p->jenis_pencairan_anggaran === 'Cash') {
+                    $approvedCash += $nominal;
+                } elseif (in_array($p->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])) {
+                    $approvedTransfer += $nominal;
+                }
+            }
+
+            if (in_array($p->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])) {
+                if ($p->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer) {
+                    $realisasiTransfer += $nominal;
+                }
+            }
+        }
+
+        // 3. Realisasi Cash (PengajuanAnggaranDiambil)
+        $pencairanIds = $pencairanRows->pluck('id')->all();
+        $realisasiCash = 0.0;
+        if (!empty($pencairanIds)) {
+            $realisasiCash = (float) \App\Models\PengajuanAnggaranDiambil::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_anggaran_yang_diambil');
+        }
+
+        $belumDiambilCash = max(0.0, $approvedCash - $realisasiCash);
+
+        // 4. Belum Ditransfer
+        $transferredApproved = 0.0;
+        foreach ($pencairanRows as $p) {
+            if (in_array($p->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])
+                && $p->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE
+                && $p->ifJenisPengajuanPencairanAnggaranIsTransfer?->pengajuanAnggaranTransfer
+            ) {
+                $transferredApproved += (float) $p->total_pencairan;
+            }
+        }
+        $belumDitransfer = max(0.0, $approvedTransfer - $transferredApproved);
+
+        // 5. Honor totals
+        $honorRows = $event->rincianHonor()->with('pengajuanHonor')->get();
+        $honorTotal = (float) $honorRows->sum('jumlah_honor');
+        $honorApproved = (float) $honorRows->filter(function ($h) {
+            return $h->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE;
+        })->sum('jumlah_honor');
+
+        $budgetLeft = $budgetPlan - $totalPencairan - $honorTotal;
+
+        return static::$pencairanSummaryCache[$recordId] = [
+            'budget_plan' => $budgetPlan,
+            'draft_pengajuan' => $draftPengajuan,
+            'pengajuan_pencairan' => $pengajuanPencairan,
+            'approved' => $approved,
+            'budget_left' => $budgetLeft,
+            'realisasi_cash' => $realisasiCash,
+            'belum_diambil_cash' => $belumDiambilCash,
+            'realisasi_transfer' => $realisasiTransfer,
+            'belum_ditransfer' => $belumDitransfer,
+            'honor_total' => $honorTotal,
+            'honor_approved' => $honorApproved,
+        ];
     }
 
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
@@ -59,39 +200,25 @@ class ViewPencairan extends ViewRecord
                     ->schema([
                         TextEntry::make('budget_plan')
                             ->color('primary')
-                            ->state(function ($record) {
-                                return $record->anggaranProgramKerja()->sum('total_budget_line');
-                            })
-                            ->money('IDR', locale: 'id')
-                            ->default('tes'),
+                            ->state(fn($record) => static::getPencairanSummary($record)['budget_plan'])
+                            ->money('IDR', locale: 'id'),
                         TextEntry::make('draft_pengajuan')
                             ->color('gray')
                             ->label('Draft / Rejected')
-                            ->state(function ($record) {
-                                return $record->pengajuanPencairanAnggaran()->whereIn('status_approval', StatusApprovalPencairanAnggaran::canEdit())->sum('total_pencairan');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['draft_pengajuan'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('pengajuan_pencairan')
                             ->color('info')
                             ->label('Submitted')
-                            ->state(function ($record) {
-                                return $record->pengajuanPencairanAnggaran()->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)->sum('total_pencairan');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['pengajuan_pencairan'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('approved')
                             ->color('success')
                             ->label('Approved')
-                            ->state(function ($record) {
-                                return $record->pengajuanPencairanAnggaran()->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)->sum('total_pencairan');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['approved'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('budget_left')
-                            ->state(function ($record) {
-                                $total = $record->anggaranProgramKerja()->sum('total_budget_line');
-                                $terpakaiPencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
-                                $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
-                                return $total - $terpakaiPencairan - $terpakaiHonor;
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['budget_left'])
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
@@ -102,55 +229,22 @@ class ViewPencairan extends ViewRecord
                         TextEntry::make('realisasi_cash')
                             ->label('Total Budget Diambil (Cash)')
                             ->color('success')
-                            ->state(function ($record) {
-                                return \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($record) {
-                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id);
-                                })->sum('jumlah_anggaran_yang_diambil');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['realisasi_cash'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('belum_diambil_cash')
                             ->label('Belum Diambil (Cash)')
                             ->color('warning')
-                            ->state(function ($record) {
-                                $approvedCash = $record->pengajuanPencairanAnggaran()
-                                    ->where('jenis_pencairan_anggaran', 'Cash')
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                                    ->sum('total_pencairan');
-
-                                $takenCash = \App\Models\PengajuanAnggaranDiambil::whereHas('pengajuanPencairanAnggaran', function ($q) use ($record) {
-                                    $q->where('id_tanggal_pelaksanaan_kegiatan', $record->id);
-                                })->sum('jumlah_anggaran_yang_diambil');
-
-                                return max(0, $approvedCash - $takenCash);
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['belum_diambil_cash'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('realisasi_transfer')
                             ->label('Total Budget Ditransfer')
                             ->color('success')
-                            ->state(function ($record) {
-                                return \App\Models\PengajuanPencairanAnggaran::where('id_tanggal_pelaksanaan_kegiatan', $record->id)
-                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                                    ->whereHas('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer')
-                                    ->sum('total_pencairan');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['realisasi_transfer'])
                             ->money('IDR', locale: 'id'),
                         TextEntry::make('belum_ditransfer')
                             ->label('Belum Ditransfer')
                             ->color('warning')
-                            ->state(function ($record) {
-                                $approvedTransfer = $record->pengajuanPencairanAnggaran()
-                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                                    ->sum('total_pencairan');
-
-                                $transferred = $record->pengajuanPencairanAnggaran()
-                                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                                    ->whereHas('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer')
-                                    ->sum('total_pencairan');
-
-                                return max(0, $approvedTransfer - $transferred);
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['belum_ditransfer'])
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
@@ -161,21 +255,13 @@ class ViewPencairan extends ViewRecord
                         TextEntry::make('honor_total')
                             ->label('Terdata')
                             ->color('info')
-                            ->state(function ($record) {
-                                return $record->rincianHonor()->sum('jumlah_honor');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['honor_total'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('honor_approved')
                             ->label('Approved')
                             ->color('success')
-                            ->state(function ($record) {
-                                return $record->rincianHonor()
-                                    ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
-                                    })
-                                    ->sum('jumlah_honor');
-                            })
+                            ->state(fn($record) => static::getPencairanSummary($record)['honor_approved'])
                             ->money('IDR', locale: 'id')
                             ->suffixAction(
                                 Action::make('go_to_honor')

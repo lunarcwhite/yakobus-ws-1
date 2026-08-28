@@ -40,6 +40,7 @@ class HonorNonEkskur extends Model
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
 
         static::saved(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $orgId = $model->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
             $unitName = $model->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization;
 
@@ -78,6 +79,7 @@ class HonorNonEkskur extends Model
         });
 
         static::deleted(function ($record) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $record->pengajuanHonor()?->delete();
 
             if ($record->bukti && Storage::disk('public')->exists($record->bukti)) {
