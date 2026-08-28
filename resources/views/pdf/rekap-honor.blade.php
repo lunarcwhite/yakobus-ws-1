@@ -197,7 +197,7 @@
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAPITULASI LAPORAN HONOR {{ $format === 'per-individu' ? 'PER INDIVIDU' : 'PER KEGIATAN' }}</h4>
-            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }} | STATUS: {{ $status ?? 'Semua' }}</p>
+            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }} | STATUS: {{ $status ?? 'Semua' }} | KATEGORI: {{ $in_out ?? 'Semua' }}</p>
         </div>
     </div>
 

@@ -325,6 +325,15 @@
                             <option value="pending_finance" {{ ($filterStatus ?? '') === 'pending_finance' ? 'selected' : '' }}>Menunggu Approval Keuangan (Pending)</option>
                         </select>
                     </div>
+
+                    <div class="form-group">
+                        <label for="in_out">Kategori (IN / OUT)</label>
+                        <select name="in_out" id="in_out">
+                            <option value="all" {{ ($filterInOut ?? 'all') === 'all' ? 'selected' : '' }}>Semua (IN & OUT)</option>
+                            <option value="IN" {{ ($filterInOut ?? '') === 'IN' ? 'selected' : '' }}>Hanya IN (Internal)</option>
+                            <option value="OUT" {{ ($filterInOut ?? '') === 'OUT' ? 'selected' : '' }}>Hanya OUT (Eksternal)</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="btn-container">
@@ -493,6 +502,9 @@
             if (document.getElementById('status')) {
                 document.getElementById('status').value = 'all_active';
             }
+            if (document.getElementById('in_out')) {
+                document.getElementById('in_out').value = 'all';
+            }
             document.getElementById('filterForm').submit();
         }
 
@@ -502,12 +514,14 @@
             const organization = document.getElementById('organization').value;
             const bulan = document.getElementById('bulan').value;
             const status = document.getElementById('status') ? document.getElementById('status').value : 'all_active';
+            const in_out = document.getElementById('in_out') ? document.getElementById('in_out').value : 'all';
 
             const url = new URL(form.action);
             url.searchParams.set('format', format);
             url.searchParams.set('organization', organization);
             url.searchParams.set('bulan', bulan);
             url.searchParams.set('status', status);
+            url.searchParams.set('in_out', in_out);
             url.searchParams.set('cetak', 'pdf');
 
             window.open(url.toString(), '_blank');
