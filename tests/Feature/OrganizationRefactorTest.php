@@ -299,3 +299,38 @@ test('CreateUserForEmployee service synchronizes organization to user and employ
         ->and($emp->organizations->first()->id)->toBe($org->id);
 });
 
+test('User and Employee models support singular organization relation for with and whereHas queries', function () {
+    $org = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'Unit Eager']));
+    $user = User::create([
+        'name' => 'User Eager',
+        'email' => 'eager@test.com',
+        'password' => bcrypt('secret'),
+    ]);
+    $emp = Employee::create([
+        'nama' => 'Employee Eager',
+        'email' => 'eager.emp@test.com',
+    ]);
+
+    $user->organizations()->attach($org->id);
+    $emp->organizations()->attach($org->id);
+
+    // Eager loading with('organization') on User
+    $loadedUser = User::with('organization')->find($user->id);
+    expect($loadedUser)->not->toBeNull()
+        ->and($loadedUser->relationLoaded('organization'))->toBeTrue();
+
+    // Querying whereHas('organization') on User
+    $userCount = User::whereHas('organization', fn($q) => $q->where('nama_organization', 'Unit Eager'))->count();
+    expect($userCount)->toBe(1);
+
+    // Eager loading with('organization') on Employee
+    $loadedEmp = Employee::with('organization')->find($emp->id);
+    expect($loadedEmp)->not->toBeNull()
+        ->and($loadedEmp->relationLoaded('organization'))->toBeTrue();
+
+    // Querying whereHas('organization') on Employee
+    $empCount = Employee::whereHas('organization', fn($q) => $q->where('nama_organization', 'Unit Eager'))->count();
+    expect($empCount)->toBe(1);
+});
+
+

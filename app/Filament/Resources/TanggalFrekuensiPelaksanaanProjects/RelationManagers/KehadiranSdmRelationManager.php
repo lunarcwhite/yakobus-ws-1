@@ -22,7 +22,7 @@ class KehadiranSdmRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->employee->id == $this->ownerRecord->id_employee || auth()->user()->hasRole('SUPER_ADMIN')) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
         return true;

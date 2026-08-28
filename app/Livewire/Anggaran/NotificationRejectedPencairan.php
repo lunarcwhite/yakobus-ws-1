@@ -38,9 +38,11 @@ class NotificationRejectedPencairan extends Component
     {
         $user = Auth::user();
 
-        if (!$user || !$user->hasRole(['PIC_EVENT'])) {
+        if (!$user || !$user->hasRole(['PIC_EVENT']) || !$user->employee) {
             return collect();
         }
+
+        $employeeId = $user->employee->id;
 
         return PengajuanPencairanAnggaran::with([
             'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -48,8 +50,8 @@ class NotificationRejectedPencairan extends Component
         ])
             ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
             ->latest('rejected_at')
-            ->whereHas('tanggalPelaksanaanKegiatan', function ($q) {
-                $q->where('id_employee', auth()->user()->employee->id);
+            ->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($employeeId) {
+                $q->where('id_employee', $employeeId);
             })
             ->get();
     }
