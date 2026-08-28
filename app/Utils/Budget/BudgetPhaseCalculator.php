@@ -303,19 +303,19 @@ class BudgetPhaseCalculator
         $query = \App\Models\PengajuanHonor::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
-            ->whereIn('honorable_id', function ($q) use ($eventId) {
+            ->whereIn('honorable_id', function ($q) use ($eventId, $excludeBos, $onlyBos) {
                 $q->select('id')->from('rincian_honor')->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+
+                if ($excludeBos || $onlyBos) {
+                    $q->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
+                        $sq->select('id')->from('anggaran_program_kerja');
+                        self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                    });
+                }
             });
 
         if ($approvedOnly) {
             $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
-        }
-
-        if ($excludeBos || $onlyBos) {
-            $query->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
-                $sq->select('id')->from('anggaran_program_kerja');
-                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-            });
         }
 
         return (float) $query->sum('total_amount');

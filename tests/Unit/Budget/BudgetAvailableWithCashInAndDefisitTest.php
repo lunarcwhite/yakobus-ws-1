@@ -303,7 +303,18 @@ beforeEach(function () {
             $table->id();
             $table->string('honorable_type')->nullable();
             $table->unsignedBigInteger('honorable_id')->nullable();
+            $table->string('bulan')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('unit')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->decimal('fee', 15, 2)->default(0);
+            $table->boolean('transport')->default(false);
             $table->decimal('total_amount', 15, 2)->default(0);
+            $table->string('source')->nullable();
+            $table->string('tanggal')->nullable();
+            $table->integer('tahun')->nullable();
             $table->integer('status_approval')->default(1);
             $table->timestamps();
         });
@@ -404,6 +415,69 @@ test('BudgetPhaseCalculator calculates net persiapan budget considering cash in 
     // Net Persiapan = Gross (5.000.000) - CashIn (1.000.000) + Defisit (250.000) = 4.250.000
     $netPersiapan = BudgetPhaseCalculator::getNetPersiapanBudgetTotal($event);
     expect($netPersiapan)->toBe(4250000.0);
+});
+
+test('BudgetPhaseCalculator calculates honor budget correctly with BOS and non-BOS filtering without column errors', function () {
+    $sumberSpp = \App\Models\SumberDana::create(['slug' => 'spp']);
+    $sumberBos = \App\Models\SumberDana::create(['slug' => 'bos']);
+
+    $org = Organization::create(['nama_organization' => 'Unit Honor', 'anggaran_organization' => 50000000]);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'nama_program_kerja' => 'Proker Honor']);
+    $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Honor']);
+
+    $anggaranSpp = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_sumber_dana' => $sumberSpp->id,
+        'harga_satuan' => 1000000,
+        'total_budget_line' => 1000000,
+    ]);
+
+    $anggaranBos = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_sumber_dana' => $sumberBos->id,
+        'harga_satuan' => 500000,
+        'total_budget_line' => 500000,
+    ]);
+
+    $rincianSpp = \App\Models\HonorNonEkskur::withoutEvents(fn() => \App\Models\HonorNonEkskur::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_anggaran_program_kerja' => $anggaranSpp->id,
+        'jumlah_honor' => 1000000,
+    ]));
+
+    $rincianBos = \App\Models\HonorNonEkskur::withoutEvents(fn() => \App\Models\HonorNonEkskur::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_anggaran_program_kerja' => $anggaranBos->id,
+        'jumlah_honor' => 500000,
+    ]));
+
+    \App\Models\PengajuanHonor::withoutEvents(fn() => \App\Models\PengajuanHonor::create([
+        'honorable_type' => \App\Models\HonorNonEkskur::class,
+        'honorable_id' => $rincianSpp->id,
+        'total_amount' => 1000000,
+        'status_approval' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]));
+
+    \App\Models\PengajuanHonor::withoutEvents(fn() => \App\Models\PengajuanHonor::create([
+        'honorable_type' => \App\Models\HonorNonEkskur::class,
+        'honorable_id' => $rincianBos->id,
+        'total_amount' => 500000,
+        'status_approval' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]));
+
+    // All sources
+    $totalAll = BudgetPhaseCalculator::getHonorBudget($event, excludeBos: false, onlyBos: false);
+    expect($totalAll)->toBe(1500000.0);
+
+    // Exclude BOS (only SPP)
+    $totalExcludeBos = BudgetPhaseCalculator::getHonorBudget($event, excludeBos: true, onlyBos: false);
+    expect($totalExcludeBos)->toBe(1000000.0);
+
+    // Only BOS
+    $totalOnlyBos = BudgetPhaseCalculator::getHonorBudget($event, excludeBos: false, onlyBos: true);
+    expect($totalOnlyBos)->toBe(500000.0);
 });
 
 test('SisaBudgetHelper restores available budget when Cash In is returned', function () {

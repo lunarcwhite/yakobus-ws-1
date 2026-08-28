@@ -31,9 +31,9 @@ class Dashboard extends BaseDashboard
     protected function getHeaderWidgets(): array
     {
         return [
+            AccountWidget::class,
             \App\Filament\Widgets\Scorecard\ScorecardStatsWidget::class,
             RejectedByExecutiveDirectorWarning::class,
-            AccountWidget::class,
             TujuanStrategisOverviewWidget::class,
             ProkerPerUnitChart::class,
             TujuanStrategisDetailWidget::class,
