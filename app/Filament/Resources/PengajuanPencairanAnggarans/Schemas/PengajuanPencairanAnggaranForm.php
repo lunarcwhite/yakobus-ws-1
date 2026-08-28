@@ -91,23 +91,71 @@ class PengajuanPencairanAnggaranForm
                         Select::make('id_anggaran')
                             ->label('Item Budget')
                             ->live()
-                            ->options(function () use ($idEvent) {
-                                return AnggaranProgramKerja::query()
-                                    ->where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-                                    ->with('itemAnggaran')
-                                    ->get()
-                                    ->mapWithKeys(fn($apk) => [
-                                        $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "")
-                                    ]);
-                            })
-                            ->afterStateUpdated(function ($state, $set) {
-
-                                $budget = AnggaranProgramKerja::find($state);
-                                if ($budget) {
-                                    return $set('jumlah_pengajuan', $budget->total_budget_line);
+                            ->options(function (Get $get) use ($idEvent) {
+                                if (!$idEvent) {
+                                    return [];
                                 }
 
-                                return false;
+                                $currentDetailId = $get('id');
+                                $currentAnggaranId = $get('id_anggaran');
+
+                                // Ambil semua id_anggaran yang sudah dipilih di baris repeater lain
+                                $allRepeaterItems = $get('../../rincianItemPencairanAnggaran') ?? [];
+                                $selectedOtherIds = collect($allRepeaterItems)
+                                    ->pluck('id_anggaran')
+                                    ->filter()
+                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn ($id) => (int) $id)
+                                    ->all();
+
+                                $batch = \App\Utils\Budget\SisaBudgetHelper::getSisaBudgetUmumBatch($idEvent, $currentDetailId);
+
+                                $options = [];
+                                foreach ($batch as $angId => $item) {
+                                    // Sembunyikan item budget yang sudah dipilih di baris lain
+                                    if (in_array((int) $angId, $selectedOtherIds, true)) {
+                                        continue;
+                                    }
+
+                                    if ($item['sisa'] > 0 || (string) $angId === (string) $currentAnggaranId) {
+                                        $apk = $item['model'];
+                                        $nama = ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "");
+                                        $options[$angId] = $nama . " (Sisa: Rp " . number_format($item['sisa'], 0, ',', '.') . ")";
+                                    }
+                                }
+
+                                return $options;
+                            })
+                            ->disableOptionWhen(function (string $value, Get $get) {
+                                $currentAnggaranId = $get('id_anggaran');
+                                $allRepeaterItems = $get('../../rincianItemPencairanAnggaran') ?? [];
+                                $selectedOtherIds = collect($allRepeaterItems)
+                                    ->pluck('id_anggaran')
+                                    ->filter()
+                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn ($id) => (int) $id)
+                                    ->all();
+
+                                return in_array((int) $value, $selectedOtherIds, true);
+                            })
+                            ->helperText(function (Get $get) {
+                                $idAnggaran = $get('id_anggaran');
+                                if (!$idAnggaran) {
+                                    return null;
+                                }
+                                $currentDetailId = $get('id');
+                                $sisa = \App\Utils\Budget\SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $idAnggaran);
+                                return "Sisa budget tersedia: Rp " . number_format($sisa, 0, ',', '.');
+                            })
+                            ->afterStateUpdated(function ($state, Set $set, Get $get) {
+                                if (!$state)
+                                    return;
+
+                                $currentDetailId = $get('id');
+                                $sisaBudget = \App\Utils\Budget\SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $state);
+
+                                // Set nilai default ke sisa budget maksimal yang tersedia
+                                $set('jumlah_pengajuan', max(0, (int) $sisaBudget));
                             })
                             ->preload()
                             ->required(),

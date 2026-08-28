@@ -32,6 +32,7 @@ class CetakHonorController extends Controller
         $filterBulan = $request->input('bulan', $defaultBulan);
         $filterOrganization = $request->input('organization', 'all');
         $filterStatus = $request->input('status', 'all_active');
+        $filterInOut = $request->input('in_out', 'all');
 
         // Force organization filter if not admin/finance/plh
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
@@ -72,6 +73,19 @@ class CetakHonorController extends Controller
 
         // Get records
         $records = $query->get();
+
+        // Filter by IN / OUT category
+        if ($filterInOut === 'IN') {
+            $records = $records->filter(function ($item) {
+                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
+                return !empty($item->id_employee) && $empUnit !== 'EKSTERNAL';
+            });
+        } elseif ($filterInOut === 'OUT') {
+            $records = $records->filter(function ($item) {
+                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
+                return empty($item->id_employee) || $empUnit === 'EKSTERNAL';
+            });
+        }
 
         // Apply custom monthly filter: 11th of this month to 10th of next month
         if ($filterBulan && $filterBulan != 'all') {
@@ -180,11 +194,19 @@ class CetakHonorController extends Controller
                 default => 'Semua (Pending & Approved Keuangan)',
             };
 
+            $inOutLabel = match ($filterInOut) {
+                'IN' => 'Hanya IN (Internal)',
+                'OUT' => 'Hanya OUT (Eksternal)',
+                default => 'Semua (IN & OUT)',
+            };
+
             $data = [
                 'records' => $records,
                 'format' => $filterFormat,
                 'status' => $statusLabel,
                 'filterStatus' => $filterStatus,
+                'in_out' => $inOutLabel,
+                'filterInOut' => $filterInOut,
                 'bulan' => $filterBulan != 'all' ? Bulan::fromInt((int)$filterBulan) : 'Semua Bulan',
                 'unit' => $filterOrganization != 'all' ? (Organization::find($filterOrganization)->nama_organization ?? 'Semua Unit') : 'Semua Unit',
             ];
@@ -207,6 +229,7 @@ class CetakHonorController extends Controller
             'filterBulan' => $filterBulan,
             'filterOrganization' => $filterOrganization,
             'filterStatus' => $filterStatus,
+            'filterInOut' => $filterInOut,
         ]);
     }
 }

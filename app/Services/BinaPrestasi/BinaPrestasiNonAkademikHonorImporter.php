@@ -69,9 +69,17 @@ class BinaPrestasiNonAkademikHonorImporter
                     if (! $monitoringId || ! $tanggal) {
                         continue;
                     }
-                    $seen[] = $monitoringId;
-                    $existing = HonorBinaPrestasiNonAkademik::where('monitoring_id', $monitoringId)->first();
+                    $existing = HonorBinaPrestasiNonAkademik::where('monitoring_id', $monitoringId)
+                        ->where(function ($q) use ($pelatihId, $namaPelatih) {
+                            if ($pelatihId) {
+                                $q->where('pelatih_id', $pelatihId);
+                            } else {
+                                $q->where('nama_pelatih', $namaPelatih);
+                            }
+                        })
+                        ->first();
                     if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                        $seen[] = $existing->id;
                         continue;
                     }
 
@@ -89,7 +97,14 @@ class BinaPrestasiNonAkademikHonorImporter
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = Bulan::getTargetMonthForDate($approvedKuDate);
 
-                    $honor = HonorBinaPrestasiNonAkademik::updateOrCreate(['monitoring_id' => $monitoringId], [
+                    $matchAttributes = ['monitoring_id' => $monitoringId];
+                    if ($pelatihId) {
+                        $matchAttributes['pelatih_id'] = $pelatihId;
+                    } else {
+                        $matchAttributes['nama_pelatih'] = $namaPelatih;
+                    }
+
+                    $honor = HonorBinaPrestasiNonAkademik::updateOrCreate($matchAttributes, [
                         'bpn_id' => $bpnId,
                         'bpn_kelas_id' => $row['bpn_kelas_id'] ?? $row['bp_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
@@ -106,6 +121,7 @@ class BinaPrestasiNonAkademikHonorImporter
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
+                    $seen[] = $honor->id;
 
                     $honor->pengajuanHonor()->update([
                         'transport' => $transport && ! $hasTransport,
@@ -121,7 +137,7 @@ class BinaPrestasiNonAkademikHonorImporter
                 }
             }
 
-            HonorBinaPrestasiNonAkademik::whereNotIn('monitoring_id', $seen)->get()->each(function ($honor) {
+            HonorBinaPrestasiNonAkademik::whereNotIn('id', $seen)->get()->each(function ($honor) {
                 if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
                     $honor->delete();
                 }

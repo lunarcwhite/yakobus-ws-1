@@ -130,18 +130,27 @@ class DisplayJadwalPelaksanaan
     public static function getDetailState(Model $record): string
     {
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
-        
+
         $parent = $record->tanggalPelaksanaanKegiatan;
         if ($parent && StatusFrekuensi::isSingleTanggalValue($parent->frekuensi)) {
             $siblingDates = $parent->tanggalFrekuensiPelaksanaanProject;
             if ($siblingDates && $siblingDates->isNotEmpty()) {
                 $minDate = $siblingDates->min('tanggal_mulai');
                 $maxDate = $siblingDates->max('tanggal_selesai');
-                
-                if ($minDate && $maxDate && Carbon::parse($minDate)->isSameDay(Carbon::parse($maxDate))) {
-                    return $formatDate($minDate);
+
+                $textHari = '';
+                $frekuensi = $parent->frekuensi instanceof StatusFrekuensi
+                    ? $parent->frekuensi
+                    : StatusFrekuensi::tryFrom((int)$parent->frekuensi);
+
+                if ($frekuensi === StatusFrekuensi::BiWeekly && $parent->biWeeklyDates) {
+                    $textHari = " ({$parent->biWeeklyDates->hari1}, {$parent->biWeeklyDates->hari2})";
                 }
-                return $formatDate($minDate) . ' - ' . $formatDate($maxDate);
+
+                if ($minDate && $maxDate && Carbon::parse($minDate)->isSameDay(Carbon::parse($maxDate))) {
+                    return $formatDate($minDate) . $textHari;
+                }
+                return $formatDate($minDate) . ' - ' . $formatDate($maxDate) . $textHari;
             }
         }
 

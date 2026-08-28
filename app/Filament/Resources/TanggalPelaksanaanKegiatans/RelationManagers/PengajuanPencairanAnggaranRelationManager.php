@@ -124,7 +124,11 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             return 'Item Rincian Baru';
                         }
 
-                        $apk = AnggaranProgramKerja::with('itemAnggaran')->find($anggaranId);
+                        $owner = $this->getOwnerRecord();
+                        $apk = $owner?->anggaranProgramKerja?->firstWhere('id', $anggaranId);
+                        if (!$apk) {
+                            $apk = AnggaranProgramKerja::with('itemAnggaran')->find($anggaranId);
+                        }
 
                         if (!$apk) {
                             return null;
@@ -137,23 +141,51 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->label('Item Budget')
                             ->live()
                             ->options(function ($record, Get $get) {
-                                $currentParentId = $record?->id ?? null;
-
-                                // Ambil ID Rincian saat ini jika sedang dalam mode edit repeater
-                                // Filament menyimpan ID primary key baris tersebut di dalam key 'id'
                                 $currentDetailId = $get('id');
+                                $currentAnggaranId = $get('id_anggaran');
+                                $ownerId = $this->ownerRecord?->id;
+                                if (!$ownerId) {
+                                    return [];
+                                }
 
-                                return AnggaranProgramKerja::query()
-                                    ->where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord?->id)
-                                    ->with('itemAnggaran')
-                                    ->get()
-                                    ->filter(function ($apk) use ($currentParentId, $currentDetailId) {
-                                        $sisa = SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $apk->id);
-                                        return $sisa > 0;
-                                    })
-                                    ->mapWithKeys(fn($apk) => [
-                                        $apk->id => ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "") . " (Sisa: Rp " . number_format(SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $apk->id), 0, ',', '.') . ")"
-                                    ]);
+                                // Ambil semua id_anggaran yang sudah dipilih di baris repeater lain
+                                $allRepeaterItems = $get('../../rincianItemPencairanAnggaran') ?? [];
+                                $selectedOtherIds = collect($allRepeaterItems)
+                                    ->pluck('id_anggaran')
+                                    ->filter()
+                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn ($id) => (int) $id)
+                                    ->all();
+
+                                $batch = SisaBudgetHelper::getSisaBudgetUmumBatch($ownerId, $currentDetailId);
+
+                                $options = [];
+                                foreach ($batch as $angId => $item) {
+                                    // Sembunyikan item budget yang sudah dipilih di baris lain
+                                    if (in_array((int) $angId, $selectedOtherIds, true)) {
+                                        continue;
+                                    }
+
+                                    if ($item['sisa'] > 0 || (string) $angId === (string) $currentAnggaranId) {
+                                        $apk = $item['model'];
+                                        $nama = ($apk->itemAnggaran->nama_item_anggaran ?? 'N/A') . ($apk->keterangan ? " - {$apk->keterangan}" : "");
+                                        $options[$angId] = $nama . " (Sisa: Rp " . number_format($item['sisa'], 0, ',', '.') . ")";
+                                    }
+                                }
+
+                                return $options;
+                            })
+                            ->disableOptionWhen(function (string $value, Get $get) {
+                                $currentAnggaranId = $get('id_anggaran');
+                                $allRepeaterItems = $get('../../rincianItemPencairanAnggaran') ?? [];
+                                $selectedOtherIds = collect($allRepeaterItems)
+                                    ->pluck('id_anggaran')
+                                    ->filter()
+                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn ($id) => (int) $id)
+                                    ->all();
+
+                                return in_array((int) $value, $selectedOtherIds, true);
                             })
                             ->helperText(function (Get $get) {
                                 $idAnggaran = $get('id_anggaran');
@@ -391,30 +423,31 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(function ($query) {
                 return $query->with([
+                    'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran',
                     'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
-                    'pengajuanAnggaranDiambil'
+                    'pengajuanAnggaranDiambil',
+                    'catatanPengajuanPencairanAnggaran.user',
                 ]);
             })
             ->headerActions([
                 CreateAction::make()
                     ->hidden(function () {
-                        if ($this->isReadOnly())
+                        if ($this->isReadOnly()) {
                             return true;
+                        }
 
                         $ownerRecord = $this->getOwnerRecord();
-                        if (!$ownerRecord) {
+                        if (!$ownerRecord || !$ownerRecord->id) {
                             return true;
                         }
 
-                        $apkList = $ownerRecord->anggaranProgramKerja;
-                        if ($apkList->isEmpty()) {
+                        $batch = SisaBudgetHelper::getSisaBudgetUmumBatch($ownerRecord->id);
+                        if (empty($batch)) {
                             return true;
                         }
 
-                        $totalSisa = $apkList->sum(function ($apk) {
-                            return SisaBudgetHelper::getSisaBudgetUmum(null, $apk->id);
-                        });
+                        $totalSisa = array_sum(array_column($batch, 'sisa'));
 
                         return $totalSisa <= 0;
                     })

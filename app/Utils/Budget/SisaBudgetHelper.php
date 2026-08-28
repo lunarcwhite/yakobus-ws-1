@@ -17,6 +17,15 @@ use App\Models\RincianItemPencairanAnggaran;
 class SisaBudgetHelper
 {
     protected static ?int $kategoriHonorId = null;
+    protected static array $memoUmum = [];
+    protected static array $memoHonor = [];
+
+    public static function clearRuntimeCache(): void
+    {
+        static::$kategoriHonorId = null;
+        static::$memoUmum = [];
+        static::$memoHonor = [];
+    }
 
     public static function kategoriHonorId(): ?int
     {
@@ -52,12 +61,17 @@ class SisaBudgetHelper
             return 0;
         }
 
-        $anggaran = AnggaranProgramKerja::find($anggaranId);
-        if (!$anggaran) {
-            return 0;
+        $key = ($currentRincianId ?? '0') . '_' . $anggaranId;
+        if (isset(static::$memoHonor[$key])) {
+            return static::$memoHonor[$key];
         }
 
-        $totalBudget = $anggaran->total_budget_line;
+        $anggaran = AnggaranProgramKerja::find($anggaranId);
+        if (!$anggaran) {
+            return static::$memoHonor[$key] = 0.0;
+        }
+
+        $totalBudget = (float) $anggaran->total_budget_line;
 
         $query = HonorNonEkskur::where('id_anggaran_program_kerja', $anggaranId);
 
@@ -78,22 +92,114 @@ class SisaBudgetHelper
 
         $terpakaiRincianNet = max(0.0, $terpakaiRincian - $returnedCashIn);
 
-        return max(0.0, $totalBudget - $terpakaiHonor - $terpakaiRincianNet);
+        return static::$memoHonor[$key] = max(0.0, $totalBudget - $terpakaiHonor - $terpakaiRincianNet);
+    }
+
+    /**
+     * Hitung sisa budget umum pencairan anggaran secara batch untuk seluruh item pada suatu kegiatan.
+     * Mengembalikan array berindeks id_anggaran dengan detail sisa budget dan objek model.
+     *
+     * @return array<int, array{model: AnggaranProgramKerja, sisa: float, total_budget: float, terpakai_rincian_net: float, terpakai_honor: float}>
+     */
+    public static function getSisaBudgetUmumBatch(int $kegiatanId, ?int $currentRincianPencairanId = null): array
+    {
+        $anggaranList = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $kegiatanId)
+            ->with('itemAnggaran')
+            ->get();
+
+        if ($anggaranList->isEmpty()) {
+            return [];
+        }
+
+        $anggaranIds = $anggaranList->pluck('id')->all();
+
+        // 1. Ambil rincian pencairan anggaran
+        $rincianQuery = RincianItemPencairanAnggaran::whereIn('id_anggaran', $anggaranIds);
+        if ($currentRincianPencairanId) {
+            $rincianQuery->where('id', '!=', $currentRincianPencairanId);
+        }
+        $rincianRows = $rincianQuery->select('id_anggaran', 'id_pencairan_anggaran', 'jumlah_pengajuan')->get();
+
+        $terpakaiPerAnggaran = [];
+        $pencairanIdsPerAnggaran = [];
+        $allPencairanIds = [];
+        foreach ($rincianRows as $row) {
+            $angId = (int) $row->id_anggaran;
+            $terpakaiPerAnggaran[$angId] = ($terpakaiPerAnggaran[$angId] ?? 0.0) + (float) $row->jumlah_pengajuan;
+            if ($row->id_pencairan_anggaran) {
+                $pencairanIdsPerAnggaran[$angId][] = (int) $row->id_pencairan_anggaran;
+                $allPencairanIds[] = (int) $row->id_pencairan_anggaran;
+            }
+        }
+
+        // 2. Ambil CashIn pengembalian
+        $cashInMap = [];
+        if (!empty($allPencairanIds)) {
+            $allPencairanIds = array_values(array_unique($allPencairanIds));
+            $cashInMap = \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $allPencairanIds)
+                ->select('id_pengajuan_pencairan_anggaran', \Illuminate\Support\Facades\DB::raw('SUM(jumlah_yang_dikembalikan) as total_kembali'))
+                ->groupBy('id_pengajuan_pencairan_anggaran')
+                ->pluck('total_kembali', 'id_pengajuan_pencairan_anggaran')
+                ->all();
+        }
+
+        // 3. Ambil Honor Non Ekskur
+        $honorRows = HonorNonEkskur::whereIn('id_anggaran_program_kerja', $anggaranIds)
+            ->select('id_anggaran_program_kerja', \Illuminate\Support\Facades\DB::raw('SUM(jumlah_honor) as total_honor'))
+            ->groupBy('id_anggaran_program_kerja')
+            ->pluck('total_honor', 'id_anggaran_program_kerja')
+            ->all();
+
+        // 4. Kalkulasi sisa & simpan ke memoization
+        $result = [];
+        foreach ($anggaranList as $apk) {
+            $angId = (int) $apk->id;
+            $totalBudget = (float) $apk->total_budget_line;
+
+            $returnedCashIn = 0.0;
+            $pIds = array_unique($pencairanIdsPerAnggaran[$angId] ?? []);
+            foreach ($pIds as $pId) {
+                $returnedCashIn += (float) ($cashInMap[$pId] ?? 0.0);
+            }
+
+            $terpakaiRincianNet = max(0.0, ($terpakaiPerAnggaran[$angId] ?? 0.0) - $returnedCashIn);
+            $terpakaiHonor = (float) ($honorRows[$angId] ?? 0.0);
+
+            $sisa = max(0.0, $totalBudget - $terpakaiRincianNet - $terpakaiHonor);
+
+            $key = ($currentRincianPencairanId ?? '0') . '_' . $angId;
+            static::$memoUmum[$key] = $sisa;
+
+            $result[$angId] = [
+                'model' => $apk,
+                'sisa' => $sisa,
+                'total_budget' => $totalBudget,
+                'terpakai_rincian_net' => $terpakaiRincianNet,
+                'terpakai_honor' => $terpakaiHonor,
+            ];
+        }
+
+        return $result;
     }
 
     /**
      * Hitung sisa budget umum pencairan anggaran untuk anggaran tertentu (terintegrasi dengan rincian honor).
      * Jika sedang edit ($currentRincianPencairanId ada), kecualikan record itu sendiri dari total terpakai.
      */
-    public static function getSisaBudgetUmum(?int $currentRincianPencairanId = null, ?int $anggaranId = null): float
+    public static function getSisaBudgetUmum(?int $currentRincianPencairanId = null, ?int $anggaranId = null, ?AnggaranProgramKerja $preloadedAnggaran = null): float
     {
         if (!$anggaranId) {
             return 0;
         }
 
-        $anggaran = AnggaranProgramKerja::find($anggaranId);
+        $key = ($currentRincianPencairanId ?? '0') . '_' . $anggaranId;
+        if (isset(static::$memoUmum[$key])) {
+            return static::$memoUmum[$key];
+        }
+
+        $anggaran = $preloadedAnggaran ?? AnggaranProgramKerja::find($anggaranId);
         if (!$anggaran) {
-            return 0;
+            return static::$memoUmum[$key] = 0.0;
         }
 
         $totalBudget = (float) $anggaran->total_budget_line;
@@ -116,7 +222,7 @@ class SisaBudgetHelper
 
         $terpakaiHonor = (float) HonorNonEkskur::where('id_anggaran_program_kerja', $anggaranId)->sum('jumlah_honor');
 
-        return max(0.0, $totalBudget - $terpakaiRincianNet - $terpakaiHonor);
+        return static::$memoUmum[$key] = max(0.0, $totalBudget - $terpakaiRincianNet - $terpakaiHonor);
     }
 
     /**

@@ -590,6 +590,81 @@ test('CetakHonorController correctly maps IN and OUT for internal and external t
         ->and($alex->in_out)->toBe('OUT');
 });
 
+test('CetakHonorController filters by in_out = IN and returns only internal employees', function () {
+    $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH LUAR', 'unit' => 'EKSTERNAL']);
+
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => $empInternal->id,
+        'nama_employee' => 'GURU INTERNAL',
+        'unit' => 'SMP',
+        'kegiatan' => 'Rapat Kurikulum',
+        'fee' => 250000,
+        'transport' => false,
+        'total_amount' => 250000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'bulan' => 8,
+        'id_employee' => $empEksternal->id,
+        'nama_employee' => 'PELATIH LUAR',
+        'unit' => 'SMP',
+        'kegiatan' => 'Ekskul Robotik',
+        'fee' => 300000,
+        'transport' => false,
+        'total_amount' => 300000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin InOut', 'email' => 'admin_inout@test.com', 'password' => bcrypt('password')]);
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $this->actingAs($superAdmin);
+
+    $controller = new CetakHonorController();
+    
+    // Test Filter IN
+    $requestIn = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+        'in_out' => 'IN',
+    ]);
+    $viewIn = $controller->cetakRekap($requestIn);
+    $recordsIn = $viewIn->getData()['records'];
+
+    expect($recordsIn)->toHaveCount(1)
+        ->and($recordsIn->first()->nama_employee)->toBe('GURU INTERNAL')
+        ->and($recordsIn->first()->in_out)->toBe('IN');
+
+    // Test Filter OUT
+    $requestOut = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+        'in_out' => 'OUT',
+    ]);
+    $viewOut = $controller->cetakRekap($requestOut);
+    $recordsOut = $viewOut->getData()['records'];
+
+    expect($recordsOut)->toHaveCount(1)
+        ->and($recordsOut->first()->nama_employee)->toBe('PELATIH LUAR')
+        ->and($recordsOut->first()->in_out)->toBe('OUT');
+
+    // Test Filter in per-kegiatan format
+    $requestKegiatanIn = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-kegiatan',
+        'bulan' => '8',
+        'in_out' => 'IN',
+    ]);
+    $viewKegiatanIn = $controller->cetakRekap($requestKegiatanIn);
+    $recordsKegiatanIn = $viewKegiatanIn->getData()['records'];
+
+    expect($recordsKegiatanIn)->toHaveCount(1)
+        ->and($recordsKegiatanIn->first()->kegiatan)->toBe('Rapat Kurikulum')
+        ->and($recordsKegiatanIn->first()->in_out)->toBe('IN');
+});
+
 
 
 

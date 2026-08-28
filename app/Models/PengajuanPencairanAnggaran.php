@@ -102,11 +102,13 @@ class PengajuanPencairanAnggaran extends Model
         }));
 
         static::saved(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->clearBudgetCache();
             \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
         });
 
         static::deleted(function ($model) {
+            \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->clearBudgetCache();
             \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
         });

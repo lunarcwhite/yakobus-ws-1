@@ -21,7 +21,7 @@ class ScorecardCalculator
         $user = auth()->user();
         $userId = $user ? $user->id : 'guest';
         $cacheKey = CacheStd::key('scorecard_stats', 'user', $userId);
-        
+
         return CacheStd::remember($cacheKey, function () {
             return [
                 'total_project' => self::calculateTotalProject(),
@@ -31,9 +31,10 @@ class ScorecardCalculator
                 'budget_pelaksanaan_pct' => self::calculateBudgetPelaksanaanPct(),
                 'perencanaan_selesai_pct' => self::calculatePerencanaanSelesaiPct(),
                 'budget_pelaporan_pct' => self::calculateBudgetPelaporanPct(),
+                'lpj_compliance_pct' => self::calculateLpjCompliancePct(),
                 'capaian_outcome_pct' => self::calculateCapaianOutcomePct(),
             ];
-        });
+        }, 30);
     }
 
     protected static function calculateTotalProject(): array
@@ -55,13 +56,15 @@ class ScorecardCalculator
         // Approval keuangan usually only seen by KEUANGAN role, 
         // which bypasses ACL anyway.
         $queryPencairan = PengajuanPencairanAnggaran::where(
-            'status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE
+            'status_approval',
+            StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE
         );
         $countPencairan = $queryPencairan->count();
         $trendPencairan = self::getTrendData($queryPencairan);
 
         $queryHonor = PengajuanHonor::whereIn(
-            'status_approval', StatusApprovalProposal::pendingFinance()
+            'status_approval',
+            StatusApprovalProposal::pendingFinance()
         );
         $countHonor = $queryHonor->count();
         $trendHonor = self::getTrendData($queryHonor);
@@ -106,10 +109,10 @@ class ScorecardCalculator
         ]);
 
         $totalPerencanaan = (float) $phases->sum('perencanaan');
-        $totalPelaksanaan = (float) $phases->sum('pelaksanaan');
+        $totalPersiapan = (float) $phases->sum('persiapan');
 
         return $totalPerencanaan > 0
-            ? round(($totalPelaksanaan / $totalPerencanaan) * 100, 1)
+            ? round(($totalPersiapan / $totalPerencanaan) * 100, 1)
             : 0.0;
     }
 
@@ -120,9 +123,36 @@ class ScorecardCalculator
         $baseQuery = TanggalFrekuensiPelaksanaanProject::query()
             ->where(function ($q) use ($currentMonth) {
                 $q->whereMonth('tanggal_mulai', $currentMonth)
-                  ->orWhereMonth('tanggal_selesai', $currentMonth);
+                    ->orWhereMonth('tanggal_selesai', $currentMonth);
+            })
+            ->where(function ($q) {
+                $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
+                    $sq->whereIn('frekuensi', [
+                        \App\Enums\StatusFrekuensi::Bulanan,
+                        \App\Enums\StatusFrekuensi::Bulan2,
+                        \App\Enums\StatusFrekuensi::Kuartal,
+                    ]);
+                })
+                ->orWhere(function ($sq) {
+                    $sq->where(function ($ssq) {
+                        $ssq->whereHas('tanggalPelaksanaanKegiatan', function ($sssq) {
+                            $sssq->whereNotIn('frekuensi', [
+                                \App\Enums\StatusFrekuensi::Bulanan,
+                                \App\Enums\StatusFrekuensi::Bulan2,
+                                \App\Enums\StatusFrekuensi::Kuartal,
+                            ])->orWhereNull('frekuensi');
+                        });
+                    })
+                    ->whereRaw('id = (
+                        SELECT t2.id 
+                        FROM tanggal_frekuensi_pelaksanaan_projects t2 
+                        WHERE t2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
+                        ORDER BY t2.tanggal_mulai ASC, t2.id ASC
+                        LIMIT 1
+                    )');
+                });
             });
-            
+
         \App\Utils\Database\QueryUtils::applyAccessControl($baseQuery, 'tanggalPelaksanaanKegiatan.programKerja');
 
         $totalEventBulanIni = (clone $baseQuery)->count();
@@ -138,20 +168,31 @@ class ScorecardCalculator
 
     protected static function calculateBudgetPelaporanPct(): float
     {
-        $currentMonth = now()->month;
-
-        $phases = BudgetStat::getBudgetPhasesPerMonth([
+        $phases = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
         ]);
 
-        $bulanIni = $phases->first(fn($item) => $item['month_num'] === $currentMonth);
+        $totalPerencanaan = (float) $phases->sum('perencanaan');
+        $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        $perencanaan = (float) ($bulanIni['perencanaan'] ?? 0);
-        $pelaporan = (float) ($bulanIni['pelaporan'] ?? 0);
+        return $totalPerencanaan > 0
+            ? round(($totalPelaporan / $totalPerencanaan) * 100, 1)
+            : 0.0;
+    }
 
-        return $perencanaan > 0
-            ? round(($pelaporan / $perencanaan) * 100, 1)
+    protected static function calculateLpjCompliancePct(): float
+    {
+        $phases = BudgetStat::getBudgetPhasesPerCategory([
+            'exclude_bos' => true,
+            'exclude_investasi' => true,
+        ]);
+
+        $totalPersiapan = (float) $phases->sum('persiapan');
+        $totalPelaporan = (float) $phases->sum('pelaporan');
+
+        return $totalPersiapan > 0
+            ? round(($totalPelaporan / $totalPersiapan) * 100, 1)
             : 0.0;
     }
 

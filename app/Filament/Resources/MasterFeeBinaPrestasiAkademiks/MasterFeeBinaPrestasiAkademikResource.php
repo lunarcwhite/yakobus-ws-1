@@ -40,10 +40,10 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
                     ->label('Unit (Organization)')
                     ->searchable()
                     ->preload(),
-                TextInput::make('bp_id')->label('BP ID (WS-2)')->required()->maxLength(255),
-                TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
+                // TextInput::make('bp_id')->label('BP ID (WS-2)')->required()->maxLength(255),
+                // TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
                 TextInput::make('nama_kegiatan')->required()->maxLength(255),
-                TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->prefix('Rp'),
+                TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->moneyInput(),
                 Toggle::make('is_active')->label('Aktif')->default(true),
             ]);
     }
@@ -55,8 +55,8 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
             ->columns([
                 TextColumn::make('nama_kegiatan')->searchable(),
                 TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
-                TextColumn::make('bp_id')->toggleable(),
-                TextColumn::make('unit_id')->toggleable(),
+                // TextColumn::make('bp_id')->toggleable(),
+                // TextColumn::make('unit_id')->toggleable(),
                 TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
                 IconColumn::make('is_active')->boolean(),
             ])

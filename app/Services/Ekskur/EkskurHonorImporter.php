@@ -115,7 +115,7 @@ class EkskurHonorImporter
 
                 $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
                 $idEmployee = $employee ? $employee->id : null;
-                
+
                 // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (bukan EKSTERNAL)
                 $isInternal = $employee && strtoupper(trim((string)$employee->unit)) !== 'EKSTERNAL';
                 $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : (! $isInternal);
@@ -144,9 +144,9 @@ class EkskurHonorImporter
                     'ekstrakurikuler' => $row['ekstrakurikuler'],
                     'guru_pendukung_api' => $row['guru_aktor_pendukung'],
                 ])
-                ->whereIn('bulan', $targetMonths)
-                ->whereNotIn('monitoring_id', $apiMonitoringIds)
-                ->get();
+                    ->whereIn('bulan', $targetMonths)
+                    ->whereNotIn('monitoring_id', $apiMonitoringIds)
+                    ->get();
 
                 foreach ($staleRecords as $stale) {
                     if ($stale->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
@@ -174,12 +174,20 @@ class EkskurHonorImporter
                     $approvedKuDate = \Carbon\Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
-                    // Check if record already exists locally by monitoring_id
-                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)->first();
+                    // Check if record already exists locally by composite key: monitoring_id + coach
+                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)
+                        ->where(function ($q) use ($pelatihId, $row) {
+                            if ($pelatihId) {
+                                $q->where('pelatih_id', $pelatihId);
+                            } else {
+                                $q->where('guru_pendukung_api', $row['guru_aktor_pendukung']);
+                            }
+                        })
+                        ->first();
 
                     if ($existingLocal) {
                         $status = $existingLocal->pengajuanHonor?->status_approval;
-                        
+
                         // If already approved by Finance, do not touch it
                         if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
                             continue;
@@ -254,14 +262,14 @@ class EkskurHonorImporter
                         $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
                             ->where('id_employee', $idEmployee)
                             ->whereHas('pengajuanHonor', function ($q) {
-                                    $q->where('transport', true);
+                                $q->where('transport', true);
                             })
                             ->exists();
                     } else {
                         $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
                             ->where('guru_pendukung_api', $row['guru_aktor_pendukung'])
                             ->whereHas('pengajuanHonor', function ($q) {
-                                    $q->where('transport', true);
+                                $q->where('transport', true);
                             })
                             ->exists();
                     }

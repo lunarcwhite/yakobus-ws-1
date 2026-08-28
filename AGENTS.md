@@ -15,6 +15,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - **Anggaran, Plafon & Rekonsiliasi**: `tests/Unit/Budget/` (UnitBudget, CashIn, Defisit, PlafonGuard)
    - **Honor & Ekstrakurikuler**: `tests/Unit/Honor/` (`HonorBinaPrestasiSyncTest`, `HonorApprovalFlowTest`)
    - **Multi-Unit & Relasi Organisasi**: `tests/Feature/OrganizationRefactorTest.php` (`user_organization`, `employee_organization`)
+   - **Scorecard Dashboard & Drill-down**: `tests/Unit/Scorecard/` (`ScorecardDetailHelperTest`) dan `tests/Feature/Scorecard/` (`ScorecardDashboardTest`)
    - **Konflik & Penjadwalan**: `tests/Unit/ScheduleConflict/` dan `tests/Unit/PenjadwalanEfektifHelperTest.php`
    - **Event, SLA & Deadline**: `tests/Unit/Event/` (`ApprovalDeadlineHelperTest`, `EventStatusTest`)
    - **Formatter & Terbilang**: `tests/Unit/Formater/` (`FormatRupiahTest`, `FormatTerbilangTest`)
@@ -112,13 +113,67 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
 
 ---
 
-## 6. Struktur & Konvensi Test
+## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
+
+Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Event/DisplayJadwalPelaksanaan.php):
+
+1. **Klasifikasi Frekuensi Event (`StatusFrekuensi`)**:
+   - **Multi-Tanggal (`isMultiTanggal()` / `isMultiTanggalValue()`)**:
+     - Terdiri dari: `Bulanan (3)`, `Bulan2 (5)` (*2 bulan sekali*), `Kuartal (6)` (*3 bulan sekali*).
+     - Setiap baris periode frekuensi memiliki record tersendiri di tabel `tanggal_frekuensi_pelaksanaan_projects`.
+   - **Single-Tanggal (`isSingleTanggal()` / `isSingleTanggalValue()`)**:
+     - Terdiri dari: `Sekali (0)`, `Harian (1)`, `Mingguan (2)`, `BiWeekly (4)` (*2 kali seminggu*), `DuaMingguan (7)` (*2 minggu sekali*).
+     - Bersifat rentang berkelanjutan (*single continuous event*).
+
+2. **Sentralisasi Format Jadwal (`DisplayJadwalPelaksanaan`)**:
+   - **DILARANG** melakukan penggabungan string tanggal mentah secara manual (misal: `$mulai . ' - ' . $selesai`) di dalam Resource, Controller, Helper, ataupun Blade View. Selalu gunakan `DisplayJadwalPelaksanaan`.
+   - **Level Parent Kegiatan (`DisplayJadwalPelaksanaan::fetch(Model $record)`)**:
+     - *Multi-Tanggal*: Mengembalikan array daftar rentang per periode (contoh: `['01 Jan 2026 - 31 Jan 2026', '01 Feb 2026 - 28 Feb 2026']`).
+     - *BiWeekly (4)*: Mengembalikan rentang total `min - max` disertai hari pelaksanaan dari relasi `biWeeklyDates` (contoh: `['01 Jan 2026 - 30 Jun 2026 (Senin, Kamis)']`).
+     - *Single-Tanggal lainnya*: Mengembalikan rentang total dari awal hingga akhir pelaksanaan (contoh: `['01 Jan 2026 - 15 Jan 2026']`).
+   - **Level Child / Periode Frekuensi (`DisplayJadwalPelaksanaan::getDetailState(Model $record)`)**:
+     - Jika induknya Single-Tanggal: Menghitung rentang agregat saudara (*sibling dates*). Untuk `BiWeekly (4)`, menyertakan hari pelaksanaan `(Hari1, Hari2)`. Jika hanya 1 hari (`minDate == maxDate`), menampilkan 1 tanggal saja (contoh: `'15 Jan 2026'`).
+     - Jika induknya Multi-Tanggal: Menampilkan tanggal periode tersebut. Jika `tanggal_mulai == tanggal_selesai`, menampilkan 1 tanggal saja.
+
+3. **Pewarnaan Badge & Tooltip Status Waktu**:
+   - Wajib menggunakan `getColor()` / `getDetailColor()` dan `getTooltip()` / `getDetailTooltip()`:
+     - 🔴 **Danger (Merah)**: Jadwal adalah **Hari Ini** (`selisih == 0`).
+     - 🟡 **Warning (Kuning/Oranye)**: Jadwal mendekati dalam $\le 7$ hari (`H-7` s/d `H-1`).
+     - 🟢 **Success (Hijau)**: Jadwal masih $> 7$ hari ke depan.
+     - ⚪ **Gray (Abu-abu)**: Jadwal telah terlewati ($< 0$) atau belum diatur.
+
+4. **Standar Query & Grouping Frekuensi Event (Monitoring & Scorecard)**:
+   - Saat melakukan query atau agregasi data pada `tanggal_frekuensi_pelaksanaan_projects`:
+     - **Multi-Tanggal**: Ambil seluruh record periode frekuensi secara langsung.
+     - **Single-Tanggal**: **WAJIB** dikelompokkan ke record pertama (`LIMIT 1` via `WHERE id = (SELECT t2.id FROM tanggal_frekuensi_pelaksanaan_projects t2 WHERE t2.id_tanggal_pelaksanaan_kegiatan = ... ORDER BY t2.tanggal_mulai ASC LIMIT 1)`) agar kegiatan berkelanjutan (seperti harian/mingguan) tidak menggandakan baris event di scorecard maupun widget monitoring.
+
+---
+
+## 7. Standar Scorecard Dashboard & Drill-down Modal
+
+Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman utama Dashboard:
+
+1. **Sentralisasi Logika Kalkulasi & Detail**:
+   - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
+   - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardDetailHelper.php).
+2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
+   - Sesuai `docs/alur-phase/budget_phase.md`, fase **Pelaksanaan (Execution)** telah di-deprecate.
+   - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
+     $$\text{Serapan Budget} = \frac{\text{Total Persiapan (Pencairan Disetujui + Honor Disetujui)}}{\text{Total Perencanaan}} \times 100\%$$
+3. **Interaktivitas Modal Drill-Down**:
+   - Seluruh kartu stat scorecard menggunakan `x-on:click="$wire.mountAction('viewScorecardDetail', { key: '...', heading: '...' })"` untuk membuka modal analitis tanpa benturan expression Livewire 3.
+   - Setiap modal menyertakan KPI summary cards, breakdown tabel per kategori/item, badge status, jadwal pelaksanaan berbasis frekuensi, serta tombol CTA link ke Resource terkait.
+
+---
+
+## 8. Struktur & Konvensi Test
 
 - **Framework**: Menggunakan **Pest PHP** dan **PHPUnit**.
 - **Database Testing**: Menggunakan koneksi default SQLite In-Memory (`:memory:`).
 - **Schema & Unguard**:
   - Gunakan `Model::unguard();` pada `beforeEach()` saat setup test database.
   - Untuk Unit Test yang membutuhkan model query mandiri, inisialisasi schema yang dibutuhkan via `Schema::create` di `beforeEach()`.
+  - Jika menguji model kegiatan/event dengan relasi jadwal, sertakan inisialisasi tabel `tanggal_frekuensi_pelaksanaan_projects` dan `bi_weekly_dates`.
 - **Model Events & Activity Log**:
   - Gunakan `Model::withoutEvents(...)` jika model memicu observer audit log (`activity_log`) yang tidak relevan dengan unit test yang sedang diuji.
 - **Waktu & Carbon**:
@@ -126,12 +181,13 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
 
 ---
 
-## 7. Perintah Cepat (Cheatsheet)
+## 9. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
 | Jalankan satu file test | `php artisan test tests/Unit/Budget/LpjDefisitBudgetHelperTest.php` |
 | Jalankan test logging aktivitas | `php artisan test tests/Unit/AktivitasPengguna tests/Feature/AktivitasPengguna` |
+| Jalankan test scorecard dashboard | `php artisan test tests/Unit/Scorecard/ tests/Feature/Scorecard/` |
 | Jalankan test spesifik berdasarkan nama | `php artisan test --filter=HonorApprovalFlowTest` |
 | Jalankan grup test Keamanan / Anti-IDOR | `php artisan test tests/Feature/Security/` |
 | Jalankan hanya kelompok Unit test | `php artisan test --testsuite=Unit` |

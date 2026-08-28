@@ -63,9 +63,19 @@ class BinaPrestasiAkademikHonorImporter
                     $monitoringId = $detail['monitoring_id'] ?? null;
                     $tanggal = $detail['tanggal'] ?? null;
                     if (! $monitoringId || ! $tanggal) continue;
-                    $seen[] = $monitoringId;
-                    $existing = HonorBinaPrestasiAkademik::where('monitoring_id', $monitoringId)->first();
-                    if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) continue;
+                    $existing = HonorBinaPrestasiAkademik::where('monitoring_id', $monitoringId)
+                        ->where(function ($q) use ($pelatihId, $namaPelatih) {
+                            if ($pelatihId) {
+                                $q->where('pelatih_id', $pelatihId);
+                            } else {
+                                $q->where('nama_pelatih', $namaPelatih);
+                            }
+                        })
+                        ->first();
+                    if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                        $seen[] = $existing->id;
+                        continue;
+                    }
 
                     $transport = (bool) data_get($row, 'pelatih.transport', false);
                     $hasTransport = HonorEkskur::whereDate('tanggal_pertemuan', $tanggal)
@@ -79,7 +89,14 @@ class BinaPrestasiAkademikHonorImporter
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
-                    $honor = HonorBinaPrestasiAkademik::updateOrCreate(['monitoring_id' => $monitoringId], [
+                    $matchAttributes = ['monitoring_id' => $monitoringId];
+                    if ($pelatihId) {
+                        $matchAttributes['pelatih_id'] = $pelatihId;
+                    } else {
+                        $matchAttributes['nama_pelatih'] = $namaPelatih;
+                    }
+
+                    $honor = HonorBinaPrestasiAkademik::updateOrCreate($matchAttributes, [
                         'bp_id' => $row['bp_id'],
                         'bp_kelas_id' => $row['bp_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
@@ -96,6 +113,7 @@ class BinaPrestasiAkademikHonorImporter
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                     ]);
+                    $seen[] = $honor->id;
                     $honor->pengajuanHonor()->update([
                         'transport' => $transport && ! $hasTransport,
                         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
@@ -109,7 +127,7 @@ class BinaPrestasiAkademikHonorImporter
                 }
             }
 
-            HonorBinaPrestasiAkademik::whereNotIn('monitoring_id', $seen)->get()->each(function ($honor) {
+            HonorBinaPrestasiAkademik::whereNotIn('id', $seen)->get()->each(function ($honor) {
                 if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) $honor->delete();
             });
             return $count;
