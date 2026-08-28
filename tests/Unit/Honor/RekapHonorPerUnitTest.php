@@ -353,3 +353,29 @@ test('CetakHonorController sorts per-individu records by nama_employee ascending
         ->and($records[1]->nama_employee)->toBe('BUDI SANTOSO')
         ->and($records[2]->nama_employee)->toBe('ZACKY AHMAD');
 });
+
+test('RekapHonorPerUnit page table query executes without ambiguous column errors when joining employee table', function () {
+    $emp = \App\Models\Employee::create(['nama' => 'Test Employee', 'unit' => 'SMA']);
+
+    PengajuanHonor::create([
+        'bulan' => '7',
+        'tahun' => 2026,
+        'unit' => 'SMA',
+        'id_employee' => $emp->id,
+        'fee' => 100000,
+        'transport' => 0,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $page = new RekapHonorPerUnit();
+    $table = $page->table(Table::make($page));
+    $query = $table->getQuery();
+
+    // Ensure the query can execute and fetch records without SQL column ambiguity
+    $results = $query->get();
+    expect($results)->toHaveCount(1)
+        ->and($results[0]->unit)->toBe('SMA')
+        ->and($results[0]->id)->toBe('2026-7-SMA');
+});
+

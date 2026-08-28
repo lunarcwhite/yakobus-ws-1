@@ -77,6 +77,12 @@ class Employee extends Model
             ->withTimestamps();
     }
 
+    /** Alias relationship untuk kompatibilitas eager loading with('organization') / whereHas('organization') */
+    public function organization(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->organizations();
+    }
+
     public function positions(): HasMany
     {
         return $this->hasMany(EmployeePosition::class, 'id_employee', 'id');

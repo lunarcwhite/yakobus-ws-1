@@ -69,7 +69,7 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->employee->id == $this->ownerRecord->id_employee) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
             return false;
         }
         return true;

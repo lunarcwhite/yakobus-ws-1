@@ -45,6 +45,7 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
 
     public static function table(Table $table): Table
     {
+        $user = auth()->user();
         $query = TanggalPelaksanaanKegiatan::with([
             'anggaranProgramKerja',
             'employee',
@@ -52,8 +53,15 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
         ])
             ->whereHas('approvalProposal', function ($q) {
                 $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
-            })
-            ->where('id_employee', auth()->user()->employee->id);
+            });
+
+        if ($user && $user->hasActiveRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            // Privileged roles can view all events
+        } elseif ($user?->employee?->id) {
+            $query->where('id_employee', $user->employee->id);
+        } else {
+            $query->whereRaw('1 = 0');
+        }
         return $table
             ->query($query)
             ->striped()

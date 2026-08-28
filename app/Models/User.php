@@ -68,6 +68,12 @@ class User extends Authenticatable implements FilamentUser
             ->withTimestamps();
     }
 
+    /** Alias relationship untuk kompatibilitas eager loading with('organization') / whereHas('organization') */
+    public function organization()
+    {
+        return $this->organizations();
+    }
+
     /** Unit user (asumsi 1 unit per user, ambil yang pertama). */
     public function defaultOrganization(): ?Organization
     {
