@@ -136,7 +136,26 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->striped()
             ->groups([
                 Group::make('nama_employee')
-                    ->label('Nama')
+                    ->label('Nama Pegawai / Pelatih')
+                    ->collapsible(),
+                Group::make('kegiatan')
+                    ->label('Kegiatan / Sesi Ekskul')
+                    ->collapsible(),
+                Group::make('tanggal')
+                    ->label('Tanggal Pertemuan')
+                    ->collapsible(),
+                Group::make('unit')
+                    ->label('Unit Organisasi')
+                    ->collapsible(),
+                Group::make('source')
+                    ->label('Tipe / Sumber Data')
+                    ->getTitleFromRecordUsing(fn(PengajuanHonor $record) => match ($record->source) {
+                        'Ekskur' => 'Ekskul',
+                        'Bina Prestasi Akademik' => 'Binpres Akademik',
+                        'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
+                        'Non-Ekskur' => 'Non-Ekskur / Event',
+                        default => $record->source ?? '-',
+                    })
                     ->collapsible(),
             ])
             ->defaultGroup('nama_employee')
@@ -159,20 +178,80 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->searchable()
                     ->sortable()
                     ->description(function ($record) {
+                        $parts = [];
+
+                        $monitoringId = $record->honorable?->monitoring_id ?? null;
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)) {
+                            $honorableClass = get_class($record->honorable);
+                            $siblingCount = PengajuanHonor::query()
+                                ->where('honorable_type', $honorableClass)
+                                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->distinct('nama_employee')
+                                ->count('nama_employee');
+
+                            if ($siblingCount > 1) {
+                                $parts[] = "👥 Sesi Bersama ({$siblingCount} Pelatih)";
+                            }
+                        }
+
                         if ($record->source === 'Ekskur' && $record->honorable) {
                             $status = $record->honorable->api_approval_status;
-                            $catatan = $record->honorable->catatan_reject_api;
                             if ($status === 'resubmitted') {
-                                return '🔄 Pengajuan Ulang' . ($catatan ? " (Tolak sebelumnya: {$catatan})" : "");
+                                $parts[] = '🔄 Pengajuan Ulang';
+                            }
+                        }
+
+                        return !empty($parts) ? implode(' | ', $parts) : null;
+                    })
+                    ->tooltip(function ($record) {
+                        $monitoringId = $record->honorable?->monitoring_id ?? null;
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)) {
+                            $honorableClass = get_class($record->honorable);
+                            $siblings = PengajuanHonor::query()
+                                ->where('honorable_type', $honorableClass)
+                                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->pluck('nama_employee')
+                                ->filter()
+                                ->unique()
+                                ->values();
+
+                            if ($siblings->count() > 1) {
+                                return 'Pelatih di sesi ini: ' . $siblings->join(', ');
                             }
                         }
                         return null;
                     })
-                    ->color(fn($record) => ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') ? 'warning' : null),
+                    ->color(function ($record) {
+                        if ($record->source === 'Ekskur' && $record->honorable?->api_approval_status === 'resubmitted') {
+                            return 'warning';
+                        }
+                        return null;
+                    }),
                 TextColumn::make('source')
                     ->label('Tipe')
                     ->badge()
-                    ->color(fn($state) => $state === 'Ekskur' ? 'warning' : 'primary')
+                    ->formatStateUsing(function ($state) {
+                        return match ($state) {
+                            'Ekskur' => 'Ekskul',
+                            'Bina Prestasi Akademik' => 'Binpres Akademik',
+                            'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
+                            'Non-Ekskur' => 'Non-Ekskur / Event',
+                            default => $state,
+                        };
+                    })
+                    ->color(function ($state) {
+                        return match ($state) {
+                            'Ekskur' => 'warning',
+                            'Bina Prestasi Akademik' => 'success',
+                            'Bina Prestasi Non-Akademik' => 'info',
+                            'Non-Ekskur' => 'primary',
+                            default => 'primary',
+                        };
+                    })
                     ->sortable(),
                 TextColumn::make('tanggal')
                     ->label('Tanggal')
@@ -185,7 +264,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->alignRight()
                     ->sortable(),
                 CheckboxColumn::make('transport')
-                    ->disabled(!auth()->user()->hasRole('KEUANGAN'))
+                    ->disabled(fn() => ! (auth()->user()?->hasRole('KEUANGAN') ?? false))
                     ->label('Transport')
                     ->alignCenter(),
                 TextColumn::make('total_amount')
@@ -210,6 +289,12 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->dateTime('d M Y, H:i')
                     ->toggleable()
                     ->sortable(),
+                TextColumn::make('catatan')
+                    ->label('Alasan Penolakan')
+                    ->color('danger')
+                    ->wrap()
+                    ->visible(fn() => $this->activeTab === 'Rejected')
+                    ->placeholder('-'),
                 TextColumn::make('bukti')
                     ->label('Bukti Kehadiran / Absensi')
                     ->getStateUsing(fn($record) => ($record->source === 'Non-Ekskur' ? $record->honorable?->bukti : $record->honorable?->link_absensi) ? 'Lihat Kehadiran / Absensi' : '-')
@@ -248,52 +333,158 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             ->pluck('nama_organization', 'nama_organization')
                             ->toArray();
                     }),
+                SelectFilter::make('source')
+                    ->label('Tipe / Sumber')
+                    ->options([
+                        'Non-Ekskur' => 'Non-Ekskur / Event',
+                        'Ekskur' => 'Ekskul',
+                        'Bina Prestasi Akademik' => 'Binpres Akademik',
+                        'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
+                    ]),
+                SelectFilter::make('transport')
+                    ->label('Status Transport')
+                    ->options([
+                        '1' => 'Dengan Transport (+Rp 60.000)',
+                        '0' => 'Tanpa Transport',
+                    ])
+                    ->query(function ($query, array $data) {
+                        if (($data['value'] ?? null) === '1') {
+                            return $query->where('transport', true);
+                        }
+                        if (($data['value'] ?? null) === '0') {
+                            return $query->where('transport', false);
+                        }
+                        return $query;
+                    }),
             ])
             ->recordActions([
+                Action::make('view_detail')
+                    ->label('Detail')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->modalHeading(fn(PengajuanHonor $record) => "Detail Pengajuan Honor - {$record->nama_employee}")
+                    ->modalDescription(fn(PengajuanHonor $record) => "Unit: {$record->unit} | Bulan: " . Bulan::fromInt((int)$record->bulan))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->modalContent(function (PengajuanHonor $record) {
+                        $monitoringId = $record->honorable?->monitoring_id ?? null;
+                        $siblings = collect([$record]);
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)) {
+                            $honorableClass = get_class($record->honorable);
+                            $siblings = PengajuanHonor::query()
+                                ->where('honorable_type', $honorableClass)
+                                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->get();
+                        }
+
+                        return view('filament.pages.honor.modal-detail-honor', [
+                            'record' => $record,
+                            'siblings' => $siblings,
+                        ]);
+                    }),
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
                     ->modalHeading('Approve Laporan Honor')
-                    ->modalDescription('Apakah Anda yakin ingin menyetujui pengajuan honor ini?')
-                    ->visible(fn($record) => $this->activeTab === 'Pending')
-                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->modalDescription(function (PengajuanHonor $record) {
+                        $monitoringId = $record->honorable?->monitoring_id ?? null;
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)) {
+                            $siblings = PengajuanHonor::query()
+                                ->where('honorable_type', get_class($record->honorable))
+                                ->whereHasMorph('honorable', [get_class($record->honorable)], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                                ->pluck('nama_employee')
+                                ->filter()
+                                ->unique()
+                                ->values();
 
-                    ->action(function (PengajuanHonor $record) {
-                        if ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik) {
-                            $monitoringId = $record->honorable->monitoring_id;
-                            if ($monitoringId) {
-                                $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
-                                $record->honorable->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
+                            if ($siblings->count() > 1) {
+                                return "Sesi pertemuan ini dihadiri oleh {$siblings->count()} pelatih (" . $siblings->join(', ') . "). Persetujuan berlaku untuk seluruh pelatih pada sesi ini karena bukti presensi merupakan satu kesatuan.";
                             }
                         }
 
-                        $record->update([
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                            'approved_at' => now(),
-                            'rejected_at' => null,
-                        ]);
+                        return 'Apakah Anda yakin ingin menyetujui pengajuan honor ini?';
+                    })
+                    ->visible(fn($record) => $this->activeTab === 'Pending')
+                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
+                    ->action(function (PengajuanHonor $record) {
+                        $isWs2 = ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik);
+                        $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
 
-                        $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
-                        if ($rekap) {
+                        if ($monitoringId) {
+                            $honorableClass = get_class($record->honorable);
+                            $siblingPengajuans = PengajuanHonor::query()
+                                ->where('honorable_type', $honorableClass)
+                                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                                ->with('honorable')
+                                ->get();
+
+                            if ($siblingPengajuans->isEmpty()) {
+                                $siblingPengajuans = collect([$record]);
+                            }
+
+                            $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
+
+                            foreach ($siblingPengajuans as $sibling) {
+                                $sibling->honorable?->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
+                                $sibling->update([
+                                    'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                    'approved_at' => now(),
+                                    'rejected_at' => null,
+                                ]);
+
+                                $rekap = RekapHonorMatcher::findOrCreateForPengajuan($sibling);
+                                if ($rekap) {
+                                    $sibling->update([
+                                        'rekap_honor_per_orang_id' => $rekap->id,
+                                    ]);
+                                }
+                            }
+
+                            $coachCount = $siblingPengajuans->count();
+                            $msg = $coachCount > 1
+                                ? "Laporan Honor untuk sesi pertemuan ini ({$coachCount} pelatih) berhasil diapprove"
+                                : 'Laporan Honor Berhasil Diapprove';
+
+                            Notification::make()
+                                ->title($msg)
+                                ->success()
+                                ->send();
+                        } else {
                             $record->update([
-                                'rekap_honor_per_orang_id' => $rekap->id,
+                                'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                'approved_at' => now(),
+                                'rejected_at' => null,
                             ]);
-                        }
 
-                        Notification::make()
-                            ->title('Laporan Honor Berhasil Diapprove')
-                            ->success()
-                            ->send();
+                            $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
+                            if ($rekap) {
+                                $record->update([
+                                    'rekap_honor_per_orang_id' => $rekap->id,
+                                ]);
+                            }
+
+                            Notification::make()
+                                ->title('Laporan Honor Berhasil Diapprove')
+                                ->success()
+                                ->send();
+                        }
                     }),
                 Action::make('hubungkan_rekap')
                     ->label('Hubungkan ke Rekap')
                     ->icon('heroicon-o-link')
                     ->color('warning')
-                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
-
+                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
                     ->visible(fn($record) => $this->activeTab === 'Belum Ter-Rekap')
                     ->schema([
                         Select::make('rekap_honor_per_orang_id')
@@ -328,7 +519,28 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading('Reject Laporan Honor')
-                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->modalDescription(function (PengajuanHonor $record) {
+                        $monitoringId = $record->honorable?->monitoring_id ?? null;
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik)) {
+                            $siblings = PengajuanHonor::query()
+                                ->where('honorable_type', get_class($record->honorable))
+                                ->whereHasMorph('honorable', [get_class($record->honorable)], function ($q) use ($monitoringId) {
+                                    $q->where('monitoring_id', $monitoringId);
+                                })
+                                ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                                ->pluck('nama_employee')
+                                ->filter()
+                                ->unique()
+                                ->values();
+
+                            if ($siblings->count() > 1) {
+                                return "Sesi pertemuan ini dihadiri oleh {$siblings->count()} pelatih (" . $siblings->join(', ') . "). Penolakan berlaku untuk seluruh pelatih pada sesi ini karena bukti presensi merupakan satu kesatuan.";
+                            }
+                        }
+
+                        return 'Apakah Anda yakin ingin menolak pengajuan honor ini?';
+                    })
+                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
                     ->visible(fn($record) => $this->activeTab === 'Pending')
                     ->schema([
                         Textarea::make('catatan')
@@ -336,37 +548,62 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             ->required()
                             ->placeholder('Tuliskan alasan penolakan...'),
                     ])
-                    ->action(function (PengajuanHonor $record, array $data) {
+                    ->action(function (PengajuanHonor $record, array $data = []) {
+                        $catatan = $data['catatan'] ?? null;
                         if ($record->source === 'Non-Ekskur') {
                             $record->update([
                                 'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
                                 'rejected_at' => now(),
                                 'approved_at' => null,
                                 'approved_ku_at' => null,
-                                'catatan' => $data['catatan'],
+                                'catatan' => $catatan,
                             ]);
 
                             $record->honorable?->catatanRincianHonor()->create([
-                                'catatan' => $data['catatan'],
+                                'catatan' => $catatan,
                                 'created_by' => auth()->id(),
                             ]);
                         } else {
-                            if ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik) {
-                                $monitoringId = $record->honorable->monitoring_id;
-                                if ($monitoringId) {
-                                    $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                    $this->syncToWs2($monitoringId, 'reject_finance', $data['catatan'], $statusBefore, honorable: $record->honorable);
-                                    $record->honorable->update(['api_approval_status' => 'reject_finance', 'catatan_reject_api' => $data['catatan']]);
-                                }
-                            }
+                            $isWs2 = ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik);
+                            $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
 
-                            $record->update([
-                                'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
-                                'rejected_at' => now(),
-                                'approved_at' => null,
-                                'approved_ku_at' => null,
-                                'catatan' => $data['catatan'],
-                            ]);
+                            if ($monitoringId) {
+                                $honorableClass = get_class($record->honorable);
+                                $siblingPengajuans = PengajuanHonor::query()
+                                    ->where('honorable_type', $honorableClass)
+                                    ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                        $q->where('monitoring_id', $monitoringId);
+                                    })
+                                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                                    ->with('honorable')
+                                    ->get();
+
+                                if ($siblingPengajuans->isEmpty()) {
+                                    $siblingPengajuans = collect([$record]);
+                                }
+
+                                $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                $this->syncToWs2($monitoringId, 'reject_finance', $catatan, $statusBefore, honorable: $record->honorable);
+
+                                foreach ($siblingPengajuans as $sibling) {
+                                    $sibling->honorable?->update(['api_approval_status' => 'reject_finance', 'catatan_reject_api' => $catatan]);
+                                    $sibling->update([
+                                        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                        'rejected_at' => now(),
+                                        'approved_at' => null,
+                                        'approved_ku_at' => null,
+                                        'catatan' => $catatan,
+                                    ]);
+                                }
+                            } else {
+                                $record->update([
+                                    'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                    'rejected_at' => now(),
+                                    'approved_at' => null,
+                                    'approved_ku_at' => null,
+                                    'catatan' => $catatan,
+                                ]);
+                            }
                         }
 
                         Notification::make()
@@ -384,35 +621,61 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->requiresConfirmation()
                         ->modalHeading('Approve Pengajuan Honor Terpilih')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui seluruh pengajuan honor terpilih?')
-                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                        ->action(function (\Illuminate\Support\Collection $records) {
                             $syncedWs2 = [];
 
                             $records->each(function (PengajuanHonor $record) use (&$syncedWs2) {
                                 if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                                    if (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik) {
-                                        $monitoringId = $record->honorable->monitoring_id;
-                                        if ($monitoringId) {
-                                            $syncKey = get_class($record->honorable) . '_' . $monitoringId;
-                                            if (!isset($syncedWs2[$syncKey])) {
-                                                $statusBefore = $record->honorable->api_approval_status ?? 'pending';
-                                                $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
-                                                $syncedWs2[$syncKey] = true;
+                                    $isWs2 = (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur) || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik);
+                                    $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
+
+                                    if ($monitoringId) {
+                                        $honorableClass = get_class($record->honorable);
+                                        $syncKey = $honorableClass . '_' . $monitoringId;
+                                        if (!isset($syncedWs2[$syncKey])) {
+                                            $statusBefore = $record->honorable->api_approval_status ?? 'pending';
+                                            $this->syncToWs2($monitoringId, 'approve_finance', statusBefore: $statusBefore, honorable: $record->honorable);
+                                            $syncedWs2[$syncKey] = true;
+
+                                            // Cascade approve all pending siblings in this session
+                                            $siblingPengajuans = PengajuanHonor::query()
+                                                ->where('honorable_type', $honorableClass)
+                                                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                                                    $q->where('monitoring_id', $monitoringId);
+                                                })
+                                                ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                                                ->with('honorable')
+                                                ->get();
+
+                                            foreach ($siblingPengajuans as $sibling) {
+                                                $sibling->honorable?->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
+                                                $sibling->update([
+                                                    'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                                    'approved_at' => now(),
+                                                    'rejected_at' => null,
+                                                ]);
+
+                                                $rekap = RekapHonorMatcher::findOrCreateForPengajuan($sibling);
+                                                if ($rekap) {
+                                                    $sibling->update([
+                                                        'rekap_honor_per_orang_id' => $rekap->id,
+                                                    ]);
+                                                }
                                             }
-                                            $record->honorable->update(['api_approval_status' => 'approve_finance', 'catatan_reject_api' => null]);
                                         }
-                                    }
-
-                                    $record->update([
-                                        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                                        'approved_at' => now(),
-                                        'rejected_at' => null,
-                                    ]);
-
-                                    $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
-                                    if ($rekap) {
+                                    } else {
                                         $record->update([
-                                            'rekap_honor_per_orang_id' => $rekap->id,
+                                            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                            'approved_at' => now(),
+                                            'rejected_at' => null,
                                         ]);
+
+                                        $rekap = RekapHonorMatcher::findOrCreateForPengajuan($record);
+                                        if ($rekap) {
+                                            $record->update([
+                                                'rekap_honor_per_orang_id' => $rekap->id,
+                                            ]);
+                                        }
                                     }
                                 }
                             });
@@ -424,7 +687,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         })
                         ->deselectRecordsAfterCompletion(),
                 ])
-                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
                     ->visible(fn() => $this->activeTab === 'Pending'),
             ])
             ->defaultSort('bulan', 'asc');

@@ -39,10 +39,10 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                 ->label('Unit (Organization)')
                 ->searchable()
                 ->preload(),
-            TextInput::make('bpn_id')->label('BPN ID (WS-2)')->required()->maxLength(255),
-            TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
+            // TextInput::make('bpn_id')->label('BPN ID (WS-2)')->required()->maxLength(255),
+            // TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
             TextInput::make('nama_kegiatan')->required()->maxLength(255),
-            TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->prefix('Rp'),
+            TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->moneyInput(),
             Toggle::make('is_active')->label('Aktif')->default(true),
         ]);
     }
@@ -52,13 +52,13 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
         return $table
             ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
             ->columns([
-            TextColumn::make('nama_kegiatan')->searchable(),
-            TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
-            TextColumn::make('bpn_id')->label('BPN ID')->toggleable(),
-            TextColumn::make('unit_id')->label('Unit ID')->toggleable(),
-            TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
-            IconColumn::make('is_active')->boolean(),
-        ])
+                TextColumn::make('nama_kegiatan')->searchable(),
+                TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
+                // TextColumn::make('bpn_id')->label('BPN ID')->toggleable(),
+                // TextColumn::make('unit_id')->label('Unit ID')->toggleable(),
+                TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
+                IconColumn::make('is_active')->boolean(),
+            ])
             ->recordActions([\Filament\Actions\EditAction::make()])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -78,7 +78,7 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                                 ->minValue(1),
                         ])
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
-                            $records->each(fn (MasterFeeBinaPrestasiNonAkademik $record) => $record->update([
+                            $records->each(fn(MasterFeeBinaPrestasiNonAkademik $record) => $record->update([
                                 'fee_pertemuan' => $data['fee_pertemuan'],
                             ]));
                         })
