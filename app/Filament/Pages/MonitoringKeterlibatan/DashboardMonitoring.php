@@ -117,8 +117,7 @@ class DashboardMonitoring extends Page
     protected function getFooterWidgets(): array
     {
         return [
-            \App\Filament\Widgets\Monitoring\DashboardMonitoringStatsOverview::class,
-            \App\Filament\Widgets\Monitoring\ProgresIndikatorStatsOverview::class,
+            \App\Filament\Widgets\Monitoring\MonitoringStatsOverview::class,
             \App\Filament\Widgets\Monitoring\ProgresEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\SebaranFaseEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class,
