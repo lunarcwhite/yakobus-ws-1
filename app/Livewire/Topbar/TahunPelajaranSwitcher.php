@@ -13,6 +13,29 @@ class TahunPelajaranSwitcher extends Component
     public bool $isOverridden = false;
     public bool $canAccess = false;
 
+    public static function canUserAccessSwitcher(?\App\Models\User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $managerialRoles = ['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING'];
+        $restrictedRoles = ['PIC', 'PIC_EVENT', 'PIC_LINIMASA'];
+
+        // Jika user memiliki setidaknya satu peran manajerial
+        if ($user->hasAnyRole($managerialRoles)) {
+            // Jika user memilih fokus peran terbatas di switcher, kunci aksesnya
+            $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role');
+            if ($activeRole && in_array($activeRole, $restrictedRoles, true)) {
+                return false;
+            }
+            return true;
+        }
+
+        // Pengguna murni peran terbatas tidak memiliki akses
+        return false;
+    }
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -20,7 +43,7 @@ class TahunPelajaranSwitcher extends Component
             return;
         }
 
-        $this->canAccess = !$user->hasAnyRole(['PIC', 'PIC_EVENT', 'PIC_LINIMASA']);
+        $this->canAccess = static::canUserAccessSwitcher($user);
         $this->currentId = TahunPelajaran::currentId();
         $this->isOverridden = session()->has('tahun_pelajaran_aktif');
     }
@@ -28,7 +51,7 @@ class TahunPelajaranSwitcher extends Component
     public function switchYear(?string $id): mixed
     {
         $user = Auth::user();
-        if (!$user || $user->hasAnyRole(['PIC', 'PIC_EVENT', 'PIC_LINIMASA'])) {
+        if (!$user || !static::canUserAccessSwitcher($user)) {
             return null;
         }
 
@@ -45,7 +68,7 @@ class TahunPelajaranSwitcher extends Component
     public function render()
     {
         $user = Auth::user();
-        $canAccess = $user && !$user->hasAnyRole(['PIC', 'PIC_EVENT', 'PIC_LINIMASA']);
+        $canAccess = static::canUserAccessSwitcher($user);
         
         $years = [];
         $currentYear = null;

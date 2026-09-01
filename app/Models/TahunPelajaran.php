@@ -54,9 +54,21 @@ class TahunPelajaran extends Model
         }
 
         $user = Auth::user();
-        if ($user && method_exists($user, 'hasAnyRole') && Schema::hasTable('roles') && $user->hasAnyRole(['PIC', 'PIC_EVENT', 'PIC_LINIMASA'])) {
-            // Restricted roles: always active year, ignore override
-        } else {
+        $canOverride = true;
+
+        if ($user && method_exists($user, 'hasAnyRole') && Schema::hasTable('roles')) {
+            $managerialRoles = ['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING'];
+            $restrictedRoles = ['PIC', 'PIC_EVENT', 'PIC_LINIMASA'];
+
+            if ($user->hasAnyRole($managerialRoles)) {
+                $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role');
+                $canOverride = !($activeRole && in_array($activeRole, $restrictedRoles, true));
+            } else {
+                $canOverride = false;
+            }
+        }
+
+        if ($canOverride) {
             $override = session('tahun_pelajaran_aktif');
             if ($override) {
                 return (int) $override;

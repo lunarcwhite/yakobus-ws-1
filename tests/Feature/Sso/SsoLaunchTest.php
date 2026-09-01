@@ -352,3 +352,93 @@ it('rejects launch when linked account status is not ACTIVE', function () {
     // Status tidak boleh ikut ter-update oleh upsert di balik guard.
     expect($user->fresh()->ssoLinkedAccounts()->where('status', 'ACTIVE')->exists())->toBeFalse();
 });
+
+it('clears stale switcher and impersonation session state during sso launch', function () {
+    $user = User::create([
+        'name' => 'User SSO Clean',
+        'email' => 'clean@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('KEPALA_UNIT');
+
+    // Simulasikan session lama yang kotor dari impersonasi atau simulasi sebelumnya
+    session([
+        'impersonator_id' => 999,
+        'impersonator_name' => 'Old Admin',
+        'simulated_role' => 'SUPER_ADMIN',
+        'simulated_org_id' => 45,
+    ]);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'clean_sso_code',
+                'user_id' => 'sso-clean-1',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=clean_sso_code');
+
+    expect(session()->has('impersonator_id'))->toBeFalse();
+    expect(session()->has('impersonator_name'))->toBeFalse();
+    expect(session()->has('simulated_role'))->toBeFalse();
+    expect(session()->has('simulated_org_id'))->toBeFalse();
+});
+
+it('parses comma-separated roles and sets active role from sso launch', function () {
+    $user = User::create([
+        'name' => 'User Multi Role SSO',
+        'email' => 'multi_sso@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+
+    // SSO mengirim roles comma-separated string (real case dari Admin Portal SSO)
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'comma_role_code',
+                'user_id' => 'sso-multi-1',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'roles' => 'KEPALA_UNIT,PIC',
+                'selected_role' => 'PIC',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=comma_role_code');
+    expect(session('active_role'))->toBe('PIC');
+});
+
+it('auto-selects single role when sso sends single role string', function () {
+    $user = User::create([
+        'name' => 'User Single Role SSO',
+        'email' => 'single_sso@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+
+    // SSO mengirim single role string berpemisah koma / tunggal tanpa selected_role
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'single_comma_role_code',
+                'user_id' => 'sso-multi-2',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'roles' => 'KEPALA_UNIT',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=single_comma_role_code');
+    expect(session('active_role'))->toBe('KEPALA_UNIT');
+});
+

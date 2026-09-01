@@ -90,23 +90,13 @@ class ApprovalProgramKerjaResource extends Resource
         ];
     }
 
-    public static function checkIfKepalaUnit()
+    public static function checkIfKepalaUnit(): bool
     {
         $user = auth()->user();
         if (!$user) {
             return false;
         }
 
-        if ($user->hasRole('UNIT')) {
-            return false;
-        }
-        if ($user->hasRole('KEPALA_UNIT')) {
-            return true;
-        }
-        if ($user->hasRole('PLH')) {
-            return false;
-        }
-
-        return true;
+        return $user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']);
     }
 }

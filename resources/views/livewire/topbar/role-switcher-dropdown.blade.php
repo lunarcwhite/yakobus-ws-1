@@ -79,10 +79,13 @@
                             class="role-item {{ $activeRole === $role ? 'active-item' : '' }}">
                         <span class="item-icon">
                             @if (str_contains($role, 'KEPALA')) 👔
+                            @elseif ($role === 'UNIT') 🏫
                             @elseif (str_contains($role, 'PIC')) 📌
                             @elseif (str_contains($role, 'KEUANGAN')) 💰
-                            @elseif (str_contains($role, 'PLH')) 🏛️
+                            @elseif (str_contains($role, 'PLH') || str_contains($role, 'YAYASAN')) 🏛️
+                            @elseif (str_contains($role, 'MANAJEMEN')) 🏢
                             @elseif (str_contains($role, 'PURCHASING')) 🛒
+                            @elseif (str_contains($role, 'SUPER_ADMIN')) ⚡
                             @else 👤
                             @endif
                         </span>
@@ -116,7 +119,7 @@
 
                     {{-- Role Chips --}}
                     <div class="admin-quick-grid">
-                        @foreach (['KEPALA_UNIT', 'PLH', 'KEUANGAN', 'YAYASAN', 'PURCHASING', 'PIC', 'PIC_EVENT'] as $sRole)
+                        @foreach (['KEPALA_UNIT', 'UNIT', 'PLH', 'KEUANGAN', 'MANAJEMEN', 'YAYASAN', 'PURCHASING', 'PIC', 'PIC_EVENT'] as $sRole)
                             <button type="button" wire:click="simulateRole('{{ $sRole }}')" class="btn-simulate-chip">
                                 {{ $sRole }}
                             </button>

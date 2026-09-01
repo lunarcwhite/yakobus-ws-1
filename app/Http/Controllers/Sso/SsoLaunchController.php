@@ -102,20 +102,44 @@ class SsoLaunchController extends Controller
             );
         }
 
+        // Bersihkan residu session switcher dari sesi sebelumnya (impersonasi / simulasi)
+        $request->session()->forget([
+            'impersonator_id',
+            'impersonator_name',
+            'simulated_role',
+            'simulated_org_id',
+            'active_role',
+            'tahun_pelajaran_aktif',
+        ]);
+
         // Login pengguna secara lokal
         Auth::login($user);
         $request->session()->regenerate();
 
-        // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch
+        // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch.
+        // Catatan: Admin Portal SSO dapat mengirimkan roles sebagai array, comma-separated (real case: 'KEPALA_UNIT,PIC'),
+        // maupun semicolon-separated (legacy CSV: 'KEPALA_UNIT;PIC').
+        $rawRoles = $data['roles'] ?? [];
+        $parsedRoles = [];
+        if (is_array($rawRoles)) {
+            $parsedRoles = array_filter(array_map('trim', $rawRoles));
+        } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
+            $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
+        }
+
         $selectedRole = $data['selected_role'] ?? null;
-        if (!$selectedRole && !empty($data['roles']) && is_array($data['roles']) && count($data['roles']) === 1) {
-            $selectedRole = $data['roles'][0];
+        if (is_string($selectedRole)) {
+            $selectedRole = trim($selectedRole);
+        }
+
+        if (!$selectedRole && count($parsedRoles) === 1) {
+            $selectedRole = $parsedRoles[0];
         }
 
         if ($selectedRole && $user->hasRole($selectedRole)) {
             session(['active_role' => $selectedRole]);
         } else {
-            session(['active_role' => null]); // Mode ALL
+            session()->forget('active_role'); // Mode ALL
         }
 
         Log::info("SSO user successfully launched: {$user->email} (ID: {$user->id})", [

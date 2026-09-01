@@ -106,6 +106,12 @@ class BaseActivityTransformer
             $properties['old'] = $formattedOld;
         }
 
+        // Catat metadata impersonator jika aksi dilakukan di bawah impersonasi Super Admin
+        if (session()->has('impersonator_id')) {
+            $properties['impersonated_by'] = session('impersonator_id');
+            $properties['impersonator_name'] = session('impersonator_name');
+        }
+
         $causer = auth()->user();
 
         $activity = activity($logName)

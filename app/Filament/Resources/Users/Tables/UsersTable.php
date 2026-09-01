@@ -75,9 +75,13 @@ class UsersTable
                     ->modalHeading('Impersonasi Pengguna')
                     ->modalDescription(fn(User $record) => "Anda akan beralih masuk sebagai '{$record->name}' ({$record->email}). Anda dapat kembali ke akun Super Admin kapan saja melalui tombol di Topbar.")
                     ->modalSubmitActionLabel('Mulai Impersonasi')
-                    ->visible(fn(User $record) => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN') && Auth::id() !== $record->id && !session()->has('impersonator_id'))
+                    ->visible(fn(User $record) => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN') && Auth::id() !== $record->id && !session()->has('impersonator_id') && !$record->hasRole('SUPER_ADMIN'))
                     ->action(function (User $record) {
                         $admin = Auth::user();
+                        if (!$admin || !$admin->hasRole('SUPER_ADMIN') || session()->has('impersonator_id') || $record->hasRole('SUPER_ADMIN')) {
+                            return;
+                        }
+
                         session([
                             'impersonator_id' => $admin->id,
                             'impersonator_name' => $admin->name,
@@ -101,7 +105,7 @@ class UsersTable
                         }
 
                         Auth::login($record);
-                        session()->forget('active_role');
+                        session()->forget(['active_role', 'simulated_role', 'simulated_org_id']);
 
                         return redirect('/admin');
                     }),

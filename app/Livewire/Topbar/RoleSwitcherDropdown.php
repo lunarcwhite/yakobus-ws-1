@@ -39,7 +39,7 @@ class RoleSwitcherDropdown extends Component
         if ($role === 'ALL') {
             session()->forget('active_role');
             $this->logActivity('switch_role', "User {$user->name} beralih ke mode Semua Peran (Gabungan)");
-        } elseif ($user->hasRole($role)) {
+        } elseif ($user->spatieHasRole($role)) {
             session(['active_role' => $role]);
             $this->logActivity('switch_role', "User {$user->name} beralih ke fokus peran {$role}", ['active_role' => $role]);
         }
@@ -51,7 +51,7 @@ class RoleSwitcherDropdown extends Component
     public function simulateRole(string $role, ?int $orgId = null)
     {
         $user = Auth::user();
-        if (!$user || !$user->hasRole('SUPER_ADMIN')) return;
+        if (!$user || !$user->spatieHasRole('SUPER_ADMIN')) return;
 
         $targetOrgId = $orgId !== null ? $orgId : ($this->selectedSimulatedOrgId ? (int) $this->selectedSimulatedOrgId : null);
 
@@ -89,10 +89,15 @@ class RoleSwitcherDropdown extends Component
     public function impersonateUser(int $targetUserId)
     {
         $user = Auth::user();
-        if (!$user || !$user->hasRole('SUPER_ADMIN')) return;
+        if (!$user || !$user->spatieHasRole('SUPER_ADMIN')) return;
+        // Mencegah nested impersonation (admin lockout)
+        if (session()->has('impersonator_id')) return;
         if ($user->id === $targetUserId) return;
 
         $target = User::findOrFail($targetUserId);
+
+        // Mencegah impersonasi sesama SUPER_ADMIN demi integritas audit trail
+        if ($target->spatieHasRole('SUPER_ADMIN')) return;
 
         session([
             'impersonator_id' => $user->id,
@@ -105,7 +110,7 @@ class RoleSwitcherDropdown extends Component
         ], $target);
 
         Auth::login($target);
-        session()->forget('active_role');
+        session()->forget(['active_role', 'simulated_role', 'simulated_org_id']);
 
         $this->isOpen = false;
         return redirect('/admin');
@@ -116,44 +121,46 @@ class RoleSwitcherDropdown extends Component
         $impersonatorId = session('impersonator_id');
         if (!$impersonatorId) return;
 
-        $originalUser = User::findOrFail($impersonatorId);
+        $originalUser = User::find($impersonatorId);
         $currentUser = Auth::user();
+
+        // Validasi integritas: pastikan user asal masih valid dan tetap ber-role SUPER_ADMIN
+        if (!$originalUser || !$originalUser->spatieHasRole('SUPER_ADMIN')) {
+            session()->forget(['impersonator_id', 'impersonator_name', 'active_role', 'simulated_role', 'simulated_org_id']);
+            Auth::logout();
+            return redirect('/admin/login');
+        }
 
         $this->logActivity('impersonate_stop', "Super Admin {$originalUser->name} mengakhiri impersonasi user " . ($currentUser?->name ?? 'unknown'), [
             'impersonator_id' => $originalUser->id,
             'target_user_id' => $currentUser?->id,
         ], $originalUser);
 
-        session()->forget(['impersonator_id', 'impersonator_name', 'active_role']);
+        session()->forget(['impersonator_id', 'impersonator_name', 'active_role', 'simulated_role', 'simulated_org_id']);
         Auth::login($originalUser);
 
         $this->isOpen = false;
         return redirect('/admin');
     }
 
-    protected function logActivity(string $event, string $description, array $properties = [], ?User $performedOn = null): void
+    protected function logActivity(string $event, string $description, array $properties = [], ?User $target = null): void
     {
-        if (! function_exists('activity') || ! config('activitylog.enabled', true)) {
-            return;
-        }
-
         try {
-            $causer = Auth::user();
-            $log = activity('auth')
-                ->event($event)
-                ->withProperties(array_merge([
-                    'ip_address' => request()->ip() ?? '127.0.0.1',
-                    'user_agent' => request()->userAgent() ?? 'Unknown',
-                ], $properties));
+            if (function_exists('activity') && config('activitylog.enabled', true)) {
+                $act = activity('auth')
+                    ->event($event)
+                    ->causedBy(Auth::user())
+                    ->withProperties(array_merge($properties, [
+                        'ip_address' => request()->ip() ?? '127.0.0.1',
+                        'user_agent' => request()->userAgent() ?? 'Unknown',
+                    ]));
 
-            if ($causer) {
-                $log->causedBy($causer);
-            }
-            if ($performedOn) {
-                $log->performedOn($performedOn);
-            }
+                if ($target) {
+                    $act->performedOn($target);
+                }
 
-            $log->log($description);
+                $act->log($description);
+            }
         } catch (\Throwable $e) {
             // Abaikan jika logging tidak aktif / error di env test
         }
@@ -164,7 +171,7 @@ class RoleSwitcherDropdown extends Component
         $user = Auth::user();
         $availableRoles = $user ? $user->getAvailableRoles() : [];
         $isMultiRole = count($availableRoles) > 1;
-        $isSuperAdmin = $user && $user->hasRole('SUPER_ADMIN');
+        $isSuperAdmin = $user && $user->spatieHasRole('SUPER_ADMIN');
         $organizations = Organization::orderBy('nama_organization')->get();
 
         $simulatedOrgName = null;
@@ -176,6 +183,7 @@ class RoleSwitcherDropdown extends Component
         if ($isSuperAdmin && strlen(trim($this->searchUser)) >= 2) {
             $searchedUsers = User::with('organizations')
                 ->where('id', '!=', $user->id)
+                ->whereDoesntHave('roles', fn($q) => $q->where('name', 'SUPER_ADMIN'))
                 ->where(function ($q) {
                     $q->where('name', 'like', '%' . trim($this->searchUser) . '%')
                       ->orWhere('email', 'like', '%' . trim($this->searchUser) . '%');

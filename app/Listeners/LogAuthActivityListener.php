@@ -59,6 +59,20 @@ class LogAuthActivityListener
                 'guard' => $event->guard ?? 'web',
             ])
             ->log('User logout: ' . ($user->name ?? $user->email));
+
+        // Bersihkan seluruh state session switcher & tahun pelajaran saat logout
+        try {
+            session()->forget([
+                'active_role',
+                'simulated_role',
+                'simulated_org_id',
+                'impersonator_id',
+                'impersonator_name',
+                'tahun_pelajaran_aktif',
+            ]);
+        } catch (\Throwable $e) {
+            // Abaikan jika dipanggil di luar konteks HTTP session
+        }
     }
 
     /**
