@@ -4,6 +4,7 @@
     @livewire(\App\Livewire\Topbar\TahunPelajaranSwitcher::class)
 
     <div class="topbar-notifications-wrapper">
+        @livewire(\App\Livewire\Topbar\UnifiedReviewNotification::class)
         @livewire(\App\Livewire\Penjadwalan\ActivityApprovalNotification::class)
         @livewire(\App\Livewire\ProgramKerja\ProjectRejectedNotification::class)
         @livewire(\App\Livewire\ProgramKerja\ProjectDiajukanNotification::class)

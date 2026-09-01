@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ApprovalProposal extends Model
 {
+    use \App\Traits\HasReviewNotes;
+
     protected $table = 'approval_proposal';
 
     protected static function booted()

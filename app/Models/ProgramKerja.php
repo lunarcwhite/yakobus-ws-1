@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class ProgramKerja extends Model
 {
     use SoftDeletes;
+    use \App\Traits\HasReviewNotes;
 
     protected static function booted()
     {

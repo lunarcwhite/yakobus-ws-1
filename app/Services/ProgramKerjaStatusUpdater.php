@@ -79,6 +79,10 @@ class ProgramKerjaStatusUpdater
             actor: $actor,
             phase: $phase,
         ));
+
+        if (in_array($toStatus, [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH])) {
+            app(\App\Services\ReviewNotes\ReviewNoteService::class)->autoResolveOnApproval($record);
+        }
     }
 
     /**
