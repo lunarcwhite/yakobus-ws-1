@@ -8,6 +8,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\BulanSelectFilter;
 use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
@@ -81,17 +82,10 @@ class HonorNonEkskursTable
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->matchByName(),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(function () {
-                        $dbBulan = HonorNonEkskur::query()
-                            ->whereNotNull('bulan')
-                            ->distinct()
-                            ->pluck('bulan')
-                            ->toArray();
-
-                        return BulanFormatter::getFilterOptions($dbBulan);
-                    })
+                BulanSelectFilter::make()
+                    ->options(fn () => BulanFormatter::getFilterOptions(
+                        HonorNonEkskur::query()->whereNotNull('bulan')->distinct()->pluck('bulan')->toArray()
+                    ))
                     ->searchable(),
                 SelectFilter::make('nama_employee')
                     ->label('Nama Pegawai')

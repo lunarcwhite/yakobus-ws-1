@@ -13,6 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -102,45 +103,8 @@ class LpjEvent extends Page implements HasActions, HasTable
                     ->label('Budget'),
             ])
             ->filters([
-                SelectFilter::make('bulan_pelaksanaan')
-                    ->label('Filter Bulan')
-                    ->indicator('Bulan')
-                    ->options([
-                        '1' => 'Januari',
-                        '2' => 'Februari',
-                        '3' => 'Maret',
-                        '4' => 'April',
-                        '5' => 'Mei',
-                        '6' => 'Juni',
-                        '7' => 'Juli',
-                        '8' => 'Agustus',
-                        '9' => 'September',
-                        '10' => 'Oktober',
-                        '11' => 'November',
-                        '12' => 'Desember',
-                    ])
-                    // ->default(now()->month + 1)
-                    ->query(function ($query, array $data) {
-                        if (!empty($data['value'])) {
-                            $bulan = $data['value'];
-
-                            return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($q) use ($bulan) {
-                                // Mencari project yang TANGGAL MULAI-nya ada di bulan tersebut
-                                $q->whereMonth('tanggal_mulai', $bulan);
-
-                                // ATAU: Jika "pelaksanaan" artinya project AKTIF / BERJALAN di bulan tersebut (meskipun mulainya bulan lalu), 
-                                // kamu bisa pakai logika overlap (hilangkan comment di bawah dan hapus kode whereMonth di atas):
-                                /*
-                                $q->where(function ($subQuery) use ($bulan) {
-                                    $subQuery->whereMonth('tanggal_mulai', '<=', $bulan)
-                                             ->whereMonth('tanggal_selesai', '>=', $bulan);
-                                });
-                                */
-                            });
-                        }
-
-                        return $query;
-                    }),
+                BulanSelectFilter::make('bulan_pelaksanaan')
+                    ->forEventSchedule(),
             ])
             ->recordActions([
                 Action::make('lihat_persiapan')

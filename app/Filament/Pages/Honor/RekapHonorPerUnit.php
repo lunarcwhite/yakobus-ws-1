@@ -14,6 +14,8 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -160,18 +162,9 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                             });
                         });
                     }),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptionsTahunAjaran()),
-                SelectFilter::make('unit')
-                    ->label('Unit')
-                    ->options(function () {
-                        return Organization::query()
-                            ->yangDitampilkan()
-                            ->distinct()
-                            ->pluck('nama_organization', 'nama_organization')
-                            ->toArray();
-                    }),
+                BulanSelectFilter::make(),
+                OrganizationSelectFilter::make('unit')
+                    ->matchByName(),
             ])
             ->groups([
                 Group::make('unit')

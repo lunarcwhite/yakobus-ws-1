@@ -109,6 +109,26 @@ enum Bulan: int implements HasLabel
         ])->toArray();
     }
 
+    /**
+     * Mendapatkan opsi untuk select dropdown diurutkan berdasarkan tahun ajaran dengan format 2 digit (07 sampai 06)
+     */
+    public static function getOptionsTahunAjaranTwoDigit(): array
+    {
+        return collect(self::casesTahunAjaran())->mapWithKeys(fn($bulan) => [
+            str_pad((string) $bulan->value, 2, '0', STR_PAD_LEFT) => $bulan->getLabel()
+        ])->toArray();
+    }
+
+    /**
+     * Mendapatkan opsi untuk select dropdown diurutkan berdasarkan tahun ajaran dengan key nama bulan (Juli sampai Juni)
+     */
+    public static function getOptionsTahunAjaranByName(): array
+    {
+        return collect(self::casesTahunAjaran())->mapWithKeys(fn($bulan) => [
+            $bulan->getLabel() => $bulan->getLabel()
+        ])->toArray();
+    }
+
     public static function getCutoffDayForMonthAndYear(int $month, int $year): int
     {
         $date = \Carbon\Carbon::create($year, $month, 13);

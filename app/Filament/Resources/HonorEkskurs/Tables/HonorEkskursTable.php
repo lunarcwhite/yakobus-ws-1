@@ -13,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\CheckboxColumn;
+use App\Filament\Filters\BulanSelectFilter;
 use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
@@ -101,9 +102,7 @@ class HonorEkskursTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
+                BulanSelectFilter::make(),
                 OrganizationSelectFilter::make('unit')
                     ->matchByName()
                     ->pendidikanOnly(),

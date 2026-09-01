@@ -20,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
 use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
@@ -130,27 +131,8 @@ class TransferDefisit extends Page implements HasActions, HasTable
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options([
-                        '01' => 'Januari',
-                        '02' => 'Februari',
-                        '03' => 'Maret',
-                        '04' => 'April',
-                        '05' => 'Mei',
-                        '06' => 'Juni',
-                        '07' => 'Juli',
-                        '08' => 'Agustus',
-                        '09' => 'September',
-                        '10' => 'Oktober',
-                        '11' => 'November',
-                        '12' => 'Desember',
-                    ])
-                    ->query(function (Builder $query, array $data) {
-                        if (!empty($data['value'])) {
-                            $query->whereMonth('tanggal_pembayaran', $data['value']);
-                        }
-                    }),
+                BulanSelectFilter::make('bulan')
+                    ->dateColumn('tanggal_pembayaran'),
             ])
             ->recordActions([
                 Action::make('lihat_bukti')

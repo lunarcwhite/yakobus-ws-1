@@ -9,6 +9,7 @@ use App\Utils\Database\QueryUtils;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
+use App\Filament\Filters\BulanSelectFilter;
 use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
@@ -149,9 +150,7 @@ class RekapHonorPerOrangsTable
                             ->toArray()
                     )
                     ->searchable(),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
+                BulanSelectFilter::make(),
                 OrganizationSelectFilter::make()
                     ->query(function (Builder $query, array $data) {
                         if (empty($data['value'])) {

@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\BulanSelectFilter;
 use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -98,9 +99,7 @@ class HonorBinaPrestasiNonAkademiksTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
+                BulanSelectFilter::make(),
                 OrganizationSelectFilter::make(),
                 SelectFilter::make('nama_pelatih')
                     ->label('Pelatih')

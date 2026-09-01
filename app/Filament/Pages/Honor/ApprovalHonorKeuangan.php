@@ -15,6 +15,7 @@ use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -321,9 +322,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->openUrlInNewTab(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
+                BulanSelectFilter::make(),
                 SelectFilter::make('unit')
                     ->label('Unit')
                     ->options(function () {

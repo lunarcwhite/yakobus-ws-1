@@ -22,7 +22,7 @@ class BulanFormatter
 
     /**
      * Mengubah daftar nilai bulan mentah dari database menjadi array options untuk SelectFilter.
-     * Mendukung data lama bertipe string maupun data baru bertipe integer.
+     * Diurutkan berdasarkan tahun ajaran (Juli sampai Juni).
      */
     public static function getFilterOptions(array $values): array
     {
@@ -40,14 +40,47 @@ class BulanFormatter
         }
 
         uksort($options, function ($a, $b) {
-            if (is_numeric($a) && is_numeric($b)) {
-                return (int)$a <=> (int)$b;
+            $orderA = self::getSchoolYearOrder($a);
+            $orderB = self::getSchoolYearOrder($b);
+            if ($orderA !== $orderB) {
+                return $orderA <=> $orderB;
             }
-            if (is_numeric($a)) return -1;
-            if (is_numeric($b)) return 1;
+
             return strcasecmp((string)$a, (string)$b);
         });
 
         return $options;
+    }
+
+    /**
+     * Mendapatkan urutan bulan berdasarkan tahun ajaran (Juli = 1 s/d Juni = 12).
+     */
+    public static function getSchoolYearOrder($val): int
+    {
+        if (is_numeric($val)) {
+            $month = (int)$val;
+        } else {
+            $month = match (strtolower(trim((string)$val))) {
+                'januari', 'jan', 'january' => 1,
+                'februari', 'feb', 'february' => 2,
+                'maret', 'mar', 'march' => 3,
+                'april', 'apr' => 4,
+                'mei', 'may' => 5,
+                'juni', 'jun', 'june' => 6,
+                'juli', 'jul', 'july' => 7,
+                'agustus', 'ags', 'august', 'aug' => 8,
+                'september', 'sep', 'sept' => 9,
+                'oktober', 'okt', 'october', 'oct' => 10,
+                'november', 'nov' => 11,
+                'desember', 'des', 'december', 'dec' => 12,
+                default => 99,
+            };
+        }
+
+        if ($month >= 1 && $month <= 12) {
+            return Bulan::from($month)->getUrutanTahunAjaran();
+        }
+
+        return 99;
     }
 }
