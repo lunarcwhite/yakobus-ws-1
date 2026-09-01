@@ -98,7 +98,9 @@ class ApprovalProposalsTable
                 ),
             ])
             ->filters([
-                EventPlanningHelper::getQuartalFilter()
+                \App\Filament\Filters\QuartalSelectFilter::make()
+                    ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan')
+                    ->withoutDefault()
             ])
             ->recordUrl(null)
             ->recordActions([

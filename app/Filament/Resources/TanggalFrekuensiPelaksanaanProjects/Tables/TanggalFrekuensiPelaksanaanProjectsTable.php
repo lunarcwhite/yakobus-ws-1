@@ -5,6 +5,7 @@ namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Tables;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use App\Enums\StatusPerencanaan;
+use App\Filament\Filters\QuartalSelectFilter;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\QuartalDate;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -95,37 +96,7 @@ class TanggalFrekuensiPelaksanaanProjectsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('quartal_filter')
-                    ->label('Filter Quartal')
-                    ->indicator('Quartal')
-                    ->options(function () {
-                        return QuartalDate::all()->mapWithKeys(function ($q) {
-                            $start = Carbon::parse($q->tanggal_mulai)->format('d M Y');
-                            $end = Carbon::parse($q->tanggal_selesai)->format('d M Y');
-                            return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
-                        });
-                    })
-                    ->default(function () {
-                        $currentDate = now()->format('Y-m-d');
-                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $currentDate)
-                            ->whereDate('tanggal_selesai', '>=', $currentDate)
-                            ->first();
-
-                        return $currentQuartal ? $currentQuartal->id : QuartalDate::value('id');
-                    })
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            $quartal = QuartalDate::find($data['value']);
-
-                            if ($quartal) {
-                                return $query->whereBetween('tanggal_mulai', [
-                                    $quartal->tanggal_mulai,
-                                    $quartal->tanggal_selesai,
-                                ]);
-                            }
-                        }
-                        return $query;
-                    }),
+                QuartalSelectFilter::make(),
 
                 SelectFilter::make('status_perencanaan')
                     ->label('Status Perencanaan')

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables;
 
 use App\Enums\StatusApproval;
+use App\Filament\Filters\QuartalSelectFilter;
 use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Carbon\Carbon;
@@ -94,39 +95,8 @@ class TanggalPelaksanaanKegiatansTable
             ])
             ->defaultGroup('programKerja.nama_program_kerja')
             ->filters([
-                SelectFilter::make('quartal_filter')
-                    ->label('Filter Quartal')
-                    ->indicator('Quartal')
-                    ->options(function () {
-                        return QuartalDate::all()->mapWithKeys(function ($q) {
-                            $start = Carbon::parse($q->tanggal_mulai)->format('d M Y');
-                            $end = Carbon::parse($q->tanggal_selesai)->format('d M Y');
-                            return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
-                        });
-                    })
-                    ->default(function () {
-                        $currentDate = now()->format('Y-m-d');
-                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $currentDate)
-                            ->whereDate('tanggal_selesai', '>=', $currentDate)
-                            ->first();
-
-                        return $currentQuartal ? $currentQuartal->id : QuartalDate::value('id');
-                    })
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            $quartal = QuartalDate::find($data['value']);
-
-                            if ($quartal) {
-                                return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function (Builder $q) use ($quartal) {
-                                    $q->whereBetween('tanggal_mulai', [
-                                        $quartal->tanggal_mulai,
-                                        $quartal->tanggal_selesai
-                                    ]);
-                                });
-                            }
-                        }
-                        return $query;
-                    }),
+                QuartalSelectFilter::make()
+                    ->forRelationship('tanggalFrekuensiPelaksanaanProject'),
             ])
             ->striped()
             ->columns([

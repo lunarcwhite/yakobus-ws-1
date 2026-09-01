@@ -247,7 +247,9 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         return $query;
                     }),
-                EventPlanningHelper::getQuartalFilter()
+                \App\Filament\Filters\QuartalSelectFilter::make()
+                    ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan')
+                    ->withoutDefault()
             ])
             ->recordActions([
                 Action::make('submit_event')

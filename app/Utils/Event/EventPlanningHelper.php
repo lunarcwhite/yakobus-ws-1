@@ -325,42 +325,17 @@ class EventPlanningHelper
 
     /**
      * Return SelectFilter Filament untuk quartal.
+     * @deprecated Gunakan \App\Filament\Filters\QuartalSelectFilter langsung.
      */
-    public static function getQuartalFilter(): \Filament\Tables\Filters\SelectFilter
+    public static function getQuartalFilter(bool $withDefault = false): \Filament\Tables\Filters\SelectFilter
     {
-        return \Filament\Tables\Filters\SelectFilter::make('quartal_filter')
-            ->label('Filter Quartal')
-            ->indicator('Quartal')
-            ->options(function () {
-                return \App\Models\QuartalDate::all()->mapWithKeys(function ($q) {
-                    $start = \Illuminate\Support\Carbon::parse($q->tanggal_mulai)->format('d M');
-                    $end = \Illuminate\Support\Carbon::parse($q->tanggal_selesai)->format('d M');
-                    return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
-                });
-            })
-            ->query(function (\Illuminate\Database\Eloquent\Builder $query, array $data): \Illuminate\Database\Eloquent\Builder {
-                if (!empty($data['value'])) {
-                    $quartal = \App\Models\QuartalDate::find($data['value']);
+        $filter = \App\Filament\Filters\QuartalSelectFilter::make()
+            ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan');
 
-                    if ($quartal) {
-                        $start = \Illuminate\Support\Carbon::parse($quartal->tanggal_mulai)->format('m-d');
-                        $end = \Illuminate\Support\Carbon::parse($quartal->tanggal_selesai)->format('m-d');
+        if (!$withDefault) {
+            $filter->withoutDefault();
+        }
 
-                        return $query->whereHas('tanggalPelaksanaanKegiatan', function (\Illuminate\Database\Eloquent\Builder $q) use ($start, $end) {
-                            if ($start > $end) {
-                                $q->where(function ($subQ) use ($start, $end) {
-                                    $subQ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
-                                        ->orWhereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
-                                });
-                            } else {
-                                $q->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') >= ?", [$start])
-                                    ->whereRaw("DATE_FORMAT(tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan, '%m-%d') <= ?", [$end]);
-                            }
-                        });
-                    }
-                }
-
-                return $query;
-            });
+        return $filter;
     }
 }
