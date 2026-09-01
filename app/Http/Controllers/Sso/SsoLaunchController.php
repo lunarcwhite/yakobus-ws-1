@@ -115,6 +115,13 @@ class SsoLaunchController extends Controller
         // Login pengguna secara lokal
         Auth::login($user);
         $request->session()->regenerate();
+        $guard = Auth::getDefaultDriver();
+        if ($user->getAuthPassword()) {
+            $request->session()->put([
+                "password_hash_{$guard}" => $user->getAuthPassword(),
+                'password_hash_web' => $user->getAuthPassword(),
+            ]);
+        }
 
         // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch.
         // Catatan: Admin Portal SSO dapat mengirimkan roles sebagai array, comma-separated (real case: 'KEPALA_UNIT,PIC'),

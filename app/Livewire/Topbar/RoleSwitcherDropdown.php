@@ -112,6 +112,19 @@ class RoleSwitcherDropdown extends Component
         Auth::login($target);
         session()->forget(['active_role', 'simulated_role', 'simulated_org_id']);
 
+        // Sinkronkan password hash di session agar AuthenticateSession middleware tidak memicu logout
+        $guard = Auth::getDefaultDriver();
+        if ($target->getAuthPassword()) {
+            session()->put([
+                "password_hash_{$guard}" => $target->getAuthPassword(),
+                'password_hash_web' => $target->getAuthPassword(),
+            ]);
+        }
+        try {
+            cookie()->queue(cookie()->forget(Auth::guard('web')->getRecallerName()));
+        } catch (\Throwable $e) {
+        }
+
         $this->isOpen = false;
         return redirect('/admin');
     }
@@ -138,6 +151,19 @@ class RoleSwitcherDropdown extends Component
 
         session()->forget(['impersonator_id', 'impersonator_name', 'active_role', 'simulated_role', 'simulated_org_id']);
         Auth::login($originalUser);
+
+        // Sinkronkan kembali password hash milik Super Admin asli
+        $guard = Auth::getDefaultDriver();
+        if ($originalUser->getAuthPassword()) {
+            session()->put([
+                "password_hash_{$guard}" => $originalUser->getAuthPassword(),
+                'password_hash_web' => $originalUser->getAuthPassword(),
+            ]);
+        }
+        try {
+            cookie()->queue(cookie()->forget(Auth::guard('web')->getRecallerName()));
+        } catch (\Throwable $e) {
+        }
 
         $this->isOpen = false;
         return redirect('/admin');

@@ -397,6 +397,63 @@ it('dynamically adapts menus and role-based action buttons when switching roles 
     expect(\App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::shouldRegisterNavigation())->toBeFalse();
 });
 
+it('synchronizes password hash in session during impersonation and stop to avoid AuthenticateSession logout', function () {
+    $admin = User::create([
+        'name' => 'Admin Impersonator',
+        'email' => 'admin_impersonator@yakobus.sch.id',
+        'password' => bcrypt('admin_secret_123'),
+    ]);
+    $admin->assignRole('SUPER_ADMIN');
+
+    $targetUser = User::create([
+        'name' => 'Target Guru',
+        'email' => 'target_guru@yakobus.sch.id',
+        'password' => bcrypt('guru_secret_456'),
+    ]);
+    $targetUser->assignRole('PIC');
+
+    Auth::login($admin);
+    $guard = Auth::getDefaultDriver();
+    session()->put("password_hash_{$guard}", $admin->getAuthPassword());
+    session()->put('password_hash_web', $admin->getAuthPassword());
+
+    // 1. Lakukan impersonasi via Livewire
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->call('impersonateUser', $targetUser->id);
+
+    // Password hash session harus tersinkronisasi ke password hash target
+    expect(Auth::id())->toBe($targetUser->id);
+    expect(session("password_hash_{$guard}"))->toBe($targetUser->getAuthPassword());
+    expect(session('password_hash_web'))->toBe($targetUser->getAuthPassword());
+
+    // Uji dengan middleware AuthenticateSession
+    $middleware = app(\Illuminate\Session\Middleware\AuthenticateSession::class);
+    $request = \Illuminate\Http\Request::create('/admin', 'GET');
+    $request->setLaravelSession(app('session')->driver());
+    $request->setUserResolver(fn() => Auth::user());
+
+    $response = $middleware->handle($request, fn($req) => 'OK');
+    expect($response)->toBe('OK');
+
+    // 2. Berhenti impersonasi via Livewire
+    \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
+        ->call('stopImpersonation');
+
+    // Password hash session harus dikembalikan ke password hash admin
+    expect(Auth::id())->toBe($admin->id);
+    expect(session("password_hash_{$guard}"))->toBe($admin->getAuthPassword());
+    expect(session('password_hash_web'))->toBe($admin->getAuthPassword());
+
+    // Uji kembali dengan middleware AuthenticateSession
+    $request2 = \Illuminate\Http\Request::create('/admin', 'GET');
+    $request2->setLaravelSession(app('session')->driver());
+    $request2->setUserResolver(fn() => Auth::user());
+
+    $response2 = $middleware->handle($request2, fn($req) => 'OK');
+    expect($response2)->toBe('OK');
+});
+
+
 
 
 

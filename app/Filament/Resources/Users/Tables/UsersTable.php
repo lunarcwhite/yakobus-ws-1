@@ -107,6 +107,19 @@ class UsersTable
                         Auth::login($record);
                         session()->forget(['active_role', 'simulated_role', 'simulated_org_id']);
 
+                        // Sinkronkan password hash di session agar AuthenticateSession middleware tidak memicu logout
+                        $guard = Auth::getDefaultDriver();
+                        if ($record->getAuthPassword()) {
+                            session()->put([
+                                "password_hash_{$guard}" => $record->getAuthPassword(),
+                                'password_hash_web' => $record->getAuthPassword(),
+                            ]);
+                        }
+                        try {
+                            cookie()->queue(cookie()->forget(Auth::guard('web')->getRecallerName()));
+                        } catch (\Throwable $e) {
+                        }
+
                         return redirect('/admin');
                     }),
             ])
