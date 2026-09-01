@@ -202,13 +202,16 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
    - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
    - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
 
-### D. Pencegahan Admin Lockout & Audit Trail
+### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
 1. **Anti-Lockout Impersonasi**:
    - Dilarang mengizinkan *nested impersonation* (`session()->has('impersonator_id')`).
    - Dilarang mengizinkan impersonasi ke sesama akun `SUPER_ADMIN`.
    - Pada `stopImpersonation()`, selalu validasi bahwa akun asal masih aktif dan tetap memiliki hak `SUPER_ADMIN`.
 2. **Audit Logging Impersonator**:
    - Seluruh aksi database (CUD) yang dilakukan saat mode impersonasi aktif wajib menyertakan metadata `impersonated_by` dan `impersonator_name` ke dalam audit log melalui observer global.
+3. **Sinkronisasi Sesi Password Hash (`AuthenticateSession`)**:
+   - Saat beralih identitas via `Auth::login($target)` pada fitur impersonasi maupun saat kembali (`stopImpersonation`), **WAJIB** menyinkronkan nilai `password_hash_*` pada sesi ke hash password akun baru (`$target->getAuthPassword()`) serta membersihkan cookie remember lama.
+   - Jika tidak disinkronkan, middleware `Illuminate\Session\Middleware\AuthenticateSession` bawaan Laravel pada panel Filament akan menganggap hash sesi *mismatch* dan otomatis mengeksekusi `flush()` yang me-logout pengguna ke `/admin/login`.
 
 ---
 
