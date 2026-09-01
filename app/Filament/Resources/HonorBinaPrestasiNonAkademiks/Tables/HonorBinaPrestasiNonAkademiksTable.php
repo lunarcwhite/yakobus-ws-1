@@ -14,6 +14,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -100,15 +101,7 @@ class HonorBinaPrestasiNonAkademiksTable
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(Bulan::getOptions()),
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->options(function () {
-                        return Organization::query()
-                            ->yangDitampilkan()
-                            ->distinct()
-                            ->pluck('nama_organization', 'id')
-                            ->toArray();
-                    }),
+                OrganizationSelectFilter::make(),
                 SelectFilter::make('nama_pelatih')
                     ->label('Pelatih')
                     ->options(function () {

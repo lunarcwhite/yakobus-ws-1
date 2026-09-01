@@ -9,6 +9,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Table;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 
@@ -41,12 +42,8 @@ class SiswasTable
                     ->label('Tahun Pelajaran'),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->options(function () {
-
-                        return Organization::pendidikan()->pluck('nama_organization', 'id');
-                    }),
+                OrganizationSelectFilter::make()
+                    ->pendidikanOnly(),
                 SelectFilter::make('id_kelas')
                     ->label('Tingkat')
                     ->relationship('kelas', 'nama_kelas'),

@@ -28,6 +28,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
@@ -220,9 +221,7 @@ class AjukanKePlh extends Page implements HasTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->relationship('organization', 'nama_organization'),
+                OrganizationSelectFilter::make(),
             ])
             ->recordUrl(null)
             ->recordActions([

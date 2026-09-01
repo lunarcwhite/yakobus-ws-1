@@ -11,6 +11,7 @@ use App\Filament\Components\Fields\StatusKepemilikanText;
 use App\Utils\Budget\DisplayBudgetProjectHelper;
 use App\Utils\ProgramKerja\DisplayProjectHelper;
 use App\Utils\Budget\PlafonBadgeHelper;
+use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\KategoriProgramKerja;
@@ -78,14 +79,8 @@ class ProgramKerjasTable
                             default => $query,
                         };
                     }),
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->options(function () {
-                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
-                    })
-                    ->visible(function () use ($user) {
-                        return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
-                    }),
+                OrganizationSelectFilter::make()
+                    ->visibleToRoles(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN', 'YAYASAN', 'MANAJEMEN']),
 
                 SelectFilter::make('id_kategori_program_kerja')
                     ->multiple()

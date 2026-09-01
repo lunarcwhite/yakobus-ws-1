@@ -13,6 +13,7 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\CheckboxColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -103,15 +104,9 @@ class HonorEkskursTable
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(Bulan::getOptions()),
-                SelectFilter::make('unit')
-                    ->label('Unit')
-                    ->options([
-                        'TK' => 'TK',
-                        'SD' => 'SD',
-                        'SMP' => 'SMP',
-                        'SMA' => 'SMA',
-                    ])
-                    ->preload(),
+                OrganizationSelectFilter::make('unit')
+                    ->matchByName()
+                    ->pendidikanOnly(),
                 SelectFilter::make('guru_pendukung_api')
                     ->label('Pelatih / Guru Pendukung')
                     ->options(function () {

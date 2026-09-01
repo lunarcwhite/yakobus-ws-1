@@ -18,6 +18,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -167,10 +168,8 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
-                    ->preload(),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options([

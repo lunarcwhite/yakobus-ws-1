@@ -14,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -116,11 +117,7 @@ class EkstrakurikulerWs4Resource extends Resource
                     ->searchable(),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                OrganizationSelectFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),

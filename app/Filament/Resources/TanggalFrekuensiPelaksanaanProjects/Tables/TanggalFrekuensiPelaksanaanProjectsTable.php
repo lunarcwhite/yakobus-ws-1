@@ -5,6 +5,7 @@ namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Tables;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use App\Enums\StatusPerencanaan;
+use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Filters\QuartalSelectFilter;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\QuartalDate;
@@ -116,12 +117,8 @@ class TanggalFrekuensiPelaksanaanProjectsTable
                         return $query;
                     }),
 
-                SelectFilter::make('organization')
-                    ->label('Unit / Organisasi')
-                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
-                    ->searchable()
-                    ->preload()
-                    ->visible(fn() => auth()->user()?->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN']) ?? false),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
             ])
             ->recordActions([
                 Action::make('lihat_perencanaan')

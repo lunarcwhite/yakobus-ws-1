@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
@@ -233,11 +234,7 @@ class MppTeacherAssignmentResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                OrganizationSelectFilter::make(),
             ])
             ->headerActions([
                 ExportAction::make('export_excel')

@@ -10,6 +10,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -251,10 +252,8 @@ class PengajuanPencairanAnggaransTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
-                    ->preload(),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options([

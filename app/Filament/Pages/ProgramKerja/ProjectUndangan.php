@@ -16,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,11 +46,8 @@ class ProjectUndangan extends Page implements HasActions, HasTable
                 QueryUtils::applyAccessControl($query, withColaboration: true)->whereNotIn('id_organization', Auth::user()->organizationIds())
             )
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->options(function () {
-                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
-                    })
+                OrganizationSelectFilter::make()
+                    ->alwaysVisible(),
             ])
             ->columns([
                 TextColumn::make('No')

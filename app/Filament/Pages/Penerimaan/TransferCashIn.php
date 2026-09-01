@@ -20,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -126,10 +127,8 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->placeholder('-'),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit')
-                    ->relationship('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
-                    ->preload(),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options([

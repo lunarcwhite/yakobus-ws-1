@@ -12,6 +12,7 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\TextInput;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 
 class EkstrakurikulersTable
@@ -118,14 +119,7 @@ class EkstrakurikulersTable
                 TernaryFilter::make('is_pilihan_2')
                     ->label('Pilihan 2'),
 
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->options(function () {
-                        return \App\Models\Organization::query()
-                            ->whereIn('id', \App\Models\Ekstrakurikuler::query()->distinct()->pluck('id_organization')->filter())
-                            ->pluck('nama_organization', 'id')
-                            ->toArray();
-                    }),
+                OrganizationSelectFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),

@@ -21,6 +21,7 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Notifications\Notification;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -177,9 +178,7 @@ class ApprovalProgramKerjasTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->relationship('organization', 'nama_organization'),
+                OrganizationSelectFilter::make(),
             ])
             ->recordUrl(null)
             ->recordActions([

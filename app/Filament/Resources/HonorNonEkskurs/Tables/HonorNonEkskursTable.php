@@ -8,6 +8,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -78,16 +79,8 @@ class HonorNonEkskursTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->options(function () {
-                        return Organization::query()
-                            ->yangDitampilkan()
-                            ->distinct()
-                            ->pluck('nama_organization', 'nama_organization')
-                            ->toArray();
-                    })
-                    ->preload(),
+                OrganizationSelectFilter::make('organization')
+                    ->matchByName(),
                 SelectFilter::make('bulan')
                     ->label('Bulan')
                     ->options(function () {
