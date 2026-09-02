@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Livewire\Topbar;
+
+use App\Services\Notification\NotificationHubService;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Component;
+
+class UnifiedNotificationCenter extends Component
+{
+    /**
+     * State apakah slide-over drawer sedang terbuka.
+     */
+    public bool $isOpen = false;
+
+    /**
+     * Kategori tab aktif: 'all', 'approval', 'review', 'revision', 'reminder'.
+     */
+    public string $activeTab = 'all';
+
+    /**
+     * Listener untuk event refresh notifikasi.
+     */
+    protected $listeners = [
+        'refreshNotifications' => '$refresh',
+        'openNotificationCenter' => 'openDrawer',
+    ];
+
+    /**
+     * Buka slide-over drawer.
+     */
+    public function openDrawer(): void
+    {
+        $this->isOpen = true;
+    }
+
+    /**
+     * Tutup slide-over drawer.
+     */
+    public function closeDrawer(): void
+    {
+        $this->isOpen = false;
+    }
+
+    /**
+     * Ganti tab kategori aktif.
+     */
+    public function setTab(string $tab): void
+    {
+        $validTabs = ['all', 'approval', 'review', 'revision', 'reminder'];
+        if (in_array($tab, $validTabs, true)) {
+            $this->activeTab = $tab;
+            $this->isOpen = true;
+        }
+    }
+
+    /**
+     * Computed Property: Data counts untuk badge lonceng dan badge tab.
+     */
+    public function getCountsProperty(): array
+    {
+        if (! Auth::check()) {
+            return [
+                'total' => 0,
+                'approval' => 0,
+                'review' => 0,
+                'revision' => 0,
+                'reminder' => 0,
+            ];
+        }
+
+        return app(NotificationHubService::class)->getCounts(Auth::user());
+    }
+
+    /**
+     * Computed Property: Daftar item notifikasi.
+     * Lazy-loading: hanya di-query saat drawer dibuka oleh pengguna.
+     */
+    public function getItemsProperty(): Collection
+    {
+        if (! Auth::check()) {
+            return collect();
+        }
+
+        return app(NotificationHubService::class)->getItems(Auth::user(), 'all');
+    }
+
+    public function render()
+    {
+        return view('livewire.topbar.unified-notification-center');
+    }
+}
