@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogAuthActivityListener;
 use App\Models\AktivitasKunci;
 use App\Models\Outcome;
 use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
-use App\Listeners\LogAuthActivityListener;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\RawJs;
@@ -17,7 +17,10 @@ use Filament\Tables\Columns\TextInputColumn;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Opcodes\LogViewer\Facades\LogViewer;
 
@@ -39,6 +42,8 @@ class AppServiceProvider extends ServiceProvider
         LogViewer::auth(function ($request) {
             return $request->user() && $request->user()->hasRole('SUPER_ADMIN');
         });
+
+        $this->configureRateLimiting();
 
         // Gate for Laravel Pulse APM (SUPER_ADMIN only)
         \Illuminate\Support\Facades\Gate::define('viewPulse', function ($user = null) {
@@ -75,7 +80,7 @@ class AppServiceProvider extends ServiceProvider
         Outcome::observe(OutcomeObserver::class);
         TextEntry::macro('multiLineFormat', function () {
             /** @var TextEntry $this */
-            $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
+            $this->formatStateUsing(fn (?string $state): ?string => $state ? nl2br(e($state)) : null)
                 ->html()
                 ->wrap();
 
@@ -83,7 +88,7 @@ class AppServiceProvider extends ServiceProvider
         });
         TextColumn::macro('multiLineFormat', function () {
             /** @var TextColumn $this */
-            $this->formatStateUsing(fn(?string $state): ?string => $state ? nl2br(e($state)) : null)
+            $this->formatStateUsing(fn (?string $state): ?string => $state ? nl2br(e($state)) : null)
                 ->html()
                 ->wrap();
 
@@ -99,6 +104,7 @@ class AppServiceProvider extends ServiceProvider
                     if (blank($state)) {
                         return null;
                     }
+
                     return (int) str_replace(',', '', $state);
                 })
                 ->step(10000)
@@ -117,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
                     $record->update([
                         $this->getName() => $value,
                     ]);
+
                     return $value;
                 });
 
@@ -136,8 +143,8 @@ class AppServiceProvider extends ServiceProvider
         ];
         foreach ($conflictModels as $modelClass) {
             if (class_exists($modelClass)) {
-                $modelClass::saved(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
-                $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::saved(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
             }
         }
 
@@ -170,6 +177,59 @@ class AppServiceProvider extends ServiceProvider
 
                 return $record->trashed();
             });
+        });
+    }
+
+    /**
+     * Configure rate limiters for API endpoints and webhooks.
+     */
+    protected function configureRateLimiting(): void
+    {
+        $standardThrottledResponse = function (Request $request, array $headers) {
+            $retryAfter = (int) ($headers['Retry-After'] ?? 60);
+
+            return response()->json([
+                'success' => false,
+                'message' => "Terlalu banyak permintaan. Silakan coba kembali dalam {$retryAfter} detik.",
+                'retry_after' => $retryAfter,
+            ], 429, $headers);
+        };
+
+        // 1. General authenticated API rate limiter (120 req/menit per user/IP)
+        RateLimiter::for('api', function (Request $request) use ($standardThrottledResponse) {
+            return Limit::perMinute(120)
+                ->by($request->user()?->id ?: $request->ip())
+                ->response($standardThrottledResponse);
+        });
+
+        // 2. Public / Guest endpoints rate limiter (60 req/menit per IP)
+        RateLimiter::for('api.public', function (Request $request) use ($standardThrottledResponse) {
+            return Limit::perMinute(60)
+                ->by($request->ip())
+                ->response($standardThrottledResponse);
+        });
+
+        // 3. Sensitive Auth login rate limiter (10 req/menit per username & IP)
+        RateLimiter::for('api.auth', function (Request $request) use ($standardThrottledResponse) {
+            $key = (string) ($request->input('username') ?: $request->input('email') ?: 'guest');
+
+            return Limit::perMinute(10)
+                ->by($key.'|'.$request->ip())
+                ->response($standardThrottledResponse);
+        });
+
+        // 4. Dedicated webhook rate limiter for WS-4 & WS-2 sync (60 req/menit per IP)
+        RateLimiter::for('api.webhook', function (Request $request) use ($standardThrottledResponse) {
+            return Limit::perMinute(60)
+                ->by($request->ip())
+                ->response($standardThrottledResponse);
+        });
+
+        // 5. Dedicated SSO endpoints rate limiter (120 req/menit per IP)
+        RateLimiter::for('api.sso', function (Request $request) use ($standardThrottledResponse) {
+            return Limit::perMinute(120)
+                ->by($request->ip())
+                ->response($standardThrottledResponse);
         });
     }
 }

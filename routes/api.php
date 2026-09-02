@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AnggaranProgramKerjaApiController;
 use App\Http\Controllers\Api\JpApiController;
 use App\Http\Controllers\Api\PenjadwalanApiController;
 use App\Http\Controllers\Api\PenjadwalanAuthApiController;
@@ -7,21 +8,20 @@ use App\Http\Controllers\Api\PenjadwalanEfektifApiController;
 use App\Http\Controllers\Api\PenjadwalanGlobalApiController;
 use App\Http\Controllers\Api\PenjadwalanKelasApiController;
 use App\Http\Controllers\Api\PenjadwalanProjectApiController;
-use App\Http\Controllers\Api\ProjectApiController;
 use App\Http\Controllers\Api\PenjadwalanPublicApiController;
-use App\Http\Controllers\Api\AnggaranProgramKerjaApiController;
+use App\Http\Controllers\Api\ProjectApiController;
 use App\Models\PenjadwalanEfektif;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
-})->middleware('auth:sanctum');
+})->middleware(['auth:sanctum', 'throttle:api']);
 
-Route::post('/login', [PenjadwalanAuthApiController::class, 'login']);
+Route::post('/login', [PenjadwalanAuthApiController::class, 'login'])->middleware('throttle:api.auth');
 
 // Public/Guest Endpoints (without login)
-Route::prefix('public')->group(function () {
+Route::prefix('public')->middleware('throttle:api.public')->group(function () {
     Route::get('/ekskur/honor-pelatih', [\App\Http\Controllers\Api\EkskurHonorApiController::class, 'getHonorPelatih']);
     Route::get('/ekskur/rates', [\App\Http\Controllers\Api\EkskurHonorApiController::class, 'getEkskurRates']);
     Route::get('/ekskur/transport', [\App\Http\Controllers\Api\TransportHonorApiController::class, 'getTransportFee']);
@@ -51,7 +51,7 @@ Route::prefix('public')->group(function () {
     Route::get('/penjadwalan-efektif-kelas/{id}', [PenjadwalanPublicApiController::class, 'getPenjadwalanEfektifKelasOne']);
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
 
     // otentikasi
     Route::post('/logout', [PenjadwalanAuthApiController::class, 'logout']);
@@ -79,7 +79,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Project
     Route::get('/project-activities', [PenjadwalanProjectApiController::class, 'getProject']);
-
 
     Route::get('/project-activities/{id}', [PenjadwalanProjectApiController::class, 'getOneProject']);
     Route::post('/project-activities/{id}/edit', [PenjadwalanProjectApiController::class, 'editProject']);
@@ -109,30 +108,32 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 // API untuk aplikasi anggaran
-Route::get('/tahun-pelajaran', [ProjectApiController::class, 'getTahunPelajaran']);
-Route::get('/unit', [ProjectApiController::class, 'getDivision']);
+Route::middleware('throttle:api.public')->group(function () {
+    Route::get('/tahun-pelajaran', [ProjectApiController::class, 'getTahunPelajaran']);
+    Route::get('/unit', [ProjectApiController::class, 'getDivision']);
 
-Route::get('/project', [ProjectApiController::class, 'getProject']);
-Route::get('/project-hr', [ProjectApiController::class, 'getProjectHRDivision']);
+    Route::get('/project', [ProjectApiController::class, 'getProject']);
+    Route::get('/project-hr', [ProjectApiController::class, 'getProjectHRDivision']);
 
-Route::get('/project/{id}', [ProjectApiController::class, 'getDetailProject']);
+    Route::get('/project/{id}', [ProjectApiController::class, 'getDetailProject']);
 
-Route::get('/project/all/phase', [ProjectApiController::class, 'getAllProjectPhase']);
-Route::get('/project/{id}/phase', [ProjectApiController::class, 'getProjectPhase']);
+    Route::get('/project/all/phase', [ProjectApiController::class, 'getAllProjectPhase']);
+    Route::get('/project/{id}/phase', [ProjectApiController::class, 'getProjectPhase']);
 
-Route::get('/project/all/schedule', [ProjectApiController::class, 'getAllProjectTanggalPelaksanaan']);
-Route::get('/project/{id}/schedule', [ProjectApiController::class, 'getProjectTanggalPelaksanaan']);
+    Route::get('/project/all/schedule', [ProjectApiController::class, 'getAllProjectTanggalPelaksanaan']);
+    Route::get('/project/{id}/schedule', [ProjectApiController::class, 'getProjectTanggalPelaksanaan']);
 
-Route::get('/project/all/raci', [ProjectApiController::class, 'getAllProjectRaci']);
-Route::get('/project/{id}/raci', [ProjectApiController::class, 'getProjectRaci']);
+    Route::get('/project/all/raci', [ProjectApiController::class, 'getAllProjectRaci']);
+    Route::get('/project/{id}/raci', [ProjectApiController::class, 'getProjectRaci']);
 
-Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']);
-Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
+    Route::get('/project/all/pic', [ProjectApiController::class, 'getAllPICProject']);
+    Route::get('/project/{id}/pic', [ProjectApiController::class, 'getPICProject']);
 
-Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
+    Route::get('/anggaran-program-kerja', [AnggaranProgramKerjaApiController::class, 'index']);
+});
 
 // Centralized SSO Webhook Callbacks, Manifest, Introspect & Notifications
-Route::prefix('sso/v1')->group(function () {
+Route::prefix('sso/v1')->middleware('throttle:api.sso')->group(function () {
     Route::get('/manifest', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'manifest']);
     Route::post('/accounts/introspect', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'introspect']);
     Route::post('/link-callback', [\App\Http\Controllers\Sso\SsoCallbackController::class, 'linkCallback']);
@@ -144,12 +145,12 @@ Route::prefix('sso/v1')->group(function () {
     Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
 });
 
-Route::prefix('v1/sso')->group(function () {
+Route::prefix('v1/sso')->middleware('throttle:api.sso')->group(function () {
     Route::get('/notifications', [\App\Http\Controllers\Sso\SsoNotificationApiController::class, 'index']);
 });
 
 // Webhook Triggers for Automatic Data Sync from WS-4 and WS-2
-Route::prefix('webhooks')->group(function () {
+Route::prefix('webhooks')->middleware('throttle:api.webhook')->group(function () {
     // WS-4 (HR) Trigger Endpoints
     Route::prefix('ws4')->middleware(\App\Http\Middleware\VerifyWs4ApiKey::class)->group(function () {
         Route::post('/sync', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs4Sync']);
@@ -162,4 +163,3 @@ Route::prefix('webhooks')->group(function () {
         Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
     });
 });
-
