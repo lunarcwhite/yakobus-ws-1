@@ -81,7 +81,9 @@ class ProgramKerjaStatusUpdater
         ));
 
         if (in_array($toStatus, [StatusApproval::DIAPPROVE_KEPALA_UNIT, StatusApproval::DIAPPROVE_PLH])) {
-            app(\App\Services\ReviewNotes\ReviewNoteService::class)->autoResolveOnApproval($record);
+            if ($record instanceof \Illuminate\Database\Eloquent\Model && $record->getKey()) {
+                app(\App\Services\ReviewNotes\ReviewNoteService::class)->autoResolveOnApproval($record);
+            }
         }
     }
 

@@ -94,6 +94,10 @@ trait HasReviewNotes
      */
     public function resolveAllActiveReviewNotes(?string $section = null): int
     {
+        if (empty($this->getKey()) || ! \Illuminate\Support\Facades\Schema::hasTable('review_notes')) {
+            return 0;
+        }
+
         $query = $this->reviewNotes()->where('status', ReviewNoteStatus::OPEN);
 
         if ($section !== null) {
@@ -108,6 +112,10 @@ trait HasReviewNotes
      */
     public function hasUnresolvedReviewNotes(?string $section = null): bool
     {
+        if (empty($this->getKey()) || ! \Illuminate\Support\Facades\Schema::hasTable('review_notes')) {
+            return false;
+        }
+
         $query = $this->activeReviewNotes();
 
         if ($section !== null) {

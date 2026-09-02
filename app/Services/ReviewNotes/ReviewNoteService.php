@@ -8,6 +8,7 @@ use App\Models\ReviewNote;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ReviewNoteService
 {
@@ -76,6 +77,10 @@ class ReviewNoteService
      */
     public function resolveNote(ReviewNote $note, ?int $userId = null): void
     {
+        if (! Schema::hasTable('review_notes')) {
+            return;
+        }
+
         DB::transaction(function () use ($note) {
             $rootNote = $note->isReply() ? $note->parent : $note;
 
@@ -92,6 +97,10 @@ class ReviewNoteService
      */
     public function autoResolveOnApproval(Model $notable): int
     {
+        if (empty($notable->getKey()) || ! Schema::hasTable('review_notes')) {
+            return 0;
+        }
+
         return DB::transaction(function () use ($notable) {
             return ReviewNote::where('notable_type', $notable->getMorphClass())
                 ->where('notable_id', $notable->getKey())
@@ -282,6 +291,10 @@ class ReviewNoteService
      */
     public function getPendingRevisionsForUser(User $user, int $limit = 15)
     {
+        if (! Schema::hasTable('review_notes')) {
+            return collect();
+        }
+
         $query = ReviewNote::query()
             ->with(['user', 'notable'])
             ->whereNull('parent_id')
@@ -301,6 +314,10 @@ class ReviewNoteService
      */
     public function getUnreadRepliesForUser(User $user, int $limit = 15)
     {
+        if (! Schema::hasTable('review_notes')) {
+            return collect();
+        }
+
         $query = ReviewNote::query()
             ->with(['parent.user', 'user', 'notable'])
             ->where('is_unread', true)
