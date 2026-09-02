@@ -23,31 +23,12 @@ class TanggalFrekuensiPelaksanaanProjectsTable
 {
     public static function configure(Table $table): Table
     {
-        $multiTanggalStatuses = [
-            StatusFrekuensi::Bulanan,
-            StatusFrekuensi::Bulan2,
-            StatusFrekuensi::Kuartal,
-        ];
-
         return $table
-            ->modifyQueryUsing(function (Builder $query) use ($multiTanggalStatuses) {
+            ->modifyQueryUsing(function (Builder $query) {
                 $query->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
                     'employee',
-                ])
-                    ->whereHas('tanggalPelaksanaanKegiatan', function (Builder $q) use ($multiTanggalStatuses) {
-                        $q->whereIn('frekuensi', $multiTanggalStatuses)
-                            ->whereHas('approvalProposal', function (Builder $aq) {
-                                $aq->whereIn('status_approved', StatusApprovalProposal::values(StatusApprovalProposal::readyForPersiapan()));
-                            });
-                    });
-
-                // Sembunyikan frekuensi pertama karena sudah dikelola pada master perencanaan event
-                $query->whereRaw('tanggal_frekuensi_pelaksanaan_projects.id != (
-                    SELECT MIN(sub.id) 
-                    FROM tanggal_frekuensi_pelaksanaan_projects AS sub 
-                    WHERE sub.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
-                )');
+                ])->onlyRecurringPerencanaan();
 
                 QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
             })

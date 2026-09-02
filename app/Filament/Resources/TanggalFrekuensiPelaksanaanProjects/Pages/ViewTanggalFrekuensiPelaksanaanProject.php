@@ -142,7 +142,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 foreignKeyMappings: [
                     'id_daftar_materi' => 'daftarMateri'
                 ]
-            )->visible(fn(Model $record) => $record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED),
+            )->visible(fn(Model $record) => ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible()),
             Action::make('submit_perencanaan')
                 ->label('Submit Perencanaan')
                 ->color('success')
@@ -179,7 +179,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                     return 'Submit Perencanaan';
                 })
                 ->hidden(fn() => !auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
-                ->visible(fn(Model $record) => $record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED),
+                ->visible(fn(Model $record) => ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible()),
 
             Action::make('approve_perencanaan')
                 ->label('Approve Perencanaan')
@@ -198,7 +198,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->success()
                         ->send();
                 })
-                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED),
+                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible()),
 
             Action::make('reject_perencanaan')
                 ->label('Reject Perencanaan')
@@ -225,7 +225,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->danger()
                         ->send();
                 })
-                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED),
+                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible()),
         ];
     }
 

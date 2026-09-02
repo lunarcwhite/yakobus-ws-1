@@ -42,7 +42,8 @@ class NotificationSubmittedPerencanaan extends Component
             return collect();
         }
 
-        $query = TanggalFrekuensiPelaksanaanProject::where('status_perencanaan', StatusPerencanaan::SUBMITTED)
+        $query = TanggalFrekuensiPelaksanaanProject::onlyRecurringPerencanaan()
+            ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
             ->with([
                 'tanggalPelaksanaanKegiatan',
                 'tanggalPelaksanaanKegiatan.programKerja.organization',
