@@ -17,3 +17,7 @@ Schedule::command('backup:run')->dailyAt('02:00');
 
 // Cleanup file export background yang berumur > 24 jam
 Schedule::command('exports:cleanup')->dailyAt('02:30');
+
+// System Health Checks & Scheduler Heartbeat
+Schedule::command(\Spatie\Health\Commands\RunHealthChecksCommand::class)->everyMinute();
+Schedule::command(\Spatie\Health\Commands\ScheduleCheckHeartbeatCommand::class)->everyMinute();

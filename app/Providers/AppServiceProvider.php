@@ -40,6 +40,28 @@ class AppServiceProvider extends ServiceProvider
             return $request->user() && $request->user()->hasRole('SUPER_ADMIN');
         });
 
+        // Gate for Laravel Pulse APM (SUPER_ADMIN only)
+        \Illuminate\Support\Facades\Gate::define('viewPulse', function ($user = null) {
+            return $user && $user->hasRole('SUPER_ADMIN');
+        });
+
+        // Enrich Sentry context when authenticated and Sentry DSN is configured
+        if (app()->bound('sentry') && config('sentry.dsn')) {
+            \Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
+                if (auth()->check()) {
+                    $user = auth()->user();
+                    $scope->setUser([
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'active_role' => session('active_role', 'ALL'),
+                        'roles' => method_exists($user, 'getRoleNames') ? $user->getRoleNames()->toArray() : [],
+                        'organization_ids' => method_exists($user, 'organizationIds') ? $user->organizationIds() : [],
+                    ]);
+                }
+            });
+        }
+
         // Register Auth Activity logging listeners
         Event::listen(Login::class, [LogAuthActivityListener::class, 'handleLogin']);
         Event::listen(Logout::class, [LogAuthActivityListener::class, 'handleLogout']);

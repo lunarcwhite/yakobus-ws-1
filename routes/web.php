@@ -175,6 +175,23 @@ Route::middleware(['web', 'auth'])->group(function () {
 
     Route::post('/upload-panduan-image', [\App\Http\Controllers\UploadPanduanImageController::class, 'upload'])
         ->name('upload.panduan.image');
+
+    // System Health Monitoring Dashboard & JSON (SUPER_ADMIN only)
+    Route::get('/health', function () {
+        if (! auth()->user() || ! auth()->user()->hasRole('SUPER_ADMIN')) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        return app()->call(\Spatie\Health\Http\Controllers\HealthCheckResultsController::class);
+    })->name('health');
+
+    Route::get('/health.json', function () {
+        if (! auth()->user() || ! auth()->user()->hasRole('SUPER_ADMIN')) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        return app()->call(\Spatie\Health\Http\Controllers\HealthCheckJsonResultsController::class);
+    })->name('health.json');
 });
 
 Route::get('/download-bukti', [UtilityController::class, 'downloadBukti'])->name('download.bukti');

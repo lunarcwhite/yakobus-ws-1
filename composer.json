@@ -12,14 +12,17 @@
         "eightynine/filament-excel-import": "^4.0",
         "filament/filament": "*",
         "laravel/framework": "^12.0",
+        "laravel/pulse": "^1.8",
         "laravel/sanctum": "^4.2",
         "laravel/tinker": "^2.10.1",
         "leandrocfe/filament-apex-charts": "4.0",
         "opcodesio/log-viewer": "^3.24",
         "phpoffice/phpword": "^1.4",
         "pxlrbt/filament-excel": "^3.4",
+        "sentry/sentry-laravel": "^4.27",
         "shuvroroy/filament-spatie-laravel-backup": "^3.4",
-        "spatie/laravel-activitylog": "^4.10"
+        "spatie/laravel-activitylog": "^4.10",
+        "spatie/laravel-health": "^1.40"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
