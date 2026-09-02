@@ -8,6 +8,7 @@ class OutputKunciFrekuensiKegiatan extends Model
 {
     protected $fillable = [
         'id_tgl_frekuensi',
+        'id_output_outcome',
         'target',
         'output_kunci',
         'attachment',
@@ -35,5 +36,10 @@ class OutputKunciFrekuensiKegiatan extends Model
     public function tanggalFrekuensiPelaksanaanProject()
     {
         return $this->belongsTo(TanggalFrekuensiPelaksanaanProject::class, 'id_tgl_frekuensi');
+    }
+
+    public function outputOutcome()
+    {
+        return $this->belongsTo(OutputOutcome::class, 'id_output_outcome');
     }
 }

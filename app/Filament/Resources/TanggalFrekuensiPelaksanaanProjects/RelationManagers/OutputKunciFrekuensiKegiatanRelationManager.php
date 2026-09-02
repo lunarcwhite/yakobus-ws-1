@@ -90,6 +90,7 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                                 if ($current->outputOutcome) {
                                     OutputKunciFrekuensiKegiatan::create([
                                         'id_tgl_frekuensi' => $record->id,
+                                        'id_output_outcome' => $current->id_output_outcome,
                                         'target' => $current->outputOutcome->target,
                                         'output_kunci' => $current->outputOutcome->output_outcome,
                                     ]);
@@ -129,6 +130,55 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('sync_perencanaan')
+                    ->label('Perbarui dari Perencanaan')
+                    ->icon('heroicon-m-arrow-path')
+                    ->color('gray')
+                    ->visible(fn() => !$this->isReadOnly() && KegiatanOutputKunci::where('id_tgl_event', $this->getOwnerRecord()->id_tanggal_pelaksanaan_kegiatan)->exists())
+                    ->requiresConfirmation()
+                    ->modalHeading('Sinkronkan Redaksi Output Kunci')
+                    ->modalDescription('Apakah Anda yakin ingin memperbarui redaksi Target dan Output Kunci dari data Perencanaan terbaru? Nilai aktual dan lampiran file yang sudah diunggah tidak akan hilang.')
+                    ->action(function () {
+                        $record = $this->getOwnerRecord();
+                        $targetOutputs = KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
+                            ->with('outputOutcome')
+                            ->get();
+
+                        DB::transaction(function () use ($record, $targetOutputs) {
+                            foreach ($targetOutputs as $target) {
+                                if (!$target->outputOutcome) {
+                                    continue;
+                                }
+
+                                $existing = $record->outputKunciFrekuensiKegiatan->first(function ($actual) use ($target) {
+                                    return \App\Utils\Event\OutputKunciHelper::isMatch($actual, $target);
+                                });
+
+                                if ($existing) {
+                                    $existing->update([
+                                        'id_output_outcome' => $target->id_output_outcome,
+                                        'target' => $target->outputOutcome->target,
+                                        'output_kunci' => $target->outputOutcome->output_outcome,
+                                    ]);
+                                } else {
+                                    OutputKunciFrekuensiKegiatan::create([
+                                        'id_tgl_frekuensi' => $record->id,
+                                        'id_output_outcome' => $target->id_output_outcome,
+                                        'target' => $target->outputOutcome->target,
+                                        'output_kunci' => $target->outputOutcome->output_outcome,
+                                    ]);
+                                }
+                            }
+                        });
+
+                        $this->updateLinimasa();
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Data redaksi Output Kunci berhasil diselaraskan dengan fase perencanaan.')
+                            ->success()
+                            ->send();
+                    }),
                 CreateAction::make()
                     ->after(fn() => $this->updateLinimasa()),
             ])

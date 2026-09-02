@@ -474,30 +474,7 @@ class ViewLpj extends ViewRecord
                     ->description(function ($record) {
                         $warnings = [];
 
-                        $targetOutputs = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $record->id_tanggal_pelaksanaan_kegiatan)
-                            ->with('outputOutcome')
-                            ->get();
-                        $actualOutputs = $record->outputKunciFrekuensiKegiatan;
-
-                        $isDifferent = false;
-                        if ($targetOutputs->count() !== $actualOutputs->count()) {
-                            $isDifferent = true;
-                        } else {
-                            foreach ($targetOutputs as $target) {
-                                if ($target->outputOutcome) {
-                                    $match = $actualOutputs->first(function ($actual) use ($target) {
-                                        return $actual->target === $target->outputOutcome->target
-                                            && $actual->output_kunci === $target->outputOutcome->output_outcome;
-                                    });
-                                    if (!$match) {
-                                        $isDifferent = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if ($isDifferent) {
+                        if (\App\Utils\Event\OutputKunciHelper::hasDiscrepancy($record)) {
                             $warnings[] = '<span style="color: #e3a90aff; font-weight: bold;">⚠️ Warning: Data Output Kunci saat ini berbeda dengan output kunci pada fase perencanaan.</span>';
                         }
 
