@@ -568,10 +568,18 @@ class MonitoringScorecardDetailHelper
                 $phasesCount[$currentPhase]++;
             }
 
+            $frekEnum = $ev->frekuensi instanceof StatusFrekuensi
+                ? $ev->frekuensi
+                : StatusFrekuensi::tryFrom((int) $ev->frekuensi);
+
+            $progressPct = $scores['persentase_total'] ?? 0;
+
             $eventsByPhase[] = [
                 'id'            => $ev->id,
                 'nama_kegiatan' => $ev->nama_kegiatan ?? 'Unnamed Event',
+                'program_kerja' => $ev->programKerja?->nama_program_kerja ?? '-',
                 'unit'          => $ev->programKerja?->organization?->nama_organization ?? '-',
+                'frekuensi'     => $frekEnum?->getLabel() ?? 'Sekali',
                 'fase'          => $currentPhase,
                 'fase_color'    => match ($currentPhase) {
                     'Desain' => 'gray',
@@ -582,6 +590,8 @@ class MonitoringScorecardDetailHelper
                     default => 'gray',
                 },
                 'jadwal_display'=> DisplayJadwalPelaksanaan::fetch($ev)[0] ?? '-',
+                'progress_pct'  => number_format($progressPct, 1, ',', '.') . '%',
+                'progress_raw'  => $progressPct,
             ];
         }
 
@@ -656,6 +666,7 @@ class MonitoringScorecardDetailHelper
                 ],
             ],
             'phase_breakdown' => $phaseBreakdown,
+            'events_by_phase' => $eventsByPhase,
             'events'          => $eventsByPhase,
         ];
     }

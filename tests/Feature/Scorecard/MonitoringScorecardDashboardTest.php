@@ -423,6 +423,53 @@ it('has viewMonitoringDetail action defined on MonitoringStatsOverview', functio
         ->assertActionExists('viewMonitoringDetail');
 });
 
+it('renders monitoring modal blade view cleanly for all metric keys without errors', function (string $key) {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
+
+    $role = Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create(['name' => 'Super Admin', 'email' => "admin_{$key}@test.com"]);
+    $user->assignRole($role);
+    $this->actingAs($user);
+
+    $pk = ProgramKerja::create([
+        'id_organization'     => $org->id,
+        'id_tahun_pelajaran'  => $tp->id,
+        'nama_program_kerja'  => 'Proker Uji Modal',
+        'kode_program_kerja'  => 'PUM-01',
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja'         => $pk->id,
+        'nama_kegiatan'            => 'Event Uji Modal',
+        'tanggal_mulai_kegiatan'   => '2026-09-01',
+        'tanggal_selesai_kegiatan' => '2026-09-02',
+        'frekuensi'                => 0,
+    ]);
+
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai'                   => '2026-09-01',
+        'tanggal_selesai'                 => '2026-09-02',
+    ]);
+
+    $data = MonitoringScorecardDetailHelper::getDetailData($key, ['organization_id' => (string) $org->id, 'tahun_pelajaran' => (string) $tp->id]);
+
+    $html = view('filament.widgets.monitoring.monitoring-scorecard-detail-modal', ['data' => $data])->render();
+
+    expect($html)->toBeString()
+        ->and($html)->toContain('msc-modal-container');
+})->with([
+    'total_project',
+    'total_event',
+    'capaian_outcome',
+    'capaian_output',
+    'partisipasi_peserta',
+    'sebaran_fase',
+    'keterlibatan_panitia',
+    'unknown_key',
+]);
+
 it('isolates multi-tenant data in MonitoringScorecardDetailHelper for unit restricted roles', function () {
     $org1 = Organization::create(['nama_organization' => 'Unit SMA']);
     $org2 = Organization::create(['nama_organization' => 'Unit SMP']);
