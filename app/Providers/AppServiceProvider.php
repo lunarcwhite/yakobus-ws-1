@@ -9,6 +9,8 @@ use App\Models\ProgramKerja;
 use App\Observers\AktivitasKunciObserver;
 use App\Observers\OutcomeObserver;
 use App\Observers\ProgramKerjaObserver;
+use App\Utils\Formater\MultiLineFormatter;
+use Closure;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\RawJs;
@@ -18,6 +20,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -78,19 +81,66 @@ class AppServiceProvider extends ServiceProvider
         ProgramKerja::observe(ProgramKerjaObserver::class);
         AktivitasKunci::observe(AktivitasKunciObserver::class);
         Outcome::observe(OutcomeObserver::class);
-        TextEntry::macro('multiLineFormat', function () {
+        TextEntry::macro('multiLineFormat', function (int|Closure|null $limit = 3, bool|Closure $expandable = true, bool|Closure $bulleted = false) {
             /** @var TextEntry $this */
-            $this->formatStateUsing(fn (?string $state): ?string => $state ? nl2br(e($state)) : null)
-                ->html()
-                ->wrap();
+            $existingCallback = $this->hasConstantState ? $this->getConstantStateUsing : null;
+
+            $this->state(function ($record) use ($existingCallback) {
+                /** @var TextEntry $this */
+                if ($existingCallback !== null) {
+                    $state = $this->evaluate($existingCallback);
+                } else {
+                    $state = data_get($record, $this->getName());
+                }
+
+                if (blank($state)) {
+                    return null;
+                }
+
+                if (! is_string($state)) {
+                    return $state;
+                }
+
+                $items = MultiLineFormatter::parse($state);
+
+                return count($items) > 1 ? $items : $state;
+            })
+                ->listWithLineBreaks()
+                ->limitList($limit)
+                ->expandableLimitedList($expandable)
+                ->bulleted($bulleted);
 
             return $this;
         });
-        TextColumn::macro('multiLineFormat', function () {
+
+        TextColumn::macro('multiLineFormat', function (int|Closure|null $limit = 3, bool|Closure $expandable = true, bool|Closure $bulleted = false) {
             /** @var TextColumn $this */
-            $this->formatStateUsing(fn (?string $state): ?string => $state ? nl2br(e($state)) : null)
-                ->html()
-                ->wrap();
+            $existingCallback = $this->getStateUsing;
+
+            $this->state(function ($record) use ($existingCallback) {
+                /** @var TextColumn $this */
+                if ($existingCallback !== null) {
+                    $state = $this->evaluate($existingCallback);
+                } else {
+                    $state = data_get($record, $this->getName());
+                }
+
+                if (blank($state)) {
+                    return null;
+                }
+
+                if (! is_string($state)) {
+                    return $state;
+                }
+
+                $items = MultiLineFormatter::parse($state);
+
+                return count($items) > 1 ? $items : $state;
+            })
+                ->listWithLineBreaks()
+                ->limitList($limit)
+                ->expandableLimitedList($expandable)
+                ->bulleted($bulleted);
 
             return $this;
         });
@@ -143,8 +193,8 @@ class AppServiceProvider extends ServiceProvider
         ];
         foreach ($conflictModels as $modelClass) {
             if (class_exists($modelClass)) {
-                $modelClass::saved(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
-                $modelClass::deleted(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::saved(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
             }
         }
 
@@ -214,7 +264,7 @@ class AppServiceProvider extends ServiceProvider
             $key = (string) ($request->input('username') ?: $request->input('email') ?: 'guest');
 
             return Limit::perMinute(10)
-                ->by($key.'|'.$request->ip())
+                ->by($key . '|' . $request->ip())
                 ->response($standardThrottledResponse);
         });
 

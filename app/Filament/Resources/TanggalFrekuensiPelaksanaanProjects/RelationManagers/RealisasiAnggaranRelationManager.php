@@ -133,7 +133,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->searchable()
                     ->preload(),
                 Textarea::make('keterangan')
-                    ->rows(3)
+                    ->rows(6)
                     ->columnSpanFull(),
                 TextInput::make('q1_kuantitas')
                     ->numeric()
@@ -189,6 +189,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             ->tooltip(fn($state) => $state ? 'Di-sync otomatis dari Pengajuan Pencairan Transfer yang telah disetujui Finance.' : 'Diinput manual oleh pengguna'),
                         TextColumn::make('keterangan')
                             ->multiLineFormat()
+                            ->bulleted()
                             ->label('Keterangan'),
                     ]),
                 ColumnGroup::make('KUANTITAS')
