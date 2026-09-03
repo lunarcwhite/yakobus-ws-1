@@ -278,11 +278,11 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Mengetahui apakah user memiliki lebih dari 1 role.
+     * Mengetahui apakah user memiliki lebih dari 1 role yang dapat dialihkan (switchable).
      */
     public function isMultiRole(): bool
     {
-        return $this->roles()->count() > 1;
+        return count($this->getSwitchableRoles()) > 1;
     }
 
     /**
@@ -291,5 +291,58 @@ class User extends Authenticatable implements FilamentUser
     public function getAvailableRoles(): array
     {
         return $this->roles()->pluck('name')->all();
+    }
+
+    /**
+     * Daftar role internal/background yang disembunyikan dari dropdown switcher.
+     */
+    public static function hiddenRolesFromSwitcher(): array
+    {
+        return ['PIC_LINIMASA'];
+    }
+
+    /**
+     * Mendapatkan daftar nama role yang dapat dialihkan di UI switcher.
+     */
+    public function getSwitchableRoles(): array
+    {
+        return array_values(array_filter(
+            $this->getAvailableRoles(),
+            fn($role) => !in_array($role, static::hiddenRolesFromSwitcher())
+        ));
+    }
+
+    /**
+     * Peta label human-readable untuk setiap kode role internal.
+     */
+    public static function roleLabels(): array
+    {
+        return [
+            'SUPER_ADMIN' => 'Super Admin',
+            'KEPALA_UNIT' => 'Kepala Unit',
+            'UNIT' => 'Staf Unit',
+            'PIC' => 'PIC Project',
+            'PIC_EVENT' => 'PIC Event',
+            'PIC_LINIMASA' => 'PIC Linimasa',
+            'KEUANGAN' => 'Keuangan',
+            'PLH' => 'Executive Director',
+            'YAYASAN' => 'Yayasan',
+            'MANAJEMEN' => 'Manajemen',
+            'PURCHASING' => 'Purchasing',
+        ];
+    }
+
+    /**
+     * Mendapatkan label human-readable dari kode role.
+     */
+    public static function getRoleLabel(?string $role): string
+    {
+        if (!$role) {
+            return '';
+        }
+
+        $labels = static::roleLabels();
+
+        return $labels[$role] ?? str_replace('_', ' ', ucwords(strtolower($role), '_'));
     }
 }

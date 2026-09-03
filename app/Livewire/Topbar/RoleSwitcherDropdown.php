@@ -39,7 +39,7 @@ class RoleSwitcherDropdown extends Component
         if ($role === 'ALL') {
             session()->forget('active_role');
             $this->logActivity('switch_role', "User {$user->name} beralih ke mode Semua Peran (Gabungan)");
-        } elseif ($user->spatieHasRole($role)) {
+        } elseif ($user->spatieHasRole($role) && !in_array($role, User::hiddenRolesFromSwitcher())) {
             session(['active_role' => $role]);
             $this->logActivity('switch_role', "User {$user->name} beralih ke fokus peran {$role}", ['active_role' => $role]);
         }
@@ -195,7 +195,7 @@ class RoleSwitcherDropdown extends Component
     public function render()
     {
         $user = Auth::user();
-        $availableRoles = $user ? $user->getAvailableRoles() : [];
+        $availableRoles = $user ? $user->getSwitchableRoles() : [];
         $isMultiRole = count($availableRoles) > 1;
         $isSuperAdmin = $user && $user->spatieHasRole('SUPER_ADMIN');
         $organizations = Organization::orderBy('nama_organization')->get();

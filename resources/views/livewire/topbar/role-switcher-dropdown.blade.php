@@ -15,7 +15,7 @@
         <div class="simulation-badge" title="Mode simulasi peran & unit aktif">
             <span class="pulse-dot-orange"></span>
             <span class="badge-text">
-                🧪 Simulasi: <strong>{{ $simulatedRole }}</strong>
+                🧪 Simulasi: <strong>{{ \App\Models\User::getRoleLabel($simulatedRole) }}</strong>
                 @if ($simulatedOrgName)
                     <span class="badge-sub-org">({{ $simulatedOrgName }})</span>
                 @endif
@@ -30,7 +30,7 @@
             <span class="role-icon">🎭</span>
             <span class="role-label">
                 @if ($activeRole && $activeRole !== 'ALL')
-                    {{ $activeRole }}
+                    {{ \App\Models\User::getRoleLabel($activeRole) }}
                 @else
                     Semua Peran
                 @endif
@@ -74,6 +74,9 @@
                 </button>
 
                 @foreach ($availableRoles as $role)
+                    @if (in_array($role, \App\Models\User::hiddenRolesFromSwitcher()))
+                        @continue
+                    @endif
                     <button type="button" 
                             wire:click="switchRole('{{ $role }}')" 
                             class="role-item {{ $activeRole === $role ? 'active-item' : '' }}">
@@ -90,8 +93,16 @@
                             @endif
                         </span>
                         <div class="item-text">
-                            <div class="item-title">{{ $role }}</div>
-                            <div class="item-desc">Fokus pada menu dan alur tugas {{ $role }}</div>
+                            <div class="item-title">{{ \App\Models\User::getRoleLabel($role) }}</div>
+                            <div class="item-desc">
+                                @if ($role === 'PIC')
+                                    Fokus pada menu dan alur tugas Project / Program Kerja
+                                @elseif ($role === 'PIC_EVENT')
+                                    Fokus pada menu dan alur tugas Kegiatan / Event
+                                @else
+                                    Fokus pada menu dan alur tugas {{ \App\Models\User::getRoleLabel($role) }}
+                                @endif
+                            </div>
                         </div>
                         @if ($activeRole === $role)
                             <span class="check-mark">✓</span>
@@ -120,8 +131,8 @@
                     {{-- Role Chips --}}
                     <div class="admin-quick-grid">
                         @foreach (['KEPALA_UNIT', 'UNIT', 'PLH', 'KEUANGAN', 'MANAJEMEN', 'YAYASAN', 'PURCHASING', 'PIC', 'PIC_EVENT'] as $sRole)
-                            <button type="button" wire:click="simulateRole('{{ $sRole }}')" class="btn-simulate-chip">
-                                {{ $sRole }}
+                            <button type="button" wire:click="simulateRole('{{ $sRole }}')" class="btn-simulate-chip" title="Simulasi {{ \App\Models\User::getRoleLabel($sRole) }}">
+                                {{ \App\Models\User::getRoleLabel($sRole) }}
                             </button>
                         @endforeach
                     </div>

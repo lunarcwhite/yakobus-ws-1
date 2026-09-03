@@ -101,6 +101,7 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PIC_LINIMASA', 'guard_name' => 'web']);
 });
 
 it('tests user active role helpers with multi-role', function () {
@@ -168,19 +169,35 @@ it('tests super admin simulation mode with query utils scoping', function () {
     expect($sql)->toContain('id_organization');
 });
 
-it('renders livewire role switcher dropdown without multiple root elements exception', function () {
+it('renders livewire role switcher dropdown without multiple root elements exception and displays formatted labels while hiding internal roles like PIC_LINIMASA', function () {
+    expect(User::getRoleLabel('PIC'))->toBe('PIC Project');
+    expect(User::getRoleLabel('PIC_EVENT'))->toBe('PIC Event');
+    expect(User::getRoleLabel('KEPALA_UNIT'))->toBe('Kepala Unit');
+    expect(User::getRoleLabel('SUPER_ADMIN'))->toBe('Super Admin');
+    expect(User::hiddenRolesFromSwitcher())->toContain('PIC_LINIMASA');
+
     $user = User::create([
         'name' => 'Multi Role User',
         'email' => 'multi_livewire@yakobus.sch.id',
         'password' => bcrypt('password'),
     ]);
-    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+    $user->assignRole(['KEPALA_UNIT', 'PIC', 'PIC_LINIMASA']);
+
+    expect($user->getAvailableRoles())->toHaveCount(3);
+    expect($user->getSwitchableRoles())->toHaveCount(2);
+    expect($user->getSwitchableRoles())->not->toContain('PIC_LINIMASA');
 
     Auth::login($user);
 
     \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
         ->assertStatus(200)
-        ->assertSee('Semua Peran');
+        ->assertSee('Semua Peran')
+        ->assertSee('PIC Project')
+        ->assertSee('Kepala Unit')
+        ->assertDontSee('PIC Linimasa')
+        ->call('switchRole', 'PIC_LINIMASA');
+
+    expect(session()->has('active_role'))->toBeFalse();
 });
 
 it('tests super admin simulation with specific organization and reset via livewire', function () {
@@ -204,7 +221,7 @@ it('tests super admin simulation with specific organization and reset via livewi
 
     \Livewire\Livewire::test(\App\Livewire\Topbar\RoleSwitcherDropdown::class)
         ->assertSee('🧪 Simulasi:')
-        ->assertSee('KEPALA_UNIT')
+        ->assertSee('Kepala Unit')
         ->assertSee('(SMP)')
         ->call('resetSimulation');
 
