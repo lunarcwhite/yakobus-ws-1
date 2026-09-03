@@ -13,6 +13,28 @@ use App\Utils\Database\QueryUtils;
 
 class LinimasaProgramKerjasTable
 {
+    protected static array $linimasaIdCache = [];
+
+    public static function getLinimasaId(int|string|null $programKerjaId): ?int
+    {
+        if (blank($programKerjaId)) {
+            return null;
+        }
+
+        if (array_key_exists($programKerjaId, static::$linimasaIdCache)) {
+            return static::$linimasaIdCache[$programKerjaId];
+        }
+
+        return static::$linimasaIdCache[$programKerjaId] = LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($programKerjaId) {
+            $q->where('id_program_kerja', $programKerjaId);
+        })->value('id');
+    }
+
+    public static function resetLinimasaIdCache(): void
+    {
+        static::$linimasaIdCache = [];
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -32,92 +54,19 @@ class LinimasaProgramKerjasTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-
-                // TextColumn::make('LinimasaAktifitas.Linimasa')
-                //     ->label('Linimasa')
-                //     ->searchable()
-                //     ->sortable(),
-                // TextColumn::make('aktivitas_kunci')
-                //     ->label('Kegiatan Utama')
-                //     ->html()
-                //     ->default(function ($record) {
-                //         $items = $record->aktifitasKunci->pluck('aktivitas_kunci');
-
-                //         if ($items->isEmpty()) {
-                //             return '-';
-                //         }
-
-                //         return $items->values()->map(function ($item, $index) {
-                //             $number = $index + 1;
-
-                //             return "{$number}. {$item}";
-                //         })->join('<br>');
-                //     }),
-                //     TextColumn::make('rencana_mulai')
-                //         ->label('Rencana Mulai')
-                //         ->date('Y-m-d')
-                //         ->searchable()
-                //         ->sortable(),
-                //     TextColumn::make('rencana_selesai')
-                //         ->label('Rencana Selesai')
-                //         ->date('Y-m-d')
-                //         ->searchable()
-                //         ->sortable(),
-                //     TextColumn::make('programKerja.firstAktor.darci.darci')
-                //         ->label('PIC')
-                //         ->searchable()
-                //         ->sortable(),
-                //     TextColumn::make('aktual_selesai')
-                //         ->label('Aktual Selesai')
-                //         ->date('Y-m-d')
-                //         ->searchable()
-                //         ->sortable(),
-                //     IconColumn::make('status')
-                //         ->boolean()
-                //         ->label('Status')
-
-                //         ->searchable()
-                //         ->sortable(),
             ])
-            // ->filters([
-            //     SelectFilter::make('programKerja')
-            //         ->relationship('programKerja', 'nama_program_kerja')
-            //         ->label('Program Kerja')
-            //         ->searchable()
-            //         ->preload(),
-
-            // ])
             ->recordUrl(function ($record) {
-                $idLinimasa = LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($record) {
-                    $q->where('id_program_kerja', $record->id);
-                })->value('id');
+                $idLinimasa = static::getLinimasaId($record->id);
 
                 return $idLinimasa ? route('filament.admin.resources.linimasa-program-kerjas.view', ['record' => $idLinimasa]) : null;
             })
             ->recordActions([
                 ViewAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.linimasa-program-kerjas.view', [
-                            'record' => LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($record) {
-                                $q->where('id_program_kerja', $record->id);
-                            })->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => !is_null(LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($record) {
-                        $q->where('id_program_kerja', $record->id);
-                    })->value('id'))),
+                    ->url(fn($record) => ($id = static::getLinimasaId($record->id)) ? route('filament.admin.resources.linimasa-program-kerjas.view', ['record' => $id]) : null)
+                    ->visible(fn($record) => !is_null(static::getLinimasaId($record->id))),
                 EditAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.linimasa-program-kerjas.edit', [
-                            'record' => LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($record) {
-                                $q->where('id_program_kerja', $record->id);
-                            })->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => !is_null(LinimasaProgramKerja::whereHas('aktivitasKunci.faseProgramKerja', function ($q) use ($record) {
-                        $q->where('id_program_kerja', $record->id);
-                    })->value('id'))),
-
+                    ->url(fn($record) => ($id = static::getLinimasaId($record->id)) ? route('filament.admin.resources.linimasa-program-kerjas.edit', ['record' => $id]) : null)
+                    ->visible(fn($record) => !is_null(static::getLinimasaId($record->id))),
             ])
             ->allowDuplicates(false);
     }

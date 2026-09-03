@@ -16,7 +16,7 @@ class KepalaUnitsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with(['organization', 'employee']))
             ->columns([
                 TextColumn::make('organization.nama_organization')->label('Unit')
                     ->numeric()

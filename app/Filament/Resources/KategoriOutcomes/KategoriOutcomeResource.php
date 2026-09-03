@@ -47,6 +47,7 @@ class KategoriOutcomeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['penjadwalanKategori']))
             ->columns([
                 // TextColumn::make('id_statis')
                 //     ->numeric()

@@ -14,6 +14,7 @@ class KalenderAkademiksTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['tahunPelajaran']))
             ->columns([
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Pelajaran')

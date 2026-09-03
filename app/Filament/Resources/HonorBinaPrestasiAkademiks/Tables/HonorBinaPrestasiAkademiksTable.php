@@ -85,7 +85,7 @@ class HonorBinaPrestasiAkademiksTable
                     ->label('Total Terima')
                     ->money('IDR', locale: 'id')
                     ->state(function (HonorBinaPrestasiAkademik $record): float {
-                        $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+                        $feeTransportVal = \App\Models\FeeTransport::getDefaultAmount();
                         $transport = $record->transport ? $feeTransportVal : 0;
 
                         return (float) $record->fee + $transport;

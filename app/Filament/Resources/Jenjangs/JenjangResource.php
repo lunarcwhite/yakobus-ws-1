@@ -45,6 +45,7 @@ class JenjangResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['kelas']))
             ->recordTitleAttribute('jenjang')
             ->columns([
                 TextColumn::make('jenjang')

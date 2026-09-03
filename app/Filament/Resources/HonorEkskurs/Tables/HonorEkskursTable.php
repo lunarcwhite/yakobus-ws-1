@@ -87,7 +87,7 @@ class HonorEkskursTable
                     ->label('Total Terima')
                     ->money('IDR')
                     ->state(function (HonorEkskur $record): float {
-                        $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+                        $feeTransportVal = \App\Models\FeeTransport::getDefaultAmount();
                         $transport = $record->transport ? $feeTransportVal : 0;
 
                         return $record->fee + $transport;

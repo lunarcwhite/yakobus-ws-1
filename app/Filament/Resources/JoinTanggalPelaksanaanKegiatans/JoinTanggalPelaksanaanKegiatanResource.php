@@ -94,6 +94,7 @@ class JoinTanggalPelaksanaanKegiatanResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['event1', 'event2']))
             ->recordTitleAttribute('nama_kegiatan')
             ->columns([
                 TextColumn::make('event1.nama_kegiatan')

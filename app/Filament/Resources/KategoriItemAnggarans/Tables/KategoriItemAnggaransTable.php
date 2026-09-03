@@ -13,6 +13,7 @@ class KategoriItemAnggaransTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['satuanKuantitas', 'satuanFrekuensi', 'satuanVolume']))
             ->columns([
                 TextColumn::make('nama_kategori_item_anggaran')
                     ->label('Nama kategori')
