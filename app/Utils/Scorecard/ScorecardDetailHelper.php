@@ -436,7 +436,7 @@ class ScorecardDetailHelper
                 ['label' => 'Kepatuhan LPJ (vs Cair)', 'value' => "{$pctCair}%", 'color' => $pctCair < 50 ? 'warning' : 'success'],
             ],
             'monthly' => $monthlyList,
-            'cta_url' => \App\Filament\Resources\ApprovalLpjs\ApprovalLpjResource::getUrl('index'),
+            'cta_url' => \App\Filament\Pages\Event\ApprovalLpj::getUrl(),
             'cta_label' => 'Buka Halaman Approval LPJ',
         ];
     }
