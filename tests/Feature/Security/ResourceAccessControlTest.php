@@ -666,6 +666,66 @@ test('HasRecordAccessControl scopes ProkerIsBinaPrestasi to user organizations',
         ->and((clone $query)->where('proker_is_bina_prestasis.id', $binpresB->id)->exists())->toBeFalse();
 });
 
+test('special roles PLH, KEUANGAN, and YAYASAN with assigned organization can access all projects across organizations', function () {
+    Role::firstOrCreate(['name' => 'YAYASAN', 'guard_name' => 'web']);
+
+    $orgYayasan = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'YAYASAN']));
+    $orgSMP = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgSMA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $prokerSMP = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Proker SMP', 'id_organization' => $orgSMP->id]));
+    $prokerSMA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $orgSMA->id]));
+
+    // 1. Test PLH user with organization (YAYASAN)
+    $plhUser = User::create(['name' => 'PLH User', 'email' => 'plh_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $plhUser->assignRole('PLH');
+    $plhUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($plhUser);
+    expect($plhUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryPlh = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryPlh)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryPlh)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 2. Test KEUANGAN user with organization (YAYASAN)
+    $financeUser = User::create(['name' => 'Finance User', 'email' => 'finance_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $financeUser->assignRole('KEUANGAN');
+    $financeUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($financeUser);
+    expect($financeUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryFinance = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryFinance)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryFinance)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 3. Test YAYASAN user with organization (YAYASAN)
+    $yayasanUser = User::create(['name' => 'Yayasan User', 'email' => 'yayasan_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $yayasanUser->assignRole('YAYASAN');
+    $yayasanUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($yayasanUser);
+    expect($yayasanUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryYayasan = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryYayasan)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryYayasan)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 4. Test KEPALA_UNIT is strictly restricted to their own organization
+    $kuUser = User::create(['name' => 'Kepala SMP User', 'email' => 'ku_smp_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $kuUser->assignRole('KEPALA_UNIT');
+    $kuUser->organizations()->attach($orgSMP->id);
+
+    Auth::login($kuUser);
+    expect($kuUser->organizationId())->toBe($orgSMP->id);
+
+    $queryKu = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryKu)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryKu)->where('id', $prokerSMA->id)->exists())->toBeFalse();
+});
+
+
 
 
 

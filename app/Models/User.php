@@ -320,7 +320,7 @@ class User extends Authenticatable implements FilamentUser
         return [
             'SUPER_ADMIN' => 'Super Admin',
             'KEPALA_UNIT' => 'Kepala Unit',
-            'UNIT' => 'Staf Unit',
+            'UNIT' => 'Wakasek',
             'PIC' => 'PIC Project',
             'PIC_EVENT' => 'PIC Event',
             'PIC_LINIMASA' => 'PIC Linimasa',

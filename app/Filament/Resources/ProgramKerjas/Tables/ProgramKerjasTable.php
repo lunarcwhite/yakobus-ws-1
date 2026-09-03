@@ -144,25 +144,21 @@ class ProgramKerjasTable
             ->description(fn() => new HtmlString(
                 FormatAngkaJadiMataUang::rupiahHtml(
                     amount: BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
                             ? null
                             : $user->organizationId(),
                     ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                    label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
                         ? 'Total Budget Seluruh Unit'
                         : 'Total Budget ' . ($user->unitName() ?? 'Project'),
                 )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . '</div>'
+                    . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
+                        ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
+                        : '')
             ))
 
-            ->modifyQueryUsing(function (Builder $query) use ($user) {
+            ->modifyQueryUsing(function (Builder $query) {
                 $query->with(['anggaranProgramKerja', 'organization']);
-
-                if ($user && $user->organizationId()) {
-                    $query->whereIn('id_organization', $user->organizationIds());
-                }
 
                 return QueryUtils::applyAccessControl($query);
             })
@@ -203,6 +199,10 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(
                         function () use ($user) {
+                            if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+                                return true;
+                            }
+
                             if ($user->organizationId() != null) {
                                 return false;
                             }
