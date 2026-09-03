@@ -17,7 +17,7 @@ class DaftarSDMBukanPanitiasTable
     {
         return $table
             ->query(
-                QueryUtils::applyAccessControl(ProgramKerja::query())
+                QueryUtils::applyAccessControl(ProgramKerja::query())->with('daftarSDMBukanPanitia')
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')
@@ -37,26 +37,30 @@ class DaftarSDMBukanPanitiasTable
                 //
             ])
             ->recordUrl(function ($record) {
-                $idMateri = DaftarSDMBukanPanitia::where('id_program_kerja', $record->id)->value('id');
+                $idSdm = $record->daftarSDMBukanPanitia->first()?->id;
 
-                return $idMateri ? route('filament.admin.resources.daftar-s-d-m-bukan-panitias.view', ['record' => $idMateri]) : null;
+                return $idSdm ? route('filament.admin.resources.daftar-s-d-m-bukan-panitias.view', ['record' => $idSdm]) : null;
             })
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.daftar-s-d-m-bukan-panitias.view', [
-                            'record' => DaftarSDMBukanPanitia::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
+                        fn($record) => $record->daftarSDMBukanPanitia->first()?->id
+                            ? route('filament.admin.resources.daftar-s-d-m-bukan-panitias.view', [
+                                'record' => $record->daftarSDMBukanPanitia->first()->id,
+                            ])
+                            : null,
                     )
-                    ->visible(fn($record) => !is_null(DaftarSDMBukanPanitia::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn($record) => !is_null($record->daftarSDMBukanPanitia->first()?->id)),
 
                 EditAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.daftar-s-d-m-bukan-panitias.edit', [
-                            'record' => DaftarSDMBukanPanitia::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
+                        fn($record) => $record->daftarSDMBukanPanitia->first()?->id
+                            ? route('filament.admin.resources.daftar-s-d-m-bukan-panitias.edit', [
+                                'record' => $record->daftarSDMBukanPanitia->first()->id,
+                            ])
+                            : null,
                     )
-                    ->visible(fn($record) => !is_null(DaftarSDMBukanPanitia::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn($record) => !is_null($record->daftarSDMBukanPanitia->first()?->id)),
             ])
             ->allowDuplicates(false);
     }

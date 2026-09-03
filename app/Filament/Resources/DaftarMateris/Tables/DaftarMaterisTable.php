@@ -19,7 +19,7 @@ class DaftarMaterisTable
     {
         return $table
             ->query(
-                QueryUtils::applyAccessControl(ProgramKerja::query())
+                QueryUtils::applyAccessControl(ProgramKerja::query())->with('daftarMateri')
             )
             ->columns([
                 TextColumn::make('nama_program_kerja')
@@ -39,26 +39,30 @@ class DaftarMaterisTable
                 //
             ])
             ->recordUrl(function ($record) {
-                $idMateri = DaftarMateri::where('id_program_kerja', $record->id)->value('id');
+                $idMateri = $record->daftarMateri->first()?->id;
 
                 return $idMateri ? route('filament.admin.resources.daftar-materis.view', ['record' => $idMateri]) : null;
             })
             ->recordActions([
                 ViewAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.daftar-materis.view', [
-                            'record' => DaftarMateri::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
+                        fn($record) => $record->daftarMateri->first()?->id
+                            ? route('filament.admin.resources.daftar-materis.view', [
+                                'record' => $record->daftarMateri->first()->id,
+                            ])
+                            : null,
                     )
-                    ->visible(fn($record) => !is_null(DaftarMateri::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn($record) => !is_null($record->daftarMateri->first()?->id)),
 
                 EditAction::make()
                     ->url(
-                        fn($record) => route('filament.admin.resources.daftar-materis.edit', [
-                            'record' => DaftarMateri::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
+                        fn($record) => $record->daftarMateri->first()?->id
+                            ? route('filament.admin.resources.daftar-materis.edit', [
+                                'record' => $record->daftarMateri->first()->id,
+                            ])
+                            : null,
                     )
-                    ->visible(fn($record) => !is_null(DaftarMateri::where('id_program_kerja', $record->id)->value('id'))),
+                    ->visible(fn($record) => !is_null($record->daftarMateri->first()?->id)),
             ])
             ->allowDuplicates(false);
     }
