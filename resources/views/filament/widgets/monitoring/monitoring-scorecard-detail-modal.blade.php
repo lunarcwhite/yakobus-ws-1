@@ -532,6 +532,25 @@
 
     <!-- Keterlibatan Panitia Breakdown -->
     @if($type === 'keterlibatan_panitia')
+        @if(!empty($data['user_summary']))
+            <div class="msc-section-card" style="border-left: 4px solid var(--msc-primary, #4f46e5);">
+                <div class="msc-section-title">
+                    <span>Ringkasan Keterlibatan Anda ({{ $data['user_summary']['nama'] ?? 'Saya' }})</span>
+                    <span class="msc-badge info">{{ $data['user_summary']['total'] ?? 0 }} Total Penugasan</span>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 0.75rem;">
+                    <div style="padding: 0.875rem; border-radius: 0.5rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2);">
+                        <div style="font-size: 0.8rem; font-weight: 600; color: #059669;">Event Sendiri (PIC Utama)</div>
+                        <div style="font-size: 1.35rem; font-weight: 700; color: #059669; margin-top: 0.25rem;">{{ $data['user_summary']['own_events'] ?? 0 }} Event</div>
+                    </div>
+                    <div style="padding: 0.875rem; border-radius: 0.5rem; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2);">
+                        <div style="font-size: 0.8rem; font-weight: 600; color: #2563eb;">Event Rekan (Panitia Pendukung)</div>
+                        <div style="font-size: 1.35rem; font-weight: 700; color: #2563eb; margin-top: 0.25rem;">{{ $data['user_summary']['other_events'] ?? 0 }} Event</div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         @if(!empty($topEmployees))
             <div class="msc-section-card">
                 <div class="msc-section-title">
@@ -573,6 +592,7 @@
                             <tr>
                                 <th>Nama Pegawai</th>
                                 <th>Unit</th>
+                                <th>Kepemilikan</th>
                                 <th>Peran Panitia</th>
                                 <th>Event Kegiatan</th>
                                 <th>Program Kerja</th>
@@ -583,6 +603,11 @@
                                 <tr>
                                     <td style="font-weight: 700;">{{ $pItem['nama_pegawai'] ?? '-' }}</td>
                                     <td style="color: var(--msc-text-muted);">{{ $pItem['unit_pegawai'] ?? '-' }}</td>
+                                    <td>
+                                        <span class="msc-badge {{ ($pItem['is_own'] ?? false) ? 'success' : 'gray' }}">
+                                            {{ $pItem['involvement_label'] ?? 'Event Rekan' }}
+                                        </span>
+                                    </td>
                                     <td>
                                         <span class="msc-badge primary">{{ $pItem['peran'] ?? 'Anggota' }}</span>
                                     </td>

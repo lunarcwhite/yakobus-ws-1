@@ -17,6 +17,7 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
+use App\Utils\Event\EventInvolvementHelper;
 use App\Utils\Event\EventProgressCalculator;
 use App\Utils\ProgramKerja\ProgramKerjaStat;
 use Carbon\Carbon;
@@ -708,6 +709,8 @@ class MonitoringScorecardDetailHelper
 
         $employeeInvolvement = [];
         $panitiaList = [];
+        $totalOwnEvents = 0;
+        $totalOtherEvents = 0;
 
         foreach ($panitiaRecords as $p) {
             $ev = $p->tanggalPelaksanaanKegiatanFrekuensi?->tanggalPelaksanaanKegiatan;
@@ -719,6 +722,13 @@ class MonitoringScorecardDetailHelper
                     $empId = $emp?->id;
                     $empName = $emp?->nama ?? 'Unknown SDM';
                     $unitName = $emp?->organizations?->first()?->nama_organization ?? ($emp?->unit ?? '-');
+
+                    $isOwn = $empId ? EventInvolvementHelper::isOwnEvent($p->tanggalPelaksanaanKegiatanFrekuensi, $empId) : false;
+                    if ($isOwn) {
+                        $totalOwnEvents++;
+                    } else {
+                        $totalOtherEvents++;
+                    }
 
                     if ($empId) {
                         if (!isset($employeeInvolvement[$empId])) {
@@ -733,22 +743,29 @@ class MonitoringScorecardDetailHelper
                     }
 
                     $panitiaList[] = [
-                        'id'            => $p->id,
-                        'nama_pegawai'  => $empName,
-                        'unit_pegawai'  => $unitName,
-                        'peran'         => $peran,
-                        'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Unnamed Event',
-                        'proker'        => $ev?->programKerja?->nama_program_kerja ?? '-',
+                        'id'                => $p->id,
+                        'nama_pegawai'      => $empName,
+                        'unit_pegawai'      => $unitName,
+                        'peran'             => $peran,
+                        'nama_kegiatan'     => $ev?->nama_kegiatan ?? 'Unnamed Event',
+                        'proker'            => $ev?->programKerja?->nama_program_kerja ?? '-',
+                        'is_own'            => $isOwn,
+                        'involvement_label' => $isOwn ? 'Event Sendiri' : 'Event Rekan',
+                        'pic_name'          => $ev?->employee?->nama ?? '-',
                     ];
                 }
             } else {
+                $totalOtherEvents++;
                 $panitiaList[] = [
-                    'id'            => $p->id,
-                    'nama_pegawai'  => 'Belum Ditugaskan',
-                    'unit_pegawai'  => '-',
-                    'peran'         => $peran,
-                    'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Unnamed Event',
-                    'proker'        => $ev?->programKerja?->nama_program_kerja ?? '-',
+                    'id'                => $p->id,
+                    'nama_pegawai'      => 'Belum Ditugaskan',
+                    'unit_pegawai'      => '-',
+                    'peran'             => $peran,
+                    'nama_kegiatan'     => $ev?->nama_kegiatan ?? 'Unnamed Event',
+                    'proker'            => $ev?->programKerja?->nama_program_kerja ?? '-',
+                    'is_own'            => false,
+                    'involvement_label' => 'Event Rekan',
+                    'pic_name'          => $ev?->employee?->nama ?? '-',
                 ];
             }
         }
@@ -756,6 +773,37 @@ class MonitoringScorecardDetailHelper
         usort($employeeInvolvement, fn($a, $b) => $b['total_event'] <=> $a['total_event']);
         $totalPegawaiUnik = count($employeeInvolvement);
         $avgPenugasan = $totalPegawaiUnik > 0 ? round($totalPenugasan / $totalPegawaiUnik, 1) : 0;
+
+        // User summary if logged-in user is an employee
+        $userSummary = null;
+        $currentUserId = auth()->id();
+        $currentEmployee = $currentUserId ? Employee::where('user_id', $currentUserId)->first() : null;
+        if ($currentEmployee) {
+            $userOwnCount = 0;
+            $userOtherCount = 0;
+            foreach ($panitiaRecords as $p) {
+                if ($p->aktorPanitiaProgramKerja) {
+                    foreach ($p->aktorPanitiaProgramKerja as $aktor) {
+                        if ((int) $aktor->id_employee === (int) $currentEmployee->id) {
+                            if (EventInvolvementHelper::isOwnEvent($p->tanggalPelaksanaanKegiatanFrekuensi, $currentEmployee->id)) {
+                                $userOwnCount++;
+                            } else {
+                                $userOtherCount++;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (($userOwnCount + $userOtherCount) > 0) {
+                $userSummary = [
+                    'nama'         => $currentEmployee->nama,
+                    'total'        => $userOwnCount + $userOtherCount,
+                    'own_events'   => $userOwnCount,
+                    'other_events' => $userOtherCount,
+                ];
+            }
+        }
 
         return [
             'type'        => 'keterlibatan_panitia',
@@ -768,6 +816,16 @@ class MonitoringScorecardDetailHelper
                     'color' => 'primary',
                 ],
                 [
+                    'label' => 'Event Sendiri (PIC)',
+                    'value' => $totalOwnEvents . ' Penugasan',
+                    'color' => 'success',
+                ],
+                [
+                    'label' => 'Event Rekan (Panitia)',
+                    'value' => $totalOtherEvents . ' Penugasan',
+                    'color' => 'info',
+                ],
+                [
                     'label' => 'Pegawai Terlibat (Unik)',
                     'value' => $totalPegawaiUnik . ' Pegawai',
                     'color' => 'success',
@@ -778,6 +836,7 @@ class MonitoringScorecardDetailHelper
                     'color' => $avgPenugasan > 4 ? 'danger' : 'info',
                 ],
             ],
+            'user_summary'  => $userSummary,
             'top_employees' => array_slice($employeeInvolvement, 0, 10),
             'panitia_list'  => array_slice($panitiaList, 0, 25),
         ];

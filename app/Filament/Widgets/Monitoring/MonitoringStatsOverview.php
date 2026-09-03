@@ -251,6 +251,32 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
             }
             $totalPanitia = $panitiaQuery->count();
 
+            // Personal involvement summary for logged in user (if employee)
+            $userInvolvementDesc = 'Alokasi panitia guru & karyawan';
+            $currentUserId = auth()->id();
+            $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+            if ($currentEmployee) {
+                $userBasePanitiaQuery = PanitiaEventFrekuensi::query()
+                    ->whereHas('aktorPanitiaProgramKerja', fn($q) => $q->where('id_employee', $currentEmployee->id));
+                if ($tahunPelajaran) {
+                    $userBasePanitiaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                        ->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tahun_pelajaran', $tahunPelajaran));
+                }
+                if ($orgId) {
+                    $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
+                }
+
+                $userCounts = \App\Utils\Event\EventInvolvementHelper::getInvolvementCounts(
+                    $userBasePanitiaQuery,
+                    $currentEmployee->id,
+                    'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan'
+                );
+
+                if ($userCounts['all'] > 0) {
+                    $userInvolvementDesc = "Anda: {$userCounts['own']} Event Sendiri · {$userCounts['other']} Event Rekan";
+                }
+            }
+
             return [
                 Stat::make('Total Project', $totalProjects)
                     ->color('primary')
@@ -302,7 +328,7 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
 
                 Stat::make('Keterlibatan SDM', "{$totalPanitia} Penugasan")
                     ->color('danger')
-                    ->description('Alokasi panitia guru & karyawan')
+                    ->description($userInvolvementDesc)
                     ->descriptionIcon('heroicon-m-user-plus')
                     ->extraAttributes([
                         'x-on:click' => "\$wire.mountAction('viewMonitoringDetail', { key: 'keterlibatan_panitia', heading: 'Rincian Keterlibatan Panitia' })",

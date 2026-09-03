@@ -247,6 +247,27 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('peran')) {
+        Schema::create('peran', function (Blueprint $table) {
+            $table->id();
+            $table->string('peran')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('aktor')) {
+        Schema::create('aktor', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->unsignedBigInteger('id_darci')->nullable();
+            $table->unsignedBigInteger('id_peran')->nullable();
+            $table->string('unit_bagian_terkait')->nullable();
+            $table->text('keterangan')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
@@ -695,7 +716,11 @@ it('returns correct structure for keterlibatan_panitia key', function () {
         ->and($data['type'])->toBe('keterlibatan_panitia')
         ->and($data['top_employees'])->toHaveCount(1)
         ->and($data['top_employees'][0]['nama'])->toBe('Drs. Handoko')
-        ->and($data['top_employees'][0]['total_event'])->toBe(1);
+        ->and($data['top_employees'][0]['total_event'])->toBe(1)
+        ->and($data['kpis'])->toHaveCount(5)
+        ->and($data['panitia_list'])->toHaveCount(1)
+        ->and($data['panitia_list'][0]['is_own'])->toBeFalse()
+        ->and($data['panitia_list'][0]['involvement_label'])->toBe('Event Rekan');
 });
 
 it('handles unknown key gracefully with fallback structure', function () {
