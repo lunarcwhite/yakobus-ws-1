@@ -56,6 +56,19 @@ class UnifiedNotificationCenter extends Component
     }
 
     /**
+     * Tandai catatan review atau balasan sebagai sudah dibaca.
+     */
+    public function markAsRead($id): void
+    {
+        $numericId = (int) str_replace(['reply-', 'note-'], '', (string) $id);
+        $note = \App\Models\ReviewNote::find($numericId);
+        if ($note) {
+            app(\App\Services\ReviewNotes\ReviewNoteService::class)->markAsRead($note);
+            \Illuminate\Support\Facades\Cache::flush();
+        }
+    }
+
+    /**
      * Computed Property: Data counts untuk badge lonceng dan badge tab.
      */
     public function getCountsProperty(): array

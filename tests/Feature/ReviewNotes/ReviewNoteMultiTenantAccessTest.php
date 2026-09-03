@@ -272,7 +272,7 @@ it('scopes pending revisions for PIC to only their assigned projects', function 
         ->and($pendingB->first()->id)->toBe($note2->id);
 });
 
-it('renders UnifiedReviewNotification with strict multi-unit isolation in Livewire', function () {
+it('renders UnifiedNotificationCenter with strict multi-unit isolation in Livewire', function () {
     $tp = TahunPelajaran::create(['nama_tahun_pelajaran' => '2026/2027', 'is_active' => true]);
     $orgTK = Organization::create(['nama_organization' => 'TK']);
     $orgSD = Organization::create(['nama_organization' => 'SD']);
@@ -302,13 +302,13 @@ it('renders UnifiedReviewNotification with strict multi-unit isolation in Livewi
 
     // 1. As KU TK: should see the note
     $this->actingAs($userTK);
-    Livewire::test(\App\Livewire\Topbar\UnifiedReviewNotification::class)
+    Livewire::test(\App\Livewire\Topbar\UnifiedNotificationCenter::class)
         ->assertSee('Revisi khusus TK hanya untuk TK')
         ->assertSee('1'); // badge count 1
 
     // 2. As KU SD: should NOT see the note from TK, and badge is 0
     $this->actingAs($userSD);
-    Livewire::test(\App\Livewire\Topbar\UnifiedReviewNotification::class)
+    Livewire::test(\App\Livewire\Topbar\UnifiedNotificationCenter::class)
         ->assertDontSee('Revisi khusus TK hanya untuk TK')
-        ->assertSee('Tidak ada catatan atau balasan baru');
+        ->assertSee('Semua dokumen & tugas terpantau rapi');
 });

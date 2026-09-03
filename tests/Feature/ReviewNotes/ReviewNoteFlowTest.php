@@ -258,7 +258,7 @@ it('automatically resolves open review notes when project is approved', function
         ->and($project->rootReviewNotes->first()->status)->toBe(ReviewNoteStatus::RESOLVED);
 });
 
-it('renders UnifiedReviewNotification livewire component without errors', function () {
+it('renders UnifiedNotificationCenter livewire component without errors', function () {
     $reviewer = User::create([
         'name' => 'PLH Executive',
         'email' => 'plh_notif@example.com',
@@ -296,7 +296,7 @@ it('renders UnifiedReviewNotification livewire component without errors', functi
     // Test livewire as Reviewer
     $this->actingAs($reviewer);
 
-    Livewire::test(\App\Livewire\Topbar\UnifiedReviewNotification::class)
+    Livewire::test(\App\Livewire\Topbar\UnifiedNotificationCenter::class)
         ->assertSee('Rundown hari kedua sudah dimajukan 1 jam.')
         ->call('markAsRead', $reply->id)
         ->assertHasNoErrors();

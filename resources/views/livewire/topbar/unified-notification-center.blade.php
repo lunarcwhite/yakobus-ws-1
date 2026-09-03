@@ -64,7 +64,7 @@ class="unc-wrapper">
                         @if($counts['total'] > 0)
                             <span class="unc-highlight-count">{{ $counts['total'] }} tugas</span> memerlukan perhatian Anda
                         @else
-                            Semua dokumen & tugas terpantau rapi
+                            Semua dokumen &amp; tugas terpantau rapi
                         @endif
                     </p>
                 </div>
