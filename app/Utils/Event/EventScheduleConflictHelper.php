@@ -36,27 +36,49 @@ class EventScheduleConflictHelper
         return app(EventFrekuensiConflictChecker::class)->checkFromFormState($formState, $record);
     }
 
+    protected static array $memoizedBadges = [];
+
+    public static function clearMemoizedBadges(): void
+    {
+        self::$memoizedBadges = [];
+    }
+
     /**
      * Return badge info untuk kolom tabel.
      */
     public static function getScheduleConflictBadge(TanggalPelaksanaanKegiatan $event): array
     {
+        $isMock = $event instanceof \Mockery\MockInterface;
+        $eventId = (! $isMock && isset($event->id)) ? $event->id : null;
+
+        if ($eventId && isset(self::$memoizedBadges[$eventId])) {
+            return self::$memoizedBadges[$eventId];
+        }
+
         $conflict = self::checkScheduleConflict($event);
         if ($conflict) {
-            return [
+            $badge = [
                 'status' => false,
                 'message' => 'Ada konflik jadwal',
                 'color' => 'warning',
                 'icon' => 'heroicon-m-exclamation-triangle',
             ];
+            if ($eventId) {
+                self::$memoizedBadges[$eventId] = $badge;
+            }
+            return $badge;
         }
 
-        return [
+        $badge = [
             'status' => true,
             'message' => 'Jadwal aman',
             'color' => 'success',
             'icon' => 'heroicon-m-check-circle',
         ];
+        if ($eventId) {
+            self::$memoizedBadges[$eventId] = $badge;
+        }
+        return $badge;
     }
 
     /**

@@ -52,7 +52,7 @@ class AnggaranProgramKerjasTable
                     ->wrap()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
                     ->money('IDR')
                     ->label('Budget')
                     ->html()
@@ -99,7 +99,7 @@ class AnggaranProgramKerjasTable
                     )
                     ->visible(
                         fn($record) =>
-                        is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                        $record->anggaranProgramKerja->isEmpty()
                             && ((in_array($record->id_organization, auth()->user()->organizationIds()) && auth()->user()->hasRole('UNIT')) || auth()->user()->hasRole('PIC'))
                     )
                     ->hidden(
@@ -120,14 +120,14 @@ class AnggaranProgramKerjasTable
                     ->label('Ubah budget')
                     ->icon('heroicon-m-banknotes')
                     ->url(fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        'record' => $record->anggaranProgramKerja->first()?->id,
                     ]))
                     ->visible(
                         fn($record) =>
                         // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
                         (in_array($record->id_organization, auth()->user()->organizationIds()) || auth()->user()->hasRole('PIC'))
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
-                            && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                            && $record->anggaranProgramKerja->isNotEmpty()
                     )
                     ->hidden(
                         fn($record) => in_array(

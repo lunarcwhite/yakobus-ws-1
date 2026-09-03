@@ -42,14 +42,28 @@ class ApprovalProposalResource extends Resource
         return Auth::user()->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']);
     }
 
+    protected static ?string $memoizedBadge = null;
+    protected static bool $badgeCalculated = false;
+
     public static function getNavigationBadge(): ?string
     {
+        if (static::$badgeCalculated) {
+            return static::$memoizedBadge;
+        }
+
+        static::$badgeCalculated = true;
+        $user = auth()->user();
+
+        if (! $user || empty($user->organizationIds())) {
+            return static::$memoizedBadge = null;
+        }
+
         $count = ApprovalProposal::where('status_approved', StatusApprovalProposal::DIAJUKAN)
-            ->whereHas('programKerja', function ($query) {
-                $query->whereIn('id_organization', auth()->user()->organizationIds());
+            ->whereHas('programKerja', function ($query) use ($user) {
+                $query->whereIn('id_organization', $user->organizationIds());
             })->count();
 
-        return $count > 0 ? (string) $count : null;
+        return static::$memoizedBadge = ($count > 0 ? (string) $count : null);
     }
 
     public static function getNavigationBadgeTooltip(): ?string

@@ -92,22 +92,7 @@ class ApprovalProgramKerjaPLHSTable
             TextColumn::make('total_budget_unit')
                 ->label('Total budget unit')
                 ->money('IDR', locale: 'id')
-                ->state(function ($record) {
-                    // source data as planning budget (getPlanningBudget)
-                    $events = \App\Models\TanggalPelaksanaanKegiatan::query()
-                        ->whereHas('programKerja', function ($q) use ($record) {
-                            $q->whereNull('deleted_at')
-                                ->doesntHave('programKerjaInvestasi')
-                                ->where('id_organization', $record->id);
-                        })
-                        ->get();
-
-                    $total = 0.0;
-                    foreach ($events as $event) {
-                        $total += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true);
-                    }
-                    return $total;
-                })
+                ->state(fn(Organization $record) => \App\Utils\Budget\UnitBudgetCalculationHelper::getRealTotalBudget($record->id))
                 ->tooltip('Dihitung berdasarkan total budget fase Perencanaan (Excl. BOS & Investasi).')
                 ->alignCenter(),
 

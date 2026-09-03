@@ -21,7 +21,10 @@ class ApprovalLpjsTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    ApprovalLpj::query(),
+                    ApprovalLpj::query()->with([
+                        'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja',
+                        'tanggalFrekuensi.realisasiAnggaran',
+                    ]),
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja'
                 )
             )
