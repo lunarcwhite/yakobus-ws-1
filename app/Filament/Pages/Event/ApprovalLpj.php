@@ -344,7 +344,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     })
                     ->schema(function ($record) use ($user) {
                         if ($user->hasRole('KEUANGAN') && $record->tanggalFrekuensi) {
-                            return \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas\SisaCashInSchema::make($record->tanggalFrekuensi);
+                            return \App\Filament\Components\Schema\SisaCashInSchema::make($record->tanggalFrekuensi);
                         }
 
                         return [];

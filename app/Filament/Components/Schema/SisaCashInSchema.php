@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas;
+namespace App\Filament\Components\Schema;
 
 use App\Enums\JenisPengembalian;
 use App\Models\TanggalFrekuensiPelaksanaanProject;

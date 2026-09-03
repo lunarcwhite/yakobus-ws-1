@@ -302,7 +302,7 @@ class ViewLpj extends ViewRecord
                 })
                 ->schema(function (Model $record) {
                     if (auth()->user()?->hasRole('KEUANGAN')) {
-                        return \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Schemas\SisaCashInSchema::make($record);
+                        return \App\Filament\Components\Schema\SisaCashInSchema::make($record);
                     }
                     return [];
                 })
