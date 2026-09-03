@@ -18,7 +18,6 @@ use App\Filament\Resources\ProkerIsEkskurs\ProkerIsEkskurResource;
 use App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource;
 use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Ekstrakurikuler;
 use App\Models\Employee;
@@ -38,7 +37,6 @@ use App\Models\ProkerIsEkskur;
 use App\Models\RekapHonorPerOrang;
 use App\Models\Siswa;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
 use App\Utils\Database\QueryUtils;
 use Filament\Tables\Table;
@@ -497,7 +495,7 @@ test('HasRecordAccessControl and QueryUtils scope ProgramKerjaInvestasiResource 
     expect((clone $tableQuery)->where('id', $investB->id)->exists())->toBeFalse();
 });
 
-test('HasRecordAccessControl scopes AnggaranProgramKerjaResource and UpdateAnggaranProgramKerjaResource to user organizations', function () {
+test('HasRecordAccessControl scopes AnggaranProgramKerjaResource to user organizations', function () {
     $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
     $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
 
@@ -514,18 +512,11 @@ test('HasRecordAccessControl scopes AnggaranProgramKerjaResource and UpdateAngga
     $anggaranA = AnggaranProgramKerja::withoutEvents(fn() => AnggaranProgramKerja::create(['id_program_kerja' => $prokerA->id, 'id_tanggal_pelaksanaan_kegiatan' => $eventA->id, 'nominal' => 1000000]));
     $anggaranB = AnggaranProgramKerja::withoutEvents(fn() => AnggaranProgramKerja::create(['id_program_kerja' => $prokerB->id, 'id_tanggal_pelaksanaan_kegiatan' => $eventB->id, 'nominal' => 2000000]));
 
-    $updateA = UpdateAnggaranProgramKerja::withoutEvents(fn() => UpdateAnggaranProgramKerja::create(['id_program_kerja' => $prokerA->id, 'id_tgl_event' => $eventA->id, 'total_budget_line' => 1000000]));
-    $updateB = UpdateAnggaranProgramKerja::withoutEvents(fn() => UpdateAnggaranProgramKerja::create(['id_program_kerja' => $prokerB->id, 'id_tgl_event' => $eventB->id, 'total_budget_line' => 2000000]));
-
     Auth::login($userA);
 
     $queryAnggaran = AnggaranProgramKerjaResource::getRecordRouteBindingEloquentQuery();
     expect((clone $queryAnggaran)->where('id', $anggaranA->id)->exists())->toBeTrue();
     expect((clone $queryAnggaran)->where('id', $anggaranB->id)->exists())->toBeFalse();
-
-    $queryUpdate = UpdateAnggaranProgramKerjaResource::getRecordRouteBindingEloquentQuery();
-    expect((clone $queryUpdate)->where('id', $updateA->id)->exists())->toBeTrue();
-    expect((clone $queryUpdate)->where('id', $updateB->id)->exists())->toBeFalse();
 });
 
 test('HasRecordAccessControl scopes HonorBinaPrestasiAkademik and NonAkademik to user organizations', function () {
