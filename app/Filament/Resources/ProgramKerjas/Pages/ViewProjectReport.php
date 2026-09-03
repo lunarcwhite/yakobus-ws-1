@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Filament\Actions\ReassignPicProjectAction;
 use App\Filament\Components\Tabs\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\IndikatorOutcomeRelationManager;
@@ -88,6 +89,8 @@ class ViewProjectReport extends ViewRecord
                 })
                 ->icon('heroicon-o-information-circle')
                 ->disabled(),
+
+            ReassignPicProjectAction::make(),
 
             \Filament\Actions\Action::make('cetak_project_report')
                 ->label('Cetak Project Report')

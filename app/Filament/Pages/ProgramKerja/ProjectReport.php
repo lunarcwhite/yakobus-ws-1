@@ -4,6 +4,7 @@ namespace App\Filament\Pages\ProgramKerja;
 
 use App\Enums\StatusApproval;
 use App\Enums\StatusApprovalProposal;
+use App\Filament\Actions\ReassignPicProjectAction;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
@@ -189,6 +190,7 @@ class ProjectReport extends Page implements HasActions, HasTable
                     }),
             ])
             ->recordActions([
+                ReassignPicProjectAction::make(),
                 \Filament\Actions\Action::make('Lihat Project Report')
                     ->button()
                     ->icon('heroicon-m-eye')

@@ -15,12 +15,18 @@ class CreateUserForEmployee
         DB::transaction(function () use ($employeeId, $picEvent, $picLinimasa) {
             $employee = Employee::lockForUpdate()->find($employeeId);
             if (! $employee || $employee->user_id) {
-                if ($picEvent && ! $employee->user->hasRole('PIC_EVENT')) {
-                    $employee->user->assignRole('PIC_EVENT');
-                }
+                if ($employee && $employee->user) {
+                    if (! $employee->user->hasRole('PIC')) {
+                        $employee->user->assignRole('PIC');
+                    }
 
-                if ($picLinimasa && ! $employee->user->hasRole('PIC_LINIMASA')) {
-                    $employee->user->assignRole('PIC_LINIMASA');
+                    if ($picEvent && ! $employee->user->hasRole('PIC_EVENT')) {
+                        $employee->user->assignRole('PIC_EVENT');
+                    }
+
+                    if ($picLinimasa && ! $employee->user->hasRole('PIC_LINIMASA')) {
+                        $employee->user->assignRole('PIC_LINIMASA');
+                    }
                 }
 
                 return;
