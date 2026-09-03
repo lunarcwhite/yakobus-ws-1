@@ -23,12 +23,15 @@ class UndanganKegiatansTable
                     $userOrgIds = Auth::user()->organizationIds();
 
                     if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                        return PenjadwalanAktivitas::query()->whereHas('approvals', function (Builder $query) {
-                            $query->where('status', 'pending');
-                        });
+                        return PenjadwalanAktivitas::query()
+                            ->with(['unit', 'organisasi'])
+                            ->whereHas('approvals', function (Builder $query) {
+                                $query->where('status', 'pending');
+                            });
                     }
 
                     return PenjadwalanAktivitas::query()
+                        ->with(['unit', 'organisasi'])
                         ->whereHas('approvals', function (Builder $query) use ($userOrgIds) {
                             $query->whereIn('unit_id', $userOrgIds)
                                 ->where('status', 'pending');

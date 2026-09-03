@@ -19,7 +19,9 @@ class PengajuanAnggaranDiambilsTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    PengajuanAnggaranDiambil::query(),
+                    PengajuanAnggaranDiambil::query()->with([
+                        'pengajuanPencairanAnggaran.programKerja.organization',
+                    ]),
                     'pengajuanPencairanAnggaran.programKerja'
                 )
             )

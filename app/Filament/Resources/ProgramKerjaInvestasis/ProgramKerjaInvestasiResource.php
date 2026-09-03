@@ -69,6 +69,13 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->openUrlInNewTab(true),
             ])
             ->modifyQueryUsing(function (Builder $query) {
+                $query->with([
+                    'programKerja.organization',
+                    'programKerja.anggaranProgramKerja',
+                    'programKerja.aktor.employee',
+                    'programKerja.aktor.peran',
+                ]);
+
                 return QueryUtils::applyAccessControl($query, 'programKerja');
             })
             ->columns([
@@ -86,9 +93,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->hidden(fn() => auth()->user()?->hasRole(['UNIT', 'KEPALA_UNIT']) ?? false),
                 TextColumn::make('aktor.employee.nama')
                     ->getStateUsing(function (ProgramKerjaInvestasi $record) {
-                        $programKerja = ProgramKerja::find($record->id_program_kerja);
-
-                        return ProgramKerjaPicPicker::getRaw($programKerja);
+                        return ProgramKerjaPicPicker::getRaw($record->programKerja);
                     })
                     ->bulleted()
                     ->limitList(3)
@@ -96,7 +101,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->label($pic)
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->id_program_kerja))
+                    ->getStateUsing(fn(ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->programKerja))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('created_at')

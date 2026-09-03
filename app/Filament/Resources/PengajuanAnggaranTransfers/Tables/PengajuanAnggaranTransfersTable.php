@@ -17,7 +17,7 @@ class PengajuanAnggaranTransfersTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    PengajuanAnggaranTransfer::query(),
+                    PengajuanAnggaranTransfer::query()->with(['transferPencairanAnggaran']),
                     'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja'
                 )
             )

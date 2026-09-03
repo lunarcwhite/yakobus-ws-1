@@ -182,7 +182,10 @@ class MppTeacherAssignmentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with([
+                'organization',
+                'employee.branchKelas',
+            ]))
             ->recordTitleAttribute('employee_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')

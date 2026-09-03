@@ -18,7 +18,12 @@ class SiswasTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with([
+                'organization',
+                'kelas',
+                'branchKelas.employee',
+                'tahunPelajaran',
+            ]))
             ->columns([
                 TextColumn::make('nama_lengkap')
                     ->searchable()

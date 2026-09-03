@@ -15,6 +15,26 @@ use App\Utils\Database\QueryUtils;
 
 class PanitiaProgramKerjasTable
 {
+    protected static array $panitiaIdCache = [];
+
+    public static function getPanitiaId(int|string|null $programKerjaId): ?int
+    {
+        if (blank($programKerjaId)) {
+            return null;
+        }
+
+        if (array_key_exists($programKerjaId, static::$panitiaIdCache)) {
+            return static::$panitiaIdCache[$programKerjaId];
+        }
+
+        return static::$panitiaIdCache[$programKerjaId] = PanitiaProgramKerja::where('id_program_kerja', $programKerjaId)->value('id');
+    }
+
+    public static function resetPanitiaIdCache(): void
+    {
+        static::$panitiaIdCache = [];
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -39,26 +59,18 @@ class PanitiaProgramKerjasTable
                 //
             ])
             ->recordUrl(function ($record) {
-                $anggaranId = PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id');
+                $anggaranId = static::getPanitiaId($record->id);
 
                 return $anggaranId ? route('filament.admin.resources.panitia-program-kerjas.view', ['record' => $anggaranId]) : null;
             })
             ->recordActions([
                 ViewAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.panitia-program-kerjas.view', [
-                            'record' => PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => !is_null(PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                    ->url(fn($record) => ($id = static::getPanitiaId($record->id)) ? route('filament.admin.resources.panitia-program-kerjas.view', ['record' => $id]) : null)
+                    ->visible(fn($record) => !is_null(static::getPanitiaId($record->id))),
 
                 EditAction::make()
-                    ->url(
-                        fn($record) => route('filament.admin.resources.panitia-program-kerjas.edit', [
-                            'record' => PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                        ]),
-                    )
-                    ->visible(fn($record) => !is_null(PanitiaProgramKerja::where('id_program_kerja', $record->id)->value('id'))),
+                    ->url(fn($record) => ($id = static::getPanitiaId($record->id)) ? route('filament.admin.resources.panitia-program-kerjas.edit', ['record' => $id]) : null)
+                    ->visible(fn($record) => !is_null(static::getPanitiaId($record->id))),
             ])
             ->allowDuplicates(false);
     }

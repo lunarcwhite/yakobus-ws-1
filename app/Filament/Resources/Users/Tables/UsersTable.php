@@ -19,6 +19,7 @@ class UsersTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['organizations']))
             ->columns([
                 TextColumn::make('organizations.nama_organization')->label('Unit')
                     ->badge()

@@ -65,7 +65,11 @@ class TanggalPelaksanaanKegiatansTable
 
         return $table
             ->recordUrl(function (Model $record): ?string {
-                if (!$record->tanggalFrekuensiPelaksanaanProject()->exists()) {
+                $hasFrekuensi = $record->relationLoaded('tanggalFrekuensiPelaksanaanProject')
+                    ? $record->tanggalFrekuensiPelaksanaanProject->isNotEmpty()
+                    : $record->tanggalFrekuensiPelaksanaanProject()->exists();
+
+                if (! $hasFrekuensi) {
                     return null;
                 }
                 if (auth()->user()?->hasRole('MANAJEMEN')) {

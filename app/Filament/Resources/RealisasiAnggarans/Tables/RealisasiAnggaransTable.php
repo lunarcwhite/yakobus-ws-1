@@ -16,6 +16,26 @@ use Filament\Tables\Table;
 
 class RealisasiAnggaransTable
 {
+    protected static array $realisasiIdCache = [];
+
+    public static function getRealisasiId(int|string|null $tglFrekuensiId): ?int
+    {
+        if (blank($tglFrekuensiId)) {
+            return null;
+        }
+
+        if (array_key_exists($tglFrekuensiId, static::$realisasiIdCache)) {
+            return static::$realisasiIdCache[$tglFrekuensiId];
+        }
+
+        return static::$realisasiIdCache[$tglFrekuensiId] = RealisasiAnggaran::where('id_tgl_frekuensi', $tglFrekuensiId)->value('id');
+    }
+
+    public static function resetRealisasiIdCache(): void
+    {
+        static::$realisasiIdCache = [];
+    }
+
     public static function configure(Table $table): Table
     {
         $user = auth()->user();
@@ -23,7 +43,7 @@ class RealisasiAnggaransTable
         return $table
             ->query(
                 QueryUtils::applyAccessControl(
-                    TanggalFrekuensiPelaksanaanProject::query(),
+                    TanggalFrekuensiPelaksanaanProject::query()->with(['programKerja']),
                     'programKerja'
                 )
                     ->withSum('realisasiAnggaran', 'total')
@@ -56,26 +76,17 @@ class RealisasiAnggaransTable
                     ->placeholder('Semua Bulan'),
             ])
             ->recordUrl(function ($record) {
-                $realisasiAnggaranId = RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id');
+                $realisasiAnggaranId = static::getRealisasiId($record->id);
 
                 return $realisasiAnggaranId ? route('filament.admin.resources.realisasi-anggarans.view', ['record' => $realisasiAnggaranId]) : null;
             })
             ->recordActions([
                 ViewAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.view', [
-                        'record' => RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id')
-                    )),
+                    ->url(fn ($record) => ($id = static::getRealisasiId($record->id)) ? route('filament.admin.resources.realisasi-anggarans.view', ['record' => $id]) : null)
+                    ->visible(fn ($record) => ! is_null(static::getRealisasiId($record->id))),
                 EditAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.realisasi-anggarans.edit', [
-                        'record' => RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        RealisasiAnggaran::where('id_tgl_frekuensi', $record->id)->value('id')
-                    )),
-
+                    ->url(fn ($record) => ($id = static::getRealisasiId($record->id)) ? route('filament.admin.resources.realisasi-anggarans.edit', ['record' => $id]) : null)
+                    ->visible(fn ($record) => ! is_null(static::getRealisasiId($record->id))),
             ])
             ->toolbarActions([
                 //   BulkActionGroup::make([

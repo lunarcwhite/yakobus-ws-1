@@ -14,6 +14,26 @@ use Filament\Tables\Table;
 
 class UpdateAnggaranProgramKerjasTable
 {
+    protected static array $updateAnggaranIdCache = [];
+
+    public static function getUpdateAnggaranId(int|string|null $programKerjaId): ?int
+    {
+        if (blank($programKerjaId)) {
+            return null;
+        }
+
+        if (array_key_exists($programKerjaId, static::$updateAnggaranIdCache)) {
+            return static::$updateAnggaranIdCache[$programKerjaId];
+        }
+
+        return static::$updateAnggaranIdCache[$programKerjaId] = UpdateAnggaranProgramKerja::where('id_program_kerja', $programKerjaId)->value('id');
+    }
+
+    public static function resetUpdateAnggaranIdCache(): void
+    {
+        static::$updateAnggaranIdCache = [];
+    }
+
     public static function configure(Table $table): Table
     {
         $user = auth()->user();
@@ -82,25 +102,21 @@ class UpdateAnggaranProgramKerjasTable
                 //
             ])
             ->recordUrl(function ($record) {
-                $anggaranId = UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
+                $anggaranId = static::getUpdateAnggaranId($record->id);
 
                 return $anggaranId ? route('filament.admin.resources.anggaran-program-kerjas.view', ['record' => $anggaranId]) : null;
             })
 
             ->recordActions([
                 ViewAction::make()
-                    ->url(fn ($record) => route('filament.admin.resources.update-anggaran-program-kerjas.view', [
-                        'record' => UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
-                    ]))
-                    ->visible(fn ($record) => ! is_null(
-                        UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id')
-                    )),
+                    ->url(fn ($record) => ($id = static::getUpdateAnggaranId($record->id)) ? route('filament.admin.resources.update-anggaran-program-kerjas.view', ['record' => $id]) : null)
+                    ->visible(fn ($record) => ! is_null(static::getUpdateAnggaranId($record->id))),
 
                 EditAction::make('editUpdateAnggaran')
                     ->label('Ubah Budget')
                     ->icon('heroicon-m-chart-bar')
                     ->url(function ($record) {
-                        $existingId = UpdateAnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id');
+                        $existingId = static::getUpdateAnggaranId($record->id);
 
                         if ($existingId) {
                             // Go to edit page if record exists

@@ -158,7 +158,14 @@ class ProgramKerjasTable
             ))
 
             ->modifyQueryUsing(function (Builder $query) {
-                $query->with(['anggaranProgramKerja', 'organization']);
+                $query->with([
+                    'anggaranProgramKerja',
+                    'organization',
+                    'kategoriOutcome.penjadwalanKategori',
+                    'aktor.employee',
+                    'aktor.peran',
+                    'tanggalPelaksanaanKegiatan',
+                ]);
 
                 return QueryUtils::applyAccessControl($query);
             })
@@ -176,7 +183,7 @@ class ProgramKerjasTable
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record))
                     ->sortable()
                     ->searchable()
                     ->wrap(), // Wrap long names
@@ -228,7 +235,7 @@ class ProgramKerjasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('status_approval')
