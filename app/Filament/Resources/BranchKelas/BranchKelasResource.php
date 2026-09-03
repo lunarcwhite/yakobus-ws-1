@@ -57,6 +57,10 @@ class BranchKelasResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'employee',
+                'kelas',
+            ]))
             ->recordTitleAttribute('nama_branch')
             ->columns([
                 TextColumn::make('nama_branch')
