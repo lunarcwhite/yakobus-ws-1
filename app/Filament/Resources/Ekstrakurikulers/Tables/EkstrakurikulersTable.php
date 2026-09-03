@@ -20,6 +20,10 @@ class EkstrakurikulersTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'organization',
+                'programKerja.anggaranProgramKerja',
+            ]))
             ->columns([
                 TextColumn::make('nama_ekskul')
                     ->label('Nama Ekskul')
@@ -83,8 +87,8 @@ class EkstrakurikulersTable
                 TextColumn::make('programKerja.anggaran')
                     ->label('Anggaran Project')
                     ->getStateUsing(function ($record) {
-                        if ($record->id_program_kerja) {
-                            return \App\Utils\Budget\DisplayBudgetProjectHelper::make($record->id_program_kerja);
+                        if ($record->programKerja) {
+                            return \App\Utils\Budget\DisplayBudgetProjectHelper::make($record->programKerja);
                         }
                         return '-';
                     })

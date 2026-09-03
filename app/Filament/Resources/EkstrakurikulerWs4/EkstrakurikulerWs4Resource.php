@@ -83,6 +83,7 @@ class EkstrakurikulerWs4Resource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('organization'))
             ->recordTitleAttribute('extracurricular_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')
