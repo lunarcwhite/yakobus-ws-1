@@ -50,11 +50,15 @@ class ProgramKerja extends Model
         });
 
         static::saved(function ($model) {
+            $model->incompleteFieldsCache = null;
+            \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
         });
 
         static::deleted(function ($model) {
+            $model->incompleteFieldsCache = null;
+            \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'schedule_conflicts');
             \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id, 'overlap_date');
         });
@@ -95,8 +99,20 @@ class ProgramKerja extends Model
         'status_input_project',
     ];
 
-    public function getIncompleteFields(): array
+    protected ?array $incompleteFieldsCache = null;
+    protected static ?\Illuminate\Support\Collection $cachedFaseAktifitas = null;
+
+    public static function getCachedFaseAktifitas(): \Illuminate\Support\Collection
     {
+        return static::$cachedFaseAktifitas ??= FaseAktifitas::all();
+    }
+
+    public function getIncompleteFields(bool $forceRefresh = false): array
+    {
+        if ($this->incompleteFieldsCache !== null && ! $forceRefresh) {
+            return $this->incompleteFieldsCache;
+        }
+
         $missing = [];
 
         // 1. Field wajib utama
@@ -140,54 +156,65 @@ class ProgramKerja extends Model
         }
 
         // Outcome wajib ada
-        if ($this->outcome()->whereNotNull('outcome')->count() == 0) {
+        $outcomes = $this->relationLoaded('outcome')
+            ? $this->outcome
+            : $this->outcome()->with(['indikatorOutcome', 'outputOutcome'])->get();
+
+        $validOutcomes = $outcomes->filter(fn($o) => !is_null($o->outcome) && trim((string) $o->outcome) !== '');
+        if ($validOutcomes->isEmpty()) {
             $missing[] = 'Outcome';
         }
 
-        foreach ($this->outcome()->get() as $outcome) {
-            if (
-                $outcome->indikatorOutcome()
-                ->whereNull('indikator_outcome')
-                ->exists()
-            ) {
+        foreach ($outcomes as $outcome) {
+            $indikators = $outcome->relationLoaded('indikatorOutcome')
+                ? $outcome->indikatorOutcome
+                : $outcome->indikatorOutcome()->get();
+
+            if ($indikators->contains(fn($i) => is_null($i->indikator_outcome) || trim((string) $i->indikator_outcome) === '')) {
                 $missing[] = "Indikator Outcome '{$outcome->outcome}' Belum Terisi";
             }
 
-            if (
-                $outcome->outputOutcome()
-                ->whereNull('output_outcome')
-                ->exists()
-            ) {
+            $outputs = $outcome->relationLoaded('outputOutcome')
+                ? $outcome->outputOutcome
+                : $outcome->outputOutcome()->get();
+
+            if ($outputs->contains(fn($o) => is_null($o->output_outcome) || trim((string) $o->output_outcome) === '')) {
                 $missing[] = "Output Kunci '{$outcome->outcome}' Belum Terisi";
             }
         }
 
-        if ($this->tanggalPelaksanaanKegiatan()->where('tanggal_mulai_kegiatan', '!=', null)->count() == 0) {
+        $events = $this->relationLoaded('tanggalPelaksanaanKegiatan')
+            ? $this->tanggalPelaksanaanKegiatan
+            : $this->tanggalPelaksanaanKegiatan()->with('sasaranPeserta')->get();
+
+        $validEvents = $events->filter(fn($e) => !is_null($e->tanggal_mulai_kegiatan));
+        if ($validEvents->isEmpty()) {
             $missing[] = 'Tanggal Pelaksanaan Event';
         }
-        foreach ($this->tanggalPelaksanaanKegiatan()->get() as $event) {
-            if (
-                $event->sasaranPeserta()
-                ->whereNull('jumlah_peserta')
-                ->exists() || $event->sasaranPeserta()->count() == 0
-            ) {
+
+        foreach ($events as $event) {
+            $sasarans = $event->relationLoaded('sasaranPeserta')
+                ? $event->sasaranPeserta
+                : $event->sasaranPeserta()->get();
+
+            if ($sasarans->isEmpty() || $sasarans->contains(fn($s) => is_null($s->jumlah_peserta))) {
                 $missing[] = "Peserta '{$event->nama_kegiatan}' Belum Terisi";
             }
         }
-
 
         if (!ProgramKerjaPicPicker::get($this)) {
             $missing[] = 'Tidak Ada RACI (Aktor) Dengan Peran PIC Project';
         }
 
-        // Eager load semua relasi sekaligus
-        $faseProgramKerja = $this->faseProgramKerja()
-            ->with('aktivitasKunci')
-            ->get()
-            ->groupBy('id_fase_aktifitas');
+        // Gunakan collection jika faseProgramKerja sudah di-eager-load
+        $faseCollection = $this->relationLoaded('faseProgramKerja')
+            ? $this->faseProgramKerja
+            : $this->faseProgramKerja()->with('aktivitasKunci')->get();
 
-        // Loop semua fase
-        foreach (FaseAktifitas::all() as $fase) {
+        $faseProgramKerja = $faseCollection->groupBy('id_fase_aktifitas');
+
+        // Loop semua fase (menggunakan static cache agar tidak query DB berulang)
+        foreach (static::getCachedFaseAktifitas() as $fase) {
 
             // Ambil data faseProgramKerja untuk fase ini
             $faseItems = $faseProgramKerja->get($fase->id);
@@ -200,7 +227,8 @@ class ProgramKerja extends Model
 
             // 2. Punya faseProgramKerja tapi tidak punya aktivitasKunci
             $hasNoAktivitasKunci = $faseItems->filter(function ($item) {
-                return $item->aktivitasKunci->isEmpty();
+                $ak = $item->relationLoaded('aktivitasKunci') ? $item->aktivitasKunci : $item->aktivitasKunci()->get();
+                return $ak->isEmpty();
             });
 
             if ($hasNoAktivitasKunci->isNotEmpty()) {
@@ -210,8 +238,9 @@ class ProgramKerja extends Model
 
             // 3. Ada aktivitasKunci tapi kolom 'aktivitas_kunci' NULL
             $hasNullField = $faseItems->filter(function ($item) {
-                return $item->aktivitasKunci->contains(function ($ak) {
-                    return empty($ak->aktivitas_kunci);
+                $ak = $item->relationLoaded('aktivitasKunci') ? $item->aktivitasKunci : $item->aktivitasKunci()->get();
+                return $ak->contains(function ($row) {
+                    return empty($row->aktivitas_kunci);
                 });
             });
 
@@ -221,11 +250,17 @@ class ProgramKerja extends Model
             }
         }
 
-        if ($this->max_anggaran != 0 && $this->anggaranProgramKerja->sum('total_budget_line') > $this->max_anggaran) {
-            $missing[] = "Budget project melebihi budget maximum yang ditentukan " . FormatAngkaJadiMataUang::rupiah($this->max_anggaran);
+        if ($this->max_anggaran != 0) {
+            $totalBudgetLine = $this->relationLoaded('anggaranProgramKerja')
+                ? (float) $this->anggaranProgramKerja->sum('total_budget_line')
+                : (float) $this->anggaranProgramKerja()->sum('total_budget_line');
+
+            if ($totalBudgetLine > $this->max_anggaran) {
+                $missing[] = "Budget project melebihi budget maximum yang ditentukan " . FormatAngkaJadiMataUang::rupiah($this->max_anggaran);
+            }
         }
 
-        return $missing;
+        return $this->incompleteFieldsCache = $missing;
     }
 
     public function isComplete(): bool
@@ -464,7 +499,9 @@ class ProgramKerja extends Model
 
     public function getAnggaranUrl($isEdit = false): string
     {
-        $anggaranId = $this->anggaranProgramKerja()->value('id');
+        $anggaranId = $this->relationLoaded('anggaranProgramKerja')
+            ? $this->anggaranProgramKerja->first()?->id
+            : $this->anggaranProgramKerja()->value('id');
 
         if ($anggaranId) {
             if ($isEdit == true) {

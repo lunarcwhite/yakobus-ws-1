@@ -29,21 +29,32 @@ class AnggaranProgramKerjasTable
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja')->orderBy('nama_program_kerja', 'asc'), null)
             )
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
-                )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . "</div>"
-            ))
+            ->description(function () use ($user) {
+                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                    ? null
+                    : $user->organizationId();
+
+                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+                $cacheKey = \App\Utils\Cache\CacheStd::key('anggaran_program_kerja_table_grand_total', $orgId ?? 'all', $version);
+
+                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
+                    return BudgetStat::getGrandTotalOwnerUnit([
+                        'organization_id' => $orgId,
+                    ]);
+                }, 15);
+
+                return new HtmlString(
+                    FormatAngkaJadiMataUang::rupiahHtml(
+                        amount: $grandTotal,
+                        label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                            ? 'Total Budget Seluruh Unit'
+                            : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
+                    )
+                        . "<div style='margin-top:6px;'>"
+                        . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
+                        . "</div>"
+                );
+            })
             ->columns([
                 StatusKepemilikanText::textColumn($user),
                 TextColumn::make('nama_program_kerja')

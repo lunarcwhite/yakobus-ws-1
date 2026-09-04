@@ -141,42 +141,51 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Project'),
-                )
-                    . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
-                        ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
-                        : '')
-            ))
+            ->description(function () use ($user) {
+                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
+                    ? null
+                    : $user->organizationId();
 
-            ->modifyQueryUsing(function (Builder $query) {
+                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+                $cacheKey = \App\Utils\Cache\CacheStd::key('program_kerja_table_grand_total', $orgId ?? 'all', $version);
+
+                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
+                    return BudgetStat::getGrandTotalOwnerUnit([
+                        'organization_id' => $orgId,
+                    ]);
+                }, 15);
+
+                return new HtmlString(
+                    FormatAngkaJadiMataUang::rupiahHtml(
+                        amount: $grandTotal,
+                        label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
+                            ? 'Total Budget Seluruh Unit'
+                            : 'Total Budget ' . ($user->unitName() ?? 'Project'),
+                    )
+                        . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
+                            ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
+                            : '')
+                );
+            })
+
+            ->modifyQueryUsing(function (Builder $query) use ($user) {
                 $query->with([
                     'anggaranProgramKerja',
                     'organization',
                     'kategoriOutcome.penjadwalanKategori',
                     'aktor.employee',
                     'aktor.peran',
-                    'tanggalPelaksanaanKegiatan',
+                    'tanggalPelaksanaanKegiatan.sasaranPeserta',
+                    'outcome.indikatorOutcome',
+                    'outcome.outputOutcome',
+                    'faseProgramKerja.aktivitasKunci',
                 ]);
 
-                return QueryUtils::applyAccessControl($query);
-            })
-            // Optional: Sort so "Owned" programs appear first
-            ->defaultSort(function (Builder $query) use ($user) {
-                // Determine sort logic based on ownership
                 if ($user && $user->organizationId()) {
-                    return $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->organizationId()]);
+                    $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->organizationId()]);
                 }
 
-                return $query;
+                return QueryUtils::applyAccessControl($query);
             })
             ->columns([
                 // 3. BADGE: Status Kepemilikan (Visual Separation)
