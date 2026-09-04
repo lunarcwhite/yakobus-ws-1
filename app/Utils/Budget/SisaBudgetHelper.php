@@ -12,6 +12,7 @@ use App\Models\PengajuanHonor;
 use App\Models\ProgramKerja;
 use App\Models\Ekstrakurikuler;
 use App\Models\ProkerIsEkskur;
+use App\Models\ProkerIsPendalamanMateri;
 use App\Models\RincianItemPencairanAnggaran;
 
 class SisaBudgetHelper
@@ -262,6 +263,27 @@ class SisaBudgetHelper
 
             if ($prokerIsEkskur) {
                 return $prokerIsEkskur->id_program_kerja;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolusi ID Program Kerja untuk Pendalaman Materi via ProkerIsPendalamanMateri berdasarkan id_organization.
+     *
+     * @param int|null $idOrganization
+     * @return int|null
+     */
+    public static function resolveProkerIdForPendalamanMateri(?int $idOrganization = null): ?int
+    {
+        if ($idOrganization) {
+            $prokerIsPM = ProkerIsPendalamanMateri::whereHas('programKerja', function ($q) use ($idOrganization) {
+                $q->where('id_organization', $idOrganization);
+            })->first();
+
+            if ($prokerIsPM) {
+                return $prokerIsPM->id_program_kerja;
             }
         }
 

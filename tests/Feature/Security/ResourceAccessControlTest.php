@@ -15,6 +15,7 @@ use App\Filament\Resources\ProgramKerjaInvestasis\ProgramKerjaInvestasiResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Filament\Resources\ProkerIsBinaPrestasis\ProkerIsBinaPrestasiResource;
 use App\Filament\Resources\ProkerIsEkskurs\ProkerIsEkskurResource;
+use App\Filament\Resources\ProkerIsPendalamanMateris\ProkerIsPendalamanMateriResource;
 use App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource;
 use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -34,6 +35,7 @@ use App\Models\ProgramKerja;
 use App\Models\ProgramKerjaInvestasi;
 use App\Models\ProkerIsBinaPrestasi;
 use App\Models\ProkerIsEkskur;
+use App\Models\ProkerIsPendalamanMateri;
 use App\Models\RekapHonorPerOrang;
 use App\Models\Siswa;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -316,6 +318,14 @@ beforeEach(function () {
 
     if (!Schema::hasTable('proker_is_bina_prestasis')) {
         Schema::create('proker_is_bina_prestasis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('proker_is_pendalaman_materis')) {
+        Schema::create('proker_is_pendalaman_materis', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja');
             $table->timestamps();
@@ -655,6 +665,39 @@ test('HasRecordAccessControl scopes ProkerIsBinaPrestasi to user organizations',
     $query = ProkerIsBinaPrestasiResource::getRecordRouteBindingEloquentQuery();
     expect((clone $query)->where('proker_is_bina_prestasis.id', $binpresA->id)->exists())->toBeTrue()
         ->and((clone $query)->where('proker_is_bina_prestasis.id', $binpresB->id)->exists())->toBeFalse();
+});
+
+test('HasRecordAccessControl scopes ProkerIsPendalamanMateri to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_proker_pm@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $prokerA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'nama_program_kerja' => 'Proker PM SMP',
+    ]));
+
+    $prokerB = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgB->id,
+        'nama_program_kerja' => 'Proker PM SMA',
+    ]));
+
+    $pmA = ProkerIsPendalamanMateri::withoutEvents(fn() => ProkerIsPendalamanMateri::create([
+        'id_program_kerja' => $prokerA->id,
+    ]));
+
+    $pmB = ProkerIsPendalamanMateri::withoutEvents(fn() => ProkerIsPendalamanMateri::create([
+        'id_program_kerja' => $prokerB->id,
+    ]));
+
+    Auth::login($userA);
+
+    $query = ProkerIsPendalamanMateriResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $query)->where('proker_is_pendalaman_materis.id', $pmA->id)->exists())->toBeTrue()
+        ->and((clone $query)->where('proker_is_pendalaman_materis.id', $pmB->id)->exists())->toBeFalse();
 });
 
 test('special roles PLH, KEUANGAN, and YAYASAN with assigned organization can access all projects across organizations', function () {

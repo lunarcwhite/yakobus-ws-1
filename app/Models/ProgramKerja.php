@@ -406,6 +406,16 @@ class ProgramKerja extends Model
         return $this->hasOne(ProkerIsBinaPrestasi::class, 'id_program_kerja', 'id');
     }
 
+    /**
+     * Get the prokerIsPendalamanMateri for the ProgramKerja
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
+    public function prokerIsPendalamanMateri()
+    {
+        return $this->hasOne(ProkerIsPendalamanMateri::class, 'id_program_kerja', 'id');
+    }
+
     public function panitiaProgramKerja()
     {
         return $this->hasMany(PanitiaProgramKerja::class, 'id_program_kerja', 'id');
