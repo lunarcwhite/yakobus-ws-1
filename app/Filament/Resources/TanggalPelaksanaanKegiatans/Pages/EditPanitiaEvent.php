@@ -224,10 +224,8 @@ class EditPanitiaEvent extends EditRecord
                             })
                             ->schema([
                                 Hidden::make('id_program_kerja')
-                                    ->default(function (Get $get) {
-                                        $idEvent = $get('../../id');
-                                        if (!$idEvent) return null;
-                                        return TanggalPelaksanaanKegiatan::find($idEvent)?->id_program_kerja;
+                                    ->default(function (Get $get, $livewire) {
+                                        return $livewire->getRecord()?->id_program_kerja;
                                     }),
 
                                 // KOLOM KIRI: Detail Peran & Tugas

@@ -112,16 +112,29 @@ class DisplayJadwalPelaksanaan
      */
     private static function getTanggalTerdekat(Model $record)
     {
-        $relasiDates = $record->tanggalFrekuensiPelaksanaanProject;
+        if (isset($record->_memoizedTanggalTerdekat)) {
+            return $record->_memoizedTanggalTerdekat === false ? null : $record->_memoizedTanggalTerdekat;
+        }
+
+        $relasiDates = $record->relationLoaded('tanggalFrekuensiPelaksanaanProject')
+            ? $record->tanggalFrekuensiPelaksanaanProject
+            : $record->tanggalFrekuensiPelaksanaanProject;
 
         if (! $relasiDates || $relasiDates->isEmpty()) {
+            $record->_memoizedTanggalTerdekat = false;
             return null;
         }
 
-        return $relasiDates
-            ->where('tanggal_mulai', '>=', now()->startOfDay())
+        $todayStr = now()->startOfDay()->format('Y-m-d');
+
+        $found = $relasiDates
+            ->where('tanggal_mulai', '>=', $todayStr)
             ->sortBy('tanggal_mulai')
             ->first();
+
+        $record->_memoizedTanggalTerdekat = $found ?? false;
+
+        return $found;
     }
 
     /**
