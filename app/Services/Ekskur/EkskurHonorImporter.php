@@ -238,6 +238,8 @@ class EkskurHonorImporter
                             'api_approval_status' => $detail['approval_status'] ?? null,
                             'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                             'pelatih_id' => $pelatihId,
+                            'jam_mulai' => $detail['jam_mulai'] ?? null,
+                            'jam_selesai' => $detail['jam_selesai'] ?? null,
                         ]);
 
                         $pengajuanHonor = $existingLocal->pengajuanHonor;
@@ -300,6 +302,8 @@ class EkskurHonorImporter
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                         'pelatih_id' => $pelatihId,
+                        'jam_mulai' => $detail['jam_mulai'] ?? null,
+                        'jam_selesai' => $detail['jam_selesai'] ?? null,
                     ]);
 
                     $pengajuanHonor = $honor->pengajuanHonor;

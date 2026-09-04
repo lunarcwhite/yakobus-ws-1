@@ -268,6 +268,8 @@ beforeEach(function () {
             $table->string('api_approval_status')->nullable();
             $table->text('catatan_reject_api')->nullable();
             $table->string('pelatih_id')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->timestamps();
         });
     }
@@ -291,6 +293,8 @@ beforeEach(function () {
             $table->string('link_absensi')->nullable();
             $table->string('api_approval_status')->nullable();
             $table->text('catatan_reject_api')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->timestamps();
         });
     }
@@ -314,6 +318,8 @@ beforeEach(function () {
             $table->string('link_absensi')->nullable();
             $table->string('api_approval_status')->nullable();
             $table->text('catatan_reject_api')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->timestamps();
         });
     }
@@ -350,6 +356,8 @@ beforeEach(function () {
             $table->string('link_absensi')->nullable();
             $table->string('api_approval_status')->nullable();
             $table->text('catatan_reject_api')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->timestamps();
         });
     }

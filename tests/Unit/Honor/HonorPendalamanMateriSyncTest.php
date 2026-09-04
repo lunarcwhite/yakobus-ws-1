@@ -111,6 +111,8 @@ beforeEach(function () {
         $table->string('link_absensi')->nullable();
         $table->string('api_approval_status')->nullable();
         $table->text('catatan_reject_api')->nullable();
+        $table->time('jam_mulai')->nullable();
+        $table->time('jam_selesai')->nullable();
         $table->timestamps();
     });
 
@@ -258,6 +260,8 @@ test('PendalamanMateriHonorImporter imports attendance and creates PengajuanHono
                         [
                             'monitoring_id' => 'mon-pm-001',
                             'tanggal' => '2026-09-08',
+                            'jam_mulai' => '08:00:00',
+                            'jam_selesai' => '09:30:00',
                             'link_absensi' => 'https://ws2.test/absensi/pm001.jpg',
                             'approval_status' => 'approved_kepala_unit',
                             'approved_kepala_unit_at' => '2026-09-08 10:00:00',
@@ -266,6 +270,8 @@ test('PendalamanMateriHonorImporter imports attendance and creates PengajuanHono
                         [
                             'monitoring_id' => 'mon-pm-002',
                             'tanggal' => '2026-09-09',
+                            'jam_mulai' => '08:00:00',
+                            'jam_selesai' => '09:30:00',
                             'link_absensi' => 'https://ws2.test/absensi/pm002.jpg',
                             'approval_status' => 'approved_kepala_unit',
                             'approved_kepala_unit_at' => '2026-09-09 10:00:00',
@@ -288,6 +294,9 @@ test('PendalamanMateriHonorImporter imports attendance and creates PengajuanHono
     expect($h1)->not->toBeNull()
         ->and($h1->id_employee)->toBe($guruInternal->id)
         ->and($h1->nama_pelatih)->toBe('JOKO TINGKIR')
+        ->and($h1->jam_mulai)->toBe('08:00:00')
+        ->and($h1->jam_selesai)->toBe('09:30:00')
+        ->and($h1->waktu_pertemuan)->toBe('08:00 - 09:30')
         ->and((float) $h1->fee)->toBe(175000.0);
 
     $pengajuan1 = $h1->pengajuanHonor;
@@ -518,3 +527,40 @@ test('ApprovalHonorKeuangan approve action cascades to all teachers in same moni
             && $data['status_before'] === 'pending';
     });
 });
+
+test('ApprovalHonorKeuangan displays waktu_pertemuan in tanggal column description', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMA',
+    ]);
+
+    $pm = HonorPendalamanMateri::create([
+        'monitoring_id' => 'mon-test-time-001',
+        'pelatih_id' => 'GURU-TIME-1',
+        'pm_id' => 'pm-fisika',
+        'nama_pelatih' => 'PAK FISIKA',
+        'nama_kegiatan' => 'Fisika Intensif',
+        'tanggal_pertemuan' => '2026-08-10',
+        'jam_mulai' => '13:00:00',
+        'jam_selesai' => '14:30:00',
+        'bulan' => 8,
+        'fee' => 150000,
+        'id_organization' => $org->id,
+    ]);
+
+    expect($pm->waktu_pertemuan)->toBe('13:00 - 14:30')
+        ->and($pm->pengajuanHonor)->not->toBeNull()
+        ->and($pm->pengajuanHonor->waktu_pertemuan)->toBe('13:00 - 14:30');
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $table = $page->table(new \Filament\Tables\Table($page));
+    $tanggalCol = $table->getColumn('tanggal');
+
+    expect($tanggalCol)->not->toBeNull();
+
+    $description = $tanggalCol->record($pm->pengajuanHonor)->getDescriptionBelow();
+    expect($description)->toBe('13:00 - 14:30');
+
+    $formatted = $tanggalCol->formatState($pm->pengajuanHonor->tanggal);
+    expect($formatted)->toBe('10 Aug 2026');
+});
+

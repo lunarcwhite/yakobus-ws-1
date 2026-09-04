@@ -73,6 +73,7 @@ class HonorEkskursTable
                 TextColumn::make('tanggal_pertemuan')
                     ->label('Tanggal Pertemuan')
                     ->date('d M Y')
+                    ->description(fn($record) => $record->waktu_pertemuan)
                     ->sortable(),
 
                 TextColumn::make('fee')

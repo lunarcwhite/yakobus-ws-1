@@ -124,7 +124,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     public function table(Table $table): Table
     {
-        $query = PengajuanHonor::query();
+        $query = PengajuanHonor::query()->with(['honorable']);
 
         match ($this->activeTab) {
             'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
@@ -263,6 +263,14 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->label('Tanggal')
                     ->alignCenter()
                     ->color('info')
+                    ->formatStateUsing(function ($state, PengajuanHonor $record) {
+                        if ($state && preg_match('/^(.*?)\s*\(\d{1,2}:\d{2}/', $state, $matches)) {
+                            return trim($matches[1]);
+                        }
+                        return $state;
+                    })
+                    ->description(fn(PengajuanHonor $record) => $record->waktu_pertemuan)
+                    ->tooltip(fn(PengajuanHonor $record) => $record->waktu_pertemuan ? "Waktu: {$record->waktu_pertemuan}" : null)
                     ->sortable(),
                 TextColumn::make('fee')
                     ->label('Honor')

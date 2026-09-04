@@ -50,6 +50,31 @@ class PengajuanHonor extends Model
         $this->attributes['nama_employee'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
     }
 
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if ($this->honorable && method_exists($this->honorable, 'getWaktuPertemuanAttribute')) {
+            $waktu = $this->honorable->waktu_pertemuan;
+            if ($waktu) {
+                return $waktu;
+            }
+        }
+
+        $mulai = $this->honorable?->jam_mulai;
+        $selesai = $this->honorable?->jam_selesai;
+
+        if ($mulai || $selesai) {
+            $m = $mulai ? substr((string) $mulai, 0, 5) : '';
+            $s = $selesai ? substr((string) $selesai, 0, 5) : '';
+            return ($m && $s) ? "{$m} - {$s}" : ($m ?: $s);
+        }
+
+        if ($this->tanggal && preg_match('/\((.*?)\)/', $this->tanggal, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
     protected static function booted()
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {

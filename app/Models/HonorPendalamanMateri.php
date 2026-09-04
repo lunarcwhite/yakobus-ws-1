@@ -26,6 +26,8 @@ class HonorPendalamanMateri extends Model
         'link_absensi',
         'api_approval_status',
         'catatan_reject_api',
+        'jam_mulai',
+        'jam_selesai',
     ];
 
     protected $casts = [
@@ -36,6 +38,22 @@ class HonorPendalamanMateri extends Model
     public function setNamaPelatihAttribute($value): void
     {
         $this->attributes['nama_pelatih'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if (!$this->jam_mulai && !$this->jam_selesai) {
+            return null;
+        }
+
+        $mulai = $this->jam_mulai ? substr((string) $this->jam_mulai, 0, 5) : '';
+        $selesai = $this->jam_selesai ? substr((string) $this->jam_selesai, 0, 5) : '';
+
+        if ($mulai && $selesai) {
+            return "{$mulai} - {$selesai}";
+        }
+
+        return $mulai ?: $selesai;
     }
 
     protected static function booted(): void

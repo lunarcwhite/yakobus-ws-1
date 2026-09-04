@@ -153,7 +153,14 @@
         <div class="honor-grid-2" style="margin-top: 0.5rem;">
             <div>
                 <span style="color: #6b7280; font-size: 0.8rem;">Tanggal Pertemuan:</span>
-                <div style="font-weight: 600;">{{ $record->tanggal ?? '-' }}</div>
+                <div style="font-weight: 600; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span>{{ $record->tanggal ?? '-' }}</span>
+                    @if ($record->honorable && $record->honorable->waktu_pertemuan)
+                        <span class="honor-badge honor-badge-info" style="font-size: 0.75rem;">
+                            🕒 {{ $record->honorable->waktu_pertemuan }}
+                        </span>
+                    @endif
+                </div>
             </div>
             <div>
                 <span style="color: #6b7280; font-size: 0.8rem;">Honor Pokok:</span>
