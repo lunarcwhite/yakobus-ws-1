@@ -7,8 +7,10 @@ use App\Models\Employee;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Models\HonorEkskur;
+use App\Models\HonorPendalamanMateri;
 use App\Models\MasterFeeBinaPrestasiAkademik;
 use App\Models\MasterFeeBinaPrestasiNonAkademik;
+use App\Models\MasterFeePendalamanMateri;
 use App\Models\MppTeacherAssignment;
 use App\Models\Organization;
 use App\Models\PengajuanHonor;
@@ -316,6 +318,42 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('master_fee_pendalaman_materi')) {
+        Schema::create('master_fee_pendalaman_materi', function (Blueprint $table) {
+            $table->id();
+            $table->string('pm_id')->nullable();
+            $table->string('unit_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->decimal('fee_pertemuan', 15, 2)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('honor_pendalaman_materi')) {
+        Schema::create('honor_pendalaman_materi', function (Blueprint $table) {
+            $table->id();
+            $table->string('monitoring_id')->nullable();
+            $table->string('pm_id')->nullable();
+            $table->string('pm_kelas_id')->nullable();
+            $table->string('unit_api_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('pelatih_id')->nullable();
+            $table->string('nama_pelatih')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->string('nama_kelas')->nullable();
+            $table->date('tanggal_pertemuan')->nullable();
+            $table->integer('bulan')->nullable();
+            $table->decimal('fee', 15, 2)->default(0);
+            $table->string('link_absensi')->nullable();
+            $table->string('api_approval_status')->nullable();
+            $table->text('catatan_reject_api')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('pengajuan_honors')) {
         Schema::create('pengajuan_honors', function (Blueprint $table) {
             $table->id();
@@ -355,9 +393,11 @@ beforeEach(function () {
     EkstrakurikulerWs4::query()->delete();
     MasterFeeBinaPrestasiAkademik::query()->delete();
     MasterFeeBinaPrestasiNonAkademik::query()->delete();
+    MasterFeePendalamanMateri::query()->delete();
     HonorEkskur::query()->delete();
     HonorBinaPrestasiAkademik::query()->delete();
     HonorBinaPrestasiNonAkademik::query()->delete();
+    HonorPendalamanMateri::query()->delete();
     PengajuanHonor::query()->delete();
 
     TahunPelajaran::updateOrCreate(['tahun_pelajaran' => '2026/2027'], ['is_active' => true]);
@@ -1136,15 +1176,125 @@ test('WS-2 webhook triggers kehadiran-ekskur sync successfully', function () {
     ]);
 });
 
+test('WS-2 webhook triggers master-pm sync successfully', function () {
+    Http::fake([
+        'https://ekskur-test.test/api/master-pm' => Http::response([
+            'data' => [
+                [
+                    'id' => 'pm-uuid-1',
+                    'unit_id' => '1',
+                    'nama_pm' => 'Pendalaman Materi Fisika SMA',
+                    'is_active' => true,
+                    'unit' => ['nama' => 'SMA'],
+                ],
+            ],
+        ], 200),
+        'https://ekskur-test.test/api/ws1/units' => Http::response([
+            'data' => [
+                ['id' => '1', 'name' => 'SMA'],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws2/master-pm', [], [
+        'X-API-Key' => 'test-ws2-api-key',
+    ]);
+
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'source' => 'ws2',
+            'entity' => 'master-pm',
+            'result' => [
+                'success' => true,
+                'synced' => 1,
+            ],
+        ]);
+
+    $this->assertDatabaseHas('master_fee_pendalaman_materi', [
+        'pm_id' => 'pm-uuid-1',
+        'nama_kegiatan' => 'Pendalaman Materi Fisika SMA',
+    ]);
+});
+
+test('WS-2 webhook triggers kehadiran-pm sync successfully', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMA',
+        'is_active' => true,
+    ]);
+
+    MasterFeePendalamanMateri::create([
+        'pm_id' => 'pm-uuid-1',
+        'unit_id' => '1',
+        'id_organization' => $org->id,
+        'nama_kegiatan' => 'Pendalaman Materi Kimia',
+        'fee_pertemuan' => 175000,
+        'is_active' => true,
+    ]);
+
+    Http::fake([
+        'https://ekskur-test.test/api/laporan-kehadiran-guru-pm*' => Http::response([
+            'data' => [
+                [
+                    'pm_id' => 'pm-uuid-1',
+                    'pm_kelas_id' => 'pm-kelas-1',
+                    'nama_kegiatan' => 'Pendalaman Materi Kimia',
+                    'nama_kelas' => 'Kelas XII IPA',
+                    'unit' => [
+                        'id' => '1',
+                        'name' => 'SMA',
+                    ],
+                    'guru' => [
+                        [
+                            'pelatih_id' => 'GURU-PM-01',
+                            'nama_pelatih' => 'BU SITI',
+                            'transport' => true,
+                        ],
+                    ],
+                    'detail_pertemuan' => [
+                        [
+                            'monitoring_id' => 'mon-pm-001',
+                            'tanggal' => '2026-08-15',
+                            'approval_status' => 'approved',
+                        ],
+                    ],
+                ],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws2/kehadiran-pm', [], [
+        'X-API-Key' => 'test-ws2-api-key',
+    ]);
+
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'source' => 'ws2',
+            'entity' => 'kehadiran-pm',
+            'result' => [
+                'success' => true,
+                'synced' => 1,
+            ],
+        ]);
+
+    $this->assertDatabaseHas('honor_pendalaman_materi', [
+        'monitoring_id' => 'mon-pm-001',
+        'nama_pelatih' => 'BU SITI',
+    ]);
+});
+
 test('WS-2 webhook triggers all sync successfully', function () {
     Http::fake([
         'https://ekskur-test.test/api/master-ekskur' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/master-binpres' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/master-bpn' => Http::response(['data' => []], 200),
+        'https://ekskur-test.test/api/master-pm' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/ws1/units' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/bina-prestasi/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/bina-prestasi-non-akademik/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
+        'https://ekskur-test.test/api/laporan-kehadiran-guru-pm*' => Http::response(['data' => []], 200),
     ]);
 
     $response = $this->postJson('/api/webhooks/ws2/all', [], [

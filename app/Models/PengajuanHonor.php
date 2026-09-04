@@ -128,12 +128,12 @@ class PengajuanHonor extends Model
 
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
-            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik'], true)) {
+            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
                 $model->fee = $model->honorable?->fee ?? 0;
                 $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
             }
 
-            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik'], true) && $model->honorable?->tanggal_pertemuan) {
+            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
                 $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
                 $model->bulan = (string) $meetingDate->month;
                 $model->tahun = $meetingDate->year;
@@ -192,6 +192,10 @@ class PengajuanHonor extends Model
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Bina Prestasi Non-Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Pendalaman Materi') {
+                \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
             }
         });
 
@@ -207,6 +211,10 @@ class PengajuanHonor extends Model
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Bina Prestasi Non-Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Pendalaman Materi') {
+                \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
             }
         });
     }

@@ -53,11 +53,13 @@
         .honor-badge-warning { background-color: #fef3c7; color: #92400e; }
         .honor-badge-danger { background-color: #fee2e2; color: #991b1b; }
         .honor-badge-purple { background-color: #f3e8ff; color: #6b21a8; }
+        .honor-badge-teal { background-color: #ccfbf1; color: #115e59; }
         :root.dark .honor-badge-info { background-color: #1e3a8a; color: #bfdbfe; }
         :root.dark .honor-badge-success { background-color: #14532d; color: #bbf7d0; }
         :root.dark .honor-badge-warning { background-color: #78350f; color: #fde68a; }
         :root.dark .honor-badge-danger { background-color: #7f1d1d; color: #fecaca; }
         :root.dark .honor-badge-purple { background-color: #581c87; color: #e9d5ff; }
+        :root.dark .honor-badge-teal { background-color: #134e4a; color: #99f6e4; }
         .honor-table {
             width: 100%;
             border-collapse: collapse;
@@ -129,12 +131,14 @@
                         'Ekskur' => 'honor-badge-warning',
                         'Bina Prestasi Akademik' => 'honor-badge-success',
                         'Bina Prestasi Non-Akademik' => 'honor-badge-purple',
+                        'Pendalaman Materi' => 'honor-badge-teal',
                         default => 'honor-badge-info',
                     };
                     $sourceLabel = match($record->source) {
                         'Ekskur' => 'Ekskul (WS-2)',
                         'Bina Prestasi Akademik' => 'Binpres Akademik (WS-2)',
                         'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik (WS-2)',
+                        'Pendalaman Materi' => 'Pendalaman Materi (WS-2)',
                         default => 'Non-Ekskur (Internal)',
                     };
                 @endphp

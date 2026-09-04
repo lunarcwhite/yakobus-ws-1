@@ -33,6 +33,10 @@ Route::prefix('public')->middleware('throttle:api.public')->group(function () {
     Route::get('/bina-prestasi-non-akademik/honor-pelatih', [\App\Http\Controllers\Api\BinaPrestasiNonAkademikHonorApiController::class, 'getHonorPelatih']);
     Route::get('/bina-prestasi-non-akademik/rates', [\App\Http\Controllers\Api\BinaPrestasiNonAkademikHonorApiController::class, 'getRates']);
     Route::get('/bina-prestasi-non-akademik/gaji', [\App\Http\Controllers\Api\BinaPrestasiNonAkademikHonorApiController::class, 'getGajiPelatih']);
+    Route::get('/pendalaman-materi/honor-pelatih', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getHonorPelatih']);
+    Route::get('/pendalaman-materi/honor-guru', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getHonorPelatih']);
+    Route::get('/pendalaman-materi/rates', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getRates']);
+    Route::get('/pendalaman-materi/gaji', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getGajiPelatih']);
     Route::get('/categories', [PenjadwalanPublicApiController::class, 'getCategories']);
     Route::get('/activities/conflicted/count', [PenjadwalanPublicApiController::class, 'getConflictedCount']);
     Route::get('/holidays', [PenjadwalanPublicApiController::class, 'getHolidays']);

@@ -5,6 +5,7 @@ namespace App\Utils\Honor;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Models\HonorEkskur;
+use App\Models\HonorPendalamanMateri;
 use App\Models\PengajuanHonor;
 use App\Models\RekapHonorPerOrang;
 
@@ -32,7 +33,8 @@ class RekapHonorMatcher
         $pelatihId = null;
         if ($record->honorable instanceof HonorEkskur 
             || $record->honorable instanceof HonorBinaPrestasiAkademik 
-            || $record->honorable instanceof HonorBinaPrestasiNonAkademik) {
+            || $record->honorable instanceof HonorBinaPrestasiNonAkademik
+            || $record->honorable instanceof HonorPendalamanMateri) {
             $pelatihId = $record->honorable->pelatih_id;
         }
 
