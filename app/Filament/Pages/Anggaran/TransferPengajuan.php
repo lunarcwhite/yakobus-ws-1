@@ -45,8 +45,8 @@ class TransferPengajuan extends Page implements HasActions, HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        return PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->whereIn('jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung'])
+        return PengajuanPencairanAnggaran::where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung'])
             ->count() ?: null;
     }
 
@@ -70,8 +70,8 @@ class TransferPengajuan extends Page implements HasActions, HasTable
             'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer'
 
         ])
-            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->whereIn('jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung']);
+            ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung']);
 
 
         return $table
@@ -152,7 +152,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
                 BulanSelectFilter::make('bulan')
-                    ->dateColumn('tanggal_dibutuhkan'),
+                    ->dateColumn('pengajuan_pencairan_anggarans.tanggal_dibutuhkan'),
                 SelectFilter::make('bank_sumber')
                     ->label('Bank Sumber')
                     ->options([

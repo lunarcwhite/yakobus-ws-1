@@ -47,7 +47,7 @@ class PengajuanPencairanAnggaransTable
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
                     'ifJenisPengajuanPencairanAnggaranIsTransfer'
-                ])->where('status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
+                ])->where('pengajuan_pencairan_anggarans.status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
 
                 return QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
             })

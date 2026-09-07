@@ -64,7 +64,7 @@ class ViewPenggunaanAnggaran extends ViewRecord
                             ->color('info')
                             ->state(function ($record) {
                                 return $record->pengajuanPencairanAnggaran()
-                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                                     ->sum('total_pencairan');
                             })
                             ->money('IDR', locale: 'id'),
@@ -79,14 +79,14 @@ class ViewPenggunaanAnggaran extends ViewRecord
                             ->label('Sisa Budget')
                             ->color(function ($record) {
                                 $totalPengajuan = $record->pengajuanPencairanAnggaran()
-                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                                     ->sum('total_pencairan');
                                 $totalPenggunaan = $record->penggunaanAnggaran()->sum('jumlah');
                                 return ($totalPengajuan - $totalPenggunaan) >= 0 ? 'success' : 'danger';
                             })
                             ->state(function ($record) {
                                 $totalPengajuan = $record->pengajuanPencairanAnggaran()
-                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                                     ->sum('total_pencairan');
                                 $totalPenggunaan = $record->penggunaanAnggaran()->sum('jumlah');
                                 return $totalPengajuan - $totalPenggunaan;

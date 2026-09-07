@@ -53,7 +53,7 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        return PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)->count() ?: null;
+        return PengajuanPencairanAnggaran::where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)->count() ?: null;
     }
 
     public static function getNavigationBadgeColor(): ?string
@@ -71,13 +71,13 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
         return [
             'Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
-                ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Cash')->count()),
+                ->badge(PengajuanPencairanAnggaran::query()->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')->count()),
             'Transfer Langsung' => Tab::make()
                 ->icon('heroicon-m-clipboard-document')
-                ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer Langsung')->count()),
+                ->badge(PengajuanPencairanAnggaran::query()->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Transfer Langsung')->count()),
             // 'Transfer PIC' => Tab::make()
             //     ->icon('heroicon-m-document-text')
-            //     ->badge(PengajuanPencairanAnggaran::query()->where('jenis_pencairan_anggaran', 'Transfer PIC')->count()),
+            //     ->badge(PengajuanPencairanAnggaran::query()->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Transfer PIC')->count()),
         ];
     }
 
@@ -87,13 +87,13 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
             'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran',
             'tanggalPelaksanaanKegiatan.employee',
             'ifJenisPengajuanPencairanAnggaranIsTransfer'
-        ])->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+        ])->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
 
         // Aplikasikan query berdasarkan tab yang sedang di-klik
         match ($this->activeTab) {
-            'Cash' => $query->where('jenis_pencairan_anggaran', 'Cash'),
-            'Transfer Langsung' => $query->where('jenis_pencairan_anggaran', 'Transfer Langsung'),
-            // 'Transfer PIC' => $query->where('jenis_pencairan_anggaran', 'Transfer PIC'),
+            'Cash' => $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash'),
+            'Transfer Langsung' => $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Transfer Langsung'),
+            // 'Transfer PIC' => $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Transfer PIC'),
             default => $query,
         };
 

@@ -52,7 +52,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->label('Informasi Pencairan yang Disetujui (Approved)')
                     ->content(function ($livewire) {
                         $pencairans = $livewire->getOwnerRecord()->pengajuanPencairanAnggaran()
-                            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                             ->with(['rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran'])
                             ->get();
 
@@ -98,7 +98,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->label('Salin data dari Pencairan Budget')
                     ->options(function ($livewire) {
                         return $livewire->getOwnerRecord()->pengajuanPencairanAnggaran()
-                            ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                            ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                             ->get()
                             ->mapWithKeys(function ($p) {
                                 $itemsSummary = $p->rincianItemPencairanAnggaran->map(function ($detail) {
@@ -250,7 +250,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                                 $totalPenggunaan = (float) $query->sum('jumlah');
                                 $owner = $this->getOwnerRecord();
                                 $totalPengajuan = $owner->pengajuanPencairanAnggaran()
-                                    ->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                                    ->where('pengajuan_pencairan_anggarans.status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                                     ->sum('total_pencairan');
                                 $sisaAnggaran = $totalPengajuan - $totalPenggunaan;
 

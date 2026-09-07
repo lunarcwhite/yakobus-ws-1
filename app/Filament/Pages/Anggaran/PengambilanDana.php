@@ -64,15 +64,15 @@ class PengambilanDana extends Page implements HasTable
         // sisa = total_pencairan − Σ diambil PIC − Σ CashIn pengembalian pencairan
         $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
         $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
-        $sisaSql = "total_pencairan - ({$diambilSql} + {$returnedSql})";
+        $sisaSql = "pengajuan_pencairan_anggarans.total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         return [
             'Belum Diambil / Diambil Sebagian' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     PengajuanPencairanAnggaran::query()
-                        ->where('jenis_pencairan_anggaran', 'Cash')
-                        ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                        ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                        ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                         ->whereRaw("{$sisaSql} > 0")
                         ->count()
                 ),
@@ -80,8 +80,8 @@ class PengambilanDana extends Page implements HasTable
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     PengajuanPencairanAnggaran::query()
-                        ->where('jenis_pencairan_anggaran', 'Cash')
-                        ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                        ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                        ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                         ->whereRaw("{$sisaSql} <= 0")
                         ->count()
                 ),
@@ -91,12 +91,12 @@ class PengambilanDana extends Page implements HasTable
     public function table(Table $table): Table
     {
         $query = PengajuanPencairanAnggaran::query()
-            ->where('jenis_pencairan_anggaran', 'Cash')
-            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
+            ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+            ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
 
         $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
         $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
-        $sisaSql = "total_pencairan - ({$diambilSql} + {$returnedSql})";
+        $sisaSql = "pengajuan_pencairan_anggarans.total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         match ($this->activeTab) {
             'Belum Diambil / Diambil Sebagian' => $query->whereRaw("{$sisaSql} > 0"),

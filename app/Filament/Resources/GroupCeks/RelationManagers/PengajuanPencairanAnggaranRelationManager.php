@@ -85,9 +85,9 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->multiple()
                     ->recordSelectOptionsQuery(
                         fn(Builder $query) => $query
-                            ->where('jenis_pencairan_anggaran', 'Cash')
-                            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                            ->whereNull('id_group_cek')
+                            ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                            ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                            ->whereNull('pengajuan_pencairan_anggarans.id_group_cek')
                     ),
             ])
             ->recordActions([
