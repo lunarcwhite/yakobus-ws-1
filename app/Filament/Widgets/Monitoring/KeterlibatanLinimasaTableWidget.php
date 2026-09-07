@@ -92,7 +92,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
             $linimasaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($tahunPelajaran) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                        ->where('id_tahun_pelajaran', $tahunPelajaran);
                 });
         }
 
@@ -114,12 +114,12 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     $sub->where('linimasa_event_frekuensis.status', '!=', 1)
                         ->orWhereNull('linimasa_event_frekuensis.status');
                 })
-                ->whereNull('linimasa_event_frekuensis.aktual_selesai');
+                    ->whereNull('linimasa_event_frekuensis.aktual_selesai');
             });
         } elseif ($eventFilter === 'completed') {
             $linimasaQuery->where(function ($q) {
                 $q->where('linimasa_event_frekuensis.status', 1)
-                  ->orWhereNotNull('linimasa_event_frekuensis.aktual_selesai');
+                    ->orWhereNotNull('linimasa_event_frekuensis.aktual_selesai');
             });
         }
 
@@ -209,7 +209,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     })
                     ->placeholder('-'),
                 TextColumn::make('kegiatan')
-                    ->label('Event')
+                    ->label('Kegiatan linimasa')
                     ->wrap()
                     ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {
@@ -259,8 +259,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                         default => 'gray',
                     }),
             ])
-            ->filters([
-            ])
+            ->filters([])
             ->recordActions([
                 Action::make('preview_pdf')
                     ->visible(fn($record) => $record->url_file)
