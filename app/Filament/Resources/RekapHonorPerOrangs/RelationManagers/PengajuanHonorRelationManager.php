@@ -68,8 +68,14 @@ class PengajuanHonorRelationManager extends RelationManager
                     ->preloadRecordSelect()
                     ->multiple()
                     ->recordSelectOptionsQuery(
-                        fn(Builder $query) => $query
-                            ->whereNull('rekap_honor_per_orang_id')
+                        function (Builder $query, RelationManager $livewire) {
+                            $parent = $livewire->getOwnerRecord();
+                            $bulan = $parent?->bulan instanceof \BackedEnum ? $parent->bulan->value : $parent?->bulan;
+
+                            return $query
+                                ->whereNull('rekap_honor_per_orang_id')
+                                ->when($bulan, fn($q) => $q->where('bulan', (string) $bulan));
+                        }
                     )
                     ->after(fn($livewire) => $livewire->dispatch('refreshRekap')),
             ])

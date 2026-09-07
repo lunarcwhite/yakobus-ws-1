@@ -128,3 +128,60 @@ test('BulanFormatter getFilterOptions sorts by school year order', function () {
     // Urutan: 7 (Juli), 8 (Agustus), 12 (Desember), 1 (Januari), 2 (Februari)
     expect($keys)->toBe([7, 8, 12, 1, 2]);
 });
+
+test('BulanSelectFilter defaultCurrentMonth sets default value to current month dynamically', function () {
+    \Illuminate\Support\Carbon::setTestNow('2026-09-15 10:00:00');
+
+    // 1. Standard mode (integer)
+    $filter = BulanSelectFilter::make('bulan')->defaultCurrentMonth();
+    expect($filter->getDefaultState())->toBe(9);
+
+    // 2. Change test date to March
+    \Illuminate\Support\Carbon::setTestNow('2026-03-20 08:00:00');
+    expect($filter->getDefaultState())->toBe(3);
+
+    // 3. matchByName mode
+    $filterName = BulanSelectFilter::make('bulan')->matchByName()->defaultCurrentMonth();
+    expect($filterName->getDefaultState())->toBe('Maret');
+
+    // 4. twoDigit mode
+    $filterDigit = BulanSelectFilter::make('bulan')->twoDigit()->defaultCurrentMonth();
+    expect($filterDigit->getDefaultState())->toBe('03');
+
+    // Reset test now
+    \Illuminate\Support\Carbon::setTestNow();
+});
+
+test('BulanSelectFilter defaultLatestAvailableMonth selects latest month with data or falls back to current month', function () {
+    $modelClass = new class extends Model {
+        protected $table = 'dummy_bulan_records';
+    };
+
+    // 1. Table is empty -> falls back to current month (e.g. 9)
+    \Illuminate\Support\Carbon::setTestNow('2026-09-07 10:00:00');
+    $filter = BulanSelectFilter::make('bulan')->defaultLatestAvailableMonth(get_class($modelClass));
+    expect($filter->getDefaultState())->toBe(9);
+
+    // 2. Add records with bulan 7 and 8
+    $modelClass::create(['bulan' => 7]);
+    $modelClass::create(['bulan' => 8]);
+
+    // Should now select 8 (the latest record in DB)
+    expect($filter->getDefaultState())->toBe(8);
+
+    // 3. matchByName mode with DB records
+    $filterName = BulanSelectFilter::make('bulan')->matchByName()->defaultLatestAvailableMonth(get_class($modelClass));
+    expect($filterName->getDefaultState())->toBe('Agustus');
+
+    // 4. twoDigit mode with DB records
+    $filterDigit = BulanSelectFilter::make('bulan')->twoDigit()->defaultLatestAvailableMonth(get_class($modelClass));
+    expect($filterDigit->getDefaultState())->toBe('08');
+
+    // 5. Add a newer record with bulan 9 (e.g. payroll at end of month)
+    $modelClass::create(['bulan' => 9]);
+    expect($filter->getDefaultState())->toBe(9);
+
+    \Illuminate\Support\Carbon::setTestNow();
+});
+
+

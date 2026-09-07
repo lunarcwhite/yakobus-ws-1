@@ -185,4 +185,73 @@ class BulanSelectFilter extends SelectFilter
 
         return $this;
     }
+
+    /**
+     * Set nilai default filter ke bulan saat ini secara dinamis.
+     */
+    public function defaultCurrentMonth(bool $condition = true): static
+    {
+        if (! $condition) {
+            return $this;
+        }
+
+        return $this->default(function () {
+            $currentMonth = now()->month;
+
+            if ($this->matchByName) {
+                return Bulan::fromInt($currentMonth);
+            }
+
+            if ($this->isTwoDigit) {
+                return str_pad((string) $currentMonth, 2, '0', STR_PAD_LEFT);
+            }
+
+            return $currentMonth;
+        });
+    }
+
+    /**
+     * Set nilai default filter ke bulan terbaru yang memiliki data di database.
+     * Jika tabel belum memiliki data, fallback ke bulan saat ini.
+     *
+     * @param class-string<\Illuminate\Database\Eloquent\Model> $modelClass
+     */
+    public function defaultLatestAvailableMonth(string $modelClass, string $column = 'bulan', bool $scoped = false): static
+    {
+        return $this->default(function () use ($modelClass, $column, $scoped) {
+            $query = $modelClass::query();
+            if ($scoped && class_exists(\App\Utils\Database\QueryUtils::class)) {
+                $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
+            }
+            $record = $query->latest('id')->first();
+
+            if (! $record) {
+                $currentMonth = now()->month;
+                if ($this->matchByName) {
+                    return Bulan::fromInt($currentMonth);
+                }
+                if ($this->isTwoDigit) {
+                    return str_pad((string) $currentMonth, 2, '0', STR_PAD_LEFT);
+                }
+                return $currentMonth;
+            }
+
+            $val = $record->{$column};
+            if ($val instanceof Bulan) {
+                $val = $val->value;
+            }
+
+            $monthInt = (int) $val;
+
+            if ($this->matchByName) {
+                return Bulan::fromInt($monthInt);
+            }
+
+            if ($this->isTwoDigit) {
+                return str_pad((string) $monthInt, 2, '0', STR_PAD_LEFT);
+            }
+
+            return $monthInt;
+        });
+    }
 }

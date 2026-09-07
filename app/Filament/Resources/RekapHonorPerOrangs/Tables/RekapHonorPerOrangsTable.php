@@ -25,7 +25,7 @@ class RekapHonorPerOrangsTable
                 fn($query) => QueryUtils::applyAccessControl(
                     $query
                         ->withCount('pengajuanHonor as total_pengajuan')
-                        ->with(['employee', 'organization', 'pengajuanHonor'])
+                        ->with(['employee', 'organization', 'pengajuanHonor.employee'])
                 )
             )
             ->groups([
@@ -58,7 +58,11 @@ class RekapHonorPerOrangsTable
                     ->getStateUsing(fn($record) => $record->unit_list)
                     ->placeholder('-')
                     ->sortable(query: function ($query, $direction) {
-                        return $query->orderBy('id_organization', $direction);
+                        return $query->orderBy(
+                            Organization::select('nama_organization')
+                                ->whereColumn('organization.id', 'rekap_honor_per_orangs.id_organization'),
+                            $direction
+                        );
                     }),
 
                 TextColumn::make('in_out')
@@ -91,7 +95,7 @@ class RekapHonorPerOrangsTable
                         if (blank($state)) {
                             $record->tanggal_dibayarkan = null;
                         } elseif (!blank($state) && $record->tanggal_dibayarkan == null) {
-                            $record->tanggal_dibayarkan = now();
+                            $record->tanggal_dibayarkan = now()->toDateString();
                         }
                         $record->save();
                     })
@@ -100,36 +104,27 @@ class RekapHonorPerOrangsTable
                 TextColumn::make('status_pembayaran')
                     ->label('Status')
                     ->badge()
-                    ->state(function ($record) {
-                        $dibayarkan = (float) $record->dibayarkan;
-                        $total = (float) $record->total_honor;
-
-                        if ($dibayarkan <= 0) {
-                            return 'Belum Dibayar';
-                        }
-                        if ($dibayarkan < $total) {
-                            return 'Dibayar Sebagian';
-                        }
-                        if ($dibayarkan > $total) {
-                            return 'Kelebihan Bayar';
-                        }
-                        return 'Lunas';
-                    })
-                    ->color(fn($state) => match ($state) {
-                        'Belum Dibayar' => 'danger',
-                        'Dibayar Sebagian' => 'warning',
-                        'Kelebihan Bayar' => 'danger',
-                        'Lunas' => 'success',
-                        default => 'secondary',
-                    })
+                    ->getStateUsing(fn($record) => $record->status_pembayaran)
+                    ->color(fn($record) => $record->status_pembayaran_color)
                     ->sortable(query: function ($query, $direction) {
-                        return $query->orderByRaw('dibayarkan >= total_honor ' . $direction);
+                        return $query->orderByRaw("
+                            CASE 
+                                WHEN COALESCE(dibayarkan, 0) <= 0 THEN 1 
+                                WHEN dibayarkan < total_honor THEN 2 
+                                WHEN dibayarkan = total_honor THEN 3 
+                                ELSE 4 
+                            END {$direction}
+                        ");
                     }),
 
                 TextInputColumn::make('tanggal_dibayarkan')
                     ->label('Tanggal Dibayarkan')
                     ->type('date')
                     ->alignCenter()
+                    ->getStateUsing(fn($record) => $record->tanggal_dibayarkan ? \Carbon\Carbon::parse($record->tanggal_dibayarkan)->format('Y-m-d') : null)
+                    ->extraInputAttributes([
+                        'style' => 'min-width: 155px',
+                    ])
                     ->sortable(),
 
                 TextInputColumn::make('catatan')
@@ -143,22 +138,24 @@ class RekapHonorPerOrangsTable
                     ->label('Nama')
                     ->options(
                         fn() =>
-                        \App\Models\RekapHonorPerOrang::query()
+                        QueryUtils::applyAccessControl(
+                            \App\Models\RekapHonorPerOrang::query()
+                        )
                             ->distinct()
                             ->orderBy('nama')
                             ->pluck('nama', 'nama')
                             ->toArray()
                     )
                     ->searchable(),
-                BulanSelectFilter::make(),
+                BulanSelectFilter::make()
+                    ->defaultLatestAvailableMonth(\App\Models\RekapHonorPerOrang::class),
                 OrganizationSelectFilter::make()
                     ->query(function (Builder $query, array $data) {
                         if (empty($data['value'])) {
                             return $query;
                         }
                         $orgId = (int) $data['value'];
-                        $org = Organization::find($orgId);
-                        $unitName = $org?->nama_organization;
+                        $unitName = Organization::where('id', $orgId)->value('nama_organization');
 
                         return $query->where(function ($q) use ($orgId, $unitName) {
                             $q->where('id_organization', $orgId)
@@ -257,7 +254,7 @@ class RekapHonorPerOrangsTable
                                     return \App\Models\RekapHonorPerOrang::query()
                                         ->where('bulan', $currentMonth)
                                         ->where('id', '!=', $record->id)
-                                        ->with('organization')
+                                        ->with(['organization', 'pengajuanHonor'])
                                         ->get()
                                         ->mapWithKeys(function ($r) {
                                             $totalFormatted = number_format((float)$r->total_honor, 0, ',', '.');
@@ -305,6 +302,7 @@ class RekapHonorPerOrangsTable
                         ->modalHeading('Gabungkan Rekapitulasi Terpilih')
                         ->modalDescription('Pilih salah satu rekapitulasi sebagai data utama. Seluruh pengajuan honor dari rekap lainnya akan dialihkan ke data utama ini, dan rekap duplikat akan dihapus.')
                         ->schema(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $records->loadMissing(['organization', 'pengajuanHonor']);
                             $options = $records->mapWithKeys(function ($r) {
                                 $totalFormatted = number_format((float)$r->total_honor, 0, ',', '.');
                                 return [$r->id => "{$r->nama} (Unit: {$r->unit_list} | Total: Rp {$totalFormatted})"];
@@ -363,6 +361,81 @@ class RekapHonorPerOrangsTable
                                     ->danger()
                                     ->send();
                             }
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
+                    \Filament\Actions\BulkAction::make('bulk_update_pembayaran')
+                        ->label('Set Pembayaran Massal')
+                        ->icon('heroicon-o-banknotes')
+                        ->color('success')
+                        ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                        ->modalHeading('Set Pembayaran Massal')
+                        ->modalDescription('Perbarui tanggal dan nominal/status pembayaran untuk seluruh rekapitulasi honor yang dipilih.')
+                        ->schema([
+                            \Filament\Forms\Components\DatePicker::make('tanggal_dibayarkan')
+                                ->label('Tanggal Pembayaran')
+                                ->default(now()->toDateString())
+                                ->required()
+                                ->native(false)
+                                ->displayFormat('d M Y'),
+
+                            \Filament\Forms\Components\Radio::make('mode_pembayaran')
+                                ->label('Mode Pengisian Nominal')
+                                ->options([
+                                    'lunas' => 'Tandai Lunas Otomatis (Dibayarkan = Total Honor masing-masing)',
+                                    'nominal_sama' => 'Isi Nominal Tetap/Sama ke Seluruh Data Terpilih',
+                                    'tanggal_saja' => 'Hanya Update Tanggal (Pertahankan nominal dibayarkan saat ini)',
+                                ])
+                                ->default('lunas')
+                                ->live()
+                                ->required(),
+
+                            \Filament\Forms\Components\TextInput::make('nominal_custom')
+                                ->label('Nominal Dibayarkan (Flat/Sama)')
+                                ->moneyInput()
+                                ->visible(fn($get) => $get('mode_pembayaran') === 'nominal_sama')
+                                ->required(fn($get) => $get('mode_pembayaran') === 'nominal_sama')
+                                ->helperText('Nominal ini akan diterapkan ke seluruh data terpilih.'),
+
+                            \Filament\Forms\Components\TextInput::make('catatan')
+                                ->label('Catatan Transaksi (Opsional)')
+                                ->placeholder('Contoh: Transfer Payroll Bank Mandiri')
+                                ->helperText('Jika diisi, catatan ini akan ditambahkan ke data masing-masing.'),
+                        ])
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data) {
+                            $tanggal = $data['tanggal_dibayarkan'] ? \Carbon\Carbon::parse($data['tanggal_dibayarkan'])->format('Y-m-d') : null;
+                            $mode = $data['mode_pembayaran'];
+                            $customNominal = isset($data['nominal_custom']) ? (float) $data['nominal_custom'] : null;
+                            $catatan = filled($data['catatan'] ?? null) ? trim($data['catatan']) : null;
+
+                            \Illuminate\Support\Facades\DB::transaction(function () use ($records, $tanggal, $mode, $customNominal, $catatan) {
+                                foreach ($records as $record) {
+                                    $updates = [
+                                        'tanggal_dibayarkan' => $tanggal,
+                                    ];
+
+                                    if ($mode === 'lunas') {
+                                        $updates['dibayarkan'] = (float) $record->total_honor;
+                                    } elseif ($mode === 'nominal_sama') {
+                                        $updates['dibayarkan'] = $customNominal;
+                                    }
+
+                                    if ($catatan) {
+                                        $existingCatatan = trim((string) $record->catatan);
+                                        $updates['catatan'] = filled($existingCatatan) ? "{$existingCatatan}; {$catatan}" : $catatan;
+                                    }
+
+                                    $record->update($updates);
+                                }
+                            });
+
+                            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+                            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+
+                            \Filament\Notifications\Notification::make()
+                                ->title("Berhasil memperbarui pembayaran untuk {$records->count()} rekapitulasi")
+                                ->success()
+                                ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
                 ]),
