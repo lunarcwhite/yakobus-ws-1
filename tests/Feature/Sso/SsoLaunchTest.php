@@ -178,6 +178,12 @@ it('executes successful SSO code exchange and auto login', function () {
         'linked_account_id' => 'link-uuid-888',
         'status' => 'ACTIVE',
     ]);
+
+    expect(session('filament.notifications'))->toBeArray();
+    expect(session('filament.notifications')[0]['title'])->toBe('Login SSO Berhasil');
+    expect(session('filament.notifications')[0]['body'])->toBe('Selamat datang kembali, Ignatius Budi! Anda berhasil masuk melalui Portal SSO.');
+    expect(session('filament.notifications')[0]['status'])->toBe('success');
+    expect(session('filament.notifications')[0]['duration'])->toBe(6000);
 });
 
 it('redirects to login with error when launch code is missing', function () {
@@ -440,5 +446,42 @@ it('auto-selects single role when sso sends single role string', function () {
 
     $this->get('/sso/launch?code=single_comma_role_code');
     expect(session('active_role'))->toBe('KEPALA_UNIT');
+});
+
+it('sends filament notification alert on successful sso launch', function () {
+    $user = User::create([
+        'name' => 'Maria Kristina',
+        'email' => 'kristina@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('PIC');
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'message' => 'Kode SSO berhasil ditukarkan.',
+            'data' => [
+                'code' => 'valid_sso_code_999',
+                'user_id' => 'sso-uuid-777',
+                'sso_email' => 'kristina@yakobus.sch.id',
+                'sso_name' => 'Maria Kristina',
+                'local_user_id' => (string) $user->id,
+                'linked_account_id' => 'link-uuid-777',
+                'selected_role' => 'PIC',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=valid_sso_code_999');
+
+    $response->assertRedirect('/admin');
+    $notifications = session('filament.notifications');
+    expect($notifications)->toBeArray()->not->toBeEmpty();
+    $latestNotification = end($notifications);
+    expect($latestNotification['title'])->toBe('Login SSO Berhasil');
+    expect($latestNotification['body'])->toBe('Selamat datang kembali, Maria Kristina! Anda berhasil masuk melalui Portal SSO.');
+    expect($latestNotification['status'])->toBe('success');
+    expect($latestNotification['duration'])->toBe(6000);
 });
 

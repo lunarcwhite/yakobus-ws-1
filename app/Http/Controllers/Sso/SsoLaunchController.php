@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SsoLinkedAccount;
 use App\Models\User;
 use App\Services\Sso\SsoPortalClient;
+use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -153,6 +154,13 @@ class SsoLaunchController extends Controller
             'active_role' => session('active_role'),
             'ip' => $request->ip(),
         ]);
+
+        Notification::make()
+            ->title('Login SSO Berhasil')
+            ->body("Selamat datang kembali, {$user->name}! Anda berhasil masuk melalui Portal SSO.")
+            ->success()
+            ->duration(6000)
+            ->send();
 
         return redirect()->intended('/admin')
             ->header('Referrer-Policy', 'no-referrer');
