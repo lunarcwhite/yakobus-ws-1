@@ -56,6 +56,9 @@ class ExcludeProjectFromCalculateJpResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+            ]))
             ->recordTitleAttribute('id_tanggal_pelaksanaan_kegiatan')
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')

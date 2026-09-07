@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
@@ -181,7 +182,10 @@ class MppTeacherAssignmentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with([
+                'organization',
+                'employee.branchKelas',
+            ]))
             ->recordTitleAttribute('employee_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')
@@ -233,11 +237,7 @@ class MppTeacherAssignmentResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                OrganizationSelectFilter::make(),
             ])
             ->headerActions([
                 ExportAction::make('export_excel')

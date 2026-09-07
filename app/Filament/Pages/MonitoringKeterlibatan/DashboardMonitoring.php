@@ -59,7 +59,7 @@ class DashboardMonitoring extends Page
         return $form->schema([
             Section::make('Filter Dashboard')
                 ->schema([
-                    Grid::make(4)
+                    Grid::make(['default' => 2, 'md' => 3, 'xl' => 6])
                         ->schema([
                             Select::make('tahun_pelajaran')
                                 ->label('Tahun Pelajaran')
@@ -76,7 +76,7 @@ class DashboardMonitoring extends Page
                                 ->selectablePlaceholder(false)
                                 ->live(),
                             Select::make('event_filter')
-                                ->label('Filter Event')
+                                ->label('Tampilan Event')
                                 ->options([
                                     'recent_10' => '10 Event Terkini',
                                     'recent_20' => '20 Event Terkini',
@@ -85,6 +85,16 @@ class DashboardMonitoring extends Page
                                     'completed' => 'Selesai (100%)',
                                 ])
                                 ->default('recent_10')
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            Select::make('status_selesai')
+                                ->label('Status Penyelesaian')
+                                ->options([
+                                    'all' => 'Semua Status',
+                                    'belum_selesai' => 'Belum Selesai (Sembunyikan Selesai)',
+                                    'selesai' => 'Selesai (Sudah Submit LPJ)',
+                                ])
+                                ->default('all')
                                 ->selectablePlaceholder(false)
                                 ->live(),
                             Select::make('fase_filter')
@@ -117,8 +127,7 @@ class DashboardMonitoring extends Page
     protected function getFooterWidgets(): array
     {
         return [
-            \App\Filament\Widgets\Monitoring\DashboardMonitoringStatsOverview::class,
-            \App\Filament\Widgets\Monitoring\ProgresIndikatorStatsOverview::class,
+            \App\Filament\Widgets\Monitoring\MonitoringStatsOverview::class,
             \App\Filament\Widgets\Monitoring\ProgresEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\SebaranFaseEventChartWidget::class,
             \App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class,
@@ -139,6 +148,7 @@ class DashboardMonitoring extends Page
                     'id_organization' => $this->filters['id_organization'] ?? '',
                     'month_filter' => $this->filters['month_filter'] ?? '',
                     'event_filter' => $this->filters['event_filter'] ?? 'recent_10',
+                    'status_selesai' => $this->filters['status_selesai'] ?? 'all',
                     'fase_filter' => $this->filters['fase_filter'] ?? '',
                 ]))
                 ->openUrlInNewTab(),

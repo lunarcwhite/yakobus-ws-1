@@ -7,14 +7,13 @@ use Illuminate\Support\HtmlString;
 
 class DisplayProjectHelper
 {
-    public static function make($idProgramKerja)
+    public static function make(ProgramKerja|int|null $recordOrId)
     {
-        if (! $idProgramKerja) {
+        if (! $recordOrId) {
             return false;
         }
 
-        // Ambil data Program Kerja
-        $record = ProgramKerja::find($idProgramKerja);
+        $record = $recordOrId instanceof ProgramKerja ? $recordOrId : ProgramKerja::find($recordOrId);
 
         if (! $record) {
             return false;
@@ -24,7 +23,7 @@ class DisplayProjectHelper
 
         $tooltip = TooltipProgramKerjaHelper::make($record);
 
-        $link = ProgramKerjaLinkHelper::make($idProgramKerja);
+        $link = ProgramKerjaLinkHelper::make($record->id);
 
         $content =
             '<p>' .

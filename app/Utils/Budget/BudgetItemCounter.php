@@ -10,20 +10,32 @@ use Illuminate\Support\Collection;
 
 class BudgetItemCounter
 {
+    protected static array $memoizedCounts = [];
+
+    public static function clearMemoizedCounts(): void
+    {
+        self::$memoizedCounts = [];
+    }
+
     /**
      * Hitung ringkasan budget program kerja.
      */
     public static function count(int $idProgramKerja, bool $desain = false): array
     {
+        $cacheKey = "{$idProgramKerja}_" . ($desain ? '1' : '0');
+        if (isset(self::$memoizedCounts[$cacheKey])) {
+            return self::$memoizedCounts[$cacheKey];
+        }
+
         $items = self::fetch($idProgramKerja, $desain);
 
         if ($items->isEmpty()) {
-            return self::emptyResult();
+            return self::$memoizedCounts[$cacheKey] = self::emptyResult();
         }
 
         $totalBudget = $items->sum('total_budget_line');
 
-        return [
+        return self::$memoizedCounts[$cacheKey] = [
             'namaProject' => optional($items->first()->programKerja)->nama_program_kerja,
             'jumlahItemAnggaran' => $items->count(),
             'jumlahCustomizedRate' => self::countCustomizedRate($items),

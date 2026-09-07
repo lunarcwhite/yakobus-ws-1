@@ -15,8 +15,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Utils\Database\QueryUtils;
 use UnitEnum;
@@ -48,7 +46,7 @@ class ApprovalPerencanaan extends Page implements HasTable
     public function getTabs(): array
     {
         $baseQuery = QueryUtils::applyAccessControl(
-            TanggalFrekuensiPelaksanaanProject::query(),
+            TanggalFrekuensiPelaksanaanProject::query()->onlyRecurringPerencanaan(),
             'tanggalPelaksanaanKegiatan.programKerja'
         );
 
@@ -68,7 +66,7 @@ class ApprovalPerencanaan extends Page implements HasTable
     public static function getNavigationBadge(): ?string
     {
         $count = QueryUtils::applyAccessControl(
-            TanggalFrekuensiPelaksanaanProject::query(),
+            TanggalFrekuensiPelaksanaanProject::query()->onlyRecurringPerencanaan(),
             'tanggalPelaksanaanKegiatan.programKerja'
         )
             ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
@@ -80,7 +78,7 @@ class ApprovalPerencanaan extends Page implements HasTable
     public function table(Table $table): Table
     {
         $query = QueryUtils::applyAccessControl(
-            TanggalFrekuensiPelaksanaanProject::query(),
+            TanggalFrekuensiPelaksanaanProject::query()->onlyRecurringPerencanaan(),
             'tanggalPelaksanaanKegiatan.programKerja'
         );
 

@@ -29,7 +29,7 @@ class RekapHonorPerOrang extends Model
         'id_organization' => 'integer',
         'total_honor' => 'float',
         'dibayarkan' => 'float',
-        // 'tanggal_dibayarkan' => 'date',
+        'tanggal_dibayarkan' => 'date:Y-m-d',
     ];
 
     /**
@@ -113,6 +113,40 @@ class RekapHonorPerOrang extends Model
     }
 
     /**
+     * Get the payment status for this rekap.
+     */
+    public function getStatusPembayaranAttribute(): string
+    {
+        $dibayarkan = (float) $this->dibayarkan;
+        $total = (float) $this->total_honor;
+
+        if ($dibayarkan <= 0) {
+            return 'Belum Dibayar';
+        }
+        if ($dibayarkan < $total) {
+            return 'Dibayar Sebagian';
+        }
+        if ($dibayarkan > $total) {
+            return 'Kelebihan Bayar';
+        }
+
+        return 'Lunas';
+    }
+
+    /**
+     * Get the badge color for the payment status.
+     */
+    public function getStatusPembayaranColorAttribute(): string
+    {
+        return match ($this->status_pembayaran) {
+            'Belum Dibayar', 'Kelebihan Bayar' => 'danger',
+            'Dibayar Sebagian' => 'warning',
+            'Lunas' => 'success',
+            default => 'secondary',
+        };
+    }
+
+    /**
      * Mutator to ensure nama is stored in uppercase
      */
     public function setNamaAttribute($value): void
@@ -121,29 +155,45 @@ class RekapHonorPerOrang extends Model
     }
 
     /**
-     * Mutator to handle blank/empty values for tanggal_dibayarkan
+     * Mutator to handle blank/empty values and format tanggal_dibayarkan to Y-m-d
      */
-    public function setTanggalDibayarkanAttribute($value)
+    public function setTanggalDibayarkanAttribute($value): void
     {
-        $this->attributes['tanggal_dibayarkan'] = blank($value) ? null : $value;
+        if (blank($value)) {
+            $this->attributes['tanggal_dibayarkan'] = null;
+            return;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            $this->attributes['tanggal_dibayarkan'] = $value->format('Y-m-d');
+            return;
+        }
+
+        try {
+            $this->attributes['tanggal_dibayarkan'] = \Carbon\Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable) {
+            $this->attributes['tanggal_dibayarkan'] = $value;
+        }
     }
 
     protected static function booted()
     {
         static::saving(function ($model) {
-            if ($model->exists) {
+            if ($model->exists && $model->total_honor === null) {
                 $model->total_honor = (float) $model->pengajuanHonor()->sum('total_amount');
             }
         });
 
-    static::saved(function ($model) {
-            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
-            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+        static::saved(function ($model) {
+            if ($model->wasChanged(['total_honor', 'dibayarkan', 'bulan', 'id_organization'])) {
+                \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            }
         });
 
         static::deleted(function ($model) {
-        \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
-        \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
+            \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
         });
     }
 }

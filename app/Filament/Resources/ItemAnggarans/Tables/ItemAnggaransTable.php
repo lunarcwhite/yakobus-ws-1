@@ -16,6 +16,7 @@ class ItemAnggaransTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['kategoriItemAnggaran']))
             ->groups([
                 Group::make('kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->label('Project')

@@ -44,6 +44,9 @@ class BiWeeklyDatesResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+            ]))
             ->recordTitleAttribute('hari1')
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja')

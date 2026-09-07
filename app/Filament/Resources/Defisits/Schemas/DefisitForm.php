@@ -26,7 +26,7 @@ class DefisitForm
                             ->relationship(
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
-                                fn($query) => $query->with('tanggalPelaksanaanKegiatan')->whereHas('approvalLpj', function ($q) {
+                                fn($query) => $query->with('tanggalPelaksanaanKegiatan.frekuensi')->whereHas('approvalLpj', function ($q) {
                                     $q->whereIn('status_approved', [
                                         \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
                                         \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR->value,

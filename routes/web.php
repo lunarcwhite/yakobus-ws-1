@@ -25,6 +25,10 @@ Route::get('/admin/api/v1/sso/notifications', [\App\Http\Controllers\Sso\SsoNoti
 Route::get('/excel/seeder', [UtilityController::class, 'downloadSeederExcel']);
 Route::get('/excel/hari_libur', [UtilityController::class, 'downloadHariLiburExcel']);
 
+// Interactive Live API Documentation (Scalar)
+Route::get('/docs/api', [\App\Http\Controllers\Web\ApiDocumentationController::class, 'index'])->name('api.docs');
+Route::get('/docs/api/openapi.yaml', [\App\Http\Controllers\Web\ApiDocumentationController::class, 'spec'])->name('api.docs.spec');
+
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/sso/link/initiate', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'initiateLink'])->name('sso.link.initiate');
     Route::post('/initiate-sso-link', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'initiateLink'])->name('ws.initiate_link');
@@ -175,6 +179,23 @@ Route::middleware(['web', 'auth'])->group(function () {
 
     Route::post('/upload-panduan-image', [\App\Http\Controllers\UploadPanduanImageController::class, 'upload'])
         ->name('upload.panduan.image');
+
+    // System Health Monitoring Dashboard & JSON (SUPER_ADMIN only)
+    Route::get('/health', function () {
+        if (! auth()->user() || ! auth()->user()->hasRole('SUPER_ADMIN')) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        return app()->call(\Spatie\Health\Http\Controllers\HealthCheckResultsController::class);
+    })->name('health');
+
+    Route::get('/health.json', function () {
+        if (! auth()->user() || ! auth()->user()->hasRole('SUPER_ADMIN')) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        return app()->call(\Spatie\Health\Http\Controllers\HealthCheckJsonResultsController::class);
+    })->name('health.json');
 });
 
 Route::get('/download-bukti', [UtilityController::class, 'downloadBukti'])->name('download.bukti');

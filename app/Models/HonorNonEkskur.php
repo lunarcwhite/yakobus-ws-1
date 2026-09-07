@@ -35,6 +35,22 @@ class HonorNonEkskur extends Model
         $this->attributes['nama_employee'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
     }
 
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if (!$this->jam_mulai && !$this->jam_selesai) {
+            return null;
+        }
+
+        $mulai = $this->jam_mulai ? substr((string) $this->jam_mulai, 0, 5) : '';
+        $selesai = $this->jam_selesai ? substr((string) $this->jam_selesai, 0, 5) : '';
+
+        if ($mulai && $selesai) {
+            return "{$mulai} - {$selesai}";
+        }
+
+        return $mulai ?: $selesai;
+    }
+
     protected static function booted(): void
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));

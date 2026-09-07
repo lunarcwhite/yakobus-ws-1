@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\Ekskur\EkskurHonorImporter;
+use App\Services\PendalamanMateri\PendalamanMateriHonorImporter;
 use App\Services\SyncBranchKelasFromApi;
 use App\Services\SyncEkstrakurikulerFromApi;
 use App\Services\SyncEkstrakurikulerWs4FromApi;
 use App\Services\SyncEmployeeFromApi;
 use App\Services\SyncMasterFeeBinaPrestasiAkademikFromApi;
 use App\Services\SyncMasterFeeBinaPrestasiNonAkademikFromApi;
+use App\Services\SyncMasterFeePendalamanMateriFromApi;
 use App\Services\SyncMppTeacherAssignmentsFromApi;
 use App\Services\SyncOrganizationFromApi;
 use Illuminate\Http\JsonResponse;
@@ -111,12 +113,18 @@ class SyncWebhookController extends Controller
                     'master-ekskur',
                     'master-binpres',
                     'master-bpn',
+                    'master-pm',
+                    'master-pendalaman-materi',
                     'kehadiran-ekskur',
                     'presensi-ekskur',
                     'kehadiran-binpres',
                     'presensi-binpres',
                     'kehadiran-bpn',
                     'presensi-bpn',
+                    'kehadiran-pm',
+                    'presensi-pm',
+                    'kehadiran-pendalaman-materi',
+                    'presensi-pendalaman-materi',
                     'all',
                 ],
             ], 422);
@@ -132,6 +140,7 @@ class SyncWebhookController extends Controller
                 'master-ekskur' => SyncEkstrakurikulerFromApi::execute(),
                 'master-binpres' => SyncMasterFeeBinaPrestasiAkademikFromApi::execute(),
                 'master-bpn' => SyncMasterFeeBinaPrestasiNonAkademikFromApi::execute(),
+                'master-pm', 'master-pendalaman-materi' => SyncMasterFeePendalamanMateriFromApi::execute(),
                 'kehadiran-ekskur', 'presensi-ekskur' => [
                     'success' => true,
                     'synced' => EkskurHonorImporter::import($request->all()),
@@ -143,6 +152,10 @@ class SyncWebhookController extends Controller
                 'kehadiran-bpn', 'presensi-bpn' => [
                     'success' => true,
                     'synced' => BinaPrestasiNonAkademikHonorImporter::import(),
+                ],
+                'kehadiran-pm', 'presensi-pm', 'kehadiran-pendalaman-materi', 'presensi-pendalaman-materi' => [
+                    'success' => true,
+                    'synced' => PendalamanMateriHonorImporter::import(),
                 ],
                 'all' => $this->syncAllWs2($request->all()),
                 default => null,
@@ -201,9 +214,11 @@ class SyncWebhookController extends Controller
             'master_ekskur' => SyncEkstrakurikulerFromApi::execute(),
             'master_binpres' => SyncMasterFeeBinaPrestasiAkademikFromApi::execute(),
             'master_bpn' => SyncMasterFeeBinaPrestasiNonAkademikFromApi::execute(),
+            'master_pm' => SyncMasterFeePendalamanMateriFromApi::execute(),
             'kehadiran_ekskur' => EkskurHonorImporter::import($params),
             'kehadiran_binpres' => BinaPrestasiAkademikHonorImporter::import(),
             'kehadiran_bpn' => BinaPrestasiNonAkademikHonorImporter::import(),
+            'kehadiran_pm' => PendalamanMateriHonorImporter::import(),
         ];
     }
 }

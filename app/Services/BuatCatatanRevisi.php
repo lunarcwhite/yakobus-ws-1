@@ -32,27 +32,56 @@ class BuatCatatanRevisi
 
     protected function storeManualRevisi(ProgramKerja $record, array $data, Authenticatable $actor, int $statusRevisi): void
     {
+        $reviewService = app(\App\Services\ReviewNotes\ReviewNoteService::class);
+        $noteType = $actor->hasRole('PLH') 
+            ? \App\Enums\ReviewNoteType::SUPERVISORY_NOTE 
+            : \App\Enums\ReviewNoteType::REVISION_REJECT;
+
         foreach (($data['revisi'] ?? []) as $revisi) {
-            if ($revisi['bagian_yang_perlu_direvisi']) {
+            if (!empty($revisi['bagian_yang_perlu_direvisi']) && !empty($revisi['keterangan_revisi'])) {
+                // 1. Legacy write
                 $record->revisiProgramKerja()->create([
                     'id_user' => $actor->getAuthIdentifier(),
                     'bagian_yang_perlu_direvisi' => $revisi['bagian_yang_perlu_direvisi'] ?? null,
                     'keterangan_revisi' => $revisi['keterangan_revisi'] ?? null,
                     'status_revisi' => $statusRevisi,
                 ]);
+
+                // 2. Unified review notes write
+                $reviewService->createNote(
+                    notable: $record,
+                    note: $revisi['keterangan_revisi'],
+                    type: $noteType,
+                    section: $revisi['bagian_yang_perlu_direvisi'],
+                    userId: $actor->getAuthIdentifier()
+                );
             }
         }
     }
 
     protected function storeAutoRevisi(ProgramKerja $record, array $data, Authenticatable $actor, int $statusRevisi): void
     {
+        $reviewService = app(\App\Services\ReviewNotes\ReviewNoteService::class);
+
         foreach (($data['revisi_issue_picker'] ?? []) as $revisiAuto) {
-            $record->revisiProgramKerja()->create([
-                'id_user' => $actor->getAuthIdentifier(),
-                'bagian_yang_perlu_direvisi' => 'Tanggal pelaksanaan event',
-                'keterangan_revisi' => $revisiAuto['keterangan_revisi'] ?? null,
-                'status_revisi' => $statusRevisi,
-            ]);
+            if (!empty($revisiAuto['keterangan_revisi'])) {
+                // 1. Legacy write
+                $record->revisiProgramKerja()->create([
+                    'id_user' => $actor->getAuthIdentifier(),
+                    'bagian_yang_perlu_direvisi' => 'Tanggal pelaksanaan event',
+                    'keterangan_revisi' => $revisiAuto['keterangan_revisi'] ?? null,
+                    'status_revisi' => $statusRevisi,
+                ]);
+
+                // 2. Unified review notes write
+                $reviewService->createNote(
+                    notable: $record,
+                    note: $revisiAuto['keterangan_revisi'],
+                    type: \App\Enums\ReviewNoteType::REVISION_REJECT,
+                    section: 'Tanggal pelaksanaan event',
+                    userId: $actor->getAuthIdentifier()
+                );
+            }
         }
     }
 

@@ -18,6 +18,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use UnitEnum;
 
@@ -102,20 +103,9 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->options(function () {
-                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
-                    })
-                    ->multiple()
-                    ->query(function ($query, array $data) {
-                        if (!empty($data['values'])) {
-                            $query->whereHas('programKerja', function ($q) use ($data) {
-                                $q->whereIn('id_organization', $data['values']);
-                            });
-                        }
-                    })
-                    ->preload(),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('programKerja')
+                    ->multiple(),
             ])
             ->recordActions([
                 Action::make('cetak_anggaran')

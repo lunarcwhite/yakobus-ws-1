@@ -1,18 +1,33 @@
 <?php
 
+use App\Models\KegiatanOutputKunci;
 use App\Models\LinimasaProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 uses(TestCase::class);
 
 beforeEach(function () {
-    $builderMock = Mockery::mock(\Illuminate\Database\Eloquent\Builder::class);
-    $builderMock->shouldReceive('count')->andReturn(1);
+    \Illuminate\Database\Eloquent\Model::unguard();
 
-    $kegiatanMock = Mockery::mock('alias:App\Models\KegiatanOutputKunci');
-    $kegiatanMock->shouldReceive('where')->andReturn($builderMock);
+    if (!Schema::hasTable('kegiatan_output_kuncis')) {
+        Schema::create('kegiatan_output_kuncis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    KegiatanOutputKunci::withoutEvents(function () {
+        KegiatanOutputKunci::query()->truncate();
+        KegiatanOutputKunci::create([
+            'id_tgl_event' => 10,
+        ]);
+    });
 });
 
 test('canSubmitLpj returns false when execution phase is not yet submitted', function () {
@@ -109,3 +124,26 @@ test('LPJ submit deadline warning checks if submission date exceeds 30 days afte
     // Past 30 days (e.g. 2026-09-05) -> Past deadline warning triggered
     expect($isPastDeadline($endDate, Carbon::parse('2026-09-05')))->toBeTrue();
 });
+
+test('canSubmitLpj returns true for output_kunci check when event has no target output kunci and no actual output kunci', function () {
+    KegiatanOutputKunci::query()->truncate();
+
+    /** @var TanggalFrekuensiPelaksanaanProject|\Mockery\MockInterface $freq */
+    $freq = Mockery::mock(TanggalFrekuensiPelaksanaanProject::class)->makePartial();
+    $freq->id = 10;
+    $freq->id_tanggal_pelaksanaan_kegiatan = 10;
+    $freq->pelaksanaan_submitted_at = Carbon::parse('2026-08-14 12:00:00');
+    $freq->setRelation('outputKunciFrekuensiKegiatan', collect([]));
+
+    $relationMock = Mockery::mock();
+    $relationMock->shouldReceive('where')->with('kegiatan', 'Update Output Kunci')->andReturnSelf();
+    $relationMock->shouldReceive('first')->andReturn(null);
+    $freq->shouldReceive('linimasaProgramKerja')->andReturn($relationMock);
+
+    $details = $freq->getLpjSubmitValidationDetails();
+    $outputKunciReason = collect($details['reasons'])->firstWhere('key', 'output_kunci');
+
+    expect($outputKunciReason['status'])->toBeTrue()
+        ->and($outputKunciReason['message'])->toBe('Event tidak memiliki Output Kunci yang disyaratkan.');
+});
+

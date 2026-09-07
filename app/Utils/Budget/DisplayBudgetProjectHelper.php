@@ -9,22 +9,23 @@ use Illuminate\Support\HtmlString;
 class DisplayBudgetProjectHelper
 {
 
-    public static function make(int $idProgramKerja)
+    public static function make(ProgramKerja|int|null $recordOrId)
     {
-        if (! $idProgramKerja) {
+        if (! $recordOrId) {
             return false;
         }
 
-        // Cari record ProgramKerja berdasarkan ID
-        $record = ProgramKerja::find($idProgramKerja);
+        $record = $recordOrId instanceof ProgramKerja ? $recordOrId : ProgramKerja::find($recordOrId);
 
-        // Jika record tidak ditemukan, cegah error
         if (! $record) {
             return false;
         }
 
-        $content = "<p>" . FormatAngkaJadiMataUang::rupiah($record->anggaranProgramKerja->sum('total_budget_line'))
-            . CountJumlahItemAnggaranProjectTooltipHelper::make($record->id) . "</p>"
+        $totalBudget = $record->relationLoaded('anggaranProgramKerja')
+            ? $record->anggaranProgramKerja->sum('total_budget_line')
+            : $record->anggaranProgramKerja()->sum('total_budget_line');
+
+        $content = "<p>" . FormatAngkaJadiMataUang::rupiah($totalBudget) . "</p>"
             . AnggaranLinkHelper::make($record);
 
         return new HtmlString($content);

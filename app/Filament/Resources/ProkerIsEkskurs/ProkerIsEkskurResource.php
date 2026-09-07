@@ -71,7 +71,7 @@ class ProkerIsEkskurResource extends Resource
     {
         return $table
             ->recordTitleAttribute('Project Ekstrakurikuler')
-            ->modifyQueryUsing(fn($query) => \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja'))
+            ->modifyQueryUsing(fn($query) => \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja')->with(['programKerja.organization']))
             ->columns([
                 TextColumn::make('programKerja.nama_program_kerja')
                     ->label('Project')

@@ -18,6 +18,10 @@ class BidangsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with([
+                'unit',
+                'tahunPelajaran',
+            ]))
             ->columns([
 
                 TextColumn::make('kode_bidang')->label('Kode')
@@ -45,7 +49,7 @@ class BidangsTable
                 SelectFilter::make('tahun_pelajaran_id')
                     ->label('Tahun Pelajaran')
                     ->options(
-                        TahunPelajaran::withoutGlobalScopes()
+                        fn () => TahunPelajaran::withoutGlobalScopes()
                             ->orderBy('id', 'desc')
                             ->pluck('tahun_pelajaran', 'id')
                     )
@@ -60,7 +64,7 @@ class BidangsTable
                 SelectFilter::make('id_unit')
                     ->label('Unit')
                     ->options(
-                        Organization::query()
+                        fn () => Organization::query()
                             ->orderBy('nama_organization')
                             ->pluck('nama_organization', 'id')
                     )

@@ -14,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -229,25 +230,24 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->alignCenter()
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->options(function () {
-                        return Organization::tampilDiFilter()->pluck('nama_organization', 'id')->toArray();
-                    })
+                OrganizationSelectFilter::make()
                     ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            return $query->where(function (Builder $sub) use ($data) {
-                                $sub->whereHas('programKerja', function (Builder $q) use ($data) {
-                                    $q->where('id_organization', $data['value']);
-                                })->orWhereHas('tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($data) {
-                                    $q->where('id_organization', $data['value']);
+                        $value = $data['value'] ?? null;
+                        if (!empty($value)) {
+                            return $query->where(function (Builder $sub) use ($value) {
+                                $sub->whereHas('programKerja', function (Builder $q) use ($value) {
+                                    $q->where('id_organization', $value);
+                                })->orWhereHas('tanggalPelaksanaanKegiatan.programKerja', function (Builder $q) use ($value) {
+                                    $q->where('id_organization', $value);
                                 });
                             });
                         }
 
                         return $query;
                     }),
-                EventPlanningHelper::getQuartalFilter()
+                \App\Filament\Filters\QuartalSelectFilter::make()
+                    ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan')
+                    ->withoutDefault()
             ])
             ->recordActions([
                 Action::make('submit_event')

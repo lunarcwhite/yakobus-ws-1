@@ -59,7 +59,7 @@ class SsoPortalClient
                 'display_name' => $user->name,
                 'account_label' => "Akun WS1 {$user->name}",
                 'role_codes' => $user->getAvailableRoles(),
-                'role_labels' => $user->getAvailableRoles(),
+                'role_labels' => array_map(fn($r) => User::getRoleLabel($r), $user->getAvailableRoles()),
                 'unit_code' => $unit?->nama_organization ?? 'ALL',
                 'unit_name' => $unit?->nama_organization ?? 'Semua Unit',
                 'employee_id' => $employee?->id_employee ?? null,

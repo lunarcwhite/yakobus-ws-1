@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Filament\Resources\MasterFeePendalamanMateris;
+
+use App\Filament\Resources\MasterFeePendalamanMateris\Pages\CreateMasterFeePendalamanMateri;
+use App\Filament\Resources\MasterFeePendalamanMateris\Pages\EditMasterFeePendalamanMateri;
+use App\Filament\Resources\MasterFeePendalamanMateris\Pages\ListMasterFeePendalamanMateris;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Models\MasterFeePendalamanMateri;
+use App\Utils\Database\QueryUtils;
+use BackedEnum;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class MasterFeePendalamanMateriResource extends Resource
+{
+    use HasRecordAccessControl;
+
+    protected static ?string $model = MasterFeePendalamanMateri::class;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::Banknotes;
+    protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
+    protected static ?string $navigationLabel = 'Pendalaman Materi';
+    protected static ?string $modelLabel = 'Pendalaman Materi';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Select::make('id_organization')
+                    ->relationship('organization', 'nama_organization')
+                    ->label('Unit (Organization)')
+                    ->searchable()
+                    ->preload(),
+                TextInput::make('nama_kegiatan')->label('Mata Pelajaran / Program PM')->required()->maxLength(255),
+                TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->moneyInput(),
+                Toggle::make('is_active')->label('Aktif')->default(true),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with(['organization']))
+            ->columns([
+                TextColumn::make('nama_kegiatan')->label('Mata Pelajaran / PM')->searchable(),
+                TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
+                TextColumn::make('fee_pertemuan')->label('Fee per Pertemuan')->money('IDR')->sortable(),
+                IconColumn::make('is_active')->label('Aktif')->boolean(),
+            ])
+            ->recordActions([
+                \Filament\Actions\EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('update_fee')
+                        ->label('Bulk Update Fee')
+                        ->icon('heroicon-o-currency-dollar')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Bulk Update Fee Pendalaman Materi')
+                        ->modalDescription('Fee pertemuan untuk semua data terpilih akan diperbarui.')
+                        ->schema([
+                            TextInput::make('fee_pertemuan')
+                                ->label('Fee Per Pertemuan')
+                                ->moneyInput()
+                                ->required()
+                                ->numeric()
+                                ->minValue(1),
+                        ])
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
+                            $records->each(fn(MasterFeePendalamanMateri $record) => $record->update([
+                                'fee_pertemuan' => $data['fee_pertemuan'],
+                            ]));
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListMasterFeePendalamanMateris::route('/'),
+            'create' => CreateMasterFeePendalamanMateri::route('/create'),
+            'edit' => EditMasterFeePendalamanMateri::route('/{record}/edit'),
+        ];
+    }
+}

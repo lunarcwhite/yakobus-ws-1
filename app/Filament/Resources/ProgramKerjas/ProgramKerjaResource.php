@@ -68,7 +68,6 @@ class ProgramKerjaResource extends Resource
             'edit' => EditProgramKerja::route('/{record}/edit'),
             'reject' => Pages\RejectProgramKerja::route('/{record}/edit/reject'),
             'catatan' => Pages\CatatanExecutiveProgramKerja::route('/{record}/edit/catatan'),
-            'perencanaan' => Pages\PerencanaanProgramKerja::route('/{record}/perencanaan'),
         ];
     }
 }

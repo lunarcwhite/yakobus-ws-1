@@ -20,6 +20,7 @@ class PenjadwalanAktivitasTable
     {
         return $table
             ->modifyQueryUsing(function (Builder $query) {
+                $query->with(['organisasi']);
                 $userOrgIds = Auth::user()->organizationIds();
                 $defaultOrgId = Auth::user()->organizationId() ?? 0;
 

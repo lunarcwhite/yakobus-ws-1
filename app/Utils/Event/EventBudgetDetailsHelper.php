@@ -370,14 +370,37 @@ class EventBudgetDetailsHelper
     {
         return \Filament\Tables\Columns\TextColumn::make('total_budget')
             ->getStateUsing(function (Model $record) {
-                return $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
+                $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+                    ? $record
+                    : $record->tanggalPelaksanaanKegiatan;
+
+                if (!$event) {
+                    return 0;
+                }
+
+                return $event->relationLoaded('anggaranProgramKerja')
+                    ? $event->anggaranProgramKerja->sum('total_budget_line')
+                    : $event->anggaranProgramKerja()->sum('total_budget_line');
             })
             ->tooltip('Klik untuk melihat rincian budget')
             ->money('IDR', locale: 'id')
             ->label('Planning Budget')
             ->description(function (Model $record) {
-                $originalBudget = (float) $record->tanggalPelaksanaanKegiatan->updateAnggaranProgramKerja()->sum('total_budget_line');
-                $currentBudget = (float) $record->tanggalPelaksanaanKegiatan->anggaranProgramKerja()->sum('total_budget_line');
+                $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
+                    ? $record
+                    : $record->tanggalPelaksanaanKegiatan;
+
+                if (!$event) {
+                    return null;
+                }
+
+                $originalBudget = (float) ($event->relationLoaded('updateAnggaranProgramKerja')
+                    ? $event->updateAnggaranProgramKerja->sum('total_budget_line')
+                    : $event->updateAnggaranProgramKerja()->sum('total_budget_line'));
+
+                $currentBudget = (float) ($event->relationLoaded('anggaranProgramKerja')
+                    ? $event->anggaranProgramKerja->sum('total_budget_line')
+                    : $event->anggaranProgramKerja()->sum('total_budget_line'));
 
                 if ($originalBudget > 0 && $currentBudget != $originalBudget) {
                     $persentase = (($currentBudget - $originalBudget) / $originalBudget) * 100;

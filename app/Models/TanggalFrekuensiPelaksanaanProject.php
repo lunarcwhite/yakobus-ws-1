@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusFrekuensi;
 use App\Enums\StatusPerencanaan;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class TanggalFrekuensiPelaksanaanProject extends Model
@@ -345,6 +348,62 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     public function defisits()
     {
         return $this->hasMany(Defisit::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
+    }
+
+    /**
+     * Scope query hanya untuk frekuensi berulang (Multi-Tanggal frekuensi ke-2, ke-3, dst)
+     * yang proposal induknya sudah siap untuk fase persiapan.
+     */
+    public function scopeOnlyRecurringPerencanaan(Builder $query): Builder
+    {
+        $multiTanggalStatuses = [
+            StatusFrekuensi::Bulanan,
+            StatusFrekuensi::Bulan2,
+            StatusFrekuensi::Kuartal,
+        ];
+
+        return $query
+            ->whereHas('tanggalPelaksanaanKegiatan', function (Builder $q) use ($multiTanggalStatuses) {
+                $q->whereIn('frekuensi', $multiTanggalStatuses)
+                    ->whereHas('approvalProposal', function (Builder $aq) {
+                        $aq->whereIn('status_approved', StatusApprovalProposal::values(StatusApprovalProposal::readyForPersiapan()));
+                    });
+            })
+            ->whereRaw('tanggal_frekuensi_pelaksanaan_projects.id != (
+                SELECT MIN(sub.id) 
+                FROM tanggal_frekuensi_pelaksanaan_projects AS sub 
+                WHERE sub.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan
+            )');
+    }
+
+    /**
+     * Cek apakah record frekuensi ini adalah frekuensi pertama dari event terkait.
+     */
+    public function isFirstFrequency(): bool
+    {
+        if (!$this->id_tanggal_pelaksanaan_kegiatan) {
+            return false;
+        }
+
+        $minId = static::withoutGlobalScopes()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $this->id_tanggal_pelaksanaan_kegiatan)
+            ->min('id');
+
+        return (int) $this->id === (int) $minId;
+    }
+
+    /**
+     * Cek apakah frekuensi ini memenuhi syarat untuk siklus submit/approval Perencanaan Berulang.
+     * Hanya berlaku untuk event Multi-Tanggal dan bukan frekuensi pertama.
+     */
+    public function isRecurringPerencanaanEligible(): bool
+    {
+        $kegiatan = $this->tanggalPelaksanaanKegiatan;
+        if (!$kegiatan || !$kegiatan->frekuensi?->isMultiTanggal()) {
+            return false;
+        }
+
+        return !$this->isFirstFrequency();
     }
 }
 

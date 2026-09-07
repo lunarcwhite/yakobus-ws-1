@@ -280,6 +280,26 @@ class CacheStd
         Cache::put('cache_version_bina_prestasi_non_akademik_rates', (string) Str::uuid());
     }
 
+    public static function getPendalamanMateriHonorCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_pendalaman_materi_honor', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementPendalamanMateriHonorCacheVersion(): void
+    {
+        Cache::put('cache_version_pendalaman_materi_honor', (string) Str::uuid());
+    }
+
+    public static function getPendalamanMateriRatesCacheVersion(): string
+    {
+        return (string) Cache::rememberForever('cache_version_pendalaman_materi_rates', fn() => (string) Str::uuid());
+    }
+
+    public static function incrementPendalamanMateriRatesCacheVersion(): void
+    {
+        Cache::put('cache_version_pendalaman_materi_rates', (string) Str::uuid());
+    }
+
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
         // Increment the cache versions to instantly invalidate versioned caches

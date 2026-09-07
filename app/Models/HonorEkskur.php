@@ -25,6 +25,8 @@ class HonorEkskur extends Model
         'api_approval_status',
         'catatan_reject_api',
         'pelatih_id',
+        'jam_mulai',
+        'jam_selesai',
     ];
 
     protected $casts = [
@@ -35,6 +37,22 @@ class HonorEkskur extends Model
     public function setGuruPendukungApiAttribute($value): void
     {
         $this->attributes['guru_pendukung_api'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if (!$this->jam_mulai && !$this->jam_selesai) {
+            return null;
+        }
+
+        $mulai = $this->jam_mulai ? substr((string) $this->jam_mulai, 0, 5) : '';
+        $selesai = $this->jam_selesai ? substr((string) $this->jam_selesai, 0, 5) : '';
+
+        if ($mulai && $selesai) {
+            return "{$mulai} - {$selesai}";
+        }
+
+        return $mulai ?: $selesai;
     }
 
     protected static function booted()

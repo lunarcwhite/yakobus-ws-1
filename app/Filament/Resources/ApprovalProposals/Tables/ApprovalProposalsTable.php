@@ -25,9 +25,13 @@ class ApprovalProposalsTable
         return $table
             ->modifyQueryUsing(function ($query) {
                 $query->with([
+                    'programKerja',
                     'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
+                    'tanggalPelaksanaanKegiatan.updateAnggaranProgramKerja',
                     'tanggalPelaksanaanKegiatan.employee',
-                    'tanggalPelaksanaanKegiatan.programKerja'
+                    'tanggalPelaksanaanKegiatan.programKerja',
+                    'tanggalPelaksanaanKegiatan.sasaranPeserta',
+                    'tanggalPelaksanaanKegiatan.biWeeklyDates',
                 ])
                     ->leftJoin(
                         'tanggal_pelaksanaan_kegiatan', // Nama tabel relasi di database
@@ -98,7 +102,9 @@ class ApprovalProposalsTable
                 ),
             ])
             ->filters([
-                EventPlanningHelper::getQuartalFilter()
+                \App\Filament\Filters\QuartalSelectFilter::make()
+                    ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan')
+                    ->withoutDefault()
             ])
             ->recordUrl(null)
             ->recordActions([

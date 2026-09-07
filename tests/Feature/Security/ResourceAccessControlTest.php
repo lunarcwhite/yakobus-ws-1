@@ -15,10 +15,10 @@ use App\Filament\Resources\ProgramKerjaInvestasis\ProgramKerjaInvestasiResource;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Filament\Resources\ProkerIsBinaPrestasis\ProkerIsBinaPrestasiResource;
 use App\Filament\Resources\ProkerIsEkskurs\ProkerIsEkskurResource;
+use App\Filament\Resources\ProkerIsPendalamanMateris\ProkerIsPendalamanMateriResource;
 use App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource;
 use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
-use App\Filament\Resources\UpdateAnggaranProgramKerjas\UpdateAnggaranProgramKerjaResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Ekstrakurikuler;
 use App\Models\Employee;
@@ -35,10 +35,10 @@ use App\Models\ProgramKerja;
 use App\Models\ProgramKerjaInvestasi;
 use App\Models\ProkerIsBinaPrestasi;
 use App\Models\ProkerIsEkskur;
+use App\Models\ProkerIsPendalamanMateri;
 use App\Models\RekapHonorPerOrang;
 use App\Models\Siswa;
 use App\Models\TanggalPelaksanaanKegiatan;
-use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
 use App\Utils\Database\QueryUtils;
 use Filament\Tables\Table;
@@ -324,6 +324,14 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('proker_is_pendalaman_materis')) {
+        Schema::create('proker_is_pendalaman_materis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja');
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('mpp_teacher_assignments')) {
         Schema::create('mpp_teacher_assignments', function (Blueprint $table) {
             $table->id();
@@ -497,7 +505,7 @@ test('HasRecordAccessControl and QueryUtils scope ProgramKerjaInvestasiResource 
     expect((clone $tableQuery)->where('id', $investB->id)->exists())->toBeFalse();
 });
 
-test('HasRecordAccessControl scopes AnggaranProgramKerjaResource and UpdateAnggaranProgramKerjaResource to user organizations', function () {
+test('HasRecordAccessControl scopes AnggaranProgramKerjaResource to user organizations', function () {
     $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
     $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
 
@@ -514,18 +522,11 @@ test('HasRecordAccessControl scopes AnggaranProgramKerjaResource and UpdateAngga
     $anggaranA = AnggaranProgramKerja::withoutEvents(fn() => AnggaranProgramKerja::create(['id_program_kerja' => $prokerA->id, 'id_tanggal_pelaksanaan_kegiatan' => $eventA->id, 'nominal' => 1000000]));
     $anggaranB = AnggaranProgramKerja::withoutEvents(fn() => AnggaranProgramKerja::create(['id_program_kerja' => $prokerB->id, 'id_tanggal_pelaksanaan_kegiatan' => $eventB->id, 'nominal' => 2000000]));
 
-    $updateA = UpdateAnggaranProgramKerja::withoutEvents(fn() => UpdateAnggaranProgramKerja::create(['id_program_kerja' => $prokerA->id, 'id_tgl_event' => $eventA->id, 'total_budget_line' => 1000000]));
-    $updateB = UpdateAnggaranProgramKerja::withoutEvents(fn() => UpdateAnggaranProgramKerja::create(['id_program_kerja' => $prokerB->id, 'id_tgl_event' => $eventB->id, 'total_budget_line' => 2000000]));
-
     Auth::login($userA);
 
     $queryAnggaran = AnggaranProgramKerjaResource::getRecordRouteBindingEloquentQuery();
     expect((clone $queryAnggaran)->where('id', $anggaranA->id)->exists())->toBeTrue();
     expect((clone $queryAnggaran)->where('id', $anggaranB->id)->exists())->toBeFalse();
-
-    $queryUpdate = UpdateAnggaranProgramKerjaResource::getRecordRouteBindingEloquentQuery();
-    expect((clone $queryUpdate)->where('id', $updateA->id)->exists())->toBeTrue();
-    expect((clone $queryUpdate)->where('id', $updateB->id)->exists())->toBeFalse();
 });
 
 test('HasRecordAccessControl scopes HonorBinaPrestasiAkademik and NonAkademik to user organizations', function () {
@@ -665,6 +666,99 @@ test('HasRecordAccessControl scopes ProkerIsBinaPrestasi to user organizations',
     expect((clone $query)->where('proker_is_bina_prestasis.id', $binpresA->id)->exists())->toBeTrue()
         ->and((clone $query)->where('proker_is_bina_prestasis.id', $binpresB->id)->exists())->toBeFalse();
 });
+
+test('HasRecordAccessControl scopes ProkerIsPendalamanMateri to user organizations', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userA = User::create(['name' => 'Kepala SMP', 'email' => 'smp_proker_pm@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userA->assignRole('KEPALA_UNIT');
+    $userA->organizations()->attach($orgA->id);
+
+    $prokerA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'nama_program_kerja' => 'Proker PM SMP',
+    ]));
+
+    $prokerB = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_organization' => $orgB->id,
+        'nama_program_kerja' => 'Proker PM SMA',
+    ]));
+
+    $pmA = ProkerIsPendalamanMateri::withoutEvents(fn() => ProkerIsPendalamanMateri::create([
+        'id_program_kerja' => $prokerA->id,
+    ]));
+
+    $pmB = ProkerIsPendalamanMateri::withoutEvents(fn() => ProkerIsPendalamanMateri::create([
+        'id_program_kerja' => $prokerB->id,
+    ]));
+
+    Auth::login($userA);
+
+    $query = ProkerIsPendalamanMateriResource::getRecordRouteBindingEloquentQuery();
+    expect((clone $query)->where('proker_is_pendalaman_materis.id', $pmA->id)->exists())->toBeTrue()
+        ->and((clone $query)->where('proker_is_pendalaman_materis.id', $pmB->id)->exists())->toBeFalse();
+});
+
+test('special roles PLH, KEUANGAN, and YAYASAN with assigned organization can access all projects across organizations', function () {
+    Role::firstOrCreate(['name' => 'YAYASAN', 'guard_name' => 'web']);
+
+    $orgYayasan = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'YAYASAN']));
+    $orgSMP = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgSMA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $prokerSMP = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Proker SMP', 'id_organization' => $orgSMP->id]));
+    $prokerSMA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $orgSMA->id]));
+
+    // 1. Test PLH user with organization (YAYASAN)
+    $plhUser = User::create(['name' => 'PLH User', 'email' => 'plh_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $plhUser->assignRole('PLH');
+    $plhUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($plhUser);
+    expect($plhUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryPlh = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryPlh)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryPlh)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 2. Test KEUANGAN user with organization (YAYASAN)
+    $financeUser = User::create(['name' => 'Finance User', 'email' => 'finance_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $financeUser->assignRole('KEUANGAN');
+    $financeUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($financeUser);
+    expect($financeUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryFinance = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryFinance)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryFinance)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 3. Test YAYASAN user with organization (YAYASAN)
+    $yayasanUser = User::create(['name' => 'Yayasan User', 'email' => 'yayasan_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $yayasanUser->assignRole('YAYASAN');
+    $yayasanUser->organizations()->attach($orgYayasan->id);
+
+    Auth::login($yayasanUser);
+    expect($yayasanUser->organizationId())->toBe($orgYayasan->id);
+
+    $queryYayasan = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryYayasan)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryYayasan)->where('id', $prokerSMA->id)->exists())->toBeTrue();
+
+    // 4. Test KEPALA_UNIT is strictly restricted to their own organization
+    $kuUser = User::create(['name' => 'Kepala SMP User', 'email' => 'ku_smp_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $kuUser->assignRole('KEPALA_UNIT');
+    $kuUser->organizations()->attach($orgSMP->id);
+
+    Auth::login($kuUser);
+    expect($kuUser->organizationId())->toBe($orgSMP->id);
+
+    $queryKu = QueryUtils::applyAccessControl(ProgramKerja::query());
+    expect((clone $queryKu)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $queryKu)->where('id', $prokerSMA->id)->exists())->toBeFalse();
+});
+
 
 
 

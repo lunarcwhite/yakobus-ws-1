@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Monitoring;
 
 use App\Models\LinimasaEventFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Utils\Event\EventInvolvementHelper;
 use Carbon\Carbon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
@@ -18,11 +19,13 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    public string $activeTab = 'all';
+
     protected static bool $isLazy = true;
 
     protected string|int|array $columnSpan = 'full';
 
-    protected string $view = 'filament.widgets.custom-table-widget';
+    protected string $view = 'filament.widgets.monitoring.keterlibatan-table-widget';
 
     public static function canView(): bool
     {
@@ -51,24 +54,30 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
         return parent::__get($property);
     }
 
-    public function table(Table $table): Table
+    public function getTabCounts(): array
     {
-        // Get current user's employee ID
         $currentUserId = auth()->id();
         $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
 
         if (!$currentEmployee) {
-            return $table
-                ->query(LinimasaEventFrekuensi::query()->whereRaw('1 = 0'))
-                ->emptyStateHeading('Anda tidak terdaftar sebagai employee')
-                ->columns([]);
+            return ['all' => 0, 'own' => 0, 'other' => 0];
         }
 
-        // Query linimasa where current user is responsible
+        $baseQuery = $this->getBaseLinimasaQuery($currentEmployee);
+
+        return EventInvolvementHelper::getInvolvementCounts(
+            $baseQuery,
+            $currentEmployee->id,
+            'tanggalFrekuensi.tanggalPelaksanaanKegiatan'
+        );
+    }
+
+    protected function getBaseLinimasaQuery($currentEmployee)
+    {
         $linimasaQuery = LinimasaEventFrekuensi::query()
             ->where('linimasa_event_frekuensis.id_employee', $currentEmployee->id)
             ->with([
-                'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja',
+                'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.aktor',
                 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.employee',
                 'employee',
             ])
@@ -83,7 +92,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
             $linimasaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
                 ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($tahunPelajaran) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                      ->where('id_tahun_pelajaran', $tahunPelajaran);
+                        ->where('id_tahun_pelajaran', $tahunPelajaran);
                 });
         }
 
@@ -95,23 +104,18 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
         }
 
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
+
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $linimasaQuery->whereHas('tanggalFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $linimasaQuery->whereHas('tanggalFrekuensi', fn($q) => $q->whereNotNull('lpj_submitted_at'));
+        }
+
         if ($eventFilter === 'recent_10') {
             $linimasaQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {
             $linimasaQuery->limit(20);
-        } elseif ($eventFilter === 'incomplete') {
-            $linimasaQuery->where(function ($q) {
-                $q->where(function ($sub) {
-                    $sub->where('linimasa_event_frekuensis.status', '!=', 1)
-                        ->orWhereNull('linimasa_event_frekuensis.status');
-                })
-                ->whereNull('linimasa_event_frekuensis.aktual_selesai');
-            });
-        } elseif ($eventFilter === 'completed') {
-            $linimasaQuery->where(function ($q) {
-                $q->where('linimasa_event_frekuensis.status', 1)
-                  ->orWhereNotNull('linimasa_event_frekuensis.aktual_selesai');
-            });
         }
 
         $faseFilter = $this->filters['fase_filter'] ?? null;
@@ -124,8 +128,34 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
             $linimasaQuery->where('linimasa_event_frekuensis.input_phase', $mappedPhase);
         }
 
+        return $linimasaQuery;
+    }
+
+    public function updatedActiveTab(): void
+    {
+        $this->resetTable();
+    }
+
+    public function table(Table $table): Table
+    {
+        // Get current user's employee ID
+        $currentUserId = auth()->id();
+        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+
+        if (!$currentEmployee) {
+            return $table
+                ->query(LinimasaEventFrekuensi::query()->whereRaw('1 = 0'))
+                ->emptyStateHeading('Anda tidak terdaftar sebagai employee')
+                ->columns([]);
+        }
+
         return $table
-            ->query($linimasaQuery)
+            ->query(fn() => EventInvolvementHelper::applyInvolvementScope(
+                $this->getBaseLinimasaQuery($currentEmployee),
+                $this->activeTab,
+                $currentEmployee->id,
+                'tanggalFrekuensi.tanggalPelaksanaanKegiatan'
+            ))
             ->emptyStateHeading('Tidak ada keterlibatan dalam linimasa')
             ->emptyStateDescription('Anda belum ditugaskan dalam kegiatan linimasa manapun')
             ->columns([
@@ -143,6 +173,22 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     ->wrap()
                     ->weight('medium')
                     ->placeholder('-'),
+                TextColumn::make('kepemilikan')
+                    ->label('Kepemilikan')
+                    ->getStateUsing(fn(LinimasaEventFrekuensi $record) => EventInvolvementHelper::isOwnEvent($record->tanggalFrekuensi, $currentEmployee->id) ? 'Event Sendiri' : 'Event Rekan')
+                    ->badge()
+                    ->color(fn(string $state): string => match ($state) {
+                        'Event Sendiri' => 'success',
+                        'Event Rekan'   => 'gray',
+                        default         => 'gray',
+                    })
+                    ->description(function (LinimasaEventFrekuensi $record) use ($currentEmployee) {
+                        if (EventInvolvementHelper::isOwnEvent($record->tanggalFrekuensi, $currentEmployee->id)) {
+                            return 'PIC Utama';
+                        }
+                        $picName = $record->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->employee?->nama;
+                        return $picName ? "PIC: {$picName}" : 'Tugas Linimasa';
+                    }),
                 TextColumn::make('input_phase')
                     ->label('Fase')
                     ->badge()
@@ -158,7 +204,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                     })
                     ->placeholder('-'),
                 TextColumn::make('kegiatan')
-                    ->label('Event')
+                    ->label('Kegiatan linimasa')
                     ->wrap()
                     ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {
@@ -208,8 +254,7 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                         default => 'gray',
                     }),
             ])
-            ->filters([
-            ])
+            ->filters([])
             ->recordActions([
                 Action::make('preview_pdf')
                     ->visible(fn($record) => $record->url_file)

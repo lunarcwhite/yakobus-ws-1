@@ -7,6 +7,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
@@ -15,7 +16,7 @@ class KepalaUnitsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with(['organization', 'employee']))
             ->columns([
                 TextColumn::make('organization.nama_organization')->label('Unit')
                     ->numeric()
@@ -33,11 +34,7 @@ class KepalaUnitsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('organization_id')
-                    ->label('Unit')
-                    ->relationship('organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                OrganizationSelectFilter::make('organization_id'),
             ])
             ->recordActions([
                 EditAction::make(),

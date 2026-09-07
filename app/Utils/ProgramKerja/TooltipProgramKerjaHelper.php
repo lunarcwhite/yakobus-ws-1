@@ -12,9 +12,9 @@ class TooltipProgramKerjaHelper
     public static function make(ProgramKerja $record, ?bool $noGap = false)
     {
         // Ambil tanggal pelaksanaan event
-        $tanggalPelaksanaanEvents = $record
-            ->tanggalPelaksanaanKegiatan()
-            ->get();
+        $tanggalPelaksanaanEvents = $record->relationLoaded('tanggalPelaksanaanKegiatan')
+            ? $record->tanggalPelaksanaanKegiatan
+            : $record->tanggalPelaksanaanKegiatan()->get();
 
         // dd($tanggalPelaksanaanEvents);
 

@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -147,17 +148,10 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->openUrlInNewTab(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(function () {
-                        $dbBulan = HonorNonEkskur::query()
-                            ->whereNotNull('bulan')
-                            ->distinct()
-                            ->pluck('bulan')
-                            ->toArray();
-
-                        return BulanFormatter::getFilterOptions($dbBulan);
-                    })
+                BulanSelectFilter::make()
+                    ->options(fn () => BulanFormatter::getFilterOptions(
+                        HonorNonEkskur::query()->whereNotNull('bulan')->distinct()->pluck('bulan')->toArray()
+                    ))
                     ->searchable(),
             ])
             ->recordActions([

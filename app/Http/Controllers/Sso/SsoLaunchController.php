@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SsoLinkedAccount;
 use App\Models\User;
 use App\Services\Sso\SsoPortalClient;
+use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -102,26 +103,64 @@ class SsoLaunchController extends Controller
             );
         }
 
+        // Bersihkan residu session switcher dari sesi sebelumnya (impersonasi / simulasi)
+        $request->session()->forget([
+            'impersonator_id',
+            'impersonator_name',
+            'simulated_role',
+            'simulated_org_id',
+            'active_role',
+            'tahun_pelajaran_aktif',
+        ]);
+
         // Login pengguna secara lokal
         Auth::login($user);
         $request->session()->regenerate();
+        $guard = Auth::getDefaultDriver();
+        if ($user->getAuthPassword()) {
+            $request->session()->put([
+                "password_hash_{$guard}" => $user->getAuthPassword(),
+                'password_hash_web' => $user->getAuthPassword(),
+            ]);
+        }
 
-        // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch
+        // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch.
+        // Catatan: Admin Portal SSO dapat mengirimkan roles sebagai array, comma-separated (real case: 'KEPALA_UNIT,PIC'),
+        // maupun semicolon-separated (legacy CSV: 'KEPALA_UNIT;PIC').
+        $rawRoles = $data['roles'] ?? [];
+        $parsedRoles = [];
+        if (is_array($rawRoles)) {
+            $parsedRoles = array_filter(array_map('trim', $rawRoles));
+        } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
+            $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
+        }
+
         $selectedRole = $data['selected_role'] ?? null;
-        if (!$selectedRole && !empty($data['roles']) && is_array($data['roles']) && count($data['roles']) === 1) {
-            $selectedRole = $data['roles'][0];
+        if (is_string($selectedRole)) {
+            $selectedRole = trim($selectedRole);
+        }
+
+        if (!$selectedRole && count($parsedRoles) === 1) {
+            $selectedRole = $parsedRoles[0];
         }
 
         if ($selectedRole && $user->hasRole($selectedRole)) {
             session(['active_role' => $selectedRole]);
         } else {
-            session(['active_role' => null]); // Mode ALL
+            session()->forget('active_role'); // Mode ALL
         }
 
         Log::info("SSO user successfully launched: {$user->email} (ID: {$user->id})", [
             'active_role' => session('active_role'),
             'ip' => $request->ip(),
         ]);
+
+        Notification::make()
+            ->title('Login SSO Berhasil')
+            ->body("Selamat datang kembali, {$user->name}! Anda berhasil masuk melalui Portal SSO.")
+            ->success()
+            ->duration(6000)
+            ->send();
 
         return redirect()->intended('/admin')
             ->header('Referrer-Policy', 'no-referrer');

@@ -508,10 +508,12 @@ class ProgramKerjaForm
                         ->icon(Heroicon::ArrowPath)
                         ->completedIcon(Heroicon::ArrowPath)
                         ->schema(function () {
-                            // 1. Ambil semua fase dengan urutan yang diinginkan
-                            $fases = FaseAktifitas::orderByRaw(
-                                "FIELD(fase, 'Design', 'Planning', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation')"
-                            )->get();
+                            // 1. Ambil semua fase dengan urutan yang diinginkan (menggunakan cache static di ProgramKerja)
+                            $order = ['Design', 'Planning', 'Preparation', 'Implementation and Monitoring', 'Reporting and Evaluation'];
+                            $fases = \App\Models\ProgramKerja::getCachedFaseAktifitas()->sortBy(function ($item) use ($order) {
+                                $pos = array_search($item->fase, $order);
+                                return $pos === false ? 999 : $pos;
+                            });
 
                             $tabs = [];
 
@@ -690,12 +692,17 @@ class ProgramKerjaForm
                                             Select::make('id_darci')
                                                 ->options(function ($get) {
                                                     $isLocked = $get('is_locked');
+                                                    static $allDarci = null;
+                                                    static $accountableId = null;
 
-                                                    return Darci::query()
-                                                        ->when(! $isLocked, function ($query) {
-                                                            $query->where('id', '!=', Darci::where('darci', 'Accountable')->value('id'));
-                                                        })
-                                                        ->pluck('darci', 'id');
+                                                    $allDarci ??= Darci::pluck('darci', 'id')->toArray();
+                                                    $accountableId ??= Darci::where('darci', 'Accountable')->value('id');
+
+                                                    if ($isLocked) {
+                                                        return $allDarci;
+                                                    }
+
+                                                    return array_filter($allDarci, fn($k) => $k != $accountableId, ARRAY_FILTER_USE_KEY);
                                                 })
                                                 ->label('RACI')
                                                 ->searchable()

@@ -112,6 +112,8 @@ class BinaPrestasiAkademikHonorImporter
                         'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
+                        'jam_mulai' => $detail['jam_mulai'] ?? null,
+                        'jam_selesai' => $detail['jam_selesai'] ?? null,
                     ]);
                     $seen[] = $honor->id;
                     $honor->pengajuanHonor()->update([

@@ -98,6 +98,20 @@ class Organization extends Model
     }
 
     /**
+     * Mendapatkan daftar opsi unit/organisasi aktif untuk filter dropdown Filament.
+     *
+     * @return array<int, string>
+     */
+    public static function getFilterOptions(): array
+    {
+        return static::query()
+            ->where('is_active', true)
+            ->orderBy('nama_organization')
+            ->pluck('nama_organization', 'id')
+            ->toArray();
+    }
+
+    /**
      * Scope untuk filter/dropdown — menampilkan semua unit yang aktif.
      * Untuk SUPER_ADMIN/PLH/YAYASAN: semua unit aktif.
      * Untuk role lain: hanya unit tempat user memiliki event/program kerja.

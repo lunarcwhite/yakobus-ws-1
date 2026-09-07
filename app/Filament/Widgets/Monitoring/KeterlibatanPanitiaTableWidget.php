@@ -6,6 +6,7 @@ use App\Models\PanitiaEventFrekuensi;
 use App\Enums\StatusApproval;
 use App\Enums\StatusPerencanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Utils\Event\EventInvolvementHelper;
 use Carbon\Carbon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Actions\Action;
@@ -17,11 +18,13 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    public string $activeTab = 'all';
+
     protected static bool $isLazy = true;
 
     protected string|int|array $columnSpan = 'full';
 
-    protected string $view = 'filament.widgets.custom-table-widget';
+    protected string $view = 'filament.widgets.monitoring.keterlibatan-table-widget';
 
     public static function canView(): bool
     {
@@ -50,26 +53,32 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
         return parent::__get($property);
     }
 
-    public function table(Table $table): Table
+    public function getTabCounts(): array
     {
-        // Get current user's employee ID
         $currentUserId = auth()->id();
         $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
 
         if (!$currentEmployee) {
-            return $table
-                ->query(PanitiaEventFrekuensi::query()->whereRaw('1 = 0'))
-                ->emptyStateHeading('Anda tidak terdaftar sebagai employee')
-                ->columns([]);
+            return ['all' => 0, 'own' => 0, 'other' => 0];
         }
 
-        // Query panitia where current user is involved
+        $baseQuery = $this->getBasePanitiaQuery($currentEmployee);
+
+        return EventInvolvementHelper::getInvolvementCounts(
+            $baseQuery,
+            $currentEmployee->id,
+            'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan'
+        );
+    }
+
+    protected function getBasePanitiaQuery($currentEmployee)
+    {
         $panitiaQuery = PanitiaEventFrekuensi::query()
             ->whereHas('aktorPanitiaProgramKerja', function ($q) use ($currentEmployee) {
                 $q->where('id_employee', $currentEmployee->id);
             })
             ->with([
-                'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja',
+                'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.aktor',
                 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee',
                 'peranPanitia',
                 'aktorPanitiaProgramKerja' => function ($q) use ($currentEmployee) {
@@ -98,20 +107,18 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
         }
 
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
+
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $panitiaQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $panitiaQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        }
+
         if ($eventFilter === 'recent_10') {
             $panitiaQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {
             $panitiaQuery->limit(20);
-        } elseif ($eventFilter === 'incomplete') {
-            $panitiaQuery->where(function ($q) {
-                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
-                  ->orWhere('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '>=', Carbon::today());
-            });
-        } elseif ($eventFilter === 'completed') {
-            $panitiaQuery->where(function ($q) {
-                $q->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
-                  ->where('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '<', Carbon::today());
-            });
         }
 
         $faseFilter = $this->filters['fase_filter'] ?? null;
@@ -171,8 +178,34 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
             ->where('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '<', Carbon::today());
         }
 
+        return $panitiaQuery;
+    }
+
+    public function updatedActiveTab(): void
+    {
+        $this->resetTable();
+    }
+
+    public function table(Table $table): Table
+    {
+        // Get current user's employee ID
+        $currentUserId = auth()->id();
+        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+
+        if (!$currentEmployee) {
+            return $table
+                ->query(PanitiaEventFrekuensi::query()->whereRaw('1 = 0'))
+                ->emptyStateHeading('Anda tidak terdaftar sebagai employee')
+                ->columns([]);
+        }
+
         return $table
-            ->query($panitiaQuery)
+            ->query(fn() => EventInvolvementHelper::applyInvolvementScope(
+                $this->getBasePanitiaQuery($currentEmployee),
+                $this->activeTab,
+                $currentEmployee->id,
+                'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan'
+            ))
             ->emptyStateHeading('Tidak ada keterlibatan sebagai panitia')
             ->emptyStateDescription('Anda belum terlibat dalam event manapun sebagai panitia')
             ->columns([
@@ -190,6 +223,22 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
                     ->wrap()
                     ->weight('medium')
                     ->placeholder('-'),
+                TextColumn::make('kepemilikan')
+                    ->label('Kepemilikan')
+                    ->getStateUsing(fn(PanitiaEventFrekuensi $record) => EventInvolvementHelper::isOwnEvent($record->tanggalPelaksanaanKegiatanFrekuensi, $currentEmployee->id) ? 'Event Sendiri' : 'Event Rekan')
+                    ->badge()
+                    ->color(fn(string $state): string => match ($state) {
+                        'Event Sendiri' => 'success',
+                        'Event Rekan'   => 'gray',
+                        default         => 'gray',
+                    })
+                    ->description(function (PanitiaEventFrekuensi $record) use ($currentEmployee) {
+                        if (EventInvolvementHelper::isOwnEvent($record->tanggalPelaksanaanKegiatanFrekuensi, $currentEmployee->id)) {
+                            return 'PIC Utama';
+                        }
+                        $picName = $record->tanggalPelaksanaanKegiatanFrekuensi?->tanggalPelaksanaanKegiatan?->employee?->nama;
+                        return $picName ? "PIC: {$picName}" : 'Panitia';
+                    }),
                 TextColumn::make('peranPanitia.peran_panitia')
                     ->label('Peran Panitia')
                     ->badge()

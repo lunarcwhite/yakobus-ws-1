@@ -27,7 +27,7 @@ class CashInForm
                             ->relationship(
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
-                                fn($query) => $query->with('tanggalPelaksanaanKegiatan')->whereHas('approvalLpj', function ($q) {
+                                fn($query) => $query->with('tanggalPelaksanaanKegiatan.frekuensi')->whereHas('approvalLpj', function ($q) {
                                     $q->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value);
                                 })
                             )

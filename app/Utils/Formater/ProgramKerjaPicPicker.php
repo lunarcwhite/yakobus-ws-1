@@ -13,6 +13,15 @@ class ProgramKerjaPicPicker
     public static function getPicAktor(ProgramKerja $record)
     {
         $pic = PicProject::get();
+
+        if ($record->relationLoaded('aktor')) {
+            return $record->aktor
+                ->filter(function ($aktor) use ($pic) {
+                    return ($aktor->peran?->peran ?? null) === $pic;
+                })
+                ->values();
+        }
+
         return $record->aktor()
             ->whereHas(
                 'peran',

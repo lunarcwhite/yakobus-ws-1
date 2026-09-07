@@ -1,0 +1,946 @@
+{
+    "info": {
+        "_postman_id": "2d8f99e4-c5d0-4d51-866d-5569429188fa",
+        "name": "Honor Pelatih API (WS-1)",
+        "description": "Dokumentasi API untuk penarikan data honor pelatih, master rates fee, dan rekapitulasi gaji untuk modul Ekstrakurikuler, Bina Prestasi Akademik, Bina Prestasi Non-Akademik, serta Pendalaman Materi dari WS-1 yang dikonsumsi oleh WS-2. Standar nominal biaya transport dikelompokkan secara global.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "Global",
+            "description": "Endpoint global/lintas modul seperti biaya transport standar pelatih.",
+            "item": [
+                {
+                    "name": "Get Transport Fee",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text",
+                                "description": "Kunci API otentikasi WS-2"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/transport",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "transport"
+                            ]
+                        },
+                        "description": "Mengambil standar nominal biaya transport pelatih per pertemuan yang berlaku secara global di seluruh modul (Ekskur, BP Akademik, BP Non-Akademik)."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-API-Key",
+                                        "value": "{{api_key}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/public/transport",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "public",
+                                        "transport"
+                                    ]
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": {\n        \"fee\": 60000.0\n    }\n}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Ekstrakurikuler",
+            "description": "Endpoint honor, rate fee per pertemuan, dan rekapitulasi gaji pelatih untuk modul Ekstrakurikuler.",
+            "item": [
+                {
+                    "name": "Get Honor & Transport Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text",
+                                "description": "Kunci API otentikasi WS-2"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/ekskur/honor-pelatih?monitoring_ids=ed06b8d5-f916-481d-a9bd-4047573e99da&guru_aktor_pendukung=Budi Santoso&id_employee=1&pelatih_id=some-pelatih-id&bulan=7&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "ekskur",
+                                "honor-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "monitoring_ids",
+                                    "value": "ed06b8d5-f916-481d-a9bd-4047573e99da",
+                                    "description": "Satu atau lebih monitoring_id terpisah dengan koma (,)"
+                                },
+                                {
+                                    "key": "guru_aktor_pendukung",
+                                    "value": "Budi Santoso",
+                                    "description": "Nama pelatih dari WS-2 (guru_aktor_pendukung)"
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1",
+                                    "description": "ID employee di WS-1"
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "some-pelatih-id",
+                                    "description": "Filter berdasarkan ID pelatih (pelatih_id)"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "7",
+                                    "description": "Bulan laporan target (1-12)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun laporan target"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rincian data honor dan transport pelatih ekskur yang statusnya sudah disetujui keuangan, dengan filter opsional."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-API-Key",
+                                        "value": "{{api_key}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/public/ekskur/honor-pelatih?monitoring_ids=ed06b8d5-f916-481d-a9bd-4047573e99da",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "public",
+                                        "ekskur",
+                                        "honor-pelatih"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "monitoring_ids",
+                                            "value": "ed06b8d5-f916-481d-a9bd-4047573e99da"
+                                        }
+                                    ]
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"monitoring_id\": \"ed06b8d5-f916-481d-a9bd-4047573e99da\",\n            \"pelatih_id\": \"some-pelatih-id\",\n            \"tanggal_pertemuan\": \"2026-07-08\",\n            \"guru_aktor_pendukung\": \"Budi Santoso\",\n            \"status_approval\": \"DIAPPROVE_FINANCE\",\n            \"approved_at\": \"2026-07-08 15:30:00\",\n            \"approved_kepala_unit_at\": \"2026-07-08 14:00:00\",\n            \"tanggal_dibayarkan\": \"2026-07-10\",\n            \"jam_mulai\": \"10:00:00\",\n            \"jam_selesai\": \"11:30:00\",\n            \"waktu_pertemuan\": \"10:00 - 11:30\",\n            \"nominal_honor\": 150000,\n            \"nominal_transport\": 60000,\n            \"total_diterima\": 210000\n        }\n    ],\n    \"summary\": {\n        \"total_records\": 1,\n        \"total_honor\": 150000,\n        \"total_transport\": 60000,\n        \"total_diterima\": 210000\n    }\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Ekskur Rates",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/ekskur/rates?ekskul_id=some-ekskul-uuid",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "ekskur",
+                                "rates"
+                            ],
+                            "query": [
+                                {
+                                    "key": "ekskul_id",
+                                    "value": "some-ekskul-uuid",
+                                    "description": "Filter berdasarkan ID ekskul spesifik (UUID dari API)"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil master rate/biaya per pertemuan ekskur, dengan filter opsional berdasarkan ekskul_id."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-API-Key",
+                                        "value": "{{api_key}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/public/ekskur/rates?ekskul_id=some-ekskul-uuid",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "public",
+                                        "ekskur",
+                                        "rates"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "ekskul_id",
+                                            "value": "some-ekskul-uuid"
+                                        }
+                                    ]
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"ekskul_id\": \"some-ekskul-uuid\",\n            \"unit\": \"SD Yakobus\",\n            \"ekskul_name\": \"Sains Club\",\n            \"fee\": 150000.0\n        }\n    ]\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Gaji Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/ekskur/gaji?pelatih_id=some-pelatih-id&ekskul_id=some-ekskul-uuid&bulan=7&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "ekskur",
+                                "gaji"
+                            ],
+                            "query": [
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "some-pelatih-id",
+                                    "description": "Filter berdasarkan ID pelatih (pelatih_id)"
+                                },
+                                {
+                                    "key": "ekskul_id",
+                                    "value": "some-ekskul-uuid",
+                                    "description": "Filter berdasarkan ID ekskul (ekskur_api_id)"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "7",
+                                    "description": "Filter berdasarkan bulan (1-12)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Filter berdasarkan tahun"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rekap total gaji pelatih ekskur yang disetujui keuangan, dengan filter opsional pelatih_id, ekskul_id, bulan, dan tahun."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "originalRequest": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-API-Key",
+                                        "value": "{{api_key}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{base_url}}/public/ekskur/gaji?pelatih_id=some-pelatih-id&ekskul_id=some-ekskul-uuid&bulan=7&tahun=2026",
+                                    "host": [
+                                        "{{base_url}}"
+                                    ],
+                                    "path": [
+                                        "public",
+                                        "ekskur",
+                                        "gaji"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "pelatih_id",
+                                            "value": "some-pelatih-id"
+                                        },
+                                        {
+                                            "key": "ekskul_id",
+                                            "value": "some-ekskul-uuid"
+                                        },
+                                        {
+                                            "key": "bulan",
+                                            "value": "7"
+                                        },
+                                        {
+                                            "key": "tahun",
+                                            "value": "2026"
+                                        }
+                                    ]
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"id_pelatih\": \"some-pelatih-id\",\n            \"nama_pelatih\": \"Budi Santoso\",\n            \"bulan\": \"7\",\n            \"ekskul_id\": \"some-ekskul-uuid\",\n            \"ekskul_name\": \"Sains Club\",\n            \"gaji_pokok\": 300000.0,\n            \"transport\": 120000.0,\n            \"total_gaji\": 420000.0,\n            \"detail_pertemuan\": [\n                {\n                    \"monitoring_id\": \"ed06b8d5-f916-481d-a9bd-4047573e99da\",\n                    \"tanggal_pertemuan\": \"2026-07-08\",\n                    \"approved_at\": \"2026-07-08 15:30:00\",\n                    \"approved_kepala_unit_at\": \"2026-07-08 14:00:00\",\n                    \"tanggal_dibayarkan\": \"2026-07-10\",\n                    \"nominal_honor\": 150000.0,\n                    \"nominal_transport\": 60000.0,\n                    \"total_diterima\": 210000.0\n                },\n                {\n                    \"monitoring_id\": \"fd06b8d5-f916-481d-a9bd-4047573e99db\",\n                    \"tanggal_pertemuan\": \"2026-07-15\",\n                    \"approved_at\": \"2026-07-15 15:30:00\",\n                    \"approved_kepala_unit_at\": \"2026-07-15 14:00:00\",\n                    \"tanggal_dibayarkan\": \"2026-07-20\",\n                    \"nominal_honor\": 150000.0,\n                    \"nominal_transport\": 60000.0,\n                    \"total_diterima\": 210000.0\n                }\n            ]\n        }\n    ]\n}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Bina Prestasi Akademik",
+            "description": "Endpoint honor, master fee, dan rekapitulasi gaji pelatih untuk modul Bina Prestasi Akademik.",
+            "item": [
+                {
+                    "name": "Get Honor & Transport Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-akademik/honor-pelatih?monitoring_ids=monitoring-id&bp_id=bp-id&bp_kelas_id=bp-kelas-id&pelatih_id=pelatih-id&id_employee=1&unit_id=unit-id&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-akademik",
+                                "honor-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "monitoring_ids",
+                                    "value": "monitoring-id",
+                                    "description": "Satu atau lebih monitoring_id dipisahkan koma."
+                                },
+                                {
+                                    "key": "bp_id",
+                                    "value": "bp-id",
+                                    "description": "Filter berdasarkan ID Bina Prestasi."
+                                },
+                                {
+                                    "key": "bp_kelas_id",
+                                    "value": "bp-kelas-id",
+                                    "description": "Filter berdasarkan ID kelas Bina Prestasi."
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "pelatih-id",
+                                    "description": "Filter berdasarkan ID pelatih."
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1",
+                                    "description": "Filter berdasarkan ID employee WS-1."
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id",
+                                    "description": "Filter berdasarkan ID unit WS-2."
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan laporan 1-12."
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun laporan."
+                                }
+                            ]
+                        },
+                        "description": "Mengambil honor dan transport pelatih Bina Prestasi Akademik yang sudah disetujui Finance."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"monitoring_id\": \"monitoring-id\",\n            \"bp_id\": \"bp-id\",\n            \"bp_kelas_id\": \"bp-kelas-id\",\n            \"unit_id\": \"unit-id\",\n            \"unit\": \"SMA\",\n            \"pelatih_id\": \"pelatih-id\",\n            \"id_employee\": 1,\n            \"nama_pelatih\": \"Budi Santoso\",\n            \"nama_kegiatan\": \"Matematika\",\n            \"nama_kelas\": \"Matematika 1\",\n            \"tanggal_pertemuan\": \"2026-08-08\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"status_approval\": \"DIAPPROVE_FINANCE\",\n            \"approved_at\": \"2026-08-12 15:30:00\",\n            \"approved_kepala_unit_at\": \"2026-08-12 14:00:00\",\n            \"tanggal_dibayarkan\": \"2026-08-15\",\n            \"jam_mulai\": \"10:00:00\",\n            \"jam_selesai\": \"11:30:00\",\n            \"waktu_pertemuan\": \"10:00 - 11:30\",\n            \"nominal_honor\": 150000,\n            \"nominal_transport\": 60000,\n            \"total_diterima\": 210000\n        }\n    ],\n    \"summary\": {\n        \"total_records\": 1,\n        \"total_honor\": 150000,\n        \"total_transport\": 60000,\n        \"total_diterima\": 210000\n    }\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Bina Prestasi Akademik Rates",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-akademik/rates?bp_id=bp-id&unit_id=unit-id",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-akademik",
+                                "rates"
+                            ],
+                            "query": [
+                                {
+                                    "key": "bp_id",
+                                    "value": "bp-id",
+                                    "description": "Filter berdasarkan ID Bina Prestasi."
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id",
+                                    "description": "Filter berdasarkan ID unit WS-2."
+                                }
+                            ]
+                        },
+                        "description": "Mengambil master fee Bina Prestasi Akademik dari WS-1."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n  \"success\": true,\n  \"data\": [{\n    \"bp_id\": \"bp-id\",\n    \"unit_id\": \"unit-id\",\n    \"unit\": \"SMA\",\n    \"bp_name\": \"Matematika\",\n    \"fee\": 150000,\n    \"is_active\": true\n  }]\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Gaji Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-akademik/gaji?pelatih_id=pelatih-id&id_employee=1&bp_id=bp-id&bp_kelas_id=bp-kelas-id&unit_id=unit-id&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-akademik",
+                                "gaji"
+                            ],
+                            "query": [
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "pelatih-id"
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "bp_id",
+                                    "value": "bp-id"
+                                },
+                                {
+                                    "key": "bp_kelas_id",
+                                    "value": "bp-kelas-id"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rekap gaji pelatih Bina Prestasi Akademik yang sudah disetujui Finance."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n  \"success\": true,\n  \"data\": [{\n    \"id_pelatih\": \"pelatih-id\",\n    \"id_employee\": 1,\n    \"nama_pelatih\": \"Budi Santoso\",\n    \"bulan\": 8,\n    \"tahun\": 2026,\n    \"unit_id\": \"unit-id\",\n    \"unit\": \"SMA\",\n    \"bp_id\": \"bp-id\",\n    \"bp_name\": \"Matematika\",\n    \"gaji_pokok\": 300000,\n    \"transport\": 60000,\n    \"total_gaji\": 360000,\n    \"detail_pertemuan\": []\n  }]\n}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Bina Prestasi Non-Akademik",
+            "description": "Endpoint honor, master fee, dan rekapitulasi gaji pelatih untuk modul Bina Prestasi Non-Akademik.",
+            "item": [
+                {
+                    "name": "Get Honor & Transport Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-non-akademik/honor-pelatih?monitoring_ids=monitoring-id&bpn_id=bpn-id&bpn_kelas_id=bpn-kelas-id&pelatih_id=pelatih-id&id_employee=1&unit_id=unit-id&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-non-akademik",
+                                "honor-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "monitoring_ids",
+                                    "value": "monitoring-id",
+                                    "description": "Satu atau lebih monitoring_id dipisahkan koma."
+                                },
+                                {
+                                    "key": "bpn_id",
+                                    "value": "bpn-id",
+                                    "description": "Filter berdasarkan ID Bina Prestasi Non-Akademik."
+                                },
+                                {
+                                    "key": "bpn_kelas_id",
+                                    "value": "bpn-kelas-id",
+                                    "description": "Filter berdasarkan ID kelas Bina Prestasi Non-Akademik."
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "pelatih-id",
+                                    "description": "Filter berdasarkan ID pelatih."
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1",
+                                    "description": "Filter berdasarkan ID employee WS-1."
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id",
+                                    "description": "Filter berdasarkan ID unit WS-2."
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan laporan 1-12."
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun laporan."
+                                }
+                            ]
+                        },
+                        "description": "Mengambil honor dan transport pelatih Bina Prestasi Non-Akademik yang sudah disetujui Finance."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"monitoring_id\": \"monitoring-id\",\n            \"bpn_id\": \"bpn-id\",\n            \"bpn_kelas_id\": \"bpn-kelas-id\",\n            \"unit_id\": \"unit-id\",\n            \"unit\": \"SMA\",\n            \"pelatih_id\": \"pelatih-id\",\n            \"id_employee\": 1,\n            \"nama_pelatih\": \"Budi Santoso\",\n            \"nama_kegiatan\": \"Basket\",\n            \"nama_kelas\": \"Basket Putra 1\",\n            \"tanggal_pertemuan\": \"2026-08-08\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"status_approval\": \"DIAPPROVE_FINANCE\",\n            \"approved_at\": \"2026-08-12 15:30:00\",\n            \"approved_kepala_unit_at\": \"2026-08-12 14:00:00\",\n            \"tanggal_dibayarkan\": \"2026-08-15\",\n            \"jam_mulai\": \"10:00:00\",\n            \"jam_selesai\": \"11:30:00\",\n            \"waktu_pertemuan\": \"10:00 - 11:30\",\n            \"nominal_honor\": 150000,\n            \"nominal_transport\": 60000,\n            \"total_diterima\": 210000\n        }\n    ],\n    \"summary\": {\n        \"total_records\": 1,\n        \"total_honor\": 150000,\n        \"total_transport\": 60000,\n        \"total_diterima\": 210000\n    }\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Bina Prestasi Non-Akademik Rates",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-non-akademik/rates?bpn_id=bpn-id&unit_id=unit-id",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-non-akademik",
+                                "rates"
+                            ],
+                            "query": [
+                                {
+                                    "key": "bpn_id",
+                                    "value": "bpn-id",
+                                    "description": "Filter berdasarkan ID Bina Prestasi Non-Akademik."
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id",
+                                    "description": "Filter berdasarkan ID unit WS-2."
+                                }
+                            ]
+                        },
+                        "description": "Mengambil master fee Bina Prestasi Non-Akademik dari WS-1."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n  \"success\": true,\n  \"data\": [{\n    \"bpn_id\": \"bpn-id\",\n    \"unit_id\": \"unit-id\",\n    \"unit\": \"SMA\",\n    \"bpn_name\": \"Basket\",\n    \"fee\": 150000,\n    \"is_active\": true\n  }]\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Gaji Pelatih",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bina-prestasi-non-akademik/gaji?pelatih_id=pelatih-id&id_employee=1&bpn_id=bpn-id&unit_id=unit-id&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bina-prestasi-non-akademik",
+                                "gaji"
+                            ],
+                            "query": [
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "pelatih-id"
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "bpn_id",
+                                    "value": "bpn-id"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-id"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rekap gaji pelatih Bina Prestasi Non-Akademik yang sudah disetujui Finance."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n  \"success\": true,\n  \"data\": [{\n    \"id_pelatih\": \"pelatih-id\",\n    \"id_employee\": 1,\n    \"nama_pelatih\": \"Budi Santoso\",\n    \"bulan\": 8,\n    \"tahun\": 2026,\n    \"unit_id\": \"unit-id\",\n    \"unit\": \"SMA\",\n    \"bpn_id\": \"bpn-id\",\n    \"bpn_name\": \"Basket\",\n    \"gaji_pokok\": 300000,\n    \"transport\": 60000,\n    \"total_gaji\": 360000,\n    \"detail_pertemuan\": []\n  }]\n}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Pendalaman Materi",
+            "description": "Endpoint honor, rate fee per pertemuan, dan rekapitulasi gaji guru untuk modul Pendalaman Materi.",
+            "item": [
+                {
+                    "name": "Get Honor & Transport Guru",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text",
+                                "description": "Kunci API otentikasi WS-2"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/pendalaman-materi/honor-pelatih?pm_id=pm-uuid&pm_kelas_id=pm-kelas-uuid&pelatih_id=guru-uuid&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "pendalaman-materi",
+                                "honor-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "pm_id",
+                                    "value": "pm-uuid",
+                                    "description": "ID kegiatan Pendalaman Materi"
+                                },
+                                {
+                                    "key": "pm_kelas_id",
+                                    "value": "pm-kelas-uuid",
+                                    "description": "ID kelas Pendalaman Materi"
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "guru-uuid",
+                                    "description": "ID guru/pelatih (alias: guru_id)"
+                                },
+                                {
+                                    "key": "monitoring_ids",
+                                    "value": "mon-pm-uuid-001",
+                                    "description": "Satu atau lebih monitoring_id terpisah dengan koma (,)"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "3",
+                                    "description": "ID unit organisasi"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan laporan target (1-12)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun laporan target"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rincian data honor dan transport guru pendalaman materi yang statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Endpoint ini juga memiliki alias: /api/public/pendalaman-materi/honor-guru. Parameter guru_id juga diterima sebagai alias dari pelatih_id."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"monitoring_id\": \"mon-pm-uuid-001\",\n            \"pm_id\": \"pm-uuid-1\",\n            \"pm_kelas_id\": \"pmk-uuid-1\",\n            \"unit_id\": 3,\n            \"unit\": \"SMA\",\n            \"pelatih_id\": \"GRU-001\",\n            \"guru_id\": \"GRU-001\",\n            \"id_employee\": 320,\n            \"nama_pelatih\": \"AHMAD FAUZI\",\n            \"nama_guru\": \"AHMAD FAUZI\",\n            \"nama_kegiatan\": \"Pendalaman Matematika IPA\",\n            \"nama_kelas\": \"Kelas XII IPA 1\",\n            \"tanggal_pertemuan\": \"2026-08-11\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"status_approval\": \"DIAPPROVE_FINANCE\",\n            \"approved_at\": \"2026-08-17 08:45:00\",\n            \"approved_kepala_unit_at\": \"2026-08-16 14:20:00\",\n            \"tanggal_dibayarkan\": \"2026-08-25\",\n            \"jam_mulai\": \"07:30:00\",\n            \"jam_selesai\": \"09:00:00\",\n            \"waktu_pertemuan\": \"07:30 - 09:00\",\n            \"nominal_honor\": 125000,\n            \"nominal_transport\": 50000,\n            \"total_diterima\": 175000\n        }\n    ],\n    \"summary\": {\n        \"total_records\": 1,\n        \"total_honor\": 125000,\n        \"total_transport\": 50000,\n        \"total_diterima\": 175000\n    }\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Pendalaman Materi Rates",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/pendalaman-materi/rates?pm_id=pm-uuid&unit_id=3",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "pendalaman-materi",
+                                "rates"
+                            ],
+                            "query": [
+                                {
+                                    "key": "pm_id",
+                                    "value": "pm-uuid",
+                                    "description": "ID kegiatan Pendalaman Materi (opsional)"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "3",
+                                    "description": "ID unit organisasi (opsional)"
+                                }
+                            ]
+                        },
+                        "description": "Mengambil master tarif fee per pertemuan untuk kegiatan Pendalaman Materi."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"pm_id\": \"pm-uuid-1\",\n            \"unit_id\": 3,\n            \"unit\": \"SMA\",\n            \"pm_name\": \"Pendalaman Matematika IPA\",\n            \"fee\": 125000,\n            \"is_active\": true\n        }\n    ]\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Gaji Guru",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/pendalaman-materi/gaji?bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "pendalaman-materi",
+                                "gaji"
+                            ],
+                            "query": [
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan gaji (wajib/default bulan aktif)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun gaji (wajib/default tahun aktif)"
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "",
+                                    "description": "ID guru/pelatih (opsional, alias: guru_id)",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "",
+                                    "description": "ID unit organisasi (opsional)",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "Rekapitulasi gaji bulanan guru pendalaman materi. Mengelompokkan akumulasi honor dan transport per guru dalam satu periode bulan/tahun."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"id_pelatih\": \"GRU-001\",\n            \"id_employee\": 320,\n            \"nama_pelatih\": \"AHMAD FAUZI\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"unit_id\": 3,\n            \"unit\": \"SMA\",\n            \"pm_id\": \"pm-uuid-1\",\n            \"pm_name\": \"Pendalaman Matematika IPA\",\n            \"gaji_pokok\": 500000,\n            \"transport\": 200000,\n            \"total_gaji\": 700000,\n            \"detail_pertemuan\": [\n                {\n                    \"monitoring_id\": \"mon-pm-uuid-001\",\n                    \"pm_kelas_id\": \"pmk-uuid-1\",\n                    \"nama_kelas\": \"Kelas XII IPA 1\",\n                    \"tanggal_pertemuan\": \"2026-08-11\",\n                    \"approved_at\": \"2026-08-17 08:45:00\",\n                    \"approved_kepala_unit_at\": \"2026-08-16 14:20:00\",\n                    \"tanggal_dibayarkan\": \"2026-08-25\",\n                    \"nominal_honor\": 125000,\n                    \"nominal_transport\": 50000,\n                    \"total_diterima\": 175000\n                },\n                {\n                    \"monitoring_id\": \"mon-pm-uuid-002\",\n                    \"pm_kelas_id\": \"pmk-uuid-1\",\n                    \"nama_kelas\": \"Kelas XII IPA 1\",\n                    \"tanggal_pertemuan\": \"2026-08-18\",\n                    \"approved_at\": \"2026-08-22 09:00:00\",\n                    \"approved_kepala_unit_at\": \"2026-08-21 10:00:00\",\n                    \"tanggal_dibayarkan\": \"2026-08-25\",\n                    \"nominal_honor\": 125000,\n                    \"nominal_transport\": 50000,\n                    \"total_diterima\": 175000\n                }\n            ]\n        }\n    ]\n}"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "event": [
+        {
+            "listen": "prerequest",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    ""
+                ]
+            }
+        },
+        {
+            "listen": "test",
+            "script": {
+                "type": "text/javascript",
+                "exec": [
+                    ""
+                ]
+            }
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:8000/api",
+            "type": "string"
+        },
+        {
+            "key": "api_key",
+            "value": "ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9",
+            "type": "string"
+        }
+    ]
+}

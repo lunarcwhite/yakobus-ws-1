@@ -14,6 +14,8 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -72,6 +74,7 @@ class HonorBinaPrestasiNonAkademiksTable
                 TextColumn::make('tanggal_pertemuan')
                     ->label('Tanggal Pertemuan')
                     ->date('d M Y')
+                    ->description(fn($record) => $record->waktu_pertemuan)
                     ->sortable(),
                 TextColumn::make('fee')
                     ->label('Fee Bersih per Pertemuan')
@@ -83,7 +86,7 @@ class HonorBinaPrestasiNonAkademiksTable
                     ->label('Total Terima')
                     ->money('IDR', locale: 'id')
                     ->state(function (HonorBinaPrestasiNonAkademik $record): float {
-                        $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+                        $feeTransportVal = \App\Models\FeeTransport::getDefaultAmount();
                         $transport = $record->transport ? $feeTransportVal : 0;
 
                         return (float) $record->fee + $transport;
@@ -97,18 +100,8 @@ class HonorBinaPrestasiNonAkademiksTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->options(function () {
-                        return Organization::query()
-                            ->yangDitampilkan()
-                            ->distinct()
-                            ->pluck('nama_organization', 'id')
-                            ->toArray();
-                    }),
+                BulanSelectFilter::make(),
+                OrganizationSelectFilter::make(),
                 SelectFilter::make('nama_pelatih')
                     ->label('Pelatih')
                     ->options(function () {

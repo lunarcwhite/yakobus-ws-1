@@ -8,6 +8,8 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -78,27 +80,12 @@ class HonorNonEkskursTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->options(function () {
-                        return Organization::query()
-                            ->yangDitampilkan()
-                            ->distinct()
-                            ->pluck('nama_organization', 'nama_organization')
-                            ->toArray();
-                    })
-                    ->preload(),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(function () {
-                        $dbBulan = HonorNonEkskur::query()
-                            ->whereNotNull('bulan')
-                            ->distinct()
-                            ->pluck('bulan')
-                            ->toArray();
-
-                        return BulanFormatter::getFilterOptions($dbBulan);
-                    })
+                OrganizationSelectFilter::make('organization')
+                    ->matchByName(),
+                BulanSelectFilter::make()
+                    ->options(fn () => BulanFormatter::getFilterOptions(
+                        HonorNonEkskur::query()->whereNotNull('bulan')->distinct()->pluck('bulan')->toArray()
+                    ))
                     ->searchable(),
                 SelectFilter::make('nama_employee')
                     ->label('Nama Pegawai')

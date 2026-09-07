@@ -13,6 +13,8 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\CheckboxColumn;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -71,6 +73,7 @@ class HonorEkskursTable
                 TextColumn::make('tanggal_pertemuan')
                     ->label('Tanggal Pertemuan')
                     ->date('d M Y')
+                    ->description(fn($record) => $record->waktu_pertemuan)
                     ->sortable(),
 
                 TextColumn::make('fee')
@@ -85,7 +88,7 @@ class HonorEkskursTable
                     ->label('Total Terima')
                     ->money('IDR')
                     ->state(function (HonorEkskur $record): float {
-                        $feeTransportVal = \App\Models\FeeTransport::first()?->jumlah ?? 60000;
+                        $feeTransportVal = \App\Models\FeeTransport::getDefaultAmount();
                         $transport = $record->transport ? $feeTransportVal : 0;
 
                         return $record->fee + $transport;
@@ -100,18 +103,10 @@ class HonorEkskursTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options(Bulan::getOptions()),
-                SelectFilter::make('unit')
-                    ->label('Unit')
-                    ->options([
-                        'TK' => 'TK',
-                        'SD' => 'SD',
-                        'SMP' => 'SMP',
-                        'SMA' => 'SMA',
-                    ])
-                    ->preload(),
+                BulanSelectFilter::make(),
+                OrganizationSelectFilter::make('unit')
+                    ->matchByName()
+                    ->pendidikanOnly(),
                 SelectFilter::make('guru_pendukung_api')
                     ->label('Pelatih / Guru Pendukung')
                     ->options(function () {

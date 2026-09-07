@@ -3,17 +3,44 @@
 namespace App\Filament\Widgets\Anggaran;
 
 use App\Utils\Budget\BudgetStat;
+use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
+use App\Utils\Scorecard\BudgetScorecardDetailHelper;
+use Filament\Actions\Action;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
-use App\Utils\Budget\BudgetPhaseCalculator;
 
-class BudgetStatsOverview extends BaseWidget
+class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
 {
     use InteractsWithPageFilters;
+    use InteractsWithActions;
+    use InteractsWithForms;
 
     protected ?string $pollingInterval = null;
+
+    protected string $view = 'filament.widgets.anggaran.budget-stats-overview';
+
+    public function viewBudgetDetailAction(): Action
+    {
+        return Action::make('viewBudgetDetail')
+            ->modalHeading(fn(array $arguments) => $arguments['heading'] ?? 'Rincian Scorecard Budget')
+            ->modalWidth('4xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalContent(function (array $arguments) {
+                $key = $arguments['key'] ?? '';
+                $data = BudgetScorecardDetailHelper::getDetailData($key, $this->filters);
+                return view('filament.widgets.anggaran.budget-scorecard-detail-modal', [
+                    'key' => $key,
+                    'data' => $data,
+                ]);
+            });
+    }
 
     public function __get($property): mixed
     {
@@ -93,52 +120,63 @@ class BudgetStatsOverview extends BaseWidget
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
-        $buildUrl = function (?string $phase = null) use ($orgId) {
-            $params = [];
-            if (filled($phase)) {
-                $params['budget_phase'] = $phase;
-            }
-            if (filled($orgId) && $orgId !== 'all') {
-                $params['organization'] = $orgId;
-            }
-            return route('program-kerja.cetak-rekap', $params);
-        };
-
         return [
             Stat::make('Total Pengajuan Awal (Design)', FormatAngkaJadiMataUang::rupiah($totalDesain))
                 ->description('Total budget awal yang diajukan')
                 ->color('info')
-                ->url($buildUrl('design'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'design', heading: 'Rincian Total Pengajuan Awal (Design)' })",
+                    'title' => 'Klik untuk melihat rincian pengajuan awal (design) per kategori dan event',
+                ]),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
                 ->description('Total alokasi budget dikunci')
                 ->color('primary')
-                ->url($buildUrl('planning'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'planning', heading: 'Rincian Total Rencana Budget (Planning)' })",
+                    'title' => 'Klik untuk melihat rincian alokasi budget planning dan sisa plafon',
+                ]),
 
             Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
                 ->description('Total pencairan dana disetujui')
                 ->color('warning')
-                ->url($buildUrl('preparation'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Dana Dicairkan (Preparation)' })",
+                    'title' => 'Klik untuk melihat rincian pencairan operasional & honorarium',
+                ]),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
                 ->description('Total honor dan realisasi budget')
                 ->color('success')
-                ->url($buildUrl('realisasi'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'reporting', heading: 'Rincian Total Honor & Realisasi Budget (Reporting)' })",
+                    'title' => 'Klik untuk melihat rincian realisasi LPJ disetujui dan kepatuhan pencairan',
+                ]),
 
             Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
                 ->description("Cash: {$cashInCashText} | Transfer: {$cashInTransferText}")
                 ->color('success')
-                ->url($buildUrl('all'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'cash_in', heading: 'Rincian Total Pengembalian (CashIn)' })",
+                    'title' => 'Klik untuk melihat daftar transaksi pengembalian dana (Cash In)',
+                ]),
 
             Stat::make('Total Penggantian Defisit (LPJ)', FormatAngkaJadiMataUang::rupiah($totalDefisit))
                 ->description("Cash: {$defisitCashText} | Transfer: {$defisitTransferText}")
                 ->color('danger')
-                ->url($buildUrl('all'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'defisit', heading: 'Rincian Total Penggantian Defisit (LPJ)' })",
+                    'title' => 'Klik untuk melihat daftar transaksi penggantian defisit LPJ',
+                ]),
 
             Stat::make('Sisa Budget Tersedia', FormatAngkaJadiMataUang::rupiah($sisa))
                 ->description('Sisa alokasi planning setelah Cash In & Defisit')
                 ->color($sisa > 0 ? 'warning' : 'danger')
-                ->url($buildUrl('all'), true),
+                ->extraAttributes([
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'sisa', heading: 'Rincian Rekonsiliasi & Sisa Budget Tersedia' })",
+                    'title' => 'Klik untuk melihat formula rekonsiliasi dan sisa budget per kategori',
+                ]),
         ];
     }
 }
+

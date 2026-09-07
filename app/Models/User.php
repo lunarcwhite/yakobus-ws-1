@@ -15,8 +15,11 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements FilamentUser
 {
 
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
+    use HasRoles {
+        hasRole as spatieHasRole;
+        hasAnyRole as spatieHasAnyRole;
+    }
 
     public function canAccessPanel(Panel $panel): bool
     {
@@ -190,41 +193,96 @@ class User extends Authenticatable implements FilamentUser
      */
     public function currentActiveRole(): ?string
     {
-        // 1. Prioritas simulasi Super Admin jika aktif
-        if (session()->has('simulated_role') && session('simulated_role') !== null && session('simulated_role') !== 'ALL') {
-            return session('simulated_role');
+        // 1. Prioritas simulasi Super Admin jika aktif (hanya berlaku jika akun aslinya adalah SUPER_ADMIN)
+        if ($this->spatieHasRole('SUPER_ADMIN') && session()->has('simulated_role')) {
+            $sim = session('simulated_role');
+            if ($sim !== null && $sim !== 'ALL') {
+                return $sim;
+            }
         }
 
         // 2. Multi-role active role context
-        if (session()->has('active_role') && session('active_role') !== null && session('active_role') !== 'ALL') {
-            return session('active_role');
+        if (session()->has('active_role')) {
+            $act = session('active_role');
+            if ($act !== null && $act !== 'ALL') {
+                if ($this->spatieHasRole($act)) {
+                    return $act;
+                }
+            }
         }
 
         return null;
     }
 
     /**
-     * Memeriksa apakah user memiliki peran yang sedang aktif di context sesi.
-     * Jika sesi active_role kosong (mode ALL), maka fallback ke $this->hasRole / $this->hasAnyRole.
+     * Context-aware hasRole yang menghormati Role Switcher (Multi-Role Context & Super Admin Simulation).
+     * Jika switcher aktif, evaluasi peran aktif di sesi.
+     * Jika mode ALL / default (tidak ada switcher aktif), gunakan verifikasi Spatie bawaan.
      */
-    public function hasActiveRole(string|array $roles): bool
+    public function hasRole($roles, ?string $guard = null): bool
     {
-        $roles = is_array($roles) ? $roles : [$roles];
         $activeRole = $this->currentActiveRole();
 
         if ($activeRole !== null) {
-            return in_array($activeRole, $roles, true);
+            if ($roles instanceof \BackedEnum) {
+                return $roles->value === $activeRole;
+            }
+
+            if ($roles instanceof \Spatie\Permission\Models\Role) {
+                return $roles->name === $activeRole;
+            }
+
+            if (is_string($roles)) {
+                if (strpos($roles, '|') !== false) {
+                    $roles = explode('|', $roles);
+                } else {
+                    return $roles === $activeRole;
+                }
+            }
+
+            if (is_array($roles) || $roles instanceof \Illuminate\Support\Collection) {
+                $flattened = \Illuminate\Support\Arr::flatten($roles);
+                foreach ($flattened as $role) {
+                    $roleName = $role instanceof \Spatie\Permission\Models\Role
+                        ? $role->name
+                        : ($role instanceof \BackedEnum ? $role->value : (string) $role);
+
+                    if ($roleName === $activeRole) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            return false;
         }
 
-        return $this->hasAnyRole($roles);
+        return $this->spatieHasRole($roles, $guard);
     }
 
     /**
-     * Mengetahui apakah user memiliki lebih dari 1 role.
+     * Context-aware hasAnyRole yang menghormati Role Switcher.
+     */
+    public function hasAnyRole(...$roles): bool
+    {
+        return $this->hasRole($roles);
+    }
+
+    /**
+     * Memeriksa apakah user memiliki peran yang sedang aktif di context sesi.
+     * Alias ke hasRole() untuk konsistensi di seluruh codebase.
+     */
+    public function hasActiveRole(string|array $roles): bool
+    {
+        return $this->hasRole($roles);
+    }
+
+    /**
+     * Mengetahui apakah user memiliki lebih dari 1 role yang dapat dialihkan (switchable).
      */
     public function isMultiRole(): bool
     {
-        return $this->roles()->count() > 1;
+        return count($this->getSwitchableRoles()) > 1;
     }
 
     /**
@@ -233,5 +291,58 @@ class User extends Authenticatable implements FilamentUser
     public function getAvailableRoles(): array
     {
         return $this->roles()->pluck('name')->all();
+    }
+
+    /**
+     * Daftar role internal/background yang disembunyikan dari dropdown switcher.
+     */
+    public static function hiddenRolesFromSwitcher(): array
+    {
+        return ['PIC_LINIMASA'];
+    }
+
+    /**
+     * Mendapatkan daftar nama role yang dapat dialihkan di UI switcher.
+     */
+    public function getSwitchableRoles(): array
+    {
+        return array_values(array_filter(
+            $this->getAvailableRoles(),
+            fn($role) => !in_array($role, static::hiddenRolesFromSwitcher())
+        ));
+    }
+
+    /**
+     * Peta label human-readable untuk setiap kode role internal.
+     */
+    public static function roleLabels(): array
+    {
+        return [
+            'SUPER_ADMIN' => 'Super Admin',
+            'KEPALA_UNIT' => 'Kepala Unit',
+            'UNIT' => 'Wakasek',
+            'PIC' => 'PIC Project',
+            'PIC_EVENT' => 'PIC Event',
+            'PIC_LINIMASA' => 'PIC Linimasa',
+            'KEUANGAN' => 'Keuangan',
+            'PLH' => 'Executive Director',
+            'YAYASAN' => 'Yayasan',
+            'MANAJEMEN' => 'Manajemen',
+            'PURCHASING' => 'Purchasing',
+        ];
+    }
+
+    /**
+     * Mendapatkan label human-readable dari kode role.
+     */
+    public static function getRoleLabel(?string $role): string
+    {
+        if (!$role) {
+            return '';
+        }
+
+        $labels = static::roleLabels();
+
+        return $labels[$role] ?? str_replace('_', ' ', ucwords(strtolower($role), '_'));
     }
 }

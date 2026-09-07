@@ -7,11 +7,26 @@ use App\Models\AnggaranProgramKerja;
 
 class UnitBudgetCalculationHelper
 {
+    protected static array $memoizedDesignTotalBudget = [];
+    protected static array $memoizedRealTotalBudget = [];
+    protected static array $memoizedCheckExceedsLimit = [];
+
+    public static function clearMemoizedCalculations(): void
+    {
+        self::$memoizedDesignTotalBudget = [];
+        self::$memoizedRealTotalBudget = [];
+        self::$memoizedCheckExceedsLimit = [];
+    }
+
     /**
      * Get the total design budget for a unit/division based on program kerjas approved by PLH.
      */
     public static function getDesignTotalBudget(int $organizationId): float
     {
+        if (isset(self::$memoizedDesignTotalBudget[$organizationId])) {
+            return self::$memoizedDesignTotalBudget[$organizationId];
+        }
+
         $events = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->whereHas('programKerja', function ($q) use ($organizationId) {
                 $q->whereNull('deleted_at')
@@ -26,7 +41,7 @@ class UnitBudgetCalculationHelper
             $total += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true);
         }
 
-        return $total;
+        return self::$memoizedDesignTotalBudget[$organizationId] = $total;
     }
 
     /**
@@ -34,7 +49,11 @@ class UnitBudgetCalculationHelper
      */
     public static function getRealTotalBudget(int $organizationId): float
     {
-        return (float) AnggaranProgramKerja::query()
+        if (isset(self::$memoizedRealTotalBudget[$organizationId])) {
+            return self::$memoizedRealTotalBudget[$organizationId];
+        }
+
+        return self::$memoizedRealTotalBudget[$organizationId] = (float) AnggaranProgramKerja::query()
             ->whereNotNull('id_tanggal_pelaksanaan_kegiatan')
             ->whereDoesntHave('sumberDana', function ($q) {
                 $q->where('slug', 'bos');
@@ -52,9 +71,13 @@ class UnitBudgetCalculationHelper
      */
     public static function checkExceedsLimit(int $organizationId): array
     {
+        if (isset(self::$memoizedCheckExceedsLimit[$organizationId])) {
+            return self::$memoizedCheckExceedsLimit[$organizationId];
+        }
+
         $org = Organization::find($organizationId);
         if (!$org) {
-            return [
+            return self::$memoizedCheckExceedsLimit[$organizationId] = [
                 'exceeds' => false,
                 'total' => 0.0,
                 'baseline' => 0.0,
@@ -73,7 +96,7 @@ class UnitBudgetCalculationHelper
         $exceeds = ($baseline > 0) && ($total > $limit);
         $percentage = $baseline > 0 ? (($total - $baseline) / $baseline) * 100 : 0.0;
 
-        return [
+        return self::$memoizedCheckExceedsLimit[$organizationId] = [
             'exceeds' => $exceeds,
             'total' => $total,
             'baseline' => $baseline,

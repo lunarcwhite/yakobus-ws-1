@@ -45,8 +45,7 @@ class RekapHonorPerOrangForm
 
                         TextInput::make('nama')
                             ->label('Nama')
-                            ->required()
-                            ->dehydrateStateUsing(fn($state) => filled($state) ? mb_strtoupper($state, 'UTF-8') : null),
+                            ->required(),
 
                         Select::make('id_organization')
                             ->label('Unit (Organization)')
@@ -82,29 +81,8 @@ class RekapHonorPerOrangForm
                         TextEntry::make('status_pembayaran')
                             ->label('Status Pembayaran')
                             ->badge()
-                            ->state(function ($record) {
-                                if (!$record) return '-';
-                                $dibayarkan = (float) $record->dibayarkan;
-                                $total = (float) $record->total_honor;
-
-                                if ($dibayarkan <= 0) {
-                                    return 'Belum Dibayar';
-                                }
-                                if ($dibayarkan < $total) {
-                                    return 'Dibayar Sebagian';
-                                }
-                                if ($dibayarkan > $total) {
-                                    return 'Kelebihan Bayar';
-                                }
-                                return 'Lunas';
-                            })
-                            ->color(fn($state) => match ($state) {
-                                'Belum Dibayar' => 'danger',
-                                'Dibayar Sebagian' => 'warning',
-                                'Kelebihan Bayar' => 'danger',
-                                'Lunas' => 'success',
-                                default => 'secondary',
-                            })
+                            ->state(fn($record) => $record?->status_pembayaran ?? '-')
+                            ->color(fn($record) => $record?->status_pembayaran_color ?? 'secondary')
                             ->columnSpanFull(),
                     ])->columns(3),
 

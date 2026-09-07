@@ -26,6 +26,9 @@ use App\Utils\ScheduleConflict\RecurrenceExpander;
 
 class TanggalPelaksanaanKegiatanForm
 {
+    protected static array $outputOutcomeOptionsCache = [];
+    protected static array $outputOutcomeFindCache = [];
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -67,17 +70,21 @@ class TanggalPelaksanaanKegiatanForm
                                     ->relationship('kegiatanOutputKunci')
                                     ->itemLabel(function (array $state): ?string {
                                         if (empty($state['id_output_outcome'])) {
-                                            return null; // Akan menampilkan default label (misal: "Item 1") jika belum dipilih
+                                            return null;
                                         }
-                                        return OutputOutcome::find($state['id_output_outcome'])?->outputKunci;
+                                        $id = (int) $state['id_output_outcome'];
+                                        return static::$outputOutcomeFindCache[$id] ??= OutputOutcome::find($id)?->outputKunci;
                                     })
                                     ->schema([
                                         Select::make('id_output_outcome')
                                             ->options(function (Get $get) {
                                                 $idProgramKerja = $get('../../id_program_kerja');
-                                                return OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
+                                                if (! $idProgramKerja) {
+                                                    return [];
+                                                }
+                                                return static::$outputOutcomeOptionsCache[$idProgramKerja] ??= OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
                                                     $query->where('id_program_kerja', $idProgramKerja);
-                                                })->get()->pluck('outputKunci', 'id');
+                                                })->pluck('outputKunci', 'id')->toArray();
                                             })
                                             ->label('Output kunci')
                                             ->live(true),

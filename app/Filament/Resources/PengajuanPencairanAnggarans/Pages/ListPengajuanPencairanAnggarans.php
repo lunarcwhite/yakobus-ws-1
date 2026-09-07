@@ -21,42 +21,42 @@ class ListPengajuanPencairanAnggarans extends ListRecords
             'Transfer' => Tab::make()
                 ->icon('heroicon-m-document-text')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
+                    ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
             'Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->where('jenis_pencairan_anggaran', 'Cash')
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('jenis_pencairan_anggaran', 'Cash')
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                    ->orderBy('total_pencairan', 'asc')),
+                    ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->orderBy('pengajuan_pencairan_anggarans.total_pencairan', 'asc')),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)),
             'Rejected' => Tab::make()
                 ->icon('heroicon-m-document-minus')
                 ->badge(PengajuanPencairanAnggaran::query()
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)),
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)),
         ];
 
         $cashBelumGroupCekCount = PengajuanPencairanAnggaran::query()
-            ->where('jenis_pencairan_anggaran', 'Cash')
-            ->whereNull('id_group_cek')
-            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+            ->whereNull('pengajuan_pencairan_anggarans.id_group_cek')
+            ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
             ->count();
 
         if ($cashBelumGroupCekCount > 0) {
@@ -64,10 +64,10 @@ class ListPengajuanPencairanAnggarans extends ListRecords
                 ->icon('heroicon-m-exclamation-triangle')
                 ->badge($cashBelumGroupCekCount)
                 ->modifyQueryUsing(fn(Builder $query) => $query
-                    ->where('jenis_pencairan_anggaran', 'Cash')
-                    ->whereNull('id_group_cek')
-                    ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                    ->orderBy('total_pencairan', 'asc')
+                    ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                    ->whereNull('pengajuan_pencairan_anggarans.id_group_cek')
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->orderBy('pengajuan_pencairan_anggarans.total_pencairan', 'asc')
                 );
         }
 

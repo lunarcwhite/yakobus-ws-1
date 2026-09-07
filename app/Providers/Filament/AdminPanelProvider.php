@@ -154,6 +154,20 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->group('Settings')
                     ->sort(1000),
+                NavigationItem::make('Pulse APM')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasActiveRole('SUPER_ADMIN'))
+                    ->url(fn() => url('/pulse'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-chart-bar-square')
+                    ->group('Settings')
+                    ->sort(1001),
+                NavigationItem::make('System Health')
+                    ->visible(fn() => auth()->check() && auth()->user()->hasActiveRole('SUPER_ADMIN'))
+                    ->url(fn() => route('health'))
+                    ->openUrlInNewTab(true)
+                    ->icon('heroicon-o-heart')
+                    ->group('Settings')
+                    ->sort(1002),
             ])
             ->navigationGroups([
                 'Dokumen',

@@ -94,3 +94,36 @@ test('TahunPelajaranSwitcher hides dropdown and prevents year switching for rest
     // Session must not be set
     expect(session()->has('tahun_pelajaran_aktif'))->toBeFalse();
 });
+
+test('TahunPelajaranSwitcher allows multi-role user when focusing managerial role and restricts when focusing PIC', function () {
+    $tp1 = TahunPelajaran::create(['tahun_pelajaran' => '2024/2025', 'is_active' => false]);
+    $tp2 = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
+
+    $multiUser = User::create(['name' => 'Kepala Unit and PIC', 'email' => 'ku_pic@example.com']);
+    $multiUser->assignRole(['KEPALA_UNIT', 'PIC']);
+
+    $this->actingAs($multiUser);
+
+    // 1. Saat mode default / ALL -> memiliki KEPALA_UNIT, canAccess harus true
+    session()->forget('active_role');
+    Livewire::test(TahunPelajaranSwitcher::class)
+        ->assertSet('canAccess', true)
+        ->call('switchYear', (string) $tp1->id);
+
+    expect(session('tahun_pelajaran_aktif'))->toBe($tp1->id);
+
+    // 2. Saat user memilih fokus KEPALA_UNIT -> canAccess tetap true
+    session(['active_role' => 'KEPALA_UNIT']);
+    Livewire::test(TahunPelajaranSwitcher::class)
+        ->assertSet('canAccess', true);
+
+    // 3. Saat user beralih ke fokus peran PIC -> canAccess harus false dan blokir switchYear
+    session(['active_role' => 'PIC']);
+    Livewire::test(TahunPelajaranSwitcher::class)
+        ->assertSet('canAccess', false)
+        ->call('switchYear', (string) $tp2->id);
+
+    // Session tetap tp1 karena call switchYear ditolak saat mode PIC
+    expect(session('tahun_pelajaran_aktif'))->toBe($tp1->id);
+});
+

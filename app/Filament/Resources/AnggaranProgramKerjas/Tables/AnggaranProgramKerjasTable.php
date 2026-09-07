@@ -29,21 +29,32 @@ class AnggaranProgramKerjasTable
             ->query(
                 QueryUtils::applyAccessControl(ProgramKerja::query()->with('anggaranProgramKerja')->orderBy('nama_program_kerja', 'asc'), null)
             )
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
-                )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . "</div>"
-            ))
+            ->description(function () use ($user) {
+                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                    ? null
+                    : $user->organizationId();
+
+                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+                $cacheKey = \App\Utils\Cache\CacheStd::key('anggaran_program_kerja_table_grand_total', $orgId ?? 'all', $version);
+
+                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
+                    return BudgetStat::getGrandTotalOwnerUnit([
+                        'organization_id' => $orgId,
+                    ]);
+                }, 15);
+
+                return new HtmlString(
+                    FormatAngkaJadiMataUang::rupiahHtml(
+                        amount: $grandTotal,
+                        label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
+                            ? 'Total Budget Seluruh Unit'
+                            : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
+                    )
+                        . "<div style='margin-top:6px;'>"
+                        . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
+                        . "</div>"
+                );
+            })
             ->columns([
                 StatusKepemilikanText::textColumn($user),
                 TextColumn::make('nama_program_kerja')
@@ -52,7 +63,7 @@ class AnggaranProgramKerjasTable
                     ->wrap()
                     ->sortable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
                     ->money('IDR')
                     ->label('Budget')
                     ->html()
@@ -99,7 +110,7 @@ class AnggaranProgramKerjasTable
                     )
                     ->visible(
                         fn($record) =>
-                        is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                        $record->anggaranProgramKerja->isEmpty()
                             && ((in_array($record->id_organization, auth()->user()->organizationIds()) && auth()->user()->hasRole('UNIT')) || auth()->user()->hasRole('PIC'))
                     )
                     ->hidden(
@@ -120,14 +131,14 @@ class AnggaranProgramKerjasTable
                     ->label('Ubah budget')
                     ->icon('heroicon-m-banknotes')
                     ->url(fn($record) => route('filament.admin.resources.anggaran-program-kerjas.edit', [
-                        'record' => AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'),
+                        'record' => $record->anggaranProgramKerja->first()?->id,
                     ]))
                     ->visible(
                         fn($record) =>
                         // 1. OWNERSHIP CHECK: Only the Unit that owns the program can edit
                         (in_array($record->id_organization, auth()->user()->organizationIds()) || auth()->user()->hasRole('PIC'))
                             // 2. EXISTING CHECK: Only show if the Anggaran record actually exists
-                            && ! is_null(AnggaranProgramKerja::where('id_program_kerja', $record->id)->value('id'))
+                            && $record->anggaranProgramKerja->isNotEmpty()
                     )
                     ->hidden(
                         fn($record) => in_array(

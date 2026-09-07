@@ -21,6 +21,7 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Notifications\Notification;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -35,6 +36,15 @@ class ApprovalProgramKerjasTable
         $isPlh = $user?->hasRole('PLH');
 
         $baseQuery = QueryUtils::applyAccessControl(ProgramKerja::query(), null)
+            ->with([
+                'organization',
+                'kategoriOutcome.penjadwalanKategori',
+                'tanggalPelaksanaanKegiatan.sasaranPeserta',
+                'tanggalPelaksanaanKegiatan.biWeeklyDates',
+                'anggaranProgramKerja',
+                'aktor.peran',
+                'aktor.employee',
+            ])
             ->where(function ($query) use ($isPlh) {
                 if ($isPlh) {
                     $query->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
@@ -72,7 +82,7 @@ class ApprovalProgramKerjasTable
                 ValidasiJadwalText::textColumn($user),
 
                 TextColumn::make('nama_program_kerja')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record))
 
                     ->label('Nama project')
                     ->searchable(),
@@ -81,7 +91,7 @@ class ApprovalProgramKerjasTable
                     ->label('Budget project')
                     ->default(0)
                     ->money('IDR')
-                    ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
                     ->html(),
 
                 // TextColumn::make('tanggal_mulai_rentang_program')
@@ -177,9 +187,7 @@ class ApprovalProgramKerjasTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->relationship('organization', 'nama_organization'),
+                OrganizationSelectFilter::make(),
             ])
             ->recordUrl(null)
             ->recordActions([

@@ -1,0 +1,1023 @@
+<?php
+
+namespace App\Services\Notification;
+
+use App\Enums\ReviewNoteStatus;
+use App\Enums\StatusActiveEvent;
+use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusPerencanaan;
+use App\Enums\StatusRevisi;
+use App\Filament\Pages\Honor\ApprovalHonorKeuangan;
+use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
+use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Models\ApprovalLpj;
+use App\Models\ApprovalProposal;
+use App\Models\BalasanRevisiProgramKerja;
+use App\Models\HonorNonEkskur;
+use App\Models\PengajuanHonor;
+use App\Models\PengajuanPencairanAnggaran;
+use App\Models\PenjadwalanAktivitasApproval;
+use App\Models\ProgramKerja;
+use App\Models\RevisiProgramKerja;
+use App\Models\ReviewNote;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\User;
+use App\Services\ReviewNotes\ReviewNoteService;
+use App\Utils\Database\QueryUtils;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
+class NotificationHubService
+{
+    /**
+     * Cache TTL in seconds for notifications.
+     */
+    protected const CACHE_TTL_SECONDS = 30;
+
+    /**
+     * Hitung jumlah total dan per-kategori notifikasi untuk user saat ini.
+     */
+    public function getCounts(?User $user = null): array
+    {
+        $user ??= Auth::user();
+        if (! $user) {
+            return [
+                'total' => 0,
+                'approval' => 0,
+                'review' => 0,
+                'revision' => 0,
+                'reminder' => 0,
+            ];
+        }
+
+        $items = $this->getItems($user, 'all');
+
+        $approval = $items->where('category', 'approval')->count();
+        $review = $items->where('category', 'review')->count();
+        $revision = $items->where('category', 'revision')->count();
+        $reminder = $items->where('category', 'reminder')->count();
+
+        return [
+            'total' => $items->count(),
+            'approval' => $approval,
+            'review' => $review,
+            'revision' => $revision,
+            'reminder' => $reminder,
+        ];
+    }
+
+    /**
+     * Ambil daftar notifikasi untuk user saat ini berdasarkan kategori dengan caching terpusat.
+     */
+    public function getItems(?User $user = null, string $category = 'all'): Collection
+    {
+        $user ??= Auth::user();
+        if (! $user) {
+            return collect();
+        }
+
+        $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role', 'ALL');
+        $orgId = $user->organizationId() ?? 0;
+        $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}";
+
+        $allItems = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($user) {
+            return $this->getApprovalItems($user)
+                ->concat($this->getReviewItems($user))
+                ->concat($this->getRevisionItems($user))
+                ->concat($this->getReminderItems($user))
+                ->sortByDesc(fn ($item) => $item['timestamp'] ?? Carbon::minValue())
+                ->values()
+                ->take(50);
+        });
+
+        if ($category === 'all') {
+            return $allItems;
+        }
+
+        return $allItems->where('category', $category)->values();
+    }
+
+    /**
+     * Kategori 1: Persetujuan (Approvals)
+     */
+    public function getApprovalItems(User $user): Collection
+    {
+        $items = collect();
+
+        // 1. Program Kerja Diajukan (KEPALA_UNIT, PLH, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja')) {
+            $prokerQuery = ProgramKerja::query()
+                ->where('status_approval', StatusApproval::DIAJUKAN)
+                ->with(['organization']);
+
+            QueryUtils::applyAccessControl($prokerQuery);
+
+            foreach ($prokerQuery->latest('updated_at')->take(15)->get() as $p) {
+                $items->push([
+                    'id' => "proker-diajukan-{$p->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Program Kerja',
+                    'title' => $p->nama_program_kerja ?? 'Program Kerja',
+                    'subtitle' => 'Unit: ' . ($p->organization->nama_organization ?? '-'),
+                    'status_label' => 'Menunggu Approval',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-folder',
+                    'timestamp' => $p->updated_at ?? now(),
+                    'date' => $this->formatDate($p->updated_at),
+                    'url' => ProgramKerjaResource::getUrl('view', ['record' => $p->id]),
+                    'action_label' => 'Review Proker',
+                ]);
+            }
+        }
+
+        // 2. Project Report Diajukan (KEPALA_UNIT, PLH, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja') && Schema::hasTable('approval_project_report')) {
+            $reportQuery = ProgramKerja::query()
+                ->whereHas('approvalProjectReport', function ($q) use ($user) {
+                    $q->where('status_report', 1);
+                    if ($user->hasRole('KEPALA_UNIT') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                        $q->where('status_approved', StatusApproval::DIAJUKAN);
+                    } elseif ($user->hasRole('PLH') && ! $user->hasRole('SUPER_ADMIN')) {
+                        $q->where('status_approved', StatusApproval::DIAJUKAN_KE_PLH);
+                    } else {
+                        $q->whereIn('status_approved', [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH]);
+                    }
+                })
+                ->with(['organization', 'approvalProjectReport']);
+
+            QueryUtils::applyAccessControl($reportQuery);
+
+            foreach ($reportQuery->latest('updated_at')->take(15)->get() as $r) {
+                $items->push([
+                    'id' => "project-report-diajukan-{$r->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Laporan Project',
+                    'title' => $r->nama_program_kerja ?? 'Laporan Project',
+                    'subtitle' => 'Unit: ' . ($r->organization->nama_organization ?? '-'),
+                    'status_label' => 'Laporan Diajukan',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-document-chart-bar',
+                    'timestamp' => $r->updated_at ?? now(),
+                    'date' => $this->formatDate($r->updated_at),
+                    'url' => ProgramKerjaResource::getUrl('view-project-report', ['record' => $r->id]),
+                    'action_label' => 'Review Laporan',
+                ]);
+            }
+        }
+
+        // 3. Proposal Event Diajukan (KEPALA_UNIT, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+            $propQuery = ApprovalProposal::query()
+                ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
+                ->with([
+                    'tanggalPelaksanaanKegiatan.employee',
+                    'programKerja.organization',
+                ]);
+
+            if (! $user->hasRole('SUPER_ADMIN') && $user->organizationIds()) {
+                $propQuery->whereHas('programKerja', fn ($q) => $q->whereIn('id_organization', $user->organizationIds()));
+            }
+
+            foreach ($propQuery->latest('updated_at')->take(15)->get() as $prop) {
+                $tpk = $prop->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "prop-diajukan-{$prop->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Proposal Event',
+                    'title' => $tpk->nama_kegiatan ?? 'Proposal Event',
+                    'subtitle' => 'Unit: ' . ($prop->programKerja?->organization?->nama_organization ?? '-') . ' • PIC: ' . ($tpk?->employee?->nama ?? '-'),
+                    'status_label' => 'Proposal Diajukan',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-document-text',
+                    'timestamp' => $prop->updated_at ?? now(),
+                    'date' => $this->formatDate($prop->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Review Proposal',
+                ]);
+            }
+        }
+
+        // 4. Budget Proposal Diajukan (KEUANGAN, SUPER_ADMIN)
+        if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+            $budgetQuery = ApprovalProposal::query()
+                ->whereIn('status_approved', StatusApprovalProposal::pendingFinance())
+                ->with([
+                    'tanggalPelaksanaanKegiatan.employee',
+                    'programKerja.organization',
+                ]);
+
+            foreach ($budgetQuery->latest('updated_at')->take(15)->get() as $bp) {
+                $tpk = $bp->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "budget-proposal-{$bp->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Proposal Anggaran',
+                    'title' => $tpk->nama_kegiatan ?? 'Proposal Anggaran',
+                    'subtitle' => 'Unit: ' . ($bp->programKerja?->organization?->nama_organization ?? '-') . ' • Status: Menunggu Keuangan',
+                    'status_label' => 'Approval Anggaran',
+                    'status_color' => 'info',
+                    'icon' => 'heroicon-o-banknotes',
+                    'timestamp' => $bp->updated_at ?? now(),
+                    'date' => $this->formatDate($bp->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Verifikasi Anggaran',
+                ]);
+            }
+        }
+
+        // 5. Perencanaan Diajukan (KEPALA_UNIT, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+            $perencanaanQuery = TanggalFrekuensiPelaksanaanProject::query()
+                ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
+                ->with([
+                    'tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'employee',
+                ]);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                QueryUtils::applyAccessControl($perencanaanQuery, 'tanggalPelaksanaanKegiatan.programKerja');
+            }
+
+            foreach ($perencanaanQuery->latest('submitted_at')->take(15)->get() as $per) {
+                $items->push([
+                    'id' => "perencanaan-submitted-{$per->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Fase Perencanaan',
+                    'title' => $per->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Perencanaan Event',
+                    'subtitle' => 'PIC: ' . ($per->employee?->nama ?? '-') . ' • Unit: ' . ($per->tanggalPelaksanaanKegiatan?->programKerja?->organization?->nama_organization ?? '-'),
+                    'status_label' => 'Perencanaan Diajukan',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-clipboard-document-check',
+                    'timestamp' => $per->submitted_at ?? $per->updated_at ?? now(),
+                    'date' => $this->formatDate($per->submitted_at ?? $per->updated_at),
+                    'url' => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $per->id]),
+                    'action_label' => 'Review Perencanaan',
+                ]);
+            }
+        }
+
+        // 6. Pencairan Anggaran Diajukan (KEUANGAN, SUPER_ADMIN)
+        if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('pengajuan_pencairan_anggarans')) {
+            $cairQuery = PengajuanPencairanAnggaran::query()
+                ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                ->with([
+                    'tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalPelaksanaanKegiatan.employee',
+                ]);
+
+            foreach ($cairQuery->latest('submitted_at')->take(15)->get() as $c) {
+                $tpk = $c->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "pencairan-diajukan-{$c->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Pencairan Anggaran',
+                    'title' => $tpk->nama_kegiatan ?? 'Permohonan Pencairan',
+                    'subtitle' => 'Unit: ' . ($tpk?->programKerja?->organization?->nama_organization ?? '-') . ' • PIC: ' . ($tpk?->employee?->nama ?? '-'),
+                    'status_label' => 'Pencairan Diajukan',
+                    'status_color' => 'info',
+                    'icon' => 'heroicon-o-currency-dollar',
+                    'timestamp' => $c->submitted_at ?? $c->updated_at ?? now(),
+                    'date' => $this->formatDate($c->submitted_at ?? $c->updated_at),
+                    'url' => PengajuanPencairanAnggaranResource::getUrl('index', ['activeTab' => 'Submitted']),
+                    'action_label' => 'Proses Pencairan',
+                ]);
+            }
+        }
+
+        // 7. LPJ Diajukan (KEPALA_UNIT, KEUANGAN, PLH, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('approval_lpj')) {
+            $lpjQuery = ApprovalLpj::query()
+                ->with([
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalFrekuensi.employee',
+                ]);
+
+            if ($user->hasRole('KEPALA_UNIT') && ! $user->hasRole(['KEUANGAN', 'PLH', 'SUPER_ADMIN'])) {
+                $lpjQuery->where('status_approved', StatusApprovalProposal::DIAJUKAN);
+                if ($user->organizationIds()) {
+                    $lpjQuery->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn ($q) => $q->whereIn('id_organization', $user->organizationIds()));
+                }
+            } elseif ($user->hasRole('KEUANGAN') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $lpjQuery->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+            } elseif ($user->hasRole('PLH') && ! $user->hasRole('SUPER_ADMIN')) {
+                $lpjQuery->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR);
+            } else {
+                $lpjQuery->whereIn('status_approved', [
+                    StatusApprovalProposal::DIAJUKAN,
+                    StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                    StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                ]);
+            }
+
+            foreach ($lpjQuery->latest('updated_at')->take(15)->get() as $lpj) {
+                $freq = $lpj->tanggalFrekuensi;
+                $tpk = $freq?->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "lpj-diajukan-{$lpj->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Persetujuan LPJ',
+                    'title' => $tpk->nama_kegiatan ?? 'Laporan Pertanggungjawaban',
+                    'subtitle' => 'Unit: ' . ($tpk?->programKerja?->organization?->nama_organization ?? '-') . ' • PIC: ' . ($freq?->employee?->nama ?? '-'),
+                    'status_label' => $lpj->status_approved?->getLabel() ?? 'LPJ Diajukan',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-document-check',
+                    'timestamp' => $lpj->updated_at ?? now(),
+                    'date' => $this->formatDate($lpj->updated_at),
+                    'url' => $freq ? TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $freq->id]) : '#',
+                    'action_label' => 'Review LPJ',
+                ]);
+            }
+        }
+
+        // 8. Honor Diajukan (KEPALA_UNIT & KEUANGAN, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
+            if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN'])) {
+                $honorUnitQuery = HonorNonEkskur::query()
+                    ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee', 'pengajuanHonor'])
+                    ->whereHas('pengajuanHonor', function ($q) {
+                        $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                            ->whereNotNull('submitted_at');
+                    });
+
+                if (! $user->hasRole('SUPER_ADMIN')) {
+                    QueryUtils::applyAccessControl($honorUnitQuery, 'tanggalPelaksanaanKegiatan.programKerja');
+                }
+
+                foreach ($honorUnitQuery->take(15)->get() as $hn) {
+                    $tpk = $hn->tanggalPelaksanaanKegiatan;
+                    $items->push([
+                        'id' => "honor-unit-{$hn->id}",
+                        'category' => 'approval',
+                        'type_label' => 'Honor Bina Prestasi',
+                        'title' => $tpk->nama_kegiatan ?? 'Pengajuan Honor',
+                        'subtitle' => 'Penerima: ' . ($hn->employee?->nama ?? '-') . ' • Unit: ' . ($tpk?->programKerja?->organization?->nama_organization ?? '-'),
+                        'status_label' => 'Menunggu Approval Kepala Unit',
+                        'status_color' => 'warning',
+                        'icon' => 'heroicon-o-identification',
+                        'timestamp' => $hn->pengajuanHonor?->submitted_at ?? $hn->updated_at ?? now(),
+                        'date' => $this->formatDate($hn->pengajuanHonor?->submitted_at ?? $hn->updated_at),
+                        'url' => url('/admin/approval-honor-kepala-unit'),
+                        'action_label' => 'Review Honor',
+                    ]);
+                }
+            }
+
+            if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN'])) {
+                $honorKeuQuery = PengajuanHonor::query()
+                    ->with('honorable')
+                    ->whereHas('honorable')
+                    ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                    ->latest('approved_at');
+
+                foreach ($honorKeuQuery->take(15)->get() as $hk) {
+                    $items->push([
+                        'id' => "honor-keu-{$hk->id}",
+                        'category' => 'approval',
+                        'type_label' => 'Approval Honor Keuangan',
+                        'title' => $hk->kegiatan ?? 'Honor Menunggu Keuangan',
+                        'subtitle' => 'Nominal: Rp ' . number_format((float) $hk->total_amount, 0, ',', '.'),
+                        'status_label' => 'Disetujui Unit, Menunggu Finance',
+                        'status_color' => 'info',
+                        'icon' => 'heroicon-o-banknotes',
+                        'timestamp' => $hk->approved_at ?? $hk->updated_at ?? now(),
+                        'date' => $this->formatDate($hk->approved_at ?? $hk->updated_at),
+                        'url' => url('/admin/approval-honor-keuangan'),
+                        'action_label' => 'Proses Honor',
+                    ]);
+                }
+            }
+        }
+
+        // 9. Undangan Aktivitas Penjadwalan
+        if ($user->organizationId() && Schema::hasTable('penjadwalan_aktivitas_approvals')) {
+            $actQuery = PenjadwalanAktivitasApproval::query()
+                ->whereHas('activity')
+                ->with(['activity.unit', 'activity.kategori_relation'])
+                ->where('status', 'pending')
+                ->where('unit_id', $user->organizationId());
+
+            foreach ($actQuery->latest()->take(10)->get() as $act) {
+                $items->push([
+                    'id' => "act-approval-{$act->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Undangan Kolaborasi',
+                    'title' => $act->activity?->nama ?? 'Aktivitas Kolaborasi',
+                    'subtitle' => 'Dari Unit: ' . ($act->activity?->unit?->nama_organization ?? '-'),
+                    'status_label' => 'Undangan Kegiatan',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-calendar-days',
+                    'timestamp' => $act->created_at ?? now(),
+                    'date' => $this->formatDate($act->created_at),
+                    'url' => route('go.penjadwalan'),
+                    'action_label' => 'Buka Penjadwalan',
+                ]);
+            }
+        }
+
+        // 10. Deaktivasi Event Diajukan (KEPALA_UNIT, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+            $deactQuery = TanggalPelaksanaanKegiatan::query()
+                ->where('is_active', StatusActiveEvent::NEED_APPROVAL)
+                ->with(['programKerja.organization', 'employee']);
+
+            if (! $user->hasRole('SUPER_ADMIN') && $user->organizationIds()) {
+                $deactQuery->whereHas('programKerja', fn ($q) => $q->whereIn('id_organization', $user->organizationIds()));
+            }
+
+            foreach ($deactQuery->latest('updated_at')->take(10)->get() as $deact) {
+                $items->push([
+                    'id' => "deact-need-approval-{$deact->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Permohonan Nonaktif Event',
+                    'title' => $deact->nama_kegiatan ?? 'Permohonan Nonaktif',
+                    'subtitle' => 'Diajukan oleh PIC: ' . ($deact->employee?->nama ?? '-'),
+                    'status_label' => 'Menunggu Persetujuan Nonaktif',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-no-symbol',
+                    'timestamp' => $deact->updated_at ?? now(),
+                    'date' => $this->formatDate($deact->updated_at),
+                    'url' => url('/admin/nonaktif-event'),
+                    'action_label' => 'Review Nonaktif',
+                ]);
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Kategori 2: Catatan & Diskusi (Reviews)
+     */
+    public function getReviewItems(User $user): Collection
+    {
+        $items = collect();
+
+        // 1. Unified Review Notes: Unread Replies & Pending Revisions
+        if (Schema::hasTable('review_notes')) {
+            try {
+                $reviewService = app(ReviewNoteService::class);
+                $unreadReplies = $reviewService->getUnreadRepliesForUser($user);
+                foreach ($unreadReplies->take(15) as $note) {
+                    $url = $this->resolveNotableUrl($note);
+                    $items->push([
+                        'id' => "review-note-reply-{$note->id}",
+                        'category' => 'review',
+                        'type_label' => 'Balasan Diskusi',
+                        'title' => $this->getNotableTitle($note),
+                        'subtitle' => 'Oleh: ' . ($note->user?->name ?? 'User') . ' • ' . \Illuminate\Support\Str::limit($note->note, 60),
+                        'status_label' => 'Balasan Baru',
+                        'status_color' => 'info',
+                        'icon' => 'heroicon-o-chat-bubble-left-right',
+                        'timestamp' => $note->created_at ?? now(),
+                        'date' => $this->formatDate($note->created_at),
+                        'url' => $url,
+                        'action_label' => 'Buka Diskusi',
+                    ]);
+                }
+
+                $pendingRevisions = $reviewService->getPendingRevisionsForUser($user);
+                foreach ($pendingRevisions->take(15) as $note) {
+                    $url = $this->resolveNotableUrl($note);
+                    $items->push([
+                        'id' => "review-note-pending-{$note->id}",
+                        'category' => 'review',
+                        'type_label' => 'Catatan Review Terbuka',
+                        'title' => $this->getNotableTitle($note),
+                        'subtitle' => 'Catatan: ' . \Illuminate\Support\Str::limit($note->note, 60),
+                        'status_label' => 'Perlu Ditindaklanjuti',
+                        'status_color' => 'warning',
+                        'icon' => 'heroicon-o-chat-bubble-bottom-center-text',
+                        'timestamp' => $note->created_at ?? now(),
+                        'date' => $this->formatDate($note->created_at),
+                        'url' => $url,
+                        'action_label' => 'Lihat Catatan',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // Graceful fallback
+            }
+        }
+
+        // 2. Balasan Revisi PLH (PLH, SUPER_ADMIN)
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN']) && Schema::hasTable('balasan_revisi_program_kerja') && Schema::hasTable('revisi_program_kerja')) {
+            $balasanPlh = BalasanRevisiProgramKerja::query()
+                ->with(['revisiProgramKerja.programKerja.organization', 'user'])
+                ->where('status', 1)
+                ->where('created_by', '!=', $user->id)
+                ->whereHas('revisiProgramKerja', fn ($q) => $q->where('id_user', $user->id));
+
+            foreach ($balasanPlh->latest()->take(10)->get() as $b) {
+                $pk = $b->revisiProgramKerja?->programKerja;
+                $items->push([
+                    'id' => "balasan-plh-{$b->id}",
+                    'category' => 'review',
+                    'type_label' => 'Balasan Revisi Proker',
+                    'title' => $pk->nama_program_kerja ?? 'Program Kerja',
+                    'subtitle' => 'Balasan dari: ' . ($b->user?->name ?? 'PIC') . ' • Unit: ' . ($pk?->organization?->nama_organization ?? '-'),
+                    'status_label' => 'Balasan Belum Dibaca',
+                    'status_color' => 'info',
+                    'icon' => 'heroicon-o-chat-bubble-oval-left-ellipsis',
+                    'timestamp' => $b->created_at ?? now(),
+                    'date' => $this->formatDate($b->created_at),
+                    'url' => $pk ? ProgramKerjaResource::getUrl('view', ['record' => $pk->id]) : '#',
+                    'action_label' => 'Lihat Balasan',
+                ]);
+            }
+        }
+
+        // 3. Balasan Revisi Kepala Unit (KEPALA_UNIT, SUPER_ADMIN)
+        if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('balasan_revisi_program_kerja') && Schema::hasTable('revisi_program_kerja')) {
+            $balasanKu = BalasanRevisiProgramKerja::query()
+                ->with(['revisiProgramKerja.programKerja.organization', 'user'])
+                ->where('status', 1)
+                ->where('created_by', '!=', $user->id)
+                ->whereHas('revisiProgramKerja', fn ($q) => $q->where('id_user', $user->id));
+
+            foreach ($balasanKu->latest()->take(10)->get() as $b) {
+                $pk = $b->revisiProgramKerja?->programKerja;
+                $items->push([
+                    'id' => "balasan-ku-{$b->id}",
+                    'category' => 'review',
+                    'type_label' => 'Balasan Revisi Unit',
+                    'title' => $pk->nama_program_kerja ?? 'Program Kerja',
+                    'subtitle' => 'Balasan dari: ' . ($b->user?->name ?? 'PIC'),
+                    'status_label' => 'Balasan Baru',
+                    'status_color' => 'info',
+                    'icon' => 'heroicon-o-chat-bubble-oval-left-ellipsis',
+                    'timestamp' => $b->created_at ?? now(),
+                    'date' => $this->formatDate($b->created_at),
+                    'url' => $pk ? ProgramKerjaResource::getUrl('view', ['record' => $pk->id]) : '#',
+                    'action_label' => 'Lihat Balasan',
+                ]);
+            }
+        }
+
+        // 4. Revisi Program Kerja Aktif (PIC, UNIT, KEPALA_UNIT)
+        if ($user->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('revisi_program_kerja')) {
+            $revQuery = RevisiProgramKerja::query()
+                ->with(['programKerja.organization', 'user'])
+                ->whereDoesntHave('balasanRevisiProgramKerja', fn ($q) => $q->where('created_by', $user->id))
+                ->whereIn('status_revisi', [StatusRevisi::Aktif, StatusRevisi::CatatanExecutiveDirector]);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                QueryUtils::applyAccessControl($revQuery, 'programKerja');
+            }
+
+            foreach ($revQuery->latest()->take(10)->get() as $rev) {
+                $pk = $rev->programKerja;
+                $items->push([
+                    'id' => "revisi-proker-{$rev->id}",
+                    'category' => 'review',
+                    'type_label' => 'Revisi Program Kerja',
+                    'title' => $pk->nama_program_kerja ?? 'Program Kerja',
+                    'subtitle' => 'Dari: ' . ($rev->user?->name ?? 'Reviewer') . ' • ' . \Illuminate\Support\Str::limit($rev->catatan, 60),
+                    'status_label' => 'Perlu Revisi',
+                    'status_color' => 'warning',
+                    'icon' => 'heroicon-o-pencil-square',
+                    'timestamp' => $rev->created_at ?? now(),
+                    'date' => $this->formatDate($rev->created_at),
+                    'url' => $pk ? ProgramKerjaResource::getUrl('view', ['record' => $pk->id]) : '#',
+                    'action_label' => 'Lihat Revisi',
+                ]);
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Kategori 3: Perlu Perbaikan / Ditolak (Revisions / Rejected)
+     */
+    public function getRevisionItems(User $user): Collection
+    {
+        $items = collect();
+
+        // 1. Program Kerja Ditolak (PIC, UNIT, KEPALA_UNIT)
+        if ($user->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja')) {
+            $prokerReject = ProgramKerja::query()
+                ->whereIn('status_approval', StatusApproval::showInRejectedNotification())
+                ->with('organization');
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                QueryUtils::applyAccessControl($prokerReject);
+            }
+
+            foreach ($prokerReject->latest('updated_at')->take(10)->get() as $p) {
+                $items->push([
+                    'id' => "proker-ditolak-{$p->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Program Kerja Ditolak',
+                    'title' => $p->nama_program_kerja ?? 'Program Kerja',
+                    'subtitle' => 'Unit: ' . ($p->organization->nama_organization ?? '-'),
+                    'status_label' => 'Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-x-circle',
+                    'timestamp' => $p->updated_at ?? now(),
+                    'date' => $this->formatDate($p->updated_at),
+                    'url' => ProgramKerjaResource::getUrl('edit', ['record' => $p->id]),
+                    'action_label' => 'Perbaiki Proker',
+                ]);
+            }
+        }
+
+        // 2. Project Report Ditolak (PIC, UNIT)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'UNIT', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja') && Schema::hasTable('approval_project_report')) {
+            $reportReject = ProgramKerja::query()
+                ->whereHas('approvalProjectReport', fn ($q) => $q->whereIn('status_approved', [
+                    StatusApproval::DIREJECT_KEPALA_UNIT,
+                    StatusApproval::DIREJECT_PLH,
+                ]))
+                ->with(['organization', 'approvalProjectReport']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                QueryUtils::applyAccessControl($reportReject);
+            }
+
+            foreach ($reportReject->latest('updated_at')->take(10)->get() as $r) {
+                $items->push([
+                    'id' => "report-ditolak-{$r->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Laporan Project Ditolak',
+                    'title' => $r->nama_program_kerja ?? 'Laporan Project',
+                    'subtitle' => 'Unit: ' . ($r->organization->nama_organization ?? '-'),
+                    'status_label' => 'Laporan Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-x-circle',
+                    'timestamp' => $r->updated_at ?? now(),
+                    'date' => $this->formatDate($r->updated_at),
+                    'url' => ProgramKerjaResource::getUrl('view-project-report', ['record' => $r->id]),
+                    'action_label' => 'Periksa Laporan',
+                ]);
+            }
+        }
+
+        // 3. Proposal Event Ditolak (PIC, PIC_EVENT, KEPALA_UNIT)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal')) {
+            $propReject = ApprovalProposal::query()
+                ->whereIn('status_approved', [
+                    StatusApprovalProposal::DIREJECT_FINANCE,
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                ])
+                ->with(['programKerja.organization', 'tanggalPelaksanaanKegiatan.employee']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                QueryUtils::applyAccessControl($propReject, 'programKerja');
+            }
+
+            foreach ($propReject->latest('updated_at')->take(10)->get() as $prop) {
+                $tpk = $prop->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "prop-ditolak-{$prop->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Proposal Event Ditolak',
+                    'title' => $tpk->nama_kegiatan ?? 'Proposal Event',
+                    'subtitle' => 'Ditolak oleh: ' . ($prop->status_approved?->getLabel() ?? 'Approver'),
+                    'status_label' => 'Proposal Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-exclamation-triangle',
+                    'timestamp' => $prop->updated_at ?? now(),
+                    'date' => $this->formatDate($prop->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Lihat Alasan',
+                ]);
+            }
+        }
+
+        // 4. Perencanaan Ditolak (PIC_EVENT)
+        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+            $perReject = TanggalFrekuensiPelaksanaanProject::query()
+                ->where('status_perencanaan', StatusPerencanaan::REJECTED)
+                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $perReject->where('id_employee', $user->employee->id);
+            }
+
+            foreach ($perReject->latest('updated_at')->take(10)->get() as $per) {
+                $items->push([
+                    'id' => "perencanaan-ditolak-{$per->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Perencanaan Ditolak',
+                    'title' => $per->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Fase Perencanaan',
+                    'subtitle' => 'Perencanaan event ditolak oleh Kepala Unit',
+                    'status_label' => 'Perlu Perbaikan',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-x-circle',
+                    'timestamp' => $per->updated_at ?? now(),
+                    'date' => $this->formatDate($per->updated_at),
+                    'url' => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $per->id]),
+                    'action_label' => 'Perbaiki Perencanaan',
+                ]);
+            }
+        }
+
+        // 5. Pencairan Ditolak (PIC_EVENT)
+        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('pengajuan_pencairan_anggarans')) {
+            $cairReject = PengajuanPencairanAnggaran::query()
+                ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
+                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalPelaksanaanKegiatan.employee']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $cairReject->whereHas('tanggalPelaksanaanKegiatan', fn ($q) => $q->where('id_employee', $user->employee->id));
+            }
+
+            foreach ($cairReject->latest('rejected_at')->take(10)->get() as $c) {
+                $tpk = $c->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "pencairan-ditolak-{$c->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Pencairan Dana Ditolak',
+                    'title' => $tpk->nama_kegiatan ?? 'Pengajuan Pencairan',
+                    'subtitle' => 'Ditolak oleh Keuangan',
+                    'status_label' => 'Pencairan Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-banknotes',
+                    'timestamp' => $c->rejected_at ?? $c->updated_at ?? now(),
+                    'date' => $this->formatDate($c->rejected_at ?? $c->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Periksa Pencairan',
+                ]);
+            }
+        }
+
+        // 6. LPJ Ditolak (PIC_EVENT)
+        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('approval_lpj')) {
+            $lpjReject = ApprovalLpj::query()
+                ->whereIn('status_approved', [
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                    StatusApprovalProposal::DIREJECT_FINANCE,
+                ])
+                ->with(['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalFrekuensi.employee']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $lpjReject->whereHas('tanggalFrekuensi', fn ($q) => $q->where('id_employee', $user->employee->id));
+            }
+
+            foreach ($lpjReject->latest('updated_at')->take(10)->get() as $lpj) {
+                $freq = $lpj->tanggalFrekuensi;
+                $tpk = $freq?->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "lpj-ditolak-{$lpj->id}",
+                    'category' => 'revision',
+                    'type_label' => 'LPJ Ditolak',
+                    'title' => $tpk->nama_kegiatan ?? 'Laporan Pertanggungjawaban',
+                    'subtitle' => 'Status: ' . ($lpj->status_approved?->getLabel() ?? 'Ditolak'),
+                    'status_label' => 'LPJ Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-document-minus',
+                    'timestamp' => $lpj->updated_at ?? now(),
+                    'date' => $this->formatDate($lpj->updated_at),
+                    'url' => $freq ? TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $freq->id]) : '#',
+                    'action_label' => 'Perbaiki LPJ',
+                ]);
+            }
+        }
+
+        // 7. Honor Ditolak (PIC_EVENT)
+        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
+            $honorReject = HonorNonEkskur::query()
+                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee', 'pengajuanHonor'])
+                ->whereHas('pengajuanHonor', fn ($q) => $q->whereIn('status_approval', [
+                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                    StatusApprovalProposal::DIREJECT_FINANCE,
+                ]));
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $honorReject->whereHas('tanggalPelaksanaanKegiatan', fn ($q) => $q->where('id_employee', $user->employee->id));
+            }
+
+            foreach ($honorReject->take(10)->get() as $hn) {
+                $tpk = $hn->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "honor-ditolak-{$hn->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Honor Ditolak',
+                    'title' => $tpk->nama_kegiatan ?? 'Honor Bina Prestasi',
+                    'subtitle' => 'Pengajuan honor ditolak untuk: ' . ($hn->employee?->nama ?? '-'),
+                    'status_label' => 'Honor Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-x-circle',
+                    'timestamp' => $hn->updated_at ?? now(),
+                    'date' => $this->formatDate($hn->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Lihat Honor',
+                ]);
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Kategori 4: Pengingat & SLA (Reminders)
+     */
+    public function getReminderItems(User $user): Collection
+    {
+        $items = collect();
+
+        // 1. Deadline Submit LPJ (PIC, PIC_EVENT)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+            $employeeId = $user->employee->id;
+            $now = now();
+
+            $lpjDeadlineQuery = TanggalFrekuensiPelaksanaanProject::query()
+                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee'])
+                ->whereNotNull('pelaksanaan_submitted_at')
+                ->where(function ($q) {
+                    $q->whereNull('lpj_submitted_at')
+                        ->orWhereHas('approvalLpj', function ($sq) {
+                            $sq->whereIn('status_approved', StatusApprovalProposal::rejected());
+                        });
+                });
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $lpjDeadlineQuery->where(function ($q) use ($employeeId) {
+                    $q->where('id_employee', $employeeId)
+                        ->orWhereHas('tanggalPelaksanaanKegiatan', function ($sq) use ($employeeId) {
+                            $sq->where('id_employee', $employeeId);
+                        });
+                });
+            }
+
+            foreach ($lpjDeadlineQuery->take(10)->get() as $freq) {
+                if (! $freq->tanggal_selesai) {
+                    continue;
+                }
+
+                $tglSelesai = Carbon::parse($freq->tanggal_selesai)->endOfDay();
+                $deadline = $tglSelesai->copy()->addDays(30);
+
+                if ($now->isAfter($deadline)) {
+                    $diff = $deadline->diffInDays($now);
+                    $badgeText = "Terlewat {$diff} hari";
+                    $badgeColor = 'danger';
+                } else {
+                    $diff = $now->diffInDays($deadline);
+                    $badgeText = "Sisa {$diff} hari";
+                    $badgeColor = ($diff <= 5) ? 'warning' : 'info';
+                }
+
+                $tpk = $freq->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "reminder-lpj-{$freq->id}",
+                    'category' => 'reminder',
+                    'type_label' => 'Pengingat Submit LPJ',
+                    'title' => $tpk->nama_kegiatan ?? 'Event Selesai',
+                    'subtitle' => 'Batas waktu submit LPJ: ' . $deadline->format('d M Y') . ' (' . $badgeText . ')',
+                    'status_label' => $badgeText,
+                    'status_color' => $badgeColor,
+                    'icon' => 'heroicon-o-clock',
+                    'timestamp' => $deadline,
+                    'date' => 'Deadline: ' . $deadline->format('d M Y'),
+                    'url' => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $freq->id]),
+                    'action_label' => 'Submit LPJ',
+                ]);
+            }
+        }
+
+        // 2. Proposal Tereskalasi (PLH, YAYASAN, SUPER_ADMIN)
+        if ($user->hasRole(['PLH', 'YAYASAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+            $escalatedQuery = ApprovalProposal::query()
+                ->with(['tanggalPelaksanaanKegiatan.employee', 'programKerja.organization']);
+
+            if ($user->hasRole('PLH') && ! $user->hasRole(['YAYASAN', 'SUPER_ADMIN'])) {
+                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingED());
+            } elseif ($user->hasRole('YAYASAN') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingYayasan());
+            } else {
+                $escalatedQuery->whereIn('status_approved', array_merge(
+                    StatusApprovalProposal::pendingED(),
+                    StatusApprovalProposal::pendingYayasan()
+                ));
+            }
+
+            foreach ($escalatedQuery->latest('updated_at')->take(10)->get() as $esc) {
+                $tpk = $esc->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "prop-escalated-{$esc->id}",
+                    'category' => 'reminder',
+                    'type_label' => 'Eskalasi Proposal Event',
+                    'title' => $tpk->nama_kegiatan ?? 'Proposal Tereskalasi',
+                    'subtitle' => 'Unit: ' . ($esc->programKerja?->organization?->nama_organization ?? '-') . ' • Menunggu Keputusan Pimpinan',
+                    'status_label' => 'Tereskalasi',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-arrow-trending-up',
+                    'timestamp' => $esc->updated_at ?? now(),
+                    'date' => $this->formatDate($esc->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Tinjau Eskalasi',
+                ]);
+            }
+        }
+
+        // 3. Hasil Deaktivasi Event untuk PIC (PIC, PIC_EVENT)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_pelaksanaan_kegiatan') && Schema::hasTable('catatan_nonaktif_events') && Schema::hasTable('balasan_catatan_nonaktif_events')) {
+            $deactResultQuery = TanggalPelaksanaanKegiatan::query()
+                ->where(function ($q) {
+                    $q->where('is_active', StatusActiveEvent::NON_ACTIVE)
+                        ->where('updated_at', '>=', now()->subDays(7));
+                })
+                ->orWhere(function ($q) {
+                    $q->where('is_active', StatusActiveEvent::ACTIVE)
+                        ->where('updated_at', '>=', now()->subDays(7))
+                        ->whereHas('catatanNonaktifEvents', function ($cc) {
+                            $cc->whereHas('balasanCatatanNonaktifEvent');
+                        });
+                })
+                ->with(['programKerja.organization', 'catatanNonaktifEvents']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $deactResultQuery->where('id_employee', $user->employee->id);
+            }
+
+            foreach ($deactResultQuery->latest('updated_at')->take(5)->get() as $res) {
+                $isApproved = ($res->is_active === StatusActiveEvent::NON_ACTIVE);
+                $items->push([
+                    'id' => "deact-result-{$res->id}",
+                    'category' => 'reminder',
+                    'type_label' => 'Status Nonaktif Event',
+                    'title' => $res->nama_kegiatan ?? 'Event Nonaktif',
+                    'subtitle' => 'Status: ' . ($isApproved ? 'Disetujui Nonaktif' : 'Ditolak Nonaktif'),
+                    'status_label' => $isApproved ? 'Nonaktif Disetujui' : 'Nonaktif Ditolak',
+                    'status_color' => $isApproved ? 'gray' : 'danger',
+                    'icon' => 'heroicon-o-information-circle',
+                    'timestamp' => $res->updated_at ?? now(),
+                    'date' => $this->formatDate($res->updated_at),
+                    'url' => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $res->id]),
+                    'action_label' => 'Lihat Event',
+                ]);
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Resolve target URL dari polymorphic entity ReviewNote.
+     */
+    protected function resolveNotableUrl(ReviewNote $note): string
+    {
+        $notable = $note->notable;
+        if (! $notable) {
+            return '#';
+        }
+
+        return match (true) {
+            $notable instanceof ProgramKerja => ProgramKerjaResource::getUrl('view', ['record' => $notable->id]),
+            $notable instanceof ApprovalProposal => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $notable->id_tanggal_pelaksanaan_kegiatan]),
+            $notable instanceof TanggalPelaksanaanKegiatan => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $notable->id]),
+            $notable instanceof TanggalFrekuensiPelaksanaanProject => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $notable->id]),
+            default => '#',
+        };
+    }
+
+    /**
+     * Dapatkan judul yang deskriptif dari polymorphic entity ReviewNote.
+     */
+    protected function getNotableTitle(ReviewNote $note): string
+    {
+        $notable = $note->notable;
+        if (! $notable) {
+            return 'Catatan Review';
+        }
+
+        return match (true) {
+            $notable instanceof ProgramKerja => $notable->nama_program_kerja ?? 'Program Kerja',
+            $notable instanceof ApprovalProposal => $notable->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Proposal Event',
+            $notable instanceof TanggalPelaksanaanKegiatan => $notable->nama_kegiatan ?? 'Event',
+            $notable instanceof TanggalFrekuensiPelaksanaanProject => $notable->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Periode Event',
+            default => 'Catatan Dokumen',
+        };
+    }
+
+    /**
+     * Format tanggal yang ramah dibaca.
+     */
+    protected function formatDate($date): string
+    {
+        if (! $date) {
+            return '-';
+        }
+
+        $c = Carbon::parse($date);
+        if ($c->isToday()) {
+            return 'Hari ini ' . $c->format('H:i');
+        }
+        if ($c->isYesterday()) {
+            return 'Kemarin ' . $c->format('H:i');
+        }
+        if ($c->diffInDays(now()) < 7) {
+            return $c->diffForHumans();
+        }
+
+        return $c->format('d M Y');
+    }
+}

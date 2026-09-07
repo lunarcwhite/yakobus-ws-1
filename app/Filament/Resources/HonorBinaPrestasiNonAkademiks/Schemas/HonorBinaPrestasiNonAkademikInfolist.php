@@ -63,7 +63,11 @@ class HonorBinaPrestasiNonAkademikInfolist
                         TextEntry::make('tanggal_pertemuan')
                             ->label('Tanggal Pertemuan')
                             ->hiddenLabel()
-                            ->date('d F Y')
+                            ->formatStateUsing(function ($state, $record) {
+                                if (!$state) return 'Belum ada pertemuan';
+                                $formatted = \Carbon\Carbon::parse($state)->translatedFormat('d F Y');
+                                return $record->waktu_pertemuan ? "{$formatted} ({$record->waktu_pertemuan})" : $formatted;
+                            })
                             ->placeholder('Belum ada pertemuan')
                             ->columnSpanFull(),
                     ])

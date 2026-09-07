@@ -31,19 +31,27 @@ class ApprovalProgramKerjaResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    protected static ?string $memoizedBadge = null;
+    protected static bool $badgeCalculated = false;
+
     public static function getNavigationBadge(): ?string
     {
+        if (static::$badgeCalculated) {
+            return static::$memoizedBadge;
+        }
+
+        static::$badgeCalculated = true;
         $user = auth()->user();
 
         if (! $user || ! $user->organizationId()) {
-            return null;
+            return static::$memoizedBadge = null;
         }
 
         $count = ProgramKerja::whereIn('id_organization', $user->organizationIds())
             ->where('status_approval', StatusApproval::DIAJUKAN)
             ->count();
 
-        return $count > 0 ? (string) $count : null;
+        return static::$memoizedBadge = ($count > 0 ? (string) $count : null);
     }
 
     public static function getNavigationBadgeTooltip(): ?string
@@ -90,23 +98,13 @@ class ApprovalProgramKerjaResource extends Resource
         ];
     }
 
-    public static function checkIfKepalaUnit()
+    public static function checkIfKepalaUnit(): bool
     {
         $user = auth()->user();
         if (!$user) {
             return false;
         }
 
-        if ($user->hasRole('UNIT')) {
-            return false;
-        }
-        if ($user->hasRole('KEPALA_UNIT')) {
-            return true;
-        }
-        if ($user->hasRole('PLH')) {
-            return false;
-        }
-
-        return true;
+        return $user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']);
     }
 }

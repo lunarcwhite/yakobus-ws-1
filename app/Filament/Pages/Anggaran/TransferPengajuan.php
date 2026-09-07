@@ -16,6 +16,8 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -43,8 +45,8 @@ class TransferPengajuan extends Page implements HasActions, HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        return PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->whereIn('jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung'])
+        return PengajuanPencairanAnggaran::where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung'])
             ->count() ?: null;
     }
 
@@ -68,8 +70,8 @@ class TransferPengajuan extends Page implements HasActions, HasTable
             'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer'
 
         ])
-            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-            ->whereIn('jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung']);
+            ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer PIC', 'Transfer Langsung']);
 
 
         return $table
@@ -147,31 +149,10 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->label('Jumlah yang diperlukan'),
             ])
             ->filters([
-                SelectFilter::make('organization')
-                    ->label('Unit/Division')
-                    ->relationship('tanggalPelaksanaanKegiatan.programKerja.organization', 'nama_organization')
-                    ->preload(),
-                SelectFilter::make('bulan')
-                    ->label('Bulan')
-                    ->options([
-                        '01' => 'Januari',
-                        '02' => 'Februari',
-                        '03' => 'Maret',
-                        '04' => 'April',
-                        '05' => 'Mei',
-                        '06' => 'Juni',
-                        '07' => 'Juli',
-                        '08' => 'Agustus',
-                        '09' => 'September',
-                        '10' => 'Oktober',
-                        '11' => 'November',
-                        '12' => 'Desember',
-                    ])
-                    ->query(function (Builder $query, array $data) {
-                        if (!empty($data['value'])) {
-                            $query->whereMonth('tanggal_dibutuhkan', $data['value']);
-                        }
-                    }),
+                OrganizationSelectFilter::make('organization')
+                    ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
+                BulanSelectFilter::make('bulan')
+                    ->dateColumn('pengajuan_pencairan_anggarans.tanggal_dibutuhkan'),
                 SelectFilter::make('bank_sumber')
                     ->label('Bank Sumber')
                     ->options([

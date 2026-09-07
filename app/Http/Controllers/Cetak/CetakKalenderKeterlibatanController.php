@@ -52,6 +52,14 @@ class CetakKalenderKeterlibatanController extends Controller
         }
 
         $eventFilter = $request->query('event_filter', 'all');
+        $statusSelesai = $request->query('status_selesai', 'all');
+
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $freqQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $freqQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        }
+
         if ($eventFilter === 'recent_10') {
             $freqQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {

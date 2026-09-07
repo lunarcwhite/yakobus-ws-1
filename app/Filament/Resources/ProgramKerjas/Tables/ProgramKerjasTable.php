@@ -11,6 +11,7 @@ use App\Filament\Components\Fields\StatusKepemilikanText;
 use App\Utils\Budget\DisplayBudgetProjectHelper;
 use App\Utils\ProgramKerja\DisplayProjectHelper;
 use App\Utils\Budget\PlafonBadgeHelper;
+use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\KategoriProgramKerja;
@@ -78,14 +79,8 @@ class ProgramKerjasTable
                             default => $query,
                         };
                     }),
-                SelectFilter::make('id_organization')
-                    ->label('Unit/division')
-                    ->options(function () {
-                        return Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
-                    })
-                    ->visible(function () use ($user) {
-                        return $user->hasRole(['PLH', 'SUPER_ADMIN', 'PIC']);
-                    }),
+                OrganizationSelectFilter::make()
+                    ->visibleToRoles(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN', 'YAYASAN', 'MANAJEMEN']),
 
                 SelectFilter::make('id_kategori_program_kerja')
                     ->multiple()
@@ -146,46 +141,58 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Project'),
-                )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . '</div>'
-            ))
+            ->description(function () use ($user) {
+                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
+                    ? null
+                    : $user->organizationId();
+
+                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+                $cacheKey = \App\Utils\Cache\CacheStd::key('program_kerja_table_grand_total', $orgId ?? 'all', $version);
+
+                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
+                    return BudgetStat::getGrandTotalOwnerUnit([
+                        'organization_id' => $orgId,
+                    ]);
+                }, 15);
+
+                return new HtmlString(
+                    FormatAngkaJadiMataUang::rupiahHtml(
+                        amount: $grandTotal,
+                        label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
+                            ? 'Total Budget Seluruh Unit'
+                            : 'Total Budget ' . ($user->unitName() ?? 'Project'),
+                    )
+                        . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
+                            ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
+                            : '')
+                );
+            })
 
             ->modifyQueryUsing(function (Builder $query) use ($user) {
-                $query->with(['anggaranProgramKerja', 'organization']);
+                $query->with([
+                    'anggaranProgramKerja',
+                    'organization',
+                    'kategoriOutcome.penjadwalanKategori',
+                    'aktor.employee',
+                    'aktor.peran',
+                    'tanggalPelaksanaanKegiatan.sasaranPeserta',
+                    'outcome.indikatorOutcome',
+                    'outcome.outputOutcome',
+                    'faseProgramKerja.aktivitasKunci',
+                ]);
 
                 if ($user && $user->organizationId()) {
-                    $query->whereIn('id_organization', $user->organizationIds());
+                    $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->organizationId()]);
                 }
 
                 return QueryUtils::applyAccessControl($query);
-            })
-            // Optional: Sort so "Owned" programs appear first
-            ->defaultSort(function (Builder $query) use ($user) {
-                // Determine sort logic based on ownership
-                if ($user && $user->organizationId()) {
-                    return $query->orderByRaw('CASE WHEN id_organization = ? THEN 0 ELSE 1 END', [$user->organizationId()]);
-                }
-
-                return $query;
             })
             ->columns([
                 // 3. BADGE: Status Kepemilikan (Visual Separation)
                 StatusKepemilikanText::textColumn($user),
                 // TextColumn::make('kode_program_kerja')->label('Kode Project')->searchable()->toggleable(),
                 TextColumn::make('nama_program_kerja')->label('Nama Project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayProjectHelper::make($record))
                     ->sortable()
                     ->searchable()
                     ->wrap(), // Wrap long names
@@ -208,6 +215,10 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(
                         function () use ($user) {
+                            if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+                                return true;
+                            }
+
                             if ($user->organizationId() != null) {
                                 return false;
                             }
@@ -233,7 +244,7 @@ class ProgramKerjasTable
                     })
                     ->searchable(),
                 TextColumn::make('anggaran_project')
-                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
+                    ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
                     ->label('Budget')
                     ->default(0),
                 TextColumn::make('status_approval')

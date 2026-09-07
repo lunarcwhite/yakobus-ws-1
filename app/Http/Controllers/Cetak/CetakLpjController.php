@@ -45,9 +45,7 @@ class CetakLpjController extends Controller
         foreach ($record->outputKunciFrekuensiKegiatan as $item) {
             $isNew = true;
             foreach ($targetOutputs as $target) {
-                if ($target->outputOutcome && 
-                    $target->outputOutcome->target === $item->target && 
-                    $target->outputOutcome->output_outcome === $item->output_kunci) {
+                if (\App\Utils\Event\OutputKunciHelper::isMatch($item, $target)) {
                     $isNew = false;
                     break;
                 }

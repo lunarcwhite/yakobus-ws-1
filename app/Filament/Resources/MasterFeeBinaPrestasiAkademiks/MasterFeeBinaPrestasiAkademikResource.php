@@ -51,7 +51,7 @@ class MasterFeeBinaPrestasiAkademikResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query))
+            ->modifyQueryUsing(fn($query) => QueryUtils::applyAccessControl($query)->with(['organization']))
             ->columns([
                 TextColumn::make('nama_kegiatan')->searchable(),
                 TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),

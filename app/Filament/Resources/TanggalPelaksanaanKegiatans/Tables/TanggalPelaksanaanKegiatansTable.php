@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables;
 
 use App\Enums\StatusApproval;
+use App\Filament\Filters\QuartalSelectFilter;
 use App\Models\QuartalDate;
 use Illuminate\Database\Eloquent\Builder;
 use Carbon\Carbon;
@@ -35,36 +36,54 @@ use Filament\Tables\Enums\RecordActionsPosition;
 
 class TanggalPelaksanaanKegiatansTable
 {
-    // Cache quartal di property agar hanya diambil 1x dari Database
-    protected static ?Collection $allQuartals = null;
+    // Cache quartal di property agar hanya diambil 1x dari Database dan bounds diparse sekali
+    protected static ?\Illuminate\Support\Collection $allQuartals = null;
 
-    protected static function getQuartalForRecord(Model $record)
+    public static function getQuartalForRecord(Model $record)
     {
+        if (empty($record->tanggal_mulai_kegiatan)) {
+            return null;
+        }
+
+        if (isset($record->cachedQuartal)) {
+            return $record->cachedQuartal;
+        }
+
         if (self::$allQuartals === null) {
-            self::$allQuartals = QuartalDate::all();
+            self::$allQuartals = QuartalDate::all()->map(function ($q) {
+                return (object) [
+                    'model' => $q,
+                    'start' => Carbon::parse($q->tanggal_mulai)->startOfDay(),
+                    'end' => Carbon::parse($q->tanggal_selesai)->endOfDay(),
+                ];
+            });
         }
 
         $tanggal = Carbon::parse($record->tanggal_mulai_kegiatan)->startOfDay();
 
-        return self::$allQuartals->first(function ($q) use ($tanggal) {
-            return $tanggal->between(
-                Carbon::parse($q->tanggal_mulai)->startOfDay(),
-                Carbon::parse($q->tanggal_selesai)->endOfDay()
-            );
+        $match = self::$allQuartals->first(function ($q) use ($tanggal) {
+            return $tanggal->between($q->start, $q->end);
         });
+
+        return $record->cachedQuartal = $match?->model;
     }
 
-    protected static function isPlanningSelesai(Model $record): bool
+    public static function isPlanningSelesai(Model $record): bool
     {
-        return $record->linimasaProgramKerja->isNotEmpty() &&
-            $record->getUnfinishedPlanningActivities()->isEmpty();
+        if (isset($record->isPlanningSelesaiCache)) {
+            return $record->isPlanningSelesaiCache;
+        }
+
+        return $record->isPlanningSelesaiCache = ($record->linimasaProgramKerja->isNotEmpty() &&
+            $record->getUnfinishedPlanningActivities()->isEmpty());
     }
+
     public static function configure(Table $table): Table
     {
 
         return $table
             ->recordUrl(function (Model $record): ?string {
-                if (!$record->tanggalFrekuensiPelaksanaanProject()->exists()) {
+                if (! $record->hasFrekuensi()) {
                     return null;
                 }
                 if (auth()->user()?->hasRole('MANAJEMEN')) {
@@ -77,7 +96,6 @@ class TanggalPelaksanaanKegiatansTable
                     ->with([
                         'eventSatuJoin:id_event_1,nama_kegiatan',
                         'programKerja',
-                        'anggaranProgramKerja',
                         'linimasaProgramKerja',
                         'tanggalFrekuensiPelaksanaanProject',
                         'biWeeklyDates'
@@ -94,39 +112,8 @@ class TanggalPelaksanaanKegiatansTable
             ])
             ->defaultGroup('programKerja.nama_program_kerja')
             ->filters([
-                SelectFilter::make('quartal_filter')
-                    ->label('Filter Quartal')
-                    ->indicator('Quartal')
-                    ->options(function () {
-                        return QuartalDate::all()->mapWithKeys(function ($q) {
-                            $start = Carbon::parse($q->tanggal_mulai)->format('d M Y');
-                            $end = Carbon::parse($q->tanggal_selesai)->format('d M Y');
-                            return [$q->id => "{$q->nama_quartal} ({$start} - {$end})"];
-                        });
-                    })
-                    ->default(function () {
-                        $currentDate = now()->format('Y-m-d');
-                        $currentQuartal = QuartalDate::whereDate('tanggal_mulai', '<=', $currentDate)
-                            ->whereDate('tanggal_selesai', '>=', $currentDate)
-                            ->first();
-
-                        return $currentQuartal ? $currentQuartal->id : QuartalDate::value('id');
-                    })
-                    ->query(function (Builder $query, array $data): Builder {
-                        if (!empty($data['value'])) {
-                            $quartal = QuartalDate::find($data['value']);
-
-                            if ($quartal) {
-                                return $query->whereHas('tanggalFrekuensiPelaksanaanProject', function (Builder $q) use ($quartal) {
-                                    $q->whereBetween('tanggal_mulai', [
-                                        $quartal->tanggal_mulai,
-                                        $quartal->tanggal_selesai
-                                    ]);
-                                });
-                            }
-                        }
-                        return $query;
-                    }),
+                QuartalSelectFilter::make()
+                    ->forRelationship('tanggalFrekuensiPelaksanaanProject'),
             ])
             ->striped()
             ->columns([
@@ -261,13 +248,13 @@ class TanggalPelaksanaanKegiatansTable
                         }
                         return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record]);
                     })
-                    ->visible(fn($record) => $record->tanggalFrekuensiPelaksanaanProject()->exists()),
+                    ->visible(fn($record) => $record->hasFrekuensi()),
                 Action::make('sinkronisasi_tanggal')
                     ->label('Sinkronisasi tanggal pelaksanaan')
                     ->color('info')
                     ->button()
                     ->icon('heroicon-o-arrow-path')
-                    ->visible(fn($record) => $record->tanggal_mulai_kegiatan && !$record->tanggalFrekuensiPelaksanaanProject()->exists())
+                    ->visible(fn($record) => !empty($record->tanggal_mulai_kegiatan) && !$record->hasFrekuensi())
                     ->action(function ($record) {
                         App(GenerateOccuranceDatesProject::class)->execute($record);
 

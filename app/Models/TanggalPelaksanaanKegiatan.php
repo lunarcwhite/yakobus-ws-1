@@ -17,6 +17,7 @@ class TanggalPelaksanaanKegiatan extends Model
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
 
         static::saved(function ($model) {
+            $model->unfinishedPlanningActivitiesCache = null;
             \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
@@ -30,6 +31,7 @@ class TanggalPelaksanaanKegiatan extends Model
         });
 
         static::deleted(function ($model) {
+            $model->unfinishedPlanningActivitiesCache = null;
             \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();
             if ($model->id_program_kerja) {
                 \App\Utils\Cache\CacheStd::forgetById('program_kerja', $model->id_program_kerja, 'schedule_conflicts');
@@ -220,9 +222,26 @@ class TanggalPelaksanaanKegiatan extends Model
         return null;
     }
 
-    public function getUnfinishedPlanningActivities()
+    public function hasFrekuensi(): bool
     {
-        return $this->linimasaProgramKerja
+        return $this->relationLoaded('tanggalFrekuensiPelaksanaanProject')
+            ? $this->tanggalFrekuensiPelaksanaanProject->isNotEmpty()
+            : $this->tanggalFrekuensiPelaksanaanProject()->exists();
+    }
+
+    public ?\Illuminate\Support\Collection $unfinishedPlanningActivitiesCache = null;
+
+    public function getUnfinishedPlanningActivities(bool $forceRefresh = false): \Illuminate\Support\Collection
+    {
+        if ($this->unfinishedPlanningActivitiesCache !== null && ! $forceRefresh) {
+            return $this->unfinishedPlanningActivitiesCache;
+        }
+
+        $linimasa = $this->relationLoaded('linimasaProgramKerja')
+            ? $this->linimasaProgramKerja
+            : $this->linimasaProgramKerja()->get();
+
+        return $this->unfinishedPlanningActivitiesCache = $linimasa
             ->filter(function ($item) {
                 return $item->input_phase === 'Planning' && empty($item->aktual_selesai);
             });

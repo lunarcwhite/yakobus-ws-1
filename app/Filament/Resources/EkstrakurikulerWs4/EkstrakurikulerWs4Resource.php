@@ -14,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use App\Filament\Filters\OrganizationSelectFilter;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -82,6 +83,7 @@ class EkstrakurikulerWs4Resource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('organization'))
             ->recordTitleAttribute('extracurricular_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')
@@ -116,11 +118,7 @@ class EkstrakurikulerWs4Resource extends Resource
                     ->searchable(),
             ])
             ->filters([
-                SelectFilter::make('id_organization')
-                    ->label('Unit')
-                    ->relationship('organization', 'nama_organization')
-                    ->searchable()
-                    ->preload(),
+                OrganizationSelectFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),

@@ -444,3 +444,102 @@ test('quartal filter filters recurring frequencies by start date range', functio
     expect($filteredQ2->pluck('id')->all())->toEqualCanonicalizing([$freqQ2->id]);
 });
 
+test('isRecurringPerencanaanEligible returns true only for 2nd+ frequencies of multi-tanggal events', function () {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'nama_program_kerja' => 'Proker SMA']);
+
+    // 1. Single-Tanggal event (Harian)
+    $eventHarian = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Pekan Ekstensi Harian',
+        'frekuensi' => StatusFrekuensi::Harian->value,
+    ]);
+    $harianFreq1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventHarian->id,
+        'tanggal_mulai' => '2026-07-13',
+    ]);
+    $harianFreq2 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventHarian->id,
+        'tanggal_mulai' => '2026-07-14',
+    ]);
+
+    expect($harianFreq1->isRecurringPerencanaanEligible())->toBeFalse()
+        ->and($harianFreq2->isRecurringPerencanaanEligible())->toBeFalse();
+
+    // 2. Multi-Tanggal event (Bulanan)
+    $eventBulanan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Pertemuan Bulanan',
+        'frekuensi' => StatusFrekuensi::Bulanan->value,
+    ]);
+    $bulananFreq1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventBulanan->id,
+        'tanggal_mulai' => '2026-01-10',
+    ]);
+    $bulananFreq2 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventBulanan->id,
+        'tanggal_mulai' => '2026-02-10',
+    ]);
+
+    expect($bulananFreq1->isRecurringPerencanaanEligible())->toBeFalse()
+        ->and($bulananFreq2->isRecurringPerencanaanEligible())->toBeTrue();
+});
+
+test('ApprovalPerencanaan tabs and badge exclude single-tanggal submitted frequencies and first frequency', function () {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'nama_program_kerja' => 'Proker SMA']);
+
+    // Admin login
+    $admin = User::create(['name' => 'Super Admin', 'email' => 'admin@example.com', 'password' => 'password']);
+    $admin->assignRole('SUPER_ADMIN');
+    Auth::login($admin);
+
+    // 1. Single-Tanggal (Harian) event submitted
+    $eventHarian = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Pekan Ekstensi',
+        'frekuensi' => StatusFrekuensi::Harian->value,
+    ]);
+    \App\Models\ApprovalProposal::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventHarian->id,
+        'id_program_kerja' => $proker->id,
+        'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $harianFreq1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventHarian->id,
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED->value,
+    ]);
+    $harianFreq2 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventHarian->id,
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED->value,
+    ]);
+
+    // 2. Multi-Tanggal (Bulanan) event: freq1 submitted (should be excluded), freq2 submitted (should be INCLUDED)
+    $eventBulanan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Bazar Bulanan',
+        'frekuensi' => StatusFrekuensi::Bulanan->value,
+    ]);
+    \App\Models\ApprovalProposal::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventBulanan->id,
+        'id_program_kerja' => $proker->id,
+        'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    $bulananFreq1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventBulanan->id,
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED->value,
+    ]);
+    $bulananFreq2 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventBulanan->id,
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED->value,
+    ]);
+
+    $page = new \App\Filament\Pages\Event\ApprovalPerencanaan();
+    $tabs = $page->getTabs();
+
+    // Submitted badge should ONLY count bulananFreq2 (total 1), ignoring harianFreq1, harianFreq2, and bulananFreq1
+    expect($tabs['Submitted']->getBadge())->toBe(1)
+        ->and(\App\Filament\Pages\Event\ApprovalPerencanaan::getNavigationBadge())->toBe('1');
+});
+
+

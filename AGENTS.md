@@ -166,7 +166,56 @@ Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman
 
 ---
 
-## 8. Struktur & Konvensi Test
+## 8. Standar Role Switcher & Wewenang Berbasis Peran (RBAC Policy)
+
+Aplikasi menerapkan sistem otorisasi multi-role yang fleksibel dengan tiga model kerja: **Model C** (Multi-Role Context Switcher untuk pengguna umum), **Model A** (Simulasi Peran & Unit untuk Super Admin), dan **Model B** (Quick Impersonation). Setiap penambahan role baru atau fungsi/tombol/menu berbasis peran **WAJIB** mematuhi pedoman berikut:
+
+### A. Mekanisme Context-Aware `hasRole()` & `hasAnyRole()`
+1. **Pemeriksaan Peran di UI & Controller**:
+   - Selalu gunakan `$user->hasRole(...)` atau `$user->hasAnyRole(...)` (atau `$user->hasActiveRole(...)`).
+   - Model `App\Models\User` secara otomatis mengevaluasi peran aktif saat ini:
+     - Jika sedang memilih fokus peran (`session('active_role')`) atau Super Admin sedang simulasi (`session('simulated_role')`), `hasRole()` hanya mengembalikan `true` jika peran yang diperiksa sesuai dengan peran aktif tersebut.
+     - Jika sesi kosong (mode **"Semua Peran (Gabungan)"** / `ALL`), `hasRole()` mengevaluasi seluruh peran database yang dimiliki pengguna secara simultan via `spatieHasRole()`.
+2. **Pengecualian Internal (Bypass Switcher)**:
+   - Jika suatu kode membutuhkan pengecekan hak istimewa pengguna asli di database tanpa terpengaruh peran aktif sesi (contoh: validasi hak Super Admin di dalam dropdown switcher itu sendiri agar tidak terkunci saat simulasi), gunakan `$user->spatieHasRole('SUPER_ADMIN')` atau `$user->getAvailableRoles()`.
+
+### B. Aturan saat Menambahkan Role Baru
+Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
+1. **Ikon & Visualisasi Topbar**:
+   - Daftarkan ikon dan badge untuk peran tersebut di [`resources/views/livewire/topbar/role-switcher-dropdown.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/role-switcher-dropdown.blade.php).
+   - Jika role tersebut relevan untuk diuji coba oleh Super Admin, tambahkan chip simulasi cepat pada tab Super Admin.
+2. **Hak Switcher Tahun Pelajaran**:
+   - Jika role baru bersifat manajerial (dapat mengelola lintas tahun pelajaran), daftarkan ke dalam daftar peran yang diizinkan di [`TahunPelajaranSwitcher::canUserAccessSwitcher()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/TahunPelajaranSwitcher.php) dan [`TahunPelajaran::currentId()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TahunPelajaran.php).
+3. **Aturan Query Scoping di `QueryUtils`**:
+   - Evaluasi bagaimana role baru berinteraksi dengan isolasi data di [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php):
+     - Apakah role memiliki hak lintas organisasi (seperti `SUPER_ADMIN`, `PLH`, `KEUANGAN`, `YAYASAN`)?
+     - Apakah role memiliki batasan personal (seperti `PIC`)? Jika iya, pastikan saat mode **Semua Peran (Gabungan)**, keberadaan role manajerial (seperti `KEPALA_UNIT` atau `UNIT`) tidak tertindih oleh restriksi PIC.
+
+### C. Aturan saat Membuat Menu Navigasi & Tombol Aksi Berbasis Role
+1. **Registrasi Menu Navigasi (`shouldRegisterNavigation` & `canAccess`)**:
+   - **WAJIB** mendefinisikan daftar role yang diizinkan secara eksplisit menggunakan `$user->hasRole([...])`.
+   - **DILARANG KERAS** menggunakan fallback longgar seperti `return true;` di akhir method jika menu tersebut dirancang khusus untuk role tertentu (misal: hanya Kepala Unit).
+2. **Visibilitas Tombol Aksi (`Action::visible`, Table Actions, Form Actions)**:
+   - Gunakan `->visible(fn() => $user->hasRole('NAMA_ROLE'))`.
+   - **DILARANG** melakukan query manual ke tabel `model_has_roles` atau memanggil `$user->roles()` langsung untuk mengecek visibilitas tombol di antarmuka pengguna, karena akan merusak pengalaman pengguna saat beralih peran.
+3. **Keamanan Mode "Semua Peran (Gabungan)"**:
+   - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
+   - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
+
+### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
+1. **Anti-Lockout Impersonasi**:
+   - Dilarang mengizinkan *nested impersonation* (`session()->has('impersonator_id')`).
+   - Dilarang mengizinkan impersonasi ke sesama akun `SUPER_ADMIN`.
+   - Pada `stopImpersonation()`, selalu validasi bahwa akun asal masih aktif dan tetap memiliki hak `SUPER_ADMIN`.
+2. **Audit Logging Impersonator**:
+   - Seluruh aksi database (CUD) yang dilakukan saat mode impersonasi aktif wajib menyertakan metadata `impersonated_by` dan `impersonator_name` ke dalam audit log melalui observer global.
+3. **Sinkronisasi Sesi Password Hash (`AuthenticateSession`)**:
+   - Saat beralih identitas via `Auth::login($target)` pada fitur impersonasi maupun saat kembali (`stopImpersonation`), **WAJIB** menyinkronkan nilai `password_hash_*` pada sesi ke hash password akun baru (`$target->getAuthPassword()`) serta membersihkan cookie remember lama.
+   - Jika tidak disinkronkan, middleware `Illuminate\Session\Middleware\AuthenticateSession` bawaan Laravel pada panel Filament akan menganggap hash sesi *mismatch* dan otomatis mengeksekusi `flush()` yang me-logout pengguna ke `/admin/login`.
+
+---
+
+## 9. Struktur & Konvensi Test
 
 - **Framework**: Menggunakan **Pest PHP** dan **PHPUnit**.
 - **Database Testing**: Menggunakan koneksi default SQLite In-Memory (`:memory:`).
@@ -181,13 +230,14 @@ Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman
 
 ---
 
-## 9. Perintah Cepat (Cheatsheet)
+## 10. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
 | Jalankan satu file test | `php artisan test tests/Unit/Budget/LpjDefisitBudgetHelperTest.php` |
 | Jalankan test logging aktivitas | `php artisan test tests/Unit/AktivitasPengguna tests/Feature/AktivitasPengguna` |
 | Jalankan test scorecard dashboard | `php artisan test tests/Unit/Scorecard/ tests/Feature/Scorecard/` |
+| Jalankan test role switcher & RBAC | `php artisan test tests/Unit/Sso/RoleSwitcherContextTest.php` |
 | Jalankan test spesifik berdasarkan nama | `php artisan test --filter=HonorApprovalFlowTest` |
 | Jalankan grup test Keamanan / Anti-IDOR | `php artisan test tests/Feature/Security/` |
 | Jalankan hanya kelompok Unit test | `php artisan test --testsuite=Unit` |

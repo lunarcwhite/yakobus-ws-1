@@ -50,6 +50,31 @@ class PengajuanHonor extends Model
         $this->attributes['nama_employee'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
     }
 
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if ($this->honorable && method_exists($this->honorable, 'getWaktuPertemuanAttribute')) {
+            $waktu = $this->honorable->waktu_pertemuan;
+            if ($waktu) {
+                return $waktu;
+            }
+        }
+
+        $mulai = $this->honorable?->jam_mulai;
+        $selesai = $this->honorable?->jam_selesai;
+
+        if ($mulai || $selesai) {
+            $m = $mulai ? substr((string) $mulai, 0, 5) : '';
+            $s = $selesai ? substr((string) $selesai, 0, 5) : '';
+            return ($m && $s) ? "{$m} - {$s}" : ($m ?: $s);
+        }
+
+        if ($this->tanggal && preg_match('/\((.*?)\)/', $this->tanggal, $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
     protected static function booted()
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {
@@ -128,12 +153,12 @@ class PengajuanHonor extends Model
 
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
-            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik'], true)) {
+            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
                 $model->fee = $model->honorable?->fee ?? 0;
                 $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
             }
 
-            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik'], true) && $model->honorable?->tanggal_pertemuan) {
+            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
                 $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
                 $model->bulan = (string) $meetingDate->month;
                 $model->tahun = $meetingDate->year;
@@ -192,6 +217,10 @@ class PengajuanHonor extends Model
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Bina Prestasi Non-Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Pendalaman Materi') {
+                \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
             }
         });
 
@@ -207,6 +236,10 @@ class PengajuanHonor extends Model
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Bina Prestasi Non-Akademik') {
+                \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+            } elseif ($model->source === 'Pendalaman Materi') {
+                \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
             }
         });
     }

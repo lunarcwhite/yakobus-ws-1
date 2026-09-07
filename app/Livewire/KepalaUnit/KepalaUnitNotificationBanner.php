@@ -157,7 +157,8 @@ class KepalaUnitNotificationBanner extends Component
         }
 
         // 5. Submitted Perencanaan
-        $perencanaans = TanggalFrekuensiPelaksanaanProject::where('status_perencanaan', StatusPerencanaan::SUBMITTED)
+        $perencanaans = TanggalFrekuensiPelaksanaanProject::onlyRecurringPerencanaan()
+            ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
             ->with([
                 'tanggalPelaksanaanKegiatan',
                 'tanggalPelaksanaanKegiatan.programKerja.organization',
