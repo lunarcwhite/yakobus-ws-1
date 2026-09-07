@@ -53,6 +53,15 @@ class AppServiceProvider extends ServiceProvider
             return $user && $user->hasRole('SUPER_ADMIN');
         });
 
+        // Global Gate Before: allow SUPER_ADMIN full access to all abilities & policies
+        \Illuminate\Support\Facades\Gate::before(function ($user, string $ability): ?bool {
+            if ($user && method_exists($user, 'hasRole') && $user->hasRole('SUPER_ADMIN')) {
+                return true;
+            }
+
+            return null;
+        });
+
         // Enrich Sentry context when authenticated and Sentry DSN is configured
         if (app()->bound('sentry') && config('sentry.dsn')) {
             \Sentry\configureScope(function (\Sentry\State\Scope $scope): void {

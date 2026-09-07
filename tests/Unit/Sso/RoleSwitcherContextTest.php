@@ -59,6 +59,23 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('permissions')) {
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('role_has_permissions')) {
+        Schema::create('role_has_permissions', function (Blueprint $table) {
+            $table->unsignedBigInteger('permission_id');
+            $table->unsignedBigInteger('role_id');
+            $table->primary(['permission_id', 'role_id']);
+        });
+    }
+
     if (!Schema::hasTable('organization')) {
         Schema::create('organization', function (Blueprint $table) {
             $table->id();
@@ -468,6 +485,38 @@ it('synchronizes password hash in session during impersonation and stop to avoid
 
     $response2 = $middleware->handle($request2, fn($req) => 'OK');
     expect($response2)->toBe('OK');
+});
+
+it('grants global gate bypass to super admin in default mode but respects simulation mode', function () {
+    $admin = User::create([
+        'name' => 'Gate Admin',
+        'email' => 'gate_admin@yakobus.sch.id',
+        'password' => bcrypt('secret'),
+    ]);
+    $admin->assignRole('SUPER_ADMIN');
+
+    $regular = User::create([
+        'name' => 'Regular User',
+        'email' => 'regular@yakobus.sch.id',
+        'password' => bcrypt('secret'),
+    ]);
+    $regular->assignRole('PIC');
+
+    // 1. Regular user has no permission for arbitrary/policy abilities
+    session()->forget(['active_role', 'simulated_role']);
+    expect(\Illuminate\Support\Facades\Gate::forUser($regular)->allows('ViewAny:RealisasiAnggaran'))->toBeFalse();
+
+    // 2. Super Admin in default mode (no simulation) gets global gate bypass
+    expect(\Illuminate\Support\Facades\Gate::forUser($admin)->allows('ViewAny:RealisasiAnggaran'))->toBeTrue();
+    expect(\Illuminate\Support\Facades\Gate::forUser($admin)->allows('AnyArbitraryAbility'))->toBeTrue();
+
+    // 3. Super Admin simulating another role (e.g. PIC) loses Super Admin gate bypass
+    session(['simulated_role' => 'PIC']);
+    expect(\Illuminate\Support\Facades\Gate::forUser($admin)->allows('AnyArbitraryAbility'))->toBeFalse();
+
+    // 4. Resetting simulation restores Super Admin gate bypass
+    session()->forget('simulated_role');
+    expect(\Illuminate\Support\Facades\Gate::forUser($admin)->allows('ViewAny:RealisasiAnggaran'))->toBeTrue();
 });
 
 
