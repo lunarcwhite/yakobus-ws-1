@@ -83,6 +83,7 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
 
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
         $faseFilter = $this->filters['fase_filter'] ?? null;
         $monthFilter = $this->filters['month_filter'] ?? null;
 
@@ -92,11 +93,12 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
             $orgId ?? 'all',
             $tahunPelajaran ?? 'all',
             $eventFilter,
+            $statusSelesai,
             $faseFilter ?? 'all',
             $monthFilter ?? 'all'
         );
 
-        return CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran, $eventFilter, $faseFilter, $monthFilter) {
+        return CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran, $eventFilter, $statusSelesai, $faseFilter, $monthFilter) {
             // 1. Total Project
             $projectQuery = ProgramKerjaStat::getProgramKerjaStats(['tahun_pelajaran' => $tahunPelajaran]);
             if ($orgId) {
@@ -116,6 +118,11 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
             if ($orgId) {
                 $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+            }
+            if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+                $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNull('lpj_submitted_at'));
+            } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+                $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNotNull('lpj_submitted_at'));
             }
             $totalEvents = $eventQuery->count();
 
@@ -152,6 +159,12 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
                         )');
                     });
                 });
+
+            if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+                $freqQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+            } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+                $freqQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+            }
 
             if (!empty($monthFilter)) {
                 $freqQuery->where(function ($q) use ($monthFilter) {
@@ -249,6 +262,11 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
             if ($orgId) {
                 $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
             }
+            if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+                $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
+            } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+                $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNotNull('lpj_submitted_at'));
+            }
             $totalPanitia = $panitiaQuery->count();
 
             // Personal involvement summary for logged in user (if employee)
@@ -264,6 +282,11 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
                 }
                 if ($orgId) {
                     $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
+                }
+                if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+                    $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
+                } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+                    $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNotNull('lpj_submitted_at'));
                 }
 
                 $userCounts = \App\Utils\Event\EventInvolvementHelper::getInvolvementCounts(

@@ -104,23 +104,18 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
         }
 
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
+
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $linimasaQuery->whereHas('tanggalFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $linimasaQuery->whereHas('tanggalFrekuensi', fn($q) => $q->whereNotNull('lpj_submitted_at'));
+        }
+
         if ($eventFilter === 'recent_10') {
             $linimasaQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {
             $linimasaQuery->limit(20);
-        } elseif ($eventFilter === 'incomplete') {
-            $linimasaQuery->where(function ($q) {
-                $q->where(function ($sub) {
-                    $sub->where('linimasa_event_frekuensis.status', '!=', 1)
-                        ->orWhereNull('linimasa_event_frekuensis.status');
-                })
-                    ->whereNull('linimasa_event_frekuensis.aktual_selesai');
-            });
-        } elseif ($eventFilter === 'completed') {
-            $linimasaQuery->where(function ($q) {
-                $q->where('linimasa_event_frekuensis.status', 1)
-                    ->orWhereNotNull('linimasa_event_frekuensis.aktual_selesai');
-            });
         }
 
         $faseFilter = $this->filters['fase_filter'] ?? null;

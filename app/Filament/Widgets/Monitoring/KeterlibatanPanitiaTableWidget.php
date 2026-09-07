@@ -107,20 +107,18 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
         }
 
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
+
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $panitiaQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $panitiaQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        }
+
         if ($eventFilter === 'recent_10') {
             $panitiaQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {
             $panitiaQuery->limit(20);
-        } elseif ($eventFilter === 'incomplete') {
-            $panitiaQuery->where(function ($q) {
-                $q->whereNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
-                  ->orWhere('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '>=', Carbon::today());
-            });
-        } elseif ($eventFilter === 'completed') {
-            $panitiaQuery->where(function ($q) {
-                $q->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai')
-                  ->where('tanggal_frekuensi_pelaksanaan_projects.tanggal_selesai', '<', Carbon::today());
-            });
         }
 
         $faseFilter = $this->filters['fase_filter'] ?? null;

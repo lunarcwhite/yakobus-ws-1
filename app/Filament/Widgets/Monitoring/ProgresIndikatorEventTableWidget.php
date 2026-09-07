@@ -50,6 +50,7 @@ class ProgresIndikatorEventTableWidget extends TableWidget
     {
         $orgId = $this->filters['id_organization'] ?? null;
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
         $faseFilter = $this->filters['fase_filter'] ?? null;
         $monthFilter = $this->filters['month_filter'] ?? null;
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
@@ -119,42 +120,16 @@ class ProgresIndikatorEventTableWidget extends TableWidget
             });
         }
 
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $freqQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $freqQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        }
+
         if ($eventFilter === 'recent_10') {
             $freqQuery->limit(10);
         } elseif ($eventFilter === 'recent_20') {
             $freqQuery->limit(20);
-        } elseif ($eventFilter === 'incomplete') {
-            $freqQuery->where(function ($q) {
-                $q->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($sq) {
-                    $sq->where('status_approval', '!=', StatusApproval::DIAPPROVE_PLH);
-                })
-                    ->orWhere('status_perencanaan', '!=', StatusPerencanaan::APPROVED)
-                    ->orWhereNull('status_perencanaan')
-                    ->orWhere(function ($sq) {
-                        $sq->whereNull('status_persiapan')
-                            ->whereHas('linimasaProgramKerja', function ($l) {
-                                $l->where('input_phase', 'Preparation')
-                                    ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
-                            });
-                    });
-            });
-        } elseif ($eventFilter === 'completed') {
-            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) {
-                $q->where('status_approval', StatusApproval::DIAPPROVE_PLH);
-            })
-                ->where('status_perencanaan', StatusPerencanaan::APPROVED)
-                ->where(function ($q) {
-                    $q->whereNotNull('status_persiapan')
-                        ->orWhere(function ($sq) {
-                            $sq->whereHas('linimasaProgramKerja', function ($l) {
-                                $l->where('input_phase', 'Preparation');
-                            })
-                                ->whereDoesntHave('linimasaProgramKerja', function ($l) {
-                                    $l->where('input_phase', 'Preparation')
-                                        ->where(fn($sub) => $sub->where('status', '!=', 1)->orWhereNull('status'));
-                                });
-                        });
-                });
         }
 
         if ($faseFilter === 'Desain') {

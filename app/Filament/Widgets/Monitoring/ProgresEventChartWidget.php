@@ -59,11 +59,12 @@ class ProgresEventChartWidget extends ApexChartWidget
     protected function getOptions(): array
     {
         $currentFilter = $this->filters['event_filter'] ?? 'recent_10';
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
         $orgId = $this->filters['id_organization'] ?? null;
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $this->filters['fase_filter'] ?? 'all', $tahunPelajaran ?? 'all');
-        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $orgId, $tahunPelajaran) {
+        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $statusSelesai, $this->filters['fase_filter'] ?? 'all', $tahunPelajaran ?? 'all');
+        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $statusSelesai, $orgId, $tahunPelajaran) {
             // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
             $eventQuery = TanggalPelaksanaanKegiatan::query();
             if ($tahunPelajaran) {
@@ -118,6 +119,12 @@ class ProgresEventChartWidget extends ApexChartWidget
                 })
                 ->orderBy('tanggal_mulai', 'asc');
 
+            if ($statusSelesai === 'belum_selesai' || $currentFilter === 'incomplete') {
+                $frequenciesQuery->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+            } elseif ($statusSelesai === 'selesai' || $currentFilter === 'completed') {
+                $frequenciesQuery->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+            }
+
             if ($currentFilter === 'recent_10') {
                 $frequenciesQuery->limit(10);
             } elseif ($currentFilter === 'recent_20') {
@@ -141,14 +148,6 @@ class ProgresEventChartWidget extends ApexChartWidget
                 $currentPhase = \App\Utils\Event\EventProgressCalculator::getFaseBerjalan($freq);
                 $selectedPhase = $this->filters['fase_filter'] ?? null;
                 if ($selectedPhase && $currentPhase !== $selectedPhase) {
-                    continue;
-                }
-
-                // Filter berdasarkan status progres di PHP
-                if ($currentFilter === 'incomplete' && $totalProgress >= 100) {
-                    continue;
-                }
-                if ($currentFilter === 'completed' && $totalProgress < 100) {
                     continue;
                 }
 

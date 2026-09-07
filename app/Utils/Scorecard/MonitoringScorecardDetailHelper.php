@@ -114,6 +114,13 @@ class MonitoringScorecardDetailHelper
             });
         }
 
+        $statusSelesai = $filters['status_selesai'] ?? 'all';
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $query->whereNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $query->whereNotNull('tanggal_frekuensi_pelaksanaan_projects.lpj_submitted_at');
+        }
+
         return $query->pluck('id')->toArray();
     }
 
@@ -224,6 +231,14 @@ class MonitoringScorecardDetailHelper
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
         if ($orgId) {
             $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        }
+
+        $statusSelesai = $filters['status_selesai'] ?? 'all';
+        $eventFilter = $filters['event_filter'] ?? 'all';
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNull('lpj_submitted_at'));
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNotNull('lpj_submitted_at'));
         }
 
         $events = $eventQuery->with([
@@ -552,6 +567,14 @@ class MonitoringScorecardDetailHelper
             $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
         }
 
+        $statusSelesai = $filters['status_selesai'] ?? 'all';
+        $eventFilter = $filters['event_filter'] ?? 'all';
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNull('lpj_submitted_at'));
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNotNull('lpj_submitted_at'));
+        }
+
         $events = $eventQuery->get();
         $phasesCount = [
             'Desain'      => 0,
@@ -702,6 +725,14 @@ class MonitoringScorecardDetailHelper
             $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
                 $q->where('id_organization', $orgId);
             });
+        }
+
+        $statusSelesai = $filters['status_selesai'] ?? 'all';
+        $eventFilter = $filters['event_filter'] ?? 'all';
+        if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
+        } elseif ($statusSelesai === 'selesai' || $eventFilter === 'completed') {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNotNull('lpj_submitted_at'));
         }
 
         $panitiaRecords = $panitiaQuery->get();

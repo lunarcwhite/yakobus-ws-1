@@ -259,6 +259,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->date('tanggal_mulai')->nullable();
             $table->date('tanggal_selesai')->nullable();
+            $table->timestamp('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
     }
@@ -503,3 +504,74 @@ it('isolates multi-tenant data in MonitoringScorecardDetailHelper for unit restr
     expect($data['projects'])->toHaveCount(1)
         ->and($data['projects'][0]['nama_proker'])->toBe('Proker Unit SMA');
 });
+
+it('filters events and scorecard metrics based on status_selesai (lpj_submitted_at)', function () {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
+
+    $role = Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create(['name' => 'Super Admin', 'email' => 'admin_status_filter@test.com']);
+    $user->assignRole($role);
+    $this->actingAs($user);
+
+    $pk = ProgramKerja::create([
+        'id_organization'     => $org->id,
+        'id_tahun_pelajaran'  => $tp->id,
+        'nama_program_kerja'  => 'Proker Uji Status Selesai',
+        'kode_program_kerja'  => 'PUSS-01',
+    ]);
+
+    // Event 1: Belum submit LPJ (Belum Selesai)
+    $eventActive = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja'         => $pk->id,
+        'nama_kegiatan'            => 'Event Aktif Berjalan',
+        'tanggal_mulai_kegiatan'   => '2026-09-01',
+        'tanggal_selesai_kegiatan' => '2026-09-02',
+        'frekuensi'                => 0,
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventActive->id,
+        'tanggal_mulai'                   => '2026-09-01',
+        'tanggal_selesai'                 => '2026-09-02',
+        'lpj_submitted_at'                => null,
+    ]);
+
+    // Event 2: Sudah submit LPJ (Selesai)
+    $eventCompleted = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja'         => $pk->id,
+        'nama_kegiatan'            => 'Event Sudah Submit LPJ',
+        'tanggal_mulai_kegiatan'   => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+        'frekuensi'                => 0,
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventCompleted->id,
+        'tanggal_mulai'                   => '2026-08-01',
+        'tanggal_selesai'                 => '2026-08-02',
+        'lpj_submitted_at'                => '2026-08-05 10:00:00',
+    ]);
+
+    // 1. Sembunyikan yang sudah selesai (status_selesai = belum_selesai)
+    $dataActive = MonitoringScorecardDetailHelper::getDetailData('total_event', [
+        'tahun_pelajaran' => (string) $tp->id,
+        'status_selesai'  => 'belum_selesai',
+    ]);
+    expect($dataActive['events'])->toHaveCount(1)
+        ->and($dataActive['events'][0]['nama_kegiatan'])->toBe('Event Aktif Berjalan');
+
+    // 2. Hanya yang sudah selesai (status_selesai = selesai)
+    $dataCompleted = MonitoringScorecardDetailHelper::getDetailData('total_event', [
+        'tahun_pelajaran' => (string) $tp->id,
+        'status_selesai'  => 'selesai',
+    ]);
+    expect($dataCompleted['events'])->toHaveCount(1)
+        ->and($dataCompleted['events'][0]['nama_kegiatan'])->toBe('Event Sudah Submit LPJ');
+
+    // 3. Semua status (status_selesai = all)
+    $dataAll = MonitoringScorecardDetailHelper::getDetailData('total_event', [
+        'tahun_pelajaran' => (string) $tp->id,
+        'status_selesai'  => 'all',
+    ]);
+    expect($dataAll['events'])->toHaveCount(2);
+});
+

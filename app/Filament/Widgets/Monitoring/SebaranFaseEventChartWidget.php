@@ -57,9 +57,10 @@ class SebaranFaseEventChartWidget extends ApexChartWidget
     {
         $orgId = $this->filters['id_organization'] ?? null;
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+        $statusSelesai = $this->filters['status_selesai'] ?? 'all';
 
-        $cacheKey = CacheStd::key('sebaran_fase', auth()->id(), $orgId ?? 'all', $tahunPelajaran ?? 'all');
-        $phasesCount = CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran) {
+        $cacheKey = CacheStd::key('sebaran_fase', auth()->id(), $orgId ?? 'all', $tahunPelajaran ?? 'all', $statusSelesai);
+        $phasesCount = CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran, $statusSelesai) {
             // 1. Dapatkan daftar event dengan Access Control
             $eventQuery = TanggalPelaksanaanKegiatan::query()
                 ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
@@ -78,6 +79,13 @@ class SebaranFaseEventChartWidget extends ApexChartWidget
                     $q->where('id_organization', $orgId);
                 });
             }
+
+            if ($statusSelesai === 'belum_selesai') {
+                $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNull('lpj_submitted_at'));
+            } elseif ($statusSelesai === 'selesai') {
+                $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNotNull('lpj_submitted_at'));
+            }
+
             $events = $eventQuery->get();
 
             $phasesCount = [
