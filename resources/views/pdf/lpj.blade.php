@@ -170,7 +170,7 @@
 
         .footer-note {
             font-size: 8px;
-            color: #666;
+            color: #000;
             margin-top: 15px;
             text-align: right;
         }
@@ -318,7 +318,7 @@
             </tr>
             <tr>
                 <td class="summary-label">SURPLUS / DEFISIT</td>
-                <td class="summary-value" style="font-weight: bold; color: {{ $diff < 0 ? '#dc2626' : '#16a34a' }};">
+                <td class="summary-value" style="font-weight: bold; color: #000;">
                     @if($diff < 0)
                         Rp -{{ number_format(abs($diff), 0, ',', '.') }}
                         @else

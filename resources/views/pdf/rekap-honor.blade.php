@@ -15,7 +15,7 @@
         body {
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             font-size: 9pt;
-            color: #333;
+            color: #000;
             line-height: 1.5;
             padding: 30px;
         }
@@ -49,7 +49,7 @@
 
         .header-text h4 {
             font-size: 11pt;
-            color: #555;
+            color: #000;
             margin-top: 2px;
         }
 
@@ -68,7 +68,7 @@
         }
 
         table.main-table th {
-            background-color: #ffffff;
+            background-color: #f2f2f2;
             color: #000000;
             font-weight: 600;
             text-transform: uppercase;
@@ -83,11 +83,12 @@
             font-size: 8.5pt;
             word-wrap: break-word;
             vertical-align: middle;
+            color: #000000;
         }
 
         /* Zebra Striping */
         table.main-table tbody tr:nth-child(even) {
-            background-color: #f8fafc;
+            background-color: #fafafa;
         }
 
         .text-left {
@@ -141,20 +142,22 @@
         }
 
         .signature-table th {
-            background-color: #f1f5f9;
-            border: 1px solid #cbd5e1;
+            background-color: #f2f2f2;
+            border: 1px solid #000000;
             padding: 8px;
             font-size: 9pt;
             text-transform: uppercase;
+            color: #000000;
         }
 
         .signature-table td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000000;
             height: 80px;
             /* Ruang tanda tangan */
             vertical-align: bottom;
             padding: 10px;
             text-align: center;
+            color: #000000;
         }
 
         .signature-name {
@@ -193,7 +196,7 @@
 <body>
 
     <div class="header">
-        <img src="{{ public_path('ico/logoyakobus.png') }}" alt="Logo">
+        <img src="{{ public_path('ico/logoyakobus-bw.png') }}" alt="Logo">
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAPITULASI LAPORAN HONOR {{ $format === 'per-individu' ? 'PER INDIVIDU' : 'PER KEGIATAN' }}</h4>

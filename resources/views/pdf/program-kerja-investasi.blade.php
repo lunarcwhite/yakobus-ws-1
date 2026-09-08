@@ -14,7 +14,7 @@
 
         body {
             font-size: 9pt;
-            color: #333;
+            color: #000;
             line-height: 1.5;
             padding: 30px;
         }
@@ -48,7 +48,7 @@
 
         .header-text h4 {
             font-size: 11pt;
-            color: #555;
+            color: #000;
             margin-top: 2px;
         }
 
@@ -85,7 +85,7 @@
 
         /* Zebra Striping only for main rows */
         table.main-table tbody tr.project-row:nth-child(4n-3) {
-            background-color: #f8fafc;
+            background-color: #fafafa;
         }
 
         /* ================= SEAMLESS SUB-TABLE ================= */
@@ -96,7 +96,7 @@
         }
 
         table.sub-table th {
-            background-color: #f1f5f9;
+            background-color: #f2f2f2;
             /* Distinct background to separate from parent row */
             color: #000000;
             font-size: 8pt;
@@ -189,11 +189,12 @@
         }
 
         .signature-table th {
-            background-color: #f1f5f9;
+            background-color: #f2f2f2;
             border: 1px solid #000000;
             padding: 8px;
             font-size: 9pt;
             text-transform: uppercase;
+            color: #000000;
         }
 
         .signature-table td {
@@ -245,7 +246,7 @@
 <body>
 
     <div class="header">
-        <img src="{{ public_path('ico/logoyakobus.png') }}" alt="Logo">
+        <img src="{{ public_path('ico/logoyakobus-bw.png') }}" alt="Logo">
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>PROJECT INVESTASI</h4>
@@ -400,8 +401,8 @@
                 </tr>
             </tbody>
         </table>
-    <div style="margin-top: 30px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; font-size: 7.5pt; color: #475569; page-break-inside: avoid;">
-        <strong style="display: block; font-size: 8pt; margin-bottom: 6px; text-transform: uppercase; color: #1e293b;">Keterangan Sumber & Pengecualian Anggaran:</strong>
+    <div style="margin-top: 30px; border: 1px solid #000000; border-radius: 4px; padding: 12px; font-size: 7.5pt; color: #000000; page-break-inside: avoid;">
+        <strong style="display: block; font-size: 8pt; margin-bottom: 6px; text-transform: uppercase; color: #000000;">Keterangan Sumber & Pengecualian Anggaran:</strong>
         <ul style="list-style-type: disc; margin-left: 15px; line-height: 1.4;">
             <li><strong>Sumber Anggaran (Fase: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}):</strong> 
                 @if(($filterBudgetPhase ?? 'all') === 'all')
