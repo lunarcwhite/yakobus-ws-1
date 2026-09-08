@@ -164,7 +164,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-document-minus')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)
+                        ->whereIn('status_approved', StatusApprovalProposal::rejected())
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
@@ -206,7 +206,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 'Submitted' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
                 'Eskalasi ED' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR),
                 'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR]),
-                'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
+                'Rejected' => $query->whereIn('status_approved', StatusApprovalProposal::rejected()),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
             };
         }

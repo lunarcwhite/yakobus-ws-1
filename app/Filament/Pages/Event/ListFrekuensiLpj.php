@@ -118,11 +118,15 @@ class ListFrekuensiLpj extends Page implements HasTable
                 TextColumn::make('approvalLpj.status_approved')
                     ->label('Status LPJ')
                     ->badge()
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->description(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() && !empty($record->approvalLpj?->catatan) ? "Catatan: {$record->approvalLpj->catatan}" : null)
+                    ->tooltip(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() && !empty($record->approvalLpj?->catatan) ? "Catatan Penolakan: {$record->approvalLpj->catatan}" : null),
             ])
             ->recordActions([
                 ViewAction::make()
-                    ->label('Buat LPJ')
+                    ->label(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() ? 'Perbaiki LPJ (Ditolak) ⚠️' : ($record->lpj_submitted_at ? 'Lihat LPJ' : 'Buat LPJ'))
+                    ->color(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() ? 'danger' : ($record->lpj_submitted_at ? 'info' : 'primary'))
+                    ->icon(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() ? 'heroicon-o-exclamation-triangle' : ($record->lpj_submitted_at ? 'heroicon-o-document-magnifying-glass' : 'heroicon-o-document-plus'))
                     ->url(fn($record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $record->id])),
             ])
             ->defaultSort('tanggal_mulai', 'asc')

@@ -26,6 +26,23 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('siswas')) {
+        Schema::create('siswas', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('kelas')) {
+        Schema::create('kelas', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_jenjang')->nullable();
+            $table->string('nama_kelas')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (! Schema::hasTable('users')) {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
@@ -121,6 +138,7 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->integer('status_approved')->nullable();
+            $table->text('catatan')->nullable();
             $table->timestamps();
         });
     }
@@ -130,6 +148,7 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_sub_kegiatan')->nullable();
             $table->date('tanggal_selesai')->nullable();
             $table->timestamp('pelaksanaan_submitted_at')->nullable();
             $table->timestamp('lpj_submitted_at')->nullable();
@@ -139,6 +158,7 @@ beforeEach(function () {
 
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PIC_EVENT', 'guard_name' => 'web']);
 });
 
 test('it returns zero counts for unauthenticated guest', function () {
@@ -228,4 +248,74 @@ test('it fetches lpj deadline reminders for pic without sql errors', function ()
     expect($reminders)->toBeCollection();
     expect($reminders->count())->toBeGreaterThanOrEqual(1);
     expect($reminders->first()['category'])->toBe('reminder');
+});
+
+test('it fetches rejected lpj items for assigned pic event including rejection notes across all stages', function () {
+    \Illuminate\Database\Eloquent\Model::withoutEvents(function () use (&$user) {
+        $org = Organization::create(['nama_organization' => 'Unit SMA']);
+
+        $user = User::factory()->create();
+        $user->assignRole('PIC_EVENT');
+        $user->organizations()->attach($org->id);
+
+        $emp = \App\Models\Employee::create([
+            'nama' => 'Siti Guru',
+            'user_id' => $user->id,
+        ]);
+
+        $pk = ProgramKerja::create([
+            'nama_program_kerja' => 'Proker SMA',
+            'id_organization' => $org->id,
+        ]);
+
+        $kegiatan = \App\Models\TanggalPelaksanaanKegiatan::create([
+            'nama_kegiatan' => 'Lomba Debat Bahasa Inggris',
+            'id_program_kerja' => $pk->id,
+            'id_employee' => $emp->id,
+        ]);
+
+        $freq = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+            'nama_sub_kegiatan' => 'Sesi Final',
+            'id_employee' => $emp->id,
+            'lpj_submitted_at' => now()->subDays(2),
+        ]);
+
+        \App\Models\ApprovalLpj::create([
+            'id_tgl_frekuensi' => $freq->id,
+            'status_approved' => \App\Enums\StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+            'catatan' => 'Mohon lengkapi kwitansi konsumsi dan foto dokumentasi kegiatan.',
+        ]);
+    });
+
+    $service = new NotificationHubService();
+    $items = $service->getRevisionItems($user);
+
+    expect($items)->not->toBeEmpty();
+    $rejectedLpj = $items->firstWhere('type_label', 'LPJ Ditolak');
+    expect($rejectedLpj)->not->toBeNull();
+    expect($rejectedLpj['title'])->toContain('Lomba Debat Bahasa Inggris');
+    expect($rejectedLpj['title'])->toContain('Sesi Final');
+    expect($rejectedLpj['subtitle'])->toContain('Catatan: Mohon lengkapi kwitansi');
+    expect($rejectedLpj['status_color'])->toBe('danger');
+    expect($rejectedLpj['url'])->toContain('/lpj');
+});
+
+test('it does not show rejected lpj items to a pic who is not assigned to the event', function () {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+
+    $otherUser = User::factory()->create();
+    $otherUser->assignRole('PIC');
+    $otherUser->organizations()->attach($org->id);
+
+    \App\Models\Employee::create([
+        'nama' => 'Rudi Guru Lain',
+        'user_id' => $otherUser->id,
+    ]);
+
+    $service = new NotificationHubService();
+    $items = $service->getRevisionItems($otherUser);
+
+    $rejectedLpj = $items->firstWhere('type_label', 'LPJ Ditolak');
+    expect($rejectedLpj)->toBeNull();
 });

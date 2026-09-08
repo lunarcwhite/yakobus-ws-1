@@ -3,10 +3,145 @@
     $canSubmit = $validation['can_submit'];
     $reasons = $validation['reasons'];
     $isSubmitted = $getRecord()->lpj_submitted_at !== null && !$getRecord()->approvalLpj?->status_approved?->isRejected();
+    $isRejected = (bool) $getRecord()->approvalLpj?->status_approved?->isRejected();
 @endphp
 
 @if(!$isSubmitted)
     <style>
+        .lpj-rejection-banner {
+            margin-bottom: 1.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid #f87171;
+            padding: 1.25rem;
+            box-shadow: 0 2px 4px rgba(239, 68, 68, 0.12);
+            background-color: rgba(254, 242, 242, 0.95);
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+
+        :is(.dark .lpj-rejection-banner) {
+            background-color: rgba(69, 10, 10, 0.45);
+            border-color: rgba(239, 68, 68, 0.6);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+        }
+
+        .lpj-rejection-icon-box {
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            flex-shrink: 0;
+            background-color: #fee2e2;
+            color: #dc2626;
+        }
+
+        :is(.dark .lpj-rejection-icon-box) {
+            background-color: rgba(153, 27, 27, 0.5);
+            color: #fca5a5;
+        }
+
+        .lpj-rejection-body {
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+
+        .lpj-rejection-badge-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.375rem;
+        }
+
+        .lpj-rejection-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            padding: 0.2rem 0.65rem;
+            font-size: 0.75rem;
+            line-height: 1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-radius: 9999px;
+            background-color: #fecaca;
+            color: #991b1b;
+        }
+
+        :is(.dark .lpj-rejection-badge) {
+            background-color: rgba(185, 28, 28, 0.6);
+            color: #fecdd3;
+        }
+
+        .lpj-rejection-date {
+            font-size: 0.75rem;
+            color: #6b7280;
+        }
+
+        :is(.dark .lpj-rejection-date) {
+            color: #9ca3af;
+        }
+
+        .lpj-rejection-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #991b1b;
+            margin: 0 0 0.5rem 0;
+        }
+
+        :is(.dark .lpj-rejection-title) {
+            color: #fca5a5;
+        }
+
+        .lpj-rejection-note-card {
+            background-color: #ffffff;
+            border-left: 4px solid #ef4444;
+            border-radius: 0.375rem;
+            padding: 0.75rem 1rem;
+            margin: 0.625rem 0;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        :is(.dark .lpj-rejection-note-card) {
+            background-color: rgba(30, 41, 59, 0.7);
+            border-left-color: #f87171;
+        }
+
+        .lpj-rejection-note-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #b91c1c;
+            margin-bottom: 0.25rem;
+        }
+
+        :is(.dark .lpj-rejection-note-label) {
+            color: #f87171;
+        }
+
+        .lpj-rejection-note-text {
+            font-size: 0.875rem;
+            line-height: 1.4;
+            color: #1f2937;
+            font-style: italic;
+        }
+
+        :is(.dark .lpj-rejection-note-text) {
+            color: #f1f5f9;
+        }
+
+        .lpj-rejection-instruction {
+            font-size: 0.85rem;
+            line-height: 1.35;
+            color: #7f1d1d;
+            margin-top: 0.5rem;
+        }
+
+        :is(.dark .lpj-rejection-instruction) {
+            color: #fecaca;
+        }
+
         .lpj-checklist-wrapper {
             margin-bottom: 1.5rem;
             border-radius: 0.75rem;
@@ -269,6 +404,40 @@
             color: #d1d5db;
         }
     </style>
+
+    @if($isRejected)
+        <div class="lpj-rejection-banner">
+            <div class="lpj-rejection-icon-box">
+                <svg style="width: 1.5rem; height: 1.5rem; display: block;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="lpj-rejection-body">
+                <div class="lpj-rejection-badge-row">
+                    <span class="lpj-rejection-badge">
+                        ⚠️ LPJ Ditolak (Perlu Perbaikan)
+                    </span>
+                    @if($getRecord()->approvalLpj?->updated_at)
+                        <span class="lpj-rejection-date">
+                            Ditolak pada: {{ $getRecord()->approvalLpj->updated_at->translatedFormat('d F Y H:i') }}
+                        </span>
+                    @endif
+                </div>
+                <h4 class="lpj-rejection-title">
+                    Status: {{ $getRecord()->approvalLpj?->status_approved?->getLabel() ?? 'Ditolak' }}
+                </h4>
+                @if(!empty($getRecord()->approvalLpj?->catatan))
+                    <div class="lpj-rejection-note-card">
+                        <div class="lpj-rejection-note-label">Catatan / Alasan Penolakan:</div>
+                        <div class="lpj-rejection-note-text">"{{ $getRecord()->approvalLpj->catatan }}"</div>
+                    </div>
+                @endif
+                <div class="lpj-rejection-instruction">
+                    Silakan lakukan perbaikan pada data <strong>Nota Realisasi Anggaran</strong>, <strong>Realisasi Anggaran</strong>, atau <strong>Linimasa Event</strong> di bawah ini. Setelah selesai, klik tombol <strong>"Submit Ulang LPJ Event"</strong> pada bagian kanan atas halaman ini.
+                </div>
+            </div>
+        </div>
+    @endif
 
     <div class="lpj-checklist-wrapper {{ $canSubmit ? 'is-can-submit' : '' }}">
         <div class="lpj-checklist-header-box">

@@ -748,29 +748,46 @@ class NotificationHubService
             }
         }
 
-        // 6. LPJ Ditolak (PIC_EVENT)
-        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('approval_lpj')) {
+        // 6. LPJ Ditolak (Khusus PIC Event yang ditugaskan)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($user->employee || $user->hasRole('SUPER_ADMIN')) && Schema::hasTable('approval_lpj')) {
             $lpjReject = ApprovalLpj::query()
-                ->whereIn('status_approved', [
-                    StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                    StatusApprovalProposal::DIREJECT_FINANCE,
-                ])
-                ->with(['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalFrekuensi.employee']);
+                ->whereIn('status_approved', StatusApprovalProposal::rejected())
+                ->with([
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalFrekuensi.employee',
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.employee',
+                ]);
 
             if (! $user->hasRole('SUPER_ADMIN')) {
-                $lpjReject->whereHas('tanggalFrekuensi', fn ($q) => $q->where('id_employee', $user->employee->id));
+                $empId = $user->employee->id;
+                $lpjReject->whereHas('tanggalFrekuensi', function ($q) use ($empId) {
+                    $q->where('id_employee', $empId)
+                        ->orWhereHas('tanggalPelaksanaanKegiatan', fn ($sq) => $sq->where('id_employee', $empId));
+                });
             }
 
             foreach ($lpjReject->latest('updated_at')->take(10)->get() as $lpj) {
                 $freq = $lpj->tanggalFrekuensi;
                 $tpk = $freq?->tanggalPelaksanaanKegiatan;
+
+                $title = $tpk?->nama_kegiatan ?? 'Laporan Pertanggungjawaban';
+                if ($freq?->nama_sub_kegiatan) {
+                    $title .= " ({$freq->nama_sub_kegiatan})";
+                }
+
+                $statusLabel = $lpj->status_approved?->getLabel() ?? 'Ditolak';
+                $subtitle = 'Status: ' . $statusLabel;
+                if (!empty($lpj->catatan)) {
+                    $subtitle .= ' • Catatan: ' . \Illuminate\Support\Str::limit($lpj->catatan, 60);
+                }
+
                 $items->push([
                     'id' => "lpj-ditolak-{$lpj->id}",
                     'category' => 'revision',
                     'type_label' => 'LPJ Ditolak',
-                    'title' => $tpk->nama_kegiatan ?? 'Laporan Pertanggungjawaban',
-                    'subtitle' => 'Status: ' . ($lpj->status_approved?->getLabel() ?? 'Ditolak'),
-                    'status_label' => 'LPJ Ditolak',
+                    'title' => $title,
+                    'subtitle' => $subtitle,
+                    'status_label' => $statusLabel,
                     'status_color' => 'danger',
                     'icon' => 'heroicon-o-document-minus',
                     'timestamp' => $lpj->updated_at ?? now(),
