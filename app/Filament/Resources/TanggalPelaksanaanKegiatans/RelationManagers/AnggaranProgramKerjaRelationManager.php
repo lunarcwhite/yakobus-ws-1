@@ -56,7 +56,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
     protected static ?string $label = 'Event Budget';
 
     protected $listeners = [
-        'proposalCreated' => 'isReadOnly',
+        'proposalCreated' => '$refresh',
     ];
 
     public function isReadOnly(): bool
@@ -100,19 +100,15 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
         return Tab::make('Event Budget')
             ->badge(
                 function () use ($ownerRecord) {
-                    if (auth()->user()->hasRole('PIC')) {
-                        return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
-                            return $anggaran?->catatanAnggaran()->count() ?? 0;
-                        });
-                    } else {
-                        return $ownerRecord->anggaranProgramKerja->sum(function ($anggaran) {
-                            return $anggaran->catatanAnggaran->sum(function ($catatan) {
-                                // Gunakan kurung () pada balasanCatatanAnggaran agar langsung query COUNT ke DB, 
-                                // bukan me-load semua data ke memory
-                                return $catatan?->balasanCatatanAnggaran()->count() ?? 0;
-                            });
-                        });
+                    if ($ownerRecord->relationLoaded('anggaranProgramKerja') && $ownerRecord->anggaranProgramKerja->isEmpty()) {
+                        return 0;
                     }
+
+                    if (auth()->user()->hasRole('PIC')) {
+                        return CatatanAnggaran::whereHas('anggaranProgramKerja', fn($q) => $q->where('id_tanggal_pelaksanaan_kegiatan', $ownerRecord->id))->count();
+                    }
+
+                    return \App\Models\BalasanCatatanAnggaran::whereHas('catatanAnggaran.anggaranProgramKerja', fn($q) => $q->where('id_tanggal_pelaksanaan_kegiatan', $ownerRecord->id))->count();
                 }
             )
             ->badgeColor('info')
@@ -398,7 +394,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
                                 }
                                 // Pastikan baris linimasa sinkronisasi ada sebelum di-update statusnya
-                                $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
+                                $linimasaTask = $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
                                     ['kegiatan' => 'Sinkronisasi budget event'],
                                     [
                                         'id_employee' => auth()->user()?->employee?->id ?? $this->ownerRecord->id_employee,
@@ -411,12 +407,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     ]
                                 );
 
-                                $this->ownerRecord->linimasaProgramKerja()
-                                    ->where('kegiatan', 'Sinkronisasi budget event')
-                                    ->update([
-                                        'status' => 1,
-                                        'aktual_selesai' => now()
-                                    ]);
+                                $linimasaTask->update([
+                                    'status' => 1,
+                                    'aktual_selesai' => now()
+                                ]);
                             });
 
                             Notification::make()
@@ -427,8 +421,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         }
 
                         // Jika tidak ada budget di fase desain, kita tetap update status linimasa agar selesai (sinkronisasi 0 budget)
-                        // Pastikan baris linimasa sinkronisasi ada sebelum di-update statusnya
-                        $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
+                        $linimasaTask = $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
                             ['kegiatan' => 'Sinkronisasi budget event'],
                             [
                                 'id_employee' => auth()->user()?->employee?->id ?? $this->ownerRecord->id_employee,
@@ -441,12 +434,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             ]
                         );
 
-                        $this->ownerRecord->linimasaProgramKerja()
-                            ->where('kegiatan', 'Sinkronisasi budget event')
-                            ->update([
-                                'status' => 1,
-                                'aktual_selesai' => now()
-                            ]);
+                        $linimasaTask->update([
+                            'status' => 1,
+                            'aktual_selesai' => now()
+                        ]);
 
                         Notification::make()
                             ->title('Event tidak memiliki budget desain. Sinkronisasi selesai (budget kosong).')
@@ -462,18 +453,17 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ->modifyQueryUsing(function ($query) {
                 $query->with([
                     'itemAnggaran.kategoriItemAnggaran',
-                    'catatanAnggaran.balasanCatatanAnggaran',
+                    'catatanAnggaran.balasanCatatanAnggaran.user',
+                    'catatanAnggaran.user',
                     'sumberDana',
                     'satuanKuantitas',
                     'satuanFrekuensi',
                     'satuanVolume',
-                    'satuanKuantitas',
-                    'satuanFrekuensi',
-                    'satuanVolume',
-                    'sumberDana',
-                    'itemAnggaran',
                     'tanggalPelaksanaanKegiatan',
-                    'updateAnggaranProgramKerja'
+                    'updateAnggaranProgramKerja.satuanKuantitas',
+                    'updateAnggaranProgramKerja.satuanFrekuensi',
+                    'updateAnggaranProgramKerja.satuanVolume',
+                    'updateAnggaranProgramKerja.sumberDana',
                 ]);
                 $isSynced = $this->ownerRecord->linimasaProgramKerja()
                     ->where('kegiatan', 'Sinkronisasi budget event')
@@ -733,7 +723,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->iconButton()
                     ->badge(function (Model $record) {
                         return $record->catatanAnggaran->sum(function ($catatan) {
-                            return $catatan->balasanCatatanAnggaran()->where('status', 1)->count();
+                            return $catatan->balasanCatatanAnggaran->filter(fn($b) => ($b->status?->value ?? $b->status) == 1)->count();
                         });
                     })
                     ->requiresConfirmation()
@@ -932,13 +922,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                 Action::make('answer_notes')
                     ->visible(function ($record) {
                         return auth()->user()->hasRole(['PIC'])
-                            && $record->catatanAnggaran()->exists();
+                            && $record->catatanAnggaran->isNotEmpty();
                     })
                     ->hiddenLabel()
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
-                        return $record->catatanAnggaran()->where('status', 1)->count();
+                        return $record->catatanAnggaran->filter(fn($c) => ($c->status?->value ?? $c->status) == 1)->count();
                     })
                     ->requiresConfirmation()
                     ->modalWidth('3xl')
@@ -1168,7 +1158,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
     protected function updateLinimasa(): void
     {
         // Pastikan baris linimasa sinkronisasi ada sebelum di-update statusnya
-        $this->getOwnerRecord()->linimasaProgramKerja()->firstOrCreate(
+        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()->firstOrCreate(
             ['kegiatan' => 'Sinkronisasi budget event'],
             [
                 'id_employee' => auth()->user()?->employee?->id ?? $this->getOwnerRecord()->id_employee,
@@ -1181,12 +1171,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ]
         );
 
-        $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Sinkronisasi budget event')
-            ->update([
-                'aktual_selesai' => now(),
-                'status' => 1,
-            ]);
+        $linimasa->update([
+            'aktual_selesai' => now(),
+            'status' => 1,
+        ]);
 
         $this->dispatch('linimasaUpdated');
     }

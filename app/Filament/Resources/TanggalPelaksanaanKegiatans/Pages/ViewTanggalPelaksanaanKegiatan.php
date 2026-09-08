@@ -833,15 +833,26 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $idTanggalPelaksanaanKegiatan = $currentRecord->id;
         $idProject = $currentRecord->id_program_kerja;
 
-        // 2. Hitung jumlah relasi
-        $countLinimasa = $currentRecord->linimasaProgramKerja()->count();
-        $countPanitia = $currentRecord->panitiaEvent()->count();
-        $countTujuanKarakter = $currentRecord->karakterSpiritualEvent()->count();
-        $countTujuan = $currentRecord->tujuanEvent()->count();
-        $countMateri = $currentRecord->daftarMateri()->count();
-        $countDaftarSdm = $currentRecord->daftarSdmNonPanitia()->count();
-        $countKebutuhan = $currentRecord->kebutuhanEvent()->count();
-        $countRundown = $currentRecord->rundownTanggal()->count();
+        // 2. Hitung jumlah relasi secara efisien dalam 1 query via loadCount
+        $currentRecord->loadCount([
+            'linimasaProgramKerja',
+            'panitiaEvent',
+            'karakterSpiritualEvent',
+            'tujuanEvent',
+            'daftarMateri',
+            'daftarSdmNonPanitia',
+            'kebutuhanEvent',
+            'rundownTanggal',
+        ]);
+
+        $countLinimasa = $currentRecord->linimasa_program_kerja_count;
+        $countPanitia = $currentRecord->panitia_event_count;
+        $countTujuanKarakter = $currentRecord->karakter_spiritual_event_count;
+        $countTujuan = $currentRecord->tujuan_event_count;
+        $countMateri = $currentRecord->daftar_materi_count;
+        $countDaftarSdm = $currentRecord->daftar_sdm_non_panitia_count;
+        $countKebutuhan = $currentRecord->kebutuhan_event_count;
+        $countRundown = $currentRecord->rundown_tanggal_count;
 
         // 3. Dapatkan Status & URL
         $statusLinimasa = $this->getStatusUrlAndIcon($countLinimasa);

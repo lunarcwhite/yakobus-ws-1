@@ -14,6 +14,13 @@ use Filament\Schemas\Schema;
 
 class ViewHonor extends ViewRecord
 {
+    protected static array $honorSummaryCache = [];
+
+    public static function clearSummaryCache(): void
+    {
+        static::$honorSummaryCache = [];
+    }
+
     protected $listeners = [
         'refreshHonor' => 'refreshData',
         'refreshPencairan' => 'refreshData',
@@ -21,7 +28,112 @@ class ViewHonor extends ViewRecord
 
     public function refreshData()
     {
+        static::clearSummaryCache();
+        SisaBudgetHelper::clearRuntimeCache();
         $this->record->refresh();
+    }
+
+    public static function getHonorSummary($record): array
+    {
+        $recordId = $record instanceof \App\Models\TanggalPelaksanaanKegiatan ? $record->id : (int) $record;
+        if (!$recordId) {
+            return [
+                'budget_honor' => 0.0,
+                'draft_honor' => 0.0,
+                'submitted_honor' => 0.0,
+                'approved_honor' => 0.0,
+                'sisa_budget_honor' => 0.0,
+                'honor_pencairan_total' => 0.0,
+                'honor_pencairan_approved' => 0.0,
+            ];
+        }
+
+        if (isset(static::$honorSummaryCache[$recordId])) {
+            return static::$honorSummaryCache[$recordId];
+        }
+
+        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan ? $record : \App\Models\TanggalPelaksanaanKegiatan::find($recordId);
+        if (!$event) {
+            return static::$honorSummaryCache[$recordId] = [
+                'budget_honor' => 0.0,
+                'draft_honor' => 0.0,
+                'submitted_honor' => 0.0,
+                'approved_honor' => 0.0,
+                'sisa_budget_honor' => 0.0,
+                'honor_pencairan_total' => 0.0,
+                'honor_pencairan_approved' => 0.0,
+            ];
+        }
+
+        $totalBudget = SisaBudgetHelper::totalBudget($event);
+
+        // Ambil semua rincian honor beserta pengajuanHonor dalam 1 query
+        $honorRows = $event->rincianHonor()->with('pengajuanHonor')->get();
+        $rejectedStatuses = StatusApprovalProposal::rejected();
+
+        $rejected = 0.0;
+        $draft = 0.0;
+        $submitted = 0.0;
+        $approved = 0.0;
+        $terpakaiHonor = 0.0;
+
+        foreach ($honorRows as $row) {
+            $nom = (float) $row->jumlah_honor;
+            $terpakaiHonor += $nom;
+            $pengajuan = $row->pengajuanHonor;
+
+            if (!$pengajuan) {
+                $draft += $nom;
+                continue;
+            }
+
+            $status = $pengajuan->status_approval;
+            $isSubmitted = filled($pengajuan->submitted_at);
+
+            if (in_array($status, $rejectedStatuses, true)) {
+                $rejected += $nom;
+            } elseif (!$isSubmitted) {
+                $draft += $nom;
+            } elseif ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                $approved += $nom;
+            } else {
+                $submitted += $nom;
+            }
+        }
+
+        // Ambil pencairan untuk kategori honor dalam 1 query batch
+        $honorAnggaranIds = $event->anggaranProgramKerja()
+            ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
+            ->pluck('id');
+
+        $pencairanTotal = 0.0;
+        $pencairanApproved = 0.0;
+
+        if ($honorAnggaranIds->isNotEmpty()) {
+            $pencairanRows = \App\Models\RincianItemPencairanAnggaran::whereIn('id_anggaran', $honorAnggaranIds)
+                ->with('pengajuanPencairanAnggaran')
+                ->get();
+
+            foreach ($pencairanRows as $p) {
+                $nominal = (float) $p->jumlah_pengajuan;
+                $pencairanTotal += $nominal;
+                if ($p->pengajuanPencairanAnggaran?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                    $pencairanApproved += $nominal;
+                }
+            }
+        }
+
+        $sisaBudget = $totalBudget - $terpakaiHonor - $pencairanTotal;
+
+        return static::$honorSummaryCache[$recordId] = [
+            'budget_honor' => $totalBudget,
+            'draft_honor' => $rejected + $draft,
+            'submitted_honor' => $submitted,
+            'approved_honor' => $approved,
+            'sisa_budget_honor' => $sisaBudget,
+            'honor_pencairan_total' => $pencairanTotal,
+            'honor_pencairan_approved' => $pencairanApproved,
+        ];
     }
 
     protected static string $resource = TanggalPelaksanaanKegiatanResource::class;
@@ -57,76 +169,31 @@ class ViewHonor extends ViewRecord
                         TextEntry::make('budget_honor')
                             ->label('Budget Honor')
                             ->color('primary')
-                            ->state(fn($record) => SisaBudgetHelper::totalBudget($record))
+                            ->state(fn($record) => static::getHonorSummary($record)['budget_honor'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('draft_honor')
                             ->label('Draft / Rejected')
                             ->color('gray')
-                            ->state(function ($record) {
-                                $rejected = $record->rincianHonor()
-                                    ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->whereIn('status_approval', StatusApprovalProposal::rejected());
-                                    })
-                                    ->sum('jumlah_honor');
-
-                                $draft = $record->rincianHonor()
-                                    ->where(function ($query) {
-                                        $query->whereDoesntHave('pengajuanHonor')
-                                            ->orWhereHas('pengajuanHonor', function ($q) {
-                                                $q->whereNull('submitted_at')
-                                                    ->whereNotIn('status_approval', StatusApprovalProposal::rejected());
-                                            });
-                                    })
-                                    ->sum('jumlah_honor');
-
-                                return $rejected + $draft;
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['draft_honor'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('submitted_honor')
                             ->label('Submitted / Diapprove KU')
                             ->color('info')
-                            ->state(function ($record) {
-                                return $record->rincianHonor()
-                                    ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->whereNotNull('submitted_at')
-                                            ->whereNotIn('status_approval', [
-                                                StatusApprovalProposal::DIAPPROVE_FINANCE,
-                                                StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                                                StatusApprovalProposal::DIREJECT_FINANCE,
-                                            ]);
-                                    })
-                                    ->sum('jumlah_honor');
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['submitted_honor'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('approved_honor')
                             ->label('Approved Finance')
                             ->color('success')
-                            ->state(function ($record) {
-                                return $record->rincianHonor()
-                                    ->whereHas('pengajuanHonor', function ($q) {
-                                        $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
-                                    })
-                                    ->sum('jumlah_honor');
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['approved_honor'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('sisa_budget_honor')
                             ->label('Sisa Budget')
                             ->color('warning')
-                            ->state(function ($record) {
-                                $total = SisaBudgetHelper::totalBudget($record);
-                                $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
-                                $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
-                                    'id_anggaran',
-                                    $record->anggaranProgramKerja()
-                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
-                                        ->pluck('id')
-                                )->sum('jumlah_pengajuan');
-                                return $total - $terpakaiHonor - $terpakaiPencairan;
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['sisa_budget_honor'])
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
@@ -137,28 +204,13 @@ class ViewHonor extends ViewRecord
                         TextEntry::make('honor_pencairan_total')
                             ->label('Terdata')
                             ->color('info')
-                            ->state(function ($record) {
-                                return \App\Models\RincianItemPencairanAnggaran::whereIn(
-                                    'id_anggaran',
-                                    $record->anggaranProgramKerja()
-                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
-                                        ->pluck('id')
-                                )->sum('jumlah_pengajuan');
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_total'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('honor_pencairan_approved')
                             ->label('Approved')
                             ->color('success')
-                            ->state(function ($record) {
-                                return \App\Models\RincianItemPencairanAnggaran::whereIn(
-                                    'id_anggaran',
-                                    $record->anggaranProgramKerja()
-                                        ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', SisaBudgetHelper::kategoriHonorId())
-                                        ->pluck('id')
-                                )->whereRelation('pengajuanPencairanAnggaran', 'status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
-                                    ->sum('jumlah_pengajuan');
-                            })
+                            ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_approved'])
                             ->money('IDR', locale: 'id')
                             ->suffixAction(
                                 Action::make('go_to_pencairan')

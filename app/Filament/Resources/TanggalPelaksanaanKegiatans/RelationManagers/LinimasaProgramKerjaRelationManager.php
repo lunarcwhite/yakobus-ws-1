@@ -43,8 +43,37 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
     protected static ?string $label = 'Linimasa event';
 
     protected $listeners = [
-        'proposalCreated' => 'isReadOnly',
+        'proposalCreated' => '$refresh',
     ];
+
+    protected ?bool $ownerHasBudget = null;
+
+    protected function hasBudget(): bool
+    {
+        if ($this->ownerHasBudget !== null) {
+            return $this->ownerHasBudget;
+        }
+
+        if ($this->ownerRecord->relationLoaded('anggaranProgramKerja')) {
+            return $this->ownerHasBudget = $this->ownerRecord->anggaranProgramKerja->isNotEmpty();
+        }
+
+        return $this->ownerHasBudget = $this->ownerRecord->anggaranProgramKerja()->exists();
+    }
+
+    private function getDaysLeft(LinimasaProgramKerja $record): ?int
+    {
+        if ($record->status || !$record->rencana_selesai) {
+            return null;
+        }
+
+        if (isset($record->_daysLeft)) {
+            return $record->_daysLeft;
+        }
+
+        $deadline = Carbon::parse($record->rencana_selesai)->endOfDay();
+        return $record->_daysLeft = (int) now()->diffInDays($deadline, false);
+    }
 
     public function isReadOnly(): bool
     {
@@ -195,52 +224,42 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 TextColumn::make('rencana_selesai')
                     ->date('d M Y')
                     ->color(function ($record) {
-                        // Jika sudah selesai, beri warna hijau (opsional) atau kembalikan null
                         if ($record->status) {
                             return 'success';
                         }
 
-                        if (!$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeft($record);
+                        if ($daysLeft === null) {
                             return null;
                         }
 
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $now = \Carbon\Carbon::now();
-
-                        // Menghitung sisa hari (negatif jika sudah lewat)
-                        $daysLeft = $now->diffInDays($deadline, false);
-
                         if ($daysLeft < 0) {
-                            return 'danger'; // Terlewat (Overdue) -> Merah
+                            return 'danger';
                         } elseif ($daysLeft <= 7) {
-                            return 'warning'; // Mendekati deadline (H-7) -> Kuning/Warning
+                            return 'warning';
                         }
 
-                        return null; // Masih lama -> Warna standar
+                        return null;
                     })
                     ->icon(function ($record) {
-                        if ($record->status || !$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeft($record);
+                        if ($daysLeft === null) {
                             return null;
                         }
 
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $daysLeft = \Carbon\Carbon::now()->diffInDays($deadline, false);
-
                         if ($daysLeft < 0) {
-                            return 'heroicon-m-x-circle'; // Ikon silang merah
+                            return 'heroicon-m-x-circle';
                         } elseif ($daysLeft <= 7) {
-                            return 'heroicon-m-exclamation-triangle'; // Ikon peringatan kuning
+                            return 'heroicon-m-exclamation-triangle';
                         }
 
                         return null;
                     })
                     ->tooltip(function ($record) {
-                        if ($record->status || !$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeft($record);
+                        if ($daysLeft === null) {
                             return null;
                         }
-
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $daysLeft = (int) \Carbon\Carbon::now()->diffInDays($deadline, false);
 
                         if ($daysLeft < 0) {
                             return "Terlambat " . abs($daysLeft) . " hari!";
@@ -270,7 +289,10 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     ->visible(function () {
                         return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
                     })
-                    ->hidden($this->ownerRecord->approvalProposal()->exists() && !$this->ownerRecord->approvalProposal?->status_approved?->isRejected())
+                    ->hidden(function () {
+                        $proposal = $this->ownerRecord->approvalProposal;
+                        return $proposal && !$proposal->status_approved?->isRejected();
+                    })
                     ->label('Pulihkan Linimasa Default')
                     ->icon('heroicon-m-arrow-path-rounded-square')
                     ->color('info')
@@ -365,7 +387,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         }
 
                         if ($record->kegiatan === 'Sinkronisasi budget event') {
-                            return $this->ownerRecord->anggaranProgramKerja()->exists();
+                            return $this->hasBudget();
                         }
 
                         return false;
@@ -380,7 +402,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             $action->cancel();
                         }
 
-                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->ownerRecord->anggaranProgramKerja()->exists()) {
+                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->hasBudget()) {
                             Notification::make()
                                 ->title('Kegiatan Sinkronisasi budget event tidak dapat diubah karena sudah memiliki data Budget.')
                                 ->danger()
@@ -412,7 +434,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                         }
 
                         if ($record->kegiatan === 'Sinkronisasi budget event') {
-                            return $this->ownerRecord->anggaranProgramKerja()->exists();
+                            return $this->hasBudget();
                         }
 
                         return false;
@@ -427,7 +449,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             $action->cancel();
                         }
 
-                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->ownerRecord->anggaranProgramKerja()->exists()) {
+                        if ($record->kegiatan === 'Sinkronisasi budget event' && $this->hasBudget()) {
                             Notification::make()
                                 ->title('Kegiatan Sinkronisasi budget event tidak dapat dihapus karena sudah memiliki data Budget.')
                                 ->danger()
@@ -446,7 +468,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records, DeleteBulkAction $action) {
-                            $hasHasBudget = $this->ownerRecord->anggaranProgramKerja()->exists();
+                            $hasHasBudget = $this->hasBudget();
 
                             $deletableRecords = $records->reject(function (LinimasaProgramKerja $record) use ($hasHasBudget) {
                                 if ($record->kegiatan === 'Melengkapi data event (lokasi, output kunci, dll)') {

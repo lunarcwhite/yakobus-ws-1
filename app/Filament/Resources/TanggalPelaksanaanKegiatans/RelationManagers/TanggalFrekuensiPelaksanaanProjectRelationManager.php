@@ -4,8 +4,6 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Filament\Actions\Action;
-use Filament\Actions\ViewAction;
-use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TimePicker;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -14,9 +12,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
-use App\Enums\StatusPerencanaan;
 use Illuminate\Support\Facades\Auth;
 
 class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
@@ -26,16 +22,13 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
     protected static ?string $title = 'Perencanaan berulang';
 
     protected $listeners = [
-        'proposalCreated' => 'isReadOnly',
+        'proposalCreated' => '$refresh',
     ];
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return in_array($ownerRecord->frekuensi, [
-            StatusFrekuensi::Bulanan,
-            StatusFrekuensi::Bulan2,
-            StatusFrekuensi::Kuartal,
-        ]) && Auth::user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']);
+        return StatusFrekuensi::isMultiTanggalValue($ownerRecord->frekuensi)
+            && Auth::user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']);
     }
 
     public function isReadOnly(): bool
@@ -63,9 +56,12 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('tanggal_mulai')
             ->modifyQueryUsing(function (Builder $query) {
-                $firstId = $query->clone()->orderBy('id')->value('id');
-
-                $query->where('id', '!=', $firstId);
+                $ownerId = $this->ownerRecord->id;
+                $query->where('id', '!=', function ($sub) use ($ownerId) {
+                    $sub->selectRaw('MIN(id)')
+                        ->from('tanggal_frekuensi_pelaksanaan_projects')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $ownerId);
+                });
             })
             ->striped()
             ->columns([
@@ -96,13 +92,6 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            // ->filters([
-            //     //
-            // ])
-            // ->headerActions([
-            //     CreateAction::make(),
-            //     AssociateAction::make(),
-            // ])
             ->recordActions([
                 Action::make('lihat_perencanaan')
                     ->button()
@@ -111,14 +100,6 @@ class TanggalFrekuensiPelaksanaanProjectRelationManager extends RelationManager
                     ->url(fn($record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', [
                         'record' => $record,
                     ])),
-                // DissociateAction::make(),
-                // DeleteAction::make(),
             ]);
-        // ->toolbarActions([
-        //     BulkActionGroup::make([
-        //         DissociateBulkAction::make(),
-        //         DeleteBulkAction::make(),
-        //     ]),
-        // ]);
     }
 }
