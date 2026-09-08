@@ -89,6 +89,11 @@ class TahunPelajaran extends Model
         return $this->hasMany(Bidang::class, 'tahun_pelajaran_id', 'id');
     }
 
+    public function quartalDates()
+    {
+        return $this->hasMany(QuartalDate::class, 'id_tahun_pelajaran');
+    }
+
     /**
      * Mendapatkan tahun pelajaran yang sedang aktif (is_active = true atau record ID terbaru).
      */

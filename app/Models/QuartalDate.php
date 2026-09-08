@@ -7,12 +7,29 @@ use Illuminate\Database\Eloquent\Model;
 
 class QuartalDate extends Model
 {
+    protected static function booted()
+    {
+        static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(column: 'id_tahun_pelajaran'));
+
+        static::creating(function ($model) {
+            if (empty($model->id_tahun_pelajaran) && \Illuminate\Support\Facades\Schema::hasColumn($model->getTable(), 'id_tahun_pelajaran')) {
+                $model->id_tahun_pelajaran = TahunPelajaran::currentId();
+            }
+        });
+    }
+
     protected $fillable = [
+        'id_tahun_pelajaran',
         'nama_quartal',
         'tanggal_mulai',
         'tanggal_selesai',
         'status_active'
     ];
+
+    public function tahunPelajaran()
+    {
+        return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');
+    }
 
     /**
      * Dapatkan model QuartalDate yang aktif untuk auto-select filter.
